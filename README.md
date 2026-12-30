@@ -55,7 +55,7 @@ Current proven or active areas include:
 - CDX/CNX/INX/LMDB index lanes, with V32 and V64 default index behavior documented on the site.
 - Record navigation, filtering, searching, seeking, cursor control, and relation traversal.
 - Record locking, buffered editing, dirty/stale state, commit/rollback, and mutation-sensitive commands.
-- DotScript command files with variables, comments, line continuation, conditionals, loops, scans, and one-level subscript nesting.
+- DotScript command files with variables, comments, line continuation, conditionals, loops, scans, and nested subscripts.
 - CSV import/export to and from DBF workflows.
 - DDL schema fetch/validate/create DBF surfaces, with implementation caveats documented.
 - HELP, CMDHELP, CMDHELPCHK, MAINT, DDICT, MANUAL, Blackbox, SelfDoc, MDO, contracts, and manual-generation lanes.
@@ -151,7 +151,7 @@ DotScript is the repeatable script form of the DotTalk++ command language. Curre
 - `WHILE` / `ENDWHILE`;
 - `UNTIL` / `ENDUNTIL`;
 - `SCAN` / `ENDSCAN`;
-- one-level subscript nesting;
+- nested subscripts and nested loop blocks;
 - CSV/DBF import-export workflows.
 
 DotScript can write programs that operate on data. A general application UI-definition language for menus, windows, dialogs, buttons, and events is a planned lane, not current runtime syntax.

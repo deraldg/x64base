@@ -12,17 +12,19 @@
 // (tools/sqld/public_page) holds the certificate and passes requests on to 127.0.0.1.
 
 /** The address in `text` as { origin, host }, null when there is none. A mistake is thrown. */
-export function readPublic(text) {
+export function readPublic(text, name = 'UIDEF_WEB_PUBLIC') {
   if (!text) return null;
   let url;
-  try { url = new URL(text); } catch { throw new Error(`UIDEF_WEB_PUBLIC is not an address: ${text}`); }
+  try { url = new URL(text); } catch { throw new Error(`${name} is not an address: ${text}`); }
   // http only for trying it out on this computer, where nothing travels.
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1')) throw new Error(`UIDEF_WEB_PUBLIC must start with https:// (${text})`);
-  if (text.toLowerCase().replace(/\/$/, '') !== url.origin) throw new Error(`UIDEF_WEB_PUBLIC is only https:// and a name: ${url.origin}, not ${text}`);
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1')) throw new Error(`${name} must start with https:// (${text})`);
+  if (text.toLowerCase().replace(/\/$/, '') !== url.origin) throw new Error(`${name} is only https:// and a name: ${url.origin}, not ${text}`);
   return { origin: url.origin, host: url.host };
 }
 
 export const PUBLIC = readPublic(process.env.UIDEF_WEB_PUBLIC ?? '');
+/** The site's home page, which says what all this is: every page here links to it. '' without one. */
+export const HOME = readPublic(process.env.UIDEF_WEB_HOME ?? '', 'UIDEF_WEB_HOME')?.origin ?? '';
 
 /**
  * What a visitor may ask for. Without a public address there is one reader and no limit
@@ -30,8 +32,8 @@ export const PUBLIC = readPublic(process.env.UIDEF_WEB_PUBLIC ?? '');
  * queries at once, and a pace no single reader reaches.
  */
 export const LIMITS = PUBLIC
-  ? { queryBytes: 4000, rowSteps: [200, 1000], sqlConnections: 3, queriesAtOnce: 8, queriesEach: 2, queriesPerMinute: 60, requestsPerMinute: 600 }
-  : { queryBytes: 100_000, rowSteps: [200, 1000, 5000], sqlConnections: 1, queriesAtOnce: Infinity, queriesEach: Infinity, queriesPerMinute: Infinity, requestsPerMinute: Infinity };
+  ? { queryBytes: 4000, rowSteps: [200, 1000], sqlConnections: 3, sqlRunning: 3, queriesAtOnce: 8, queriesEach: 2, queriesPerMinute: 60, requestsPerMinute: 600, changeBytes: 12_000, changesPerMinute: 60, copiesPerMinute: 10, copiesRunning: 2 }
+  : { queryBytes: 100_000, rowSteps: [200, 1000, 5000], sqlConnections: 1, sqlRunning: Infinity, queriesAtOnce: Infinity, queriesEach: Infinity, queriesPerMinute: Infinity, requestsPerMinute: Infinity, changeBytes: 100_000, changesPerMinute: Infinity, copiesPerMinute: Infinity, copiesRunning: Infinity };
 
 /**
  * Who is asking, from the X-Forwarded-For header: the last address, because the web

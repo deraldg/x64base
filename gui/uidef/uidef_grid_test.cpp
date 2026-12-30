@@ -15,6 +15,7 @@
 // Needs a display (wx creates real windows). Without one it exits 77, which
 // ctest reports as skipped.
 #include "uidef_grid.hpp"
+#include "uidef_paint.hpp"
 
 #include <wx/wx.h>
 #include <wx/listctrl.h>
@@ -199,6 +200,39 @@ int main(int argc, char** argv) {
         grid->SetItemState(2, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
         idle();
         check(bold(2) && !bold(1), "and only that one, when the selection moves");
+
+        // The same with a theme (HOUSE_Themes): its colors, its stripe, and none again.
+        uidef::theme::Theme theme;
+        theme.id = "TEST";
+        theme.stripe = 2;
+        for (const char* part : {"Paper", "Header", "Stripe", "Tab", "Selected", "Selected_Text", "Background", "Text",
+                                 "Soft_Text", "Border", "Grid_Line", "Button", "Button_Text"})
+            for (const char* end : {"_Light", "_Dark"}) theme.colors[std::string(part) + end] = "#010203";
+        theme.colors["Paper_Light"] = theme.colors["Paper_Dark"] = "#fff0e0";
+        theme.colors["Stripe_Light"] = theme.colors["Stripe_Dark"] = "#ffcc99";
+        theme.colors["Button_Light"] = theme.colors["Button_Dark"] = "#334455";
+        auto* typed = new wxTextCtrl(frame, wxID_ANY);
+        auto* locked = new wxTextCtrl(frame, wxID_ANY);
+        auto* button = new wxButton(frame, wxID_ANY, "Go");
+        uidef::paint::use(theme);
+        locked->SetBackgroundColour(uidef::grid::locked_colour());
+        uidef::paint::apply(frame);
+        const wxColour paper(255, 240, 224), stripe(255, 204, 153);
+        check(grid->GetBackgroundColour() == paper && typed->GetBackgroundColour() == paper &&
+              button->GetBackgroundColour() == wxColour(0x33, 0x44, 0x55), "a theme colors a list, a box and a button");
+        button->Disable();
+        wxIdleEvent quiet;
+        quiet.SetEventObject(button);
+        button->GetEventHandler()->ProcessEvent(quiet);
+        check(button->GetBackgroundColour() == uidef::grid::locked_colour(), "a button that cannot be pressed looks like one");
+        check(locked->GetBackgroundColour() == uidef::grid::locked_colour() && uidef::grid::locked_colour() != paper,
+              "a box that cannot be typed in keeps its own");
+        uidef::grid::rebind(grid, data.cursor("", 2, ""));
+        check(grid->GetItemBackgroundColour(1) != stripe && grid->GetItemBackgroundColour(2) == stripe,
+              "a stripe is as many rows wide as the theme says");
+        uidef::paint::use({});
+        check(uidef::grid::band_colour() == band, "no theme: the house's own colors");
+        for (wxWindow* w : {static_cast<wxWindow*>(typed), static_cast<wxWindow*>(locked), static_cast<wxWindow*>(button)}) w->Destroy();
 
         // Rebinding back to slot 1 shrinks the columns again.
         uidef::grid::rebind(grid, data.cursor("", 1, ""));

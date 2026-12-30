@@ -52,7 +52,7 @@ restore tests.
 | Nightly backup | `tools/backup_tools/grimwood_backup.ps1`, `backup_runs.psm1`, `register_backup_tasks.ps1` | running since 2026-12-08; repaired 2026-12-28 (PR 1120) |
 | Watcher outside the machine | `watch.py` in the private repository `x64base-backup`; `backup_heartbeat.py` here | watching since 2026-12-28 |
 | Restore script and monthly test | `restore_backup.py`, pass `PASS.BACKUP.RESTORE` | merged 2026-12-28 (PR 1126) |
-| Versioned copies, and the thumb drive | `versioned_backup.py`, `versioned_excludes.txt`, `register_versioned_tasks.ps1` | merged 2026-12-28 (PR 1127); set up the same evening, first copy made by hand; the tasks are not registered yet |
+| Versioned copies, and the thumb drive | `versioned_backup.py`, `versioned_excludes.txt`, `register_versioned_tasks.ps1` | merged 2026-12-28 (PR 1127); first copy made by hand the same evening; running by itself since 2026-12-29. The thumb drive has no copy yet |
 
 ## The yardstick: 3-2-1-1-0
 
@@ -133,13 +133,17 @@ Read these before building anything new here.
 | The real first copy, 2026-12-28 5:48 PM | 130,218 files in 103 seconds; the store is 8.5 GB; made with the frozen view | Grimwood, all folders |
 | Files restored from it | the BBS folder, 4,721 files, all equal to the live ones by SHA-256; the two LTI secrets are not in the copy; `check` passed | Grimwood |
 | Restore script, one table and a folder | the first check failed on Windows, which looked in the wrong zip (PR 1143). With the fix, 4,553 BBS files are equal to `data.zip` by SHA-256 | Grimwood |
+| First night by itself, 2026-12-29 | 18 of 18 hourly runs from 12:15 PM to 5:15 AM, about 2 minutes each, the slowest 232 seconds. At 1:30 AM both E: and Dropbox got the copy, 8.6 GB each, in 12 minutes | Grimwood |
+| GitHub export, 2026-12-29 | one timeout ended it: 19 pull requests in `github.zip` instead of about 1,200. The nightly job reported PARTIAL and sent its email. Fixed since: it tries again, and a lost one no longer takes the rest | Grimwood |
+| E: after the change to 3 runs | 21.2 GB free with the versioned copy on it | Grimwood, 2026-12-30 |
 | Room on E: | 10.9 GB free. With 11 nightly runs kept, the card would be full on 2027-01-04 | the real pruning rule on the real run list, with pretend new nights of 3.6 GB |
 
 ## Not proven yet
 
-- The two scheduled tasks for the versioned copies have never run, and nothing has been copied
-  to E:, Dropbox or the thumb drive yet. The first copy is on D: only.
-- Nobody knows yet whether an hourly run slows work down.
+- Nothing has been copied to the thumb drive yet.
+- Whether Dropbox has finished uploading a copy is not checked. The scripts look at its folder on
+  this machine.
+- An hourly run takes about 2 minutes. Whether it slows other work down has not been measured.
 - The free space on the thumb drive was not checked. It holds 57.6 GB in all.
 - GitHub can start a daily check late, so its email can come some hours after the limit.
 

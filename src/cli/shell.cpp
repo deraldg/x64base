@@ -90,6 +90,7 @@
 #include "shell_bool_eval_adapter.hpp"
 #include "shell_control_utils.hpp"
 #include "shell_buffer_utils.hpp"
+#include "unclosed_blocks.hpp"   // AIF-219 E15
 #include "shell_var_utils.hpp"
 #include "shell_eval_utils.hpp"
 #include "shell_api_extras.hpp"
@@ -148,6 +149,7 @@ struct LoopCaptureState
     bool active = false;
     std::string end_token;
     std::vector<std::string> lines;
+    dottalk::blocks::NestCounter nest;   // AIF-218 M4
 };
 
 static LoopCaptureState& loop_capture_state()
@@ -594,6 +596,10 @@ int run_shell()
 //  using timer_clock = std::chrono::steady_clock;
 //  static const auto shell_timer_base = timer_clock::now();
 
+    // AIF-219 E15: inert unless --script feeds this loop.
+    dottalk::blocks::Scope open_blocks(dottalk::blocks::shell_script());
+    bool reached_end = false;
+
     std::string line;
     dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Capture, dottalk::dotscript::shell_script_file());
     std::size_t script_lines = 0;
@@ -605,8 +611,9 @@ int run_shell()
         else std::cout << prompt_char << " ";
         dt_cli_outbuf::flush_prompt();
 
-        if (!read_script_command(std::cin, line, consumed)) break;
+        if (!read_script_command(std::cin, line, consumed)) { reached_end = true; break; }
         functions.at_line(script_lines + 1);
+        open_blocks.at_line(script_lines + 1);   // AIF-219 E15: first physical line of the command
         script_lines += static_cast<std::size_t>(consumed > 0 ? consumed : 1);
         if (begins_with_comment(line)) continue;
 
@@ -666,7 +673,9 @@ int run_shell()
                 continue;
             }
 
-            if (tok == loop_capture_state().end_token) {
+            const bool inner_end = loop_capture_state().nest.inner(
+                dottalk::blocks::closer_of(loop_capture_state().end_token), trimmed);
+            if (tok == loop_capture_state().end_token && !inner_end) {
                 DbArea& cur = eng.area(eng.currentArea());
 
                 for (const auto& L : loop_capture_state().lines) {
@@ -781,6 +790,20 @@ int run_shell()
     }
 
     functions.finish();
+    // AIF-219 E15. Only at the end of the file: QUIT, EXIT and an earlier
+    // stop end the run on purpose. This reader captures WHILE and UNTIL only
+    // through loop_capture_state(), so a CANCEL there has let them go.
+    if (reached_end && sqlsel::script_depth > 0) {
+        const auto& cap = loop_capture_state();
+        if (open_blocks.report_open(nullptr,
+                                    cap.active && cap.end_token == "ENDWHILE",
+                                    cap.active && cap.end_token == "ENDUNTIL")) {
+            std::cout << "SCRIPT: stopped (STOP_ON_ERROR "
+                      << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
+                      << ") at: end of script\n";
+            sqlsel::abandon_script_transaction();
+        }
+    }
 
     {
         emit_exit_trace("before cmd_SHUTDOWN");

@@ -250,6 +250,10 @@ std::optional<FieldConstraint> constraint_for_field(const xbase::DbArea& A, int 
         c->primary = true;
         c->unique  = true;   // PRIMARY implies UNIQUE (unique_reg agrees)
     }
+    if (A.isAutoIncField(field1)) {
+        if (!c) c = FieldConstraint{};
+        c->autoinc = true;
+    }
 
     return c;
 }
@@ -329,6 +333,13 @@ bool validate_value_against(const FieldConstraint& c, const xbase::DbArea& A, in
         return false;
     }
 
+    if (c.autoinc) {
+        err_out = field_name +
+                  ": is an AUTOINC field and cannot be written. The table numbers "
+                  "it when the row is created. Nothing was changed.";
+        return false;
+    }
+
     if (c.required && is_blank_store_value(value)) {
         err_out = field_name + ": required value is blank";
         return false;
@@ -403,7 +414,7 @@ bool validate_current_record_constraints(const xbase::DbArea& A, std::string& er
         // just wrote. This function has no callers today, so nothing breaks
         // now -- but it is the intended APPEND-finalization site, and without
         // this line wiring it would break autokey generation on the first run.
-        if (c->primary) continue;
+        if (c->primary || c->autoinc) continue;
 
         // AIF-070 W0: the same reasoning as the primary-key skip. The store
         // check refuses every write to a non-x64 memo slot; a record image

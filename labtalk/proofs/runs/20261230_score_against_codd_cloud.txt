@@ -1,0 +1,410 @@
+The lesson Score the Database Against Codd, every command in it, in order.
+Linux cloud container (Ubuntu 24.04), Python 3.13.18, 2026-12-30 UTC, engine built from development 27f9f9a235 (preset core, EDUCATIONAL, LMDB, system libraries), pydottalk built from the same commit. Run by Claude (Anthropic).
+Made with: python test_score.py transcript. The tables were in a temporary folder.
+
+===== Setup
+
+@@python shed.py new
+ready: <temporary folder>/shed
+
+@@DOTSCRIPT <project folder>/labtalk/labs/score_against_codd/make_shed.dts
+. SETPATH: DBF = <temporary folder>/shed
+. SETPATH: INDEXES = <temporary folder>/shed
+. SETPATH: LMDB = <temporary folder>/shed
+. Closed.
+. ERASE: Table not found: LOANS.dbf
+. DDL CREATE DBF: OK
+  schema = <project folder>/labtalk/labs/score_against_codd/MEMBERS.schema.json
+  output = <temporary folder>/shed/MEMBERS.dbf
+  flavor = X64
+  rules = 3 REQUIRED, 0 DEFAULT in <temporary folder>/shed/schemas
+  unique key UK_MEMBERS = MEMBER (repeats refused on write)
+  keys = 1 written, 0 unchanged
+. DDL CREATE DBF: OK
+  schema = <project folder>/labtalk/labs/score_against_codd/LOANS.schema.json
+  output = <temporary folder>/shed/LOANS.dbf
+  flavor = X64
+  rules = 4 REQUIRED, 0 DEFAULT in <temporary folder>/shed/schemas
+  unique key UK_LOANS = LOAN (repeats refused on write)
+  keys = 1 written, 0 unchanged
+  foreign key LOANS_MEMBERS: MEMBER -> MEMBERS (checked on every write)
+. Selected area 1.
+Current area: 1
+. Opened MEMBERS (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. Selected area 2.
+Current area: 2
+. Opened LOANS (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. ; WHO HAS WHAT?
+. SQLSEL: INNER JOIN read transaction -- table fence (LOANS -> MEMBERS).
+SQLSEL: INNER JOIN access path -- nested-loop scan (outer=4 row(s), inner=4 row(s)).
+SQLSEL: INNER JOIN inner rows read once (4 row(s)); scan offered only the ON-key bucket (4 candidate(s) over 4 outer row(s)).
+m.NAME | l.TOOL | l.DAYS
+CHERRY LENA | LADDER | 7
+ASH NORA | DRILL | 3
+CHERRY LENA | SAW | 10
+BEECH OMAR | SANDER | 5
+4 row(s) selected.
+
+===== Step 1
+
+@@SELECT 1
+. Selected area 1.
+Current area: 1
+  File: <temporary folder>/shed/MEMBERS.dbf  Recs: 4  Recno: 1
+
+@@GO TOP
+. Recno: 1
+
+@@SKIP
+. Recno: 2
+
+@@? NAME
+. BEECH OMAR
+
+@@? RECNO()
+. 2
+
+@@SQLSEL SELECT NAME FROM MEMBERS WHERE MEMBER = 'M02'
+. NAME
+BEECH OMAR
+1 row(s) selected.
+
+===== Step 2
+
+@@SQLSEL SELECT NAME FROM MEMBERS WHERE PHONE = NULL
+. NAME
+0 row(s) selected.
+
+@@SQLSEL SELECT NAME FROM MEMBERS WHERE PHONE IS NULL
+. NAME
+BEECH OMAR
+1 row(s) selected.
+
+@@SQLSEL SELECT NAME FROM MEMBERS WHERE PHONE <> '555-0101'
+. NAME
+CHERRY LENA
+ELM PETER
+2 row(s) selected.
+
+===== Step 3
+
+@@SELECT 3
+. Selected area 3.
+Current area: 3
+
+@@USE &_DATA/tmp/codd/shed/schemas/SYSFKEY
+. Opened SYSFKEY (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+
+@@SQLSEL SELECT TABLE_NAME, PARENT_NAME, PARENT_KEY, ENFORCE FROM SYSFKEY WHERE ACTIVE = 'T'
+. TABLE_NAME | PARENT_NAME | PARENT_KEY | ENFORCE
+LOANS | MEMBERS | UK_MEMBERS | HARD
+1 row(s) selected.
+
+@@SELECT 4
+. Selected area 4.
+Current area: 4
+
+@@USE &_DATA/metadata/SYSCMD
+. Opened SYSCMD (v64) : Record count 262
+Valid Index/Indices   : CDX, CNX
+
+@@SQLSEL SELECT CAN_NAME, TYPE FROM SYSCMD WHERE CAN_NAME = 'FKEY'
+. CAN_NAME | TYPE
+FKEY | command
+1 row(s) selected.
+
+===== Step 4
+
+@@SQLSEL CREATE TABLE RAKES (RAKE CHAR(3))
+. SQLSEL: that is not a statement, and the legacy predicate form has been retired.
+  SQLSEL is the statement verb: SQLSEL <list> FROM <table> [WHERE ...].
+  For a predicate scan over the current work area use COUNT, which carries
+  the listing and verbose forms: COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE.
+  COUNT honours SET FILTER and SET DELETED as the logical rowset; this form
+  did not, which is why it is gone.
+
+===== Step 5
+
+@@SELECT 2
+. Selected area 2.
+Current area: 2
+  File: <temporary folder>/shed/LOANS.dbf  Recs: 4  Recno: 1
+
+@@SQLSEL SELECT LOAN, TOOL FROM LOANS WHERE MEMBER = 'M03' ORDER BY LOAN
+. LOAN | TOOL
+L01 | LADDER
+L03 | SAW
+2 row(s) selected.
+SQLSEL: ORDER BY LOAN ASC -- materialized sort over 2 matching row(s).
+
+@@GO TOP
+. Recno: 1
+
+@@? LOAN
+. L01
+
+@@INDEX ON MEMBER TAG MEMBER
+. INDEX: x64 table -- adding tag MEMBER to the structural CDX.
+CDX: created: "<temporary folder>/shed/LOANS.cdx"
+CDX ADDTAG: added 'MEMBER'.
+BUILDLMDB: target container <temporary folder>/shed/LOANS.cdx
+BUILDLMDB: LMDB env        <temporary folder>/shed/LOANS.cdx.d
+BUILDLMDB: mapsize         134217728 bytes (128 MiB)
+BUILDLMDB: builder         bulk: 1 block-read pass(es) over 4 record(s), keys sorted, append writes
+ [1] MEMBER : OK
+BUILDLMDB: done OK=1 of 1 tags rebuilt.
+CDX container   : <temporary folder>/shed/LOANS.cdx
+LMDB environment: <temporary folder>/shed/LOANS.cdx.d
+Mapsize         : 134217728 bytes (128 MiB)
+SET ORDER: CDX TAG 'MEMBER' (ASC)
+
+@@SQLSEL SELECT LOAN, TOOL FROM LOANS WHERE MEMBER = 'M03' ORDER BY LOAN
+. SQLSEL: WHERE access path -- CDX seek (tag=MEMBER, key='M03', candidates=2).
+LOAN | TOOL
+L01 | LADDER
+L03 | SAW
+2 row(s) selected.
+SQLSEL: ORDER BY LOAN ASC -- materialized sort over 2 matching row(s).
+
+@@GO TOP
+. Recno: 2
+
+@@? LOAN
+. L02
+
+===== Step 6
+
+@@VIEW ADD RIVERTON AS SELECT MEMBER, NAME, PHONE FROM MEMBERS WHERE TOWN = 'RIVERTON'
+. VIEW ADD: RIVERTON added to workspace DEFAULT.
+
+@@SQLSEL SELECT NAME, PHONE FROM RIVERTON ORDER BY NAME
+. SQLSEL: view RIVERTON run once -- 2 row(s), kept in memory for the statement.
+NAME | PHONE
+ASH NORA | 555-0101
+CHERRY LENA | 555-0103
+2 row(s) selected.
+
+@@SQLSEL UPDATE RIVERTON SET PHONE = '555-0199' WHERE MEMBER = 'M01'
+. SQLSEL: 'RIVERTON' is a view, and a view is read-only. Change the table it reads.
+
+@@SELECT 5
+. Selected area 5.
+Current area: 5
+
+@@CREATE X64 PHONES (MEMBER C(3), PHONE C(8))
+. Created <temporary folder>/shed/PHONES.dbf [X64]
+Opened <temporary folder>/shed/PHONES.dbf with 0 records.
+
+@@SQLSEL INSERT INTO PHONES (MEMBER, PHONE) VALUES ('M01', '555-0101')
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+
+@@SQLSEL INSERT INTO PHONES (MEMBER, PHONE) VALUES ('M03', '555-0103')
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+
+@@SQLSEL INSERT INTO PHONES (MEMBER, PHONE) VALUES ('M04', '555-0104')
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+
+@@SQLSEL UPDATE MEMBERS SET PHONE = NULL WHERE PHONE IS NOT NULL
+. SQLSEL: UPDATE affected 3 row(s); committed through table buffer + WAL.
+
+@@VIEW DROP RIVERTON
+. VIEW DROP: RIVERTON removed.
+
+@@VIEW ADD RIVERTON AS SELECT m.MEMBER AS MEMBER, m.NAME AS NAME, p.PHONE AS PHONE FROM MEMBERS m LEFT JOIN PHONES p ON p.MEMBER = m.MEMBER WHERE m.TOWN = 'RIVERTON'
+. VIEW ADD: RIVERTON added to workspace DEFAULT.
+
+@@SQLSEL SELECT NAME, PHONE FROM RIVERTON ORDER BY NAME
+. SQLSEL: LEFT JOIN read transaction -- table fence (MEMBERS -> PHONES).
+SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=4 row(s), inner=3 row(s)).
+SQLSEL: LEFT JOIN inner rows read once (3 row(s)); scan offered only the ON-key bucket (3 candidate(s) over 4 outer row(s)).
+SQLSEL: LEFT JOIN left-extended 1 row(s) with <UNMATCHED> right-side cells.
+SQLSEL: expression projection evaluated 2 typed TupleRow source row(s).
+SQLSEL: view RIVERTON run once -- 2 row(s), kept in memory for the statement.
+NAME | PHONE
+ASH NORA | 555-0101
+CHERRY LENA | 555-0103
+2 row(s) selected.
+
+===== Step 7
+
+@@SQLSEL UPDATE LOANS SET DAYS = DAYS + 1 WHERE MEMBER = 'M03'
+. SQLSEL: WHERE access path -- CDX seek (tag=MEMBER, key='M03', candidates=2).
+[INDEX TRACE] apply_replace rec=1 before=1 after=1 emitted_del=0 emitted_ins=0 skipped=2 ok=yes staleBefore=no leftStale=no tags=[]
+[INDEX TRACE] apply_replace rec=3 before=1 after=1 emitted_del=0 emitted_ins=0 skipped=2 ok=yes staleBefore=no leftStale=no tags=[]
+SQLSEL: UPDATE affected 2 row(s); committed through table buffer + WAL.
+
+@@SQLSEL SELECT LOAN, DAYS FROM LOANS ORDER BY LOAN
+. LOAN | DAYS
+L01 | 8
+L02 | 3
+L03 | 11
+L04 | 5
+4 row(s) selected.
+SQLSEL: ORDER BY LOAN ASC -- materialized sort over 4 matching row(s).
+
+@@SQLSEL INSERT INTO LOANS (LOAN, MEMBER, TOOL, DAYS) SELECT 'L09', MEMBER, 'RAKE', 1 FROM MEMBERS WHERE TOWN = 'HILLSIDE'
+. SQLSEL: INSERT requires a VALUES clause.
+
+===== Step 8
+
+@@SELECT 2
+. Selected area 2.
+Current area: 2
+  File: <temporary folder>/shed/LOANS.dbf  Recs: 4  Recno: 2
+
+@@SQLSEL INSERT INTO LOANS (LOAN, MEMBER, TOOL, DAYS) VALUES ('L05', 'M99', 'RAKE', 2)
+. COMMIT: refused -- 23000: MEMBER = M99 names no record of MEMBERS (a new record of LOANS, foreign key LOANS_MEMBERS); nothing was written; the buffer is kept.
+ROLLBACK: discarded 1 change(s).
+SQLSEL: INSERT refused -- group aborted in pass 1 -- a member refused before any durable write (23000: MEMBER = M99 names no record of MEMBERS (a new record of LOANS, foreign key LOANS_MEMBERS); nothing was written); the statement was rolled back.
+
+@@GO TOP
+. Recno: 2
+
+@@REPLACE MEMBER WITH 'M99'
+. REPLACE: 23000: MEMBER = M99 names no record of MEMBERS (record 2 of LOANS, foreign key LOANS_MEMBERS); nothing was written.
+
+@@? MEMBER
+. M01
+
+@@CLOSE ALL
+. Closed.
+
+@@python shed.py back_door
+loans before: 4, now: 5. Nobody asked whether member M99 exists.
+
+@@SELECT 1
+. Selected area 1.
+Current area: 1
+
+@@USE MEMBERS
+. Opened MEMBERS (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+
+@@SELECT 2
+. Selected area 2.
+Current area: 2
+
+@@USE LOANS
+. Opened LOANS (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: LOANS.cdx (tag: MEMBER)
+
+@@SQLSEL SELECT LOAN, MEMBER, TOOL FROM LOANS ORDER BY LOAN
+. LOAN | MEMBER | TOOL
+L01 | M03 | LADDER
+L02 | M01 | DRILL
+L03 | M03 | SAW
+L04 | M02 | SANDER
+L99 | M99 | GHOST SAW
+5 row(s) selected.
+SQLSEL: ORDER BY LOAN ASC -- materialized sort over 5 matching row(s).
+
+@@SQLSEL SELECT LOAN, MEMBER, TOOL FROM LOANS WHERE MEMBER = 'M99'
+. SQLSEL: WHERE access path -- CDX seek (tag=MEMBER, key='M99', candidates=0).
+LOAN | MEMBER | TOOL
+0 row(s) selected.
+
+@@FKEY VALIDATE
+.   LOANS_MEMBERS: 1 record(s) of LOANS name no MEMBERS record
+    record 5: MEMBER = M99
+FKEY VALIDATE: FAILED - 1 foreign key(s), 1 with orphans, 0 not checked
+
+@@SQLSEL DELETE FROM LOANS WHERE LOAN = 'L99'
+. [INDEX TRACE] apply_replace rec=5 before=1 after=1 emitted_del=0 emitted_ins=0 skipped=2 ok=yes staleBefore=no leftStale=no tags=[]
+SQLSEL: DELETE affected 1 row(s); committed through table buffer + WAL.
+
+@@FKEY VALIDATE
+.   LOANS_MEMBERS: every reference names a record of MEMBERS
+FKEY VALIDATE: PASS - 1 foreign key(s), 0 with orphans, 0 not checked
+
+===== Step 9
+
+@@SELECT 3
+. Selected area 3.
+Current area: 3
+
+@@USE &_DATA/tmp/codd/shed/schemas/SYSFKEY
+. Opened SYSFKEY (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+
+@@SQLSEL UPDATE SYSFKEY SET ENFORCE = 'SOFT' WHERE FKEY_NAME = 'LOANS_MEMBERS' AND ACTIVE = 'T'
+. SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+
+@@SQLSEL INSERT INTO LOANS (LOAN, MEMBER, TOOL, DAYS) VALUES ('L06', 'M99', 'RAKE', 2)
+. [INDEX TRACE] apply_replace rec=6 before=0 after=1 emitted_del=0 emitted_ins=1 skipped=0 ok=yes staleBefore=no leftStale=no tags=[+MEMBER]
+SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+
+@@FKEY VALIDATE
+.   LOANS_MEMBERS: 1 record(s) of LOANS name no MEMBERS record
+    record 6: MEMBER = M99
+FKEY VALIDATE: FAILED - 1 foreign key(s), 1 with orphans, 0 not checked
+
+@@SQLSEL DELETE FROM LOANS WHERE LOAN = 'L06'
+. [INDEX TRACE] apply_replace rec=6 before=1 after=1 emitted_del=0 emitted_ins=0 skipped=2 ok=yes staleBefore=no leftStale=no tags=[]
+SQLSEL: DELETE affected 1 row(s); committed through table buffer + WAL.
+
+@@FKEY ENFORCE LOANS_MEMBERS
+. FKEY: LOANS_MEMBERS  LOANS (MEMBER) -> MEMBERS unique key UK_MEMBERS  ENFORCED
+  Deleting a MEMBERS record now reads LOANS (6 record(s)) to look for its children.
+
+@@SQLSEL INSERT INTO LOANS (LOAN, MEMBER, TOOL, DAYS) VALUES ('L07', 'M99', 'RAKE', 2)
+. COMMIT: refused -- 23000: MEMBER = M99 names no record of MEMBERS (a new record of LOANS, foreign key LOANS_MEMBERS); nothing was written; the buffer is kept.
+ROLLBACK: discarded 1 change(s).
+SQLSEL: INSERT refused -- group aborted in pass 1 -- a member refused before any durable write (23000: MEMBER = M99 names no record of MEMBERS (a new record of LOANS, foreign key LOANS_MEMBERS); nothing was written); the statement was rolled back.
+
+===== Step 10
+
+@@python shed.py sqlite
+SQLite 3.55.0
+rule  3  SELECT NAME FROM MEMBERS WHERE PHONE IS NULL
+         -> [('BEECH OMAR',)]
+rule  4  SELECT type, name FROM sqlite_schema WHERE sql IS NOT NULL
+         -> [('table', 'MEMBERS'), ('table', 'LOANS'), ('view', 'RIVERTON')]
+rule  6  UPDATE RIVERTON SET PHONE = '555-0199' WHERE MEMBER = 'M01'
+         -> refused: cannot modify RIVERTON because it is a view
+rule 10  INSERT INTO LOANS VALUES ('L99', 'M99', 'GHOST SAW')
+         -> done
+rule 10  DELETE FROM LOANS
+         -> done
+rule 10  PRAGMA foreign_keys = ON
+         -> done
+rule 10  INSERT INTO LOANS VALUES ('L99', 'M99', 'GHOST SAW')
+         -> refused: FOREIGN KEY constraint failed
+
+DotTalk++ return code 0
+
+===== The tests
+test_10_sqlite_has_its_own_weak_points (test_score.TheLesson.test_10_sqlite_has_its_own_weak_points) ... ok
+test_1_two_ways_to_the_second_member (test_score.TheLesson.test_1_two_ways_to_the_second_member) ... ok
+test_2_unknown_is_not_equal_and_not_different (test_score.TheLesson.test_2_unknown_is_not_equal_and_not_different) ... ok
+test_3_the_rule_is_a_row (test_score.TheLesson.test_3_the_rule_is_a_row) ... ok
+test_4_sql_does_not_make_tables (test_score.TheLesson.test_4_sql_does_not_make_tables) ... ok
+test_5_an_index_changes_the_first_record_and_not_the_answer (test_score.TheLesson.test_5_an_index_changes_the_first_record_and_not_the_answer) ... ok
+test_6_a_view_hides_the_split_and_takes_no_change (test_score.TheLesson.test_6_a_view_hides_the_split_and_takes_no_change) ... ok
+test_7_many_rows_change_at_once (test_score.TheLesson.test_7_many_rows_change_at_once) ... ok
+test_8_both_languages_keep_the_rule (test_score.TheLesson.test_8_both_languages_keep_the_rule) ... ok
+test_8_the_back_door_breaks_two_rules (test_score.TheLesson.test_8_the_back_door_breaks_two_rules) ... ok
+test_9_the_row_in_the_catalog_is_the_rule (test_score.TheLesson.test_9_the_row_in_the_catalog_is_the_rule) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests
+
+OK
+
+===== The tests with the foreign key check switched off (DOTTALK_FKEY_CHECK=0): they must fail
+FAIL: test_8_both_languages_keep_the_rule (test_score.TheLesson.test_8_both_languages_keep_the_rule)
+FAIL: test_8_the_back_door_breaks_two_rules (test_score.TheLesson.test_8_the_back_door_breaks_two_rules)
+FAIL: test_9_the_row_in_the_catalog_is_the_rule (test_score.TheLesson.test_9_the_row_in_the_catalog_is_the_rule)
+Ran 11 tests
+FAILED (failures=3)

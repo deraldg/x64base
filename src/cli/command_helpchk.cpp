@@ -252,7 +252,8 @@ static std::string compact_set_family_target(const std::string& token)
         {"SETCDX",    "SET CDX"},
         {"SETLMDB",   "SET LMDB"},
         {"SETNEAR",   "SET NEAR"},
-        {"SETUNIQUE", "SET UNIQUE"}
+        {"SETUNIQUE", "SET UNIQUE"},
+        {"SETAUTOINC", "SET AUTOINC"}
     };
 
     const auto it = kMap.find(compact_token(token));

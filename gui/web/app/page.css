@@ -7,25 +7,36 @@
  * owner: member.derald
  * status: experimental
  *
- * The bands are the wx apps' own (band_colour() in gui/uidef/uidef_grid.cpp), light and
- * dark. Everything else stays out of their way. Fonts are the computer's: nothing here
- * is fetched from anywhere.
+ * The colors are one theme: a row of HOUSE_Themes (dottalkpp/data/apps/README.md,
+ * "Themes"), read by lib/theme.js, which gives each name below its -light and -dark. The
+ * colors written here are what is drawn without that table: green-bar paper, all made from
+ * --color. Nothing below the theme names a color of its own, apart from shadows and the
+ * red of a refusal. Fonts are the computer's: nothing here is fetched from anywhere.
  */
 :root {
-  color-scheme: light dark;
-  --paper: light-dark(#ffffff, #18211b);
-  --band: light-dark(#d0e8d0, #243e2c);
-  --desk: light-dark(#e6ebe6, #0f1511);
-  --ink: light-dark(#14231a, #e2ece4);
-  --faint: light-dark(#4c6153, #9db3a4);
-  --line: light-dark(#a9c2ab, #3d5a46);
-  --mark: light-dark(#1d5c3a, #8fd3a6);
-  --on-mark: light-dark(#ffffff, #0f1511);
+  color-scheme: light dark;   /* the computer's choice, unless one is picked: below */
+  --color: #1d5c3a;
+  --paper: light-dark(var(--paper-light, #ffffff), var(--paper-dark, oklch(from var(--color) 0.237 calc(c * 0.2) h)));
+  --bar: light-dark(var(--bar-light, oklch(from var(--color) 0.955 calc(c * 0.32) h)), var(--bar-dark, oklch(from var(--color) 0.29 calc(c * 0.4) h)));   /* the stripes in a list */
+  --band: light-dark(var(--band-light, oklch(from var(--color) 0.92 calc(c * 0.42) h)), var(--band-dark, oklch(from var(--color) 0.337 calc(c * 0.53) h)));   /* the open tab, and what the pointer is on */
+  --head: light-dark(var(--head-light, #ffffff), var(--head-dark, oklch(from var(--color) 0.237 calc(c * 0.2) h)));   /* the strip with the menu */
+  --pick: light-dark(var(--pick-light, #ffec9e), var(--pick-dark, #5c4f12));   /* the selected row */
+  --on-pick: light-dark(var(--on-pick-light, var(--ink)), var(--on-pick-dark, var(--ink)));
+  --desk: light-dark(var(--desk-light, oklch(from var(--color) 0.935 calc(c * 0.1) h)), var(--desk-dark, oklch(from var(--color) 0.188 calc(c * 0.14) h)));
+  --ink: light-dark(var(--ink-light, oklch(from var(--color) 0.239 calc(c * 0.31) h)), var(--ink-dark, oklch(from var(--color) 0.933 calc(c * 0.18) h)));
+  --faint: light-dark(var(--faint-light, oklch(from var(--color) 0.471 calc(c * 0.4) h)), var(--faint-dark, oklch(from var(--color) 0.746 calc(c * 0.38) h)));
+  --line: light-dark(var(--line-light, oklch(from var(--color) 0.789 calc(c * 0.49) h)), var(--line-dark, oklch(from var(--color) 0.438 calc(c * 0.56) h)));
+  --rule: light-dark(var(--rule-light, oklch(from var(--color) 0.662 calc(c * 0.58) h)), var(--rule-dark, oklch(from var(--color) 0.568 calc(c * 0.6) h)));   /* grid lines */
+  --mark: light-dark(var(--mark-light, oklch(from var(--color) 0.425 c h)), var(--mark-dark, oklch(from var(--color) 0.809 calc(c * 1.1) h)));   /* buttons, links, focus */
+  --red: light-dark(#a33a1f, #f0a08a);
+  --on-mark: light-dark(var(--on-mark-light, #ffffff), var(--on-mark-dark, oklch(from var(--color) 0.188 calc(c * 0.14) h)));
 }
+:root[data-light="light"] { color-scheme: light; }   /* rules, not a style on the page: the build */
+:root[data-light="dark"] { color-scheme: dark; }     /* rewrites light-dark() and only sees these */
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
   background: var(--desk); color: var(--ink);
   font: 0.9375rem/1.45 "Segoe UI", system-ui, "Noto Sans", sans-serif;
 }
@@ -36,19 +47,49 @@ p { max-width: 65ch; margin: 0.75rem 0; }
 a { color: var(--mark); }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--paper); border-bottom: 1px solid var(--line); }
-header > a { margin-left: auto; color: var(--ink); font-weight: 600; text-decoration: none; }
-header > a + a { margin-left: 0; font-weight: 400; }
-header > a:hover { text-decoration: underline; }
-main { min-height: 0; overflow: auto; }
-footer { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.9rem; padding: 0.25rem 1rem; background: var(--paper); border-top: 1px solid var(--line); color: var(--faint); font-size: 0.875rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 0.4rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--head); border-bottom: 1px solid var(--line); }
+header > .menubar, header > .to-home:not(:has(+ .menubar)) { margin-right: auto; }
+header > a, .do > a { font-weight: 600; text-decoration: none; }
+.do { display: flex; gap: 0.4rem; }   /* these two stay together when the strip needs a second line */
+header > :is(a, button, select), .do > :is(a, button) { margin: 0.15rem 0; padding: 0.25rem 0.6rem; border: 1px solid var(--mark); border-radius: 4px; }
+.do > .go { background: var(--mark); color: var(--on-mark); font-weight: 600; }
+header > :is(a, button, select), .do > :is(a, button):not(.go) { background: var(--paper); color: var(--mark); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+header > select { padding-inline: 0.25rem; field-sizing: content; }   /* as wide as what is chosen, where the browser knows how */
+header > button[aria-pressed="true"] { background: var(--band); box-shadow: inset 0 0 0 1px var(--mark); }
+main { grid-row: 3; min-height: 0; overflow: auto; }
+footer { grid-row: 4; display: flex; justify-content: space-between; gap: 1rem; min-height: 1.9rem; padding: 0.25rem 1rem; background: var(--paper); border-top: 1px solid var(--line); color: var(--faint); font-size: 0.875rem; }
+footer > :first-child { min-width: 0; overflow-wrap: anywhere; }
 footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* a visitor's own copy of the data: its buttons, and the form for one row */
+.practice { grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; padding: 0.35rem 1rem; background: var(--pick); color: var(--on-pick); border-bottom: 1px solid var(--line); }
+.practice p { margin: 0 auto 0 0; }
+.practice button, .does button { padding: 0.25rem 0.8rem; border: 1px solid var(--mark); border-radius: 4px; background: var(--paper); color: var(--mark); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.practice .go, .does .go { background: var(--mark); color: var(--on-mark); }
+.practice .go { margin-left: 0.8rem; }
+@media (max-width: 45rem) { .practice .go { margin-left: 0; } }
+:is(.practice, .do, .does) button:disabled { opacity: 0.6; cursor: default; }
+.boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.8rem 1.2rem; margin: 1rem 0; }
+.box { display: grid; align-content: start; gap: 0.15rem; }
+.box label { font-weight: 600; }
+.box :is(input, textarea) { width: 100%; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: inherit; font: inherit; }
+.box :is(input, textarea):read-only { background: var(--desk); }
+.box [aria-invalid="true"] { border-color: var(--red); }
+.box small { min-height: 1.2em; color: var(--faint); }
+.box .wrong { color: var(--red); }
+.row dl { margin: 0.5rem 0 1rem; }
+.row dl > div { display: flex; gap: 0.6rem; }
+.row dt { min-width: 9rem; color: var(--faint); }
+.row dd { margin: 0; overflow-wrap: anywhere; }
+.does { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 -1.25rem; padding: 0.7rem 0 1.25rem; background: var(--paper); }
+
+.does .refusal { flex-basis: 100%; max-width: none; margin: 0; }
 
 /* menu */
 .menubar, .menubar ul { margin: 0; padding: 0; list-style: none; }
 .menubar { display: flex; }
 .menubar li { position: relative; }
-.menubar button { display: flex; justify-content: space-between; gap: 2.5rem; width: 100%; padding: 0.3rem 0.75rem; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: default; }
+.menubar button { display: flex; justify-content: space-between; gap: 2.5rem; width: 100%; padding: 0.3rem 0.6rem; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: default; }
 .menubar button:focus, .menubar button:hover, .menubar button[aria-expanded="true"] { background: var(--band); }
 .menubar button:focus-visible { outline-offset: -2px; }
 .menubar button[aria-disabled] { color: var(--faint); opacity: 0.75; }
@@ -70,15 +111,44 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 
 /* rows */
 .table { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.6rem; height: 100%; padding: 0.9rem 1rem 1rem; }
-.paper { overflow: auto; background: var(--paper); border: 1px solid var(--line); }
+.paper { --left: none; --right: none; --high: calc(1lh + 0.56rem); overflow: auto; background: var(--paper); border: 1px solid var(--line); }
 .paper table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
 .paper th { position: sticky; top: 0; background: var(--paper); border-bottom: 2px solid var(--line); font-weight: 600; text-align: left; white-space: nowrap; }
 .paper th, .paper td { padding: 0.28rem 0.8rem; }
 .paper td { max-width: 26rem; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .paper .right { text-align: right; }
-.paper tbody tr:nth-child(even) { background: var(--band); }
-.paper tbody tr[aria-selected="true"] { background: var(--mark); color: var(--on-mark); font-weight: 600; }
-.paper p { position: sticky; left: 0; padding: 0 0.8rem; }
+:root[data-stripe="1"] .paper tbody tr[role="row"]:nth-child(2n),
+:root[data-stripe="2"] .paper tbody tr[role="row"]:is(:nth-child(4n + 3), :nth-child(4n + 4)),
+:root[data-stripe="3"] .paper tbody tr[role="row"]:is(:nth-child(6n + 4), :nth-child(6n + 5), :nth-child(6n + 6)) { background: var(--bar); }
+:root[data-stripe] .paper tbody tr[aria-selected="true"] { background: var(--pick); color: var(--on-pick); font-weight: 600; }
+:root[data-grid] .paper :is(th, td) { border-right: 1px solid var(--rule); }
+:root[data-grid] .paper [role="row"] td { border-bottom: 1px solid var(--rule); }
+/* below the last row the stripes and the lines go on: one tall row, painted as many */
+.paper tbody tr { background-color: var(--paper); }
+.paper .rest td { padding: 0; }
+.paper .rest { --bars: linear-gradient(transparent, transparent); --lines: linear-gradient(transparent, transparent); background-image: var(--lines), var(--bars); background-size: 100% var(--high), 100% calc(var(--high) * 2 * var(--stripe)); background-position: 0 0, 0 calc(var(--high) * -1 * var(--rows)); }
+:root { --stripe: 1; }
+:root[data-stripe="2"] { --stripe: 2; }
+:root[data-stripe="3"] { --stripe: 3; }
+:root[data-stripe]:not([data-stripe="0"]) .paper .rest { --bars: linear-gradient(transparent 50%, var(--bar) 50%); }
+:root[data-grid] .paper .rest { --lines: linear-gradient(transparent calc(100% - 1px), var(--rule) calc(100% - 1px)); }
+.paper .say td { max-width: none; white-space: normal; border-right: 0; }
+.paper .say p { position: sticky; left: 2.5rem; width: fit-content; margin: 0.3rem 0; }
+
+/* the row selector: a hole for each row, at the edge of the paper. A click there is a click on
+   the row. Which sides: the person's choice, else what the screen says. */
+:root:is([data-selector="left"], [data-selector="both"]) .paper,
+:root:not([data-selector]) .paper:is([data-selector="left"], [data-selector="both"]) { --left: table-cell; }
+:root:is([data-selector="right"], [data-selector="both"]) .paper,
+:root:not([data-selector]) .paper:is([data-selector="right"], [data-selector="both"]) { --right: table-cell; }
+.paper tr { --hole: radial-gradient(circle at center, var(--punch, var(--desk)) 0 0.4rem, var(--faint) 0.42rem 0.45rem, transparent 0.48rem); }
+.paper tr::before, .paper tr::after { content: ""; position: sticky; z-index: 1; width: 1.6rem; min-width: 1.6rem; background-color: inherit; }
+.paper tr::before { display: var(--left); left: 0; border-right: 1px dotted var(--faint); }
+.paper tr::after { display: var(--right); right: 0; border-left: 1px dotted var(--faint); }
+.paper thead tr::before, .paper thead tr::after { top: 0; z-index: 2; background: var(--paper); border-bottom: 2px solid var(--line); }
+.paper tbody tr[role="row"]:is(:hover, [aria-selected="true"]) { --punch: var(--mark); }
+.paper tbody tr[role="row"]::before, .paper tbody tr[role="row"]::after { background-image: var(--hole); cursor: pointer; }
+.paper .rest::before, .paper .rest::after { background-color: var(--paper); background-image: var(--hole), var(--bars); background-size: 100% var(--high), 100% calc(var(--high) * 2 * var(--stripe)); background-position: 0 0, 0 calc(var(--high) * -1 * var(--rows)); }
 .paper[aria-busy="true"] tbody { opacity: 0.45; transition: opacity 0.1s 0.25s; }
 .paper button.link { padding: 0; border: 0; background: none; color: var(--mark); font: inherit; text-decoration: underline; cursor: pointer; }
 .wait { padding: 1rem 1.5rem; }
@@ -104,11 +174,13 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 .sql form button[type="submit"]:enabled { background: var(--mark); border-color: var(--mark); color: var(--on-mark); }
 .sql form button:disabled { opacity: 0.5; cursor: default; }
 .sql form span { color: var(--faint); font-variant-numeric: tabular-nums; }
-.sql .refusal { padding: 0.5rem 0.7rem; border-left: 3px solid light-dark(#a33a1f, #f0a08a); background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; }
+.refusal { padding: 0.5rem 0.7rem; border-left: 3px solid var(--red); background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; }
 .null { color: var(--faint); font-style: italic; }
 [aria-selected="true"] .null { color: inherit; }
 
 @media (max-width: 48rem) {
+  header { justify-content: flex-start; padding-left: 1rem; }   /* from the left, or a long menu loses its first words */
+  .menubar { flex-wrap: wrap; }
   .sql { grid-template: auto auto 8rem minmax(12rem, 1fr) / minmax(0, 1fr); overflow: auto; }
   .sql aside { grid-row: 3; }
 }
@@ -140,4 +212,4 @@ dialog { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 4rem); 
 dialog::backdrop { background: rgb(10 25 16 / 0.35); }
 dialog > div { padding: 1.25rem 1.5rem; }
 dialog .tables ul { height: 50vh; overflow: auto; columns: auto; }
-dialog button, .trouble button { margin-top: 1rem; padding: 0.35rem 1rem; border: 1px solid var(--line); border-radius: 4px; background: var(--band); color: inherit; font: inherit; cursor: pointer; }
+dialog > div > button, .trouble button { margin-top: 1rem; padding: 0.35rem 1rem; border: 1px solid var(--line); border-radius: 4px; background: var(--band); color: inherit; font: inherit; cursor: pointer; }

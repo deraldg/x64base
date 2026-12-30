@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: tests
+# layer: test
+# owns: the CLI end-to-end of a VFP AUTOINC field: header bytes, two programs, copies, refusals, a table Visual FoxPro made
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python src/tests/test_vfp_autoinc_cli.py <dottalkpp program>
+# invoked_by: ctest dottalkpp_vfp_autoinc_test
+"""A VFP table keeps the mark, the next number and the step of an AUTOINC field in its own header.
+
+Each case types its lines and then reads the file's bytes, so what counts is what another program would find.
+The byte layout was measured on tables Visual FoxPro 9 wrote (2026-12-30).
+
+    python3 src/tests/test_vfp_autoinc_cli.py <dottalkpp program>
+
+-v prints what the program said in a failed case. Exit 0: every case held. Everything is written to a temporary folder.
+"""
+import base64
+import re
+import struct
+import sys
+import tempfile
+import zlib
+from pathlib import Path
+
+from test_two_program_writes_cli import Program
+
+# Written by Visual FoxPro 9: CREATE TABLE a2 FREE (ID I AUTOINC NEXTVALUE 5 STEP 2, NAME V(10) NULL), then one INSERT.
+FROM_FOXPRO = zlib.decompress(base64.b64decode(
+    "eNozkuKRY2RgYOhgFGDAAMwMDJ4ucJ4nSB0LAw87kGKCCfo5+rpCmWGsQIILIQUG8X6lOTluOYnpxQwG/EA+IwMrijwvwygAAQVQsOTnpSqAATOjFABCFAoK"))
+MAKE = "CREATE VFP T (ID AUTOINC, NAME C(10))"
+
+
+def table(folder, name="T"):
+    """The version byte, {field: (flags, next, step)} and the ID of every record, straight from the file."""
+    path = next(p for p in (Path(folder) / "dbf").iterdir() if p.name.upper() == name + ".DBF")
+    d = path.read_bytes()
+    count, start, size = struct.unpack_from("<IHH", d, 4)
+    fields, where, at = {}, {}, 32
+    while d[at] != 0x0D:
+        n = d[at:at + 11].split(b"\0")[0].decode().upper()
+        fields[n] = (d[at + 18], struct.unpack_from("<i", d, at + 19)[0], d[at + 23])
+        where[n] = struct.unpack_from("<I", d, at + 12)[0]
+        at += 32
+    ids = []
+    for r in range(count):
+        raw = d[start + r * size + where["ID"]:][:4]
+        ids.append(None if raw in (b"    ", b"\0\0\0\0") else struct.unpack("<i", raw)[0])
+    return d[0], fields, ids
+
+
+CASES = []
+
+
+def case(f):
+    CASES.append(f)
+    return f
+
+
+def expect(name, got, want):
+    return [] if got == want else [f"{name} is {got}, not {want}"]
+
+
+@case
+def the_mark_is_what_foxpro_writes(p, folder):
+    p.say(MAKE, "APPEND", "APPEND", "CLOSE")
+    v, f, ids = table(folder)
+    return expect("version", v, 0x31) + expect("ID", f["ID"], (0x0C, 3, 1)) + expect("NAME", f["NAME"], (0, 0, 0)) + expect("ids", ids, [1, 2])
+
+
+@case
+def off_puts_the_header_back(p, folder):
+    p.say(MAKE, "APPEND", "SET AUTOINC FIELD ID OFF", "APPEND", "CLOSE")
+    v, f, ids = table(folder)
+    return expect("version", v, 0x30) + expect("ID", f["ID"], (0, 0, 0)) + expect("ids", ids, [1, None])
+
+
+@case
+def a_table_from_foxpro_goes_on(p, folder):
+    (Path(folder) / "dbf" / "T.dbf").write_bytes(FROM_FOXPRO)
+    said = p.say("USE T", "SET AUTOINC", "APPEND", 'REPLACE NAME WITH "two"', "CLOSE")
+    v, f, ids = table(folder)
+    return (expect("version", v, 0x32) + expect("ID", f["ID"], (0x0C, 9, 2)) + expect("ids", ids, [5, 7])
+            + ([] if "next 7, step 2" in said else ["SET AUTOINC did not report next 7, step 2"]))
+
+
+@case
+def a_table_with_rows_starts_above_them(p, folder):
+    p.say("CREATE VFP T (ID I, NAME C(10))", "APPEND", "REPLACE ID WITH 40", "APPEND", "REPLACE ID WITH 7", "GO 1", "DELETE",
+          "SET AUTOINC FIELD ID", "APPEND", "CLOSE")
+    _, f, ids = table(folder)
+    return expect("ID", f["ID"], (0x0C, 42, 1)) + expect("ids", ids, [40, 7, 41])
+
+
+@case
+def two_programs_never_draw_the_same_number(p, folder):
+    p.say(MAKE)
+    q = Program(ENGINE, folder, table=None)
+    q.say("USE T")
+    for _ in range(3):
+        p.say("APPEND")
+        q.say("APPEND 2")
+        p.say("TABLE ON", "APPEND", 'REPLACE NAME WITH "x"', "COMMIT", "TABLE OFF")
+    q.quit()
+    p.say("CLOSE")
+    _, f, ids = table(folder)
+    # A COMMIT that finds its record number taken draws again, so a number may be skipped. None is used twice.
+    return expect("rows", len(ids), 12) + expect("ids", ids, sorted(set(ids))) + expect("ID", f["ID"], (0x0C, ids[-1] + 1, 1))
+
+
+@case
+def the_number_cannot_be_written(p, folder):
+    said = p.say(MAKE, "APPEND", "REPLACE ID WITH 9", "REPLACE ALL ID WITH 9", "CALCWRITE ID = 9", "MULTIREP ID WITH 9",
+                 "SQLSEL UPDATE T SET ID = 9 WHERE ID = 1", "SQLSEL INSERT INTO T (ID, NAME) VALUES (9, 'x')",
+                 "TABLE ON", "REPLACE ID WITH 9", "COMMIT", "TABLE OFF", "CLOSE")
+    _, f, ids = table(folder)
+    return expect("ids", ids, [1]) + expect("ID", f["ID"], (0x0C, 2, 1)) + ([] if "AUTOINC" in said else ["no refusal was printed"])
+
+
+@case
+def import_onto_it_is_refused(p, folder):
+    (Path(folder) / "dbf" / "in.csv").write_text("ID,NAME\n9,x\n")
+    (Path(folder) / "dbf" / "ok.csv").write_text("NAME\nx\ny\n")
+    here = Path(folder).as_posix() + "/dbf"
+    said = p.say(MAKE, "APPEND", f"IMPORTSQL FILE {here}/in.csv TO T DELIM COMMA", f"IMPORTSQL FILE {here}/ok.csv TO T DELIM COMMA",
+                 f"IMPORT {here}/in.csv", f"IMPORT {here}/ok.csv", "CLOSE")
+    _, f, ids = table(folder)
+    return expect("ids", ids, [1, 2, 3, 4, 5]) + expect("ID", f["ID"], (0x0C, 6, 1)) + expect("refusals", said.count("is an AUTOINC field"), 2)
+
+
+@case
+def import_numbers_an_x64_key(p, folder):
+    (Path(folder) / "dbf" / "keys.csv").write_text("ID,NAME\n77,x\n5,y\n")
+    (Path(folder) / "dbf" / "ok.csv").write_text("NAME\nx\ny\n")
+    here = Path(folder).as_posix() + "/dbf"
+    said = p.say("CREATE X64 T (ID N(6), NAME C(10))", "SET UNIQUE FIELD ID PRIMARY", "APPEND", f"IMPORT {here}/ok.csv", f"IMPORT {here}/keys.csv",
+                 "APPEND", f"IMPORT {here}/ok.csv", "SCAN", '? "NO" + STR(ID,6) + "-" + TRIM(NAME) + "."', "ENDSCAN", "CLOSE")
+    return expect("rows", re.findall(r"NO +(\d+-\w*)\.", said), ["1-", "2-x", "3-y", "77-x", "5-y", "78-", "79-x", "80-y"])
+
+
+@case
+def the_older_insert_numbers_its_row(p, folder):
+    wrong = []
+    for make in ([MAKE], ["CREATE X64 T2 (ID N(6), NAME C(10))", "SET UNIQUE FIELD ID PRIMARY"]):
+        said = p.say(*make, "APPEND", 'INSERT NAME="a"', 'INSERT (NAME) VALUES ("b"), ("c")', "TABLE ON", 'INSERT NAME="d"', "COMMIT", "TABLE OFF",
+                     "SCAN", '? "NO" + STR(ID,6) + "-" + TRIM(NAME) + "."', "ENDSCAN")
+        wrong += expect(make[0], re.findall(r"NO +(\d+-\w*)\.", said), ["1-", "2-a", "3-b", "4-c", "5-d"])
+    return wrong
+
+
+@case
+def copies_keep_the_counter(p, folder):
+    said = p.say(MAKE, "APPEND 3", "SET AUTOINC FIELD ID NEXT 10 STEP 5", "COPY TO CV AS VFP", "COPY TO CX AS X64", "SORT TO SV ON ID",
+                 "FIELDMGR APPEND EXTRA C(5)", "CLOSE")
+    wrong = expect("X64 copy version", table(folder, "CX")[0], 0x64)
+    for name in ("T", "CV", "SV"):
+        v, f, ids = table(folder, name)
+        wrong += expect(name, (v, f["ID"], ids), (0x31, (0x0C, 10, 5), [1, 2, 3]))
+    return wrong + ([] if "AUTOINC ID not carried" in said else ["COPY AS X64 did not say the mark was left behind"])
+
+
+@case
+def ddl_numbers_above_its_seed(p, folder):
+    here = Path(folder).as_posix() + "/dbf"
+    (Path(here) / "s.json").write_text('{"version":"1.0","name":"T","fields":[{"name":"ID","type":"AUTOINC"},{"name":"NAME","type":"C","length":10}]}')
+    (Path(here) / "s.csv").write_text("ID,NAME\n4,a\n9,b\n")
+    said = p.say(f"DDL CREATE DBF VFP {here}/T.dbf FROM {here}/s.json SEED CSV {here}/s.csv", f"DDL CREATE DBF X64 {here}/N.dbf FROM {here}/s.json",
+                 "USE T", "APPEND", "CLOSE")
+    _, f, ids = table(folder)
+    return (expect("ids", ids, [4, 9, 10]) + expect("ID", f["ID"], (0x0C, 11, 1))
+            + ([] if "primary_key" in said and not (Path(here) / "N.dbf").exists() else ["X64 was not refused"]))
+
+
+@case
+def what_cannot_carry_it_is_refused(p, folder):
+    said = p.say("CREATE VFP T (ID I NULL, N N(6), I2 I, NAME C(5))", "SET AUTOINC FIELD ID", "SET AUTOINC FIELD N", "SET AUTOINC FIELD NAME",
+                 "SET AUTOINC FIELD NOPE", "SET AUTOINC FIELD I2 STEP 0", "SET AUTOINC FIELD I2 NEXT x", "CREATE X64 X (ID AUTOINC)",
+                 "CREATE FOX26 F (ID AUTOINC)", "CREATE VFP D (A AUTOINC, B AUTOINC)", "USE T", "SET AUTOINC FIELD I2", "SET AUTOINC FIELD ID", "CLOSE")
+    v, f, _ = table(folder)
+    made = sorted(q.stem.upper() for q in (Path(folder) / "dbf").glob("*.dbf"))
+    return (expect("tables", made, ["T"]) + expect("version", v, 0x31) + expect("I2", f["I2"], (0x0C, 1, 1)) + expect("N", f["N"], (0, 0, 0))
+            + expect("refusals", len(re.findall("refused --", said)), 7))
+
+
+def main():
+    global ENGINE
+    ENGINE = str(Path(sys.argv[1]).resolve())
+    failed = 0
+    for f in CASES:
+        with tempfile.TemporaryDirectory() as folder:
+            for sub in ("dbf", "indexes", "lmdb"):
+                (Path(folder) / sub).mkdir()
+            p = Program(ENGINE, folder, table=None)
+            said, plain = [], p.say
+            p.say = lambda *a: said.append(plain(*a)) or said[-1]
+            try:
+                wrong = f(p, folder)
+            except (RuntimeError, KeyError, StopIteration) as e:
+                wrong = [f"{type(e).__name__}: {e}"]
+            p.quit()
+        failed += bool(wrong)
+        print(f"{'FAIL' if wrong else 'ok  '} {f.__name__.replace('_', ' ')}{': ' if wrong else ''}{'; '.join(wrong)}")
+        if wrong and "-v" in sys.argv:
+            print("".join(said))
+    print(f"{len(CASES) - failed} of {len(CASES)} cases held")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

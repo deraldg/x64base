@@ -66,12 +66,16 @@ public:
         auto* column = new wxBoxSizer(wxVERTICAL);
         auto* split = new wxSplitterWindow(all, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                                            wxSP_LIVE_UPDATE | wxSP_3DSASH);
-        grid_ = new wxListCtrl(split, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
+        auto* sheet = new wxPanel(split);   // room for the row selector beside the list (uidef_paper.hpp)
+        grid_ = new wxListCtrl(sheet, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
+        auto* beside = new wxBoxSizer(wxHORIZONTAL);
+        beside->Add(grid_, 1, wxEXPAND);
+        sheet->SetSizer(beside);
         record_ = new wxScrolledWindow(split);
         record_->SetScrollRate(10, 10);
         split->SetMinimumPaneSize(FromDIP(80));
         split->SetSashGravity(0.5);
-        split->SplitHorizontally(grid_, record_);
+        split->SplitHorizontally(sheet, record_);
         column->Add(split, 1, wxEXPAND);
 
         auto* bar = new wxWrapSizer(wxHORIZONTAL, 0);   // large letters: a second line, not cut-off buttons
@@ -158,7 +162,7 @@ public:
         // Half for the rows, half for the record, once the window has its size.
         CallAfter([this] {
             Layout();
-            auto* split = static_cast<wxSplitterWindow*>(grid_->GetParent());
+            auto* split = static_cast<wxSplitterWindow*>(record_->GetParent());
             split->SetSashPosition(split->GetClientSize().y / 2);
         });
     }

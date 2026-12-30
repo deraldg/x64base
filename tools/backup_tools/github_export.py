@@ -28,6 +28,10 @@ This tool writes all of it under --out:
 into it once (keyed by asset id and size) and PR detail is re-fetched only when
 the PR's updated_at changes, so a nightly run fetches only what is new.
 
+GitHub sometimes answers late or not at all. A call that fails that way is tried
+four times. If one PR or release still cannot be read, it is named as an error and
+the rest is exported all the same; of a PR, the copy from an earlier night is kept.
+
 The shipped index is one entry per merged PR and per published release:
 repository, number or tag, title, date, AIF ids, gate result counts parsed
 from the PR body's gate table, and the GitHub URL. It holds no local paths, so
@@ -47,6 +51,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -56,19 +62,51 @@ AIF_RE = re.compile(r"\bAIF-(\d{3})\b", re.IGNORECASE)
 GATE_ROW_RE = re.compile(r"^\|[^|\n]*\|\s*(PASS|FAIL|ADVISORY|SKIP|WARN|RED|GREEN|BLOCKED)\s*\|", re.MULTILINE)
 
 
+WAITS = (5, 20, 60)             # seconds before the second, third and fourth try
+JSON_LIMIT, FILE_LIMIT = 300, 1800
+PATIENCE = 900                 # seconds lost to failed calls in one run; then GitHub is taken to be down
+_lost = 0.0
+# An answer that will be the same next time: no such thing, not allowed, not signed in.
+FINAL_RE = re.compile(r"HTTP 4(?!08|29)\d\d|gh auth login")
+
+
 class ExportError(RuntimeError):
     pass
 
 
+def gh(what: str, args: list[str], limit: int, dest: Path | None = None) -> bytes:
+    """Run gh, again when GitHub did not answer. -> its output, or b"" when it went to `dest`."""
+    global _lost
+    for wait in (*WAITS, None):
+        if _lost > PATIENCE:
+            raise ExportError(f"{what} was not asked for: GitHub has not been answering tonight")
+        began = time.monotonic()
+        with (dest.open("wb") if dest else tempfile.TemporaryFile()) as out:
+            try:
+                proc = subprocess.run(["gh", "api", *args], stdout=out, stderr=subprocess.PIPE, timeout=limit)
+                if proc.returncode == 0:
+                    if dest:
+                        return b""
+                    out.seek(0)
+                    return out.read()
+                why = f"exited {proc.returncode}: {proc.stderr.decode('utf-8', 'replace').strip()}"
+            except subprocess.TimeoutExpired:
+                why = f"gave no answer in {limit} s"
+        _lost += time.monotonic() - began + (wait or 0)
+        limited = "rate limit" in why.lower()
+        if wait is None or (FINAL_RE.search(why) and not limited):
+            break
+        print(f"  {what} {why}; trying again in {wait} s", flush=True)
+        time.sleep(wait)
+    raise ExportError(f"{what} {why}")
+
+
 def gh_json(endpoint: str, paginate: bool = False) -> Any:
     """GET a GitHub API endpoint through gh; paginated lists are flattened."""
-    cmd = ["gh", "api", "-H", "Accept: application/vnd.github+json", endpoint]
+    args = ["-H", "Accept: application/vnd.github+json", endpoint]
     if paginate:
-        cmd += ["--paginate", "--slurp"]
-    proc = subprocess.run(cmd, capture_output=True)
-    if proc.returncode != 0:
-        raise ExportError(f"gh api {endpoint} exited {proc.returncode}: {proc.stderr.decode('utf-8', 'replace').strip()}")
-    data = json.loads(proc.stdout.decode("utf-8"))
+        args += ["--paginate", "--slurp"]
+    data = json.loads(gh(f"gh api {endpoint}", args, JSON_LIMIT).decode("utf-8"))
     if paginate:
         flat: list[Any] = []
         for page in data:
@@ -80,13 +118,12 @@ def gh_json(endpoint: str, paginate: bool = False) -> Any:
 def gh_download_asset(repo: str, asset_id: int, dest: Path) -> None:
     tmp = dest.with_name(dest.name + ".part")
     tmp.parent.mkdir(parents=True, exist_ok=True)
-    with tmp.open("wb") as fh:
-        proc = subprocess.run(
-            ["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{asset_id}"],
-            stdout=fh, stderr=subprocess.PIPE)
-    if proc.returncode != 0:
+    try:
+        gh(f"asset {asset_id} of {repo}",
+           ["-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{asset_id}"], FILE_LIMIT, tmp)
+    except ExportError:
         tmp.unlink(missing_ok=True)
-        raise ExportError(f"asset {asset_id} of {repo} exited {proc.returncode}: {proc.stderr.decode('utf-8', 'replace').strip()}")
+        raise
     tmp.replace(dest)
 
 
@@ -125,29 +162,37 @@ def gate_counts(body: str | None) -> dict[str, int]:
     return counts
 
 
-def export_pulls(repo: str, repo_dir: Path, cache_dir: Path, log) -> list[dict[str, Any]]:
-    pulls = gh_json(f"repos/{repo}/pulls?state=all&per_page=100", paginate=True)
+def export_pulls(repo: str, repo_dir: Path, cache_dir: Path, log, errors: list[str]) -> list[dict[str, Any]]:
+    try:
+        pulls = gh_json(f"repos/{repo}/pulls?state=all&per_page=100", paginate=True)
+    except ExportError as exc:
+        have = sorted((cache_dir / "pulls" / safe_name(repo)).glob("*.json"), key=lambda f: -int(f.stem))
+        pulls = [json.loads(f.read_text(encoding="utf-8"))["pull"] for f in have]
+        errors.append(f"{repo}: the list of PRs could not be read ({exc}); the {len(pulls)} of earlier nights are kept")
+        log(f"  FAILED {errors[-1]}")
     shipped: list[dict[str, Any]] = []
     fetched = 0
     for pr in pulls:
         n = pr["number"]
         cached = cache_dir / "pulls" / safe_name(repo) / f"{n}.json"
-        record = None
-        if cached.exists():
-            old = json.loads(cached.read_text(encoding="utf-8"))
-            if old.get("pull", {}).get("updated_at") == pr.get("updated_at"):
-                record = old
+        old = json.loads(cached.read_text(encoding="utf-8")) if cached.exists() else None
+        record = old if old and old.get("pull", {}).get("updated_at") == pr.get("updated_at") else None
         if record is None:
-            record = {
-                "pull": gh_json(f"repos/{repo}/pulls/{n}"),
-                "issue_comments": gh_json(f"repos/{repo}/issues/{n}/comments?per_page=100", paginate=True),
-                "reviews": gh_json(f"repos/{repo}/pulls/{n}/reviews?per_page=100", paginate=True),
-                "review_comments": gh_json(f"repos/{repo}/pulls/{n}/comments?per_page=100", paginate=True),
-            }
-            write_json(cached, record)
-            fetched += 1
-        (repo_dir / "pulls").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(cached, repo_dir / "pulls" / f"{n}.json")
+            try:
+                record = {
+                    "pull": gh_json(f"repos/{repo}/pulls/{n}"),
+                    "issue_comments": gh_json(f"repos/{repo}/issues/{n}/comments?per_page=100", paginate=True),
+                    "reviews": gh_json(f"repos/{repo}/pulls/{n}/reviews?per_page=100", paginate=True),
+                    "review_comments": gh_json(f"repos/{repo}/pulls/{n}/comments?per_page=100", paginate=True),
+                }
+                write_json(cached, record)
+                fetched += 1
+            except ExportError as exc:
+                errors.append(f"{repo} PR {n}: {exc}; " + ("the copy of an earlier night is kept" if old else "only its body is kept"))
+                log(f"  FAILED {errors[-1]}")
+                # Never cached, so the next night asks again.
+                record = old or {"pull": pr, "issue_comments": [], "reviews": [], "review_comments": [], "incomplete": True}
+        write_json(repo_dir / "pulls" / f"{n}.json", record)
         p = record["pull"]
         if p.get("merged_at"):
             shipped.append({
@@ -169,7 +214,7 @@ def export_pulls(repo: str, repo_dir: Path, cache_dir: Path, log) -> list[dict[s
     return shipped
 
 
-def export_releases(repo: str, repo_dir: Path, cache_dir: Path, log) -> list[dict[str, Any]]:
+def export_releases(repo: str, repo_dir: Path, cache_dir: Path, log, errors: list[str]) -> list[dict[str, Any]]:
     releases = gh_json(f"repos/{repo}/releases?per_page=100", paginate=True)
     shipped: list[dict[str, Any]] = []
     downloaded = 0
@@ -181,11 +226,16 @@ def export_releases(repo: str, repo_dir: Path, cache_dir: Path, log) -> list[dic
         asset_rows = []
         for a in rel.get("assets", []):
             cached = cache_dir / "assets" / safe_name(repo) / str(a["id"]) / safe_name(a["name"])
-            if not cached.exists() or cached.stat().st_size != a["size"]:
-                gh_download_asset(repo, a["id"], cached)
-                downloaded += 1
-            if cached.stat().st_size != a["size"]:
-                raise ExportError(f"{repo} {tag} {a['name']}: {cached.stat().st_size} bytes, GitHub says {a['size']}")
+            try:
+                if not cached.exists() or cached.stat().st_size != a["size"]:
+                    gh_download_asset(repo, a["id"], cached)
+                    downloaded += 1
+                if cached.stat().st_size != a["size"]:
+                    raise ExportError(f"{cached.stat().st_size} bytes, GitHub says {a['size']}")
+            except ExportError as exc:
+                errors.append(f"{repo} {tag} {a['name']}: {exc}")
+                log(f"  FAILED {errors[-1]}")
+                continue
             dest = rel_dir / "assets" / safe_name(a["name"])
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(cached, dest)
@@ -246,12 +296,14 @@ def main(argv: list[str] | None = None) -> int:
     root.mkdir(parents=True)
     items: list[dict[str, Any]] = []
     errors: list[str] = []
+    whole_lists = True
     for repo in repos:
         repo_dir = root / safe_name(repo.replace("/", "__"))
         for step in (export_pulls, export_releases):
             try:
-                items.extend(step(repo, repo_dir, args.cache, log))
+                items.extend(step(repo, repo_dir, args.cache, log, errors))
             except ExportError as exc:
+                whole_lists = False
                 errors.append(f"{repo} {step.__name__}: {exc}")
                 log(f"  FAILED {repo} {step.__name__}: {exc}")
     items.sort(key=lambda e: (e["date"] or "", e["repo"], e["id"]), reverse=True)
@@ -270,7 +322,9 @@ def main(argv: list[str] | None = None) -> int:
         "releases/<tag>/: release.json, assets.json (sha256 of each file), assets/ (the files).\n"
         "shipped.json: one entry per merged PR and published release, newest first.\n",
         encoding="utf-8")
-    if args.shipped_out:
+    if args.shipped_out and not whole_lists:
+        log(f"  the shipped index in {args.shipped_out} stays as it was: this one has gaps")
+    elif args.shipped_out:
         args.shipped_out.mkdir(parents=True, exist_ok=True)
         write_json(args.shipped_out / "shipped_latest.json", index)
         (args.shipped_out / "shipped_latest.md").write_text(shipped_markdown(index), encoding="utf-8")

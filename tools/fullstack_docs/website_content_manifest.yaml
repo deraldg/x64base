@@ -32,11 +32,10 @@ publication_check:
 private:
   - portal/overview
   - portal/schemas
-  # Sandbox-only comparison routes of the site redesign (AIF-214, branch
+  # Sandbox-only routes of the site redesign (AIF-214, branch
   # sandbox/site-streamline). They are removed at cutover and are never published.
-  - sandbox
+  # The comparison page and the kept old cover were removed 2026-12-29 (owner).
   - sandbox/cover
-  - sandbox/old-home
 # Pages written as CODE (app/**/page.tsx with no [dynamic] segment), not as MDX.
 # Added 2026-12-10 on owner approval: the inventory used to walk content/**/*.mdx
 # only, so these routes had no class and no matrix row, and /news went three
@@ -465,7 +464,7 @@ classes:
       - docs/dev/project-truth
       - docs/dev/roadmap
       - docs/labtalk/agent-sync
-      - {path: docs/labtalk/current-work, generator: tools/fullstack_docs/build_current_work_feed.py, source: "labtalk/registries/projects.yaml + labtalk/registries/ai_portal_tasks.yaml"}
+      - {path: docs/labtalk/current-work, generator: "site:scripts/derive-dev-queue-authority.mjs", source: "coordination/DEV_QUEUE.csv + labtalk/registries/projects.yaml"}
       - docs/dev/website-documentation-matrix
   reported:
     direction: S-rep

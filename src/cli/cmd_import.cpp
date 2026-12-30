@@ -64,6 +64,9 @@
 //   With no memo field and no attached index they are written in bulk;
 //   otherwise row by row, storing memo text and keeping the index current as
 //   before. DOTTALK_BULK=0 forces the row-by-row path. Same bytes either way.
+//   A FIELD THE TABLE NUMBERS (2026-12-30). An x64 table's one-field key, or a
+//   VFP AUTOINC field, that has no column in the file is numbered row by row.
+//   A column for a VFP AUTOINC field refuses the whole file.
 //   IMPORT mutates table data by appending records.
 //
 // risk:
@@ -80,6 +83,7 @@
 //   DDL
 //
 
+#include <algorithm>
 #include <cctype>
 #include <fstream>
 #include <sstream>
@@ -90,6 +94,7 @@
 #include "xbase.hpp"
 #include "cli/rule_catalog.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/row_key_plan.hpp"
 #include "cli/new_row.hpp"
 #include "cli/bulk_rows.hpp"
 #include "cli/import_rounding.hpp"
@@ -193,6 +198,17 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
     std::vector<int> col2fld; col2fld.reserve(headers.size());
     for (auto &h : headers)
         col2fld.push_back(predicates::field_index_ci(a, textio::trim(h)));
+
+    // AUTOINC plan, VFP step: a field the table numbers takes no value from a
+    // file, as in IMPORTSQL and in Visual FoxPro.
+    for (std::size_t c = 0; c < col2fld.size(); ++c) {
+        if (col2fld[c] <= 0 || !a.isAutoIncField(col2fld[c])) continue;
+        const std::string name = textio::trim(a.fields()[static_cast<std::size_t>(col2fld[c] - 1)].name);
+        cli::cmdout::print_line("IMPORT: refused -- " + name + " is an AUTOINC field; the table numbers it. Leave column " +
+                                std::to_string(c + 1) + " out of the file, or import first and then SET AUTOINC FIELD " +
+                                name + ". Nothing was imported.");
+        return;
+    }
 
     // OI-043: ONE FENCE FOR THE WHOLE IMPORT, not one per row.
     //
@@ -354,6 +370,18 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
     // the per-row path, which stores memo text and keeps the index current
     // exactly as before. DOTTALK_BULK=0 forces the per-row path.
     const std::uint64_t before = a.recCount64();
+    // A numbered field the file has no column for (the x64 one-field key, a VFP
+    // AUTOINC field) gets its number here, as APPEND gives it. The table fence
+    // is held, so the numbers can be counted forward and the counter stored
+    // once at the end. Until 2026-12-30 these rows were left without a number.
+    struct Numbered { int field1; long long next; long long step; };
+    std::vector<Numbered> numbered;
+    bool key_from_file = false;
+    for (int f = 1; f <= static_cast<int>(a.fields().size()); ++f) {
+        if (!a.isAutoIncField(f) && a.primaryFieldIndex() != f) continue;
+        if (std::find(col2fld.begin(), col2fld.end(), f) != col2fld.end()) key_from_file = true;
+        else numbered.push_back({f, dottalk::rowkeys::identity_peek(a, f), dottalk::rowkeys::identity_step(a, f)});
+    }
     cli::bulk::Options sink_opts;
     sink_opts.writes_memo_payloads = true;
     sink_opts.per_row_append = [](DbArea& area) { return cli::fence::append_fenced(area) != 0; };
@@ -405,6 +433,7 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
             if (a.fieldIsNullable(f.first)) (void)a.setFieldNull(f.first, false);
             (void)sink.set(f.first, f.second);
         }
+        for (const auto& n : numbered) (void)sink.set(n.field1, std::to_string(n.next));
         // A store that failed after the gate (a memo backend error) stops the
         // import; before 2026-12-08 the half-filled row was written and counted.
         if (stopped) break;
@@ -415,8 +444,14 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
             break;
         }
         ++written;
+        for (auto& n : numbered) n.next += n.step;
     }
     const bool finished = sink.finish();
+    if (written > 0) {
+        for (const auto& n : numbered) dottalk::rowkeys::identity_written(a, n.field1, n.next - n.step);
+        // Keys the file brought, in any order: the counter goes above them all.
+        if (key_from_file) dottalk::rowkeys::identity_secure(a);
+    }
     const std::uint64_t imported_rows = bulk ? (a.recCount64() - before) : written;
     if (bulk && !finished) {
         cli::cmdout::print_message(

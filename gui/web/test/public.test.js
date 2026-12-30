@@ -26,6 +26,7 @@ test('an address is https and a name, nothing more', () => {
   assert.equal(readPublic('http://127.0.0.1:3021').host, '127.0.0.1:3021');
   for (const wrong of ['try.example.org', 'http://try.example.org', 'https://try.example.org/sql', 'https://a@try.example.org', 'ftp://try.example.org']) {
     assert.throws(() => readPublic(wrong), /UIDEF_WEB_PUBLIC/, wrong);
+    assert.throws(() => readPublic(wrong, 'UIDEF_WEB_HOME'), /UIDEF_WEB_HOME/, wrong);
   }
 });
 

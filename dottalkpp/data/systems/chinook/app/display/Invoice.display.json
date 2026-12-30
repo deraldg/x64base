@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "name": "Invoice",
+  "table": "Invoice",
+  "description": "Captions for the Chinook app.",
+  "fields": [
+    {"name": "InvoiceId", "type": "I", "display": {"caption": "Invoice ID"}},
+    {"name": "CustomerId", "type": "I", "display": {"caption": "Customer ID"}},
+    {"name": "InvoiceDate", "type": "T", "display": {"caption": "Invoice date", "format": "@R 9999-99-99"}},
+    {"name": "BillingAddress", "type": "C", "length": 70, "display": {"caption": "Billing address"}},
+    {"name": "BillingCity", "type": "C", "length": 40, "display": {"caption": "Billing city"}},
+    {"name": "BillingState", "type": "C", "length": 40, "display": {"caption": "Billing state"}},
+    {"name": "BillingCountry", "type": "C", "length": 40, "display": {"caption": "Billing country"}},
+    {"name": "BillingPostalCode", "type": "C", "length": 10, "display": {"caption": "Billing postal code"}},
+    {"name": "Total", "type": "N", "length": 12, "decimals": 2, "display": {"caption": "Total"}}
+  ]
+}

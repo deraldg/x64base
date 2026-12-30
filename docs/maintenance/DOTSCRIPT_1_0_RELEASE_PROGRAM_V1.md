@@ -19,6 +19,11 @@ in PR #1179.
   v2 items, and the 1.0 design (interfaces, syntax, keywords, error codes,
   frame and scope model) must leave room for them so v2 needs no rework
   (see v2 room, under Engine changes and the build scope).
+- **E15 added to 1.0.** At about 4:35 PM PT the same day the owner put E15
+  (report an unclosed block) in 1.0, answering "1.0". E15 is built under
+  AIF-219, outside M5. It is a warning that keeps today's behavior and a
+  hard error only when STOP_ON_ERROR is on, so existing scripts keep
+  running. Spec: `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`.
 Owner: `member.derald`. Planned by `member.ai.grok.xai`.
 Project: `project.x64base.dotscript`. Lifecycle: SDLC.
 Lanes claimed: AIF-217, AIF-218, AIF-219 (run `AIFGEN-20261229-dotscript10`).
@@ -105,7 +110,7 @@ program reopens none of it.
 | --- | --- | --- | --- | --- | --- |
 | AIF-217 | `dotscript-1-0-spec` | `language_spec` (new) | The DotScript 1.0 language specification and conformance suite | 1 | E1 (planned v2, room reserved in 1.0) |
 | AIF-218 | `dotscript-functions-procedures` | `functions_procedures` | Points at AIF-109. Functions and procedures under D1-D4: call frames, parameters, LOCAL, RETURN (AIF-109 build plan M0-M4, M6, and its own M7 docs) | 3 | E3, E7, E8 (approved for build after M1) |
-| AIF-219 | `dotscript-error-handling` | `error_handling` | Points at AIF-109. Error handling under D5: error state a script can read, keeping STOP_ON_ERROR (AIF-109 build plan M5, after AIF-218 completes M3, and its own M7 docs). Structured ON ERROR / TRY stays deferred per D5 | 3 | E4a (approved for build after M1); E4b (outside M5; planned v2, room reserved in 1.0) |
+| AIF-219 | `dotscript-error-handling` | `error_handling` | Points at AIF-109. Error handling under D5: error state a script can read, keeping STOP_ON_ERROR (AIF-109 build plan M5, after AIF-218 completes M3, and its own M7 docs). Structured ON ERROR / TRY stays deferred per D5 | 3 | E4a (approved for build after M1); E15 (in 1.0 by owner ruling, outside M5); E4b (outside M5; planned v2, room reserved in 1.0) |
 
 Claims: `coordination/aif/AIF-217.claim`, `coordination/aif/AIF-218.claim`,
 `coordination/aif/AIF-219.claim`.
@@ -201,9 +206,9 @@ Behavior claims are source-evidenced: the engine was not built or run for this s
 
 1. No user functions or local scope: DEFFN ignores arguments and returns stored text (`src/cli/cmd_deffn.cpp:36`); DEFCMD prints its body (`src/cli/cmd_defcmd.cpp:37`); `push_scope`/`pop_scope` have no callers (`include/xexpr/var_store.hpp:60`).
 2. Errors are mostly invisible to scripts: No catalogued function reads error state. `STOP_ON_ERROR` defaults OFF and trips only on recorded errors (`src/cli/cmd_stop_on_error.cpp:32`). `run_shell` returns 0 even after a stop (`src/cli/shell.cpp:738`, `:806`).
-3. Composition stops at one subscript: `g_dotscript_depth >= 2` refuses deeper calls (`src/cli/cmd_dotscript.cpp:533`); no script arguments (`src/cli/main.cpp:198`); no include or module form.
+3. Composition stops at one subscript: `g_dotscript_depth >= 2` refuses deeper calls (`src/cli/cmd_dotscript.cpp:533`); no script arguments (`src/cli/main.cpp:198`); no include or module form. M4 (v1.14) replaces that guard in source with the named cap `kDotScriptMaxScriptDepth`.
 4. No single specification, and docs disagree with source: The spec is unwritten. DEV-06 is a 2026-05-24 draft, and the readiness seed, AI_README and public guide carry stale or doubtful statements (see Drift).
-5. Uneven execution paths and no authoring tools: Four script readers; `cmd_test.cpp:329` and `init_script_runner.cpp:106` call the executor without the body-buffer gate. No DotScript linter, formatter, debugger or editor grammar was found. **Nested-block silent wrong result** (added v1.13, LabTalk review #1886): a loop inside a loop gives a wrong answer with no error. `LOOP 3` inside `LOOP 2` printed 2 cells instead of 6. The likely cause is that loop replay calls `shell_execute_line` (`src/cli/shell.cpp:433`) and so skips the body-buffer gate. This is M4 territory (E7).
+5. Uneven execution paths and no authoring tools: Four script readers; `cmd_test.cpp:329` and `init_script_runner.cpp:106` call the executor without the body-buffer gate. No DotScript linter, formatter, debugger or editor grammar was found. **Nested-block silent wrong result** (added v1.13, LabTalk review #1886): a loop inside a loop gives a wrong answer with no error. `LOOP 3` inside `LOOP 2` printed 2 cells instead of 6. The likely cause is that loop replay calls `shell_execute_line` (`src/cli/shell.cpp:433`) and so skips the body-buffer gate. This is M4 territory (E7). M4 (v1.14) fixes it in source; DOTSCRIPT_NEST N_T2 pins the case.
 
 ### Language features
 
@@ -212,14 +217,14 @@ Behavior claims are source-evidenced: the engine was not built or run for this s
 | Script runner | Present | One logical line at a time through `shell_execute_line`; `;` continuation (`src/cli/cmd_dotscript.cpp:600`). |
 | Comments | Present | Shared lexer (`src/cli/dotscript_lexing.cpp`); an unquoted `#` also starts an inline comment (`:57`, OI-052). |
 | IF / ELSE / ENDIF | Partial | No ELSEIF (`src/cli/cmd_if.cpp:10`). |
-| Loops | Partial | LOOP n, capped at 10000 (`cmd_loop.cpp:143`); WHILE and UNTIL advance one record per pass (`cmd_while.cpp:273`, `cmd_until.cpp:273`); SCAN, no nesting (`cmd_scan.cpp:537`). No general condition loop, FOR EACH, break or continue. |
+| Loops | Partial | LOOP n, capped at 10000 (`cmd_loop.cpp:143`); WHILE and UNTIL advance one record per pass (`cmd_while.cpp:273`, `cmd_until.cpp:273`); SCAN, no nesting (`cmd_scan.cpp:537`; nesting allowed in source since M4, v1.14). No general condition loop, FOR EACH, break or continue. |
 | Multi-way branch | Missing | The command `CASE` is the education case-study command (`src/cli/shell_commands.cpp:636`). A CASE expression exists in `src/cli/expr/parser.cpp:142`. | CASE is registered only with the LabTalk component (`src/cli/shell_commands.cpp:637` at `dae06562fd`, inside `#if DOTTALK_COMPONENT_LABTALK`); a core build answers Unknown command (review #1893).
 | Variables | Partial | `VAR` stores typed values read as `$name` (`cmd_var.cpp:10`). `SET VAR` is a separate text store read as `&name` (`shell_var_utils.cpp:207`). |
 | Arrays | Partial | Literals and one-based subscripts work (`DOTSCRIPT_ARRAYS_LANE_V1.md`, M1b-2c). ALEN, AADD and the other M1b-3 functions are not exposed. |
 | Macros and eval | Partial | `&name` expands outside quotes (`shell_api.cpp:416`). EVAL is an alias of EVALUATE, which prints .T. or .F. (`src/edu/edu_evaluate.cpp:19`). |
 | Functions and scope | Missing | Registration seams only. The custom-function seam passes strings (`include/cli/expr/fn_custom.hpp:34`). |
 | Error handling | Partial | Threshold stop, ERROR_CLEAR/ERROR_STATUS, and SET TXNABORT default ON (`cmd_set.cpp:1890`). No probe function, ON ERROR or TRY. |
-| Modules | Missing | One subscript, with a defined search order and `DOTSCRIPT WHICH` (`cmd_dotscript.cpp:40-58`). |
+| Modules | Missing | One subscript (deeper in source since M4, v1.14), with a defined search order and `DOTSCRIPT WHICH` (`cmd_dotscript.cpp:40-58`). |
 | Trace and debug | Partial | TRACE prints file:line (`cmd_dotscript.cpp:608`); OUT captures output; SET TIMER times commands (`shell_api.cpp:461`). No breakpoints or stepping found. |
 | Security | Partial | Host and network access are opt-in (`include/cli/external_process_policy.hpp:46-47`); the dev-tools gate is dormant by default. A script otherwise has the session's rights (`cmd_dotscript.cpp:66`). |
 
@@ -376,7 +381,7 @@ Outside the engine:
 
 ### Phase 3: Core language (C3)
 
-Lanes: AIF-218 (E3, E7, E8), AIF-219 (E4a; E4b outside M5); E5 and E6 not yet chartered.
+Lanes: AIF-218 (E3, E7, E8), AIF-219 (E4a; E15 and E4b outside M5); E5 and E6 not yet chartered.
 Goal: Functions, scope, readable errors and dependable execution.
 
 Outside the engine:
@@ -516,7 +521,7 @@ decides.
 | E4b | Wider error recording: record failures that are not recorded today. Needs a separate decision by the owner (member.derald) | Not covered by D5 or M5. The probe and STOP_ON_ERROR see only recorded errors. The unrecorded failures in review #1886 (1/0, missing table, unknown function, bad REPLACE field, missing script) fall here. The refused SQL SELECT there may instead be a defect in existing recording. | Medium. It can stop scripts that run today when STOP_ON_ERROR is set; the 2026-12-25 widening in the AIF-036 lane doc did so. | Leave recording as it is and document which failures are recorded. | planned v2, room reserved in 1.0 |
 | E5 | Nonzero exit code on a stopped script; script arguments | Lets schedulers and CI trust a run. | Medium. Callers may rely on exit 0, among them the GUI bridges (open question 7). Audit callers first. An exit code would also stay 0 for the failures E4a cannot see (review #1886); review #1900 suggests deciding E4b with E5. | Wrapper that scans output; pass values through environment or files. | planned v2, room reserved in 1.0 |
 | E6 | One execution path for all script readers | Removes differences between `--script`, DOTSCRIPT, TEST and init. Depends on open question 8 (brief Q3). | High. Shared reader behavior. | Document the differences and lint for them. | planned v2, room reserved in 1.0 |
-| E7 | Lift the nesting limits | Allows real composition (M4). Includes the **nested-block silent wrong result** (gap 5, review #1886): LOOP, SCAN and other blocks nested inside a loop body run wrongly with no error. M4 territory. The review says F_T10 needs a function that itself holds a loop; the build plan's F_T10 asks only for a call inside SCAN and LOOP bodies, and loops inside function bodies wait for M4 (FQ7). | Medium. Runaway recursion without a cap. | External bundler that inlines subscripts. | approved for build after M1 |
+| E7 | Lift the nesting limits | Allows real composition (M4). Includes the **nested-block silent wrong result** (gap 5, review #1886): LOOP, SCAN and other blocks nested inside a loop body run wrongly with no error. M4 territory. The review says F_T10 needs a function that itself holds a loop; the build plan's F_T10 asks only for a call inside SCAN and LOOP bodies, and loops inside function bodies wait for M4 (FQ7). Built in source 2026-12-29 (v1.14). | Medium. Runaway recursion without a cap. | External bundler that inlines subscripts. | approved for build after M1 |
 | E8 | Real bodies for DEFFN and DEFCMD, preferably opt-in | Makes the student surface teachable (M6, OI-030). | Medium. Permission gate question. Applying it to the legacy syntax would turn printed text into executed commands and break DEF_FAMILY. M1 settles the legacy syntax before M6 (see Baseline and proof rules). | Leave as is and document the limit. | approved for build after M1 |
 | E9 | General loop, multi-way branch, early exit, FOR EACH | Completes control flow. Depends on open questions 9 (brief Q4) and 8 (brief Q3). | Medium. Keyword collisions; C3 and C4 apply. | None practical beyond nested IF. | planned v2, room reserved in 1.0 |
 | E10 | Array functions and agreed core functions | Finishes AIF-038 M1b-3 and fills library gaps. | Low to medium. Catalog and evaluator parity. | Write helpers in DotScript once E3 exists. | planned v2, room reserved in 1.0, except indexed assignment, moved into 1.0 by the owner 2026-12-29 (AIF-038) |
@@ -524,7 +529,7 @@ decides.
 | E12 | Restricted execution profile for scripts | Safer running of others' scripts. | Medium. Easy to leave holes. | OS-level sandbox and disposable data copies. | planned v2, room reserved in 1.0 |
 | E13 | Debugger hooks: step, breakpoint, inspect | Interactive debugging. | Medium. Hooks in the hot path. | Richer offline analysis of TRACE output. | planned v2, room reserved in 1.0 |
 | E14 | Language version marker and deprecation warnings | Enforces the compatibility policy. | Low to medium. | Linter-only checks against a header comment. | planned v2, room reserved in 1.0 |
-| E15 | Report an unclosed block: a missing ENDIF or ENDSCAN | Proposed in v1.13 from review #1886. Today the rest of the script is swallowed with no message and exit 0, and when a called script does it the caller's next lines vanish too. | Low to medium. Scripts that rely on the silence would start to report. | An external linter for unclosed blocks. | proposed, needs owner scope |
+| E15 | Report an unclosed block: a missing ENDIF, ENDSCAN, ENDLOOP, ENDWHILE or ENDUNTIL | Proposed from review #1886. Before E15 the rest of the script was swallowed with no message and exit 0, and when a called script did it the caller's next lines vanished too. | Low. Without STOP_ON_ERROR it only prints a warning and keeps the old behavior. With STOP_ON_ERROR on, such a script now stops. | An external linter for unclosed blocks. | in 1.0 (owner, 2026-12-29); built in source under AIF-219, waiting for the maintainer's run |
 
 ### v2 room
 
@@ -539,7 +544,7 @@ v2 item or decides an open question.
 | --- | --- |
 | E1 Register and grade conformance specs | Conformance cases keep stable ids and verdicts that can later be registered in `kRegressionSpecs`. The interim transcript checks stay interim and add no second grading vocabulary. Open question 5 stays open |
 | E2 Normalize contract status and examples in source | Contracts and catalog rows written in 1.0, including the M7 docs of AIF-218 and AIF-219, use the existing status axes and add no parallel status vocabulary, so one normalization can cover them later |
-| E4b Wider error recording | E4a only reads the existing error state. 1.0 does not define "recorded error" as exactly today's set, does not widen recording, and keeps every new error id (`FUNC_*` and the probe's) in the existing message catalog, so recording more failures later changes no probe, id or STOP_ON_ERROR contract |
+| E4b Wider error recording | E4a only reads the existing error state. 1.0 does not define "recorded error" as exactly today's set, does not widen recording, and keeps every new error id (`FUNC_*` and the probe's) in the existing message catalog, so recording more failures later changes no probe, id or STOP_ON_ERROR contract. The one exception is E15, which the owner put in 1.0: it records an error only for an unclosed block and only when STOP_ON_ERROR is on, through the same catalog and error path |
 | E5 Nonzero exit code on a stopped script; script arguments | 1.0 gives exit codes no new meaning and adds no script-argument syntax. Nothing in 1.0 may rely on a stopped `--script` run exiting 0. Open question 7 stays open |
 | E6 One execution path for all script readers | Function capture and calls behave the same in every reader that captures bodies, and a reader that cannot capture refuses the definition (functions spec F37), so unifying the readers later changes no function semantics. Open question 8 stays open |
 | E9 General loop, multi-way branch, early exit, FOR EACH | No break, continue, case or FOR EACH keyword is introduced, and EXIT, LOOP, DO, CASE and CONTINUE keep their meanings (C3). The frame model keeps a loop able to run inside a function body: loops in bodies are refused only until M4 (FQ7, ruled), and early exit from a body stays possible through RETURN. Open question 9 stays open |
@@ -644,7 +649,10 @@ and 9 were appended so that 1-7 keep the numbers used in review.
 | 2026-12-29 | v1.11 | Owner ruling 2026-12-29, about 3:27 PM PT: "also allow bare $a[i] = expr". AIF-038 accepts `$a[i] = expr` beside `VAR a[i] = expr`, for indexed targets only; `$name = expr` is still not an assignment (functions spec F5). |
 | 2026-12-29 | v1.12 | Owner ruling 2026-12-29, about 3:27 PM PT: "add F_T6 to #1189 now and say so". The AIF-038 branch is merged into the M3 branch and its two change-log rows are renumbered from v1.8 and v1.9 to v1.10 and v1.11. F_T6 is in DOTSCRIPT_FUNC (40 markers), so that condition of the M3 exit gate is met in source; the gate waits for the maintainer's run. Functions spec v0.5. |
 | 2026-12-29 | v1.13 | Recorded the LabTalk peer review of v1.5, board.worklog thread 1351 posts #1886, #1893 and #1900, with its citations checked at development dae06562fd. Nested-block defect added to gap 5 and E7; E15 (unclosed blocks) proposed, needs owner scope; STOP_ON_ERROR gaps against E4a, E4b and E5; HELP drift and the teaching-row gap under Phase 2; peer views on questions 1-9, including the DO CASE suggestion. Views only; no decision, no scope change and no engine change. |
-| 2026-12-29 | v1.14 | AIF-219 M5 error probe (E4a, D5) built in source on `grok/aif-219-m5-error-probe` (branched from M3 `665a85309f`): `ERROR_STATE([part])` and `ERROR_GEN()` over existing `xbase_error_context.hpp`, SYSFUNC reconciled (89 -> 91), unit test `dottalkpp_error_probe_test`, and spec `DOTSCRIPT_ERRPROBE` (28 markers, 2 builtin-protection blocks, STOP_ON_ERROR WARNING abort). TRY/CATCH remains deferred (D5 demonstrated-negation exhibit below). Manual/guide/HELP/site doc updates deferred to M7 per owner instruction. |
+| 2026-12-29 | v1.14 | Owner ruling 2026-12-29, about 4:35 PM PT: "1.0" for E15 (report an unclosed block, from the LabTalk review #1886). The owner then required backward compatibility and answered "good" to a warning that names the open line and keeps today's behavior, with a hard error only under STOP_ON_ERROR. E15 covers IF, SCAN, LOOP, WHILE and UNTIL. Built in source on `grok/aif-219-e15-unclosed-block` under AIF-219 with spec DOTSCRIPT_UNCLOSED_BLOCKS and `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`, waiting for the maintainer's run. E4b stays planned v2. |
+| 2026-12-29 | v1.15 | AIF-218 M4 lift the nesting ceilings (E7), built in source on `grok/aif-218-m4-lift-nesting` (stacked on M3): script depth under `kDotScriptMaxScriptDepth`, nested SCAN, LOOP, WHILE and UNTIL, loops inside function bodies, spec DOTSCRIPT_NEST. Decisions and the open question on the cap value are in sec. 9 and sec. 19 of the functions spec (v0.6). Waits for the maintainer's run. |
+| 2026-12-29 | v1.16 | Owner ruling 2026-12-29, about 4:35 PM PT: user-function calls inside indexed assignment are allowed in 1.0. Built in source on `grok/aif-218-m4-lift-nesting` with spec DOTSCRIPT_ARRAY_CALLS (functions spec sec. 20, arrays spec sec. 9). |
+| 2026-12-30 | v1.17 | AIF-219 M5 error probe (E4a, D5) built in source on `grok/aif-219-m5-error-probe` (branched from M3 `665a85309f`): `ERROR_STATE([part])` and `ERROR_GEN()` over existing `xbase_error_context.hpp`, SYSFUNC reconciled (89 -> 91), unit test `dottalkpp_error_probe_test`, and spec `DOTSCRIPT_ERRPROBE` (28 markers, 2 builtin-protection blocks, STOP_ON_ERROR WARNING abort). TRY/CATCH remains deferred (D5 demonstrated-negation exhibit below). Manual/guide/HELP/site doc updates deferred to M7 per owner instruction. |
 
 ## M5 demonstrated-negation exhibit (TRY/CATCH deferred, D5)
 

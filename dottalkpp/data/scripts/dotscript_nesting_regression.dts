@@ -1,0 +1,251 @@
+* dotscript_nesting_regression.dts -- nested subscripts and nested loop blocks.
+* AIF-218 (pointing at AIF-109), build plan M4 "Lift the nesting ceilings", 2026-12-29 PT.
+* Spec DOTSCRIPT_NEST; explicit run until soaked. Graded by DotscriptNestV1 in
+* src/cli/cmd_regression.cpp. Decisions: functions spec sec. 9 and sec. 19.
+* N_T2 is the case of LabTalk review #1886: LOOP 3 inside LOOP 2 printed 2 cells, not 6.
+* Helper subscripts: scripts/dotscript_nesting/. The table DSNREGR is a throwaway
+* in the SANDBOX and is only read. Run: REGRESSION RUN DOTSCRIPT_NEST
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+ERASE TABLE DSNREGR CONFIRM
+CREATE X64 DSNREGR (ID N(4))
+APPEND
+REPLACE ID WITH "1"
+APPEND
+REPLACE ID WITH "2"
+APPEND
+REPLACE ID WITH "3"
+GO TOP
+
+* ---- N_T1 subscripts nest three deep; a running script is not re-entered ----
+VAR dsn_trail = 0
+VAR dsn_cells = 0
+DOTSCRIPT scripts/dotscript_nesting/dsn_level1
+? "N_T1_three_levels_in_order:" + ($dsn_trail = 123)
+? "N_T1_nested_block_in_deepest:" + ($dsn_cells = 6)
+VAR dsn_self = 0
+FORMULA "DSN-T1-BEGIN"
+DOTSCRIPT scripts/dotscript_nesting/dsn_self
+FORMULA "DSN-T1-END"
+? "N_T1_self_call_refused:" + ($dsn_self = 1)
+
+* ---- N_T2 LOOP inside LOOP: the 2 x 3 table has 6 cells ----
+VAR dsn_cells = 0
+VAR dsn_row = 0
+VAR dsn_sum = 0
+LOOP 2
+    VAR dsn_row = $dsn_row + 1
+    VAR dsn_col = 0
+    LOOP 3
+        VAR dsn_col = $dsn_col + 1
+        VAR dsn_cells = $dsn_cells + 1
+        VAR dsn_sum = $dsn_sum + $dsn_row * $dsn_col
+    ENDLOOP
+ENDLOOP
+? "N_T2_six_cells:" + ($dsn_cells = 6)
+? "N_T2_products_sum:" + ($dsn_sum = 18)
+VAR dsn_cells = 0
+LOOP 2
+    LOOP 2
+        LOOP 2
+            VAR dsn_cells = $dsn_cells + 1
+        ENDLOOP
+    ENDLOOP
+ENDLOOP
+? "N_T2_three_deep:" + ($dsn_cells = 8)
+
+* ---- N_T3 SCAN and LOOP inside each other ----
+VAR dsn_cells = 0
+LOOP 2
+    SCAN
+        VAR dsn_cells = $dsn_cells + 1
+    ENDSCAN
+ENDLOOP
+? "N_T3_scan_in_loop:" + ($dsn_cells = 6)
+VAR dsn_cells = 0
+SCAN
+    LOOP 2
+        VAR dsn_cells = $dsn_cells + 1
+    ENDLOOP
+ENDSCAN
+? "N_T3_loop_in_scan:" + ($dsn_cells = 6)
+
+* ---- N_T4 SCAN inside SCAN; the outer record and filter survive ----
+GO 2
+VAR dsn_cells = 0
+VAR dsn_moved = 0
+SCAN FOR ID < 3
+    VAR dsn_outer = RECNO()
+    SCAN
+        VAR dsn_cells = $dsn_cells + 1
+    ENDSCAN
+    IF RECNO() <> $dsn_outer
+        VAR dsn_moved = $dsn_moved + 1
+    ENDIF
+ENDSCAN
+? "N_T4_scan_in_scan:" + ($dsn_cells = 6)
+? "N_T4_outer_record_kept:" + ($dsn_moved = 0)
+? "N_T4_cursor_restored:" + (RECNO() = 2)
+
+* ---- N_T5 WHILE and UNTIL nest and still advance one record (C4) ----
+VAR dsn_cells = 0
+LOOP 2
+    GO TOP
+    WHILE ID < 3
+        VAR dsn_cells = $dsn_cells + 1
+    ENDWHILE
+ENDLOOP
+? "N_T5_while_in_loop:" + (($dsn_cells = 4) AND (RECNO() = 3))
+VAR dsn_cells = 0
+LOOP 2
+    GO TOP
+    UNTIL ID = 3
+        VAR dsn_cells = $dsn_cells + 1
+    ENDUNTIL
+ENDLOOP
+? "N_T5_until_in_loop:" + (($dsn_cells = 4) AND (RECNO() = 3))
+GO TOP
+VAR dsn_cells = 0
+WHILE ID < 3
+    VAR dsn_outer = RECNO()
+    GO TOP
+    WHILE ID < 4
+        VAR dsn_cells = $dsn_cells + 1
+    ENDWHILE
+    GO TOP
+    IF $dsn_outer = 2
+        SKIP
+    ENDIF
+ENDWHILE
+? "N_T5_while_keeps_own_condition:" + (($dsn_cells = 6) AND (RECNO() = 3))
+GO TOP
+VAR dsn_cells = 0
+UNTIL ID = 3
+    LOOP 2
+        VAR dsn_cells = $dsn_cells + 1
+    ENDLOOP
+ENDUNTIL
+? "N_T5_loop_in_until:" + ($dsn_cells = 4)
+
+* ---- N_T6 a nested block in a false IF branch does not run ----
+VAR dsn_cells = 0
+LOOP 2
+    IF .F.
+        LOOP 3
+            VAR dsn_cells = $dsn_cells + 100
+        ENDLOOP
+    ELSE
+        VAR dsn_cells = $dsn_cells + 1
+    ENDIF
+ENDLOOP
+? "N_T6_false_branch_skipped:" + ($dsn_cells = 2)
+
+* ---- N_T7 loops inside function bodies (FQ7) ----
+FUNCTION DSN_GRID()
+    LOCAL $dsn_n
+    VAR dsn_n = 0
+    SCAN
+        LOOP 2
+            VAR dsn_n = $dsn_n + 1
+        ENDLOOP
+    ENDSCAN
+    RETURN $dsn_n
+ENDFUNC
+
+FUNCTION DSN_WALK()
+    LOCAL $dsn_n
+    VAR dsn_n = 0
+    GO TOP
+    WHILE ID < 2
+        VAR dsn_n = $dsn_n + 1
+    ENDWHILE
+    UNTIL ID = 3
+        VAR dsn_n = $dsn_n + 10
+    ENDUNTIL
+    RETURN $dsn_n
+ENDFUNC
+
+FUNCTION DSN_FIND($WANT)
+    LOOP 3
+        SCAN
+            IF ID = $WANT
+                RETURN ID * 10
+            ENDIF
+        ENDSCAN
+    ENDLOOP
+    RETURN 0
+ENDFUNC
+
+FUNCTION DSN_TREE($N)
+    LOCAL $dsn_n
+    VAR dsn_n = 1
+    IF $N > 0
+        VAR dsn_n = 0
+        LOOP 2
+            VAR dsn_n = $dsn_n + DSN_TREE($N - 1)
+        ENDLOOP
+    ENDIF
+    RETURN $dsn_n
+ENDFUNC
+
+FUNCTION DSN_EDGE($N)
+    VAR dsn_deepest = $N
+    LOOP QUIET
+        DSN_EDGE($N + 1)
+    ENDLOOP
+ENDFUNC
+
+FUNCTION DSN_DEEP($N)
+    LOOP QUIET
+        IF $N >= 999
+            DSN_EDGE($N + 1)
+        ELSE
+            DSN_DEEP($N + 1)
+        ENDIF
+    ENDLOOP
+ENDFUNC
+
+FUNCTION DSN_SUB()
+    LOCAL $dsn_seen
+    VAR dsn_seen = 7
+    DOTSCRIPT scripts/dotscript_nesting/dsn_level1
+    RETURN $dsn_seen
+ENDFUNC
+
+? "N_T7_nested_loops_in_body:" + (DSN_GRID() = 6)
+? "N_T7_while_until_in_body:" + (DSN_WALK() = 11)
+GO 3
+VAR dsn_r = 0
+IF .T.
+    VAR dsn_r = DSN_FIND(2)
+    VAR dsn_r = $dsn_r + 1
+ENDIF
+? "N_T7_return_from_loops:" + ($dsn_r = 21)
+? "N_T7_return_restores_cursor:" + (RECNO() = 3)
+? "N_T7_recursion_through_loop:" + (DSN_TREE(3) = 8)
+VAR dsn_deepest = 0
+FORMULA "DSN-T7-BEGIN"
+DSN_DEEP(1)
+FORMULA "DSN-T7-END"
+? "N_T7_depth_1000_through_loop:" + ($dsn_deepest = 1000)
+VAR dsn_trail = 0
+VAR dsn_seen = 0
+? "N_T7_subscript_sees_local:" + ((DSN_SUB() = 8) AND ($dsn_trail = 123))
+
+* ---- N_T8 an unbalanced loop in a body is refused ----
+FORMULA "DSN-T8-BEGIN"
+FUNCTION DSN_BAD()
+    LOOP 2
+        VAR dsn_r = 0
+ENDFUNC
+FORMULA "DSN-T8-END"
+? "N_T8_session_healthy:" + (DSN_TREE(1) = 2)
+
+CLOSE ALL
+ERASE TABLE DSNREGR CONFIRM
+FORMULA "DSN-REGRESSION-DONE"

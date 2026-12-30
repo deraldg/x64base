@@ -49,6 +49,7 @@
 //   ENDUNTIL executes buffered body lines through the canonical loop executor.
 //   Execution starts at the current record and advances one record per iteration.
 //   Buffered body command effects are owned by those commands.
+//   UNTIL may nest inside, and may hold, other loop blocks. Each running loop keeps its own body and condition.
 //
 // risk:
 //   buffers_commands: yes
@@ -64,6 +65,8 @@
 
 #include <iostream>
 #include "cli/dotscript_functions.hpp"   // AIF-218
+#include "block_run.hpp"                  // AIF-218 M4
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -72,6 +75,7 @@
 #include "xbase.hpp"
 #include "cmd_loop.hpp"  // for loop_get_executor() signature only
 #include "xbase_error_context.hpp"   // STOP_ON_ERROR: generation + trip check
+#include "unclosed_blocks.hpp"   // AIF-219 E15
 
 using bool_eval_t = bool(*)(xbase::DbArea&, const std::string&);
 static bool_eval_t g_eval = nullptr;
@@ -91,6 +95,7 @@ static State& st() { static State S; return S; }
 
 // Expose capture flag so shell can route lines into UNTIL_BUFFER
 extern "C" bool until_is_active() { return untilstate::st().active; }
+void until_drop_capture() { untilstate::st().active = false; }
 
 // ------------------------------ helpers -------------------------------------
 static std::string slurp_rest(std::istringstream& S) {
@@ -181,6 +186,7 @@ void cmd_UNTIL(xbase::DbArea&, std::istringstream& S)
 
     st.body.clear();
     st.active = true;
+    dottalk::blocks::loop_opened(dottalk::blocks::Kind::Until);   // AIF-219 E15
     st.quiet  = quiet;
     st.cond   = std::move(expr);
 
@@ -217,6 +223,45 @@ void cmd_UNTIL_BUFFER(xbase::DbArea&, std::istringstream& S)
     if (!raw.empty()) st.body.push_back(std::move(raw));
 }
 
+// AIF-218 M4: one running UNTIL, with its own copy of body and condition.
+namespace {
+class UntilRun final : public dottalk::blocks::Run {
+public:
+    explicit UntilRun(xbase::DbArea& a)
+        : Run(dottalk::blocks::BlockKind::Until, a, loop_get_executor() ? untilstate::st().body : std::vector<std::string>{}),
+          keep_(untilstate::st()), st_(untilstate::st()) {}
+protected:
+    bool enter() override {
+        if (done_) return false;
+        if (dottalk::dotscript::refuse_condition(st_.cond, "an UNTIL condition")) return false;   // AIF-218 FQ3
+        if (!(!g_eval(area_, st_.cond))) return false;
+        ++iters_;
+        return true;
+    }
+    void leave(bool completed) override {
+        if (completed && !advance_one_record(area_)) done_ = true;   // C4
+    }
+    void report() override {
+        if (stopped_) {
+            std::cout << "ENDUNTIL: STOPPED after " << iters_
+                      << " iteration(s) (STOP_ON_ERROR "
+                      << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
+                      << ").\n";
+            return;
+        }
+        if (!st_.quiet) {
+            std::cout << "ENDUNTIL: executed " << iters_
+                      << " iteration(s) over " << st_.body.size() << " line(s).\n";
+        }
+    }
+private:
+    dottalk::blocks::KeepSlot<untilstate::State> keep_;
+    untilstate::State st_;
+    std::size_t iters_ = 0;
+    bool done_ = false;
+};
+}
+
 // -------------------------------- ENDUNTIL ----------------------------------
 void cmd_ENDUNTIL(xbase::DbArea& A, std::istringstream& S)
 {
@@ -237,55 +282,7 @@ void cmd_ENDUNTIL(xbase::DbArea& A, std::istringstream& S)
     }
 
     // Start from CURRENT record. Do not force TOP.
-
-    const auto body = st.body;
-    std::size_t iters = 0;
-
-    // Captured ONCE for the whole loop; once the generation moves past it the
-    // trip stays tripped, which is what is wanted -- the first failure ends the
-    // run and no later check can un-see it.
-    const std::uint64_t gen0 = xbase::error::error_generation();
-    bool stopped_on_error = false;
-
-    while (true) {
-        if (dottalk::dotscript::refuse_condition(st.cond, "an UNTIL condition")) break;   // AIF-218 FQ3
-        if (g_eval(A, st.cond)) break;  // stop when condition becomes true
-
-        ++iters;
-
-        if (!body.empty()) {
-            auto* exec = loop_get_executor();
-            if (exec) {
-                dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Block);
-                for (const auto& line : body) {
-                    (*exec)(A, line);
-
-            // STOP_ON_ERROR MEANS BAIL OUT -- steward ruling 2026-09-01, the
-            // same rule SCAN and LOOP follow. At the LINE: a body that fails on
-            // its first command should not run the rest of itself, and should
-            // certainly not advance to the next record and do it again.
-                    if (xbase::error::errorstop_tripped(gen0)) {
-                        stopped_on_error = true;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (stopped_on_error) break;
-        if (!advance_one_record(A)) break;
-    }
-
-    if (stopped_on_error) {
-        std::cout << "ENDUNTIL: STOPPED after " << iters
-                  << " iteration(s) (STOP_ON_ERROR "
-                  << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
-                  << ").\n";
-        return;
-    }
-
-    if (!st.quiet) {
-        std::cout << "ENDUNTIL: executed " << iters
-                  << " iteration(s) over " << body.size() << " line(s).\n";
-    }
+    // STOP_ON_ERROR means bail out at the line (steward ruling 2026-09-01);
+    // the runner in block_run.cpp checks it.
+    dottalk::blocks::start(std::make_unique<UntilRun>(A));
 }

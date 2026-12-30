@@ -8,7 +8,7 @@
 // status: supported
 
 // src/commands/cmd_dotscript.cpp
-// DOTSCRIPT runner with TRACE banner, deterministic paths, @file and one subscript.
+// DOTSCRIPT runner with TRACE banner, deterministic paths, @file and nested subscripts.
 
 // @dottalk.usage v1
 // owner: DOT|DOTSCRIPT
@@ -21,8 +21,8 @@
 // usage-access: DOTSCRIPT USAGE
 // summary:
 //   Run a DotTalk++ script file, resolving bare names through SCRIPTS,
-//   supporting @file notation, TRACE mode, and one-level
-//   subscript nesting.
+//   supporting @file notation, TRACE mode, and subscript nesting
+//   under a named depth cap.
 //
 // usage:
 //   DOTSCRIPT USAGE
@@ -62,7 +62,9 @@
 //   TRACE without a file reports the current trace state and usage.
 //   TRACE ON/OFF changes global DOTSCRIPT trace state.
 //   TRACE <file> runs a single script with trace enabled without changing global trace state.
-//   Nesting is limited to main script plus one subscript.
+//   Scripts may nest up to kDotScriptMaxScriptDepth active DOTSCRIPT runs
+//   (include/cli/dotscript_frames.hpp). Function calls use none of that depth.
+//   A script that is already running cannot be called again from inside itself.
 //   DOTSCRIPT itself delegates side effects to the commands inside the script; it is not read-only.
 //
 // risk:
@@ -73,7 +75,7 @@
 //   writes_files: depends on script contents
 //   trace_state_mutation: DOTSCRIPT TRACE ON/OFF
 //   read_only: DOTSCRIPT WHICH
-//   nesting_limit: main plus one subscript
+//   nesting_limit: kDotScriptMaxScriptDepth active scripts; function calls not counted
 //   no_transaction_or_rollback: yes
 //
 // related:
@@ -86,6 +88,7 @@
 
 #include <filesystem>
 #include "cli/dotscript_functions.hpp"   // AIF-218
+#include "cli/dotscript_frames.hpp"      // AIF-218 M4: kDotScriptMaxScriptDepth
 #include <fstream>
 #include <iostream>
 #include <optional>
@@ -102,6 +105,7 @@
 #include "cli/dotscript_lexing.hpp" // canonical comment/line lexing (AIF-037)
 #include "shell_buffer_utils.hpp"   // dottalk::handle_buffers_if_active -- the body-buffer gate
 #include "shell_lexicon.hpp"        // dottalk::lexicon::normalize_token
+#include "unclosed_blocks.hpp"      // AIF-219 E15
 
 using xbase::DbArea;
 
@@ -383,7 +387,8 @@ static void print_usage() {
         << "  - Lines beginning with *, //, &&, or ; after trimming are skipped.\n"
         << "  - DOTSCRIPT executes commands; side effects depend on script contents.\n"
         << "  - OUT/OUTPUT tees full command output to a transcript file.\n"
-        << "  - Nesting is limited to main script plus one subscript.\n";
+        << "  - At most " << dottalk::dotscript::kDotScriptMaxScriptDepth
+        << " scripts may be active at once, the outermost included.\n";
 }
 
 
@@ -530,9 +535,13 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         return;
     }
 
-    // One-level controlled subscript: allow main + 1 subscript; block deeper.
-    if (g_dotscript_depth >= 2) {
-        std::cout << "DOTSCRIPT: nesting limit reached (max 1 subscript).\n";
+    // AIF-218 M4: script depth under a named cap, checked before anything is
+    // opened (C5). Until 2026-12-29 this refused at 2: main + 1 subscript.
+    // Function frames are counted apart, under kDotScriptMaxCallDepth. The
+    // leading words stay: LabTalk matches "DOTSCRIPT: nesting limit reached".
+    if (static_cast<std::size_t>(g_dotscript_depth) >= dottalk::dotscript::kDotScriptMaxScriptDepth) {
+        std::cout << "DOTSCRIPT: nesting limit reached (max "
+                  << dottalk::dotscript::kDotScriptMaxScriptDepth << " active scripts).\n";
         return;
     }
 
@@ -589,11 +598,14 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         return;
     }
     std::cout << "DOTSCRIPT: running " << resolved->string() << "\n";
+    dottalk::blocks::Scope open_blocks(resolved->string());   // AIF-219 E15
+    bool stopped_early = false;
 
     std::string line;
     size_t lineno = 0;      // physical lines consumed so far
     int consumed = 0;
     dottalk::dotscript::FunctionReader functions(dottalk::dotscript::ReaderKind::Capture, resolved->string());
+    dottalk::blocks::NestCounter nest;   // AIF-218 M4
 
     // Read logical commands: read_script_command joins ';'-continued lines the
     // same way the interactive shell does, so multi-line CREATE (and any other
@@ -606,6 +618,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
 
         const std::string trimmed = trim_copy(line);
         if (looks_like_comment_or_blank(trimmed)) continue;
+        open_blocks.at_line(cmd_start);
 
         if (trace_for_this_run) {
             std::cout << resolved->string() << ":" << cmd_start << "> " << trimmed << "\n";
@@ -649,7 +662,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         if (functions.take(trimmed)) continue;   // AIF-218: body of a FUNCTION
 
         if (xbase::XBaseEngine* eng = shell_engine()) {
-            if (dottalk::handle_buffers_if_active(*eng, U, trimmed, trimmed)) {
+            if (dottalk::handle_buffers_if_active(*eng, U, trimmed, trimmed, &nest)) {
                 // Buffered, not executed. STOP_ON_ERROR is deliberately NOT
                 // consulted here: nothing ran, so there is nothing to have
                 // failed. The body's errors surface when the closing verb
@@ -684,8 +697,20 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
                       << ")\n";
             // A transaction that was open before this script is the caller's to end.
             if (!caller_transaction) sqlsel::abandon_script_transaction();
+            stopped_early = true;
             break;
         }
     }
     functions.finish();
+
+    // AIF-219 E15: a block this script opened and never closed. The block
+    // state is left as it was. With STOP_ON_ERROR on, the same stop as above.
+    size_t open_line = 0;
+    if (!stopped_early && open_blocks.report_open(&open_line)) {
+        std::cout << "DOTSCRIPT: " << resolved->string() << ":" << open_line
+                  << ": stopped (STOP_ON_ERROR "
+                  << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
+                  << ")\n";
+        if (!caller_transaction) sqlsel::abandon_script_transaction();
+    }
 }

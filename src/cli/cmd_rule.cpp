@@ -286,6 +286,7 @@ std::string summarize(const dottalk::constraints::FieldConstraint& c)
     }
     if (c.pattern) part("PATTERN " + *c.pattern);
     if (c.primary) part("PRIMARY");
+    if (c.autoinc) part("AUTOINC");
     if (c.unique) part("UNIQUE");
     if (c.default_value) part("DEFAULT " + *c.default_value);
     const std::string s = out.str();
@@ -304,6 +305,7 @@ void print_detail(const dottalk::constraints::FieldConstraint& c)
     }
     if (c.pattern) std::cout << "  PATTERN : " << *c.pattern << "\n";
     if (c.primary) std::cout << "  PRIMARY : yes\n";
+    if (c.autoinc) std::cout << "  AUTOINC : yes\n";
     if (c.unique) std::cout << "  UNIQUE  : yes\n";
     if (c.default_value) std::cout << "  DEFAULT : " << *c.default_value << "\n";
     if (!c.message.empty()) std::cout << "  MESSAGE : " << c.message << "\n";

@@ -218,10 +218,55 @@ namespace
     // writes those rows at the end of the file. The highest of them is almost
     // always the last row, so one extra record read keeps the counter ahead of
     // them; identity_written() below moves it for those paths as well.
-    static bool is_identity_field(const xbase::DbArea& A, int field1)
+    //
+    // VFP STEP (2026-12-30). A VFP field declared AUTOINC keeps the same
+    // counter in its own field descriptor, with a step (DbArea::readAutoInc).
+    // It is in use from the moment it is declared.
+    static bool is_x64_key(const xbase::DbArea& A, int field1)
     {
         return A.versionByte() == xbase::DBF_VERSION_64 && field1 > 0 &&
                A.primaryFieldIndex() == field1;
+    }
+
+    static bool is_identity_field(const xbase::DbArea& A, int field1)
+    {
+        return is_x64_key(A, field1) || A.isAutoIncField(field1);
+    }
+
+    // Every field of the table that has a counter.
+    static std::vector<int> identity_fields(const xbase::DbArea& A)
+    {
+        std::vector<int> out;
+        for (int f = 1; f <= static_cast<int>(A.fields().size()); ++f)
+            if (is_identity_field(A, f)) out.push_back(f);
+        return out;
+    }
+
+    struct Counter { bool live = false; long long next = 0; long long step = 1; };
+
+    // False when the header cannot be read. `live` false: not in use yet.
+    static bool read_counter(xbase::DbArea& A, int field1, Counter& c)
+    {
+        c = Counter{};
+        if (A.isAutoIncField(field1)) {
+            int step = 1;
+            if (!A.readAutoInc(field1, c.next, step)) return false;
+            c.step = step;
+            c.live = true;
+            return true;
+        }
+        std::uint64_t stored = 0;
+        bool live = false;
+        if (!is_x64_key(A, field1) || !A.readAutoQNext64(stored, live)) return false;
+        c.live = live && stored <= static_cast<std::uint64_t>(std::numeric_limits<long long>::max());
+        c.next = c.live ? static_cast<long long>(stored) : 0;
+        return true;
+    }
+
+    static bool store_counter(xbase::DbArea& A, int field1, long long next)
+    {
+        if (A.isAutoIncField(field1)) return A.storeAutoIncNext(field1, next);
+        return next >= 1 && A.storeAutoQNext64(static_cast<std::uint64_t>(next));
     }
 
     static long long last_other_row_value(xbase::DbArea& A, int field1)
@@ -242,26 +287,24 @@ namespace
 
     static long long identity_next(xbase::DbArea& A, int field1, bool trace)
     {
-        std::uint64_t stored = 0;
-        bool live = false;
+        Counter c;
         long long next = 0;
         const char* from = "table scan";
-        if (A.readAutoQNext64(stored, live) && live &&
-            stored <= static_cast<std::uint64_t>(std::numeric_limits<long long>::max())) {
-            next = static_cast<long long>(stored);
+        if (read_counter(A, field1, c) && c.live) {
+            next = c.next;
             from = "header counter";
             const long long last = last_other_row_value(A, field1);
             if (last != std::numeric_limits<long long>::min() && last >= next) {
-                next = last + 1;
+                next = last + c.step;
                 from = "header counter, raised to the last row";
             }
         } else {
             next = compute_next_numeric(A, field1);
         }
-        if (next >= 1 && next < std::numeric_limits<long long>::max())
-            (void)A.storeAutoQNext64(static_cast<std::uint64_t>(next) + 1u);
+        if (next < std::numeric_limits<long long>::max() - c.step)
+            (void)store_counter(A, field1, next + c.step);
         if (trace)
-            std::cout << "[APPEND TRACE] primary key field #" << field1 << " next=" << next
+            std::cout << "[APPEND TRACE] numbered field #" << field1 << " next=" << next
                       << " (" << from << ")\n";
         return next;
     }
@@ -310,6 +353,19 @@ namespace
         }
     }
 
+    // A field declared AUTOINC, blank on the new row. Its counter is in the
+    // file, so no registry is asked.
+    static void plan_autoinc_fields(xbase::DbArea& A, std::vector<PlannedKey>& plan, bool trace)
+    {
+        if (!A.hasAutoIncField()) return;
+        for (const int f : identity_fields(A)) {
+            if (!A.isAutoIncField(f)) continue;
+            if (std::any_of(plan.begin(), plan.end(), [f](const PlannedKey& p) { return p.field1 == f; })) continue;
+            if (!trim_copy(A.get(f)).empty()) continue;
+            plan.push_back(PlannedKey{f, std::to_string(identity_next(A, f, trace))});
+        }
+    }
+
     // DQ-0261: one line per table per process, only when a sink is installed.
     // Keyed by the table's file, so two aliases of one table share the notice.
     static void note_name_only_sid(xbase::DbArea& A, long long next)
@@ -331,10 +387,17 @@ namespace
         // what replaces the name rule instead of a command they cannot run.
         // Same test as DbArea::setPrimaryKeyDurable (x64_field_meta.cpp).
         const bool x64 = (A.versionByte() == xbase::DBF_VERSION_64);
+        const auto v = A.versionByte();
+        const bool vfp = (v == 0x30 || v == 0x31 || v == 0x32);
+        const int sid = field_index_by_name_ci(A, "SID");
+        const bool integer = sid > 0 && A.fields()[static_cast<std::size_t>(sid - 1)].type == 'I';
         sink("NOTE: " + table + ".SID was numbered " + std::to_string(next) +
              " only because the field is named SID; nothing declares it. Numbering by"
              " name will end." +
              std::string(x64 ? " To keep it: SET UNIQUE FIELD SID PRIMARY."
+                       : vfp ? (integer ? " To keep it: SET AUTOINC FIELD SID."
+                                        : " To keep it: make SID an integer (I) field, then"
+                                          " SET AUTOINC FIELD SID.")
                              : " A declared AUTOINC field will replace it; this table"
                                " format cannot hold SET UNIQUE FIELD SID PRIMARY.") +
              " (Shown once per table.)");
@@ -380,24 +443,27 @@ std::vector<std::string> minted_field_names(xbase::DbArea& A)
             out.push_back(p);
         }
     } catch (...) {}
+    for (int f = 1; f <= static_cast<int>(A.fields().size()); ++f)
+        if (A.isAutoIncField(f)) out.push_back(up_copy(A.fields()[static_cast<std::size_t>(f - 1)].name));
     out.push_back("SID");
     return out;
 }
 
 long long identity_peek(xbase::DbArea& A, int field1)
 {
-    std::uint64_t stored = 0;
-    bool live = false;
-    if (!is_identity_field(A, field1) || !A.readAutoQNext64(stored, live) || !live ||
-        stored > static_cast<std::uint64_t>(std::numeric_limits<long long>::max()))
+    Counter c;
+    if (!is_identity_field(A, field1) || !read_counter(A, field1, c) || !c.live)
         return compute_next_numeric(A, field1);
     // The same floor identity_next takes from the last row; there is no new
     // blank row yet, so the last row is a real one.
-    long long next = static_cast<long long>(stored);
+    long long next = c.next;
     const std::uint64_t save = A.recno64();
     const std::uint64_t n = A.recCount64();
     if (n >= 1 && A.gotoRec64(n) && A.readCurrent()) {
-        try { next = std::max(next, std::stoll(A.get(field1)) + 1); } catch (...) {}
+        try {
+            const long long last = std::stoll(A.get(field1));
+            if (last >= next) next = last + c.step;
+        } catch (...) {}
     }
     if (save > 0) { A.gotoRec64(save); A.readCurrent(); }
     return next;
@@ -406,31 +472,45 @@ long long identity_peek(xbase::DbArea& A, int field1)
 void identity_secure(xbase::DbArea& A)
 {
     try {
-        const int f = A.primaryFieldIndex();
-        if (!is_identity_field(A, f)) return;
-        const long long scan = compute_next_numeric(A, f);   // deleted rows included
-        std::uint64_t stored = 0;
-        bool live = false;
-        if (!A.readAutoQNext64(stored, live)) return;
-        if (scan < 1) return;
-        std::uint64_t want = static_cast<std::uint64_t>(scan);
-        if (live && stored > want) want = stored;
-        if (!live || want != stored) (void)A.storeAutoQNext64(want);
+        for (const int f : identity_fields(A)) {
+            const long long scan = compute_next_numeric(A, f);   // deleted rows included
+            Counter c;
+            if (!read_counter(A, f, c)) continue;
+            if (!c.live ? scan >= 1 : scan > c.next) (void)store_counter(A, f, scan);
+        }
     } catch (...) {}
 }
 
 void identity_written(xbase::DbArea& A, int field1, long long value)
 {
     try {
-        if (!is_identity_field(A, field1) || value < 1 ||
-            value >= std::numeric_limits<long long>::max())
-            return;
-        std::uint64_t stored = 0;
-        bool live = false;
-        if (!A.readAutoQNext64(stored, live) || !live) return;   // not in use: the scan finds it
-        const std::uint64_t want = static_cast<std::uint64_t>(value) + 1u;
-        if (want > stored) (void)A.storeAutoQNext64(want);
+        Counter c;
+        if (!is_identity_field(A, field1) || !read_counter(A, field1, c) || !c.live) return;   // not in use: the scan finds it
+        if (value >= std::numeric_limits<long long>::max() - c.step) return;
+        if (value + c.step > c.next) (void)store_counter(A, field1, value + c.step);
     } catch (...) {}
+}
+
+void number_current_row(xbase::DbArea& A)
+{
+    // Drawing a number reads the last row, which reloads the record buffer, so
+    // every number is drawn before the first one is set.
+    std::vector<PlannedKey> plan;
+    for (const int f : identity_fields(A))
+        if (trim_copy(A.get(f)).empty()) plan.push_back(PlannedKey{f, std::to_string(identity_next(A, f, false))});
+    for (const PlannedKey& p : plan) (void)A.set(p.field1, p.value);
+}
+
+long long identity_step(xbase::DbArea& A, int field1)
+{
+    Counter c;
+    try { return is_identity_field(A, field1) && read_counter(A, field1, c) ? c.step : 1; }
+    catch (...) { return 1; }
+}
+
+long long identity_first_free(xbase::DbArea& A, int field1)
+{
+    return std::max(1LL, compute_next_numeric(A, field1));
 }
 
 std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, bool trace)
@@ -444,6 +524,7 @@ std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, boo
         // reloads the buffer, so the caller sets nothing until all are planned.
         std::vector<PlannedKey> plan;
         plan_registered_uniques(A, plan, trace);
+        plan_autoinc_fields(A, plan, trace);
         plan_sid_if_needed(A, plan, trace);
         // Re-read rather than trust the buffer the last scan left behind.
         if (!A.readCurrent())

@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "name": "MEMBERS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "description": "One member of the tool shed. All members are made up.",
+  "fields": [
+    {"name": "MEMBER", "type": "C", "length": 3, "required": true},
+    {"name": "NAME", "type": "C", "length": 16, "required": true},
+    {"name": "TOWN", "type": "C", "length": 10, "required": true},
+    {"name": "PHONE", "type": "C", "length": 8, "nullable": true}
+  ],
+  "keys": [
+    {"name": "UK_MEMBERS", "fields": ["MEMBER"]}
+  ]
+}

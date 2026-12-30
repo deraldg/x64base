@@ -23,7 +23,9 @@
 
 #include "identity/identity_repository.hpp"
 
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace dottalk::identity {
 
@@ -40,5 +42,23 @@ bool save_identity_tables(const InMemoryIdentityStore& store,
 // to fall back to the seed for degraded read-only startup).
 bool load_identity_tables(const std::string& dir,
                           InMemoryIdentityStore& out, std::string& err);
+
+// --- Member preferences (SYSPREF) ----------------------------------------------
+// Stored beside the identity tables but never rewritten with them: see schema::syspref().
+struct MemberPref { std::string name, value; };
+
+// A member's preferences, in stored order; blank (cleared) ones are left out. No table = none.
+bool load_member_prefs(const std::string& dir, TeamMemberId member,
+                       std::vector<MemberPref>& out, std::string& err);
+
+// Write one preference under the table lock, creating the table on first use. An empty value
+// clears it. Only this member's row for this name is touched.
+bool store_member_pref(const std::string& dir, TeamMemberId member, const std::string& name,
+                       const std::string& value, std::uint64_t now, std::string& err);
+
+// Blank every preference of a member. Member ids are reused after USER DELETE, so without this
+// the next person admitted could inherit them.
+bool clear_member_prefs(const std::string& dir, TeamMemberId member, std::uint64_t now,
+                        std::string& err);
 
 } // namespace dottalk::identity

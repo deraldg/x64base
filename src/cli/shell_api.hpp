@@ -31,6 +31,14 @@ bool shell_dispatch_line(xbase::DbArea& area, const std::string& line);
 // This is the shared path for prompt, DOTSCRIPT, TEST, and helper replays.
 bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine);
 
+// Pre-expand &macros once using shell_execute_line's exact rules (skipping
+// comments, suppressed IF branches, and SET/SHOW/CLEAR VAR[!]). Returns true
+// when macro expansion ran and wrote the expanded line to out.
+bool shell_preexpand_line(const std::string& rawLine, std::string& out);
+
+// Execute a line whose &macros were already expanded by shell_preexpand_line.
+bool shell_execute_expanded_line(xbase::DbArea& area, const std::string& expandedLine);
+
 // Legacy compatibility for older callers that used a void helper.
 // Kept as a different name to avoid return-type conflicts.
 inline void shell_dispatch_line_void(xbase::DbArea& area, const std::string& line) {
@@ -38,7 +46,7 @@ inline void shell_dispatch_line_void(xbase::DbArea& area, const std::string& lin
 }
 
 // DotScript/Test script execution context helpers.
-// These support one-level subscript composition with relative path resolution.
+// These support nested subscript composition with relative path resolution.
 bool shell_script_push(const std::filesystem::path& scriptFile, bool as_subscript, std::string* err = nullptr);
 void shell_script_pop();
 bool shell_script_active();

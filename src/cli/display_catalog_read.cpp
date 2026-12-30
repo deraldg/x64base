@@ -307,7 +307,7 @@ int overlay_all(const xbase::DbArea& A, std::vector<cli::fielddisp::FieldDescrip
     const rules::SnapshotScope one_rule_set;
     for (auto& d : ds) {
         const auto c = rules::constraint_for_field(A, d.ordinal);
-        if (!c || d.primary) continue;   // the file numbers a primary key itself
+        if (!c || d.primary || d.autoinc) continue;   // the file numbers these itself
         d.required = c->required;
         d.default_value = c->default_value.value_or("");
     }

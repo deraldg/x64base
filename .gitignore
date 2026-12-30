@@ -81,6 +81,9 @@ DartConfiguration.tcl
 /dottalkpp/data/systems/student_app/data/
 /dottalkpp/data/systems/student_app/client/
 /dottalkpp/data/systems/student_app/data.old-*/
+/dottalkpp/data/systems/chinook/app/data/
+/dottalkpp/data/systems/chinook/app/client/
+/dottalkpp/data/systems/chinook/app/data.old-*/
 /dottalkpp/data/systems/oregon_rain_forest/live/
 /dottalkpp/data/systems/oregon_rain_forest/live.*/
 /dottalkpp/data/systems/oregon_rain_forest/app/data/
