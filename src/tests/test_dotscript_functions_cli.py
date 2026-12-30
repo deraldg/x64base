@@ -32,7 +32,7 @@ MARKERS = ["return_value", "local_shadow", "recursion", "depth_1000", "runs_once
            "array_result", "new_global", "in_loop", "redefine"]
 
 PROOF = HAND.parents[1] / "dotscript_functions_regression.dts"
-PROOF_MARKERS = 40
+PROOF_MARKERS = 44
 PROOF_MESSAGES = [
     "DSF_PAIR takes 2 argument(s) but got 1.",
     "DSF_PAIR takes 2 argument(s) but got 3.",
@@ -46,6 +46,8 @@ PROOF_MESSAGES = [
     "IF error: division by zero",
     "A function cannot be defined inside a SCAN, LOOP, WHILE or UNTIL body.",
     "No function named DSF_INLOOP is defined.",
+    "SUM is a reserved SQL aggregate name",
+    "COUNT is a reserved SQL aggregate name",
 ]
 
 NEST = HAND.parents[1] / "dotscript_nesting_regression.dts"
@@ -112,6 +114,44 @@ CASES = [
      ["FUNCTION STOP3()", "LOCAL $X", "LOOP 3", "LOOP 3", "LOCAL $X", NEVER, "ENDLOOP", NEVER, "ENDLOOP", NEVER, "ENDFUNC",
       "STOP_ON_ERROR ERROR", "STOP3()", NEVER],
      ["ENDLOOP: STOPPED after 1 iteration(s)", "stopped (STOP_ON_ERROR ERROR)"], ["NEVER-RUN"]),
+    ("macro expands once", ["SET VAR m = 100", "VAR cnt = 0",
+                            "FUNCTION BUMP($x)", "VAR cnt = $cnt + 1", "SET VAR m = 200", "RETURN $x", "ENDFUNC",
+                            "FUNCTION OUTER()", "RETURN BUMP(1) + &m", "ENDFUNC",
+                            '? "OUT=" + OUTER()', '? "CNT=" + $cnt'],
+     ["OUT=101", "CNT=1"], ["OUT=201", "CNT=2"]),
+    ("macro recursion explicit stack", ["SET VAR callm = REC($n - 1)",
+                                        "FUNCTION REC($n)", "IF $n < 1", "RETURN 0", "ENDIF",
+                                        "VAR r = &callm", "RETURN $r", "ENDFUNC",
+                                        '? "R200=" + REC(200)', '? REC(1001)'],
+     ["R200=0", "Call to REC exceeds the maximum call depth of 1000."], []),
+    ("sql aggregates reserved", ["FUNCTION SUM($x)", "RETURN $x", "ENDFUNC",
+                                 "FUNCTION COUNT($x)", "RETURN $x", "ENDFUNC",
+                                 "FUNCTION AVG($x)", "RETURN $x", "ENDFUNC",
+                                 "FUNCTION LIST", AFTER],
+     ["SUM is a reserved SQL aggregate name", "COUNT is a reserved SQL aggregate name",
+      "AVG is a reserved SQL aggregate name", "No user functions defined.", "AFTER-OK"], []),
+    ("postfix subscript journaled",
+     ["VAR a = {10}",
+      "FUNCTION F($x)", "VAR a[1] = $a[1] + 1", "RETURN $x", "ENDFUNC",
+      "FUNCTION G()", "RETURN $a[1] + F(100) + $a[1]", "ENDFUNC",
+      '? "TOP=" + ($a[1] + F(100) + $a[1])',
+      "VAR a = {10}",
+      '? "FN=" + G()'],
+     ["TOP=121", "FN=121"], ["TOP=122", "FN=122"]),
+    # Review #2150: a RETURN from inside an IF closes those IF levels in leave_frame(),
+    # so the E15 list of open IFs must be trimmed too. No false report, and no stop.
+    ("return inside IF, E15", ["FUNCTION SIGN2($n)", "IF $n < 0", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? SIGN2(-5)", AFTER],
+     ["-1", "AFTER-OK"], ["is not closed"]),
+    ("return inside nested IFs, E15", ["FUNCTION NEST2($n)", "IF $n < 0", "IF $n < -1", "RETURN -2", "ENDIF", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? NEST2(-5)", "? NEST2(-1)", AFTER],
+     ["-2", "-1", "AFTER-OK"], ["is not closed"]),
+    ("return inside IF, STOP_ON_ERROR ERROR", ["STOP_ON_ERROR ERROR", "FUNCTION SIGN2($n)", "IF $n < 0", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? SIGN2(-5)", AFTER],
+     ["-1", "AFTER-OK"], ["is not closed", "stopped (STOP_ON_ERROR"]),
+    ("return inside nested IFs, STOP_ON_ERROR ERROR", ["STOP_ON_ERROR ERROR", "FUNCTION NEST2($n)", "IF $n < 0", "IF $n < -1", "RETURN -2", "ENDIF", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? NEST2(-5)", AFTER],
+     ["-2", "AFTER-OK"], ["is not closed", "stopped (STOP_ON_ERROR"]),
+    ("return inside IF, caller IF stays open, E15", ["FUNCTION SIGN2($n)", "IF $n < 0", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "IF .T.", "? SIGN2(-5)", "ENDIF", AFTER],
+     ["-1", "AFTER-OK"], ["is not closed"]),
+    ("return inside IF, script IF left open still reported", ["FUNCTION SIGN2($n)", "IF $n < 0", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? SIGN2(-5)", "IF .T.", '? "OPEN" + "-IF"'],
+     ["-1", "OPEN-IF", "IF block is not closed; ENDIF is missing"], []),
 ]
 
 

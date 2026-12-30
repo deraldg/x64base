@@ -601,7 +601,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
             long long n = 0;
             if (w->second.find_first_not_of(' ') == std::string::npos) continue;
             if (!parse_whole_number(w->second, n)) { kc->off = true; break; }
-            if (n >= nx) nx = n + 1;
+            if (n >= nx) nx = n + dottalk::rowkeys::identity_step(A, f1);
             // AUTOINC plan, x64 step: a counted-forward key moves the x64
             // header counter too (one in-place write; nothing for other fields).
             dottalk::rowkeys::identity_written(A, f1, n);

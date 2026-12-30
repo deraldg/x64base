@@ -151,6 +151,9 @@ std::string why_not(const Document& d, const Object& o) {
         if (!order.empty() && order != "physical" && order != "ordered" && order != "inx" && order != "cnx")
             return "Order " + order + " is not physical or ordered.";
         if (o.props.count("rowlimit") && o.number("rowlimit") < 1) return "RowLimit " + o.prop("rowlimit") + " is not a number above 0.";
+        const std::string selector = lower(o.prop("rowselector"));
+        if (!selector.empty() && selector != "left" && selector != "right" && selector != "both" && selector != "none")
+            return "RowSelector " + selector + " is not left, right, both or none.";
         if (o.props.count("readonly") && !o.on("readonly") && o.binding != o.binding.substr(0, dot) + ".*")
             return "a list that can be edited must show its table whole, such as students.*";
         if (const std::string v = lower(o.prop("view")); !v.empty() && !d.views.count(v)) return "SOURCE has no View " + o.prop("view") + ".";

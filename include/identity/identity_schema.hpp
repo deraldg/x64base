@@ -141,6 +141,19 @@ inline Table sysorg() {
     }};
 }
 
+// Saved member preferences (language, screen color): one row per member and name. A blank
+// PVALUE means "not set", so a cleared row is reused and nothing is deleted.
+//
+// NOT in all_tables() on purpose. save_identity_tables() removes and recreates every table
+// listed there from this process's memory; a preference must neither trigger that (SYSUSER
+// holds the credentials) nor be undone by another process doing it. It has its own row-level
+// reader and writer (identity_dbf_store.hpp), and its absence never stops identity loading.
+inline Table syspref() {
+    return {"SYSPREF", {
+        N("MEMBERID", w::ID), C("PREFNAME", 32), C("PVALUE", 64), N("CHANGED", w::ID),
+    }};
+}
+
 // All ten tables. Order is load-safe (referenced catalogs before crosswalks) --
 // sysorg() precedes the crosswalks because ORGSCOPE/ORGUNIT reference it.
 inline std::vector<Table> all_tables() {

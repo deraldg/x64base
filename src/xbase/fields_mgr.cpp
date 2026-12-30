@@ -340,6 +340,16 @@ Result append_rewrite_table(xbase::DbArea& db,
         }
 
         if (!bulk.end()) return fail("FIELDMGR APPEND: failed writing destination record");
+
+        // AUTOINC plan, VFP step: the fields before the new one keep their
+        // places, so each numbered field keeps its mark, next number and step.
+        for (int i = 1; i <= db.fieldCount(); ++i) {
+            long long next = 0;
+            int step = 1;
+            if (db.isAutoIncField(i) &&
+                (!db.readAutoInc(i, next, step) || !out.setAutoIncDurable(i, next, step)))
+                return fail("FIELDMGR APPEND: failed carrying the AUTOINC field");
+        }
         out.close();
     } catch (const std::exception& ex) {
         r.status = Status::Failed;

@@ -21,11 +21,20 @@ const ACTIONS = new Set([
 const READ_ONLY = 'This web page shows data and does not change it.';
 const NO_SCREENS = 'The database has no table of designed screens, so this one is only in the desktop app.';
 const BROWSER = "Use the browser's own Edit menu.";
+const TRY_IT = 'Press Try editing first. You then get a copy of the data that is only yours.';
+const AT_ONCE = 'On this page a change is saved at once, so nothing waits here.';
 const NOT_HERE = {
   'row.edit': READ_ONLY, 'row.add': READ_ONLY, 'row.delete': READ_ONLY, 'row.commit': READ_ONLY, 'row.rollback': READ_ONLY,
   'edit.cut': BROWSER, 'edit.paste': BROWSER, 'edit.select_all': BROWSER,
   'file.exit': 'Close the browser tab to leave.',
 };
+
+/** Why an action is gray. `practice` is '' on a page that has no practice copies, 'on' for a visitor who has one. */
+function notHere(action, practice) {
+  if (!practice || !action.startsWith('row.')) return NOT_HERE[action];
+  if (practice !== 'on') return TRY_IT;
+  return action === 'row.commit' || action === 'row.rollback' ? AT_ONCE : undefined;
+}
 
 // Ctrl+1 to Ctrl+9 pick a browser tab, and Ctrl+N, T and W open and close them. The page
 // may not have them, so the menu does not promise them.
@@ -65,8 +74,9 @@ export function menuRows({ columns, rows }) {
  * `action`, `target`, `shortcut` and, when it is gray, `why`.
  * @param {string[]} tables  the tables a target may name
  * @param {{ id: string, path: string }[]} screens  the designed screens a target may name
+ * @param {string} practice  whether rows can be changed; notHere() has the values
  */
-export function planMenu(rows, tables, screens = []) {
+export function planMenu(rows, tables, screens = [], practice = '') {
   const problems = [], byId = new Map(), under = new Map(), placed = new Set();
   const say = (r, what) => problems.push(`${named(r)}: ${what}`);
   for (const r of rows) {
@@ -92,7 +102,7 @@ export function planMenu(rows, tables, screens = []) {
     }
     if (it.why) say(r, it.why);
     else if (r.action === 'open.screen' && !screens.length) it.why = NO_SCREENS;
-    else if (NOT_HERE[r.action]) it.why = NOT_HERE[r.action];   // right in the table, not possible here
+    else if (notHere(r.action, practice)) it.why = notHere(r.action, practice);   // right in the table, not possible here
     return it;
   };
   const menu = (r) => {

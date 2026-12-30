@@ -10,6 +10,7 @@
 // gui/uidef/uidef_screen.cpp -- see uidef_screen.hpp. The order of the calls is
 // uidef_wx.py's; a change to one is a change to the other.
 #include "uidef_screen.hpp"
+#include "uidef_paper.hpp"
 
 #include <wx/wx.h>
 #include <wx/listctrl.h>
@@ -231,6 +232,7 @@ private:
 
     wxListCtrl* list(const Object& o, wxWindow* parent, const wxPoint& at, const wxSize& size) {
         auto* grid = new wxListCtrl(parent, wxID_ANY, at, size, wxLC_REPORT | wxLC_SINGLE_SEL);
+        uidef::paper::row_selector(grid, lower(o.prop("rowselector")));
         // Column heads until the rows are read.
         std::istringstream parts(o.binding);
         for (std::string part; std::getline(parts, part, ',');) {

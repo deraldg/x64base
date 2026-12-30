@@ -1268,7 +1268,7 @@ bool Conversation::on_meta(const xwp::Meta& m) {
                                     f.help.empty() ? null : s(f.help),
                                     f.column_def.empty() ? null : s(f.column_def), i(c.jdbc_type), null,
                                     c.jdbc_type == J::CHAR ? i(c.length) : null, i(static_cast<std::int64_t>(k + 1)), s("YES"),
-                                    null, null, null, null, s("NO"), s("NO")});
+                                    null, null, null, null, s(f.autoinc ? "YES" : "NO"), s("NO")});
                 }
             }
         } else if (kind == 3) {   // getPrimaryKeys (7.7a)

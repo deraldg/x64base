@@ -516,6 +516,12 @@ sections:
         path: ../house_app.run.ps1
         arguments: [creamery]
         status: interactive
+      - id: launcher.chinook_app
+        label: Chinook music store (Luis Rocha's sample data, MIT; a row in HOUSE_Apps, edits a copy)
+        kind: powershell_launcher
+        path: ../house_app.run.ps1
+        arguments: [chinook]
+        status: interactive
       - id: launcher.foxpro_form
         label: Students, a FoxPro form (a row in HOUSE_Apps, edits a copy)
         kind: powershell_launcher

@@ -109,6 +109,7 @@
 #include "cli/order_iterator.hpp"
 
 #include "xbase_error_context.hpp"   // STOP_ON_ERROR: generation + trip check
+#include "unclosed_blocks.hpp"   // AIF-219 E15
 #include "cli/table_state.hpp"       // TABLE buffering state: is a bail recoverable?
 #include "workarea_util.hpp"          // cli::slot_of_area
 #include "cli/expr/line_parse_utils.hpp"
@@ -393,7 +394,7 @@ static std::vector<std::string> sanitize_body_lines(const std::vector<std::strin
 class ScanRun final : public dottalk::blocks::Run {
 public:
     ScanRun(DbArea& A, std::vector<std::string> lines, ScanFilter filter, std::unique_ptr<CursorRestore> restore)
-        : Run(dottalk::blocks::Kind::Scan, A, std::move(lines)),
+        : Run(dottalk::blocks::BlockKind::Scan, A, std::move(lines)),
           restore_(std::move(restore)), filter_(std::move(filter)), buffered_(static_cast<int>(body_.size())) {
         ++g_scan_executing;
         int nrecs = 0;
@@ -551,6 +552,7 @@ void cmd_SCAN(DbArea& A, std::istringstream& S)
     }
 
     st.active = true;
+    dottalk::blocks::loop_opened(dottalk::blocks::Kind::Scan);   // AIF-219 E15
     st.lines.clear();
 
     bool hadFor = false;

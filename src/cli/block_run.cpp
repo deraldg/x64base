@@ -36,7 +36,7 @@ const char* const kOpeners[] = {"", "LOOP", "WHILE", "UNTIL", "SCAN"};
 const char* const kClosers[] = {"", "ENDLOOP", "ENDWHILE", "ENDUNTIL", "ENDSCAN"};
 const char* const kBuffers[] = {"", "LOOP_BUFFER", "WHILE_BUFFER", "UNTIL_BUFFER", "SCAN_BUFFER"};
 
-std::size_t idx(Kind k) { return static_cast<std::size_t>(k); }
+std::size_t idx(BlockKind k) { return static_cast<std::size_t>(k); }
 
 bool space(char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; }
 
@@ -58,38 +58,38 @@ std::string split(const std::string& line, std::string& rest) {
     return upper(line.substr(b, e - b));
 }
 
-Kind find(const char* const* names, const std::string& line) {
+BlockKind find(const char* const* names, const std::string& line) {
     std::size_t b = 0;
     while (b < line.size() && space(line[b])) ++b;
-    if (b == line.size()) return Kind::None;
+    if (b == line.size()) return BlockKind::None;
     const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(line[b])));
-    if (c != 'L' && c != 'W' && c != 'U' && c != 'S' && c != 'E') return Kind::None;
+    if (c != 'L' && c != 'W' && c != 'U' && c != 'S' && c != 'E') return BlockKind::None;
     std::string rest;
     const std::string w = split(line, rest);
     for (std::size_t i = 1; i < 5; ++i) {
         if (w != names[i]) continue;
-        if (rest == "USAGE" || rest == "HELP" || rest == "?") return Kind::None;
-        return static_cast<Kind>(i);
+        if (rest == "USAGE" || rest == "HELP" || rest == "?") return BlockKind::None;
+        return static_cast<BlockKind>(i);
     }
-    return Kind::None;
+    return BlockKind::None;
 }
 
 Deferral* g_deferral = nullptr;
 
 } // namespace
 
-const char* opener_name(Kind k) { return kOpeners[idx(k)]; }
-const char* closer_name(Kind k) { return kClosers[idx(k)]; }
-Kind opener_of(const std::string& line) { return find(kOpeners, line); }
-Kind closer_of(const std::string& line) { return find(kClosers, line); }
+const char* opener_name(BlockKind k) { return kOpeners[idx(k)]; }
+const char* closer_name(BlockKind k) { return kClosers[idx(k)]; }
+BlockKind opener_of(const std::string& line) { return find(kOpeners, line); }
+BlockKind closer_of(const std::string& line) { return find(kClosers, line); }
 
 std::vector<std::size_t> match_blocks(const std::vector<std::string>& lines) {
     std::vector<std::size_t> m(lines.size(), kNone);
-    std::vector<std::pair<Kind, std::size_t>> open;
+    std::vector<std::pair<BlockKind, std::size_t>> open;
     for (std::size_t i = 0; i < lines.size(); ++i) {
-        if (const Kind k = opener_of(lines[i]); k != Kind::None) { open.push_back({k, i}); continue; }
-        const Kind k = closer_of(lines[i]);
-        if (k == Kind::None) continue;
+        if (const BlockKind k = opener_of(lines[i]); k != BlockKind::None) { open.push_back({k, i}); continue; }
+        const BlockKind k = closer_of(lines[i]);
+        if (k == BlockKind::None) continue;
         // The nearest open block of this kind. Blocks left open inside it stay unmatched.
         for (std::size_t j = open.size(); j-- > 0;) {
             if (open[j].first != k) continue;
@@ -101,42 +101,42 @@ std::vector<std::size_t> match_blocks(const std::vector<std::string>& lines) {
     return m;
 }
 
-bool capturing(Kind k) {
+bool capturing(BlockKind k) {
     switch (k) {
-        case Kind::Loop:  return loopblock::state().active;
-        case Kind::While: return while_is_active();
-        case Kind::Until: return until_is_active();
-        case Kind::Scan:  return scanblock::state().active;
+        case BlockKind::Loop:  return loopblock::state().active;
+        case BlockKind::While: return while_is_active();
+        case BlockKind::Until: return until_is_active();
+        case BlockKind::Scan:  return scanblock::state().active;
         default:          return false;
     }
 }
 
-void capture_line(Kind k, xbase::DbArea& area, const std::string& line) {
-    if (k == Kind::None) return;
+void capture_line(BlockKind k, xbase::DbArea& area, const std::string& line) {
+    if (k == BlockKind::None) return;
     std::istringstream cap(line);
     dli::registry().run(area, kBuffers[idx(k)], cap);
 }
 
-void drop_capture(Kind k) {
+void drop_capture(BlockKind k) {
     switch (k) {
-        case Kind::Loop:  loopblock::state().active = false; break;
-        case Kind::While: while_drop_capture(); break;
-        case Kind::Until: until_drop_capture(); break;
-        case Kind::Scan:  scanblock::state().active = false; scanblock::state().lines.clear(); break;
+        case BlockKind::Loop:  loopblock::state().active = false; break;
+        case BlockKind::While: while_drop_capture(); break;
+        case BlockKind::Until: until_drop_capture(); break;
+        case BlockKind::Scan:  scanblock::state().active = false; scanblock::state().lines.clear(); break;
         default: break;
     }
 }
 
-bool NestCounter::inner(Kind outer, const std::string& line) {
-    if (const Kind k = opener_of(line); k != Kind::None) { ++open[idx(k)]; return false; }
-    const Kind k = closer_of(line);
-    if (k == Kind::None || open[idx(k)] == 0) return false;
+bool NestCounter::inner(BlockKind outer, const std::string& line) {
+    if (const BlockKind k = opener_of(line); k != BlockKind::None) { ++open[idx(k)]; return false; }
+    const BlockKind k = closer_of(line);
+    if (k == BlockKind::None || open[idx(k)] == 0) return false;
     --open[idx(k)];
     // Only these closers would otherwise leave the capture.
-    return k == outer || (outer == Kind::Loop && (k == Kind::While || k == Kind::Until));
+    return k == outer || (outer == BlockKind::Loop && (k == BlockKind::While || k == BlockKind::Until));
 }
 
-Run::Run(Kind kind, xbase::DbArea& area, std::vector<std::string> body)
+Run::Run(BlockKind kind, xbase::DbArea& area, std::vector<std::string> body)
     : area_(area), body_(std::move(body)), gen0_(xbase::error::error_generation()),
       kind_(kind), match_(match_blocks(body_)) {}
 
@@ -164,7 +164,7 @@ const std::string* Run::next() {
         if (end != kNone) {
             pc_ = end + 1;
             if (dottalk::shell_if_is_suppressed()) continue;
-            const Kind k = opener_of(body_[i]);
+            const BlockKind k = opener_of(body_[i]);
             execute(body_[i]);
             if (xbase::error::errorstop_tripped(gen0_)) {
                 if (capturing(k)) drop_capture(k);
@@ -184,9 +184,9 @@ const std::string* Run::next() {
 }
 
 void Run::after() {
-    if (inner_ != Kind::None) {
+    if (inner_ != BlockKind::None) {
         if (capturing(inner_)) drop_capture(inner_);
-        inner_ = Kind::None;
+        inner_ = BlockKind::None;
     }
     // At the LINE, not merely at the iteration (steward ruling 2026-09-01).
     if (xbase::error::errorstop_tripped(gen0_)) halt();
@@ -194,8 +194,8 @@ void Run::after() {
 
 void Run::halt() {
     if (over_) return;
-    if (inner_ != Kind::None && capturing(inner_)) drop_capture(inner_);
-    inner_ = Kind::None;
+    if (inner_ != BlockKind::None && capturing(inner_)) drop_capture(inner_);
+    inner_ = BlockKind::None;
     stopped_ = true;
     over_ = true;
     if (inside_) { inside_ = false; leave(false); }

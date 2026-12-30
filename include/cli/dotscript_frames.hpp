@@ -23,12 +23,13 @@
 #include <string>
 #include <vector>
 
+#include "dottalk/build_vectors.hpp"
 #include "xexpr/var_store.hpp"
 
 namespace dottalk::dotscript {
 
-// D4, F33: the most frames that may be active at once. Declared once.
-inline constexpr std::size_t kDotScriptMaxCallDepth = 1000;
+// D4, F33: the most frames that may be active at once. Driven by the build-vector authority.
+inline constexpr std::size_t kDotScriptMaxCallDepth = dottalk::build::dotscript_max_call_depth;
 
 // M4: the most DOTSCRIPT runs that may be active at once, the outermost
 // included. Same discipline as the call cap, and a separate count: a function

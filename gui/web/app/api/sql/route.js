@@ -8,6 +8,7 @@
 // status: experimental
 import { ServerError, TooLarge } from '../../../../../bindings/js/src/index.js';
 import { API, Refusals, answerText, loginOf, readAsked } from '../../../lib/api.js';
+import { thisApp } from '../../../lib/app.js';
 import { CannotRead, openAs } from '../../../lib/connection.js';
 import { PUBLIC, Room } from '../../../lib/public.js';
 
@@ -29,7 +30,7 @@ async function connected(login) {
   if (wait === 'refused') return refused(401, 'The SQL server refused this member and token less than a minute ago.', '28000');
   if (wait) return refused(429, `Several logins were refused. Try again in ${wait} seconds.`, undefined, { 'Retry-After': `${wait}` });
   // The server's own time limit is 300 seconds unless its settings say otherwise.
-  try { return await openAs(login.member, login.token, 'x64base-web-api', { timeoutMs: 310_000 }); } catch (e) { return noConnection(e, login); }
+  try { return await openAs((await thisApp()).database, login.member, login.token, 'x64base-web-api', { timeoutMs: 310_000 }); } catch (e) { return noConnection(e, login); }
 }
 
 /** Why no connection was made, as an answer. */

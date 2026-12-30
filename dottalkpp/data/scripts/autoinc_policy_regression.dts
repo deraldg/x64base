@@ -15,6 +15,9 @@
 ; A1 (2026-12-25 PT): T1 and T2 green (2 of 7). The x64 header counter
 ; autoq_next numbers the one-field PRIMARY key; DBF64_FLAG_AUTOQ_LIVE makes
 ; older programs refuse such a table (owner card "Old programs refuse it").
+; A2 (2026-12-30 PT): T8 green (3 of 7), and guards G5 to G15. A VFP table
+; keeps the mark (0x0C), the next number and the step in the field
+; descriptor, byte for byte as Visual FoxPro 9 writes them.
 ;
 ; SHAPE (the KEYS idiom). Part A guards must read .T. on every build.
 ; Part B arms state the target; AutoincPolicyV1 counts the arms that read
@@ -26,6 +29,18 @@
 ;     AI_G2  a VFP table (I field) takes APPEND
 ;     AI_G3  a FoxPro 2.6 table takes APPEND
 ;     AI_G4  PACK removes a deleted row (so T1 reads a real pack)
+;     AI_G5..G15 (A2, all on a VFP table made with the type word AUTOINC)
+;     AI_G5  the type word AUTOINC numbers rows
+;     AI_G6  REPLACE on the numbered field is refused
+;     AI_G7  PACK, then APPEND: the removed number is not used again
+;     AI_G8  ZAP, then APPEND: the same
+;     AI_G9  NEXT and STEP, with APPEND <n>
+;     AI_G10 NEXT below the counter is refused
+;     AI_G11 rows appended under TABLE ON get their numbers at COMMIT
+;     AI_G12 SQLSEL INSERT without the field is numbered
+;     AI_G13 SQLSEL INSERT with a value for it is refused
+;     AI_G14 a SORT copy goes on numbering from the same counter
+;     AI_G15 SET AUTOINC ... OFF: the next row stays blank
 ;   Part B acceptance arms
 ;     AI_T1  x64: after PACK removes the row holding 3, APPEND numbers 4  (A-c, A1)
 ;     AI_T2  x64: after ZAP, APPEND numbers 5, not 1                       (A-c, A1)
@@ -66,6 +81,8 @@ ERASE AIR CONFIRM
 ERASE AIS CONFIRM
 ERASE AIVC CONFIRM
 ERASE AIVA CONFIRM
+ERASE AIVB CONFIRM
+ERASE AIVS CONFIRM
 
 FORMULA "AI-BEGIN"
 
@@ -125,6 +142,52 @@ APPEND
 ? "AI_T8_vfp_autoinc_kept_in_file:" + (RECCOUNT() = 3 .AND. ID = 3)
 CLOSE
 
+CREATE VFP AIVB (ID AUTOINC, NAME C(10))
+APPEND 3
+GO BOTTOM
+? "AI_G5_vfp_type_word_numbers_rows:" + (RECCOUNT() = 3 .AND. ID = 3)
+REPLACE ID WITH 99
+? "AI_G6_vfp_numbered_field_is_read_only:" + (ID = 3)
+DELETE
+PACK
+USE AIVB
+APPEND
+? "AI_G7_vfp_pack_does_not_reuse_a_number:" + (RECCOUNT() = 3 .AND. ID = 4)
+ZAP
+USE AIVB
+APPEND
+? "AI_G8_vfp_zap_does_not_reuse_a_number:" + (RECCOUNT() = 1 .AND. ID = 5)
+SET AUTOINC FIELD ID NEXT 10 STEP 5
+APPEND 3
+GO BOTTOM
+? "AI_G9_vfp_next_and_step:" + (RECCOUNT() = 4 .AND. ID = 20)
+SET AUTOINC FIELD ID NEXT 2
+APPEND
+? "AI_G10_vfp_counter_never_goes_back:" + (ID = 25)
+TABLE ON
+APPEND
+REPLACE NAME WITH "ONE"
+APPEND
+REPLACE NAME WITH "TWO"
+COMMIT
+TABLE OFF
+GO BOTTOM
+? "AI_G11_vfp_commit_numbers_rows:" + (RECCOUNT() = 7 .AND. ID = 35)
+SQLSEL INSERT INTO AIVB (NAME) VALUES ('SQL')
+GO BOTTOM
+? "AI_G12_vfp_insert_is_numbered:" + (RECCOUNT() = 8 .AND. ID = 40)
+SQLSEL INSERT INTO AIVB (ID, NAME) VALUES (7, 'SQL')
+? "AI_G13_vfp_insert_with_a_number_refused:" + (RECCOUNT() = 8)
+SORT TO AIVS ON ID
+CLOSE
+USE AIVS
+APPEND
+? "AI_G14_vfp_sort_copy_goes_on:" + (RECCOUNT() = 9 .AND. ID = 45)
+SET AUTOINC FIELD ID OFF
+APPEND
+? "AI_G15_vfp_off_leaves_it_blank:" + (RECCOUNT() = 10 .AND. EMPTY(ID))
+CLOSE
+
 ; ---- FoxPro 2.6 (classic) --------------------------------------------
 SET PATH DBF systems/autoinc_fixture/cdb/dbf
 SET PATH INDEXES systems/autoinc_fixture/cdb/dbf
@@ -166,6 +229,8 @@ ERASE AIR CONFIRM
 ERASE AIS CONFIRM
 ERASE AIVC CONFIRM
 ERASE AIVA CONFIRM
+ERASE AIVB CONFIRM
+ERASE AIVS CONFIRM
 SET PATH DBF dbf
 SET PATH INDEXES indexes
 SET PATH LMDB lmdb

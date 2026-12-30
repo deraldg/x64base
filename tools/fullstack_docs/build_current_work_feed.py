@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
-"""Build the public-safe current work feed from LabTalk project/task registries."""
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: tool
+# owns: nothing now -- it wrote the Current Tasks & Projects page until 2026-12-29
+# project: project.x64base.runtime
+# lane: full_stack_documentation
+# owner: member.derald
+# status: retired
+# replaced_by: x64base-site scripts/derive-dev-queue-authority.mjs (reads coordination/DEV_QUEUE.csv)
+"""Build the public-safe current work feed from LabTalk project/task registries.
+
+RETIRED 2026-12-30. Its task registry, ai_portal_tasks.yaml, was superseded by
+the dev queue on 2026-12-16 (AIF-208, DQ-d). Do not run it on the site: it would
+write the old list over the page the queue now feeds.
+"""
 
 from __future__ import annotations
 

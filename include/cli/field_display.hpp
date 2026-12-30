@@ -102,6 +102,7 @@ struct FieldDescription {
     unsigned    decimals{0};
     bool        nullable{false};
     bool        primary{false};   // the one-field key (enforced, mints on APPEND)
+    bool        autoinc{false};   // a VFP field declared AUTOINC (numbered by the file, read-only)
     // DQ-0149 K1: position 1..N in the table's primary key, one-field or
     // composite; 0 when the field is not part of it. A composite key is
     // declared, not enforced, until K3.
@@ -145,6 +146,7 @@ inline FieldDescription describe_field(const xbase::DbArea& a, int field1)
     d.decimals = f.decimals;
     d.nullable = a.fieldIsNullable(field1);
     d.primary  = (a.primaryFieldIndex() == field1);
+    d.autoinc  = a.isAutoIncField(field1);
     {
         const std::vector<int> pk = a.primaryKeyFields();
         d.key_parts = static_cast<int>(pk.size());

@@ -32,12 +32,12 @@ bool handle_buffers_if_active(xbase::XBaseEngine& eng,
 
     // AIF-218 M4: the closer of a nested block stays in the body.
     if (nest) {
-        using blocks::Kind;
-        const Kind outer = scanblock::state().active ? Kind::Scan
-                         : while_is_active() ? Kind::While
-                         : until_is_active() ? Kind::Until
-                         : loopblock::state().active ? Kind::Loop : Kind::None;
-        if (outer == Kind::None) { *nest = blocks::NestCounter{}; return false; }
+        using blocks::BlockKind;
+        const BlockKind outer = scanblock::state().active ? BlockKind::Scan
+                         : while_is_active() ? BlockKind::While
+                         : until_is_active() ? BlockKind::Until
+                         : loopblock::state().active ? BlockKind::Loop : BlockKind::None;
+        if (outer == BlockKind::None) { *nest = blocks::NestCounter{}; return false; }
         if (nest->inner(outer, line_for_loop)) {
             blocks::capture_line(outer, curCap, line_for_loop);
             return true;

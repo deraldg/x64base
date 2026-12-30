@@ -441,4 +441,116 @@ bool load_identity_tables(const std::string& dir,
     return ok;
 }
 
+// ---- member preferences (SYSPREF) ----
+
+namespace {
+
+constexpr const char* kPrefTable = "SYSPREF";
+
+// Run edit(area) on SYSPREF while holding its table lock. The table is reopened after the lock
+// is granted: a row another process appended before that is not in the first open's row count.
+template <class Edit>
+bool edit_prefs(const std::string& dir, std::string& err, Edit&& edit) {
+    try {
+        xbase::DbArea gate;
+        if (!open_table(dir, kPrefTable, gate, err)) return false;
+        bool ok = false;
+        {
+            cli::fence::TableFence fence(gate);
+            if (!fence.ready) {
+                err = "SYSPREF is locked (" + fence.error + ")";
+            } else {
+                xbase::DbArea a;
+                if (open_table(dir, kPrefTable, a, err)) {
+                    ok = edit(a);
+                    a.close();
+                }
+            }
+        }
+        gate.close();
+        return ok;
+    } catch (const std::exception& e) {
+        err = std::string("SYSPREF: ") + e.what();
+        return false;
+    }
+}
+
+bool write_pref_value(xbase::DbArea& a, const std::string& value, std::uint64_t now, std::string& err) {
+    RowW w{a, err};
+    w.set("PVALUE", value);
+    w.set("CHANGED", s_u64(now));
+    if (!w.ok) return false;
+    if (!a.writeCurrent()) { err = "SYSPREF: the row could not be written"; return false; }
+    return true;
+}
+
+} // namespace
+
+bool load_member_prefs(const std::string& dir, TeamMemberId member,
+                       std::vector<MemberPref>& out, std::string& err) {
+    out.clear();
+    if (!fs::exists(join(dir, kPrefTable))) return true;
+    try {
+        xbase::DbArea a;
+        if (!open_table(dir, kPrefTable, a, err, xbase::DbArea::OpenMode::ReadOnly)) return false;
+        const std::uint64_t n = a.recCount64();
+        for (std::uint64_t i = 1; i <= n; ++i) {
+            if (!a.gotoRec64(i) || a.isDeleted()) continue;
+            RowR r{a};
+            if (r.id<TeamMemberId>("MEMBERID") != member) continue;
+            MemberPref p{r.str("PREFNAME"), r.str("PVALUE")};
+            if (!p.value.empty()) out.push_back(std::move(p));
+        }
+        a.close();
+        return true;
+    } catch (const std::exception& e) {
+        out.clear();
+        err = std::string("SYSPREF: ") + e.what();
+        return false;
+    }
+}
+
+bool store_member_pref(const std::string& dir, TeamMemberId member, const std::string& name,
+                       const std::string& value, std::uint64_t now, std::string& err) {
+    const schema::Table t = schema::syspref();
+    if (name.empty() || name.size() > t.fields[1].len || value.size() > t.fields[2].len) {
+        err = "preference name or value is too long";
+        return false;
+    }
+    if (!fs::exists(join(dir, kPrefTable))) {
+        if (value.empty()) return true;   // nothing to clear
+        if (!create_table(dir, t, err)) return false;
+    }
+    return edit_prefs(dir, err, [&](xbase::DbArea& a) {
+        const std::uint64_t n = a.recCount64();
+        for (std::uint64_t i = 1; i <= n; ++i) {
+            if (!a.gotoRec64(i) || a.isDeleted()) continue;
+            RowR r{a};
+            if (r.id<TeamMemberId>("MEMBERID") == member && r.str("PREFNAME") == name)
+                return write_pref_value(a, value, now, err);
+        }
+        if (value.empty()) return true;
+        if (!cli::fence::append_fenced(a, &err)) return false;
+        RowW w{a, err};
+        w.set("MEMBERID", s_id(member));
+        w.set("PREFNAME", name);
+        return w.ok && write_pref_value(a, value, now, err);
+    });
+}
+
+bool clear_member_prefs(const std::string& dir, TeamMemberId member, std::uint64_t now,
+                        std::string& err) {
+    if (!fs::exists(join(dir, kPrefTable))) return true;
+    return edit_prefs(dir, err, [&](xbase::DbArea& a) {
+        const std::uint64_t n = a.recCount64();
+        for (std::uint64_t i = 1; i <= n; ++i) {
+            if (!a.gotoRec64(i) || a.isDeleted()) continue;
+            RowR r{a};
+            if (r.id<TeamMemberId>("MEMBERID") != member || r.str("PVALUE").empty()) continue;
+            if (!write_pref_value(a, "", now, err)) return false;
+        }
+        return true;
+    });
+}
+
 } // namespace dottalk::identity

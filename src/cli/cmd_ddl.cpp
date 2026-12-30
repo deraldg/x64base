@@ -81,7 +81,9 @@
 //   rows are loaded, as SET UNIQUE FIELD <name> PRIMARY does; the next APPEND
 //   mints above the loaded maximum. Any other flavor, a field that is not in
 //   the schema, a nullable field or a composite key is refused before anything
-//   is written. VALIDATE checks the same. Keys identify rows for XWP clients
+//   is written. A field of "type": "AUTOINC" is an integer field that a VFP
+//   table numbers (one per table); the rows of the SEED keep their numbers and
+//   the next row gets one more than the highest. VALIDATE checks the same. Keys identify rows for XWP clients
 //   (docs/contracts/X64BASE_XWP_V1.md 7.7a) and ODBC SQLPrimaryKeys.
 //   A relation in the schema's "relations" list with "enforce": "HARD" and this
 //   table as its child becomes a foreign key (AIF-184 FK2): CREATE DBF checks
@@ -158,6 +160,7 @@
 #include "cli/append_support.hpp"
 #include "cli/ddl_rules.hpp"
 #include "cli/new_row.hpp"
+#include "cli/row_key_plan.hpp"
 #include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_use -- SEED CSV memo attach (AIF-206)
 #include "security/token_crypto.hpp"   // sha256_hex_file -- SEED source identity (AIF-206)
 #include "cli/ddl_schema_sqlite.hpp"    // DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
@@ -572,6 +575,7 @@ struct FieldDef {
     uint8_t     decimals;
     std::string descriptor_name;
     bool        nullable {false};   // AIF-169 P2: schema field "nullable": true
+    bool        autoinc {false};    // AUTOINC plan: schema field "type": "AUTOINC", an I field
     std::string source_name;        // AIF-206: name the field had in the source file
 };
 
@@ -768,6 +772,7 @@ static bool validate_schema_v1_contract(const json& schema,
     std::set<std::string> field_names;
     if (schema.contains("fields")) {
         const json& fields = schema["fields"];
+        int autoinc_fields = 0;
         if (!fields.is_array()) {
             add_validation_error(errors, "$.fields",
                                  "expected array, got " + json_type_name(fields));
@@ -802,6 +807,12 @@ static bool validate_schema_v1_contract(const json& schema,
                     const std::string ty = fld["type"].get<std::string>();
                     if (ty == "BLOB") {
                         type = 'W';   // DQ-0084 B3 (ruling B-m): "BLOB" is the alias of W
+                    } else if (ty == "AUTOINC") {
+                        type = 'I';   // AUTOINC plan, ruling A-a: an I field the table numbers
+                        if (++autoinc_fields > 1)
+                            add_validation_error(errors, path + ".type", "a table has one AUTOINC field");
+                        if (fld.contains("nullable") && fld["nullable"].is_boolean() && fld["nullable"].get<bool>())
+                            add_validation_error(errors, path + ".nullable", "an AUTOINC field may not be nullable");
                     } else if (ty.size() != 1 ||
                         !string_in_set(ty, {"C", "N", "F", "D", "L", "M", "I", "B", "Y", "T", "W"})) {
                         add_validation_error(errors, path + ".type",
@@ -1163,6 +1174,7 @@ static std::vector<FieldDef> parse_fields_from_schema(const fs::path& schema_pat
         // DQ-0084 B3: "BLOB" is the alias of W (its first letter is not its type).
         const char t = ty.empty() ? 'C'
                      : (ty == "BLOB" || ty == "blob") ? 'W'
+                     : up(ty) == "AUTOINC" ? 'I'
                      : (char)std::toupper((unsigned char)ty[0]);
 
         const int len = fld.contains("length")   ? fld["length"].get<int>()   : 0;
@@ -1170,6 +1182,14 @@ static std::vector<FieldDef> parse_fields_from_schema(const fs::path& schema_pat
 
         FieldDef d;
         d.name     = name;
+        d.autoinc  = up(ty) == "AUTOINC";
+        if (d.autoinc && flavor != DbfFlavor::VFP) {
+            throw std::runtime_error("field '" + name + "' is AUTOINC, and " +
+                (flavor == DbfFlavor::X64 ? std::string("an X64 table numbers its primary key: use type I and \"primary_key\": [\"") +
+                                                name + "\"]"
+                                          : ddl_flavor_name(flavor) + " tables cannot store that yet") +
+                "; nothing was written");
+        }
         d.type     = xbase::dbf_create::supports_type_now(t, flavor) ? t : '\0';
         if (d.type == '\0') {
             throw std::runtime_error(
@@ -1217,6 +1237,9 @@ static std::vector<FieldDef> parse_fields_from_schema(const fs::path& schema_pat
         out.push_back(d);
     }
 
+    if (std::count_if(out.begin(), out.end(), [](const FieldDef& d) { return d.autoinc; }) > 1 ||
+        std::any_of(out.begin(), out.end(), [](const FieldDef& d) { return d.autoinc && d.nullable; }))
+        throw std::runtime_error("a table has one AUTOINC field, and it may not be nullable; nothing was written");
     if (out.empty()) out.push_back(FieldDef{"_STUB", 'C', 1, 0, {}, false});
     apply_descriptor_policy(out, flavor);
     return out;
@@ -1707,6 +1730,31 @@ static int ddl_create_dbf_real(
         }
     }
 
+    // AUTOINC plan, VFP step: marked after the load too, so the seed keeps its
+    // own numbers and the next row gets one more than the highest of them.
+    std::string autoinc_name;
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        if (!fields[i].autoinc) continue;
+        std::string mark_err;
+        bool marked = false;
+        try {
+            xbase::DbArea area;
+            area.open(s8(out_dbf));
+            const int f1 = static_cast<int>(i) + 1;
+            marked = area.setAutoIncDurable(f1, dottalk::rowkeys::identity_first_free(area, f1), 1, &mark_err);
+            area.close();
+        } catch (const std::exception& ex) {
+            mark_err = ex.what();
+        }
+        if (!marked) {
+            (void)remove_new_table();
+            std::cout << "DDL CREATE DBF: AUTOINC field " << fields[i].name << " could not be marked ("
+                      << mark_err << "); the new table was removed.\n";
+            return 1;
+        }
+        autoinc_name = fields[i].name;
+    }
+
     // DQ-0149 K3 second part: a seed that repeats a declared key is refused,
     // and the new table goes with it, like a refused seed.
     if (const std::string repeat = ddl_seed_key_repeat(out_dbf, schema); !repeat.empty()) {
@@ -1801,6 +1849,7 @@ static int ddl_create_dbf_real(
             jf["decimals"] = f.decimals;
             if (!f.descriptor_name.empty()) jf["descriptor_name"] = f.descriptor_name;
             if (!f.source_name.empty()) jf["source_name"] = f.source_name;
+            if (f.autoinc) jf["autoinc"] = true;
             ddl["fields"].push_back(jf);
         }
 
@@ -1921,6 +1970,7 @@ static int ddl_create_dbf_real(
         ok << "\n  primary_key = " << declared_pk;
         if (declared_pk_parts.size() >= 2) ok << " (repeats refused on write)";
     }
+    if (!autoinc_name.empty()) ok << "\n  autoinc = " << autoinc_name;
     if (emit_sidecars && !declared_relations.empty())
         ok << "\n  relations = " << declared_relations.size() << " (copied into " << table << ".ddl.json)";
     if (const std::string line = schema_rules.report(); !line.empty()) ok << "\n  " << line;

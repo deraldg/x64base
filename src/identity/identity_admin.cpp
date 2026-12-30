@@ -456,6 +456,11 @@ AdminResult remove_member(const std::string& member_key) {
     if (!m) return AdminResult::fail("unknown member '" + member_key + "'");
     const TeamMemberId who = m->id;
 
+    // First, while refusing is still clean: the id may be given to the next member admitted.
+    std::string pref_err;
+    if (!clear_member_prefs(default_identity_dir(), who, identity_now(), pref_err))
+        return AdminResult::fail("not removed: the member's saved preferences could not be cleared: " + pref_err);
+
     s.member_roles.erase(std::remove_if(s.member_roles.begin(), s.member_roles.end(),
         [&](const MemberRole& mr) { return mr.member == who; }), s.member_roles.end());
     s.overrides.erase(std::remove_if(s.overrides.begin(), s.overrides.end(),
@@ -768,6 +773,40 @@ AdminResult act_as(const std::string& member_key) {
         return AdminResult::fail("unknown member '" + member_key + "'");
     assign_acting(member_key);
     return AdminResult::good("acting as " + member_key + " (owner sudo; principal " + g_principal + ")");
+}
+
+namespace {
+
+// The logged-in member's id, or why there is none to keep preferences for.
+AdminResult preference_member(TeamMemberId& id) {
+    if (!g_authenticated) return AdminResult::fail("log in first (USER LOGIN); preferences belong to a member");
+    const TeamMember* m = find_member_by_key(identity_store(), g_principal);
+    if (!m) return AdminResult::fail("unknown member '" + g_principal + "'");
+    id = m->id;
+    return AdminResult::good(g_principal);
+}
+
+} // namespace
+
+AdminResult preferences(std::vector<MemberPref>& out) {
+    out.clear();
+    TeamMemberId id;
+    if (auto r = preference_member(id); !r.ok) return r;
+    std::string err;
+    if (!load_member_prefs(default_identity_dir(), id, out, err)) return AdminResult::fail(err);
+    return AdminResult::good(g_principal);
+}
+
+AdminResult set_preference(const std::string& name, const std::string& value) {
+    TeamMemberId id;
+    if (auto r = preference_member(id); !r.ok) return r;
+    // Ids in the starter list are not this installation's members: nothing may be saved for them.
+    if (!identity_store_writable() || identity_store_origin() != StoreOrigin::Dbf)
+        return AdminResult::fail("there is no saved member list to keep preferences with");
+    std::string err;
+    if (!store_member_pref(default_identity_dir(), id, name, value, identity_now(), err))
+        return AdminResult::fail("not saved: " + err);
+    return AdminResult::good("saved for " + g_principal);
 }
 
 AdminResult require_owner_principal() { return require_owner(); }

@@ -159,10 +159,11 @@ is then tried again with that step's time kept. Failing to send never fails a ba
 
     python tools/backup_tools/test_restore_backup.py
     python tools/backup_tools/test_versioned_backup.py
+    python tools/backup_tools/test_github_export.py
     pwsh -NoProfile -File tools/backup_tools/test_backup_runs.ps1
 
-The first needs an engine for two of its tests; set `X64BASE_ENGINE` to one that is not in
-`dottalkpp/bin`. The second needs restic. All make their own small folders and touch no real
+The restore test needs an engine for two of its tests; set `X64BASE_ENGINE` to one that is not in
+`dottalkpp/bin`. The versioned test needs restic. All make their own small folders and touch no real
 backup.
 
 | Change | Also change |
@@ -186,12 +187,13 @@ copy that has already saved the project once.
 - **Robocopy can delete through a link.** `Remove-Tree` removes links first, as links.
 - **`COUNT` answers 0 when no table is open.** The restore test looks for "Open failed"
   before it believes a number.
+- **One late answer from GitHub cost 1,137 pull requests.** The export stopped at the first error,
+  so `github.zip` held 19. It now tries again and goes on with the others.
 - **A store opened by a relative path stays relative.** Give restic absolute paths.
 
 ## 9. Limits today
 
-The versioned copies had been made once, by hand, when this was written, and their scheduled
-tasks had not been registered. What no copy covers, and what is not proven,
+The thumb drive had no copy yet when this was last changed (2026-12-30). What no copy covers, and what is not proven,
 is listed in the design record, which is the place to correct when that changes.
 
 ## 10. Credits

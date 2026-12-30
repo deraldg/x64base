@@ -181,6 +181,8 @@
 #include "dottalk/dtschema.hpp"      // DTSCHEMA 4: DTSCHEMA_WRITE reads saved headers
 #include "cli/path_resolver.hpp"
 #include "shell_api.hpp"
+#include "shell_control_utils.hpp"   // DOTSCRIPT_UNCLOSED_BLOCKS cleanup
+#include "loop_state.hpp"
 #include "textio.hpp"
 #include "xbase_error_context.hpp"
 #include "xbase/trigger_hooks.hpp"   // AIF-087 M2c: the veto arm registers a BEFORE callback
@@ -272,6 +274,7 @@ enum class RegressionValidator {
     RemainingDefaultV1,
     ScopeNavV1,          // 2026-12-06 user-manual proof fixes
     DotscriptOutV1,      // 2026-12-06 DOTSCRIPT OUT full transcript
+    DotscriptUnclosedBlocksV1, // 2026-12-29 blocks left open at the end of a script (AIF-219 E15)
     TuptalkV1,           // 2026-12-08 health check: TUPTALK had no spec
     TupValidateV1,       // DQ-0069 step 4
     TupExportV1,         // DQ-0069 step 4
@@ -1756,6 +1759,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true    // INDEX refusals and INDEX: written are cli::cmdout lines
     },
     {
+        "DOTSCRIPT_UNCLOSED_BLOCKS",
+        "unclosed_blocks\\dotscript_unclosed_blocks_regression.dts",
+        "AN UNCLOSED BLOCK IS REPORTED (AIF-219, DotScript 1.0 E15, 2026-12-29 PT; error-handling spec sec. 2). A script that ended inside an open IF, SCAN, LOOP, WHILE or UNTIL used to say nothing. Now the end of the script prints SCRIPT_UNCLOSED_BLOCK_WARNING with the file and the line of the opener, and execution is unchanged. DotscriptUnclosedBlocksV1 grades 9 markers, 8 message blocks and one stop. UB_T1 closed blocks report nothing; UB_T2 IF, false, true and nested, with ERROR_STATUS still OK; UB_T3-UB_T6 SCAN, LOOP, WHILE and UNTIL, whose body is still held until the caller closes it; UB_T7 with STOP_ON_ERROR ERROR the report is SCRIPT_UNCLOSED_BLOCK_ERROR and stops the called script and its caller, so the stop lines at the end are expected. REGRESSION restores STOP_ON_ERROR and the IF stack afterwards. NOT CLAIMED: --script, the WARNING threshold and the environment default, which src/tests/test_unclosed_blocks_cli.py runs. Throwaway SANDBOX table; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptUnclosedBlocksV1,
+        true    // the reports print through cli::cmdout
+    },
+    {
         "DOTSCRIPT_OUT",
         "dotscript_out_regression.dts",
         "DOTSCRIPT OUT WRITES THE WHOLE RUN (2026-12-06). OUT was documented as a full transcript and was a std::cout rdbuf tee, so it wrote LIST and STRUCT rows and none of the command messages that go through cli::cmdout -- LOCATE, COUNT, PACK, ERASE, SET ORDER and the rest (user-manual proof run of that day). OUT is now a TAP on OutputRouter: an extra sink that sees the routed stream (which std::cout joins inside every shell command) and that nests, so it neither refuses nor displaces REGRESSION ... LOG or SET ALTERNATE. The spec runs dotscript_out_inner.dts with OUT into DATA/tmp/dotscript_out_regression.txt; DotscriptOutV1 reads that file back and requires, IN ORDER, a routed line (Located.), a std::cout line (the DO_COUT_MARKER marker) and two more routed lines (PACK complete., ERASE complete.). The run transcript must also carry the DOTSCRIPT OUT (write) line, which prints only after the file opened and was truncated, so last run's file cannot pass for this one. Self-bootstrapping SANDBOX table erased by the inner script; mints no catalog row. Explicit-run until soaked.",
@@ -2864,7 +2876,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "AUTOINC",
         "autoinc_policy_regression.dts",
-        "ROWS NUMBERED BY A DECLARED FIELD TYPE, NOT BY A NAME (2026-12-25 PT, AUTOINC plan step A0; owner card 'Approve all as recommended' on the plan 'Number rows by field type, not by the name SID', rulings A-a..A-e; finding docs/maintenance/AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md). Written FIRST, in the KEYS shape. APPEND numbers a blank field only because it is named SID; SID was the owner's autoincrement test field, never the design, and the rule also numbers SID where it is a reference to a student. Part A, guards AI_G1..G4, must read green on every build (an x64 one-field PRIMARY key numbers rows 1..3; APPEND adds a row on VFP and FoxPro 2.6; PACK removes a deleted row). Part B, seven arms, state the TARGET: on x64, PACK and ZAP never hand out the number of a row they removed (T1, T2: step A1, the header counter autoq_next behind the one-field PRIMARY key; owner 2026-12-25 PT, no separate x64 AUTOINC field until a table needs one); an unmarked SID stays blank on APPEND in x64, VFP and FoxPro 2.6 (T3..T5, A4); VFP keeps the next number in its own field descriptor (T8, A2) and FoxPro 2.6 in the key catalog (T9, A3), both across CLOSE and USE. AutoincPolicyV1 is a ratchet in both directions on kAutoincAcceptanceExpected (0 at A0, 2 at A1): each step that turns arms green bumps it in its own PR. AI_P1 prints what APPEND put in the unmarked SID and is not graded. NOT CLAIMED: the ODBC driver and server, IMPORT/COPY/SORT carrying the counter, two sessions drawing at once (the append lock and commit fence serialize them). Fixture systems/autoinc_fixture; its tables are erased at both ends. Mints no workspace catalog row. Explicit-run while Part B is red.",
+        "ROWS NUMBERED BY A DECLARED FIELD TYPE, NOT BY A NAME (2026-12-25 PT, AUTOINC plan step A0; owner card 'Approve all as recommended' on the plan 'Number rows by field type, not by the name SID', rulings A-a..A-e; finding docs/maintenance/AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md). Written FIRST, in the KEYS shape. APPEND numbers a blank field only because it is named SID; SID was the owner's autoincrement test field, never the design, and the rule also numbers SID where it is a reference to a student. Part A, guards AI_G1..G15, must read green on every build (an x64 one-field PRIMARY key numbers rows 1..3; APPEND adds a row on VFP and FoxPro 2.6; PACK removes a deleted row; G5..G15, step A2, on a VFP AUTOINC field: the type word, read-only, PACK, ZAP, NEXT and STEP, COMMIT, SQLSEL INSERT, SORT and OFF). Part B, seven arms, state the TARGET: on x64, PACK and ZAP never hand out the number of a row they removed (T1, T2: step A1, the header counter autoq_next behind the one-field PRIMARY key; owner 2026-12-25 PT, no separate x64 AUTOINC field until a table needs one); an unmarked SID stays blank on APPEND in x64, VFP and FoxPro 2.6 (T3..T5, A4); VFP keeps the next number in its own field descriptor (T8, A2) and FoxPro 2.6 in the key catalog (T9, A3), both across CLOSE and USE. AutoincPolicyV1 is a ratchet in both directions on kAutoincAcceptanceExpected (0 at A0, 2 at A1, 3 at A2): each step that turns arms green bumps it in its own PR. AI_P1 prints what APPEND put in the unmarked SID and is not graded. NOT CLAIMED: the ODBC driver and server, IMPORT, COPY TO AS and FIELDMGR APPEND carrying the counter, a round trip through Visual FoxPro, two sessions drawing at once (the append lock and commit fence serialize them). Fixture systems/autoinc_fixture; its tables are erased at both ends. Mints no workspace catalog row. Explicit-run while Part B is red.",
         false,
         false,
         RegressionValidator::AutoincPolicyV1,
@@ -2927,7 +2939,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "DOTSCRIPT_FUNC",
         "dotscript_functions_regression.dts",
-        "DOTSCRIPT FUNCTIONS, FRAMES, LOCAL AND RETURN (AIF-218, pointing at AIF-109; build plan M3, 2026-12-29 PT). A FUNCTION is defined inline with its parameters on the signature line (D1, D3); a LOCAL is declared and is visible to callees, and an inner declaration shadows it (D2); the call depth stops at 1000 (D4). DotscriptFuncV1 grades 40 markers and 10 message blocks. F_T1 a result used in an expression; F_T2 positional binding; F_T3 FUNC_PARAM_COUNT, body not run, no value stored; F_T4 LOCAL shadows a global; F_T5 callees read the caller's local and an inner shadow wins; F_T6 an array parameter is shared with the caller and rebinding it stays local (C1, F11; uses AIF-038 indexed assignment); F_T7 factorial recursion; F_T8 frame 1000 runs, frame 1001 is FUNC_DEPTH, the session is healthy after; F_T9 FUNC_REDEFINE_BUILTIN; F_T10 calls inside SCAN and LOOP bodies; F_T11-F_T15 and F_T17 from functions spec sec. 14. NOT CLAIMED: --script (F_T16), which src/tests/test_dotscript_functions_cli.py runs beside DOTSCRIPT; loops inside bodies (M4; DOTSCRIPT_NEST proves them since 2026-12-29); that a refusal is recorded for STOP_ON_ERROR. Disposable SANDBOX DSFREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
+        "DOTSCRIPT FUNCTIONS, FRAMES, LOCAL AND RETURN (AIF-218, pointing at AIF-109; build plan M3, 2026-12-29 PT). A FUNCTION is defined inline with its parameters on the signature line (D1, D3); a LOCAL is declared and is visible to callees, and an inner declaration shadows it (D2); the call depth stops at 1000 (D4). DotscriptFuncV1 grades 44 markers and 11 message blocks. F_T1 a result used in an expression; F_T2 positional binding; F_T3 FUNC_PARAM_COUNT, body not run, no value stored; F_T4 LOCAL shadows a global; F_T5 callees read the caller's local and an inner shadow wins; F_T6 an array parameter is shared with the caller and rebinding it stays local (C1, F11; uses AIF-038 indexed assignment); F_T7 factorial recursion; F_T8 frame 1000 runs, frame 1001 is FUNC_DEPTH, the session is healthy after; F_T9 FUNC_REDEFINE_BUILTIN; F_T10 calls inside SCAN and LOOP bodies; F_T11-F_T15 and F_T17 from functions spec sec. 14. NOT CLAIMED: --script (F_T16), which src/tests/test_dotscript_functions_cli.py runs beside DOTSCRIPT; loops inside bodies (M4; DOTSCRIPT_NEST proves them since 2026-12-29); that a refusal is recorded for STOP_ON_ERROR. Disposable SANDBOX DSFREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DotscriptFuncV1,
@@ -11920,6 +11932,26 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
     static constexpr std::array<const char*, 1> w9{{
         "there is no field number 99999999999999999999; this table has 2 field(s). Nothing was written."}};
     static constexpr std::array<const char*, 1> w10{{"1 = again"}};
+    // UPDATE and SQLERASE refuse an unknown field in WHERE (owner, 2026-12-29).
+    static constexpr std::array<const char*, 4> w11{{
+        "UPDATE: refused -- unknown field GPX in WHERE; nothing was written.",
+        "UPDATE: refused -- unknown field GPX in WHERE; nothing was written.",
+        "UPDATE: refused -- unknown field GPX in WHERE; nothing was written.",
+        "0"}};
+    static constexpr std::array<const char*, 4> w12{{
+        "ERASE: refused -- unknown field GPX in WHERE; nothing was deleted.",
+        "ERASE: refused -- unknown field GPX in WHERE; nothing was deleted.",
+        "ERASE: refused -- unknown field GPX in WHERE; nothing was deleted.",
+        "0"}};
+    static constexpr std::array<const char*, 4> w13{{
+        "1 row(s) updated (scanned 3)", "1", "1 row(s) erased (scanned 3)", "1"}};
+    // SQLERASE refuses a FROM that is not the open table (owner, 2026-12-29).
+    static constexpr std::array<const char*, 7> w14{{
+        "ERASE: refused -- FROM names WFRFIX but the open table is WFRSQL.dbf; nothing was deleted.",
+        "ERASE: refused -- FROM names NOSUCHTABLE but the open table is WFRSQL.dbf; nothing was deleted.",
+        "ERASE: refused -- FROM names WFRSQ but the open table is WFRSQL.dbf; nothing was deleted.",
+        "ERASE: refused -- FROM names x/WFRSQL but the open table is WFRSQL.dbf; nothing was deleted.",
+        "1", "1 row(s) erased (scanned 3)", "2"}};
     if (!require_exact_transcript_block(transcript, L, "WFR-W1", w1) ||
         !require_exact_transcript_block(transcript, L, "WFR-W2", w2) ||
         !require_exact_transcript_block(transcript, L, "WFR-W3", w3) ||
@@ -11928,7 +11960,11 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
         !require_exact_transcript_block(transcript, L, "WFR-W7", w7) ||
         !require_lines_in_transcript_block(transcript, L, "WFR-W8", w8) ||
         !require_lines_in_transcript_block(transcript, L, "WFR-W9", w9) ||
-        !require_lines_in_transcript_block(transcript, L, "WFR-W10", w10)) {
+        !require_lines_in_transcript_block(transcript, L, "WFR-W10", w10) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W11", w11) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W12", w12) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W13", w13) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W14", w14)) {
         return false;
     }
     static constexpr std::array<const char*, 10> kMarkers = {{
@@ -11949,7 +11985,9 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
     std::cout << "WRITE_FOR_REFUSE: PASS -- DELETE FOR and RECALL FOR refuse an unevaluable\n"
                  "  predicate and change nothing, working FORs still write, REPLACE refuses an\n"
                  "  unevaluable FOR and WHILE without writing, a quoted FOR is still a value, and\n"
-                 "  REPLACE and MULTIREP take a field by its number and refuse a missing one.\n";
+                 "  REPLACE and MULTIREP take a field by its number and refuse a missing one.\n"
+                 "  UPDATE and SQLERASE refuse an unknown field in WHERE and change nothing.\n"
+                 "  SQLERASE refuses a FROM that is not the open table.\n";
     return true;
 }
 
@@ -14351,16 +14389,28 @@ bool validate_foreign_keys(const std::string& transcript)
 // bumps this in its own PR: A1 (T1, T2: the x64 header counter behind the
 // one-field PRIMARY key), A2 (T8), A3 (T9), A4 (T3, T4, T5).
 // A1 (2026-12-25 PT): 0 -> 2.
-constexpr std::size_t kAutoincAcceptanceExpected = 2;
+// A2 (2026-12-30 PT): 2 -> 3 (T8), and guards G5 to G15.
+constexpr std::size_t kAutoincAcceptanceExpected = 3;
 
 bool validate_autoinc_policy(const std::string& transcript)
 {
     const char* L = "AUTOINC";
-    static constexpr std::array<const char*, 4> guards{{
+    static constexpr std::array<const char*, 15> guards{{
         "AI_G1_x64_primary_key_numbers_rows:",
         "AI_G2_vfp_append_adds_row:",
         "AI_G3_classic_append_adds_row:",
-        "AI_G4_pack_removes_deleted_row:"}};
+        "AI_G4_pack_removes_deleted_row:",
+        "AI_G5_vfp_type_word_numbers_rows:",
+        "AI_G6_vfp_numbered_field_is_read_only:",
+        "AI_G7_vfp_pack_does_not_reuse_a_number:",
+        "AI_G8_vfp_zap_does_not_reuse_a_number:",
+        "AI_G9_vfp_next_and_step:",
+        "AI_G10_vfp_counter_never_goes_back:",
+        "AI_G11_vfp_commit_numbers_rows:",
+        "AI_G12_vfp_insert_is_numbered:",
+        "AI_G13_vfp_insert_with_a_number_refused:",
+        "AI_G14_vfp_sort_copy_goes_on:",
+        "AI_G15_vfp_off_leaves_it_blank:"}};
     static constexpr std::array<const char*, 7> marked{{
         "AI_T1_x64_pack_does_not_reuse_a_number:",
         "AI_T2_x64_zap_does_not_reuse_a_number:",
@@ -14375,8 +14425,9 @@ bool validate_autoinc_policy(const std::string& transcript)
     std::cout << L << ": PASS -- " << guards.size() << " guards green; "
               << kAutoincAcceptanceExpected << " of " << marked.size()
               << " arms green, as recorded (A1: the x64 one-field primary key draws from the header "
-                 "counter, so PACK and ZAP never reuse a number; VFP and classic AUTOINC and the end of "
-                 "SID-by-name are still to come).\n";
+                 "counter, so PACK and ZAP never reuse a number; A2: a VFP AUTOINC field draws from the "
+                 "counter in its own field descriptor; classic AUTOINC and the end of SID-by-name are "
+                 "still to come).\n";
     return true;
 }
 
@@ -19555,6 +19606,106 @@ bool validate_dotscript_array_assign(const RegressionSpec& spec, const std::stri
     return true;
 }
 
+// DOTSCRIPT_UNCLOSED_BLOCKS (2026-12-29 PT, AIF-219 E15). Each fenced block
+// holds exactly its own reports; the last case must stop.
+bool validate_dotscript_unclosed_blocks(const RegressionSpec& spec, const std::string& transcript)
+{
+    const std::string L = "DOTSCRIPT_UNCLOSED_BLOCKS";
+    const auto fail = [&L](const std::string& why) {
+        std::cout << L << ": FAIL -- " << why << "\n";
+        return false;
+    };
+    const auto ends_with = [](const std::string& s, const std::string& tail) {
+        return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    static constexpr std::array<const char*, 8> kFences = {{"UB-B1", "UB-B2", "UB-B3", "UB-B4", "UB-B5", "UB-B6", "UB-B7", "UB-B8"}};
+    static constexpr std::array<std::array<const char*, 2>, 8> kReports = {{
+        {{"UB-B2", "ub_if_false.dts:4: warning: IF block is not closed; ENDIF is missing before the end of the script."}},
+        {{"UB-B3", "ub_if_true.dts:3: warning: IF block is not closed; ENDIF is missing before the end of the script."}},
+        {{"UB-B4", "ub_if_nested.dts:2: warning: IF block is not closed; ENDIF is missing before the end of the script."}},
+        {{"UB-B4", "ub_if_nested.dts:5: warning: IF block is not closed; ENDIF is missing before the end of the script."}},
+        {{"UB-B5", "ub_scan.dts:3: warning: SCAN block is not closed; ENDSCAN is missing before the end of the script."}},
+        {{"UB-B6", "ub_loop.dts:3: warning: LOOP block is not closed; ENDLOOP is missing before the end of the script."}},
+        {{"UB-B7", "ub_while.dts:3: warning: WHILE block is not closed; ENDWHILE is missing before the end of the script."}},
+        {{"UB-B8", "ub_until.dts:3: warning: UNTIL block is not closed; ENDUNTIL is missing before the end of the script."}}
+    }};
+    for (const char* fence : kFences) {
+        const std::string id = fence;
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error))
+            return fail(id + ": " + error);
+        std::vector<std::string> seen;
+        bool ran = false, clear = false;
+        for (const std::string& line : lines) {
+            if (line.find("DOTSCRIPT: running ") != std::string::npos) ran = true;
+            if (line.find("is not closed;") != std::string::npos) seen.push_back(line);
+            if (line.find("Message  : OK") != std::string::npos) clear = true;
+        }
+        if (!ran) return fail(id + ": the called script did not run");
+        std::size_t n = 0;
+        for (const auto& want : kReports) {
+            if (id != want[0]) continue;
+            if (n >= seen.size() || seen[n].find("SCRIPT: ") == std::string::npos || !ends_with(seen[n], want[1]))
+                return fail(id + " did not print: " + want[1]);
+            ++n;
+        }
+        if (seen.size() != n) return fail(id + " printed an unexpected report: " + seen.back());
+        if (id == "UB-B2" && !clear) return fail(id + ": the warning changed the error state");
+    }
+
+    const std::size_t at = transcript.find("UB-STOP-BEGIN");
+    if (at == std::string::npos) return fail("the script did not reach the STOP_ON_ERROR case");
+    if (transcript.find("stopped (STOP_ON_ERROR") < at) return fail("a stop before the STOP_ON_ERROR case");
+    if (transcript.find("UB-RAN-PAST-STOP") != std::string::npos) return fail("the caller ran past the stop");
+    static constexpr std::array<const char*, 5> kStop = {{
+        "UB-STOP-REACHED",
+        "UB-STOP-BODY",
+        "ub_stop.dts:4: error: IF block is not closed; ENDIF is missing before the end of the script.",
+        "ub_stop.dts:4: stopped (STOP_ON_ERROR ERROR)",
+        "dotscript_unclosed_blocks_regression.dts:110: stopped (STOP_ON_ERROR ERROR)"
+    }};
+    std::size_t from = at;
+    for (const char* want : kStop) {
+        from = transcript.find(want, from);
+        if (from == std::string::npos) return fail(std::string("STOP_ON_ERROR case did not print, in order: ") + want);
+        from += std::char_traits<char>::length(want);
+    }
+
+    static constexpr std::array<const char*, 9> kMarkers = {{
+        "UB_T0_fixture_written",
+        "UB_T1_closed_blocks_run",
+        "UB_T2_false_branch_still_skipped",
+        "UB_T2_true_branch_still_runs",
+        "UB_T2_nested_frames_kept",
+        "UB_T3_scan_body_held_until_closed",
+        "UB_T4_loop_body_held_until_closed",
+        "UB_T5_while_body_held_until_closed",
+        "UB_T6_until_body_held_until_closed"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "UB_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 9 markers, 8 message blocks and the stop.\n";
+    return true;
+}
+
+// The last case of DOTSCRIPT_UNCLOSED_BLOCKS ends in a stop, so the script
+// cannot clean up after itself. This puts back what it changed.
+class UnclosedBlocksBracket {
+public:
+    UnclosedBlocksBracket()
+        : level_(xbase::error::get_errorstop()), depth_(dottalk::g_if_stack.size()) {}
+    ~UnclosedBlocksBracket()
+    {
+        xbase::error::set_errorstop(level_);
+        while (dottalk::g_if_stack.size() > depth_) dottalk::shell_if_exit();
+        loopblock::clear();
+    }
+    UnclosedBlocksBracket(const UnclosedBlocksBracket&) = delete;
+    UnclosedBlocksBracket& operator=(const UnclosedBlocksBracket&) = delete;
+private:
+    xbase::error::errorstop_level level_;
+    std::size_t depth_;
+};
 bool validate_dotscript_out(const std::string& transcript)
 {
     static constexpr std::array<const char*, 2> kRun = {{
@@ -19743,11 +19894,12 @@ bool validate_dotscript_func(const RegressionSpec& spec, const std::string& tran
     if (!block_has("DSF-T14", {"FORMULA error: division by zero", "VAR error: division by zero", "IF error: division by zero"})) return false;
     if (!block_has("DSF-T17A", {"A function cannot be defined inside a SCAN, LOOP, WHILE or UNTIL body."})) return false;
     if (!block_has("DSF-T17B", {"No function named DSF_INLOOP is defined."})) return false;
+    if (!block_has("DSF-T18", {"SUM is a reserved SQL aggregate name", "COUNT is a reserved SQL aggregate name"})) return false;
     if (transcript.find("DSF-REGRESSION-DONE") == std::string::npos) {
         std::cout << L << ": FAIL -- the script did not reach its end.\n";
         return false;
     }
-    static constexpr std::array<const char*, 40> kMarkers = {{
+    static constexpr std::array<const char*, 44> kMarkers = {{
         "F_T0_fixture_written",
         "F_T1_result_in_expression",
         "F_T1_nested_result_stored",
@@ -19787,10 +19939,14 @@ bool validate_dotscript_func(const RegressionSpec& spec, const std::string& tran
         "F_T14_once_each_on_failure",
         "F_T15_direct_subscript",
         "F_T15_stored_subscript",
-        "F_T17_body_not_run"
+        "F_T17_body_not_run",
+        "F_T18_macro_expands_once",
+        "F_T18_postfix_order_top_and_fn",
+        "F_T18_macro_recursion_explicit_stack",
+        "F_T18_sql_aggregates_reserved"
     }};
     if (!validate_true_marker_contract(transcript, spec.name, "F_T", kMarkers)) return false;
-    std::cout << L << ": PASS -- 40 markers and 10 message blocks.\n";
+    std::cout << L << ": PASS -- 44 markers and 11 message blocks.\n";
     return true;
 }
 
@@ -20063,6 +20219,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_triggers(transcript);
         case RegressionValidator::AutoincPolicyV1:
             return validate_autoinc_policy(transcript);
+        case RegressionValidator::DotscriptUnclosedBlocksV1:
+            return validate_dotscript_unclosed_blocks(spec, transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
@@ -20820,6 +20978,8 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
         // is unconditional because any spec can move a path slot -- see the
         // note on the class.
         PathSlotBracket paths(spec.name);
+        std::optional<UnclosedBlocksBracket> unclosed;
+        if (spec.validator == RegressionValidator::DotscriptUnclosedBlocksV1) unclosed.emplace();
 
         // After `paths`: it restores the DBF slot it moves; `paths` is the backstop.
         std::optional<LmsTestSiteBracket> lms_site;

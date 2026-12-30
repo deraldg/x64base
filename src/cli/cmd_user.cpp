@@ -14,7 +14,7 @@
 // status: supported
 // noargs: usage
 // effect: mixed
-// mutates: identity-catalog session-auth authorization-store
+// mutates: identity-catalog session-auth authorization-store member-preferences
 // usage-access: USER USAGE
 // summary:
 //   Inspect and administer the identity, authentication, and RBAC model (AIF-045): members,
@@ -52,6 +52,10 @@
 //                        the person sets their own password. MAIL sends it through SMTP (start via
 //                        dottalk_with_smtp.py). HOST marks a remote member: the mail gives the
 //                        Tailscale + BBS REMOTE SETUP steps against that host instead of USER LOGIN
+//   USER PREF [LIST]                    your own saved preferences and what is in use now
+//   USER PREF SET <name> <value>        save one (LANGUAGE, COLOR) and use it now
+//   USER PREF CLEAR <name>              forget one
+//   USER PREF APPLY                     use the saved ones now
 //   USER AS [member.key] | ENFORCE <permission.key>
 //   USER SAVE            owner: write the identity catalog to its DBF home (data/metadata/identity)
 //   USER LOAD [dir]      read the identity catalog back from DBF (report only)
@@ -73,6 +77,10 @@
 //   changes identity metadata, not user application tables.
 //   LOGIN and PASSWD typed at a console without a secret ask for it
 //   at a no-echo prompt (OI-050); inside a DOTSCRIPT or a non-console run they never prompt.
+//   PREF needs a login and touches only the logged-in member's own rows (SYSPREF). LOGIN at a
+//   console applies them; LOGIN in a DOTSCRIPT or a non-console run does not, so a script's
+//   output never depends on who runs it. SET LANGUAGE or COLOR typed later wins. LOGOUT puts
+//   back what was in use before.
 //
 // risk:
 //   mutates_table_data: no
@@ -91,6 +99,7 @@
 #include "identity/identity_admin.hpp"
 #include "bbs/bbs_client.hpp"       // AIF-191: kDefaultBbsPort for the remote invite steps
 #include "shell_commands.hpp"   // dotscript_active (OI-050)
+#include "user_prefs.hpp"
 
 void cmd_SMTP(xbase::DbArea&, std::istringstream& S);   // src/cli/cmd_smtp.cpp (AIF-191 invite mail)
 
@@ -153,6 +162,8 @@ void user_usage() {
               << "  USER INVITE <member.key> [HOURS n] [MAIL <address>] [HOST <bbs-host>]   owner: one-time setup\n"
               << "                      code (default 72h); at the member's first USER LOGIN with it they choose\n"
               << "                      their own password. HOST: a remote member redeems it with BBS REMOTE SETUP\n"
+              << "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   your own saved\n"
+              << "                      preferences (LANGUAGE, COLOR); a console login applies them\n"
               << "  USER AS [member.key]   owner sudo to a member (empty = back to principal)\n"
               << "  USER ENFORCE <permission.key>   enforcement decision for the acting member\n"
               << "  USER SAVE           owner: write the identity catalog to its DBF home\n"
@@ -585,6 +596,7 @@ void user_login(std::istringstream& iss) {
     }
     const AdminResult r = login(member, secret);
     std::cout << "USER LOGIN: " << r.message << "\n";
+    if (r.ok) cli::user_prefs::restore_session();   // the previous member's, if one was logged in
     if (r.ok && session_must_set_password()) {
         // AIF-191: a setup code was used. The member chooses a password now, or is logged
         // straight back out; the code stays valid until a password replaces it.
@@ -605,8 +617,11 @@ void user_login(std::istringstream& iss) {
         const AdminResult p = set_password(member, pw);
         std::cout << "USER PASSWD: " << p.message << (p.ok ? " (the setup code no longer works)" : "") << "\n";
         if (!p.ok) logout();
+        else cli::user_prefs::apply_saved();
         return;
     }
+    // Only at a console: a script's output must not depend on who runs it.
+    if (r.ok && can_prompt_for_secret()) cli::user_prefs::apply_saved();
     if (!r.ok && secret.empty() && !can_prompt_for_secret()) {
         std::cout << "  (no secret given, and this is a script or a non-console run, so there\n"
                      "   was nobody to prompt; log in at the interactive prompt instead)\n";
@@ -1016,7 +1031,8 @@ void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
     }
     if (u == "WHOAMI") { user_whoami(s); return; }
     if (u == "LOGIN")   { user_login(iss); return; }
-    if (u == "LOGOUT")  { std::cout << "USER LOGOUT: " << logout().message << "\n"; return; }
+    if (u == "PREF")    { cli::user_prefs::command(iss); return; }
+    if (u == "LOGOUT")  { cli::user_prefs::restore_session(); std::cout << "USER LOGOUT: " << logout().message << "\n"; return; }
     if (u == "PASSWD")  { user_passwd(iss); return; }
     if (u == "TOKEN")   { user_token(iss); return; }
     if (u == "INVITE")  { user_invite(area, iss); return; }

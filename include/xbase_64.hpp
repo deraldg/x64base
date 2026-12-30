@@ -78,10 +78,8 @@ constexpr uint8_t DBF_VERSION_64 = 0x64;
 // next id" -- is already answered. WORKSPACE NEW allocates max(WS_ID)+1 under
 // a FLOCK (cmd_workspace.cpp), which self-heals after a hand-edited row. Make
 // the header authoritative too and one question has two ladders, which is the
-// defect, not the feature. Nothing in the tree needs a sequence today: VFP
-// autoincrement fields (version byte 0x31) are recognized by name only --
-// see the note at dbf_file.cpp about VFP autoinc metadata not being
-// first-class at runtime.
+// defect, not the feature. VFP autoincrement fields keep their own counter, in
+// the field descriptor (src/xbase/vfp_autoinc.cpp, 2026-12-30).
 //
 // TO MAKE IT LIVE, IF THAT DAY COMES. All three, in one lane, under a claimed
 // AIF number -- piecemeal is the only combination that silently reissues

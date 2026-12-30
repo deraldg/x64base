@@ -1,0 +1,4 @@
+* The SCAN on line 3 is never closed.
+VAR ub_n = $ub_n + 1
+SCAN
+    VAR ub_n = $ub_n + 10

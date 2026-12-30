@@ -47,6 +47,7 @@ ordered_json field_json(const cli::fielddisp::FieldDescription& d)
     f["decimals"] = d.decimals;
     f["nullable"] = d.nullable;
     f["primary"]  = d.primary;
+    if (d.autoinc) f["autoinc"] = true;                                 // AUTOINC plan, VFP step
     if (d.key_seq > 0 && d.key_parts >= 2) f["key_seq"] = d.key_seq;   // DQ-0149 K1
     if (d.required) f["required"] = true;                               // AIF-184 RD3
     if (!d.default_value.empty()) f["default"] = d.default_value;

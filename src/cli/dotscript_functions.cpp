@@ -38,6 +38,7 @@
 #include "dotscript_var_name.hpp"
 #include "shell_api.hpp"
 #include "shell_control_utils.hpp"
+#include "unclosed_blocks.hpp"   // AIF-219 E15: the open-IF list follows g_if_stack
 #include "shell_shortcuts.hpp"
 #include "sqlsel/mode.hpp"
 #include "sqlsel_statement.hpp"
@@ -269,6 +270,14 @@ bool any_builtin(const std::string& n) {
     return n == "CAST" || n == "EXTRACT";   // answered by the parser (src/cli/expr/parser.cpp)
 }
 
+// SQLSEL aggregate names (src/cli/sqlsel_quoted_names.hpp) stay reserved so a
+// user function cannot shadow SUM(, COUNT(, etc. in SQLSEL for the session.
+bool sql_aggregate_name(const std::string& n) {
+    static const std::unordered_set<std::string> kAgg = {
+        "COUNT", "SUM", "AVG", "MIN", "MAX", "STDDEV", "STDDEV_SAMP", "VAR_SAMP", "VARIANCE"};
+    return kAgg.count(n) != 0;
+}
+
 // The internal capture commands. Loops themselves are allowed since M4 (FQ7).
 bool is_buffer_command(const std::string& w) {
     static const std::unordered_set<std::string> kBuffers = {"SCAN_BUFFER", "LOOP_BUFFER", "WHILE_BUFFER", "UNTIL_BUFFER"};
@@ -318,6 +327,9 @@ void file_definition(FunctionReader::State& r) {
         fail(MessageId::FuncRedefineBuiltin, {{"name", def->name}}, site);
         return;
     }
+    if (sql_aggregate_name(def->name)) {
+        return syntax(def->name + " is a reserved SQL aggregate name", site);
+    }
     if (dottalk::expr::find_custom_fn(def->name)) {
         fail(MessageId::FuncNameConflict, {{"name", def->name}, {"origin", "DEFFN"}}, site);
         return;
@@ -327,9 +339,9 @@ void file_definition(FunctionReader::State& r) {
         return;
     }
 
-    using dottalk::blocks::Kind;
+    using dottalk::blocks::BlockKind;
     int depth = 0;
-    struct Open { Kind kind; std::size_t at; int if_depth; };
+    struct Open { BlockKind kind; std::size_t at; int if_depth; };
     std::vector<Open> loops;
     def->block_end.assign(def->body.size(), dottalk::blocks::kNone);
     for (std::size_t i = 0; i < def->body.size(); ++i) {
@@ -344,15 +356,15 @@ void file_definition(FunctionReader::State& r) {
         const std::string arg = upper(after_first_word(b.text));
         if (arg == "USAGE" || arg == "HELP" || arg == "?") continue;
         const int floor = loops.empty() ? 0 : loops.back().if_depth;
-        if (const Kind k = dottalk::blocks::opener_of(b.text); k != Kind::None) {
+        if (const BlockKind k = dottalk::blocks::opener_of(b.text); k != BlockKind::None) {
             loops.push_back({k, i, depth});
-        } else if (const Kind c = dottalk::blocks::closer_of(b.text); c != Kind::None) {
+        } else if (const BlockKind c = dottalk::blocks::closer_of(b.text); c != BlockKind::None) {
             if (loops.empty() || loops.back().kind != c)
                 return syntax(w + " without " + dottalk::blocks::opener_name(c) + " in the body", at);
             if (depth != floor) return syntax("IF without ENDIF inside " + std::string(dottalk::blocks::opener_name(c)), at);
             def->block_end[loops.back().at] = i;
             loops.pop_back();
-        } else if (dottalk::blocks::opener_of(w) != Kind::None || dottalk::blocks::closer_of(w) != Kind::None) {
+        } else if (dottalk::blocks::opener_of(w) != BlockKind::None || dottalk::blocks::closer_of(w) != BlockKind::None) {
             return syntax("write " + w + " in full inside a body", at);   // a shortcut such as LP
         } else if (w == "IF") ++depth;
         else if ((w == "ELSE" || w == "ENDIF") && depth == floor) return syntax(w + " without IF in the body", at);
@@ -404,10 +416,11 @@ using Journal = dottalk::expr::UserCallJournal;
 // The statement a frame is running, while it waits for a nested call.
 struct Waiting {
     std::unique_ptr<Journal> journal;
+    std::string line;
+    bool expanded = false;
     xbase::DbArea* area = nullptr;
     std::uint64_t gen = 0;
     std::vector<std::unique_ptr<dottalk::blocks::Run>> loops;   // M4: loops open in this frame
-    std::string line;                                           // the statement being run
 };
 std::vector<Waiting>& waiting() { static std::vector<Waiting> w; return w; }
 
@@ -483,7 +496,14 @@ Frame leave_frame() {
     while (!waiting().back().loops.empty()) close_loop(waiting().back(), false);
     waiting().pop_back();
     Frame f = stack().leave();
-    if (dottalk::g_if_stack.size() > f.if_depth) dottalk::g_if_stack.resize(f.if_depth);
+    if (dottalk::g_if_stack.size() > f.if_depth) {
+        dottalk::g_if_stack.resize(f.if_depth);
+        // AIF-219 E15: a RETURN from inside an IF closes those levels here, not
+        // through ENDIF, so the list of open IFs is trimmed to match. It resizes
+        // to the current size, so every popped level goes, and levels the caller
+        // had open stay.
+        dottalk::blocks::if_closed();
+    }
     return f;
 }
 
@@ -606,7 +626,7 @@ bool drive(std::size_t base, xbase::DbArea* fallback, Value& result, std::string
                     w.line = def->body[end].text;
                 }
             }
-            if (dottalk::blocks::closer_of(w.line) != dottalk::blocks::Kind::None) {
+            if (dottalk::blocks::closer_of(w.line) != dottalk::blocks::BlockKind::None) {
                 std::unique_ptr<dottalk::blocks::Run> run;
                 {
                     dottalk::blocks::Deferral defer;
@@ -618,13 +638,16 @@ bool drive(std::size_t base, xbase::DbArea* fallback, Value& result, std::string
                 if (stop_tripped(w.gen)) { stop_loops(); error = "stopped"; return false; }
                 continue;
             }
+            std::string expanded_line;
+            w.expanded = shell_preexpand_line(w.line, expanded_line);
+            w.line = std::move(expanded_line);
             if (resumable(w.line)) w.journal = std::make_unique<Journal>();
         }
-        const std::string line = w.line;
         Journal* j = w.journal.get();
         const std::uint64_t gen = w.gen;
         g_handoff = j;
-        shell_execute_line(*w.area, line);
+        if (w.expanded) shell_execute_expanded_line(*w.area, w.line);
+        else shell_execute_line(*w.area, w.line);
         g_handoff = nullptr;
 
         if (stop_tripped(gen)) {

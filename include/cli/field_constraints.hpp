@@ -61,6 +61,10 @@ struct FieldConstraint {
     bool unique{false};
     bool primary{false};
 
+    // AUTOINC plan, VFP step: the field is numbered by the file and read-only,
+    // as Visual FoxPro has it ("Field ID is read-only").
+    bool autoinc{false};
+
     std::optional<std::string> default_value;
     std::string message;
 };

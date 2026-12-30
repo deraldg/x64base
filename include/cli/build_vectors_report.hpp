@@ -39,6 +39,7 @@ struct BuildVectors {
     std::uint32_t table_buffer_max_changes;
     std::uint32_t max_relation_depth;
     std::uint32_t max_workspace_depth;
+    std::uint32_t dotscript_max_call_depth;
     char          prompt_char;
 };
 
@@ -57,6 +58,7 @@ inline const BuildVectors& build_vectors() noexcept {
         static_cast<std::uint32_t>(table_buffer::max_changes),
         static_cast<std::uint32_t>(max_relation_depth),
         static_cast<std::uint32_t>(max_workspace_depth),
+        static_cast<std::uint32_t>(dotscript_max_call_depth),
         ui::prompt_char_default
     };
     return v;
@@ -89,7 +91,9 @@ inline std::string build_vector_fingerprint() {
     //
     // These two are mixed here, immediately after table_buffer_max_changes and
     // BEFORE prompt_char, so the existing mixes keep their relative order.
-    mix(v.max_relation_depth); mix(v.max_workspace_depth);
+    // ADDED 2026-12-29 (AIF-218 M2): dotscript_max_call_depth (default 1000),
+    // observed BUILDVECTORS fingerprint: 9e8c58e6 -> 7071ab46.
+    mix(v.max_relation_depth); mix(v.max_workspace_depth); mix(v.dotscript_max_call_depth);
     mix(static_cast<std::uint64_t>(static_cast<unsigned char>(v.prompt_char)));
     char buf[9];
     std::snprintf(buf, sizeof(buf), "%08llx",
@@ -113,6 +117,7 @@ inline void print_build_vectors(std::ostream& os) {
        << "  Table-buffer changes    " << v.table_buffer_max_changes << "\n"
        << "  Relation depth cap      " << v.max_relation_depth << "\n"
        << "  Workspace depth cap     " << v.max_workspace_depth << "\n"
+       << "  DotScript call depth    " << v.dotscript_max_call_depth << "\n"
        << "  Prompt character        " << v.prompt_char << "\n"
        << "  Fingerprint             " << build_vector_fingerprint() << "\n";
 }

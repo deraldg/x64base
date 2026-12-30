@@ -104,7 +104,7 @@ QUESTIONS = {
                "FROM BILLS b JOIN SUPPLIERS s ON s.SUPPLIER = b.SUPPLIER JOIN Q_BILLS w ON w.BILL = b.BILL",
     "Q_YEARS": "SELECT l.ACCOUNT AS ACCOUNT, SUM(CASE WHEN e.DAY < '" + THIS_YEAR + "' THEN l.AMOUNT ELSE 0 END) AS BEFORE, "
                "SUM(CASE WHEN e.DAY < '" + THIS_YEAR + "' THEN 0 ELSE l.AMOUNT END) AS SINCE, SUM(l.AMOUNT) AS BALANCE, COUNT(*) AS LINES "
-               "FROM ENTRY_LINES l JOIN ENTRIES e ON e.ENTRY = l.ENTRY GROUP BY l.ACCOUNT",
+               "FROM (SELECT ENTRY, ACCOUNT, AMOUNT FROM ENTRY_LINES) l JOIN (SELECT ENTRY, DAY FROM ENTRIES) e ON e.ENTRY = l.ENTRY GROUP BY l.ACCOUNT",   # only these columns: Q_OWNS reads this five times
 }
 
 # ------------------------------------------------------------------ columns: (name, type, caption, help)
@@ -216,7 +216,8 @@ class Lists:
             ACCOUNT, ("DAY", DAY, "Day", "Day"), ("KIND", "C24", "What happened", "What happened"), ("AMOUNT", MONEY, "Dollars", "Plus is a debit, minus a credit"),
             ("ENTRY", "C10", "Entry", "Entry in the books"), ORDER, self.RUN],
             f"SELECT l.ACCOUNT AS ACCOUNT, e.DAY AS DAY, {self.kind} AS KIND, l.AMOUNT AS AMOUNT, l.ENTRY AS ENTRY, "
-            f"{no('l.SALESORDER', 'SALESORDER')}, {no('l.RUN', 'RUN')} FROM ENTRY_LINES l JOIN ENTRIES e ON e.ENTRY = l.ENTRY ORDER BY DAY DESC, ENTRY DESC")
+            f"{no('l.SALESORDER', 'SALESORDER')}, {no('l.RUN', 'RUN')} FROM (SELECT ENTRY, ACCOUNT, AMOUNT, SALESORDER, RUN FROM ENTRY_LINES) l "
+            "JOIN (SELECT ENTRY, DAY, KIND FROM ENTRIES) e ON e.ENTRY = l.ENTRY ORDER BY DAY DESC, ENTRY DESC")   # only these columns, like Q_YEARS
         self.add("V_EQUIPMENT", "What the shop owns to work with", [
             ("ITEM", "C10", "Item", "Item"), ("NAME", "C40", "What it is", "What it is"), ("CENTER", "C40", "Used by", "Cost center that uses it"), ("FROM_DAY", DAY, "On the books from", "First day"),
             ("WORTH", MONEY, "Worth that day", "What it was worth that day"), ("YEARS", "I", "Years left", "From that day")],
