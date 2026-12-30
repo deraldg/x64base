@@ -343,6 +343,13 @@ Triggers only; DEV-39 covers what the release workflow builds and uploads.
 | `copilot-setup-steps.yml` | manual (and GitHub, before a Copilot agent session) | environment setup only |
 | `pay-run-cloud.yml` | push to `pay-run/**`; pull request to `development` that changes the pay run labs; manual | the pay run of the history lessons, and the tests of those labs |
 
+**The compile cache.** `ci.yml` and `build-windows.yml` keep compiled files between runs with
+ccache (`tools/ci/compile_cache.py`, `.github/actions/compile-cache`), on `development` and on pull
+requests into it. A file is compiled again when its source, a header it includes, the options or the
+compiler changed. The first `development` build of each UTC day compiles everything, builds of
+`main` always do, and linking and tests are never cached. The run's summary says how many files were
+compiled.
+
 **No workflow triggers on `development`**, so the only check a development
 push gets is whatever hooks the author's clone has (OI-061). Each workflow's
 banner says it runs none of the house gates; whether they should is OI-024
