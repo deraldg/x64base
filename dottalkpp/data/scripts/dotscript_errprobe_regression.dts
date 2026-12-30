@@ -1,0 +1,110 @@
+* dotscript_errprobe_regression.dts
+* DotScript 1.0 M5 -- Error probe (E4a, lane AIF-219, pointing at AIF-109).
+* Proves ERROR_STATE([part]) and ERROR_GEN() over xbase_error_context.hpp,
+* the poor-man's TRY pattern (ERROR_CLEAR -> attempt -> probe/gen -> IF),
+* composition with M3 FUNCTION, builtin protection, and STOP_ON_ERROR WARNING
+* threshold interplay.
+*
+* Self-contained, fixture-free. Phase 2 intentionally aborts under
+* STOP_ON_ERROR WARNING, so this spec stays explicit-run.
+* Run: REGRESSION RUN DOTSCRIPT_ERRPROBE
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+ERROR_CLEAR
+
+* --- T1: clean state ---
+VAR g0 = ERROR_GEN()
+? "E_T1_clean_default:" + (ERROR_STATE() = "OK")
+? "E_T1_clean_severity:" + (ERROR_STATE("SEVERITY") = "OK")
+? "E_T1_clean_ok:" + (ERROR_STATE("OK") = ".T.")
+? "E_T1_clean_code:" + (ERROR_STATE("CODE") = "0x00000000")
+? "E_T1_clean_hresult:" + (ERROR_STATE("HRESULT") = "0x00000000")
+? "E_T1_clean_facility:" + (ERROR_STATE("FACILITY") = "")
+? "E_T1_clean_number:" + (ERROR_STATE("NUMBER") = "0")
+? "E_T1_clean_message:" + (ERROR_STATE("MESSAGE") = "OK")
+
+* --- T2: provoke a recorded error under STOP_ON_ERROR OFF ---
+STOP_ON_ERROR __BOGUS_SEVERITY__
+VAR g1 = ERROR_GEN()
+? "E_T2_gen_incremented:" + ($g1 = $g0 + 1)
+? "E_T2_state_error:" + (ERROR_STATE() = "ERROR")
+? "E_T2_state_not_ok:" + (ERROR_STATE("OK") = ".F.")
+? "E_T2_state_code:" + (ERROR_STATE("CODE") = "0xC0010002")
+? "E_T2_state_facility:" + (ERROR_STATE("FACILITY") = "general")
+? "E_T2_state_number:" + (ERROR_STATE("NUMBER") = "2")
+? "E_T2_state_message:" + (ERROR_STATE("MESSAGE") = "Invalid argument")
+? "E_T2_unknown_part_readonly:" + ((ERROR_STATE("BOGUS") = "") AND (ERROR_STATE() = "ERROR") AND (ERROR_GEN() = $g1))
+
+* --- T3: branch on the probe (script COMPLETED and CHOSE) ---
+VAR branch = "UNSET"
+IF ERROR_GEN() > $g0
+    VAR branch = "RECOVERED"
+ELSE
+    VAR branch = "WRONG"
+ENDIF
+? "E_T3_branched_on_probe:" + ($branch = "RECOVERED")
+
+* --- T4: ERROR_CLEAR resets ERROR_STATE() without resetting ERROR_GEN() ---
+ERROR_CLEAR
+? "E_T4_cleared_ok:" + (ERROR_STATE() = "OK")
+? "E_T4_cleared_ok_flag:" + (ERROR_STATE("OK") = ".T.")
+? "E_T4_gen_monotonic:" + (ERROR_GEN() = $g1)
+
+* --- T5: second recorded error type (unknown command -> facility cli, number 6) ---
+VAR g2 = ERROR_GEN()
+__ERRPROBE_NO_SUCH_CMD__
+? "E_T5_unknown_cmd_gen:" + (ERROR_GEN() > $g2)
+? "E_T5_unknown_cmd_state:" + (ERROR_STATE() = "ERROR")
+? "E_T5_unknown_cmd_facility:" + (ERROR_STATE("FACILITY") = "cli")
+? "E_T5_unknown_cmd_number:" + (ERROR_STATE("NUMBER") = "6")
+ERROR_CLEAR
+
+* --- T6: poor-man's TRY pattern inside a FUNCTION ---
+FUNCTION EP_TRY_CMD($BAD)
+    LOCAL $g, $res
+    ERROR_CLEAR
+    VAR g = ERROR_GEN()
+    IF $BAD = 1
+        STOP_ON_ERROR __BOGUS_SEVERITY__
+    ELSE
+        VAR res = 1
+    ENDIF
+    IF ERROR_GEN() > $g
+        RETURN "CAUGHT:" + ERROR_STATE()
+    ENDIF
+    RETURN "CLEAN:" + ERROR_STATE()
+ENDFUNC
+
+? "E_T6_fn_clean:" + (EP_TRY_CMD(0) = "CLEAN:OK")
+? "E_T6_fn_caught:" + (EP_TRY_CMD(1) = "CAUGHT:ERROR")
+ERROR_CLEAR
+
+* --- T7: FUNC_* error is recorded and visible to the probe ---
+VAR g3 = ERROR_GEN()
+VAR bad_call = EP_TRY_CMD()
+? "E_T7_func_err_gen:" + (ERROR_GEN() > $g3)
+? "E_T7_func_err_state:" + (ERROR_STATE() = "ERROR")
+ERROR_CLEAR
+
+* --- T8: builtin protection (ERROR_STATE and ERROR_GEN cannot be redefined) ---
+FORMULA "EP-T8A-BEGIN"
+FUNCTION ERROR_STATE()
+    RETURN "NO"
+ENDFUNC
+FORMULA "EP-T8A-END"
+
+FORMULA "EP-T8B-BEGIN"
+FUNCTION ERROR_GEN()
+    RETURN 0
+ENDFUNC
+FORMULA "EP-T8B-END"
+ERROR_CLEAR
+
+* --- Phase 1 complete ---
+FORMULA "ERRPROBE-PHASE1-DONE"
+
+* --- Phase 2: threshold interplay -- STOP_ON_ERROR WARNING aborts here ---
+STOP_ON_ERROR WARNING
+STOP_ON_ERROR __BOGUS_SEVERITY__
+FORMULA "FAIL-AFTER-WARNING-ABORT"

@@ -644,3 +644,29 @@ and 9 were appended so that 1-7 keep the numbers used in review.
 | 2026-12-29 | v1.11 | Owner ruling 2026-12-29, about 3:27 PM PT: "also allow bare $a[i] = expr". AIF-038 accepts `$a[i] = expr` beside `VAR a[i] = expr`, for indexed targets only; `$name = expr` is still not an assignment (functions spec F5). |
 | 2026-12-29 | v1.12 | Owner ruling 2026-12-29, about 3:27 PM PT: "add F_T6 to #1189 now and say so". The AIF-038 branch is merged into the M3 branch and its two change-log rows are renumbered from v1.8 and v1.9 to v1.10 and v1.11. F_T6 is in DOTSCRIPT_FUNC (40 markers), so that condition of the M3 exit gate is met in source; the gate waits for the maintainer's run. Functions spec v0.5. |
 | 2026-12-29 | v1.13 | Recorded the LabTalk peer review of v1.5, board.worklog thread 1351 posts #1886, #1893 and #1900, with its citations checked at development dae06562fd. Nested-block defect added to gap 5 and E7; E15 (unclosed blocks) proposed, needs owner scope; STOP_ON_ERROR gaps against E4a, E4b and E5; HELP drift and the teaching-row gap under Phase 2; peer views on questions 1-9, including the DO CASE suggestion. Views only; no decision, no scope change and no engine change. |
+| 2026-12-29 | v1.14 | AIF-219 M5 error probe (E4a, D5) built in source on `grok/aif-219-m5-error-probe` (branched from M3 `665a85309f`): `ERROR_STATE([part])` and `ERROR_GEN()` over existing `xbase_error_context.hpp`, SYSFUNC reconciled (89 -> 91), unit test `dottalkpp_error_probe_test`, and spec `DOTSCRIPT_ERRPROBE` (28 markers, 2 builtin-protection blocks, STOP_ON_ERROR WARNING abort). TRY/CATCH remains deferred (D5 demonstrated-negation exhibit below). Manual/guide/HELP/site doc updates deferred to M7 per owner instruction. |
+
+## M5 demonstrated-negation exhibit (TRY/CATCH deferred, D5)
+
+Per build plan M5 item 4 and ruling D5, `TRY`/`CATCH` stays deferred unless the
+probe pattern proves insufficient. The M5 probe (`ERROR_STATE([part])` and
+`ERROR_GEN()`, proved by `DOTSCRIPT_ERRPROBE` and `dottalkpp_error_probe_test`)
+covers the enumerated per-operation cases without new control-flow syntax:
+
+1. **Detect any new recorded error without pre-clearing:** capture
+   `VAR g = ERROR_GEN()` before an operation, then branch on
+   `IF ERROR_GEN() > $g`. Works even when a prior error was sticky.
+2. **Clear-attempt-inspect recovery:** `ERROR_CLEAR`, attempt under
+   `STOP_ON_ERROR OFF`, branch on `IF ERROR_STATE() <> "OK"` or
+   `ERROR_GEN() > $g`, inspect `ERROR_STATE("CODE")`,
+   `ERROR_STATE("FACILITY")`, `ERROR_STATE("NUMBER")`,
+   `ERROR_STATE("MESSAGE")`, and complete cleanly.
+3. **Reusable helper inside a FUNCTION:** `EP_TRY_CMD` in
+   `dottalkpp/data/scripts/dotscript_errprobe_regression.dts` wraps the pattern
+   with a `LOCAL $g` and returns a clean or caught verdict.
+4. **Threshold interplay:** `STOP_ON_ERROR WARNING` / `ERROR` still aborts on
+   unhandled recorded errors at or above threshold, while `STOP_ON_ERROR OFF`
+   hands control to the probe.
+5. **E4b boundary preserved:** E4a only exposes existing recorded error state;
+   unrecorded failures (review #1886) stay out of scope for 1.0 (planned v2,
+   E4b) and require no change to `ERROR_STATE` or `ERROR_GEN` when widened later.
