@@ -84,6 +84,20 @@ CASES = [
                                  "FUNCTION LIST", AFTER],
      ["SUM is a reserved SQL aggregate name", "COUNT is a reserved SQL aggregate name",
       "AVG is a reserved SQL aggregate name", "No user functions defined.", "AFTER-OK"], []),
+    # Review #2150: a RETURN from inside an IF closes those IF levels in leave_frame(),
+    # so the E15 list of open IFs must be trimmed too. No false report, and no stop.
+    ("return inside IF, E15", ["FUNCTION SIGN2($n)", "IF $n < 0", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? SIGN2(-5)", AFTER],
+     ["-1", "AFTER-OK"], ["is not closed"]),
+    ("return inside nested IFs, E15", ["FUNCTION NEST2($n)", "IF $n < 0", "IF $n < -1", "RETURN -2", "ENDIF", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? NEST2(-5)", "? NEST2(-1)", AFTER],
+     ["-2", "-1", "AFTER-OK"], ["is not closed"]),
+    ("return inside IF, STOP_ON_ERROR ERROR", ["STOP_ON_ERROR ERROR", "FUNCTION SIGN2($n)", "IF $n < 0", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? SIGN2(-5)", AFTER],
+     ["-1", "AFTER-OK"], ["is not closed", "stopped (STOP_ON_ERROR"]),
+    ("return inside nested IFs, STOP_ON_ERROR ERROR", ["STOP_ON_ERROR ERROR", "FUNCTION NEST2($n)", "IF $n < 0", "IF $n < -1", "RETURN -2", "ENDIF", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? NEST2(-5)", AFTER],
+     ["-2", "AFTER-OK"], ["is not closed", "stopped (STOP_ON_ERROR"]),
+    ("return inside IF, caller IF stays open, E15", ["FUNCTION SIGN2($n)", "IF $n < 0", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "IF .T.", "? SIGN2(-5)", "ENDIF", AFTER],
+     ["-1", "AFTER-OK"], ["is not closed"]),
+    ("return inside IF, script IF left open still reported", ["FUNCTION SIGN2($n)", "IF $n < 0", "RETURN -1", "ENDIF", "RETURN 1", "ENDFUNC", "? SIGN2(-5)", "IF .T.", '? "OPEN" + "-IF"'],
+     ["-1", "OPEN-IF", "IF block is not closed; ENDIF is missing"], []),
 ]
 
 

@@ -36,6 +36,7 @@
 #include "dotscript_var_name.hpp"
 #include "shell_api.hpp"
 #include "shell_control_utils.hpp"
+#include "unclosed_blocks.hpp"   // AIF-219 E15: the open-IF list follows g_if_stack
 #include "shell_shortcuts.hpp"
 #include "sqlsel/mode.hpp"
 #include "sqlsel_statement.hpp"
@@ -468,7 +469,14 @@ bool enter_frame(const dottalk::expr::UserFnEntry& entry, std::vector<Value> arg
 Frame leave_frame() {
     waiting().pop_back();
     Frame f = stack().leave();
-    if (dottalk::g_if_stack.size() > f.if_depth) dottalk::g_if_stack.resize(f.if_depth);
+    if (dottalk::g_if_stack.size() > f.if_depth) {
+        dottalk::g_if_stack.resize(f.if_depth);
+        // AIF-219 E15: a RETURN from inside an IF closes those levels here, not
+        // through ENDIF, so the list of open IFs is trimmed to match. It resizes
+        // to the current size, so every popped level goes, and levels the caller
+        // had open stay.
+        dottalk::blocks::if_closed();
+    }
     return f;
 }
 
