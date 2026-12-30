@@ -197,11 +197,15 @@ rows in `SYSPREF` (MEMBERID, PREFNAME, PVALUE, CHANGED), not files in `prefs/`: 
 have no profile home. `USER PREF` reads and writes them.
 
 - Only the logged-in member's own rows; `USER AS` does not change whose they are.
-- Order: a `SET` typed in the session, then the saved preference, then `init.ini`, then the
-  built-in default. `USER LOGIN` at a console applies them and `USER LOGOUT` undoes them. A login
+- Order: a `SET` typed in the session, then the saved preference, then `init_local.ini` (your own
+  console settings on one computer, ignored by Git), then `init.ini`, then the built-in default. `USER LOGIN` at a console applies them and `USER LOGOUT` undoes them. A login
   inside a script does not apply them; `USER PREF APPLY` does.
 - `SYSPREF` is written row by row under its table lock. It is not one of the identity tables that
   every catalog save rewrites, and identity loads without it.
+- `DOTTALK_RUN_PROFILE=test` or `=server` in the environment fixes the starting settings: English,
+  the standard color, no console `.ini`, no saved preferences at login (`include/cli/run_profile.hpp`).
+  The check scripts set `test`; the BBS and SQL server programs set `server` themselves.
+  `REGRESSION` runs in English at any console and gives the language back.
 - `USER DELETE` clears the member's rows, because member ids are reused.
 - Not covered: the servers (`Settings` is one per process) and text size
   (`X64BASE_UI_TEXT_SETTINGS_V1.md`, read before any table is open).

@@ -62,5 +62,5 @@ Green run: `proofs/user_known_issues_v1.dts` and
 - **`SET PATH` warns `path does not exist`.** On a fresh install the scratch
   folder does not exist until the first write creates it; the warning is
   harmless.
-- **A Bible verse and a tree at startup.** `dottalkpp\bin\init.ini` prints
-  them. Edit `init.ini` if you don't want them.
+- **A Bible verse and a tree at startup.** `dottalkpp\bin\init_interactive.ini`
+  prints them. Edit that file if you don't want them.

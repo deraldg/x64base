@@ -34,6 +34,10 @@
 //   INIT then runs init_interactive.ini from the same directory, when present, only
 //   when stdin and stdout are a console (not under --script or a pipe); a GUI host
 //   always runs it.
+//   INIT runs init_local.ini last, under the same rule: your own console settings on
+//   this computer, such as SET LANGUAGE TO it. Git ignores that file.
+//   With DOTTALK_RUN_PROFILE=test or =server in the environment, INIT skips both files
+//   and starts with English messages and the standard color.
 //   INIT USAGE prints usage and does not initialize paths, cleanup locks, or run scripts.
 //   Script commands run through the shell command executor and may have their own side effects.
 //
@@ -57,6 +61,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 #include <cctype>
 #include "cli/dotscript_lexing.hpp"  // canonical comment/line lexing (AIF-037)
@@ -73,6 +78,10 @@
 #endif
 
 #include "xbase.hpp"
+#include "cli/run_profile.hpp"
+#include "cli/settings.hpp"
+#include "colors.hpp"
+#include "sqlsel_statement.hpp"   // script_depth
 #include "cli/cmd_setpath.hpp"     // uses dottalk::paths API
 #include "cli/path_resolver.hpp"
 #include "cli/script_reader.hpp"
@@ -297,14 +306,20 @@ static void run_init_script(xbase::DbArea& current, const fs::path& ini_path, co
 // init_interactive.ini, when present beside it, runs after it ONLY when stdin
 // and stdout are both a console. A GUI host calls cmd_INIT_from and keeps
 // running both, exactly as before.
-static fs::path find_interactive_ini_in_bin(const fs::path& bin) {
-    const fs::path p = bin / "init_interactive.ini";
+//
+// init_local.ini (owner 2026-12-30 PT) is one person's own console settings, kept out of
+// Git. It runs last, so it wins.
+static fs::path find_console_ini_in_bin(const fs::path& bin, const char* name) {
+    const fs::path p = bin / name;
     std::error_code ec;
     if (fs::exists(p, ec) && fs::is_regular_file(p, ec)) return p;
     return {};
 }
 
+// --script swaps std::cin's buffer and leaves the real stdin alone, so a script started in a
+// console window with its output not captured still looks interactive to isatty.
 static bool console_is_interactive() {
+    if (sqlsel::script_depth > 0) return false;
 #ifdef _WIN32
     return _isatty(_fileno(stdin)) != 0 && _isatty(_fileno(stdout)) != 0;
 #else
@@ -388,10 +403,23 @@ static void cmd_INIT_impl(xbase::DbArea& current, std::istringstream& in,
             }
         }
 
-        if (run_interactive_ini) {
-            const fs::path interactive_ini = find_interactive_ini_in_bin(bin);
-            if (!interactive_ini.empty()) {
-                run_init_script(current, interactive_ini, "interactive .ini");
+        if (cli::run_profile::fixed_settings()) {
+            // After init.ini, so a line there cannot change what a test or a server starts with.
+            cli::Settings::instance().message_locale = "en-US";
+            if (dli::colors::currentTheme() != dli::colors::Theme::Green)
+                dli::colors::applyTheme(dli::colors::Theme::Green);
+            if (cli::run_profile::current() == cli::run_profile::Profile::Unknown)
+                std::cout << "INIT: " << cli::run_profile::kVariable << " is test or server, not '"
+                          << cli::run_profile::text() << "'; using the fixed settings\n";
+            std::cout << "INIT: fixed settings (" << cli::run_profile::kVariable << "="
+                      << cli::run_profile::text() << "): English, no console .ini, no saved preferences\n";
+        } else if (run_interactive_ini) {
+            const std::pair<const char*, const char*> console_inis[] = {
+                {"init_interactive.ini", "interactive .ini"}, {"init_local.ini", "local .ini"}};
+            for (const auto& [name, label] : console_inis) {
+                const fs::path ini = find_console_ini_in_bin(bin, name);
+                if (ini.empty()) continue;
+                run_init_script(current, ini, label);
                 ran_any = true;
             }
         }

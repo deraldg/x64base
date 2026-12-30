@@ -100,6 +100,7 @@
 #include "bbs/bbs_client.hpp"       // AIF-191: kDefaultBbsPort for the remote invite steps
 #include "shell_commands.hpp"   // dotscript_active (OI-050)
 #include "user_prefs.hpp"
+#include "cli/run_profile.hpp"
 
 void cmd_SMTP(xbase::DbArea&, std::istringstream& S);   // src/cli/cmd_smtp.cpp (AIF-191 invite mail)
 
@@ -617,11 +618,13 @@ void user_login(std::istringstream& iss) {
         const AdminResult p = set_password(member, pw);
         std::cout << "USER PASSWD: " << p.message << (p.ok ? " (the setup code no longer works)" : "") << "\n";
         if (!p.ok) logout();
-        else cli::user_prefs::apply_saved();
+        else if (!cli::run_profile::fixed_settings()) cli::user_prefs::apply_saved();
         return;
     }
-    // Only at a console: a script's output must not depend on who runs it.
-    if (r.ok && can_prompt_for_secret()) cli::user_prefs::apply_saved();
+    // Only at a console: a script's output must not depend on who runs it. A test or a server
+    // (DOTTALK_RUN_PROFILE) keeps its own settings even at a console.
+    if (r.ok && can_prompt_for_secret() && !cli::run_profile::fixed_settings())
+        cli::user_prefs::apply_saved();
     if (!r.ok && secret.empty() && !can_prompt_for_secret()) {
         std::cout << "  (no secret given, and this is a script or a non-console run, so there\n"
                      "   was nobody to prompt; log in at the interactive prompt instead)\n";

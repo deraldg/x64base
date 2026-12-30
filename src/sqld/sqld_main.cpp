@@ -20,6 +20,7 @@
 #include "xwp/xwp_net.hpp"
 #include "sqld_worker.hpp"
 #include "sqld_version.hpp"
+#include "cli/run_profile.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -463,6 +464,7 @@ int run_worker_main(const Config& cfg, const Args& a) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    cli::run_profile::declare_server();
     if (argc == 2 && (std::string(argv[1]) == "--version" || std::string(argv[1]) == "-V")) {
         std::cout << sqld::version_banner() << "\n";
         return 0;
