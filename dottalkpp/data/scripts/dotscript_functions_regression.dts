@@ -303,6 +303,53 @@ FORMULA "DSF-T17B-BEGIN"
 FUNCTION INFO DSF_INLOOP
 FORMULA "DSF-T17B-END"
 
+* ---- F_T18 peer-review regressions: macro single-expand, postfix journaling, macro recursion, SQL aggregates ----
+SET VAR dsf_m = 100
+VAR dsf_cnt = 0
+FUNCTION DSF_BUMP($x)
+    VAR dsf_cnt = $dsf_cnt + 1
+    SET VAR dsf_m = 200
+    RETURN $x
+ENDFUNC
+FUNCTION DSF_OUTER_M()
+    RETURN DSF_BUMP(1) + &dsf_m
+ENDFUNC
+VAR dsf_mres = DSF_OUTER_M()
+? "F_T18_macro_expands_once:" + (($dsf_mres = 101) AND ($dsf_cnt = 1))
+
+VAR dsf_pa = {10}
+FUNCTION DSF_PF($x)
+    VAR dsf_pa[1] = $dsf_pa[1] + 1
+    RETURN $x
+ENDFUNC
+FUNCTION DSF_PG()
+    RETURN $dsf_pa[1] + DSF_PF(100) + $dsf_pa[1]
+ENDFUNC
+VAR dsf_ptop = $dsf_pa[1] + DSF_PF(100) + $dsf_pa[1]
+VAR dsf_pa = {10}
+VAR dsf_pfn = DSF_PG()
+? "F_T18_postfix_order_top_and_fn:" + (($dsf_ptop = 121) AND ($dsf_pfn = 121))
+
+SET VAR dsf_callm = DSF_MREC($n - 1)
+FUNCTION DSF_MREC($n)
+    IF $n < 1
+        RETURN 0
+    ENDIF
+    VAR dsf_mr = &dsf_callm
+    RETURN $dsf_mr
+ENDFUNC
+? "F_T18_macro_recursion_explicit_stack:" + (DSF_MREC(200) = 0)
+
+FORMULA "DSF-T18-BEGIN"
+FUNCTION SUM($x)
+    RETURN $x
+ENDFUNC
+FUNCTION COUNT($x)
+    RETURN $x
+ENDFUNC
+FORMULA "DSF-T18-END"
+? "F_T18_sql_aggregates_reserved:" + .T.
+
 CLOSE ALL
 ERASE TABLE DSFREGR CONFIRM
 FORMULA "DSF-REGRESSION-DONE"

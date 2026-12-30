@@ -32,7 +32,7 @@ MARKERS = ["return_value", "local_shadow", "recursion", "depth_1000", "runs_once
            "array_result", "new_global", "in_loop", "redefine"]
 
 PROOF = HAND.parents[1] / "dotscript_functions_regression.dts"
-PROOF_MARKERS = 40
+PROOF_MARKERS = 44
 PROOF_MESSAGES = [
     "DSF_PAIR takes 2 argument(s) but got 1.",
     "DSF_PAIR takes 2 argument(s) but got 3.",
@@ -46,6 +46,8 @@ PROOF_MESSAGES = [
     "IF error: division by zero",
     "A function cannot be defined inside a SCAN, LOOP, WHILE or UNTIL body.",
     "No function named DSF_INLOOP is defined.",
+    "SUM is a reserved SQL aggregate name",
+    "COUNT is a reserved SQL aggregate name",
 ]
 
 ONE = ["FUNCTION ONE1($A)", "RETURN $A", "ENDFUNC"]
@@ -106,6 +108,14 @@ CASES = [
                                  "FUNCTION LIST", AFTER],
      ["SUM is a reserved SQL aggregate name", "COUNT is a reserved SQL aggregate name",
       "AVG is a reserved SQL aggregate name", "No user functions defined.", "AFTER-OK"], []),
+    ("postfix subscript journaled",
+     ["VAR a = {10}",
+      "FUNCTION F($x)", "VAR a[1] = $a[1] + 1", "RETURN $x", "ENDFUNC",
+      "FUNCTION G()", "RETURN $a[1] + F(100) + $a[1]", "ENDFUNC",
+      '? "TOP=" + ($a[1] + F(100) + $a[1])',
+      "VAR a = {10}",
+      '? "FN=" + G()'],
+     ["TOP=121", "FN=121"], ["TOP=122", "FN=122"]),
 ]
 
 
