@@ -14,6 +14,7 @@ Only Caddy can be reached from outside. The databases, each an app of `HOUSE_App
 | `/` | Cascade Precision Mfg | 330 made-up records |
 | `/chinook` | Chinook Music Store | a sample by Luis Rocha, MIT; the credit is at the foot of its pages, the license beside its tables |
 | `/students` | My Community College | made-up people and courses (`labtalk/house_schema`) |
+| `/sap` | Pseudo-SAP ERP | made-up records in SAP's table names; every page says that it is not affiliated with or endorsed by SAP SE |
 
 `APPS` in `bundle.sh` and `databases` in `sqld.json` name them. Add only data that may be
 public. The one login may read them all.
@@ -123,6 +124,10 @@ programs then ran as their own users from the installed folders, and each databa
 Twelve too large queries at once, four on each database: 8 stopped by the memory limit, 4
 told to try again, the longest 5 s; the server used 264 MB at the most, the page 89 MB, and
 all three answered at once afterwards.
+
+With pseudo-SAP as the fourth, the same day: each of its 85 screens and reports answered, the
+slowest in 0.25 s. Sixteen too large queries at once: 8 stopped by the memory limit, 8 told
+to try again, the longest 9 s, and the server used 336 MB at the most.
 
 Not tested: a flood of traffic, more than a few visitors at once. Nobody from outside has
 tried to break in. On that server `apt-get update` and the firewall were typed by hand;

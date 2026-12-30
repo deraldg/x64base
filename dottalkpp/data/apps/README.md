@@ -112,6 +112,8 @@ the owner wants it. Cascade's rows ship too, in
 `systems/cascade_erp/app/screens/CASCADE_App_Screens`, for the web page. Both are made
 from `gui/uidef/author_cascade.py`, so change that and make the table again
 (`cascade_app_screens.dts` there says how); `-Check` says when the two differ.
+Pseudo-SAP's are `systems/s4style_erp/app/screens/SAP_App_Screens`, from
+`gui/uidef/author_sap.py`, in the same way.
 
 ## Themes
 

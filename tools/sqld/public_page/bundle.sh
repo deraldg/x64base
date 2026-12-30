@@ -17,7 +17,7 @@
 set -euo pipefail
 # Rows of HOUSE_Apps; the first is the page's front door. sqld.json here names the same ones.
 # Only data that may be public: made up, or free to pass on with its credit.
-APPS=(cascade chinook students)
+APPS=(cascade chinook students sap)
 [[ $# -eq 2 ]] || { echo "usage: bundle.sh <folder with the built programs> <new .tar.gz>" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"

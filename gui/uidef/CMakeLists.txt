@@ -471,7 +471,7 @@ if(UIDEF_BUILD_WORKBENCH)
     set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
   endfunction()
   uidef_screen_test(cascade "${_casc_cpp}" "${DOTTALK_ROOT}/dottalkpp/data/systems/cascade_erp/app/screens/CASCADE_App_Screens.dbf")   # what ships
-  uidef_screen_test(sap "${_sap_cpp}" "${_sap_doc}")
+  uidef_screen_test(sap "${_sap_cpp}" "${DOTTALK_ROOT}/dottalkpp/data/systems/s4style_erp/app/screens/SAP_App_Screens.dbf")   # what ships
   uidef_screen_test(foxpro "${_scx_stem}_ui.cpp" "${DOTTALK_ROOT}/dottalkpp/data/systems/student_app/screens/STUDENTS_Form.dbf")
 
   # What a wrong row of a screen's table does: said, and the rest is kept.

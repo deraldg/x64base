@@ -5,12 +5,13 @@
 // minutes; the page runs three queries at once in all.
 {
   "listen": { "host": "127.0.0.1", "port": 8766 },
-  "limits": { "max_connections": 13, "statement_timeout_s": 5, "idle_timeout_s": 600, "max_batch_rows": 1000 },
+  "limits": { "max_connections": 17, "statement_timeout_s": 5, "idle_timeout_s": 600, "max_batch_rows": 1000 },
   "member_limits": { "member.ai.webpage": { "statement_timeout_s": 5, "memory_mb": 128 } },
   "databases": {
     "cascade": "/var/lib/x64base-sqld/tables/cascade/dbf",
     "chinook": "/var/lib/x64base-sqld/tables/chinook/dbf",
-    "students": "/var/lib/x64base-sqld/tables/students/dbf"
+    "students": "/var/lib/x64base-sqld/tables/students/dbf",
+    "sap": "/var/lib/x64base-sqld/tables/sap/dbf"
   },
   "access": "read_only",
   "data_root": "/var/lib/x64base-sqld",
