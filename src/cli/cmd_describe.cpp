@@ -230,6 +230,7 @@ std::string type_text(char t)
 std::string key_text(const cli::fielddisp::FieldDescription& d)
 {
     if (d.primary) return "PRIMARY";
+    if (d.autoinc) return "AUTOINC";
     if (d.key_seq > 0 && d.key_parts >= 2)
         return "PK " + std::to_string(d.key_seq) + "/" + std::to_string(d.key_parts);
     return "-";

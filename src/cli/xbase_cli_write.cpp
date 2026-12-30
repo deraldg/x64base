@@ -367,10 +367,46 @@ bool blank_key_value(const std::string& v)
     return true;
 }
 
+// AUTOINC plan, VFP step. A VFP source's numbered fields keep their mark, their
+// next number and their step in a VFP destination that has the field. Any other
+// destination gets the numbers and no counter, and the caller is told.
+KeyTravelResult carry_autoinc(const DbArea& src, DbArea& dst, KeyTravel choice)
+{
+    KeyTravelResult r;
+    r.proceed = true;
+    const std::uint8_t v = dst.versionByte();
+    const bool vfp = v == 0x30 || v == 0x31 || v == 0x32;
+    for (int f1 = 1; f1 <= static_cast<int>(src.fields().size()); ++f1) {
+        if (!src.isAutoIncField(f1)) continue;
+        const std::string name = src.fields()[static_cast<std::size_t>(f1) - 1].name;
+        std::string said, why;
+        long long next = 0;
+        int step = 1;
+        int df0 = -1;
+        try { df0 = xfg::resolve_field_index_std(dst, name); } catch (...) { df0 = -1; }
+        if (df0 < 0) continue;   // SORT ... FIELDS left it out
+        if (choice == KeyTravel::Drop) {
+            said = "AUTOINC " + name + " not carried (dropped by request)";
+        } else if (!vfp) {
+            said = "AUTOINC " + name + " not carried: this table format does not keep the counter; " + name +
+                   " is an ordinary field in the copy";
+        } else if (const_cast<DbArea&>(src).readAutoInc(f1, next, step) &&   // reads the header, moves nothing
+                   dst.setAutoIncDurable(df0 + 1, next, step, &why)) {
+            said = "AUTOINC " + name + " carried (next " + std::to_string(next) + ")";
+        } else {
+            said = "AUTOINC " + name + " not carried" + (why.empty() ? std::string() : ": " + why);
+        }
+        r.detail += (r.detail.empty() ? "" : "; ") + said;
+    }
+    return r;
+}
+
 } // namespace
 
 KeyTravelResult carryPrimaryKey(const DbArea& src, DbArea& dst, KeyTravel choice)
 {
+    if (src.hasAutoIncField()) return carry_autoinc(src, dst, choice);   // VFP: it has no x64 key
+
     KeyTravelResult r;
 
     int sf1 = 0;

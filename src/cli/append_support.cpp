@@ -395,7 +395,8 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
     // as before. If the shared row writer then picks the bulk path (no index
     // attached, DOTTALK_BULK not 0), every later row is staged through
     // cli::bulk::RowSink with each minted key COUNTED FORWARD from the first
-    // row's value: key(i) = key(1) + i. That is the value the per-row scan
+    // row's value: key(i) = key(1) + i (times the STEP of a VFP AUTOINC
+    // field). That is the value the per-row scan
     // would find, because this process holds the table lock and every row it
     // adds is blank apart from those keys. Byte-identical to the per-row loop
     // (DOTTALK_BULK=0). With an index attached, or APPEND TRACE on, the
@@ -415,7 +416,8 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
     {
         try
         {
-            std::vector<std::pair<int, long long>> keys;
+            struct Counted { int first; long long second; long long step; };   // field, first row's key, STEP
+            std::vector<Counted> keys;
             if (!A.appendBlank())
             {
                 ok = false;
@@ -428,7 +430,8 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
                 for (const auto& p : plan)
                     if (std::none_of(fills.begin(), fills.end(),
                                      [&](const auto& f) { return f.first == p.first; }))
-                        keys.emplace_back(p.first, std::stoll(p.second));
+                        keys.push_back({p.first, std::stoll(p.second),
+                                        dottalk::rowkeys::identity_step(A, p.first)});
                 bool first_ok = A.readCurrent();
                 const Fills start = with_fills(fills, plan);
                 for (const auto& p : start)
@@ -454,7 +457,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
                             for (const auto& f : fills) set_new_field(A, f.first, f.second);
                             for (const auto& k : keys)
                             {
-                                const long long v = k.second + static_cast<long long>(done);
+                                const long long v = k.second + k.step * static_cast<long long>(done);
                                 if (!sink.set(k.first, std::to_string(v))) { ok = false; break; }
                             }
                             if (!ok || !sink.commit()) { ok = false; break; }
@@ -467,7 +470,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
                         if (done >= 1)
                             for (const auto& k : keys)
                                 dottalk::rowkeys::identity_written(
-                                    A, k.first, k.second + static_cast<long long>(done) - 1);
+                                    A, k.first, k.second + k.step * (static_cast<long long>(done) - 1));
                     }
                 }
             }

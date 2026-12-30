@@ -1216,6 +1216,10 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
             return;
         }
 
+        // AUTOINC plan, VFP step: the copy keeps the counter; say so when not.
+        if (kt.detail.find("not carried") != std::string::npos && A.hasAutoIncField())
+            ::cli::cmdout::print_line("SORT: " + kt.detail);
+
         // THE MEMO STORE TRAVELS (2026-12-08). Every memo slot was copied
         // verbatim above, so the source's store is copied verbatim and every
         // id still resolves; rows FOR or UNIQUE left out leave dead objects

@@ -88,6 +88,7 @@
 // grow a table this one had fenced.
 #include "cli/append_fence.hpp"
 #include "cli/new_row.hpp"
+#include "cli/row_key_plan.hpp"
 // AIF-151 / OI-043: TABLE ON makes this verb a buffered citizen, so it needs
 // the buffer, the journal and the area-slot lookup the other buffered verbs use.
 #include "cli/table_state.hpp"
@@ -263,11 +264,17 @@ static bool insert_one_row(xbase::DbArea& A,
 
     // TABLE OFF. One fence, one append, one write, immediately.
     std::string fence_err;
-    if (!cli::fence::append_fenced(A, &fence_err)) {
+    // Held until the row has its number too; the same terms append_fenced() asks for.
+    const cli::fence::TableFence row_fence(A, /*required=*/true, /*beside_waiting_rows=*/true);
+    if (!row_fence.ready || !cli::fence::append_fenced(A, &fence_err, /*caller_holds_fence=*/true)) {
+        if (!row_fence.ready) fence_err = row_fence.error;
         err = "table locked (" + (fence_err.empty() ? std::string("lock exists") : fence_err) + ")";
         return false;
     }
     if (!A.readCurrent()) { err = "APPEND failed"; return false; }
+    // A numbered field gets its number, as APPEND gives it. Until 2026-12-30 it
+    // stayed blank here. Before the values: drawing it reloads the buffer.
+    dottalk::rowkeys::number_current_row(A);
     for (const auto& w : row_writes) {
         if (A.fieldIsNullable(w.first)) (void)A.setFieldNull(w.first, false);
         A.set(w.first, w.second);

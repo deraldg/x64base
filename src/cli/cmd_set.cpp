@@ -176,6 +176,7 @@ void cmd_SETORDER      (xbase::DbArea&, std::istringstream&);
 #endif
 void cmd_SETFILTER     (xbase::DbArea&, std::istringstream&);
 void cmd_SET_UNIQUE    (xbase::DbArea&, std::istringstream&);
+void cmd_SET_AUTOINC   (xbase::DbArea&, std::istringstream&);
 void cmd_SET_RELATION  (xbase::DbArea&, std::istringstream&);
 void cmd_SET_RELATIONS (xbase::DbArea&, std::istringstream&);
 void cmd_SETCASE       (xbase::DbArea&, std::istringstream&);
@@ -2684,6 +2685,34 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     if (opt == "UNIQUE") {
         std::istringstream r(rest(args));
         cmd_SET_UNIQUE(A, r);
+        return;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // SET AUTOINC
+    // ─────────────────────────────────────────────────────────────
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: AUTOINC
+    // category: index
+    // tier: public
+    // status: supported
+    // disp-style: routed
+    // handler: cmd_SET_AUTOINC
+    // usage-access: SET AUTOINC USAGE
+    // summary:
+    //   Declares the field whose value the table numbers on every new row,
+    //   and lists it when given no field. VFP tables, on an integer (I)
+    //   field; the next number is kept in the table file, as Visual FoxPro
+    //   keeps it. The field is read-only from then on. An x64 table numbers
+    //   its primary key instead (SET UNIQUE FIELD <name> PRIMARY).
+    // usage:
+    //   SET AUTOINC
+    //   SET AUTOINC FIELD <name> [NEXT <n>] [STEP <s>]
+    //   SET AUTOINC FIELD <name> OFF
+    if (opt == "AUTOINC") {
+        std::istringstream r(rest(args));
+        cmd_SET_AUTOINC(A, r);
         return;
     }
 

@@ -55,7 +55,7 @@ inline constexpr std::string_view keywords[] = {
 
     // SET family
     "SET", "SETPATH", "SETORDER", "SETINDEX", "SETCNX",
-    "SETFILTER", "SET RELATION", "SET UNIQUE", "SETCASE",
+    "SETFILTER", "SET RELATION", "SET UNIQUE", "SET AUTOINC", "SETCASE",
 
     // Functions / expression words
     "DATE", "TODAY", "DATETIME", "NOW", "TIME",

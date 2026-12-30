@@ -97,6 +97,7 @@ inline const std::vector<Item>& catalog() {
             SET CASE ON|OFF
             SET UNIQUE
             SET UNIQUE FIELD <field> ON|OFF
+            SET AUTOINC FIELD <field> [NEXT <n>] [STEP <s>]|OFF
             SET RELATION[S] <args...>
             SET PATH
             SET PATH RESET
