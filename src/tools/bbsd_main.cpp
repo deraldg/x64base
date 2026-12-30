@@ -25,6 +25,7 @@
 
 #include "bbs/bbs_server.hpp"
 #include "identity/identity_admin.hpp"
+#include "cli/run_profile.hpp"
 #include "common/path_state.hpp"
 
 #include <cstdint>
@@ -36,6 +37,7 @@
 namespace fs = std::filesystem;
 
 int main(int argc, char** argv) {
+    cli::run_profile::declare_server();
     fs::path      data_root;
     std::uint16_t port  = 8765;
     std::string   model = "qwen3:8b";

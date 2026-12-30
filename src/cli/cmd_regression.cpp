@@ -146,6 +146,7 @@
 
 #include "shell_commands.hpp"
 #include "cli/workspace_persistence_grader.hpp"
+#include "cli/settings.hpp"
 #include "cli/agents.hpp"          // AIF-204: AGENT_MERMAID reads the agent home
 
 #include <algorithm>
@@ -4276,8 +4277,9 @@ bool validate_count_list_verbose(const std::string& transcript)
 // TWO KNOWN BRITTLENESSES, STATED HERE RATHER THAN DISCOVERED IN A RED RUN:
 //   - LOCALE. "Unknown command: PINGCMD" is MessageId::UnknownCommand rendered
 //     en-US; helpdata_messages.cpp carries it/es/fr/de renderings of that same id.
-//     Run the suite under another locale and this arm reds for a reason that is not
-//     a defect. No other arm in this block is localized.
+//     Run under another locale and this arm reds for a reason that is not a defect.
+//     No other arm in this block is localized. Since 2026-12-30 RunLanguageGuard
+//     (cmd_REGRESSION) starts every run in English, so a console language cannot do that.
 //   - UI TEXT. Any added echo line in cmd_defcmd/cmd_deffn breaks the block. That is
 //     the POINT for an undeliberate change, and one edit to this array for a
 //     deliberate one.
@@ -23457,8 +23459,27 @@ LogOption parse_log_option(std::istringstream& in, const std::string& default_na
 
 } // namespace
 
+namespace {
+// The specs compare English text, so a run typed at a console set to another language would
+// fail for no fault of the engine (owner 2026-12-30 PT). Every run starts in English and
+// gives the language back, also when a spec changed it.
+class RunLanguageGuard {
+public:
+    RunLanguageGuard() : saved_(cli::Settings::instance().message_locale) {
+        cli::Settings::instance().message_locale = "en-US";
+    }
+    ~RunLanguageGuard() { cli::Settings::instance().message_locale = saved_; }
+    RunLanguageGuard(const RunLanguageGuard&) = delete;
+    RunLanguageGuard& operator=(const RunLanguageGuard&) = delete;
+
+private:
+    std::string saved_;
+};
+} // namespace
+
 void cmd_REGRESSION(DbArea& area, std::istringstream& in)
 {
+    const RunLanguageGuard english;
     std::string arg1;
     if (!(in >> arg1)) {
         print_regression_usage();

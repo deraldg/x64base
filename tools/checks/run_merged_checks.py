@@ -202,7 +202,9 @@ def run_script(cmd: list[str], cwd: Path, out: Path, timeout: float) -> tuple[in
     waits for the output pipe, which a program the check started can hold open for good.
     """
     with out.open("wb") as f:
+        # test: the engine starts with fixed settings (include/cli/run_profile.hpp).
         p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT,
+                             env={**os.environ, "DOTTALK_RUN_PROFILE": "test"},
                              start_new_session=os.name != "nt")
         try:
             code, late = p.wait(timeout=timeout), ""

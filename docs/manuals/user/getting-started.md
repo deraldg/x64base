@@ -36,7 +36,11 @@ cd D:\code\ccode
 starts the shell with `dottalkpp\data` as its **data root**.
 
 At startup the shell prints its paths, its version and a short banner from
-`init.ini`.
+`init_interactive.ini`.
+
+To start with your own settings, put them in `dottalkpp\bin\init_local.ini`,
+one command per line, for example `SET LANGUAGE TO it`. It runs last, in console
+sessions only. Git ignores it, so it stays on your computer.
 
 > **Trap:** if you start `dottalkpp.exe` straight from the build folder, the
 > data root is that folder. Tables you create there end up under

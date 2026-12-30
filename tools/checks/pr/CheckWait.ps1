@@ -63,6 +63,11 @@ if (Test-Path -LiteralPath $script:CheckWaitConchClient) {
     $script:CheckWaitHasConch = $true
 }
 
+# A check starts the engine with fixed settings, never a person's own (include/cli/run_profile.hpp).
+# Exit-CheckData puts the old value back, for a check run inside someone's own window.
+$script:CheckRunProfileBefore = $env:DOTTALK_RUN_PROFILE
+$env:DOTTALK_RUN_PROFILE = 'test'
+
 function Get-CheckOtherBuilds {
     # Compiler, linker, MSBuild, cmake and ninja processes other than this one.
     # An MSBuild worker node (command line holds /nodemode:) whose parent has
@@ -282,6 +287,7 @@ function Enter-CheckData {
 }
 
 function Exit-CheckData {
+    $env:DOTTALK_RUN_PROFILE = $script:CheckRunProfileBefore
     # Call from the script's finally. Safe when nothing is held; never throws.
     if ($script:CheckDataLock) {
         try {
