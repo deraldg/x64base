@@ -106,6 +106,7 @@
 #include "cli/order_iterator.hpp"
 
 #include "xbase_error_context.hpp"   // STOP_ON_ERROR: generation + trip check
+#include "unclosed_blocks.hpp"   // AIF-219 E15
 #include "cli/table_state.hpp"       // TABLE buffering state: is a bail recoverable?
 #include "workarea_util.hpp"          // cli::slot_of_area
 #include "cli/expr/line_parse_utils.hpp"
@@ -551,6 +552,7 @@ void cmd_SCAN(DbArea& A, std::istringstream& S)
     }
 
     st.active = true;
+    dottalk::blocks::loop_opened(dottalk::blocks::Kind::Scan);   // AIF-219 E15
     st.lines.clear();
 
     bool hadFor = false;

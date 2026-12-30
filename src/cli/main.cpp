@@ -12,6 +12,7 @@
 // ==============================
 
 #include "sqlsel_statement.hpp"   // script_depth
+#include "unclosed_blocks.hpp"    // AIF-219 E15: names the --script file
 
 #include <exception>
 #include <fstream>
@@ -215,6 +216,7 @@ static int run_with_optional_script(int argc, char** argv) {
             emit_startup_trace("run_with_optional_script: script open ok");
             cin_guard.redirect(std::cin, script.rdbuf());
             sqlsel::script_depth = 1;   // nobody is watching: see sqlsel_statement.hpp
+            dottalk::blocks::set_shell_script(path);
         } else {
             emit_startup_trace("run_with_optional_script: unknown option");
             std::cerr << "Error: unknown option: " << a1 << "\n";
