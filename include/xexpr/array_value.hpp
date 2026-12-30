@@ -73,7 +73,9 @@ enum class ArrayError {
     Dimension,      // bad dimension in ARRAY()/create_nested
     TooLarge,       // exceeds max_elements
     Cycle,          // would create a prohibited reference cycle
-    Frozen          // reserved
+    Frozen,         // reserved
+    NotArray,       // the target is not an array (ARRAY_EXPECTED)
+    Intermediate    // a level between the target and the element is not an array
 };
 
 // ---- construction -----------------------------------------------------------
@@ -108,5 +110,56 @@ bool     equal_structural(const Value& l, const Value& r);        // == (cycle-s
 // True if placing `candidate` into `container` would create a direct or indirect
 // reference cycle.
 bool would_create_cycle(const ArrayRef& container, const Value& candidate) noexcept;
+
+// ---- indexed assignment (sec. 8, 9, 32, 35; 2026-12-29) ----------------------
+// A script index as written: it must be a number and an exact integer. Text,
+// logicals and NIL are IndexType, never coerced (sec. 8). Zero, negatives and
+// values past the end are IndexRange. The offset comes from checked_offset.
+bool checked_script_index(const ArrayRef& a, const Value& index,
+                          std::int64_t& one_based, ArrayError& err) noexcept;
+
+struct ResolveFailure {
+    ArrayError err = ArrayError::None;
+    std::size_t level = 0;    // which index failed, counted from 0
+    std::size_t length = 0;   // length of the array at that level
+};
+
+// Generalized assignment target (sec. 35). Only the array element implements
+// it so far; a variable, tuple field or map entry can implement it later.
+class LValue {
+public:
+    virtual ~LValue() = default;
+    virtual bool read(Value& out, ArrayError& err) const = 0;
+    virtual bool write(Value v, ArrayError& err) = 0;
+};
+
+// One element of one array. It holds the array it was resolved in, so a later
+// rebinding of the variable does not move it, and a write reaches every holder.
+class ElementLValue final : public LValue {
+public:
+    bool read(Value& out, ArrayError& err) const override;
+    bool write(Value v, ArrayError& err) override;
+private:
+    friend bool resolve_element(const Value&, const std::vector<Value>&,
+                                ElementLValue&, ResolveFailure&);
+    ArrayRef owner_;
+    std::int64_t index_ = 0;
+};
+
+// Walks `root` through every index but the last and checks the last, without
+// changing anything. {2, 3} is the element [2][3].
+bool resolve_element(const Value& root, const std::vector<Value>& indexes,
+                     ElementLValue& out, ResolveFailure& failure);
+
+// The one splitter of an indexed assignment line, "name[i][j,k] = expr". False
+// when the text has another shape; '==' is not '='.
+bool split_indexed_assignment(const std::string& text, std::string& name,
+                              std::vector<std::string>& indexes, std::string& expr);
+
+// The bare statement "$name[i] = expr" (owner ruling 2026-12-29). True only for
+// a well-formed indexed assignment; 'rest' is then the line without its '$',
+// ready for VAR. "$name = expr" has no subscript and is never accepted
+// (functions spec F5).
+bool bare_indexed_assignment(const std::string& line, std::string& rest);
 
 } // namespace dottalk::array

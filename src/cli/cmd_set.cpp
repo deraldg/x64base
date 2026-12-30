@@ -690,6 +690,11 @@ static void print_set_usage() {
 
 } // namespace
 
+// USER PREF SET LANGUAGE accepts exactly what SET LANGUAGE accepts (cli/user_prefs.cpp).
+bool message_locale_from_text(const std::string& text, std::string& locale) {
+    return normalize_message_locale(text, locale);
+}
+
 void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     using cli::Settings;
 

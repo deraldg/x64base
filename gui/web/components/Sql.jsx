@@ -8,7 +8,7 @@
 // status: experimental
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { asWord } from '../lib/sql.js';
+import { asWord, askedBy } from '../lib/sql.js';
 import { Rows } from './Rows.jsx';
 import { useShell } from './Shell.jsx';
 
@@ -54,7 +54,8 @@ export function Sql({ tables, steps, isPublic }) {
   const [selected, setSelected] = useState(-1);
   const box = useRef(null);
 
-  useEffect(() => { setText(localStorage.getItem(key) ?? ''); }, [key]);
+  // A link can bring a query. It only goes into the box: the person reads it and presses Run.
+  useEffect(() => { setText(askedBy(location.hash) || (localStorage.getItem(key) ?? '')); }, [key]);
 
   const run = async (sql, rows) => {
     if (running || !sql.trim()) return;

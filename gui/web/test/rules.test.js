@@ -13,7 +13,7 @@ import { caption, menuRows, planMenu } from '../lib/menu.js';
 import { applyForType } from '../lib/picture.js';
 import { findScreen, listOf, readScreens, screenRows, sheetOf } from '../lib/screens.js';
 import { shownText } from '../lib/shown.js';
-import { asWord, literal, rowsOf } from '../lib/sql.js';
+import { asWord, askedBy, literal, rowsOf } from '../lib/sql.js';
 import { readTheme } from '../lib/theme.js';
 
 const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean);
@@ -209,4 +209,9 @@ test('a reader picks a theme, and the app\'s own is used when there is no such o
   const { own, all } = readTheme({ columns, rows }, 'greenbar', 'FOXPRO');
   assert.deepEqual([own, all], ['GREENBAR', [{ id: 'GREENBAR', title: 'Green-bar paper' }, { id: 'FOXPRO', title: 'FoxPro' }]]);
   assert.equal(readTheme({ columns, rows }, 'PLAID', '').all.length, 2, 'a wrong name still leaves the choice');
+});
+
+test('a query that a link brings', () => {
+  assert.equal(askedBy(`#ask=${encodeURIComponent('SELECT 100%\nFROM a')}`), 'SELECT 100%\nFROM a');
+  for (const none of ['', '#', '#rows', '#ask=', '#ask=%E0%A4%A']) assert.equal(askedBy(none), '');
 });

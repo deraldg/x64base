@@ -335,7 +335,7 @@ DQ-0361,News titration: the coordination portal view lane opening and its merge 
 DQ-0362,News titration: the site streamlining lane opening and its merge batch are routine,chore,AIF-214,P3,S,,done,claude,,,2026-12-29,"owner 2026-12-29 PT: 'news accepted' then 'approved'","PR 1106 and PR 1107, merged 2026-12-28. Routine until the redesigned site is live; this row gives the milestones check an item to read.",routine
 DQ-0363,Public SQL page: safety work before any server is rented (AIF-215 step 3),feature,AIF-215,P2,L,,open,,,,2026-12-29,PR 1157,,
 DQ-0364,Run the Mac build on a real Mac and follow the quickstart,test,AIF-181,P3,S,,open,,,,2026-12-29,PR 1159,,
-DQ-0365,The E: card keeps the newest three nightly backups,fix,AIF-190,P2,S,,doing,claude,,,2026-12-29,PR 1138,Done once a nightly backup has pruned E:,
+DQ-0365,The E: card keeps the newest three nightly backups,fix,AIF-190,P2,S,,done,claude,,,2026-12-29,PR 1138,The nightly backup of 2026-12-29 pruned E: to three runs,
 DQ-0366,BBS refusal check: path fix,fix,AIF-190,P2,S,,done,claude,,,2026-12-29,PR 1142,Windows check passed on Grimwood 2026-12-29 (6 of 6),
 DQ-0367,Restore script finds files under dottalkpp/data on Windows,fix,AIF-190,P1,S,,done,claude,,,2026-12-29,PR 1143,Windows check passed on Grimwood 2026-12-29 (4 of 4),
 DQ-0368,Public SQL page online at try.x64base.ai: setup.sh updates and firewall (AIF-215 step 3),feature,AIF-215,P3,S,,open,,,,2026-12-29,PR 1175,,
@@ -345,3 +345,9 @@ DQ-0371,"AIF-219: AIF-109 build plan M5 error probe design notes, docs only unti
 DQ-0372,"Correct stale AIF-109 status text, OI-030, readiness seed and DotScript lane headers",chore,AIF-109,P3,S,,open,,,,2026-12-29,PR 1179,,
 DQ-0373,"DotScript: audit callers that rely on exit 0 (GUI bridges incl. OPEN then stop), then nonzero exit when --script stops (E5)",feature,AIF-109,P3,M,,open,,,yes,2026-12-29,PR 1179,,
 DQ-0374,News titration: the DotScript 1.0 release program charter is routine,chore,AIF-217,P3,S,,done,claude,,,2026-12-29,"owner 2026-12-29 PT: 'agreed'","PR 1179, merged 2026-12-29. Planning only; news comes when DotScript functions ship. This row gives the milestones check an item to read.",routine
+DQ-0375,BBS wake checker: slow down on a busy day instead of leaving posts unread,fix,AIF-183,P1,S,,open,,,,2026-12-30,PR 1186,,
+DQ-0376,"AIF-219 E15: carry the unclosed-block report into the guide, HELP and usage contracts in the M7 pass",doc,AIF-219,P3,S,,open,,,,2026-12-30,PR 1193,,
+DQ-0377,The creamery's and the boat company's moving screens at try.x64base.ai (AIF-215 step 3),feature,AIF-215,P3,S,,open,,,,2026-12-30,PR 1200,,
+DQ-0378,Saved member preferences (USER PREF): language and color,feature,AIF-045,P2,S,,open,,,,2026-12-30,PR 1169,,
+DQ-0379,Home page for x64base.ai,feature,AIF-215,P3,S,,open,,,,2026-12-30,PR 1205,,
+DQ-0380,GitHub export of the nightly backup survives a late answer,fix,AIF-190,P1,S,,open,,,,2026-12-30,PR 1206,,
