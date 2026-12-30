@@ -44,7 +44,7 @@ cp -r "$web/.next/static" "$to/page/gui/web/.next/static"
 
 # Only tables git holds: a working copy beside them can have anybody's edits in it.
 cascade=dottalkpp/data/systems/cascade_erp
-git -C "$repo" ls-files -z -- "$cascade/dbf" "$cascade/app/menu" "$cascade/app/screens" | while IFS= read -r -d '' f; do
+git -C "$repo" ls-files -z -- "$cascade/dbf" "$cascade/app/menu" "$cascade/app/screens" dottalkpp/data/apps/HOUSE_Themes.dbf | while IFS= read -r -d '' f; do
   case "$f" in *.dbf|*.dtx) git -C "$repo" show "HEAD:$f" > "$to/tables/$(basename "$f")" ;; esac
 done
 cp "$here"/{setup.sh,Caddyfile,README.md,x64base-sqld.service,x64base-page.service,sqld.json,logrotate} "$to/"

@@ -61,7 +61,9 @@ Then bring Ubuntu up to date, which `setup.sh` leaves to you because it needs a 
 installs its security updates by itself, but a new kernel still waits for a restart.
 
 - **Update:** a new bundle and `setup.sh` again. The login stays; the last programs are kept
-  in `/opt/x64base.old`.
+  in `/opt/x64base.old`. `Update-PublicPage.ps1` does it from the computer that holds the
+  server's key: it copies the newest `x64base-public-page-*.tar.gz` in Downloads, runs
+  `setup.sh`, then looks at the page and runs a query. With `-Check` it only looks.
 - **Stop it:** `sudo systemctl disable --now caddy x64base-page x64base-sqld`
 - **Look:** `systemctl status x64base-sqld x64base-page`, `/var/log/x64base-sqld/sqld.log`.
   The log has a line for each query, without its text. Caddy keeps no access log, so
@@ -73,6 +75,7 @@ installs its security updates by itself, but a new kernel still waits for a rest
 | --- | --- |
 | `bundle.sh` | builds the page and packs everything into one file |
 | `setup.sh` | sets up or updates the server |
+| `Update-PublicPage.ps1` | the update, from Windows |
 | `x64base-sqld.service`, `x64base-page.service` | the two programs as services, locked down |
 | `sqld.json`, `Caddyfile`, `logrotate` | the settings of the SQL server, the HTTPS door and the log |
 
@@ -96,6 +99,10 @@ sent afterwards were all answered.
 A visitor is counted by address. One whose provider changes the address from request to
 request (a cloud service does) gets round the limits for one visitor, not the ones for
 everybody.
+
+2026-12-29 PT, a bundle with the themes, its programs started by hand in a cloud container:
+each of Cascade's six live reports has the same rows as the same view in the SQLite
+original. `Update-PublicPage.ps1` ran there against stand-ins for `ssh` and `scp` only.
 
 Not tested: a flood of traffic, more than a few visitors at once. Nobody from outside has
 tried to break in. On that server `apt-get update` and the firewall were typed by hand;

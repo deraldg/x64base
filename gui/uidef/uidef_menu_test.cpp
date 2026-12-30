@@ -362,6 +362,7 @@ int main(int argc, char** argv) {
         check(kept.theme == "FOXPRO" && kept.light == "dark" && kept.lines, "the choices are kept");
         std::ifstream after(tmp / "x64base" / "ui" / "text_size.json");
         const std::string now((std::istreambuf_iterator<char>(after)), {});
+        after.close();   // on Windows an open file cannot be replaced, and the picks below replace it
         const auto at = size.find("\"font_size\"");
         check(at != std::string::npos && now.find(size.substr(at, 15)) != std::string::npos, "with the text size beside them");
         uidef::look::start(HOUSE_THEMES_DBF, "GREENBAR");   // the next app
