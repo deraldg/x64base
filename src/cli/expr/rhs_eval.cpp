@@ -416,7 +416,18 @@ struct ScalarValue {
     // quotient) is a double.
     bool exact = false;
     dottalk::expr::ExactDecimal dec;
+    // AIF-038: set only while eval_rhs_index runs, on a K_String that carries a
+    // number. It changes nothing else about the value.
+    bool numeric_text = false;
 };
+
+// AIF-038: the state of one eval_rhs_index call.
+struct IndexEval {
+    bool (*numeric_fn)(const std::string&);
+    bool seen = false;
+    dottalk::array::Value view;   // the latest converted value, typed as an index
+};
+static thread_local IndexEval* g_index_eval = nullptr;
 
 static ScalarValue make_number(double v) { ScalarValue r; r.kind = ScalarValue::K_Number; r.number = v; return r; }
 static ScalarValue make_exact(const dottalk::expr::ExactDecimal& d) {
@@ -432,7 +443,7 @@ static ScalarValue make_array(dottalk::array::ArrayRef a) { ScalarValue r; r.kin
 // Bridge the scalar-eval value and the array-lane leaf value. Scalars round-trip
 // through chars/double per the family's char-compat contract; an ArrayRef is carried
 // by shared reference (identity preserved), never serialized to a private binary form.
-static dottalk::array::Value sv_to_avalue(const ScalarValue& v) {
+static dottalk::array::Value sv_to_avalue_plain(const ScalarValue& v) {
     switch (v.kind) {
         case ScalarValue::K_Bool:   return dottalk::array::Value{v.tf};
         case ScalarValue::K_Number: return dottalk::array::Value{v.number};
@@ -440,6 +451,30 @@ static dottalk::array::Value sv_to_avalue(const ScalarValue& v) {
         case ScalarValue::K_Array:  return dottalk::array::Value{v.arr};
         default:                    return dottalk::array::Value{dottalk::array::NilValue{}};
     }
+}
+static bool parse_double_strict(const std::string& s, double& out);
+
+static dottalk::array::Value sv_to_index(const ScalarValue& v) {
+    if (v.exact && (v.kind == ScalarValue::K_Number || v.kind == ScalarValue::K_String)) {
+        const std::string text = dottalk::expr::exact_to_text(v.dec);
+        const double d = dottalk::expr::exact_to_double(v.dec);
+        if (text.find('.') != std::string::npos && std::floor(d) == d) return dottalk::array::Value{text};
+        return dottalk::array::Value{d};
+    }
+    double d = 0.0;
+    if (v.numeric_text && v.kind == ScalarValue::K_String && parse_double_strict(v.text, d))
+        return dottalk::array::Value{d};
+    return sv_to_avalue_plain(v);
+}
+
+// Every result of eval_rhs_avalue is the last value converted here, so keeping
+// the latest view covers each of its return paths.
+static dottalk::array::Value sv_to_avalue(const ScalarValue& v) {
+    if (g_index_eval) {
+        g_index_eval->view = sv_to_index(v);
+        g_index_eval->seen = true;
+    }
+    return sv_to_avalue_plain(v);
 }
 static ScalarValue avalue_to_sv(const dottalk::array::Value& a) {
     if (std::holds_alternative<bool>(a))                     return make_bool(std::get<bool>(a));
@@ -1006,12 +1041,16 @@ private:
                 if (call_string_builtin(fn,args,result)) {
                     const std::string U=up(result);
                     if (fn=="LIKE" || fn=="$") out=make_bool(U==".T."||U=="T"||U=="TRUE"||U=="1");
-                    else out=make_string(result);
+                    else {
+                        out=make_string(result);
+                        out.numeric_text = g_index_eval && g_index_eval->numeric_fn && g_index_eval->numeric_fn(fn);
+                    }
                     return true;
                 }
 
                 if (call_date_builtin(fn,args,result)) {
                     out=make_string(result);
+                    out.numeric_text = g_index_eval && g_index_eval->numeric_fn && g_index_eval->numeric_fn(fn);
                     return true;
                 }
 
@@ -1054,6 +1093,7 @@ private:
                     const char ft = static_cast<char>(std::toupper(static_cast<unsigned char>(fdef.type)));
                     if (ft == 'N' || ft == 'Y' || ft == 'I')   // the text stays what a bare field shows
                         out.exact = dottalk::expr::parse_exact_decimal(out.text, out.dec);
+                    if (g_index_eval) out.numeric_text = (ft == 'N' || ft == 'Y' || ft == 'I' || ft == 'F' || ft == 'B');
                     return true;
                 }
             }
@@ -1339,6 +1379,23 @@ bool eval_rhs_avalue(xbase::DbArea* areaOrNull,
     }
     if (errOut) *errOut = "scalar evaluation failed";
     return false;
+}
+
+bool eval_rhs_index(xbase::DbArea* areaOrNull,
+                    const std::string& exprText,
+                    dottalk::array::Value& out,
+                    std::string* errOut,
+                    bool (*numeric_fn)(const std::string&))
+{
+    IndexEval state{numeric_fn, false, {}};
+    struct Restore {
+        IndexEval* saved;
+        ~Restore() { g_index_eval = saved; }
+    } restore{g_index_eval};
+    g_index_eval = &state;
+    if (!eval_rhs_avalue(areaOrNull, exprText, out, errOut)) return false;
+    if (state.seen) out = std::move(state.view);
+    return true;
 }
 
 } // namespace dottalk::expr

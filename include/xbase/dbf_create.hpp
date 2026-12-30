@@ -45,6 +45,12 @@ struct FieldSpec {
     // because the column's width is derived from the WHOLE field list and a
     // caller holding one field cannot know it.
     bool         nullable {false};
+
+    // AUTOINC plan, VFP step. Declared with the type word AUTOINC: an I field
+    // the table numbers. create_dbf() does not write the mark; the caller sets
+    // it on the finished table with DbArea::setAutoIncDurable(), after any rows
+    // are in, so numbering starts above them.
+    bool         autoinc {false};
 };
 
 std::string flavor_name(Flavor flavor);

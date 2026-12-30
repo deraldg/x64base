@@ -793,6 +793,7 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     for (const auto& f : area.fields()) {
         ++index;
         FieldInfo fi{f.name, reported_type(area, index), f.length, f.decimals, area.fieldIsNullable(index), index == primary};
+        fi.autoinc = area.isAutoIncField(index);
         for (std::size_t q = 0; q < pk_parts.size(); ++q)
             if (pk_parts[q] == index) fi.key_seq = static_cast<std::uint8_t>(q + 1);
         if (static_cast<std::size_t>(index) <= descs.size()) {

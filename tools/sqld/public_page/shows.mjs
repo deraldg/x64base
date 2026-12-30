@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: sqld
 // layer: generator
-// owns: one company's moving screens as files for the public server, with a link to that company's database
+// owns: one company's moving screens as files for the public server, with links to that company's database and to the site's home page
 // project: project.x64base.gui
 // lane: AIF-215
 // owner: member.derald
@@ -10,8 +10,8 @@
 // invoked_by: bundle.sh
 //
 // The screens are the company's own (screens/index.html, made by its *_screens.py), copied
-// as they are, with the fonts and pictures they use from its catalog. Two things are added:
-// the link, and a .gz beside each text file, so the small server does not pack them each time.
+// as they are, with the fonts and pictures they use from its catalog. Added are:
+// the links, and a .gz beside each text file, so the small server does not pack them each time.
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -31,8 +31,8 @@ const copy = (folder, names) => {
 
 mkdirSync(path.join(to, 'screens'), { recursive: true });
 const page = read('index.html');
-if (page.split('</nav>').length !== 2) stop('screens/index.html must have one menu, for the link to the database');
-write('index.html', page.replace('</nav>', `<a href="${database}" title="The tables these screens were made from: open them, or write a query">Its database</a></nav>`));
+if (page.split('</nav>').length !== 2 || page.split(/<nav[^>]*>/).length !== 2) stop('screens/index.html must have one menu, for the links to the home page and the database');
+write('index.html', page.replace(/<nav[^>]*>/, '$&<a href="/home" title="The home page: what this site is, and what else is on it">Home</a>').replace('</nav>', `<a href="${database}" title="The tables these screens were made from: open them, or write a query">Its database</a></nav>`));
 const files = [...page.matchAll(/<(?:script src|link rel="stylesheet" href)="([\w.-]+)"/g)].map((m) => m[1]);
 for (const f of files) write(f, read(f));
 

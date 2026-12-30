@@ -198,7 +198,8 @@ static std::string canonical_set_family_query(const std::string& query) {
         {"SETCDX",    "SET CDX"},
         {"SETLMDB",   "SET LMDB"},
         {"SETNEAR",   "SET NEAR"},
-        {"SETUNIQUE", "SET UNIQUE"}
+        {"SETUNIQUE", "SET UNIQUE"},
+        {"SETAUTOINC", "SET AUTOINC"}
     };
 
     const auto it = kMap.find(compact_set_query_token(q));

@@ -1,0 +1,170 @@
+* dotscript_array_assign_regression.dts -- DotScript indexed assignment.
+* AIF-038, 2026-12-29 PT. Spec DOTSCRIPT_ARRAY_ASSIGN; explicit run until soaked.
+* Graded by DotscriptArrayAssignV1 in src/cli/cmd_regression.cpp: every A_T marker
+* once, in order and .T., and each catalogued refusal inside its own
+* DSA-...-BEGIN / DSA-...-END block.
+* Rules proved: docs/maintenance/DOTSCRIPT_ARRAYS_SPEC_V1.md sec. 8, 9, 11, 13.
+* Fixture-free. Every variable is assigned before it is read, so a second run in
+* the same session gives the same result.
+* Run: REGRESSION RUN DOTSCRIPT_ARRAY_ASSIGN
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+* ---- A_T1 one element is replaced, its neighbours stay ----
+VAR dsa_a = {10, 20, 30}
+VAR dsa_a[2] = 25
+? "A_T1_element_replaced:" + ($dsa_a[2] = 25)
+? "A_T1_neighbours_kept:" + (($dsa_a[1] = 10) AND ($dsa_a[3] = 30))
+VAR dsa_a[1] = $dsa_a[1] + 1
+? "A_T1_reads_own_old_value:" + ($dsa_a[1] = 11)
+VAR dsa_a[3] = "text"
+? "A_T1_other_type:" + ($dsa_a[3] = "text")
+VAR dsa_a[3] = .T.
+? "A_T1_logical:" + ($dsa_a[3])
+
+* ---- A_T2 index forms (sec. 8) ----
+VAR dsa_i = 1
+VAR dsa_a[$dsa_i + 1] = 40
+? "A_T2_computed_index:" + ($dsa_a[2] = 40)
+VAR dsa_a[3.0] = 50
+? "A_T2_whole_decimal_index:" + ($dsa_a[3] = 50)
+VAR DSA_A[1]=60
+? "A_T2_case_and_spacing:" + ($dsa_a[1] = 60)
+VAR dsa_a[LEN("ab")] = 70
+? "A_T2_numeric_function_index:" + ($dsa_a[2] = 70)
+VAR dsa_a[MAX(2, 3)] = 80
+? "A_T2_comma_inside_call:" + ($dsa_a[3] = 80)
+
+* ---- A_T3 nested arrays (sec. 8) ----
+VAR dsa_g = {{1, 2, 3}, {4, 5, 6}}
+VAR dsa_g[2][3] = 9
+? "A_T3_chained:" + ($dsa_g[2][3] = 9)
+VAR dsa_g[2, 1] = 8
+? "A_T3_comma_form:" + ($dsa_g[2][1] = 8)
+? "A_T3_other_row_kept:" + (($dsa_g[1][1] = 1) AND ($dsa_g[1][3] = 3) AND ($dsa_g[2][2] = 5))
+VAR dsa_g[1] = {7, 7}
+? "A_T3_array_stored:" + ($dsa_g[1][2] = 7)
+
+* ---- A_T4 shared reference (sec. 11) ----
+VAR dsa_b = $dsa_a
+VAR dsa_b[1] = 100
+? "A_T4_alias_write_seen:" + ($dsa_a[1] = 100)
+VAR dsa_a[2] = 200
+? "A_T4_original_write_seen:" + ($dsa_b[2] = 200)
+VAR dsa_c = {0, 0}
+VAR dsa_c[1] = $dsa_a
+VAR dsa_c[2] = $dsa_a
+VAR dsa_c[1][3] = 300
+? "A_T4_stored_by_reference:" + (($dsa_a[3] = 300) AND ($dsa_c[2][3] = 300))
+VAR dsa_b = {5}
+VAR dsa_b[1] = 6
+? "A_T4_rebinding_is_separate:" + ($dsa_a[1] = 100)
+
+* ---- A_T5 inside IF and LOOP ----
+VAR dsa_l = {0, 0, 0}
+VAR dsa_i = 1
+LOOP 3
+    VAR dsa_l[$dsa_i] = $dsa_i * 2
+    VAR dsa_i = $dsa_i + 1
+ENDLOOP
+? "A_T5_in_loop:" + (($dsa_l[1] = 2) AND ($dsa_l[2] = 4) AND ($dsa_l[3] = 6))
+IF .F.
+    VAR dsa_l[1] = 99
+ENDIF
+IF $dsa_l[1] = 2
+    VAR dsa_l[2] = 44
+ENDIF
+? "A_T5_in_if:" + (($dsa_l[1] = 2) AND ($dsa_l[2] = 44))
+
+* ---- A_T6 refusals change nothing (sec. 8, 9, 13, 29) ----
+VAR dsa_e = {1, 2}
+VAR dsa_s = 5
+FORMULA "DSA-E1-BEGIN"
+VAR dsa_s[1] = 9
+FORMULA "DSA-E1-END"
+FORMULA "DSA-E2-BEGIN"
+VAR dsa_e[3] = 9
+FORMULA "DSA-E2-END"
+FORMULA "DSA-E3-BEGIN"
+VAR dsa_e[0] = 9
+FORMULA "DSA-E3-END"
+FORMULA "DSA-E4-BEGIN"
+VAR dsa_e[-1] = 9
+FORMULA "DSA-E4-END"
+FORMULA "DSA-E5-BEGIN"
+VAR dsa_e[1.5] = 9
+FORMULA "DSA-E5-END"
+FORMULA "DSA-E6-BEGIN"
+VAR dsa_e["2"] = 9
+FORMULA "DSA-E6-END"
+FORMULA "DSA-E7-BEGIN"
+VAR dsa_e[.T.] = 9
+FORMULA "DSA-E7-END"
+FORMULA "DSA-E8-BEGIN"
+VAR dsa_e[1][1] = 9
+FORMULA "DSA-E8-END"
+FORMULA "DSA-E9-BEGIN"
+VAR dsa_e[1] = $dsa_e
+FORMULA "DSA-E9-END"
+VAR dsa_w = {$dsa_e}
+FORMULA "DSA-E10-BEGIN"
+VAR dsa_e[2] = $dsa_w
+FORMULA "DSA-E10-END"
+FORMULA "DSA-E11-BEGIN"
+VAR dsa_w[1, 2] = $dsa_w
+FORMULA "DSA-E11-END"
+FORMULA "DSA-E12-BEGIN"
+VAR dsa_e[1] = 1 / 0
+FORMULA "DSA-E12-END"
+? "A_T6_no_growth:" + ($dsa_e = "{array:2}")
+? "A_T6_elements_unchanged:" + (($dsa_e[1] = 1) AND ($dsa_e[2] = 2))
+? "A_T6_scalar_unchanged:" + ($dsa_s = 5)
+VAR dsa_e[2] = 3
+? "A_T6_works_after:" + ($dsa_w[1][2] = 3)
+
+* ---- A_T7 bare form $name[i] = expr, indexed targets only (owner ruling 2026-12-29) ----
+VAR dsa_n = {1, 2}
+$dsa_n[1] = 10
+? "A_T7_bare_form:" + (($dsa_n[1] = 10) AND ($dsa_n[2] = 2))
+VAR dsa_m = {{1, 2}, {3, 4}}
+$dsa_m[2][1] = 30
+? "A_T7_bare_chained:" + (($dsa_m[2][1] = 30) AND ($dsa_m[1][1] = 1))
+$dsa_m[1, 2] = 20
+? "A_T7_bare_comma_form:" + (($dsa_m[1][2] = 20) AND ($dsa_m[2][2] = 4))
+$DSA_N[2]=$dsa_n[2] + 18 && note
+? "A_T7_bare_spacing_and_comment:" + ($dsa_n[2] = 20)
+VAR dsa_o = $dsa_n
+$dsa_o[1] = 11
+? "A_T7_bare_shared:" + ($dsa_n[1] = 11)
+LOOP 2
+    $dsa_n[1] = $dsa_n[1] + 1
+ENDLOOP
+IF .F.
+    $dsa_n[2] = 99
+ENDIF
+IF .T.
+    $dsa_n[2] = 21
+ENDIF
+? "A_T7_bare_in_loop_and_if:" + (($dsa_n[1] = 13) AND ($dsa_n[2] = 21))
+FORMULA "DSA-E13-BEGIN"
+$dsa_s[1] = 9
+FORMULA "DSA-E13-END"
+FORMULA "DSA-E14-BEGIN"
+$dsa_n[3] = 9
+FORMULA "DSA-E14-END"
+FORMULA "DSA-E15-BEGIN"
+$dsa_n[1.5] = 9
+FORMULA "DSA-E15-END"
+FORMULA "DSA-E16-BEGIN"
+$dsa_n[1][1] = 9
+FORMULA "DSA-E16-END"
+FORMULA "DSA-E17-BEGIN"
+$dsa_n[1] = $dsa_n
+FORMULA "DSA-E17-END"
+? "A_T7_bare_refusals_change_nothing:" + (($dsa_n = "{array:2}") AND ($dsa_n[1] = 13) AND ($dsa_n[2] = 21) AND ($dsa_s = 5))
+* No subscript, so this is still an unknown command (functions spec F5).
+$dsa_s = 6
+? "A_T7_no_bare_plain_assignment:" + ($dsa_s = 5)
+
+FORMULA "DSA-REGRESSION-DONE"

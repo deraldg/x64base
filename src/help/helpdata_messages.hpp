@@ -1420,6 +1420,12 @@ enum class MessageId {
     FuncListRow,
     FuncInfoSignature,
     FuncUsage,
+    // 2026-12-29, AIF-038: indexed assignment (arrays spec sec. 9, 29). APPENDED.
+    ArrayExpected,
+    ArrayIndexType,
+    ArrayIndexRange,
+    ArrayIntermediateType,
+    ArrayCycle,
     // 2026-12-29, AIF-219 E15: a block left open at the end of a script. APPENDED.
     ScriptUnclosedBlockWarning,
     ScriptUnclosedBlockError

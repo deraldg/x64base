@@ -25,6 +25,8 @@ try.example.org {
 	request_body {
 		max_size 16KB
 	}
+	# The moving screens link to /home; setup.sh puts the home page here when there is one.
+	redir /home /
 	# The companies' moving screens: files, which ask the database nothing. Their scripts are
 	# files too, and style attributes are what 'unsafe-inline' is for.
 	@company path_regexp company ^/show/([a-z0-9_-]+)/?$

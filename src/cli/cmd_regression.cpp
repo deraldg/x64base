@@ -392,6 +392,7 @@ enum class RegressionValidator {
     LockEscalateV1,       // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
     KeysPolicyV1,         // 2026-12-22 what a key must make true on every write (DQ-0149 K0)
     RequiredDefaultV1,    // 2026-12-23 what REQUIRED and DEFAULT must make true on a new row (AIF-184 RD0)
+    DotscriptArrayAssignV1, // 2026-12-29 DotScript indexed assignment (AIF-038)
     SilentZeroV1,         // 2026-12-24 division by zero, MOD by zero and CAST of text refuse (AIF-117)
     ForeignKeysV1,        // 2026-12-23 what a foreign key must make true on every write (AIF-184 FK0)
     TriggersV1,           // 2026-12-23 what a trigger must make true on every write (AIF-087 T0)
@@ -2872,7 +2873,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "AUTOINC",
         "autoinc_policy_regression.dts",
-        "ROWS NUMBERED BY A DECLARED FIELD TYPE, NOT BY A NAME (2026-12-25 PT, AUTOINC plan step A0; owner card 'Approve all as recommended' on the plan 'Number rows by field type, not by the name SID', rulings A-a..A-e; finding docs/maintenance/AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md). Written FIRST, in the KEYS shape. APPEND numbers a blank field only because it is named SID; SID was the owner's autoincrement test field, never the design, and the rule also numbers SID where it is a reference to a student. Part A, guards AI_G1..G4, must read green on every build (an x64 one-field PRIMARY key numbers rows 1..3; APPEND adds a row on VFP and FoxPro 2.6; PACK removes a deleted row). Part B, seven arms, state the TARGET: on x64, PACK and ZAP never hand out the number of a row they removed (T1, T2: step A1, the header counter autoq_next behind the one-field PRIMARY key; owner 2026-12-25 PT, no separate x64 AUTOINC field until a table needs one); an unmarked SID stays blank on APPEND in x64, VFP and FoxPro 2.6 (T3..T5, A4); VFP keeps the next number in its own field descriptor (T8, A2) and FoxPro 2.6 in the key catalog (T9, A3), both across CLOSE and USE. AutoincPolicyV1 is a ratchet in both directions on kAutoincAcceptanceExpected (0 at A0, 2 at A1): each step that turns arms green bumps it in its own PR. AI_P1 prints what APPEND put in the unmarked SID and is not graded. NOT CLAIMED: the ODBC driver and server, IMPORT/COPY/SORT carrying the counter, two sessions drawing at once (the append lock and commit fence serialize them). Fixture systems/autoinc_fixture; its tables are erased at both ends. Mints no workspace catalog row. Explicit-run while Part B is red.",
+        "ROWS NUMBERED BY A DECLARED FIELD TYPE, NOT BY A NAME (2026-12-25 PT, AUTOINC plan step A0; owner card 'Approve all as recommended' on the plan 'Number rows by field type, not by the name SID', rulings A-a..A-e; finding docs/maintenance/AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md). Written FIRST, in the KEYS shape. APPEND numbers a blank field only because it is named SID; SID was the owner's autoincrement test field, never the design, and the rule also numbers SID where it is a reference to a student. Part A, guards AI_G1..G15, must read green on every build (an x64 one-field PRIMARY key numbers rows 1..3; APPEND adds a row on VFP and FoxPro 2.6; PACK removes a deleted row; G5..G15, step A2, on a VFP AUTOINC field: the type word, read-only, PACK, ZAP, NEXT and STEP, COMMIT, SQLSEL INSERT, SORT and OFF). Part B, seven arms, state the TARGET: on x64, PACK and ZAP never hand out the number of a row they removed (T1, T2: step A1, the header counter autoq_next behind the one-field PRIMARY key; owner 2026-12-25 PT, no separate x64 AUTOINC field until a table needs one); an unmarked SID stays blank on APPEND in x64, VFP and FoxPro 2.6 (T3..T5, A4); VFP keeps the next number in its own field descriptor (T8, A2) and FoxPro 2.6 in the key catalog (T9, A3), both across CLOSE and USE. AutoincPolicyV1 is a ratchet in both directions on kAutoincAcceptanceExpected (0 at A0, 2 at A1, 3 at A2): each step that turns arms green bumps it in its own PR. AI_P1 prints what APPEND put in the unmarked SID and is not graded. NOT CLAIMED: the ODBC driver and server, IMPORT, COPY TO AS and FIELDMGR APPEND carrying the counter, a round trip through Visual FoxPro, two sessions drawing at once (the append lock and commit fence serialize them). Fixture systems/autoinc_fixture; its tables are erased at both ends. Mints no workspace catalog row. Explicit-run while Part B is red.",
         false,
         false,
         RegressionValidator::AutoincPolicyV1,
@@ -2904,6 +2905,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true,
         RegressionValidator::WorkspaceViewsSaveV1,
         true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_ARRAY_ASSIGN",
+        "dotscript_array_assign_regression.dts",
+        "DOTSCRIPT INDEXED ASSIGNMENT (AIF-038, 2026-12-29 PT; arrays spec sec. 8, 9, 11, 13, 29). VAR name[i] = expr, or the bare $name[i] = expr, replaces one element of an existing array. DotscriptArrayAssignV1 grades 32 markers and 17 message blocks. A_T1 one element replaced, neighbours kept, any type; A_T2 computed, whole-decimal and function indexes; A_T3 nested [i][j] and [i,j]; A_T4 a write is seen through every holder of the shared array, rebinding is separate; A_T5 inside LOOP and IF; A_T6 ARRAY_EXPECTED, ARRAY_INDEX_RANGE (no growth), ARRAY_INDEX_TYPE, ARRAY_INTERMEDIATE_TYPE and ARRAY_CYCLE (direct and indirect) refuse and change nothing; A_T7 the bare form in the same shapes, with the same refusals, and $name = expr without a subscript still assigns nothing (its Unknown command line is expected). NOT CLAIMED: --script and STOP_ON_ERROR, which src/tests/test_array_assign_cli.py runs; array parameters of functions (F_T6 of AIF-218); array functions and the comma form on reads. Fixture-free; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptArrayAssignV1,
+        true    // ARRAY_* messages print through cli::cmdout
     },
     {
         "CASCADE_VIEWS",
@@ -14349,16 +14359,28 @@ bool validate_foreign_keys(const std::string& transcript)
 // bumps this in its own PR: A1 (T1, T2: the x64 header counter behind the
 // one-field PRIMARY key), A2 (T8), A3 (T9), A4 (T3, T4, T5).
 // A1 (2026-12-25 PT): 0 -> 2.
-constexpr std::size_t kAutoincAcceptanceExpected = 2;
+// A2 (2026-12-30 PT): 2 -> 3 (T8), and guards G5 to G15.
+constexpr std::size_t kAutoincAcceptanceExpected = 3;
 
 bool validate_autoinc_policy(const std::string& transcript)
 {
     const char* L = "AUTOINC";
-    static constexpr std::array<const char*, 4> guards{{
+    static constexpr std::array<const char*, 15> guards{{
         "AI_G1_x64_primary_key_numbers_rows:",
         "AI_G2_vfp_append_adds_row:",
         "AI_G3_classic_append_adds_row:",
-        "AI_G4_pack_removes_deleted_row:"}};
+        "AI_G4_pack_removes_deleted_row:",
+        "AI_G5_vfp_type_word_numbers_rows:",
+        "AI_G6_vfp_numbered_field_is_read_only:",
+        "AI_G7_vfp_pack_does_not_reuse_a_number:",
+        "AI_G8_vfp_zap_does_not_reuse_a_number:",
+        "AI_G9_vfp_next_and_step:",
+        "AI_G10_vfp_counter_never_goes_back:",
+        "AI_G11_vfp_commit_numbers_rows:",
+        "AI_G12_vfp_insert_is_numbered:",
+        "AI_G13_vfp_insert_with_a_number_refused:",
+        "AI_G14_vfp_sort_copy_goes_on:",
+        "AI_G15_vfp_off_leaves_it_blank:"}};
     static constexpr std::array<const char*, 7> marked{{
         "AI_T1_x64_pack_does_not_reuse_a_number:",
         "AI_T2_x64_zap_does_not_reuse_a_number:",
@@ -14373,8 +14395,9 @@ bool validate_autoinc_policy(const std::string& transcript)
     std::cout << L << ": PASS -- " << guards.size() << " guards green; "
               << kAutoincAcceptanceExpected << " of " << marked.size()
               << " arms green, as recorded (A1: the x64 one-field primary key draws from the header "
-                 "counter, so PACK and ZAP never reuse a number; VFP and classic AUTOINC and the end of "
-                 "SID-by-name are still to come).\n";
+                 "counter, so PACK and ZAP never reuse a number; A2: a VFP AUTOINC field draws from the "
+                 "counter in its own field descriptor; classic AUTOINC and the end of SID-by-name are "
+                 "still to come).\n";
     return true;
 }
 
@@ -19469,6 +19492,90 @@ bool validate_rel_save_load(const std::string& transcript)
 }
 
 
+// DOTSCRIPT_ARRAY_ASSIGN (2026-12-29 PT, AIF-038). Every marker once, in order
+// and true; each refusal inside its own block.
+bool validate_dotscript_array_assign(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "DOTSCRIPT_ARRAY_ASSIGN";
+    static constexpr std::array<std::array<const char*, 2>, 17> kBlocks = {{
+        {{"DSA-E1", "$dsa_s is not an array."}},
+        {{"DSA-E2", "Array index 3 is outside the valid range 1..2."}},
+        {{"DSA-E3", "Array index 0 is outside the valid range 1..2."}},
+        {{"DSA-E4", "Array index -1 is outside the valid range 1..2."}},
+        {{"DSA-E5", "Array index 1.5 is not an exact integer."}},
+        {{"DSA-E6", "Array index \"2\" is not an exact integer."}},
+        {{"DSA-E7", "Array index .T. is not an exact integer."}},
+        {{"DSA-E8", "Element 1 of $dsa_e is not an array and cannot be indexed."}},
+        {{"DSA-E9", "Cannot store this array in $dsa_e: the array would contain itself."}},
+        {{"DSA-E10", "Cannot store this array in $dsa_e: the array would contain itself."}},
+        {{"DSA-E11", "Cannot store this array in $dsa_w: the array would contain itself."}},
+        {{"DSA-E12", "VAR error: division by zero"}},
+        {{"DSA-E13", "$dsa_s is not an array."}},
+        {{"DSA-E14", "Array index 3 is outside the valid range 1..2."}},
+        {{"DSA-E15", "Array index 1.5 is not an exact integer."}},
+        {{"DSA-E16", "Element 1 of $dsa_n is not an array and cannot be indexed."}},
+        {{"DSA-E17", "Cannot store this array in $dsa_n: the array would contain itself."}}
+    }};
+    for (const auto& want : kBlocks) {
+        const std::string id = want[0];
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error)) {
+            std::cout << L << ": FAIL -- " << id << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& line : lines) {
+            if (line.find(want[1]) != std::string::npos) { seen = true; break; }
+        }
+        if (!seen) {
+            std::cout << L << ": FAIL -- " << id << " did not print: " << want[1] << "\n";
+            return false;
+        }
+    }
+    if (transcript.find("DSA-REGRESSION-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- the script did not reach its end.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 32> kMarkers = {{
+        "A_T1_element_replaced",
+        "A_T1_neighbours_kept",
+        "A_T1_reads_own_old_value",
+        "A_T1_other_type",
+        "A_T1_logical",
+        "A_T2_computed_index",
+        "A_T2_whole_decimal_index",
+        "A_T2_case_and_spacing",
+        "A_T2_numeric_function_index",
+        "A_T2_comma_inside_call",
+        "A_T3_chained",
+        "A_T3_comma_form",
+        "A_T3_other_row_kept",
+        "A_T3_array_stored",
+        "A_T4_alias_write_seen",
+        "A_T4_original_write_seen",
+        "A_T4_stored_by_reference",
+        "A_T4_rebinding_is_separate",
+        "A_T5_in_loop",
+        "A_T5_in_if",
+        "A_T6_no_growth",
+        "A_T6_elements_unchanged",
+        "A_T6_scalar_unchanged",
+        "A_T6_works_after",
+        "A_T7_bare_form",
+        "A_T7_bare_chained",
+        "A_T7_bare_comma_form",
+        "A_T7_bare_spacing_and_comment",
+        "A_T7_bare_shared",
+        "A_T7_bare_in_loop_and_if",
+        "A_T7_bare_refusals_change_nothing",
+        "A_T7_no_bare_plain_assignment"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "A_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 32 markers and 17 message blocks.\n";
+    return true;
+}
+
 // DOTSCRIPT_UNCLOSED_BLOCKS (2026-12-29 PT, AIF-219 E15). Each fenced block
 // holds exactly its own reports; the last case must stop.
 bool validate_dotscript_unclosed_blocks(const RegressionSpec& spec, const std::string& transcript)
@@ -19569,7 +19676,6 @@ private:
     xbase::error::errorstop_level level_;
     std::size_t depth_;
 };
-
 bool validate_dotscript_out(const std::string& transcript)
 {
     static constexpr std::array<const char*, 2> kRun = {{
@@ -19613,6 +19719,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
     switch (spec.validator) {
         case RegressionValidator::None:
             return true;
+        case RegressionValidator::DotscriptArrayAssignV1:
+            return validate_dotscript_array_assign(spec, transcript);
         case RegressionValidator::IdentityPersistV1:
             return validate_identity_persist(transcript);
         case RegressionValidator::IdentityAcceptV1:

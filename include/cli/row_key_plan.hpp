@@ -27,18 +27,34 @@ std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, boo
 
 // The names of the fields an append numbers when it finds them blank: the
 // one-field PRIMARY key (ruling K-h: only the identity key mints; every
-// registered unique field with DOTTALK_UNIQUE_MINT=1) and SID (by name,
-// DQ-0261). Upper case.
+// registered unique field with DOTTALK_UNIQUE_MINT=1), a VFP field declared
+// AUTOINC, and SID (by name, DQ-0261). Upper case.
 std::vector<std::string> minted_field_names(xbase::DbArea& A);
 
 // AUTOINC plan, x64 step (2026-12-25 PT): a path that writes a one-field
 // PRIMARY key number it did not draw from plan_new_row_keys (APPEND n and
 // COMMIT count forward from the first row) reports the number here, and the
-// x64 header counter is raised past it. Does nothing for other fields, other
-// formats, or a table whose counter is not in use yet.
+// x64 header counter is raised past it. The same for a VFP AUTOINC field and
+// the counter in its descriptor. Does nothing for other fields, or a table
+// whose counter is not in use yet.
 void identity_written(xbase::DbArea& A, int field1, long long value);
 
-// The number the next row's one-field PRIMARY key would get, read and not
+// For a path that appends one row itself (legacy INSERT): give the current new
+// row its numbers -- the x64 one-field key and a VFP AUTOINC field, where
+// blank. Nothing by the name SID. The caller holds the table lock, calls
+// this BEFORE it sets any value (drawing a number reloads the record buffer),
+// and writes the row.
+void number_current_row(xbase::DbArea& A);
+
+// How far apart the numbers of this field are: the STEP of a VFP AUTOINC
+// field, 1 for every other field. For a path that counts keys forward.
+long long identity_step(xbase::DbArea& A, int field1);
+
+// One more than the highest number the field holds, deleted rows included,
+// and at least 1: where a counter declared now starts (ruling A-c).
+long long identity_first_free(xbase::DbArea& A, int field1);
+
+// The number the next row's one-field PRIMARY key (or VFP AUTOINC field) would get, read and not
 // taken: the counter does not move. For a check that runs before COMMIT
 // appends (a child staged with its new parent, AIF-184 FK2).
 long long identity_peek(xbase::DbArea& A, int field1);

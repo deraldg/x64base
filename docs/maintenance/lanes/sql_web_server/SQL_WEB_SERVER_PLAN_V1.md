@@ -189,6 +189,16 @@ By `member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo`.
   their moving screens go into the bundle as files, under `/show/`, each linked with its
   database both ways. By `member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo`.
 
+- **The home page** (the owner, 2026-12-30 PT: "x64base.ai needs a home page", "run it by
+  labtalk"; to LabTalk, about it: "solves the visitor drop problemm", "alpha it is", "the page
+  features the site not dottalk per se"): `tools/sqld/public_page/home`, for
+  <https://x64base.ai>, on the same server. LabTalk's advice (board.worklog #2090 to #2109):
+  a company at work first, then the query. The owner chose that order from pictures, and it is
+  online since 2026-12-30. The same day: "when you are in the sql and other db areas there is no
+  way back home". The link was there, named "About this site" among the buttons; now it is
+  **Home**, first on every page, the moving screens too.
+  Then: "faq": six short answers for visitors of this site, and a link to the program's own FAQ.
+
 Still open: a second pair of eyes on the review;
 AIF-183's hosted lab, which covers some of the same hosting. Direct remote access to
 `x64base_sqld` (J4) is another question, and this does not need it.

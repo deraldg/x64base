@@ -169,6 +169,10 @@ on memory.
 - when something is wrong with the server, a visitor reads "The database is not answering
   right now", and the reason is in the page's log.
 
+`UIDEF_WEB_HOME=https://<name>` puts **Home** first at the top of every page, a link to the
+site's home page. A link can bring a query to the SQL page, `/sql#ask=<the query, encoded>`: it
+goes into the box and waits for Run.
+
 To try it here: `.\cascade_app.run.ps1 -AsPublic`, http://127.0.0.1:3021. It is online at
 <https://try.x64base.ai/sql>.
 

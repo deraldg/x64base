@@ -125,6 +125,8 @@ pages:
     source_of_record: "docs/manuals/user/getting-started.md"   # lane/source owning the subject
   docs/getting-started/quickstart:
     source_of_record: "docs/manuals/user/getting-started.md; docs/manuals/user/install.md"   # paths the page cites (2)
+  docs/dottalk/set-family:
+    source_of_record: "src/cli/cmd_set.cpp"   # was "`SET` command source", which no stale report could match
   docs/labtalk/academic-positioning:
     source_of_record: "docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md"
@@ -132,10 +134,13 @@ pages:
     source_of_record: "docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md"
   docs/labtalk/career-lessons:
-    source_of_record: "labtalk/lessons/career"   # lane/source owning the subject
+    source_of_record: "labtalk/lessons/career; labtalk/registries/lessons.yaml; site:scripts/derive-lessons-authority.mjs"   # the lesson list is drawn from the registry (2026-12-28)
   docs/labtalk/cases-storyboard:
     source_of_record: "LABTALK_SOURCE_TO_CASE_INVENTORY_V1.md; LABTALK_CASE_REVIEW_V2.md"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to LABTALK_SOURCE_TO_CASE_INVENTORY_V1.md; LABTALK_CASE_REVIEW_V2.md"
+  docs/labtalk/current-work:
+    update_by: automatic   # 2026-12-30: the lists are built from the dev queue; only the framing is written
+    stale_trigger: "a queue item or a project record changes (re-derive the site artifact)"
   docs/labtalk/database-evolution:
     source_of_record: "labtalk/diagrams/laboratory_campus_evolution_spine_v3.mmd; labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to labtalk/diagrams/laboratory_campus_evolution_spine_v3.mmd; labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"
@@ -162,7 +167,7 @@ pages:
   docs/labtalk/selfdoc-lane:
     source_of_record: "labtalk/diagrams/selfdoc_one_command_path_v1.mmd; labtalk/diagrams/selfdoc_drift_loop_v1.mmd; src/cli/cmd_replace.cpp"   # the drawings and the example command the page follows (REPLACE since 2026-12-27)
   docs/labtalk/student-lessons:
-    source_of_record: "labtalk/lessons/student"   # lane/source owning the subject
+    source_of_record: "labtalk/lessons/student; labtalk/registries/lessons.yaml; site:scripts/derive-lessons-authority.mjs"   # the lesson list is drawn from the registry (2026-12-28)
   docs/labtalk/suggest-a-lesson:
     source_of_record: "labtalk/registries/lessons.yaml"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to labtalk/registries/lessons.yaml"
@@ -262,6 +267,27 @@ pages:
 # Ledger views (owner ruling 5, 2026-12-11): these sections render rows of the
 # accomplishments ledger (SYSACCOMP / SYSACCANCH) through a {{LEDGER:<view>}} marker.
 sections:
+  # The option lists are built from cmd_set.cpp (2026-12-29); the other sections are written.
+  "docs/dottalk/set-family#output-and-session":
+    update_by: automatic
+    source_of_record: "src/cli/cmd_set.cpp; site:scripts/derive-set-authority.mjs; site:config/set-groups.json"
+    stale_trigger: "a SET option or its usage block changes (re-derive the site artifact)"
+  "docs/dottalk/set-family#data-and-editing":
+    update_by: automatic
+    source_of_record: "src/cli/cmd_set.cpp; site:scripts/derive-set-authority.mjs; site:config/set-groups.json"
+    stale_trigger: "a SET option or its usage block changes (re-derive the site artifact)"
+  "docs/dottalk/set-family#locale-and-messages":
+    update_by: automatic
+    source_of_record: "src/cli/cmd_set.cpp; site:scripts/derive-set-authority.mjs; site:config/set-groups.json"
+    stale_trigger: "a SET option or its usage block changes (re-derive the site artifact)"
+  "docs/dottalk/set-family#formatting":
+    update_by: automatic
+    source_of_record: "src/cli/cmd_set.cpp; site:scripts/derive-set-authority.mjs; site:config/set-groups.json"
+    stale_trigger: "a SET option or its usage block changes (re-derive the site artifact)"
+  "docs/dottalk/set-family#control-and-diagnostics":
+    update_by: automatic
+    source_of_record: "src/cli/cmd_set.cpp; site:scripts/derive-set-authority.mjs; site:config/set-groups.json"
+    stale_trigger: "a SET option or its usage block changes (re-derive the site artifact)"
   # The credits section added 2026-12-21 (DQ-0212, bb728ea99) names its own sources; kept here so --write keeps them.
   "docs/dev/third-party-acknowledgements#techniques-we-borrow":
     source_of_record: "CREDITS.md; docs/maintenance/lanes/rushmore_style_selection/ENGINE_NAME_RATIONALE_V1.md"

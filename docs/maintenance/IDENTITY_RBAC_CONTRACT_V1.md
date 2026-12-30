@@ -192,6 +192,20 @@ USERS.ProfileHomeKey = derald   <->   dottalkpp/user/derald/
   **central** RBAC tables live in x64base. Local dir ≠ authority; the DB is authoritative.
 - `public` maps to shared/anonymous scope; `default` is the fallback home.
 
+**Saved preferences (2026-12-29).** A member's own settings, first `LANGUAGE` and `COLOR`, are
+rows in `SYSPREF` (MEMBERID, PREFNAME, PVALUE, CHANGED), not files in `prefs/`: most members
+have no profile home. `USER PREF` reads and writes them.
+
+- Only the logged-in member's own rows; `USER AS` does not change whose they are.
+- Order: a `SET` typed in the session, then the saved preference, then `init.ini`, then the
+  built-in default. `USER LOGIN` at a console applies them and `USER LOGOUT` undoes them. A login
+  inside a script does not apply them; `USER PREF APPLY` does.
+- `SYSPREF` is written row by row under its table lock. It is not one of the identity tables that
+  every catalog save rewrites, and identity loads without it.
+- `USER DELETE` clears the member's rows, because member ids are reused.
+- Not covered: the servers (`Settings` is one per process) and text size
+  (`X64BASE_UI_TEXT_SETTINGS_V1.md`, read before any table is open).
+
 ---
 
 ## 6. Authentication decision (resolved: model now, credential later)

@@ -1,0 +1,19 @@
+# The site's home page (home/), at a name of its own: files, which ask the database nothing.
+# setup.sh adds this to the Caddyfile when it is given that name.
+example.org {
+	encode gzip
+	header {
+		Strict-Transport-Security max-age=31536000
+		Content-Security-Policy "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cache-Control no-cache
+	}
+	root * /opt/x64base/home
+	file_server {
+		precompressed gzip
+	}
+}
+www.example.org {
+	redir https://example.org{uri} permanent
+}

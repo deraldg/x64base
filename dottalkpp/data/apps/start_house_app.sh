@@ -118,7 +118,7 @@ if [[ ! -d "$DBF" ]]; then
   if [[ -f "$SCHEMAS/SYSDISPFLD.dbf" ]]; then cp -r "$SCHEMAS" "$DATA/schemas"
   elif [[ -d "$CAPTIONS" ]]; then
     mkdir -p "$DATA/schemas"
-    first="$(ls "$DBF"/*.dbf | head -1)"
+    all=("$DBF"/*.dbf); first="${all[0]}"   # not ls | head: ls can stop the script when head has left
     { for j in "$CAPTIONS"/*.domains.json; do [[ -f "$j" ]] && echo "DDL DISPLAY FROM $j TO $first"; done
       for j in "$CAPTIONS"/*.display.json; do t="${j##*/}"; t="$DBF/${t%.display.json}.dbf"
         [[ -f "$t" ]] && echo "DDL DISPLAY FROM $j TO $t"; done; true; } > "$DATA/captions.dts"

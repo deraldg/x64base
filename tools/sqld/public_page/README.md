@@ -1,6 +1,6 @@
 # A public SQL page on its own small server
 
-Status: experimental, AIF-215 step 3. Online since 2026-12-29 PT at
+Status: alpha (the owner's word, 2026-12-30), AIF-215 step 3. Online since 2026-12-29 PT at
 <https://try.x64base.ai/sql>, on a rented server with 1 GB of memory (DigitalOcean, $6 a
 month; the owner's go the same day). This folder is what is on it.
 
@@ -21,6 +21,27 @@ that Caddy sends itself; they ask nothing of the page or the SQL server. The dat
 
 `APPS` in `bundle.sh` and `databases` in `sqld.json` name them. Add only data that may be
 public. The one login may read them all.
+
+## The home page
+
+<https://x64base.ai> says what the site is before a visitor meets a table: two companies to
+watch, three questions to ask, then every database. It is files in `home/`, which Caddy sends
+itself, so it opens when the SQL server is busy or away.
+
+- **The words** are in `home/index.html`, the three questions in `home/questions.json`.
+- **The list of databases** is written by `home.mjs` from the same rows as the page's, so an
+  app added to `APPS` is there too. The colors are the first app's theme in `HOUSE_Themes`.
+- **A question** opens the SQL page with the query in the box (`/sql#ask=...`). Nothing runs
+  before the visitor presses Run.
+- **The pictures** are of the companies' screens on one date, which the foot of the page says;
+  `home/pictures.provenance.json` has how they were made. Take new ones when the screens change.
+- The FAQ repeats limits from "What a visitor can and can't do" below: change both together.
+- **Home**, first at the top of every database page and of the moving screens, leads back to it.
+  The screens' link is `/home`, which Caddy sends to the home page, or to `/` when there is none.
+
+It has a name of its own, which `setup.sh` takes as a second word; without one there is no
+home page. That name and its `www.` must point at the server first (two A records), or Caddy
+can't get their certificates. `Update-PublicPage.ps1` looks at that before it gives the name.
 
 ## The companies at work
 
@@ -84,7 +105,7 @@ One address can be a whole class or office. Sixty a minute is then shared.
 
        tar xzf page.tar.gz
        cd x64base-public-page
-       sudo ./setup.sh try.example.org
+       sudo ./setup.sh try.example.org example.org     # the second is the home page's
 
 `setup.sh` makes a new list of members with one login that may only read. It never needs
 Grimwood's list or tokens: don't copy them. It also turns the firewall on: only SSH, 80
@@ -119,6 +140,8 @@ installs its security updates by itself, but a new kernel still waits for a rest
 | `Update-PublicPage.ps1` | the update, from Windows |
 | `Release-PublicPage.ps1` | the bundle as a draft release on GitHub, from Windows |
 | `shows.mjs` | a company's moving screens, for the bundle |
+| `home.mjs`, `home/` | the home page, for the bundle |
+| `Caddyfile.home` | the home page's name, added to the `Caddyfile` when there is one |
 | `licenses.mjs` | the outside programs' licenses, for the bundle |
 | `x64base-sqld.service`, `x64base-page.service` | the two programs as services, locked down |
 | `x64base-warm.service`, `warm.mjs` | opens every screen once after a start |

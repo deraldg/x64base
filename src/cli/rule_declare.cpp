@@ -65,12 +65,12 @@ int field_of(const xbase::DbArea& a, const std::string& name)
     return 0;
 }
 
-// A field REQUIRED says nothing about: the PRIMARY key is numbered by the file,
+// A field REQUIRED says nothing about: the PRIMARY key and an AUTOINC field are numbered by the file,
 // and a memo slot of a non-x64 table holds a pointer, not the text.
 bool not_checked(const xbase::DbArea& a, int field1)
 {
     const auto& f = a.fields()[static_cast<std::size_t>(field1 - 1)];
-    if (unique_reg::primary_field(a) == up(f.name)) return true;
+    if (unique_reg::primary_field(a) == up(f.name) || a.isAutoIncField(field1)) return true;
     const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
     return a.versionByte() != xbase::DBF_VERSION_64 && (t == 'M' || t == 'G' || t == 'P' || t == 'W');
 }

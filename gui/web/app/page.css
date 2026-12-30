@@ -47,7 +47,7 @@ a { color: var(--mark); }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 0.4rem; padding: 0.25rem 1rem 0.25rem 0.5rem; background: var(--head); border-bottom: 1px solid var(--line); }
-header > .menubar { margin-right: auto; }
+header > .menubar, header > .to-home:not(:has(+ .menubar)) { margin-right: auto; }
 header > a, .do > a { font-weight: 600; text-decoration: none; }
 .do { display: flex; gap: 0.4rem; }   /* these two stay together when the strip needs a second line */
 header > :is(a, button, select), .do > a { margin: 0.15rem 0; padding: 0.25rem 0.6rem; border: 1px solid var(--mark); border-radius: 4px; }
@@ -154,6 +154,8 @@ footer > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; 
 [aria-selected="true"] .null { color: inherit; }
 
 @media (max-width: 48rem) {
+  header { justify-content: flex-start; padding-left: 1rem; }   /* from the left, or a long menu loses its first words */
+  .menubar { flex-wrap: wrap; }
   .sql { grid-template: auto auto 8rem minmax(12rem, 1fr) / minmax(0, 1fr); overflow: auto; }
   .sql aside { grid-row: 3; }
 }

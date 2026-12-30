@@ -13,7 +13,7 @@
 # Run it on Ubuntu 24.04 (WSL is fine), the system of the small server, which has too
 # little memory to build. README.md beside this file says what to do with the result.
 # In the file: x64base_sqld, sqld_new_login, Node.js, the built page, and the tables and
-# moving screens of the apps named in APPS below. No login, no token, and nothing else of dottalkpp/data.
+# moving screens of the apps named in APPS below, and the home page (home/). No login, no token, and nothing else of dottalkpp/data.
 set -euo pipefail
 # Rows of HOUSE_Apps; the first is the page's front door. sqld.json here names the same ones.
 # Only data that may be public: made up, or free to pass on with its credit.
@@ -35,7 +35,7 @@ done
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 to="$work/x64base-public-page"
-mkdir -p "$to"/{bin,tables,show} "$work/node"
+mkdir -p "$to"/{bin,tables,show,home} "$work/node"
 
 # Node.js as nodejs.org makes it, today's newest of this line, and not the one on this
 # computer: that can be anybody's build, and the bundle may be given to others.
@@ -84,9 +84,11 @@ for app in "${APPS[@]}"; do
 done
 # The same rows for the page (gui/web/lib/apps.js).
 "$node" -e 'console.log(JSON.stringify(process.argv.slice(1).map((r) => Object.fromEntries(r.trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]))), null, 1))' "${rows[@]}" > "$to/apps.json"
+themes="$clean/dottalkpp/data/apps/HOUSE_Themes.csv"
+"$node" "$here/home.mjs" "$to/apps.json" "$themes" "$clean/dottalkpp/data/systems/oregon_rain_forest/catalog/fonts" "$to/home"
 for app in "${APPS[@]}"; do grep -q "/tables/$app/dbf\"" "$here/sqld.json" || { echo "sqld.json has no database for $app" >&2; exit 1; }; done
 cp "$repo/dottalkpp/data/systems/chinook/LICENSE.md" "$to/tables/chinook/"
-cp "$here"/{setup.sh,Caddyfile,README.md,x64base-sqld.service,x64base-page.service,x64base-warm.service,sqld.json,logrotate} "$to/"
+cp "$here"/{setup.sh,Caddyfile,Caddyfile.home,README.md,x64base-sqld.service,x64base-page.service,x64base-warm.service,sqld.json,logrotate} "$to/"
 git -C "$repo" rev-parse HEAD > "$to/COMMIT"
 tar -C "$work" --owner=0 --group=0 -czf "$out" x64base-public-page
 echo "$out  $(du -h "$out" | cut -f1), $(find "$to/tables" -name '*.dbf' | wc -l) tables for ${APPS[*]}, commit $(cut -c1-9 "$to/COMMIT")"
