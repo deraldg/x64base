@@ -32,11 +32,10 @@ publication_check:
 private:
   - portal/overview
   - portal/schemas
-  # Sandbox-only comparison routes of the site redesign (AIF-214, branch
+  # Sandbox-only routes of the site redesign (AIF-214, branch
   # sandbox/site-streamline). They are removed at cutover and are never published.
-  - sandbox
+  # The comparison page and the kept old cover were removed 2026-12-29 (owner).
   - sandbox/cover
-  - sandbox/old-home
 # Pages written as CODE (app/**/page.tsx with no [dynamic] segment), not as MDX.
 # Added 2026-12-10 on owner approval: the inventory used to walk content/**/*.mdx
 # only, so these routes had no class and no matrix row, and /news went three
