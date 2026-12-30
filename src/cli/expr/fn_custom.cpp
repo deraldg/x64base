@@ -66,7 +66,10 @@ bool register_custom_fn(const std::string& name,
     {
         const auto it = store().find(key);
         if (it != store().end() && it->second.host) return false;   // never replace a host function
-        if (it != store().end() && it->second.user) return false;   // nor a FUNCTION (AIF-218 F50)
+        if (it != store().end() && it->second.user) {
+            if (it->second.user->origin != "DEFFN") return false;   // never replace a FUNCTION (AIF-218 F50)
+            --g_user_count;                                         // redefining DEFFN within its own kind
+        }
     }
 
     CustomFnEntry entry;
@@ -121,7 +124,9 @@ std::vector<std::string> custom_fn_names()
 {
     std::vector<std::string> names;
     for (const auto& kv : store()) {
-        if (!kv.second.host && !kv.second.user) names.push_back(kv.first);   // host functions list as builtins
+        if (kv.second.host) continue;                                        // host functions list as builtins
+        if (!kv.second.user || kv.second.user->origin == "DEFFN")            // F49: DEFFN LIST lists DEFFN only
+            names.push_back(kv.first);
     }
     return names;
 }
@@ -159,7 +164,13 @@ bool register_user_fn(UserFnEntry entry)
     auto& s = store();
     const auto it = s.find(key);
     if (it != s.end()) {
-        if (!it->second.user || it->second.user->origin != entry.origin) return false;
+        if (it->second.host) return false;
+        if (it->second.user) {
+            if (it->second.user->origin != entry.origin) return false;
+        } else {
+            if (entry.origin != "DEFFN") return false;   // F50: FUNCTION cannot take a legacy DEFFN name
+            ++g_user_count;                              // redefining legacy DEFFN -> opt-in DEFFN
+        }
     } else {
         ++g_user_count;
     }
@@ -169,6 +180,16 @@ bool register_user_fn(UserFnEntry entry)
     slot.minArgs = slot.maxArgs = entry.arity;
     slot.user = std::make_shared<const UserFnEntry>(std::move(entry));
     s[key] = std::move(slot);
+    return true;
+}
+
+bool unregister_user_fn(const std::string& name, const std::string& origin)
+{
+    auto& s = store();
+    const auto it = s.find(to_upper(name));
+    if (it == s.end() || !it->second.user || it->second.user->origin != origin) return false;
+    s.erase(it);
+    --g_user_count;
     return true;
 }
 

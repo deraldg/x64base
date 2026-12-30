@@ -18,24 +18,30 @@
 // usage-access: DEFCMD USAGE
 // summary:
 //   Define an ephemeral, session-only scratch command at runtime, without a
-//   rebuild or source edit. Intended as an AI/developer testbed for verifying
-//   token parsing and command routing.
+//   rebuild or source edit. Supports an opt-in executable command form with
+//   parameters and the legacy text-echo form.
 //
 // usage:
 //   DEFCMD USAGE
 //   DEFCMD LIST
+//   DEFCMD <NAME>([$p1[, ...]]) = <command line>
 //   DEFCMD <NAME> = <body-text>
 //   DEFCMD <NAME> <body-text>
 //
 // examples:
+//   DEFCMD SAY($MSG) = ? $MSG
+//   SAY "hello"          && -> hello
 //   DEFCMD PING = pong
-//   DEFCMD GREET = hello there
+//   PING                 && -> pong
 //
 // notes:
 //   Scratch commands live only for the current session and are never written
 //   to disk; they vanish on EXIT.
-//   Invoking a scratch command prints its stored body, followed by any trailing
-//   arguments (useful for routing/parse checks).
+//   When '(' follows <NAME> directly, DEFCMD runs <command line> in a frame
+//   with arguments passed as comma-separated expressions: NAME expr1, expr2
+//   (arrays pass by reference; arity and call-depth caps apply).
+//   Legacy <NAME> = <body-text> and <NAME> <body-text> print their stored body
+//   followed by any trailing arguments.
 //   DEFCMD refuses to shadow a protected built-in and refuses to overwrite any
 //   pre-existing non-scratch command. Redefining your own scratch command is OK.
 //   Registered as a non-protected Extension-origin command in the live registry.
@@ -53,6 +59,7 @@
 #include "xbase.hpp"
 #include "textio.hpp"
 #include "cli/command_registry.hpp"
+#include "cli/dotscript_functions.hpp"
 #include "cli/ai_devtools_policy.hpp"   // dormant AI dev-tools permission gate
 
 #include <iostream>
@@ -62,12 +69,17 @@
 
 namespace {
 
-// Session-scoped registry of scratch command names -> body text.
+struct ScratchEntry {
+    bool opt_in = false;
+    std::string display;
+};
+
+// Session-scoped registry of scratch command names -> display line.
 // Doubles as the "is this one of ours?" set so UNDEFCMD/redefine only touch
 // commands DEFCMD created (never built-ins or other extensions).
-std::map<std::string, std::string>& scratch_store()
+std::map<std::string, ScratchEntry>& scratch_store()
 {
-    static std::map<std::string, std::string> store;
+    static std::map<std::string, ScratchEntry> store;
     return store;
 }
 
@@ -77,10 +89,13 @@ void print_defcmd_usage()
         << "Usage:\n"
         << "  DEFCMD USAGE\n"
         << "  DEFCMD LIST\n"
+        << "  DEFCMD <NAME>([$p1[, ...]]) = <command line>\n"
         << "  DEFCMD <NAME> = <body-text>\n"
         << "  DEFCMD <NAME> <body-text>\n"
         << "Notes:\n"
         << "  - Session-only; scratch commands vanish on EXIT.\n"
+        << "  - Opt-in <NAME>(...) = <command line> runs in a frame (call: NAME expr1, expr2).\n"
+        << "  - Legacy <NAME> [=] <body-text> prints its stored body and trailing args.\n"
         << "  - Cannot shadow built-ins; remove with UNDEFCMD.\n";
 }
 
@@ -93,7 +108,7 @@ void print_scratch_list()
     }
     std::cout << "Scratch commands (" << store.size() << "):\n";
     for (const auto& kv : store) {
-        std::cout << "  " << kv.first << " = " << kv.second << "\n";
+        std::cout << "  " << kv.second.display << "\n";
     }
 }
 
@@ -130,7 +145,43 @@ void cmd_DEFCMD(xbase::DbArea&, std::istringstream& iss)
         }
     }
 
-    // Parse "<NAME> [=] <body>".
+    // M6 (F45, F47): opt-in command form when '(' follows <NAME> directly.
+    if (dottalk::dotscript::is_optin_def_syntax(rest)) {
+        std::string key;
+        std::string display;
+        auto def = dottalk::dotscript::parse_optin_defcmd(rest, key, display);
+        if (!def) return;
+
+        // Guard 1: never shadow a protected built-in.
+        if (dli::registry().is_protected(key)) {
+            std::cout << "DEFCMD: '" << key
+                      << "' is a protected built-in; cannot redefine.\n";
+            return;
+        }
+
+        // Guard 2: never clobber a pre-existing command that we did not create.
+        const bool ours = scratch_store().count(key) != 0;
+        if (!ours && dli::registry().registration_info(key).has_value()) {
+            std::cout << "DEFCMD: '" << key
+                      << "' already exists as a non-scratch command; refusing to overwrite.\n";
+            return;
+        }
+
+        scratch_store()[key] = {true, display};
+        dli::registry().add_extension(
+            key,
+            [def](xbase::DbArea& area, std::istringstream& in) {
+                std::string tail;
+                std::getline(in, tail);
+                dottalk::dotscript::run_optin_defcmd(area, def, tail);
+            },
+            "runtime:DEFCMD");
+
+        std::cout << "DEFCMD: defined " << key << "\n";
+        return;
+    }
+
+    // Legacy form (F44): parse "<NAME> [=] <body>".
     std::istringstream ps(rest);
     std::string rawName;
     ps >> rawName;
@@ -167,7 +218,7 @@ void cmd_DEFCMD(xbase::DbArea&, std::istringstream& iss)
     // Register (or redefine) as a session-scoped Extension command whose body
     // is captured by value. The live dispatcher (CommandRegistry::try_run) will
     // find it on the very next command.
-    scratch_store()[key] = body;
+    scratch_store()[key] = {false, key + " = " + body};
     dli::registry().add_extension(
         key,
         [key, body](xbase::DbArea&, std::istringstream& in) {

@@ -56,6 +56,26 @@ NEST_MESSAGES = ["self-call/recursive script call is not allowed",
                  "Call to DSN_EDGE exceeds the maximum call depth of 1000.",
                  "LOOP without ENDLOOP in the body."]
 CALLS = HAND.parents[1] / "dotscript_array_calls_regression.dts"
+DEFPROMO = HAND.parents[1] / "def_promo_regression.dts"
+DEFPROMO_MARKERS = 29
+DEFPROMO_MESSAGES = [
+    "ADD takes 2 argument(s) but got 1.",
+    "UPPER is a built-in function and cannot be redefined.",
+    "DP_INC is already defined by FUNCTION.",
+    "ADD is already defined by DEFFN.",
+    "DP_JOIN takes 3 argument(s) but got 1.",
+    "DEFCMD: 'USE' is a protected built-in; cannot redefine.",
+    "SUM is a reserved SQL aggregate name",
+    "COUNT is a reserved SQL aggregate name",
+    "AVG is a reserved SQL aggregate name",
+    "Call to DP_REC exceeds the maximum call depth of 64.",
+    "Call to DP_REC2 exceeds the maximum call depth of 64.",
+    "LOOP without ENDLOOP in the body.",
+]
+# Review #2218 (1): DEFFN and DEFCMD are registered only when DOTTALK_COMPONENT_EXTERNAL
+# is on (DEVELOPMENT product). The LEAN CI build has neither, so the M6 cases run only
+# when the build has the commands, and say so when they are skipped.
+M6_CASES = {"defcmd standalone without functions", "deffn depth cap", "M6 DEFPROMO proof script"}
 CALLS_MARKERS = 18
 SCRIPT_DEPTH = 16  # kDotScriptMaxScriptDepth
 
@@ -114,6 +134,12 @@ CASES = [
      ["FUNCTION STOP3()", "LOCAL $X", "LOOP 3", "LOOP 3", "LOCAL $X", NEVER, "ENDLOOP", NEVER, "ENDLOOP", NEVER, "ENDFUNC",
       "STOP_ON_ERROR ERROR", "STOP3()", NEVER],
      ["ENDLOOP: STOPPED after 1 iteration(s)", "stopped (STOP_ON_ERROR ERROR)"], ["NEVER-RUN"]),
+    ("defcmd standalone without functions",
+     ["VAR out = 0", "DEFCMD BUMP($N) = VAR out = $N * 3", "BUMP 14", '? "R=" + $out', "UNDEFCMD BUMP"],
+     ["R=42"], ["Unknown command"]),
+    ("deffn depth cap",
+     ["DEFFN LOOPFN($N) = LOOPFN($N + 1)", "? LOOPFN(1)", "UNDEFFN LOOPFN", AFTER],
+     ["Call to LOOPFN exceeds the maximum call depth of 1000.", "AFTER-OK"], []),
     ("macro expands once", ["SET VAR m = 100", "VAR cnt = 0",
                             "FUNCTION BUMP($x)", "VAR cnt = $cnt + 1", "SET VAR m = 200", "RETURN $x", "ENDFUNC",
                             "FUNCTION OUTER()", "RETURN BUMP(1) + &m", "ENDFUNC",
@@ -189,17 +215,33 @@ def depth_case(folder):
             [f"DOTSCRIPT: nesting limit reached (max {SCRIPT_DEPTH} active scripts).", "R=.T."], [])
 
 
+def has_def_commands(engine, folder):
+    """True when this build registers DEFFN and DEFCMD."""
+    _, said = run(engine, folder, ["DEFFN USAGE", "DEFCMD USAGE"], False)
+    return "Unknown command: DEFFN" not in said and "Unknown command: DEFCMD" not in said
+
+
 def main():
     engine = str(Path(sys.argv[1]).resolve())
     failed = 0
+    skipped = 0
     with tempfile.TemporaryDirectory() as folder:
         for helper in (NEST.parent / "dotscript_nesting").glob("*.dts"):
             (Path(folder) / helper.name).write_text(helper.read_text(encoding="utf-8"), encoding="utf-8")
         cases = [*CASES, proof_case(folder), depth_case(folder),
                  proof_case(folder, NEST, "M4 proof script", NEST_MESSAGES, "DSN-REGRESSION-DONE"),
-                 proof_case(folder, CALLS, "array calls proof script", ["VAR error: division by zero"], "DSC-REGRESSION-DONE")]
+                 proof_case(folder, CALLS, "array calls proof script", ["VAR error: division by zero"], "DSC-REGRESSION-DONE"),
+                 proof_case(folder, DEFPROMO, "M6 DEFPROMO proof script", DEFPROMO_MESSAGES, "DP-REGRESSION-DONE")]
+        m6 = has_def_commands(engine, folder)
+        if not m6:
+            print("skipped: DEFFN/DEFCMD not in this build -- the M6 cases ("
+                  + ", ".join(sorted(M6_CASES)) + ") run only in a build that registers DEFFN and DEFCMD")
         for nested in (False, True):
             for name, lines, want, forbid in cases:
+                if not m6 and name in M6_CASES:
+                    skipped += 1
+                    print(f"skip {'DOTSCRIPT' if nested else '--script '} {name}: skipped: DEFFN/DEFCMD not in this build")
+                    continue
                 code, said = run(engine, folder, lines, nested)
                 problems = [f"missing '{w}'" for w in want if w not in said]
                 problems += [f"printed '{f}'" for f in forbid if f in said]
@@ -217,6 +259,10 @@ def main():
                     got = re.findall(r"C_T\w+:(\.[TF]\.)", said)
                     if got != [".T."] * CALLS_MARKERS:
                         problems.append(f"{got.count('.T.')} of {CALLS_MARKERS} markers true")
+                if name == "M6 DEFPROMO proof script":
+                    got = re.findall(r"P_T\w+:(\.[TF]\.)", said)
+                    if got != [".T."] * DEFPROMO_MARKERS:
+                        problems.append(f"{got.count('.T.')} of {DEFPROMO_MARKERS} markers true")
                 if name == "script depth cap" and said.count("DOTSCRIPT: running") != SCRIPT_DEPTH:
                     problems.append("wrong number of scripts ran")
                 if code != 0:
@@ -226,8 +272,11 @@ def main():
                       + (": " + "; ".join(problems) if problems else ""))
                 if problems and "-v" in sys.argv:
                     print(said)
-    total = 2 * (len(CASES) + 4)
-    print(f"{total - failed} of {total} cases held")
+    total = 2 * (len(CASES) + 5)
+    if skipped:
+        print(f"{total - failed - skipped} of {total - skipped} cases held; {skipped} skipped: DEFFN/DEFCMD not in this build")
+    else:
+        print(f"{total - failed} of {total} cases held")
     return 1 if failed else 0
 
 

@@ -37,6 +37,11 @@ inline constexpr std::size_t kDotScriptMaxCallDepth = dottalk::build::dotscript_
 // cap is far below the call cap. The value is provisional, for the owner.
 inline constexpr std::size_t kDotScriptMaxScriptDepth = dottalk::build::dotscript_max_script_depth;
 
+// M6 (review #2218): the most opt-in DEFCMD runs that may be active at once.
+// Each nested opt-in DEFCMD run re-enters the dispatcher on the C++ stack, so
+// this cap is small enough to be safe on a 1 MB stack (the Windows default).
+inline constexpr std::size_t kDotScriptMaxDefCmdDepth = dottalk::build::dotscript_max_defcmd_depth;
+
 // Where a line came from. An empty file means the prompt.
 struct SourceSite {
     std::string file;
@@ -46,7 +51,8 @@ struct SourceSite {
 // Who made a definition. F39, F50: one namespace, kinds kept apart.
 enum class FunctionOrigin {
     Function,   // FUNCTION ... ENDFUNC
-    DefFn       // reserved for the opt-in DEFFN form (M6, F46)
+    DefFn,      // opt-in DEFFN <name>(...) = <expr> (M6, F46)
+    DefCmd      // opt-in DEFCMD <name>(...) = <command> (M6, F47)
 };
 
 const char* origin_name(FunctionOrigin origin);
