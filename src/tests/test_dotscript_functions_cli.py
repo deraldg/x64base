@@ -56,7 +56,7 @@ NEST_MESSAGES = ["self-call/recursive script call is not allowed",
                  "Call to DSN_EDGE exceeds the maximum call depth of 1000.",
                  "LOOP without ENDLOOP in the body."]
 CALLS = HAND.parents[1] / "dotscript_array_calls_regression.dts"
-CALLS_MARKERS = 16
+CALLS_MARKERS = 18
 SCRIPT_DEPTH = 16  # kDotScriptMaxScriptDepth
 
 ONE = ["FUNCTION ONE1($A)", "RETURN $A", "ENDFUNC"]
