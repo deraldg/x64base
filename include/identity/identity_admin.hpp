@@ -19,12 +19,14 @@
 // ALLOW override (eligibility) AND a time-boxed authorization grant (this-action approval),
 // default 24h. So an approved agent's authorize() flips to ALLOW and expires back to DENY.
 
+#include "identity/identity_dbf_store.hpp"    // MemberPref
 #include "identity/identity_entities.hpp"
 #include "identity/identity_repository.hpp"   // Decision, authorize, RuntimeContext, Scope
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace dottalk::identity {
 
@@ -155,6 +157,13 @@ struct CredentialCheck {
 CredentialCheck verify_member_credential(const std::string& member_key, const std::string& secret,
                                          LoginChannel channel);
 AdminResult logout();
+
+// --- Member preferences (SYSPREF) ------------------------------------------------
+// The logged-in member's own saved preferences. Always the PRINCIPAL, never the acting member:
+// USER AS lends the owner another member's permissions, not their settings. The caller checks
+// that the name and value mean something; an empty value clears.
+AdminResult preferences(std::vector<MemberPref>& out);
+AdminResult set_preference(const std::string& name, const std::string& value);
 
 // The bootstrap rule above as a pure predicate, so it can be tested without booting a store.
 bool bootstrap_login_permitted(bool store_degraded, LoginChannel channel);

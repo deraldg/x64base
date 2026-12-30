@@ -21,6 +21,7 @@
 //   G6  an unreadable catalog boots DegradedSeed + read-only and is left byte-identical
 //   G7  a human admitted by the owner can be given a password and log in (AIF-191)
 //   G8  USER INVITE: a one-time setup code lets the member choose their own password (AIF-191)
+//   G11 USER PREF: a member saves their own preferences only, apart from the identity tables
 //   G9  remote SETUP: redeem_invite sets the password in one step, once, and it survives a reload
 // Build BY NAME (build.ps1 does not build it); registered with ctest when BUILD_TESTING.
 
@@ -38,6 +39,7 @@
 #include <random>
 #include <string>
 #include <system_error>
+#include <vector>
 
 namespace fs = std::filesystem;
 using namespace dottalk::identity;
@@ -207,6 +209,55 @@ int main() {
         logout();
         check(login(owner, "", LoginChannel::Console).ok, "G10 owner re-login failed");
         check(agent_permitted("data.sql.read").allowed(), "G10 the owner does not hold data.sql.read");
+        logout();
+    }
+
+    // G11: saved preferences (SYSPREF).
+    {
+        const auto value_of = [](const char* name) {
+            std::vector<MemberPref> all;
+            check(preferences(all).ok, "G11 preferences could not be read");
+            for (const auto& p : all) if (p.name == name) return p.value;
+            return std::string();
+        };
+        const fs::path syspref = fs::path(default_identity_dir()) / "SYSPREF.dbf";
+        const std::string users_before = slurp(sysuser);
+
+        logout();
+        check(!set_preference("LANGUAGE", "it").ok, "G11 a preference was saved with nobody logged in");
+        check(!fs::exists(syspref, ec), "G11 a refused save created SYSPREF");
+
+        check(login("member.g7.human", "remote-pw-9", LoginChannel::Console).ok, "G11 member login failed");
+        const AdminResult first = set_preference("LANGUAGE", "it");
+        check(first.ok, "G11 save failed: " + first.message);
+        check(set_preference("COLOR", "GREEN").ok && value_of("COLOR") == "GREEN", "G11 the second preference was lost");
+        const auto size_two = fs::file_size(syspref, ec);
+        check(set_preference("LANGUAGE", "es").ok && value_of("LANGUAGE") == "es", "G11 a changed value did not read back");
+        check(set_preference("COLOR", "").ok && value_of("COLOR").empty(), "G11 a cleared preference is still there");
+        check(set_preference("COLOR", "AMBER").ok, "G11 a cleared preference could not be set again");
+        check(fs::file_size(syspref, ec) == size_two, "G11 changing or clearing a preference added a row");
+        check(!set_preference("LANGUAGE", std::string(65, 'x')).ok && value_of("LANGUAGE") == "es", "G11 a too-long value was saved");
+        logout();
+        check(slurp(sysuser) == users_before, "G11 saving a preference rewrote SYSUSER");
+
+        // The owner does not see the member's, and acting as the member does not reach them.
+        check(login(owner, "", LoginChannel::Console).ok, "G11 owner login failed");
+        check(value_of("LANGUAGE").empty(), "G11 the owner got the member's preference");
+        check(act_as("member.g7.human").ok && value_of("LANGUAGE").empty(), "G11 USER AS reached the member's preferences");
+        act_as("");
+        check(save_catalog().ok, "G11 USER SAVE failed");
+        logout();
+        check(login("member.g7.human", "remote-pw-9", LoginChannel::Console).ok, "G11 member re-login failed");
+        check(value_of("LANGUAGE") == "es", "G11 a catalog save lost the preference");
+        logout();
+
+        // A deleted member's id is given out again; the preferences must not come with it.
+        check(login(owner, "", LoginChannel::Console).ok, "G11 owner re-login failed");
+        const TeamMember* gone = find_member_by_key(identity_store(), "member.g7.human");
+        const TeamMemberId old_id = gone ? gone->id : TeamMemberId{};
+        check(remove_member("member.g7.human").ok, "G11 USER DELETE failed");
+        std::vector<MemberPref> left; std::string err;
+        check(load_member_prefs(default_identity_dir(), old_id, left, err) && left.empty(), "G11 USER DELETE left preferences behind");
         logout();
     }
 
