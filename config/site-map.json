@@ -665,12 +665,7 @@
           "label": "STEM fields",
           "prefix": "/docs/labtalk/stem"
         }
-      ],
-      "picture": {
-        "src": "/images/labtalk/storyboard/storyboard-panel-01.jpg",
-        "alt": "Title panel of the LabTalk and DotTalk++ teaching storyboard",
-        "kind": "illustration"
-      }
+      ]
     },
     {
       "id": "build",
