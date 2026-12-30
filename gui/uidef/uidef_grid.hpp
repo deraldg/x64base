@@ -38,11 +38,12 @@
 #include <memory>
 #include <string>
 
+#include <wx/colour.h>
+
 #include "uidef_data.hpp"
 
 class wxBookCtrlBase;
 class wxButton;
-class wxColour;
 class wxFrame;
 class wxListCtrl;
 class wxSizer;
@@ -88,9 +89,22 @@ void fill(wxListCtrl* grid, Cursor& cursor, std::size_t max_rows, Provider& data
 // band_colour() is a green, as on ledger paper, to stay clear of both.
 // locked_colour() is the ground of a box that cannot be typed in.
 // Both follow a dark desktop.
+// An app with a theme (uidef_paint.hpp) gives its own with set_look(), before the
+// first list is filled: then a stripe is Look::stripe rows wide, 0 for none.
+// paper_colour() is the ground of a list and of a box to type in; soft_colour()
+// is for the quieter words.
+struct Look { bool on = false; int stripe = 1; wxColour paper, band, locked, soft, ground; };
+void set_look(const Look& look);
+bool dark_desktop();
 wxColour band_colour();
 wxColour locked_colour();
+wxColour paper_colour();
+wxColour soft_colour();
+wxColour ground_colour();   // around the lists
+int stripe();
 void paint_row(wxListCtrl* grid, long row);
+// Every row again, after the colors changed while the list was open.
+void repaint(wxListCtrl* grid);
 
 // Read every remembered grid that is now on screen. from_tab: a tab change,
 // where an edit grid re-reads itself (edit_wire).

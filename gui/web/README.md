@@ -19,7 +19,17 @@ On Linux, or by hand:
     UIDEF_SERVER=127.0.0.1:8766/cascade UIDEF_SERVER_MEMBER=member.ai.cascadeapp \
     UIDEF_SERVER_TOKEN_FILE=<that member's token file> \
     UIDEF_WEB_TITLE="Cascade Precision Mfg" UIDEF_WEB_MENU=CASCADE_App_Menu \
+    UIDEF_WEB_THEMES=HOUSE_Themes UIDEF_WEB_THEME=GREENBAR \
     UIDEF_WEB_SCREENS=CASCADE_App_Screens UIDEF_WEB_FIRST=SALES npm start
+
+## Several apps on one page
+
+`UIDEF_WEB_APPS=<file>` instead of `UIDEF_WEB_TITLE` and the names after it: a JSON list of
+rows of `HOUSE_Apps`, by column name, and for each its `Database` on the SQL server when that is
+not its `App_ID` (`lib/apps.js`). The first app is at `/`, the others at `/<App_ID>`, such as
+`/chinook/sql`. **Other databases**, at the top, goes from one to another. The logins are the
+same for all: `data.sql.read` covers every database the server has.
+`tools/sqld/public_page/bundle.sh` writes such a file with `house_app_check --row`.
 
 ## How it works
 
@@ -29,7 +39,7 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - It listens on 127.0.0.1 and refuses a request that names another host, unless it has a
   public address ("For strangers" below). There is no login for the reader: whoever can
   use this computer can read what the member can read.
-- One connection serves all readers, and a second one the SQL page. Both are asked for as read-only, closed after five quiet
+- For each database one connection serves all readers, and a second one the SQL page. Both are asked for as read-only, closed after five quiet
   minutes and made again when needed.
 - Captions, formats, alignment and hidden fields come from the database's display
   catalog, as in the desktop app. `lib/picture.js` is a port of `include/cli/picture.hpp`,
@@ -39,15 +49,29 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - `lib/screens.js` reads a table of designed screens (`dottalkpp/data/apps/README.md`,
   "Designed screens") by the rules of `gui/uidef/uidef_document.cpp`: tabs, lists,
   labels, and which list follows which row. A list that follows is read again when
-  another row is selected. A report with a View runs its SELECT each time. A part this
+  another row is selected. A report with a View runs its SELECT each time, unless
+  `UIDEF_WEB_KEEP=1` says that nobody writes to the tables (`lib/kept.js`). A part this
   page cannot draw is left out and named in Help, About this menu.
 - `/screens/<id>` opens a screen by its fixed id, such as `/screens/CU_SO`. `/` opens
   the app's first screen, and `/tables` lists the tables.
 - A page reads 200 rows, then 1,000, then 5,000, the most the desktop grid reads too.
+- **Grid lines**, at the top, draws lines around every row and column of every list. Off at
+  first; the browser remembers it, as it does the text size.
+- The stripes go on below the last row, to the bottom of the list, as on report paper.
+- The row selector is the strip of holes at the edge of a list, one for each row; a click on
+  a hole selects its row. The grid's `RowSelector` in the table of screens says left, right,
+  both or none; left when it says nothing. **Row selector**, at the top, puts it on one side
+  for every list, in this browser.
+- **System default**, **Light** or **Dark**, beside it. System default follows the computer.
+- The list of themes, beside that: any theme of the table, for this browser. It is a cookie,
+  `x64base-web.theme`, because the server draws the page with the colors.
+- The colors are a theme: the row of `HOUSE_Themes` that the app's row names in `Theme`
+  (`dottalkpp/data/apps/README.md`, "Themes"). Help, About this menu names it, and any color
+  to fix. With no such table the page has the colors in `app/page.css`.
 
 ## The SQL page
 
-`/sql`, linked beside the app's name. Type a `SELECT`, press Run or Ctrl+Enter; Stop ends
+`/sql`, behind the **Write a SQL query** button beside the app's name. Type a `SELECT`, press Run or Ctrl+Enter; Stop ends
 a query that is running. The list beside the box shows every table and, under its `+`, the
 fields; a click puts the name in the box, at the cursor. In an empty box a table starts a
 `SELECT`. Clear empties the box; Ctrl+Z takes back a click or a Clear.
@@ -77,7 +101,7 @@ Then in `dottalkpp/data/sqld.json`, beside `"limits"`, and restart the SQL serve
     "member_limits": { "member.ai.sqlpage": { "statement_timeout_s": 10, "memory_mb": 1024 } },
 
 The launcher finds the token file by itself. By hand, set `UIDEF_WEB_SQL_MEMBER` and
-`UIDEF_WEB_SQL_TOKEN_FILE` as well. Without them there is no SQL link, and `/sql` says why.
+`UIDEF_WEB_SQL_TOKEN_FILE` as well. Without them there is no such button, and `/sql` says why.
 
 ## SQL for programs
 
@@ -141,7 +165,7 @@ on memory.
 - only that name is answered, and a query is taken only from that address;
 - each visitor has a pace and at most two queries at once (`lib/public.js` has the numbers);
 - a query is at most 4,000 bytes and shows at most 1,000 rows;
-- three connections share the visitors' queries;
+- three queries run at once, whatever their databases, and the next ones wait;
 - when something is wrong with the server, a visitor reads "The database is not answering
   right now", and the reason is in the page's log.
 

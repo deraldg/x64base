@@ -87,7 +87,7 @@ public:
             cell->Add(made, 0, f.kind == "choice" || f.kind == "text" ? wxEXPAND : 0);
             if (!f.help.empty()) {
                 auto* help = new wxStaticText(this, wxID_ANY, text(f.help));
-                help->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
+                help->SetForegroundColour(uidef::grid::soft_colour());
                 cell->Add(help, 0, wxTOP, 2);
             }
             boxes->Add(cell, 1, wxEXPAND);

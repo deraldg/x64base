@@ -1,0 +1,5 @@
+* The IF on line 4 is never closed.
+VAR ub_n = $ub_n + 1
+
+IF 1 = 2
+    VAR ub_n = $ub_n + 100

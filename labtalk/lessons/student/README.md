@@ -11,6 +11,7 @@ Current seed lessons:
 - `comments_to_contracts_to_help_v0.md`
 - `data_systems_history_trail_v0.md`
 - `schema_change_real_world_field_types_v0.md`
+- `score_against_codd_v0.md`: Codd's rules as a scorecard for DotTalk++ itself, with a command for each rule tested
 - `sorted_array_vs_btree_v0.md`
 - `how_much_should_we_make_v0.md`
 - `lmdb_map_growth_80_20_v0.md`

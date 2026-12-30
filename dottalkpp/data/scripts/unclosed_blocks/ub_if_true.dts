@@ -1,0 +1,4 @@
+* The IF on line 3 is never closed.
+* A true branch still runs.
+IF 1 = 1
+    VAR ub_n = $ub_n + 1

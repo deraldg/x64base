@@ -102,6 +102,7 @@
 #include "cli/dotscript_lexing.hpp" // canonical comment/line lexing (AIF-037)
 #include "shell_buffer_utils.hpp"   // dottalk::handle_buffers_if_active -- the body-buffer gate
 #include "shell_lexicon.hpp"        // dottalk::lexicon::normalize_token
+#include "unclosed_blocks.hpp"      // AIF-219 E15
 
 using xbase::DbArea;
 
@@ -589,6 +590,8 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         return;
     }
     std::cout << "DOTSCRIPT: running " << resolved->string() << "\n";
+    dottalk::blocks::Scope open_blocks(resolved->string());   // AIF-219 E15
+    bool stopped_early = false;
 
     std::string line;
     size_t lineno = 0;      // physical lines consumed so far
@@ -606,6 +609,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
 
         const std::string trimmed = trim_copy(line);
         if (looks_like_comment_or_blank(trimmed)) continue;
+        open_blocks.at_line(cmd_start);
 
         if (trace_for_this_run) {
             std::cout << resolved->string() << ":" << cmd_start << "> " << trimmed << "\n";
@@ -684,8 +688,20 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
                       << ")\n";
             // A transaction that was open before this script is the caller's to end.
             if (!caller_transaction) sqlsel::abandon_script_transaction();
+            stopped_early = true;
             break;
         }
     }
     functions.finish();
+
+    // AIF-219 E15: a block this script opened and never closed. The block
+    // state is left as it was. With STOP_ON_ERROR on, the same stop as above.
+    size_t open_line = 0;
+    if (!stopped_early && open_blocks.report_open(&open_line)) {
+        std::cout << "DOTSCRIPT: " << resolved->string() << ":" << open_line
+                  << ": stopped (STOP_ON_ERROR "
+                  << xbase::error::errorstop_level_name(xbase::error::get_errorstop())
+                  << ")\n";
+        if (!caller_transaction) sqlsel::abandon_script_transaction();
+    }
 }

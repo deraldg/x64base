@@ -125,6 +125,7 @@
 #include <string>
 
 #include "xbase_error_context.hpp"   // STOP_ON_ERROR: generation + trip check
+#include "unclosed_blocks.hpp"   // AIF-219 E15
 
 namespace {
 
@@ -338,6 +339,7 @@ void cmd_LOOP(xbase::DbArea&, std::istringstream& S)
     parse_loop_flags(S, quiet, label);
 
     st.active = true;
+    dottalk::blocks::loop_opened(dottalk::blocks::Kind::Loop);   // AIF-219 E15
     st.quiet = quiet;
     st.for_expr = label.empty()
         ? std::optional<std::string>{}

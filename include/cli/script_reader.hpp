@@ -18,3 +18,6 @@
 //   - line continuation with trailing ';' outside quotes
 //   - trimming trailing CR on Windows
 bool read_script_command(std::istream& in, std::string& out);
+
+// Same reader; also reports the physical lines consumed (src/cli/script_reader.hpp).
+bool read_script_command(std::istream& in, std::string& out, int& physical_lines);

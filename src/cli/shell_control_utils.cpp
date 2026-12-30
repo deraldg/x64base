@@ -8,6 +8,7 @@
 // status: supported
 
 #include "shell_control_utils.hpp"
+#include "unclosed_blocks.hpp"   // AIF-219 E15
 
 #include <string>
 
@@ -39,6 +40,7 @@ bool shell_if_is_suppressed() { return compute_if_suppressed(); }
 
 void shell_if_enter(bool condition, bool evaluated) {
     g_if_stack.push_back({condition, evaluated, false});
+    blocks::if_opened();
 }
 
 void shell_if_else() {
@@ -47,6 +49,7 @@ void shell_if_else() {
 
 void shell_if_exit() {
     if (!g_if_stack.empty()) g_if_stack.pop_back();
+    blocks::if_closed();
 }
 
 } // namespace dottalk

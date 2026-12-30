@@ -18438,6 +18438,9 @@ Notes:
 ```text
 SQLERASE USAGE prints usage before open-table checks.
   WHERE is required to reduce accidental destructive operations.
+  FROM must name the open table (any letter case, .dbf optional); a path or
+  another name is refused before any row changes.
+  A field in WHERE that the table does not have is refused before any row changes.
   SQLERASE mutates table data by marking matching records deleted.
 ```
 
@@ -18484,6 +18487,9 @@ Notes:
 ```text
 SQLERASE USAGE prints usage before open-table checks.
   WHERE is required to reduce accidental destructive operations.
+  FROM must name the open table (any letter case, .dbf optional); a path or
+  another name is refused before any row changes.
+  A field in WHERE that the table does not have is refused before any row changes.
   SQLERASE mutates table data by marking matching records deleted.
 ```
 
@@ -21117,6 +21123,7 @@ Notes:
 UPDATE USAGE prints usage before open-table checks.
   UPDATE without WHERE may update all visible records depending on implementation.
   Use WHERE intentionally.
+  A field in WHERE that the table does not have is refused before any row changes.
 ```
 
 Related:
@@ -21163,6 +21170,7 @@ Notes:
 UPDATE USAGE prints usage before open-table checks.
   UPDATE without WHERE may update all visible records depending on implementation.
   Use WHERE intentionally.
+  A field in WHERE that the table does not have is refused before any row changes.
 ```
 
 Related:

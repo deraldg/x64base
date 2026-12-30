@@ -7,17 +7,35 @@
 // owner: member.derald
 // status: experimental
 import 'server-only';
+import { cookies, headers } from 'next/headers';
 import { cache } from 'react';
 import { JdbcType, MetaKind } from '../../../bindings/js/src/index.js';
-import { CannotRead, hasSqlLogin, read } from './connection.js';
+import { APPS, APP_HEADER } from './apps.js';
+import { CannotRead, hasSqlLogin, read as readFrom } from './connection.js';
+import { KEPT } from './kept.js';
 import { menuRows, planMenu } from './menu.js';
 import { LIMITS, PUBLIC } from './public.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
-import { literal } from './sql.js';
+import { literal, rowsOf } from './sql.js';
+import { THEME_COOKIE, plainTheme, readTheme } from './theme.js';
 
 /** How many rows a page asks for: at first, then with each "Show more". */
 export const ROW_STEPS = LIMITS.rowSteps;
+
+/** The app this request is for (lib/apps.js); proxy.js says which. */
+export const thisApp = cache(async () => {
+  if (APPS.length === 1) return APPS[0];
+  const id = (await headers()).get(APP_HEADER);
+  return APPS.find((a) => a.id === id) ?? APPS[0];
+});
+/** Runs `ask(client)` on that app's database. */
+export const read = async (ask) => readFrom((await thisApp()).database, ask);
+/** One of the app's own SELECTs, kept when the tables do not change (lib/kept.js). */
+const select = async (sql, maxRows = 0) => {
+  const { database } = await thisApp(), run = () => readFrom(database, (db) => db.query(sql, { maxRows }));
+  return KEPT ? KEPT.ask(JSON.stringify([database, maxRows, sql]), run) : run();
+};
 
 const at = (columns, name) => columns.findIndex((c) => c.name.toUpperCase() === name);
 
@@ -44,38 +62,49 @@ export const realTable = async (asked) => (await tableNames()).find((t) => t.toL
 
 /** The designed screens (lib/screens.js), or a document with no screens when the app has no table of them. */
 const loadScreens = cache(async () => {
-  const asked = process.env.UIDEF_WEB_SCREENS ?? '';
+  const { screens: asked } = await thisApp();
   const none = (error) => ({ ...readScreens([]), error });
   if (!asked) return none('This app has no designed screens.');
   const real = await realTable(asked);
   if (!real) return none(`The database has no table ${asked}, so there are no designed screens.`);
   try {
-    return readScreens(screenRows(await read((db) => db.query(`SELECT * FROM ${real}`))));
+    return readScreens(screenRows(await select(`SELECT * FROM ${real}`)));
   } catch (e) {
     return none(`The screens in ${real} can't be used: ${e.message}`);
   }
 });
 
-/** The app: its name, its menu, its screens and its tables. Read once for each page. */
+/** The theme the reader picked, or else the one the app's row names (lib/theme.js), or the page's own colors. */
+const loadTheme = async () => {
+  const { theme: asked, themes: table } = await thisApp();
+  if (!asked || !table) return plainTheme();
+  const real = await realTable(table);
+  if (!real) return plainTheme(`The database has no table ${table}, so the page uses its own colors.`);
+  return readTheme(await select(`SELECT * FROM ${real}`), asked, (await cookies()).get(THEME_COOKIE)?.value);
+};
+
+/** The app: its name, its menu, its screens, its theme and its tables. Read once for each page. */
 export const loadApp = cache(async () => {
-  const menuTable = process.env.UIDEF_WEB_MENU ?? '', screenTable = process.env.UIDEF_WEB_SCREENS ?? '';
+  const mine = await thisApp(), { menu: menuTable, screens: screenTable } = mine;
   const app = {
-    title: process.env.UIDEF_WEB_TITLE || 'x64base',
-    about: process.env.UIDEF_WEB_ABOUT ?? '',
+    title: mine.title, about: mine.about, base: mine.base, show: mine.show, firstTable: '',
+    apps: APPS.length > 1 ? APPS.map((a) => ({ title: a.title, base: a.base, show: a.show })) : [],
     menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(), public: !!PUBLIC,
+    themeTable: mine.themes, theme: plainTheme(),
   };
   const found = await answer(async () => {
     const tables = await tableNames();
+    if (mine.firstTable) app.firstTable = await realTable(mine.firstTable) ?? '';
     const server = await read(async (db) => `${db.welcome.serverName} ${db.welcome.serverVersion}`);
     const doc = await loadScreens();
     const known = {
-      tables, server, first: doc.screens[0] ? sheetOf(doc, process.env.UIDEF_WEB_FIRST || doc.screens[0].id)?.id ?? '' : '',
+      tables, server, theme: await loadTheme(), first: doc.screens[0] ? sheetOf(doc, mine.first || doc.screens[0].id)?.id ?? '' : '',
       screenProblems: screenTable ? [doc.error, ...doc.problems].filter(Boolean) : [],
     };
     const real = await realTable(menuTable);
-    if (!real) return { ...known, problems: [menuTable ? `The database has no menu table ${menuTable}.` : 'UIDEF_WEB_MENU does not name a menu table.'] };
+    if (!real) return { ...known, problems: [menuTable ? `The database has no menu table ${menuTable}.` : 'This app names no menu table.'] };
     try {
-      return { ...known, ...planMenu(menuRows(await read((db) => db.query(`SELECT * FROM ${real}`))), tables, doc.screens) };
+      return { ...known, ...planMenu(menuRows(await select(`SELECT * FROM ${real}`)), tables, doc.screens) };
     } catch (e) {
       return { ...known, problems: [e.message] };   // the tables still open without a menu
     }
@@ -95,16 +124,16 @@ const hintsOf = cache(async (table) => {
  * The first `limit` rows of a table, every value as the text to show:
  * { columns: [{ name, caption, right, help }], rows: string[][], total, limit, keys }.
  * total is null when only "more than these" is known. `fields` limits the columns; a
- * `where` is SQL; a `select` is a view's, run instead of the table, which then only
- * describes the columns. keys has, for each name in `keep`, that field of every row as
+ * `where` is SQL; a `view` is a view's SELECT, run instead of the table, which then only
+ * describes the columns; `where` then picks among its rows. keys has, for each name in `keep`, that field of every row as
  * x64base holds it.
  */
-async function readRows({ table, limit, fields = [], where = '', select = '', keep = [] }) {
-  const hints = await hintsOf(table), only = where && ` WHERE ${where}`;
-  const data = await read((db) => db.query(select || `SELECT * FROM ${table}${only}`, { maxRows: limit }));
+async function readRows({ table, limit, fields = [], where = '', view = '', keep = [] }) {
+  const hints = await hintsOf(table);
+  const data = await select(rowsOf(table, view, where), limit);
   const total = data.rows.length < limit ? data.rows.length
-    : select ? (data.more ? null : data.rows.length)
-    : Number((await read((db) => db.query(`SELECT COUNT(*) FROM ${table}${only}`))).rows[0][0]);
+    : view ? (data.more ? null : data.rows.length)
+    : Number((await select(`SELECT COUNT(*) FROM ${table}${where && ` WHERE ${where}`}`)).rows[0][0]);
   const wanted = fields.length ? fields.map((f) => at(data.columns, f.toUpperCase())).filter((i) => i >= 0) : data.columns.map((_, i) => i);
   const shown = wanted.flatMap((i) => {
     const c = data.columns[i], hint = hints.get(c.name.toUpperCase());
@@ -149,7 +178,7 @@ export const loadList = cache((id, value, wanted) => answer(async () => {
     where = `${field} = ${equal}`;
   }
   const keep = [...new Set(doc.relations.filter((r) => doc.tables.get(r.parent) === list.table).map((r) => r.on))];
-  return readRows({ table, limit, fields: list.fields, where, select: list.select, keep });
+  return readRows({ table, limit, fields: list.fields, where, view: list.select, keep });
 }));
 
 /**

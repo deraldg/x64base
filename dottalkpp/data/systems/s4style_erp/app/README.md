@@ -9,6 +9,7 @@ cascades using our work and pseudo-sap", 2026-12-24 PT. Prototype, review-needed
     cmake --build build --config Release --target sap_app dottalkpp
     .\house_app.run.ps1 sap                              from the clone root
     dottalkpp/data/apps/start_house_app.sh sap           the same on Linux
+    .\house_app.run.ps1 sap -Web                         read-only in the browser
 
 The first start builds the app's own copy of the 55 tables in `data/`
 (gitignored). Your edits stay there; `-Reset` moves that copy aside and makes a
@@ -60,6 +61,7 @@ not stored numbers.
 | `tables/`, `display/`, `feed/` | `../scripts/s4style_app.py` (scale factor 0.01, the committed seed); `--check` says if they are stale. Do not edit them by hand |
 | The reports | `../scripts/s4style_reports.py` |
 | The screens | `gui/uidef/author_sap.py`, layout shared with Cascade in `gui/uidef/erp_pages.py` |
+| The same screens as rows, for the web page | `screens/SAP_App_Screens`, made from the same document; `screens/sap_app_screens.dts` says how. `uidef_screen_test_sap` says when the two differ |
 | The menu | `menu/SAP_App_Menu`, built by `menu/sap_app_menu.dts` |
 | The app itself, one row | `dottalkpp/data/apps/HOUSE_Apps`, row `sap` |
 

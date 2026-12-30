@@ -731,6 +731,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dotscript_functions_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_functions_test PROPERTIES TIMEOUT 180)
+    # AIF-219 E15: unclosed blocks through --script and DOTSCRIPT.
+    add_test(NAME dottalkpp_unclosed_blocks_cli_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_unclosed_blocks_cli.py"
+              "$<TARGET_FILE:dottalkpp>")
+    set_tests_properties(dottalkpp_unclosed_blocks_cli_test PROPERTIES TIMEOUT 300)
     # A unique key whose data.mdb was lost while its stamp.txt stayed still refuses repeats.
     if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE" AND NOT DOTTALK_INDEX_MODE STREQUAL "LEGACY")
       add_test(NAME dottalkpp_lost_key_index_test

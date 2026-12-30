@@ -181,6 +181,8 @@
 #include "dottalk/dtschema.hpp"      // DTSCHEMA 4: DTSCHEMA_WRITE reads saved headers
 #include "cli/path_resolver.hpp"
 #include "shell_api.hpp"
+#include "shell_control_utils.hpp"   // DOTSCRIPT_UNCLOSED_BLOCKS cleanup
+#include "loop_state.hpp"
 #include "textio.hpp"
 #include "xbase_error_context.hpp"
 #include "xbase/trigger_hooks.hpp"   // AIF-087 M2c: the veto arm registers a BEFORE callback
@@ -272,6 +274,7 @@ enum class RegressionValidator {
     RemainingDefaultV1,
     ScopeNavV1,          // 2026-12-06 user-manual proof fixes
     DotscriptOutV1,      // 2026-12-06 DOTSCRIPT OUT full transcript
+    DotscriptUnclosedBlocksV1, // 2026-12-29 blocks left open at the end of a script (AIF-219 E15)
     TuptalkV1,           // 2026-12-08 health check: TUPTALK had no spec
     TupValidateV1,       // DQ-0069 step 4
     TupExportV1,         // DQ-0069 step 4
@@ -1750,6 +1753,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::ScopeNavV1,
         true    // INDEX refusals and INDEX: written are cli::cmdout lines
+    },
+    {
+        "DOTSCRIPT_UNCLOSED_BLOCKS",
+        "unclosed_blocks\\dotscript_unclosed_blocks_regression.dts",
+        "AN UNCLOSED BLOCK IS REPORTED (AIF-219, DotScript 1.0 E15, 2026-12-29 PT; error-handling spec sec. 2). A script that ended inside an open IF, SCAN, LOOP, WHILE or UNTIL used to say nothing. Now the end of the script prints SCRIPT_UNCLOSED_BLOCK_WARNING with the file and the line of the opener, and execution is unchanged. DotscriptUnclosedBlocksV1 grades 9 markers, 8 message blocks and one stop. UB_T1 closed blocks report nothing; UB_T2 IF, false, true and nested, with ERROR_STATUS still OK; UB_T3-UB_T6 SCAN, LOOP, WHILE and UNTIL, whose body is still held until the caller closes it; UB_T7 with STOP_ON_ERROR ERROR the report is SCRIPT_UNCLOSED_BLOCK_ERROR and stops the called script and its caller, so the stop lines at the end are expected. REGRESSION restores STOP_ON_ERROR and the IF stack afterwards. NOT CLAIMED: --script, the WARNING threshold and the environment default, which src/tests/test_unclosed_blocks_cli.py runs. Throwaway SANDBOX table; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DotscriptUnclosedBlocksV1,
+        true    // the reports print through cli::cmdout
     },
     {
         "DOTSCRIPT_OUT",
@@ -11880,6 +11892,26 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
     static constexpr std::array<const char*, 1> w9{{
         "there is no field number 99999999999999999999; this table has 2 field(s). Nothing was written."}};
     static constexpr std::array<const char*, 1> w10{{"1 = again"}};
+    // UPDATE and SQLERASE refuse an unknown field in WHERE (owner, 2026-12-29).
+    static constexpr std::array<const char*, 4> w11{{
+        "UPDATE: refused -- unknown field GPX in WHERE; nothing was written.",
+        "UPDATE: refused -- unknown field GPX in WHERE; nothing was written.",
+        "UPDATE: refused -- unknown field GPX in WHERE; nothing was written.",
+        "0"}};
+    static constexpr std::array<const char*, 4> w12{{
+        "ERASE: refused -- unknown field GPX in WHERE; nothing was deleted.",
+        "ERASE: refused -- unknown field GPX in WHERE; nothing was deleted.",
+        "ERASE: refused -- unknown field GPX in WHERE; nothing was deleted.",
+        "0"}};
+    static constexpr std::array<const char*, 4> w13{{
+        "1 row(s) updated (scanned 3)", "1", "1 row(s) erased (scanned 3)", "1"}};
+    // SQLERASE refuses a FROM that is not the open table (owner, 2026-12-29).
+    static constexpr std::array<const char*, 7> w14{{
+        "ERASE: refused -- FROM names WFRFIX but the open table is WFRSQL.dbf; nothing was deleted.",
+        "ERASE: refused -- FROM names NOSUCHTABLE but the open table is WFRSQL.dbf; nothing was deleted.",
+        "ERASE: refused -- FROM names WFRSQ but the open table is WFRSQL.dbf; nothing was deleted.",
+        "ERASE: refused -- FROM names x/WFRSQL but the open table is WFRSQL.dbf; nothing was deleted.",
+        "1", "1 row(s) erased (scanned 3)", "2"}};
     if (!require_exact_transcript_block(transcript, L, "WFR-W1", w1) ||
         !require_exact_transcript_block(transcript, L, "WFR-W2", w2) ||
         !require_exact_transcript_block(transcript, L, "WFR-W3", w3) ||
@@ -11888,7 +11920,11 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
         !require_exact_transcript_block(transcript, L, "WFR-W7", w7) ||
         !require_lines_in_transcript_block(transcript, L, "WFR-W8", w8) ||
         !require_lines_in_transcript_block(transcript, L, "WFR-W9", w9) ||
-        !require_lines_in_transcript_block(transcript, L, "WFR-W10", w10)) {
+        !require_lines_in_transcript_block(transcript, L, "WFR-W10", w10) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W11", w11) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W12", w12) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W13", w13) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W14", w14)) {
         return false;
     }
     static constexpr std::array<const char*, 10> kMarkers = {{
@@ -11909,7 +11945,9 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
     std::cout << "WRITE_FOR_REFUSE: PASS -- DELETE FOR and RECALL FOR refuse an unevaluable\n"
                  "  predicate and change nothing, working FORs still write, REPLACE refuses an\n"
                  "  unevaluable FOR and WHILE without writing, a quoted FOR is still a value, and\n"
-                 "  REPLACE and MULTIREP take a field by its number and refuse a missing one.\n";
+                 "  REPLACE and MULTIREP take a field by its number and refuse a missing one.\n"
+                 "  UPDATE and SQLERASE refuse an unknown field in WHERE and change nothing.\n"
+                 "  SQLERASE refuses a FROM that is not the open table.\n";
     return true;
 }
 
@@ -19431,6 +19469,107 @@ bool validate_rel_save_load(const std::string& transcript)
 }
 
 
+// DOTSCRIPT_UNCLOSED_BLOCKS (2026-12-29 PT, AIF-219 E15). Each fenced block
+// holds exactly its own reports; the last case must stop.
+bool validate_dotscript_unclosed_blocks(const RegressionSpec& spec, const std::string& transcript)
+{
+    const std::string L = "DOTSCRIPT_UNCLOSED_BLOCKS";
+    const auto fail = [&L](const std::string& why) {
+        std::cout << L << ": FAIL -- " << why << "\n";
+        return false;
+    };
+    const auto ends_with = [](const std::string& s, const std::string& tail) {
+        return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    static constexpr std::array<const char*, 8> kFences = {{"UB-B1", "UB-B2", "UB-B3", "UB-B4", "UB-B5", "UB-B6", "UB-B7", "UB-B8"}};
+    static constexpr std::array<std::array<const char*, 2>, 8> kReports = {{
+        {{"UB-B2", "ub_if_false.dts:4: warning: IF block is not closed; ENDIF is missing before the end of the script."}},
+        {{"UB-B3", "ub_if_true.dts:3: warning: IF block is not closed; ENDIF is missing before the end of the script."}},
+        {{"UB-B4", "ub_if_nested.dts:2: warning: IF block is not closed; ENDIF is missing before the end of the script."}},
+        {{"UB-B4", "ub_if_nested.dts:5: warning: IF block is not closed; ENDIF is missing before the end of the script."}},
+        {{"UB-B5", "ub_scan.dts:3: warning: SCAN block is not closed; ENDSCAN is missing before the end of the script."}},
+        {{"UB-B6", "ub_loop.dts:3: warning: LOOP block is not closed; ENDLOOP is missing before the end of the script."}},
+        {{"UB-B7", "ub_while.dts:3: warning: WHILE block is not closed; ENDWHILE is missing before the end of the script."}},
+        {{"UB-B8", "ub_until.dts:3: warning: UNTIL block is not closed; ENDUNTIL is missing before the end of the script."}}
+    }};
+    for (const char* fence : kFences) {
+        const std::string id = fence;
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error))
+            return fail(id + ": " + error);
+        std::vector<std::string> seen;
+        bool ran = false, clear = false;
+        for (const std::string& line : lines) {
+            if (line.find("DOTSCRIPT: running ") != std::string::npos) ran = true;
+            if (line.find("is not closed;") != std::string::npos) seen.push_back(line);
+            if (line.find("Message  : OK") != std::string::npos) clear = true;
+        }
+        if (!ran) return fail(id + ": the called script did not run");
+        std::size_t n = 0;
+        for (const auto& want : kReports) {
+            if (id != want[0]) continue;
+            if (n >= seen.size() || seen[n].find("SCRIPT: ") == std::string::npos || !ends_with(seen[n], want[1]))
+                return fail(id + " did not print: " + want[1]);
+            ++n;
+        }
+        if (seen.size() != n) return fail(id + " printed an unexpected report: " + seen.back());
+        if (id == "UB-B2" && !clear) return fail(id + ": the warning changed the error state");
+    }
+
+    const std::size_t at = transcript.find("UB-STOP-BEGIN");
+    if (at == std::string::npos) return fail("the script did not reach the STOP_ON_ERROR case");
+    if (transcript.find("stopped (STOP_ON_ERROR") < at) return fail("a stop before the STOP_ON_ERROR case");
+    if (transcript.find("UB-RAN-PAST-STOP") != std::string::npos) return fail("the caller ran past the stop");
+    static constexpr std::array<const char*, 5> kStop = {{
+        "UB-STOP-REACHED",
+        "UB-STOP-BODY",
+        "ub_stop.dts:4: error: IF block is not closed; ENDIF is missing before the end of the script.",
+        "ub_stop.dts:4: stopped (STOP_ON_ERROR ERROR)",
+        "dotscript_unclosed_blocks_regression.dts:110: stopped (STOP_ON_ERROR ERROR)"
+    }};
+    std::size_t from = at;
+    for (const char* want : kStop) {
+        from = transcript.find(want, from);
+        if (from == std::string::npos) return fail(std::string("STOP_ON_ERROR case did not print, in order: ") + want);
+        from += std::char_traits<char>::length(want);
+    }
+
+    static constexpr std::array<const char*, 9> kMarkers = {{
+        "UB_T0_fixture_written",
+        "UB_T1_closed_blocks_run",
+        "UB_T2_false_branch_still_skipped",
+        "UB_T2_true_branch_still_runs",
+        "UB_T2_nested_frames_kept",
+        "UB_T3_scan_body_held_until_closed",
+        "UB_T4_loop_body_held_until_closed",
+        "UB_T5_while_body_held_until_closed",
+        "UB_T6_until_body_held_until_closed"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "UB_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 9 markers, 8 message blocks and the stop.\n";
+    return true;
+}
+
+// The last case of DOTSCRIPT_UNCLOSED_BLOCKS ends in a stop, so the script
+// cannot clean up after itself. This puts back what it changed.
+class UnclosedBlocksBracket {
+public:
+    UnclosedBlocksBracket()
+        : level_(xbase::error::get_errorstop()), depth_(dottalk::g_if_stack.size()) {}
+    ~UnclosedBlocksBracket()
+    {
+        xbase::error::set_errorstop(level_);
+        while (dottalk::g_if_stack.size() > depth_) dottalk::shell_if_exit();
+        loopblock::clear();
+    }
+    UnclosedBlocksBracket(const UnclosedBlocksBracket&) = delete;
+    UnclosedBlocksBracket& operator=(const UnclosedBlocksBracket&) = delete;
+private:
+    xbase::error::errorstop_level level_;
+    std::size_t depth_;
+};
+
 bool validate_dotscript_out(const std::string& transcript)
 {
     static constexpr std::array<const char*, 2> kRun = {{
@@ -19729,6 +19868,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_triggers(transcript);
         case RegressionValidator::AutoincPolicyV1:
             return validate_autoinc_policy(transcript);
+        case RegressionValidator::DotscriptUnclosedBlocksV1:
+            return validate_dotscript_unclosed_blocks(spec, transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
@@ -20486,6 +20627,8 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
         // is unconditional because any spec can move a path slot -- see the
         // note on the class.
         PathSlotBracket paths(spec.name);
+        std::optional<UnclosedBlocksBracket> unclosed;
+        if (spec.validator == RegressionValidator::DotscriptUnclosedBlocksV1) unclosed.emplace();
 
         // After `paths`: it restores the DBF slot it moves; `paths` is the backstop.
         std::optional<LmsTestSiteBracket> lms_site;

@@ -1,7 +1,7 @@
 # @dottalk.file v1
 # subsystem: sqld
 # layer: config
-# owns: the only door of the public SQL page: HTTPS, passed on to the page on this computer
+# owns: the only door of the public SQL page: HTTPS, passed on to the page on this computer, and the companies' moving screens
 # project: project.x64base.gui
 # lane: AIF-215
 # owner: member.derald
@@ -25,5 +25,23 @@ try.example.org {
 	request_body {
 		max_size 16KB
 	}
-	reverse_proxy 127.0.0.1:3020
+	# The companies' moving screens: files, which ask the database nothing. Their scripts are
+	# files too, and style attributes are what 'unsafe-inline' is for.
+	@company path_regexp company ^/show/([a-z0-9_-]+)/?$
+	redir @company /show/{re.company.1}/screens/
+	handle /show/* {
+		root * /opt/x64base
+		header {
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			Cache-Control no-cache
+		}
+		file_server {
+			precompressed gzip
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3020
+	}
 }

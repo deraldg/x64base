@@ -30,6 +30,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 
 class wxWindow;
 class wxFrame;
@@ -57,5 +58,14 @@ void page(wxWindow* page, const std::function<void()>& make);
 // widest entry in the current letters, capped at 40% of the screen (the rest
 // scrolls sideways). Also run for every list box when the size changes.
 void fit_list(wxListBox* list);
+
+// The rest of the person's look, in the same file (the contract, "The look"):
+// theme  a Theme_ID; empty = the one the app names; "none" = the system's colors
+// light  "light" or "dark"; empty = what the system has
+// lines  lines around every row and column of a list
+// selector  "left", "right", "both" or "none": the row selector of every list; empty = as its screen says
+struct Look { std::string theme, light; bool lines = false; std::string selector; };
+Look read_look();
+void keep_look(const Look& look);
 
 }  // namespace uidef_text

@@ -11,8 +11,8 @@
 // data.sql.read only, so nothing here looks into the text of a query.
 import 'server-only';
 import { JdbcType, MetaKind, ServerError } from '../../../bindings/js/src/index.js';
-import { ROW_STEPS, answer, realTable } from './app.js';
-import { onSql, read } from './connection.js';
+import { ROW_STEPS, answer, read, realTable, thisApp } from './app.js';
+import { onSql } from './connection.js';
 import { nativeText } from './shown.js';
 
 const NUMBERS = new Set([JdbcType.BIGINT, JdbcType.INTEGER, JdbcType.DECIMAL, JdbcType.DOUBLE]);
@@ -27,7 +27,7 @@ const PLAINLY = {
  * is null when there are more rows; or { error, state }. Columns carry field names, not
  * captions, because a query has to use them.
  */
-export const runQuery = (sql, wanted, signal) => answer(() => onSql(async (db) => {
+export const runQuery = (sql, wanted, signal) => answer(async () => onSql((await thisApp()).database, async (db) => {
   const limit = ROW_STEPS.includes(wanted) ? wanted : ROW_STEPS[0];
   const start = performance.now();
   try {

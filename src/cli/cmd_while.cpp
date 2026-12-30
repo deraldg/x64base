@@ -73,6 +73,7 @@
 #include "xbase.hpp"
 #include "cmd_loop.hpp"  // for loop_get_executor() signature only
 #include "xbase_error_context.hpp"   // STOP_ON_ERROR: generation + trip check
+#include "unclosed_blocks.hpp"   // AIF-219 E15
 
 using bool_eval_t = bool(*)(xbase::DbArea&, const std::string&);
 static bool_eval_t g_eval = nullptr;
@@ -182,6 +183,7 @@ void cmd_WHILE(xbase::DbArea&, std::istringstream& S)
 
     st.body.clear();
     st.active = true;
+    dottalk::blocks::loop_opened(dottalk::blocks::Kind::While);   // AIF-219 E15
     st.quiet  = quiet;
     st.cond   = std::move(expr);
 
