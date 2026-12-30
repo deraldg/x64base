@@ -400,7 +400,8 @@ enum class RegressionValidator {
     CascadeViewsV1,       // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
     DotscriptFuncV1,       // 2026-12-29 DotScript functions, frames, LOCAL, RETURN (AIF-218 M3)
     DotscriptNestV1, // 2026-12-29 DotScript nested subscripts and blocks (AIF-218 M4)
-    DotscriptArrayCallsV1 // 2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)
+    DotscriptArrayCallsV1, // 2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)
+    DefPromoV1             // 2026-12-29 DotScript M6 DEFFN/DEFCMD promotion (AIF-218, E8)
 };
 
 struct RegressionSpec {
@@ -2949,6 +2950,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         false,
         RegressionValidator::DotscriptArrayCallsV1,
+        true    // FUNC_* messages print through cli::cmdout
+    },
+    {
+        "DEFPROMO",
+        "def_promo_regression.dts",
+        "DOTSCRIPT M6 DEFFN/DEFCMD PROMOTION (AIF-218, E8, build plan M6, 2026-12-29 PT). Opt-in DEFFN <NAME>([$p1[, ...]]) = <expression> evaluates in a frame like FUNCTION (F46); opt-in DEFCMD <NAME>([$p1[, ...]]) = <command line> runs in a frame with comma-separated argument expressions (F47); legacy forms without '(' directly after <NAME> keep their exact behavior (F44-F45). DefPromoV1 grades 19 markers and 12 message/list blocks: P_T1 usage examples for both DEFFN and DEFCMD; P_T2 0-arg, multi-arg, composition; P_T3 array pass-by-reference (C1); P_T4 arity, builtin guard, FUNCTION/DEFFN conflicts (F50); P_T5 DEFFN LIST, FUNCTION LIST, FUNCTION INFO (F49, F57, F58); P_T6 UNDEFFN keeps FUNCTION (F48) and redefine within DEFFN; P_T7 DEFCMD 0-arg/multi-arg expressions; P_T8 DEFCMD array by reference, local rebind, shadowing; P_T9 DEFCMD sees caller LOCAL (D2); P_T10 DEFCMD arity, protected guard, DEFCMD LIST; P_T11 space-before-'(' stays legacy and legacy DEFCMD without '='. Fixture-free; cleans up session DEFFN/DEFCMD; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DefPromoV1,
         true    // FUNC_* messages print through cli::cmdout
     }
 };
@@ -19711,6 +19721,84 @@ bool validate_dotscript_array_calls(const RegressionSpec& spec, const std::strin
     return true;
 }
 
+// DEFPROMO (2026-12-29 DotScript M6 DEFFN/DEFCMD promotion (AIF-218, E8)).
+bool validate_def_promo(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "DEFPROMO";
+    const auto block_check = [&](const std::string& id,
+                                 std::initializer_list<const char*> wanted,
+                                 std::initializer_list<const char*> forbidden = {}) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, id + "-BEGIN", id + "-END", lines, error)) {
+            std::cout << L << ": FAIL -- " << id << ": " << error << "\n";
+            return false;
+        }
+        for (const char* w : wanted) {
+            bool seen = false;
+            for (const std::string& line : lines) {
+                if (line.find(w) != std::string::npos) { seen = true; break; }
+            }
+            if (!seen) {
+                std::cout << L << ": FAIL -- " << id << " did not print: " << w << "\n";
+                return false;
+            }
+        }
+        for (const char* f : forbidden) {
+            for (const std::string& line : lines) {
+                if (line.find(f) != std::string::npos) {
+                    std::cout << L << ": FAIL -- " << id << " unexpectedly printed: " << f << "\n";
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+
+    if (!block_check("DP-E1", {"hello", "pong"})) return false;
+    if (!block_check("DP-E2", {"ADD takes 2 argument(s) but got 1."})) return false;
+    if (!block_check("DP-E3", {"UPPER is a built-in function and cannot be redefined."})) return false;
+    if (!block_check("DP-E4", {"DP_INC is already defined by FUNCTION."})) return false;
+    if (!block_check("DP-E5", {"ADD is already defined by DEFFN."})) return false;
+    if (!block_check("DP-L1", {"ADD", "DOUBLE", "GREET"}, {"DP_INC"})) return false;
+    if (!block_check("DP-L2", {"DOUBLE", "origin=DEFFN", "DP_INC", "origin=FUNCTION"}, {"GREET"})) return false;
+    if (!block_check("DP-L3", {"DOUBLE", "origin=DEFFN", "signature=DOUBLE($N)  active=0"})) return false;
+    if (!block_check("DP-E6", {"DP_JOIN takes 3 argument(s) but got 1."})) return false;
+    if (!block_check("DP-E7", {"DEFCMD: 'USE' is a protected built-in; cannot redefine."})) return false;
+    if (!block_check("DP-L4", {"PING = pong", "DP_JOIN($A, $B, $C) = VAR DP_OUT ="})) return false;
+    if (!block_check("DP-E8", {"legacy_ok x y"})) return false;
+
+    if (transcript.find("DP-REGRESSION-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- the script did not reach its end.\n";
+        return false;
+    }
+
+    static constexpr std::array<const char*, 19> kMarkers = {{
+        "P_T1_deffn_usage",
+        "P_T1_deffn_legacy_usage",
+        "P_T2_deffn_zeroarg",
+        "P_T2_deffn_multiarg",
+        "P_T2_deffn_compose",
+        "P_T3_deffn_array_read",
+        "P_T3_deffn_array_shared",
+        "P_T4_guards_kept_defs",
+        "P_T6_undeffn_keeps_func",
+        "P_T6_redef_legacy",
+        "P_T6_redef_optin",
+        "P_T6_redef_back",
+        "P_T7_defcmd_zeroarg",
+        "P_T7_defcmd_multiarg",
+        "P_T8_defcmd_array_mutated",
+        "P_T8_defcmd_rebind_local",
+        "P_T8_defcmd_shadow",
+        "P_T9_defcmd_sees_caller_local",
+        "P_T11_space_stays_legacy"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "P_T", kMarkers)) return false;
+    std::cout << L << ": PASS -- 19 markers and 12 message/list blocks.\n";
+    return true;
+}
+
 bool validate_dotscript_func(const RegressionSpec& spec, const std::string& transcript)
 {
     const char* L = "DOTSCRIPT_FUNC";
@@ -20037,6 +20125,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_dotscript_nest(spec, transcript);
         case RegressionValidator::DotscriptArrayCallsV1:
             return validate_dotscript_array_calls(spec, transcript);
+        case RegressionValidator::DefPromoV1:
+            return validate_def_promo(spec, transcript);
         case RegressionValidator::DotscriptFuncV1:
             return validate_dotscript_func(spec, transcript);
         case RegressionValidator::CascadeViewsV1:

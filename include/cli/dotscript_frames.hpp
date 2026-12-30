@@ -45,7 +45,8 @@ struct SourceSite {
 // Who made a definition. F39, F50: one namespace, kinds kept apart.
 enum class FunctionOrigin {
     Function,   // FUNCTION ... ENDFUNC
-    DefFn       // reserved for the opt-in DEFFN form (M6, F46)
+    DefFn,      // opt-in DEFFN <name>(...) = <expr> (M6, F46)
+    DefCmd      // opt-in DEFCMD <name>(...) = <command> (M6, F47)
 };
 
 const char* origin_name(FunctionOrigin origin);

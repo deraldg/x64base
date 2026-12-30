@@ -15,6 +15,7 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <string>
 
 namespace xbase { class DbArea; }
@@ -85,4 +86,24 @@ void command_endfunc(const std::string& args);
 
 void command_local(const std::string& args);
 void command_return(xbase::DbArea& area, const std::string& args);
+
+// ---- M6: opt-in DEFFN / DEFCMD promotion (F45-F47) ---------------------------
+struct FunctionDef;
+
+// True when rest starts with <name>(... (parenthesis directly after the name).
+bool is_optin_def_syntax(const std::string& rest);
+
+// Define an opt-in DEFFN: <name>([$p1[, ...]]) = <expression>.
+void define_optin_deffn(const std::string& rest);
+
+// Parse an opt-in DEFCMD: <name>([$p1[, ...]]) = <command line>.
+// Returns null on syntax error (already reported).
+std::shared_ptr<const FunctionDef> parse_optin_defcmd(const std::string& rest,
+                                                      std::string& out_name,
+                                                      std::string& out_display);
+
+// Execute a parsed opt-in DEFCMD in a frame with comma-separated argument expressions.
+void run_optin_defcmd(xbase::DbArea& area,
+                      const std::shared_ptr<const FunctionDef>& def,
+                      const std::string& raw_args);
 } // namespace dottalk::dotscript

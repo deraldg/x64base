@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <iostream>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -208,7 +209,7 @@ void FunctionReader::finish() {
 
 DispatchScope::DispatchScope(const std::string& line) {
     ++g_dispatch_depth;
-    if (dottalk::expr::any_user_fn()) {
+    if (dottalk::expr::any_user_fn() || !stack().empty()) {
         enter_dispatch(line);
         // A RETURN in a subscript ends the frame that ran it: nothing after it runs.
         if (!stack().empty() && (stack().top().returned || stack().top().failed)) { skip_ = true; return; }
@@ -858,5 +859,227 @@ void command_return(xbase::DbArea& area, const std::string& raw) {
     Frame& f = stack().top();
     f.failed = true;
     f.failure = err;
+}
+
+// ---- M6: opt-in DEFFN / DEFCMD promotion (F45-F47) ---------------------------
+
+namespace {
+
+bool parse_optin_def_header(const std::string& rest,
+                            const char* kind_label,
+                            std::string& out_name,
+                            std::vector<std::string>& out_params,
+                            std::string& out_body) {
+    const std::string site = site_or_empty(current_site());
+    const std::string s = trim(cliutil::strip_inline_comments(rest));
+    const std::size_t open = s.find('(');
+    const std::size_t close = open == std::string::npos ? std::string::npos : s.find(')', open);
+    const std::string raw_name = open == std::string::npos ? std::string() : trim(s.substr(0, open));
+    if (!is_ident(raw_name)) {
+        syntax("'" + raw_name + "' is not a valid " + kind_label + " name", site);
+        return false;
+    }
+    if (close == std::string::npos) {
+        syntax("missing ')' in the signature", site);
+        return false;
+    }
+    out_name = upper(raw_name);
+    out_params.clear();
+    std::string why;
+    if (!parse_params(s.substr(open + 1, close - open - 1), out_params, why)) {
+        syntax(why, site);
+        return false;
+    }
+    const std::string after = trim(s.substr(close + 1));
+    if (after.empty() || after[0] != '=') {
+        syntax("expected '=' after ')'", site);
+        return false;
+    }
+    out_body = trim(after.substr(1));
+    if (out_body.empty()) {
+        syntax("missing body after '='", site);
+        return false;
+    }
+    return true;
+}
+
+bool split_defcmd_args(const std::string& raw, std::vector<std::string>& out, std::string& why) {
+    out.clear();
+    const std::string s = trim(cliutil::strip_inline_comments(raw));
+    if (s.empty()) return true;
+
+    std::size_t start = 0;
+    int paren = 0, bracket = 0, brace = 0;
+    char quote = 0;
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        const char c = s[i];
+        if (quote) {
+            if (c == quote) {
+                if (i + 1 < s.size() && s[i + 1] == quote) { ++i; continue; }
+                quote = 0;
+            }
+            continue;
+        }
+        if (c == '"' || c == '\'') { quote = c; continue; }
+        if (c == '(') { ++paren; continue; }
+        if (c == ')') { --paren; continue; }
+        if (c == '[') { ++bracket; continue; }
+        if (c == ']') { --bracket; continue; }
+        if (c == '{') { ++brace; continue; }
+        if (c == '}') { --brace; continue; }
+        if (c == ',' && paren == 0 && bracket == 0 && brace == 0) {
+            const std::string item = trim(s.substr(start, i - start));
+            if (item.empty()) { why = "empty argument in argument list"; return false; }
+            out.push_back(item);
+            start = i + 1;
+        }
+    }
+    if (quote != 0) { why = "unclosed string literal in argument list"; return false; }
+    if (paren != 0 || bracket != 0 || brace != 0) { why = "unbalanced delimiter in argument list"; return false; }
+    const std::string last = trim(s.substr(start));
+    if (last.empty()) { why = "empty argument after ','"; return false; }
+    out.push_back(last);
+    return true;
+}
+
+} // namespace
+
+bool is_optin_def_syntax(const std::string& rest) {
+    const std::string t = trim(rest);
+    std::size_t i = 0;
+    while (i < t.size() && !std::isspace(static_cast<unsigned char>(t[i])) && t[i] != '(' && t[i] != '=') ++i;
+    return i > 0 && i < t.size() && t[i] == '(';
+}
+
+void define_optin_deffn(const std::string& rest) {
+    const std::string site = site_or_empty(current_site());
+    std::string name, expr;
+    std::vector<std::string> params;
+    if (!parse_optin_def_header(rest, "function", name, params, expr)) return;
+
+    if (reserved_function_name(name)) {
+        syntax(name + " is a reserved word", site);
+        return;
+    }
+    if (any_builtin(name)) {
+        fail(MessageId::FuncRedefineBuiltin, {{"name", name}}, site);
+        return;
+    }
+    if (auto held = dottalk::expr::find_user_fn(name); held && held->origin != "DEFFN") {
+        fail(MessageId::FuncNameConflict, {{"name", name}, {"origin", held->origin}}, site);
+        return;
+    }
+
+    auto def = std::make_shared<FunctionDef>();
+    def->name = name;
+    def->origin = FunctionOrigin::DefFn;
+    def->params = std::move(params);
+    def->defined_at = current_site();
+    def->body.push_back({"RETURN " + expr, def->defined_at.line});
+    def->block_end.assign(1, dottalk::blocks::kNone);
+
+    install_hooks();
+
+    dottalk::expr::UserFnEntry entry;
+    entry.name = def->name;
+    entry.origin = origin_name(def->origin);
+    entry.arity = static_cast<int>(def->params.size());
+    entry.definition = std::shared_ptr<const FunctionDef>(def);
+    if (!dottalk::expr::register_user_fn(std::move(entry))) {
+        fail(MessageId::FuncNameConflict, {{"name", def->name}, {"origin", "FUNCTION"}}, site);
+        return;
+    }
+
+    std::cout << "DEFFN: defined " << def->name << "\n";
+}
+
+std::shared_ptr<const FunctionDef> parse_optin_defcmd(const std::string& rest,
+                                                      std::string& out_name,
+                                                      std::string& out_display) {
+    std::string name, body_line;
+    std::vector<std::string> params;
+    if (!parse_optin_def_header(rest, "command", name, params, body_line)) return nullptr;
+
+    auto def = std::make_shared<FunctionDef>();
+    def->name = name;
+    def->origin = FunctionOrigin::DefCmd;
+    def->params = params;
+    def->defined_at = current_site();
+    def->body.push_back({body_line, def->defined_at.line});
+    def->block_end.assign(1, dottalk::blocks::kNone);
+
+    install_hooks();
+
+    out_name = name;
+    out_display = name + "(";
+    for (std::size_t i = 0; i < params.size(); ++i) {
+        if (i) out_display += ", ";
+        out_display += "$" + params[i];
+    }
+    out_display += ") = " + body_line;
+    return def;
+}
+
+void run_optin_defcmd(xbase::DbArea& area,
+                      const std::shared_ptr<const FunctionDef>& def,
+                      const std::string& raw_args) {
+    if (!def) return;
+    const std::string site = site_or_empty(current_site());
+
+    std::vector<std::string> arg_exprs;
+    std::string why;
+    if (!split_defcmd_args(raw_args, arg_exprs, why)) {
+        syntax(why, site);
+        return;
+    }
+
+    // Check arity and depth BEFORE evaluating arguments or allocating a frame (C5, F15, F34).
+    const EnterStatus st = stack().check(*def, arg_exprs.size());
+    if (st == EnterStatus::ParamCount) {
+        fail(MessageId::FuncParamCount,
+             {{"name", def->name},
+              {"expected", std::to_string(def->params.size())},
+              {"actual", std::to_string(arg_exprs.size())}},
+             site);
+        return;
+    }
+    if (st == EnterStatus::Depth) {
+        fail(MessageId::FuncDepth,
+             {{"name", def->name}, {"limit", std::to_string(kDotScriptMaxCallDepth)}},
+             site);
+        return;
+    }
+
+    if (stack().empty()) g_stopped = false;
+
+    std::vector<Value> args;
+    args.reserve(arg_exprs.size());
+    {
+        dottalk::expr::UserCallScope allow(true);
+        JournalScope no_journal(nullptr);
+        for (const std::string& expr : arg_exprs) {
+            Value v;
+            std::string err;
+            g_reported.clear();
+            const std::uint64_t before = xbase::error::error_generation();
+            if (!dottalk::expr::eval_rhs_avalue(&area, expr, v, &err)) {
+                if (!g_stopped && !err.empty() && err != g_reported)
+                    cli::cmdout::print_line(err);
+                if (xbase::error::error_generation() == before)
+                    xbase::error::set_last_error(xbase::error::e_invalid_argument());
+                return;
+            }
+            args.push_back(std::move(v));
+        }
+    }
+
+    dottalk::expr::UserFnEntry entry;
+    entry.name = def->name;
+    entry.origin = origin_name(def->origin);
+    entry.arity = static_cast<int>(def->params.size());
+    entry.definition = def;
+    Value result;
+    std::string error;
+    run_call(entry, std::move(args), &area, result, error);
 }
 } // namespace dottalk::dotscript

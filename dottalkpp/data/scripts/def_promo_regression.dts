@@ -1,0 +1,171 @@
+* def_promo_regression.dts
+* DotScript M6 -- DEFFN / DEFCMD promotion (AIF-218, E8, build plan M6).
+*
+* Proves opt-in DEFFN <name>([$p1[, ...]]) = <expr> and DEFCMD <name>([$p1[, ...]]) = <cmd>
+* alongside unchanged legacy forms (F44-F52). Fixture-free; cleans up session DEFFN/DEFCMD.
+
+ECHO OFF
+STOP_ON_ERROR OFF
+
+* ---- P_T1: Usage examples run as documented (M6 exit gate) ----
+DEFFN DOUBLE($N) = $N * 2
+? "P_T1_deffn_usage:" + (DOUBLE(21) = 42)
+DEFFN GREET = hello
+? "P_T1_deffn_legacy_usage:" + (GREET() = "hello")
+
+DEFCMD SAY($MSG) = ? $MSG
+DEFCMD PING = pong
+? "DP-E1-BEGIN"
+SAY "hello"
+PING
+? "DP-E1-END"
+
+* ---- P_T2: Opt-in DEFFN 0-arg, multi-arg, composition ----
+DEFFN ZERO() = 40 + 2
+? "P_T2_deffn_zeroarg:" + (ZERO() = 42)
+DEFFN ADD($A, $B) = $A + $B
+? "P_T2_deffn_multiarg:" + (ADD(10, 32) = 42)
+
+FUNCTION DP_INC($X)
+    RETURN $X + 1
+ENDFUNC
+
+DEFFN COMPOSE($S, $N) = UPPER($S) + "-" + LTRIM(STR(DP_INC($N)))
+? "P_T2_deffn_compose:" + (COMPOSE("ok", 41) = "OK-42")
+
+* ---- P_T3: Opt-in DEFFN array pass-by-reference (C1) ----
+DEFFN FIRST($A) = $A[1]
+DEFFN SAME($A) = $A
+VAR DP_ARR = {7, 8, 9}
+? "P_T3_deffn_array_read:" + (FIRST($DP_ARR) = 7)
+VAR DP_ALIAS = SAME($DP_ARR)
+$DP_ALIAS[2] = 88
+? "P_T3_deffn_array_shared:" + ($DP_ARR[2] = 88)
+
+* ---- P_T4: Opt-in DEFFN arity, builtin guard, FUNCTION/DEFFN conflicts (F50) ----
+? "DP-E2-BEGIN"
+? ADD(1)
+? "DP-E2-END"
+
+? "DP-E3-BEGIN"
+DEFFN UPPER($S) = $S
+? "DP-E3-END"
+
+? "DP-E4-BEGIN"
+DEFFN DP_INC($X) = $X
+? "DP-E4-END"
+
+? "DP-E5-BEGIN"
+FUNCTION ADD($X)
+    RETURN $X
+ENDFUNC
+? "DP-E5-END"
+
+? "P_T4_guards_kept_defs:" + ((ADD(3, 4) = 7) AND (DP_INC(5) = 6) AND (UPPER("ab") = "AB"))
+
+* ---- P_T5: DEFFN LIST, FUNCTION LIST, FUNCTION INFO (F49, F57, F58) ----
+? "DP-L1-BEGIN"
+DEFFN LIST
+? "DP-L1-END"
+
+? "DP-L2-BEGIN"
+FUNCTION LIST
+? "DP-L2-END"
+
+? "DP-L3-BEGIN"
+FUNCTION INFO DOUBLE
+? "DP-L3-END"
+
+* ---- P_T6: UNDEFFN keeps FUNCTION (F48); redefine within DEFFN (F50) ----
+UNDEFFN DP_INC
+? "P_T6_undeffn_keeps_func:" + (DP_INC(10) = 11)
+
+DEFFN DP_FLIP = raw
+? "P_T6_redef_legacy:" + (DP_FLIP() = "raw")
+DEFFN DP_FLIP($X) = $X * 3
+? "P_T6_redef_optin:" + (DP_FLIP(5) = 15)
+DEFFN DP_FLIP = back
+? "P_T6_redef_back:" + (DP_FLIP() = "back")
+
+UNDEFFN ZERO
+UNDEFFN DP_FLIP
+
+* ---- P_T7: Opt-in DEFCMD 0-arg and multi-arg expressions (F47) ----
+VAR DP_OUT = ""
+DEFCMD DP_SET0() = VAR DP_OUT = "zero"
+DP_SET0
+? "P_T7_defcmd_zeroarg:" + ($DP_OUT = "zero")
+
+DEFCMD DP_JOIN($A, $B, $C) = VAR DP_OUT = $A + "|" + LTRIM(STR($B)) + "|" + LTRIM(STR($C))
+DP_JOIN "a, b", 10 + 5, DOUBLE(6)
+? "P_T7_defcmd_multiarg:" + ($DP_OUT = "a, b|15|12")
+
+* ---- P_T8: Opt-in DEFCMD array by reference (C1), local rebind, shadowing ----
+VAR DP_V = {10, 20}
+DEFCMD DP_PUT($A, $I, $VAL) = $A[$I] = $VAL
+DP_PUT $DP_V, 1, 99
+? "P_T8_defcmd_array_mutated:" + ($DP_V[1] = 99)
+
+DEFCMD DP_REBIND($A) = VAR A = 0
+DP_REBIND $DP_V
+? "P_T8_defcmd_rebind_local:" + ($DP_V[1] = 99)
+
+VAR DP_P = "outer"
+DEFCMD DP_SHADOW($DP_P) = VAR DP_OUT = $DP_P
+DP_SHADOW "inner"
+? "P_T8_defcmd_shadow:" + (($DP_OUT = "inner") AND ($DP_P = "outer"))
+
+* ---- P_T9: Opt-in DEFCMD called from FUNCTION sees caller LOCAL (D2) ----
+DEFCMD DP_USE_CALLER($K) = VAR DP_OUT = $DP_LOC + "-" + LTRIM(STR(DOUBLE($K)))
+
+FUNCTION DP_CALLER()
+    LOCAL $DP_LOC
+    VAR DP_LOC = "from_fn"
+    DP_USE_CALLER 7
+    RETURN $DP_OUT
+ENDFUNC
+
+? "P_T9_defcmd_sees_caller_local:" + (DP_CALLER() = "from_fn-14")
+
+* ---- P_T10: Opt-in DEFCMD arity, protected guard, DEFCMD LIST, UNDEFCMD ----
+? "DP-E6-BEGIN"
+DP_JOIN "only_one"
+? "DP-E6-END"
+
+? "DP-E7-BEGIN"
+DEFCMD USE($X) = ? $X
+? "DP-E7-END"
+
+? "DP-L4-BEGIN"
+DEFCMD LIST
+? "DP-L4-END"
+
+* ---- P_T11: Legacy backward compatibility (F44, F45) ----
+DEFFN DP_SPACE (kept)
+? "P_T11_space_stays_legacy:" + (DP_SPACE() = "(kept)")
+
+DEFCMD DP_LEG legacy_ok
+? "DP-E8-BEGIN"
+DP_LEG x y
+? "DP-E8-END"
+
+* ---- Cleanup session DEFFN and DEFCMD definitions ----
+UNDEFFN DOUBLE
+UNDEFFN GREET
+UNDEFFN ADD
+UNDEFFN COMPOSE
+UNDEFFN FIRST
+UNDEFFN SAME
+UNDEFFN DP_SPACE
+
+UNDEFCMD SAY
+UNDEFCMD PING
+UNDEFCMD DP_SET0
+UNDEFCMD DP_JOIN
+UNDEFCMD DP_PUT
+UNDEFCMD DP_REBIND
+UNDEFCMD DP_SHADOW
+UNDEFCMD DP_USE_CALLER
+UNDEFCMD DP_LEG
+
+? "DP-REGRESSION-DONE"

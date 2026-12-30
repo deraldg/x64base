@@ -19,6 +19,7 @@ const char* origin_name(FunctionOrigin origin) {
     switch (origin) {
         case FunctionOrigin::Function: return "FUNCTION";
         case FunctionOrigin::DefFn:    return "DEFFN";
+        case FunctionOrigin::DefCmd:   return "DEFCMD";
     }
     return "FUNCTION";
 }

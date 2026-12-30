@@ -416,6 +416,7 @@ On the s17 pattern. Read-only.
 | FOR, WHILE and UNTIL conditions, SET FILTER, REPLACE | Refused in v1 (`FUNC_CALL_CONTEXT`) | ruled: FQ3 |
 | SQLSEL, index keys, stored rules and triggers | Refused in v1 (`FUNC_CALL_CONTEXT`) | ruled: FQ3 |
 | SQL mode | Call statements follow the existing SQL-mode refusal (`src/cli/shell_api.cpp:400`) | new |
+| Opt-in DEFFN and DEFCMD (sec. 6, M6) | Selected when `(` follows `<NAME>` directly; legacy forms unchanged (F44-F45). Opt-in DEFFN uses the same frames, arity, depth and FQ3 rules as FUNCTION (F46); opt-in DEFCMD runs its one command line in a frame with comma-separated expression arguments (F47) | M6 (F44-F52) |
 
 M4 decisions on the nesting guards (build plan M4 item 2), added in v0.6:
 
@@ -877,6 +878,15 @@ refusals stand.
   promoted as `DOTSCRIPT_ARRAY_CALLS` (explicit run, 16 markers, 4 message
   blocks). The functions CLI test runs it under both entry points.
 
+## 21. M6 -- DEFFN and DEFCMD promotion (built in source)
+
+Built on the M4 branch per sec. 6 (F44-F52) and build plan M6:
+
+- **Opt-in detection (F45).** `is_optin_def_syntax` in `src/cli/dotscript_functions.cpp` selects the opt-in form only when `(` appears directly after `<NAME>` with no whitespace. Legacy `<NAME> = <text>` and `<NAME> <text>` (including `<NAME> (text)` with a space before `(`) stay on the legacy paths unchanged (F44).
+- **Opt-in DEFFN (F46, F48-F50, F52).** `DEFFN <NAME>([$p1[, ...]]) = <expression>` defines a `FunctionDef` with `FunctionOrigin::DefFn` and a one-line body `RETURN <expression>`, registered in `fn_custom` as a typed `UserFnEntry` with `origin = "DEFFN"`. It shares frames, parameter binding (arrays by reference, C1), arity (`FUNC_PARAM_COUNT`), depth (`FUNC_DEPTH`, 1000), FQ3 context refusals and `STOP_ON_ERROR` handling with `FUNCTION`. `DEFFN LIST` lists legacy and opt-in DEFFN entries only; `FUNCTION LIST` and `FUNCTION INFO` include opt-in DEFFN with `origin=DEFFN`. `UNDEFFN` removes legacy and opt-in DEFFN entries and refuses to remove `FUNCTION` definitions. Builtin and `FUNCTION` name conflicts are refused (`FUNC_REDEFINE_BUILTIN`, `FUNC_NAME_CONFLICT`); redefining within `DEFFN` (including legacy <-> opt-in) is allowed.
+- **Opt-in DEFCMD (F47-F50, F52).** `DEFCMD <NAME>([$p1[, ...]]) = <command line>` registers a session scratch command in `CommandRegistry` (preserving both built-in and non-scratch guards) backed by a `FunctionDef` with `FunctionOrigin::DefCmd`. Invoking `NAME expr1, expr2` splits top-level comma-separated expressions, checks arity and depth before evaluating arguments or allocating a frame, evaluates arguments via `eval_rhs_avalue` (arrays by reference, C1), and runs the body line in a `CallStack` frame (D2 local visibility). `DEFCMD LIST` prints legacy entries as `NAME = body` and opt-in entries as `NAME($P1, ...) = command`; `UNDEFCMD` removes both.
+- **Usage contracts and proof (F51).** `@dottalk.usage v1` headers and `USAGE` text in `src/cli/cmd_deffn.cpp` and `src/cli/cmd_defcmd.cpp` updated in the same slice. Proof: `dottalkpp/data/scripts/def_promo_regression.dts`, promoted as `DEFPROMO` (explicit-run, 19 markers and 12 message/list blocks). Legacy `DEF_FAMILY` stays unchanged.
+
 ## Change log
 
 | Date | Version | Change |
@@ -888,3 +898,4 @@ refusals stand.
 | 2026-12-29 | v0.5 | F_T6 added to DOTSCRIPT_FUNC (40 markers) after AIF-038 indexed assignment was merged into the M3 branch; sec. 18 updated. The F5 note on the bare indexed form comes from AIF-038 (owner ruling 2026-12-29). No function rule changed. |
 | 2026-12-29 | v0.6 | M4 built in source, waiting for the maintainer's run. Sec. 9 records each guard lifted or kept; loops in bodies enabled (FQ7); added sec. 19. |
 | 2026-12-29 | v0.7 | Owner ruling 2026-12-29: user calls allowed in indexed assignment. Added a sec. 9 row and sec. 20. |
+| 2026-12-29 | v0.8 | M6 built in source: opt-in DEFFN/DEFCMD promotion (F44-F52), usage contracts updated, DEFPROMO proof promoted. Added sec. 9 row and sec. 21. |

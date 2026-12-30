@@ -18,24 +18,30 @@
 // usage-access: DEFFN USAGE
 // summary:
 //   Define an ephemeral, session-only expression function at runtime, without a rebuild
-//   or source edit. The function resolves inside ? / CALC / WHERE via the fn_custom seam.
-//   Part of the RUNTIME_DEF_FAMILY lane (sibling to DEFCMD).
+//   or source edit. Supports an opt-in expression form with parameters and the legacy
+//   text-macro form. Part of the RUNTIME_DEF_FAMILY / AIF-218 M6 lane (sibling to DEFCMD).
 //
 // usage:
 //   DEFFN USAGE
 //   DEFFN LIST
+//   DEFFN <NAME>([$p1[, ...]]) = <expression>
 //   DEFFN <NAME> = <body-text>
 //   DEFFN <NAME> <body-text>
 //
 // examples:
+//   DEFFN DOUBLE($N) = $N * 2
+//   ? DOUBLE(21)         && -> 42
 //   DEFFN GREET = hello
 //   ? GREET()            && -> hello
 //
 // notes:
 //   Session-only; custom functions vanish on EXIT and are never written to disk.
-//   MVP body returns the stored text (arguments are accepted but ignored).
-//   DEFFN refuses to shadow a compiled-in builtin function; redefining your own custom
-//   function is OK. Remove with UNDEFFN.
+//   When '(' follows <NAME> directly, DEFFN defines a one-expression function whose
+//   body runs as RETURN <expression> with the same frames, parameter binding (arrays
+//   by reference), arity and depth rules as FUNCTION.
+//   Legacy <NAME> = <body-text> and <NAME> <body-text> keep returning stored text.
+//   DEFFN refuses to shadow a compiled-in builtin or a FUNCTION name; redefining
+//   your own DEFFN is OK. Remove with UNDEFFN (UNDEFFN never removes FUNCTION).
 //
 // risk:
 //   mutates_table_data: no
@@ -48,6 +54,7 @@
 
 #include "xbase.hpp"
 #include "textio.hpp"
+#include "cli/dotscript_functions.hpp"
 #include "cli/expr/fn_custom.hpp"
 #include "cli/command_output.hpp"
 #include "cli/ai_devtools_policy.hpp"   // dormant AI dev-tools permission gate
@@ -68,11 +75,14 @@ void print_deffn_usage()
         << "Usage:\n"
         << "  DEFFN USAGE\n"
         << "  DEFFN LIST\n"
+        << "  DEFFN <NAME>([$p1[, ...]]) = <expression>\n"
         << "  DEFFN <NAME> = <body-text>\n"
         << "  DEFFN <NAME> <body-text>\n"
         << "Notes:\n"
         << "  - Session-only; custom functions vanish on EXIT.\n"
-        << "  - Resolves in ? / CALC / WHERE; cannot shadow builtins; remove with UNDEFFN.\n";
+        << "  - Opt-in <NAME>(...) = <expression> evaluates in a frame like FUNCTION.\n"
+        << "  - Legacy <NAME> [=] <body-text> returns stored text.\n"
+        << "  - Cannot shadow builtins or FUNCTION names; remove with UNDEFFN.\n";
 }
 
 void print_deffn_list()
@@ -121,7 +131,13 @@ void cmd_DEFFN(xbase::DbArea&, std::istringstream& iss)
         }
     }
 
-    // Parse "<NAME> [=] <body>".
+    // M6 (F45-F46): opt-in expression form when '(' follows <NAME> directly.
+    if (dottalk::dotscript::is_optin_def_syntax(rest)) {
+        dottalk::dotscript::define_optin_deffn(rest);
+        return;
+    }
+
+    // Legacy form (F44): parse "<NAME> [=] <body>".
     std::istringstream ps(rest);
     std::string rawName;
     ps >> rawName;
@@ -148,7 +164,7 @@ void cmd_DEFFN(xbase::DbArea&, std::istringstream& iss)
     }
 
     // AIF-218 F50: a name held by a FUNCTION cannot be taken by DEFFN.
-    if (const auto held = dottalk::expr::find_user_fn(key)) {
+    if (const auto held = dottalk::expr::find_user_fn(key); held && held->origin != "DEFFN") {
         cli::cmdout::emit_error(dottalk::helpdata::MessageId::FuncNameConflict,
                                 xbase::error::e_invalid_argument(),
                                 {{"name", key}, {"origin", held->origin}});
@@ -214,12 +230,22 @@ void cmd_UNDEFFN(xbase::DbArea&, std::istringstream& iss)
         return;
     }
 
-    if (!dottalk::expr::find_custom_fn(key)) {
-        std::cout << "UNDEFFN: no custom function named '" << key << "'.\n";
-        return;
-    }
     if (dottalk::expr::is_builtin_fn(key)) {
         std::cout << "UNDEFFN: '" << key << "' is a builtin function; cannot remove.\n";
+        return;
+    }
+    if (const auto user = dottalk::expr::find_user_fn(key)) {
+        if (user->origin == "DEFFN") {
+            dottalk::expr::unregister_user_fn(key, "DEFFN");
+            std::cout << "UNDEFFN: removed " << key << "\n";
+            return;
+        }
+        std::cout << "UNDEFFN: '" << key << "' was defined with " << user->origin
+                  << "; UNDEFFN removes only DEFFN definitions.\n";
+        return;
+    }
+    if (!dottalk::expr::find_custom_fn(key)) {
+        std::cout << "UNDEFFN: no custom function named '" << key << "'.\n";
         return;
     }
 

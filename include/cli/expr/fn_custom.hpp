@@ -94,8 +94,11 @@ bool is_builtin_fn(const std::string& nameUpper);
 // find_custom_fn, custom_fn_names and unregister_custom_fn see text entries
 // only, and register_custom_fn does not replace a typed entry (F48-F50).
 
-// Adds a typed entry, or replaces one of the same origin. False on a conflict.
+// Adds a typed entry, or replaces one of the same origin (or a legacy DEFFN
+// when origin is "DEFFN", F50). False on a conflict.
 bool register_user_fn(UserFnEntry entry);
+// Removes a typed entry only if its origin matches (F48).
+bool unregister_user_fn(const std::string& name, const std::string& origin);
 // The returned pointer keeps the entry alive across a redefinition (F29).
 std::shared_ptr<const UserFnEntry> find_user_fn(const std::string& name);
 std::vector<std::shared_ptr<const UserFnEntry>> user_fns();   // sorted by name

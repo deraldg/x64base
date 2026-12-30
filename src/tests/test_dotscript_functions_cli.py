@@ -55,6 +55,16 @@ NEST_MESSAGES = ["self-call/recursive script call is not allowed",
                  "LOOP without ENDLOOP in the body."]
 CALLS = HAND.parents[1] / "dotscript_array_calls_regression.dts"
 CALLS_MARKERS = 16
+DEFPROMO = HAND.parents[1] / "def_promo_regression.dts"
+DEFPROMO_MARKERS = 19
+DEFPROMO_MESSAGES = [
+    "ADD takes 2 argument(s) but got 1.",
+    "UPPER is a built-in function and cannot be redefined.",
+    "DP_INC is already defined by FUNCTION.",
+    "ADD is already defined by DEFFN.",
+    "DP_JOIN takes 3 argument(s) but got 1.",
+    "DEFCMD: 'USE' is a protected built-in; cannot redefine.",
+]
 SCRIPT_DEPTH = 16  # kDotScriptMaxScriptDepth
 
 ONE = ["FUNCTION ONE1($A)", "RETURN $A", "ENDFUNC"]
@@ -112,6 +122,12 @@ CASES = [
      ["FUNCTION STOP3()", "LOCAL $X", "LOOP 3", "LOOP 3", "LOCAL $X", NEVER, "ENDLOOP", NEVER, "ENDLOOP", NEVER, "ENDFUNC",
       "STOP_ON_ERROR ERROR", "STOP3()", NEVER],
      ["ENDLOOP: STOPPED after 1 iteration(s)", "stopped (STOP_ON_ERROR ERROR)"], ["NEVER-RUN"]),
+    ("defcmd standalone without functions",
+     ["VAR out = 0", "DEFCMD BUMP($N) = VAR out = $N * 3", "BUMP 14", '? "R=" + $out', "UNDEFCMD BUMP"],
+     ["R=42"], ["Unknown command"]),
+    ("deffn depth cap",
+     ["DEFFN LOOPFN($N) = LOOPFN($N + 1)", "? LOOPFN(1)", "UNDEFFN LOOPFN", AFTER],
+     ["Call to LOOPFN exceeds the maximum call depth of 1000.", "AFTER-OK"], []),
 ]
 
 
@@ -157,7 +173,8 @@ def main():
             (Path(folder) / helper.name).write_text(helper.read_text(encoding="utf-8"), encoding="utf-8")
         cases = [*CASES, proof_case(folder), depth_case(folder),
                  proof_case(folder, NEST, "M4 proof script", NEST_MESSAGES, "DSN-REGRESSION-DONE"),
-                 proof_case(folder, CALLS, "array calls proof script", ["VAR error: division by zero"], "DSC-REGRESSION-DONE")]
+                 proof_case(folder, CALLS, "array calls proof script", ["VAR error: division by zero"], "DSC-REGRESSION-DONE"),
+                 proof_case(folder, DEFPROMO, "M6 DEFPROMO proof script", DEFPROMO_MESSAGES, "DP-REGRESSION-DONE")]
         for nested in (False, True):
             for name, lines, want, forbid in cases:
                 code, said = run(engine, folder, lines, nested)
@@ -177,6 +194,10 @@ def main():
                     got = re.findall(r"C_T\w+:(\.[TF]\.)", said)
                     if got != [".T."] * CALLS_MARKERS:
                         problems.append(f"{got.count('.T.')} of {CALLS_MARKERS} markers true")
+                if name == "M6 DEFPROMO proof script":
+                    got = re.findall(r"P_T\w+:(\.[TF]\.)", said)
+                    if got != [".T."] * DEFPROMO_MARKERS:
+                        problems.append(f"{got.count('.T.')} of {DEFPROMO_MARKERS} markers true")
                 if name == "script depth cap" and said.count("DOTSCRIPT: running") != SCRIPT_DEPTH:
                     problems.append("wrong number of scripts ran")
                 if code != 0:
@@ -186,7 +207,7 @@ def main():
                       + (": " + "; ".join(problems) if problems else ""))
                 if problems and "-v" in sys.argv:
                     print(said)
-    total = 2 * (len(CASES) + 4)
+    total = 2 * (len(CASES) + 5)
     print(f"{total - failed} of {total} cases held")
     return 1 if failed else 0
 
