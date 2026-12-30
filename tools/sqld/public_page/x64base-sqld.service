@@ -13,6 +13,9 @@ After=network.target
 [Service]
 User=x64sqld
 Group=x64sqld
+SupplementaryGroups=x64practice
+# The page removes a practice copy that is put away, with all this server made in it.
+UMask=0007
 ExecStart=/opt/x64base/bin/x64base_sqld --config /etc/x64base/sqld.json
 WorkingDirectory=/var/lib/x64base-sqld
 KillMode=mixed
@@ -20,11 +23,12 @@ TimeoutStopSec=20
 Restart=always
 RestartSec=2
 LogsDirectory=x64base-sqld
-ReadWritePaths=/var/lib/x64base-sqld/tmp /var/lib/x64base-sqld/tables
+ReadWritePaths=/var/lib/x64base-sqld/tmp /var/lib/x64base-sqld/tables /var/lib/x64base-practice
 # The backstop behind sqld.json's limits: the page and Caddy keep a fifth of the processor.
 MemoryMax=600M
 CPUQuota=80%
-TasksMax=64
+# Two for each connection of sqld.json, and some to spare.
+TasksMax=100
 MemoryDenyWriteExecute=yes
 NoNewPrivileges=yes
 ProtectSystem=strict

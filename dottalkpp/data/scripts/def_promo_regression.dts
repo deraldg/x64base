@@ -149,6 +149,50 @@ DEFCMD DP_LEG legacy_ok
 DP_LEG x y
 ? "DP-E8-END"
 
+* ---- P_T12: opt-in DEFFN refuses reserved SQL aggregate names, like FUNCTION ----
+? "DP-E9-BEGIN"
+DEFFN SUM($X) = $X
+DEFFN COUNT($X) = $X
+DEFFN AVG($X) = $X
+? "DP-E9-END"
+DEFFN DP_DSUM($X) = $X + 1
+? "P_T12_sql_aggregate_refused:" + (DP_DSUM(1) = 2)
+
+* ---- P_T13: a macro in an opt-in DEFCMD body expands once across a nested call ----
+SET VAR DP_M = 100
+VAR DP_CNT = 0
+FUNCTION DP_BUMP($X)
+    VAR DP_CNT = $DP_CNT + 1
+    SET VAR DP_M = 200
+    RETURN $X
+ENDFUNC
+DEFCMD DP_MAC($X) = VAR DP_OUT = $X + &DP_M
+DP_MAC DP_BUMP(1)
+? "P_T13_defcmd_macro_once:" + (($DP_OUT = 101) AND ($DP_CNT = 1))
+SET VAR DP_M = 100
+DEFCMD DP_MACARG($X) = VAR DP_OUT = $X
+DP_MACARG &DP_M
+? "P_T13_defcmd_macro_argument:" + ($DP_OUT = 100)
+
+* ---- P_T14: a function that returns inside an IF, called from opt-in forms, leaves no false E15 report ----
+FUNCTION DP_SIGN($N)
+    IF $N < 0
+        RETURN -1
+    ENDIF
+    RETURN 1
+ENDFUNC
+DEFCMD DP_CALLSIGN($N) = VAR DP_OUT = DP_SIGN($N)
+DEFFN DP_DSIGN($N) = DP_SIGN($N)
+STOP_ON_ERROR ERROR
+? "DP-E10-BEGIN"
+DP_CALLSIGN -5
+VAR DP_R1 = $DP_OUT
+? "DP-E10-END"
+? "P_T14_defcmd_calls_return_in_if:" + ($DP_R1 = -1)
+? "P_T14_deffn_calls_return_in_if:" + (DP_DSIGN(-5) = -1)
+? "P_T14_after_ok:" + (1 = 1)
+STOP_ON_ERROR OFF
+
 * ---- Cleanup session DEFFN and DEFCMD definitions ----
 UNDEFFN DOUBLE
 UNDEFFN GREET
@@ -166,6 +210,12 @@ UNDEFCMD DP_PUT
 UNDEFCMD DP_REBIND
 UNDEFCMD DP_SHADOW
 UNDEFCMD DP_USE_CALLER
+UNDEFFN DP_DSUM
+UNDEFFN DP_DSIGN
+
 UNDEFCMD DP_LEG
+UNDEFCMD DP_MAC
+UNDEFCMD DP_MACARG
+UNDEFCMD DP_CALLSIGN
 
 ? "DP-REGRESSION-DONE"

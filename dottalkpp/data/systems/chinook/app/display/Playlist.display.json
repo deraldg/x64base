@@ -1,0 +1,14 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "name": "Playlist",
+  "table": "Playlist",
+  "description": "Captions for the Chinook app.",
+  "fields": [
+    {"name": "PlaylistId", "type": "I", "display": {"caption": "Playlist ID"}},
+    {"name": "Name", "type": "C", "length": 120, "display": {"caption": "Name"}}
+  ]
+}

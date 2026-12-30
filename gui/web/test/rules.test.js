@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: test
-// owns: the page's rules, without a server: pictures, values and the menu
+// owns: the page's rules, without a server: pictures, values, the menu and the themes
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
@@ -13,7 +13,8 @@ import { caption, menuRows, planMenu } from '../lib/menu.js';
 import { applyForType } from '../lib/picture.js';
 import { findScreen, listOf, readScreens, screenRows, sheetOf } from '../lib/screens.js';
 import { shownText } from '../lib/shown.js';
-import { asWord, literal } from '../lib/sql.js';
+import { asWord, askedBy, literal, rowsOf } from '../lib/sql.js';
+import { readTheme } from '../lib/theme.js';
 
 const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean);
 
@@ -65,6 +66,16 @@ test("Cascade's own menu draws whole, with nothing to fix", () => {
     ['file.open_table', 'edit.copy', ...Array(8).fill('open.screen'), 'view.text_larger', 'view.text_smaller', 'view.text_normal', 'help.menu', 'help.about']);
 });
 
+test('the items that change a row are on only with a practice copy', () => {
+  const edit = (practice) => {
+    const all = (list) => list.flatMap((i) => (i.under ? all(i.under) : [i]));
+    return all(planMenu(menuRows(csv('menu/CASCADE_App_Menu.csv')), ['CASCADE_Items'], cascade().screens, practice).bar).filter((i) => /^row\.(edit|add|delete)$/.test(i.action));
+  };
+  assert.deepEqual(edit('on').map((i) => [i.action, !!i.why]).sort(), [['row.add', false], ['row.delete', false], ['row.edit', false]]);
+  for (const other of ['', 'off', 'lost']) assert.ok(edit(other).every((i) => i.why));
+  assert.match(edit('off')[0].why, /Try editing/);
+});
+
 test('a menu leaves the browser its own keys, and says when there are no screens', () => {
   const { bar } = planMenu(menuRows(csv('menu/CASCADE_App_Menu.csv')), []);
   const go = bar[2].under[0].under[0];
@@ -84,7 +95,14 @@ test("Cascade's own screens are all drawn", () => {
   const lists = [...doc.parts.values()].filter((p) => p.kind === 'grid').map((p) => listOf(doc, p.id));
   assert.equal(lists.filter((l) => l.follows).length, 36);
   for (const l of lists) assert.equal(l.follows?.list, l.id.endsWith('G0') ? undefined : l.id.replace(/G\d+$/, 'G0'), l.id);
-  assert.deepEqual(listOf(doc, 'M1T1G1'), { id: 'M1T1G1', caption: 'Sales orders', table: 'CASCADE_Sales_Orders', fields: [], select: '', rows: 50, follows: { list: 'M1T1G0', field: 'Customer_ID' } });
+  assert.deepEqual(listOf(doc, 'M1T1G1'), { id: 'M1T1G1', caption: 'Sales orders', table: 'CASCADE_Sales_Orders', fields: [], select: '', rows: 50, follows: { list: 'M1T1G0', field: 'Customer_ID' }, selector: '' });
+  // A grid says where its row selector is; a wrong word leaves it out, with the reason.
+const said = (where) => {
+    const { columns, rows } = csv('screens/CASCADE_App_Screens.csv'), at = columns.findIndex((c) => c.name.toUpperCase() === 'PROPS');
+    return readScreens(screenRows({ columns, rows: rows.map((r) => (r.includes('M1T1G1') ? r.with(at, `${r[at]}\nRowSelector = ${where}`) : r)) }));
+  };
+  assert.equal(listOf(said('Right'), 'M1T1G1').selector, 'right');
+  assert.match(said('middle').problems.join(), /M1T1G1 is left out: RowSelector middle is not left, right, both or none/);
 });
 
 test('a screen opens on the tab that was asked for', () => {
@@ -123,6 +141,13 @@ test('a screen row that is wrong is named, and the rest is drawn', () => {
   assert.match(readScreens([{ ...row('DOC', '', ''), reckind: 'DOC', source: 'View = v AS SELECT * FROM w\nView = w AS SELECT * FROM v' }]).error, /reads itself/);
 });
 
+test('a list that follows another reads only its rows, also when it is a view', () => {
+  assert.equal(rowsOf('A', '', ''), 'SELECT * FROM A');
+  assert.equal(rowsOf('A', '', 'ID = (1)'), 'SELECT * FROM A WHERE ID = (1)');
+  assert.equal(rowsOf('A', 'SELECT ID FROM B', ''), 'SELECT ID FROM B');
+  assert.equal(rowsOf('A', 'SELECT ID FROM B ORDER BY ID', 'ID = (1)'), 'SELECT * FROM (SELECT ID FROM B ORDER BY ID) v WHERE ID = (1)');
+});
+
 test('a value becomes a literal, or is refused', () => {
   assert.equal(literal('N', '-12.50'), '(-12.50)');
   assert.equal(literal('N', '1 OR 1=1'), undefined);
@@ -155,4 +180,48 @@ test('captions', () => {
   assert.deepEqual(caption('E&xit'), { text: 'Exit', letter: 'X', at: 1 });
   assert.deepEqual(caption('R&&D'), { text: 'R&D', letter: '', at: -1 });
   assert.equal(caption('End&').text, 'End');
+});
+
+test('every theme that ships is complete, and its words can be read on its colors', () => {
+  const shipped = csv('../../../apps/HOUSE_Themes.csv');
+  const light = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  };
+  const on = { ink: ['paper', 'head', 'bar', 'band', 'desk'], faint: ['paper', 'bar', 'band', 'desk'], 'on-pick': ['pick'], mark: ['paper', 'head'], 'on-mark': ['mark'] };
+  assert.deepEqual(shipped.rows.map((r) => r[0]), ['GREENBAR', 'FOXPRO', 'DBASE', 'CLIPPER']);
+  for (const [id] of shipped.rows) {
+    const { colors, problems } = readTheme(shipped, id.toLowerCase());
+    assert.deepEqual(problems, []);
+    assert.equal(Object.keys(colors).length, 26);
+    for (const end of ['light', 'dark']) for (const [words, grounds] of Object.entries(on)) for (const ground of grounds) {
+      const [a, b] = [light(colors[`--${words}-${end}`]), light(colors[`--${ground}-${end}`])];
+      assert.ok(Math.max(a, b) / Math.min(a, b) >= 4.5, `${id} ${end}: ${words} on ${ground}`);   // WCAG 2 AA
+    }
+  }
+});
+
+test('a theme that is wrong is said, and only colors reach the page', () => {
+  const { columns, rows } = csv('../../../apps/HOUSE_Themes.csv'), at = (name) => columns.findIndex((c) => c.name === name);
+  const row = [...rows[0]];
+  row[at('Paper_Light')] = 'red;}body{display:none'; row[at('Stripe_Rows')] = '7';
+  const { colors, stripe, problems } = readTheme({ columns, rows: [row] }, 'GREENBAR');
+  assert.ok(!('--paper-light' in colors) && colors['--paper-dark'] === '#18211b');
+  assert.equal(stripe, 3);
+  assert.match(problems.join(' '), /Paper_Light must be a color.*Stripe_Rows must be 0, 1, 2 or 3, not "7"/);
+  assert.match(readTheme({ columns, rows }, 'PLAID').problems[0], /There is no theme PLAID\. The themes are: GREENBAR, FOXPRO, DBASE, CLIPPER\./);
+});
+
+test('a reader picks a theme, and the app\'s own is used when there is no such one', () => {
+  const columns = [{ name: 'Theme_ID' }, { name: 'Title' }], rows = [['GREENBAR', 'Green-bar paper'], ['FOXPRO', 'FoxPro']];
+  assert.equal(readTheme({ columns, rows }, 'GREENBAR', 'foxpro').id, 'FOXPRO');
+  assert.equal(readTheme({ columns, rows }, 'GREENBAR', 'PLAID').id, 'GREENBAR');
+  const { own, all } = readTheme({ columns, rows }, 'greenbar', 'FOXPRO');
+  assert.deepEqual([own, all], ['GREENBAR', [{ id: 'GREENBAR', title: 'Green-bar paper' }, { id: 'FOXPRO', title: 'FoxPro' }]]);
+  assert.equal(readTheme({ columns, rows }, 'PLAID', '').all.length, 2, 'a wrong name still leaves the choice');
+});
+
+test('a query that a link brings', () => {
+  assert.equal(askedBy(`#ask=${encodeURIComponent('SELECT 100%\nFROM a')}`), 'SELECT 100%\nFROM a');
+  for (const none of ['', '#', '#rows', '#ask=', '#ask=%E0%A4%A']) assert.equal(askedBy(none), '');
 });

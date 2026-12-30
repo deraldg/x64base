@@ -7,6 +7,7 @@
 // owner: member.derald
 // status: experimental
 import path from 'node:path';
+import { WITHOUT_APP } from './lib/apps.js';
 
 const repo = path.resolve(import.meta.dirname, '../..');   // the XWP client is in bindings/js
 
@@ -14,8 +15,12 @@ export default {
   turbopack: { root: repo },
   outputFileTracingRoot: repo,
   output: process.env.UIDEF_WEB_STANDALONE ? 'standalone' : undefined,   // tools/sqld/public_page/bundle.sh: a copy that needs no npm
+  // The page shows no pictures, so the copy leaves out Next.js's picture program (45 MB, LGPL).
+  images: { unoptimized: true },
+  outputFileTracingExcludes: { '*': ['**/node_modules/sharp/**', '**/node_modules/@img/**', '**/node_modules/@emnapi/**', '**/node_modules/detect-libc/**', '**/node_modules/semver/**'] },
   poweredByHeader: false,
   devIndicators: false,
+  rewrites: async () => ({ beforeFiles: WITHOUT_APP }),
   headers: async () => [{
     source: '/((?!_next/static).*)',
     headers: [

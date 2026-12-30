@@ -1,0 +1,11 @@
+* Every block is closed. Nothing may be reported.
+IF 1 = 1
+    VAR ub_n = $ub_n + 1
+ENDIF
+LOOP 2
+    VAR ub_n = $ub_n + 1
+ENDLOOP
+SCAN
+    VAR ub_n = $ub_n + 1
+ENDSCAN
+IF USAGE

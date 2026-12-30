@@ -12,6 +12,7 @@
 // the reasons for it are unchanged, and the comments that carried those
 // reasons came along.
 #include "uidef_grid.hpp"
+#include "uidef_paper.hpp"
 #include "uidef_date_text.hpp"
 
 #include <wx/wx.h>
@@ -460,12 +461,14 @@ void copy_row(wxWindow* top) {
 
 void set_host(const Host& host) { g_host = host; }
 
-namespace {
-
 bool dark_desktop() {
     const wxColour c = wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX);
     return c.Red() * 299 + c.Green() * 587 + c.Blue() * 114 < 128000;
 }
+
+namespace {
+
+Look g_look;
 
 // Which row of each painted grid is bold now, and in which font.
 struct Marked { long row = -1; wxFont font; };
@@ -489,11 +492,18 @@ void mark_selected(wxListCtrl* grid, Marked& m) {
 
 } // namespace
 
-wxColour band_colour() { return dark_desktop() ? wxColour(36, 62, 44) : wxColour(208, 232, 208); }
-wxColour locked_colour() { return dark_desktop() ? wxColour(84, 84, 84) : wxColour(208, 208, 208); }
+void set_look(const Look& look) { g_look = look; }
+wxColour band_colour() { return g_look.on ? g_look.band : dark_desktop() ? wxColour(36, 62, 44) : wxColour(208, 232, 208); }
+wxColour locked_colour() { return g_look.on ? g_look.locked : dark_desktop() ? wxColour(84, 84, 84) : wxColour(208, 208, 208); }
+
+wxColour paper_colour() { return g_look.on ? g_look.paper : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW); }
+wxColour soft_colour() { return g_look.on ? g_look.soft : wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT); }
+wxColour ground_colour() { return g_look.on ? g_look.ground : wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE); }
+int stripe() { return g_look.stripe; }
 
 void paint_row(wxListCtrl* grid, long row) {
-    if (row % 2) grid->SetItemBackgroundColour(row, band_colour());
+    uidef::paper::watch(grid);
+    if (g_look.stripe > 0 && row / g_look.stripe % 2) grid->SetItemBackgroundColour(row, band_colour());
     if (!grid->HasFlag(wxLC_SINGLE_SEL) || g_marked.count(grid)) return;
     g_marked[grid];
     grid->Bind(wxEVT_IDLE, [grid](wxIdleEvent& e) {
@@ -504,6 +514,13 @@ void paint_row(wxListCtrl* grid, long row) {
         e.Skip();
         if (e.GetEventObject() == grid) g_marked.erase(grid);
     });
+}
+
+void repaint(wxListCtrl* grid) {
+    for (long row = 0; row < grid->GetItemCount(); ++row) {
+        const bool band = g_look.stripe > 0 && row / g_look.stripe % 2;
+        grid->SetItemBackgroundColour(row, band ? band_colour() : grid->GetBackgroundColour());
+    }
 }
 
 bool visible(wxWindow* w) {
@@ -571,6 +588,7 @@ constexpr int kFitMost = 48;     // cells; a longer text is cut, and Copy row ha
 void fit_columns(wxListCtrl* grid) { g_fit[grid] = {}; }
 
 void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
+    uidef::paper::watch(grid);   // also a list that has no rows
     g_data[grid] = &data;
     View& view = g_view[grid];
     view.stream = &s;

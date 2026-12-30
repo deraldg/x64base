@@ -188,7 +188,7 @@ than invented. The **key vocabulary is closed and keyed by `RECKIND`**.
 | --- | --- |
 | `DOC` | `sourcefile`, `contract`, `version`, `title`, `origin`, `kind` |
 | `FONT` | `name`, `size`, `metrics`, `bold`, `italic` |
-| `OBJ` | `caption`, `columns`, `columnwidths`, `fill`, `filter`, `mask`, `minpane`, `order`, `readonly`, `rowlimit`, `shows`, `weight` |
+| `OBJ` | `caption`, `columns`, `columnwidths`, `fill`, `filter`, `mask`, `minpane`, `order`, `readonly`, `rowlimit`, `rowselector`, `shows`, `weight` |
 
 Keys are matched case-insensitively and stored lowercase.
 
@@ -221,6 +221,7 @@ when all four backends can each say what they do with it.
 | `order` | `grid` | `physical`, `ordered` | the stream's nav mode -- see below |
 | `readonly` | `grid`, `detail` | boolean | must not be false |
 | `rowlimit` | `grid` | 1..200 | `next_page(max_rows)` |
+| `rowselector` | `grid` | `left`, `right`, `both`, `none` | none: a strip beside the rows, one hole for each; a click selects the row (wx and web) |
 | `shows` | `statusbar` | subset of `rows limit order root recno status` | what the frame reports |
 
 **`Order` is a MODE, not an index format.** It was three values until the engine
@@ -532,6 +533,7 @@ document said before they existed, so silence is never a finding.
 | `REFUSE` | `Order` is not `physical` or `ordered` | 4c |
 | `DEGRADE` | `Order` is `inx` or `cnx` -- read as `ordered`, format is the engine's choice | R73 |
 | `REFUSE` | `RowLimit` is not a positive integer | 4c |
+| `REFUSE` | `RowSelector` is not left, right, both or none | 4c |
 | `DEGRADE` | `RowLimit` exceeds 200 -- the house browser clamps, and a reader that clamps must say so | 4c |
 | `REFUSE` | `ColumnWidths` entry count differs from the spec's column count | 4c |
 | `REFUSE` | `statusbar` `Shows` names something outside `rows limit order root recno status` | 4b(c) |

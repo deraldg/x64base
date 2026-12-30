@@ -1,0 +1,20 @@
+[
+  {
+    "ask": "What does the creamery sell, and how much of it?",
+    "note": "The first answer is not yogurt.",
+    "app": "creamery",
+    "sql": "SELECT p.NAME, p.UNIT, SUM(l.QTY) AS SOLD\nFROM ORDER_LINES l\nJOIN PARTS p ON p.PART = l.PART\nGROUP BY p.NAME, p.UNIT\nORDER BY SOLD DESC"
+  },
+  {
+    "ask": "Which kinds of music does the store have the most of?",
+    "note": "Counts the tracks of each genre.",
+    "app": "chinook",
+    "sql": "SELECT g.Name, COUNT(*) AS Tracks\nFROM Track t\nJOIN Genre g ON g.GenreId = t.GenreId\nGROUP BY g.Name\nORDER BY Tracks DESC"
+  },
+  {
+    "ask": "Who placed the largest orders at the factory?",
+    "note": "Puts two tables together: customers and their orders.",
+    "app": "cascade",
+    "sql": "SELECT c.Customer_Name, o.SO_Number, o.Total_Amount\nFROM CASCADE_Sales_Orders o\nJOIN CASCADE_Customers c\n  ON c.Customer_ID = o.Customer_ID\nORDER BY o.Total_Amount DESC"
+  }
+]

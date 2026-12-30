@@ -7,12 +7,15 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: dottalkpp/data/apps/start_house_app.sh [<App_ID> [--reset | --check] [--server host:port/db [--member key]]]
+# entry: dottalkpp/data/apps/start_house_app.sh [<App_ID> [--reset | --check | --copy] [--server host:port/db [--member key]]]
 #
 # With no App_ID it lists the apps. Needs a root build with the Workbench on and
 # LMDB indexes:
 #   cmake -S . -B build-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON -DDOTTALK_INDEX_MODE=LMDB
 #   cmake --build build-wb --target dottalkpp house_app cascade_app sap_app
+# --copy makes the app's data copy, with its captions, when there is none, and starts
+# nothing (tools/sqld/public_page/bundle.sh packs such copies). It needs no window
+# system and no app program.
 # --reset moves the old copy aside (data.old-<stamp>); nothing is deleted.
 # --server: the app asks x64base_sqld and opens no table itself, with the same
 # rules as Start-HouseApp.ps1 -Server (default member member.ai.cascadeapp; the
@@ -31,7 +34,7 @@ CHECK="$BUILD/uidef/house_app_check"
 ID="$1"; shift
 WHAT=""; SERVER=""; MEMBER="member.ai.cascadeapp"
 while [[ $# -gt 0 ]]; do case "$1" in
-  --reset|--check) WHAT="$1"; shift ;;
+  --reset|--check|--copy) WHAT="$1"; shift ;;
   --server) SERVER="${2:-}"; shift; shift || true
     [[ "$SERVER" =~ ^[^:/]+:[0-9]+/.+$ ]] || { echo "--server must be host:port/database, e.g. 127.0.0.1:8766/cascade"; exit 1; } ;;
   --member) MEMBER="${2:?--member needs a member key}"; shift 2 ;;
@@ -46,6 +49,7 @@ DATA="$APP/data"
 DBF="$DATA/dbf"
 SHIPPED="$APP/menu/${row[Menu]}.dbf"
 MENU="$DBF/${row[Menu]}.dbf"
+THEMES="$DBF/HOUSE_Themes.dbf"
 EXE="$BUILD/uidef/${row[Program]}"
 
 check() {
@@ -63,10 +67,11 @@ start_client() {
     echo "USER ADD $MEMBER AI ; USER GRANT data.sql.read TO $MEMBER ; USER GRANT data.sql.write TO $MEMBER ; USER TOKEN $MEMBER ; USER SAVE"
     exit 1; }
   [[ -f "$menu" ]] || menu="$SHIPPED"
+  [[ -f "$THEMES" ]] || THEMES="$HERE/HOUSE_Themes.dbf"
   mkdir -p "$logs"; cd "$APP/client"
   echo "Client mode: server $SERVER as $MEMBER (no local tables opened)"
   unset UIDEF_DBF_ROOT UIDEF_LMDB_ROOT
-  UIDEF_DATA_ROOT="$ROOT" UIDEF_MENU="$menu" UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" \
+  UIDEF_DATA_ROOT="$ROOT" UIDEF_MENU="$menu" UIDEF_THEMES="$THEMES" UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" \
     UIDEF_SERVER="$SERVER" UIDEF_SERVER_MEMBER="$MEMBER" UIDEF_SERVER_TOKEN_FILE="$token" \
     exec "$EXE" > "$logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1
 }
@@ -85,7 +90,7 @@ if [[ -d "$DATA" ]] && [[ "$WHAT" == "--reset" || ( -n "$STAMP" && "$(cat "$DATA
   mv "$DATA" "$APP/data.old-$(date +%Y%m%d-%H%M%S)"
   echo "Old copy moved aside (not deleted)."
 fi
-[[ -x "$EXE" ]] || { echo "${row[Program]} is not built at $EXE (set HOUSE_APP_BUILD)"; exit 1; }
+[[ "$WHAT" == "--copy" || -x "$EXE" ]] || { echo "${row[Program]} is not built at $EXE (set HOUSE_APP_BUILD)"; exit 1; }
 
 # True when the app takes this file's table: every table, or the ones listed.
 listed() { local t="${1##*/}"; [[ -z "${row[Table_List]}" || " ${row[Table_List]} " == *" ${t%.*} "* ]]; }
@@ -113,7 +118,7 @@ if [[ ! -d "$DBF" ]]; then
   if [[ -f "$SCHEMAS/SYSDISPFLD.dbf" ]]; then cp -r "$SCHEMAS" "$DATA/schemas"
   elif [[ -d "$CAPTIONS" ]]; then
     mkdir -p "$DATA/schemas"
-    first="$(ls "$DBF"/*.dbf | head -1)"
+    all=("$DBF"/*.dbf); first="${all[0]}"   # not ls | head: ls can stop the script when head has left
     { for j in "$CAPTIONS"/*.domains.json; do [[ -f "$j" ]] && echo "DDL DISPLAY FROM $j TO $first"; done
       for j in "$CAPTIONS"/*.display.json; do t="${j##*/}"; t="$DBF/${t%.display.json}.dbf"
         [[ -f "$t" ]] && echo "DDL DISPLAY FROM $j TO $t"; done; true; } > "$DATA/captions.dts"
@@ -128,9 +133,15 @@ if [[ -n "${row[Keys]}" && ! -f "$DATA/keys.log" ]]; then
   (cd "$DATA" && "$CLI" --script "$DATA/keys.dts" > "$DATA/keys.log" 2>&1) || true
 fi
 
-# The app's menu is a table; a copy without it gets the shipped one.
+# The app's menu and its colors are tables; a copy without them gets the shipped ones.
 [[ -f "$MENU" ]] || cp "$SHIPPED" "$MENU"
+[[ -f "$THEMES" ]] || cp "$HERE/HOUSE_Themes.dbf" "$THEMES"
 said="$(check)" || echo "$said"
+if [[ "$WHAT" == "--copy" ]]; then
+  # The designed screens too: a page reads them from the same database.
+  if [[ -n "${row[Screens]}" ]]; then for f in "$APP/screens/${row[Screens]}".*; do case "$f" in *.dbf|*.dtx) cp "$f" "$DBF"/ ;; esac; done; fi
+  echo "The copy is in $DATA"; exit 0
+fi
 
 # Every run: copy in a missing CDX, then build an LMDB env from the copy's
 # current rows for each table that has none (same rule as Start-HouseApp.ps1).
@@ -159,5 +170,5 @@ cd "$DATA"
 unset UIDEF_SERVER UIDEF_SERVER_MEMBER UIDEF_SERVER_TOKEN_FILE
 # For an app with input forms (Work): what runs work/work.py, and what writes its tables.
 export UIDEF_PYTHON="${UIDEF_PYTHON:-python3}" UIDEF_ENGINE="$CLI"
-UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" \
+UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" UIDEF_THEMES="$THEMES" \
   UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" exec "$EXE" > "$DATA/logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1

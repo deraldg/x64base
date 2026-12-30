@@ -347,7 +347,7 @@ def main(argv=None) -> int:
     W("public/")
     W("|- artifacts/           THE AUTHORITIES the site binds to:")
     W("|  |- documentation-progress-v1.json   11 of 13 freshness contracts read this")
-    W("|  |- current-work-v1.json             generated task feed")
+    W("|  |- dev-queue-v1.json                dev queue and projects")
     W("|  '- site-release.json                release stamp")
     W("|- downloads/current/   DEVELOPER_MANUAL_LATEST.json + staged manual")
     W("|- diagrams/            generated images; sources live in diagrams/")

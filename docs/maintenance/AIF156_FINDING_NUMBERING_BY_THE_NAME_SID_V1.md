@@ -34,6 +34,16 @@ built around it (a notice, then the exception K-h kept)
 without asking where it came from. The industry form is a declared property
 of an integer column (SQL IDENTITY, VFP AUTOINC, dBASE 7 "+"), never a name.
 
+## Progress
+
+- A1 (PR 950, 2026-12-25 PT): an x64 table's one-field primary key draws from the header counter.
+- A2 (2026-12-30 PT): a VFP table numbers a field declared AUTOINC from the
+  counter in its own field descriptor (`src/xbase/vfp_autoinc.cpp`), byte for
+  byte as Visual FoxPro 9 writes it. Visual FoxPro added rows to our table and
+  we went on after it. IMPORT and legacy INSERT now number the field too, also
+  the x64 primary key, which both left blank.
+- Still to come: A3 (classic, in the key catalog) and A4 (the name rule ends).
+
 ## Lesson
 
 When a behaviour keys on one literal name, ask whether the name is the design

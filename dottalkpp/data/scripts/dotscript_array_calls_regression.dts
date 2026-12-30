@@ -121,4 +121,30 @@ $dsc_a[1] = DSC_TICK()
 FORMULA "DSC-E4-END"
 ? "C_T5_nothing_written:" + (($dsc_a[1] = 1) AND ($dsc_a[2] = 2))
 
+* ---- C_T6 review #2014/#2020: macro expansion stays once across resume ----
+VAR dsc_m = {{1,2,3},{4,5,6},{7,8,9}}
+SET VAR dsc_mac = 1
+FUNCTION DSC_GROW($x)
+    SET VAR dsc_mac = 1,1,1,1,1,1
+    RETURN $x
+ENDFUNC
+FUNCTION DSC_DOIT()
+    VAR dsc_m[DSC_GROW(1), &dsc_mac] = 50
+    RETURN 1
+ENDFUNC
+? "C_T6_macro_grow_no_oob:" + ((DSC_DOIT() = 1) AND ($dsc_m[1][1] = 50))
+VAR dsc_a = {0}
+VAR dsc_ticks = 0
+SET VAR dsc_mac2 = 10
+FUNCTION DSC_BUMP($x)
+    VAR dsc_ticks = $dsc_ticks + 1
+    SET VAR dsc_mac2 = 99
+    RETURN $x
+ENDFUNC
+FUNCTION DSC_DO_BUMP()
+    VAR dsc_a[1] = DSC_BUMP(5) + &dsc_mac2
+    RETURN 1
+ENDFUNC
+? "C_T6_macro_value_once:" + ((DSC_DO_BUMP() = 1) AND ($dsc_a[1] = 15) AND ($dsc_ticks = 1))
+
 FORMULA "DSC-REGRESSION-DONE"

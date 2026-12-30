@@ -1,0 +1,14 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "name": "Artist",
+  "table": "Artist",
+  "description": "Captions for the Chinook app.",
+  "fields": [
+    {"name": "ArtistId", "type": "I", "display": {"caption": "Artist ID"}},
+    {"name": "Name", "type": "C", "length": 120, "display": {"caption": "Name"}}
+  ]
+}

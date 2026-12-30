@@ -183,7 +183,7 @@ bool load_site(const Provider& p, Site& out, std::string& err)
     return make_site(line, out, err);
 }
 
-TokenKind load_protected(const Provider& p, const fs::path& path, std::string& text, std::string& err,
+TokenKind load_protected(const Provider& /*p*/, const fs::path& path, std::string& text, std::string& err,
                          const std::string& redo)
 {
     text.clear();
@@ -205,7 +205,7 @@ TokenKind load_protected(const Provider& p, const fs::path& path, std::string& t
         LocalFree(plain_blob.pbData);
         return TokenKind::Protected;
 #else
-        (void)p; (void)redo;
+        (void)redo;
         err = path.filename().string() + " is DPAPI-encrypted (written on Windows) and cannot be read here";
         return TokenKind::None;
 #endif

@@ -50,7 +50,7 @@ key outside it, on a row this lane authored, is REPORTED.**
     DOC   sourcefile contract version title origin kind
     FONT  name size metrics bold italic
     OBJ   caption columns columnwidths fill filter mask minpane order
-          readonly rowlimit shows weight
+          readonly rowlimit rowselector shows weight
 
 `multiline` is deliberately absent from OBJ. It goes in when the four backends can
 each say what they do with it -- putting it in now on the strength of wanting it

@@ -128,6 +128,7 @@
 #include <string>
 
 #include "xbase_error_context.hpp"   // STOP_ON_ERROR: generation + trip check
+#include "unclosed_blocks.hpp"   // AIF-219 E15
 
 namespace {
 
@@ -313,7 +314,7 @@ static bool is_endloop_usage_request(const std::string& raw)
 class LoopRun final : public dottalk::blocks::Run {
 public:
     LoopRun(xbase::DbArea& a, size_t iters)
-        : Run(dottalk::blocks::Kind::Loop, a, loopblock::state().lines),
+        : Run(dottalk::blocks::BlockKind::Loop, a, loopblock::state().lines),
           keep_(loopblock::state()), st_(loopblock::state()), iters_(iters) {}
 protected:
     bool enter() override { return done_ < iters_; }
@@ -382,6 +383,7 @@ void cmd_LOOP(xbase::DbArea&, std::istringstream& S)
     parse_loop_flags(S, quiet, label);
 
     st.active = true;
+    dottalk::blocks::loop_opened(dottalk::blocks::Kind::Loop);   // AIF-219 E15
     st.quiet = quiet;
     st.for_expr = label.empty()
         ? std::optional<std::string>{}

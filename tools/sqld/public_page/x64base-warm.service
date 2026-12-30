@@ -1,0 +1,35 @@
+# @dottalk.file v1
+# subsystem: sqld
+# layer: config
+# owns: opening every screen of the public page once after the server starts or is updated
+# project: project.x64base.gui
+# lane: AIF-215
+# owner: member.derald
+# status: experimental
+[Unit]
+Description=x64base SQL page: open every screen once
+After=network.target x64base-page.service
+Wants=x64base-page.service
+
+[Service]
+Type=oneshot
+User=x64page
+Group=x64page
+EnvironmentFile=/etc/x64base-page/env
+ExecStart=/opt/x64base/bin/node --max-old-space-size=48 /opt/x64base/bin/warm.mjs /etc/x64base-page/apps.json http://127.0.0.1:3020 ${UIDEF_WEB_PUBLIC}
+TimeoutStartSec=900
+Nice=10
+MemoryMax=120M
+TasksMax=32
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+* Builds CHINOOK_App_Screens.dbf and its .dtx, the Chinook app's designed screens,
+* from the CSV beside it. Run from the data root after changing the CSV:
+*   DOTSCRIPT systems/chinook/app/screens/chinook_app_screens.dts
+* What a row means: dottalkpp/data/apps/README.md, "Designed screens".
+DDL CREATE DBF X64 ../systems/chinook/app/screens/CHINOOK_App_Screens.dbf FROM ../apps/UIDEF_Screen.schema.json OVERWRITE SEED CSV ../systems/chinook/app/screens/CHINOOK_App_Screens.csv

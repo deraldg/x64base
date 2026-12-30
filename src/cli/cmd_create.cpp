@@ -34,9 +34,13 @@
 //   CREATE students (sid N(6), lname C(20), fname C(15))
 //   CREATE X64 teachers (teacher_id I, full_name C(80), bio M)
 //   CREATE VFP ledger (acct C(12), amount Y, posted D)
+//   CREATE VFP orders (id AUTOINC, placed D)
 //
 // notes:
 //   CREATE with no usable table/field specification shows usage and does not create a file.
+//   AUTOINC as a type makes an integer field that a VFP table numbers on every new row
+//   (one per table; SET AUTOINC sets its next number and step). An x64 table numbers its
+//   primary key instead: SET UNIQUE FIELD <name> PRIMARY.
 //   Relative table names resolve through the configured DBF path slot.
 //   CREATE clears active order state and closes the current area before writing the new table.
 //   After a successful write, CREATE opens the created table in the current area.
@@ -266,6 +270,25 @@ static bool parse_one(const std::string& part,
     }
 
     fs.name = fname;
+    // AUTOINC plan, ruling A-a: a type word, stored as an integer field plus
+    // the format's own mark.
+    if (up_copy(typeAndParams) == "AUTOINC") {
+        std::string extra;
+        if (flavor != Flavor::VFP) {
+            err = flavor == Flavor::X64
+                ? "CREATE: an x64 table numbers its primary key, so " + fname +
+                      " is an ordinary field and then: SET UNIQUE FIELD " + fname + " PRIMARY. Nothing was created."
+                : "CREATE: AUTOINC is built for VFP tables only so far. Nothing was created.";
+            return false;
+        }
+        if (ps >> extra) {
+            err = "CREATE: unrecognized token '" + extra + "' after AUTOINC in field clause '" + part +
+                  "'; NEXT and STEP go in SET AUTOINC FIELD. Nothing was created.";
+            return false;
+        }
+        typeAndParams = "I";
+        fs.autoinc = true;
+    }
     const char T = (char)std::toupper((unsigned char)typeAndParams[0]);
 
     // ---- the rest of the clause: NULL / NOT NULL, and nothing else -------
@@ -646,6 +669,10 @@ static bool parse_field_list(std::istringstream& args,
         err = "CREATE: no fields specified.";
         return false;
     }
+    if (std::count_if(out.begin(), out.end(), [](const FieldSpec& f) { return f.autoinc; }) > 1) {
+        err = "CREATE: a table has one AUTOINC field. Nothing was created.";
+        return false;
+    }
 
     return true;
 }
@@ -725,6 +752,12 @@ void cmd_CREATE(xbase::DbArea& area, std::istringstream& args)
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::CreateReopenFailedText);
         return;
+    }
+
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        std::string why;
+        if (fields[i].autoinc && !area.setAutoIncDurable(static_cast<int>(i) + 1, 1, 1, &why))
+            cli::cmdout::print_line("CREATE: " + fields[i].name + " was created as a plain integer field; AUTOINC failed: " + why);
     }
 
     const bool hasMemo = std::any_of(

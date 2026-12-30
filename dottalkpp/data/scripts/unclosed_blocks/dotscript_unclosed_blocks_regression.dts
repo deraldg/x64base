@@ -1,0 +1,111 @@
+* dotscript_unclosed_blocks_regression.dts -- unclosed blocks are reported.
+* AIF-219, DotScript 1.0 item E15, 2026-12-29 PT. Spec DOTSCRIPT_UNCLOSED_BLOCKS;
+* explicit run until soaked. Rules: docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md sec. 2.
+* Graded by DotscriptUnclosedBlocksV1 in src/cli/cmd_regression.cpp.
+*
+* Each case calls a script in this folder that leaves a block open on purpose.
+* The validator reads line numbers, so do not move lines in those scripts.
+* As before E15, a block left open by a called script stays open in the caller.
+* The cases use that to prove the old behavior, then close the block here.
+*
+* The last case turns STOP_ON_ERROR on. The stop reaches this script too, so
+* nothing after it runs. REGRESSION puts STOP_ON_ERROR and the IF stack back
+* afterwards; run by hand with DOTSCRIPT, this script leaves both changed.
+* The table DSUBREGR is a throwaway in the SANDBOX.
+* Run: REGRESSION RUN DOTSCRIPT_UNCLOSED_BLOCKS
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+ERROR_CLEAR
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+ERASE TABLE DSUBREGR CONFIRM
+CREATE X64 DSUBREGR (ID N(4))
+APPEND
+REPLACE ID WITH "1"
+APPEND
+REPLACE ID WITH "2"
+GO TOP
+? "UB_T0_fixture_written:" + (ID = 1)
+
+* ---- UB_T1 closed blocks report nothing ----
+VAR ub_n = 0
+FORMULA "UB-B1-BEGIN"
+DOTSCRIPT ./ub_closed
+FORMULA "UB-B1-END"
+? "UB_T1_closed_blocks_run:" + ($ub_n = 5)
+
+* ---- UB_T2 unclosed IF: warning, old behavior ----
+VAR ub_n = 0
+FORMULA "UB-B2-BEGIN"
+DOTSCRIPT ./ub_if_false
+VAR ub_n = $ub_n + 100
+ENDIF
+ERROR_STATUS
+FORMULA "UB-B2-END"
+? "UB_T2_false_branch_still_skipped:" + ($ub_n = 1)
+VAR ub_n = 0
+FORMULA "UB-B3-BEGIN"
+DOTSCRIPT ./ub_if_true
+VAR ub_n = $ub_n + 1
+ENDIF
+FORMULA "UB-B3-END"
+? "UB_T2_true_branch_still_runs:" + ($ub_n = 2)
+VAR ub_n = 0
+FORMULA "UB-B4-BEGIN"
+DOTSCRIPT ./ub_if_nested
+ENDIF
+VAR ub_n = $ub_n + 1
+ENDIF
+FORMULA "UB-B4-END"
+? "UB_T2_nested_frames_kept:" + ($ub_n = 1)
+
+* ---- UB_T3 unclosed SCAN: warning, the body is still held ----
+GO TOP
+VAR ub_n = 0
+FORMULA "UB-B5-BEGIN"
+DOTSCRIPT ./ub_scan
+VAR ub_n = $ub_n + 100
+ENDSCAN
+FORMULA "UB-B5-END"
+? "UB_T3_scan_body_held_until_closed:" + ($ub_n = 221)
+
+* ---- UB_T4 unclosed LOOP: warning, the body is still held ----
+GO TOP
+VAR ub_n = 0
+FORMULA "UB-B6-BEGIN"
+DOTSCRIPT ./ub_loop
+VAR ub_n = $ub_n + 100
+ENDLOOP
+FORMULA "UB-B6-END"
+? "UB_T4_loop_body_held_until_closed:" + ($ub_n = 331)
+
+* ---- UB_T5 unclosed WHILE: warning, the body is still held ----
+GO TOP
+VAR ub_n = 0
+FORMULA "UB-B7-BEGIN"
+DOTSCRIPT ./ub_while
+VAR ub_n = $ub_n + 100
+ENDWHILE
+FORMULA "UB-B7-END"
+? "UB_T5_while_body_held_until_closed:" + ($ub_n = 221)
+
+* ---- UB_T6 unclosed UNTIL: warning, the body is still held ----
+GO TOP
+VAR ub_n = 0
+FORMULA "UB-B8-BEGIN"
+DOTSCRIPT ./ub_until
+VAR ub_n = $ub_n + 100
+ENDUNTIL
+FORMULA "UB-B8-END"
+? "UB_T6_until_body_held_until_closed:" + ($ub_n = 221)
+
+CLOSE ALL
+ERASE TABLE DSUBREGR CONFIRM
+
+* ---- UB_T7 STOP_ON_ERROR on: hard error and stop ----
+FORMULA "UB-STOP-BEGIN"
+DOTSCRIPT ./ub_stop
+FORMULA "UB-RAN-PAST-STOP"

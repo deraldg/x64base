@@ -1,11 +1,33 @@
 // The SQL server of the public page (AIF-215). setup.sh puts it in /etc/x64base.
 // One login, both for the screens and for what visitors type: 5 seconds and 128 MB for
-// a query, read-only. 4 connections: one for the screens, three for the SQL box.
+// a query, read-only. For each database up to 4
+// connections, one for the screens and three for the SQL box, which close after five quiet
+// minutes; the page runs three queries at once in all.
+// The other login changes the practice copies (cascade_try1 and so on), which visitors get
+// one each, and nothing else is read_write. A login with a memory limit may only read, so it
+// has none; it runs only the page's own statements, never what a visitor typed. A copy has up
+// to 2 connections, which close after one quiet minute.
 {
   "listen": { "host": "127.0.0.1", "port": 8766 },
-  "limits": { "max_connections": 6, "statement_timeout_s": 5, "idle_timeout_s": 600, "max_batch_rows": 1000 },
-  "member_limits": { "member.ai.webpage": { "statement_timeout_s": 5, "memory_mb": 128 } },
-  "databases": { "cascade": "/var/lib/x64base-sqld/tables" },
+  "limits": { "max_connections": 41, "statement_timeout_s": 5, "idle_timeout_s": 600, "max_batch_rows": 1000 },
+  "member_limits": { "member.ai.webpage": { "statement_timeout_s": 5, "memory_mb": 128 },
+                     "member.ai.webeditor": { "statement_timeout_s": 5 } },
+  "databases": {
+    "cascade": "/var/lib/x64base-sqld/tables/cascade/dbf",
+    "chinook": "/var/lib/x64base-sqld/tables/chinook/dbf",
+    "students": "/var/lib/x64base-sqld/tables/students/dbf",
+    "sap": "/var/lib/x64base-sqld/tables/sap/dbf",
+    "creamery": "/var/lib/x64base-sqld/tables/creamery/dbf",
+    "boats": "/var/lib/x64base-sqld/tables/boats/dbf",
+    "cascade_try1": { "path": "/var/lib/x64base-practice/cascade/1/live/dbf", "access": "read_write" },
+    "cascade_try2": { "path": "/var/lib/x64base-practice/cascade/2/live/dbf", "access": "read_write" },
+    "cascade_try3": { "path": "/var/lib/x64base-practice/cascade/3/live/dbf", "access": "read_write" },
+    "cascade_try4": { "path": "/var/lib/x64base-practice/cascade/4/live/dbf", "access": "read_write" },
+    "cascade_try5": { "path": "/var/lib/x64base-practice/cascade/5/live/dbf", "access": "read_write" },
+    "cascade_try6": { "path": "/var/lib/x64base-practice/cascade/6/live/dbf", "access": "read_write" },
+    "cascade_try7": { "path": "/var/lib/x64base-practice/cascade/7/live/dbf", "access": "read_write" },
+    "cascade_try8": { "path": "/var/lib/x64base-practice/cascade/8/live/dbf", "access": "read_write" }
+  },
   "access": "read_only",
   "data_root": "/var/lib/x64base-sqld",
   "log": "/var/log/x64base-sqld/sqld.log"

@@ -19,6 +19,11 @@ in PR #1179.
   v2 items, and the 1.0 design (interfaces, syntax, keywords, error codes,
   frame and scope model) must leave room for them so v2 needs no rework
   (see v2 room, under Engine changes and the build scope).
+- **E15 added to 1.0.** At about 4:35 PM PT the same day the owner put E15
+  (report an unclosed block) in 1.0, answering "1.0". E15 is built under
+  AIF-219, outside M5. It is a warning that keeps today's behavior and a
+  hard error only when STOP_ON_ERROR is on, so existing scripts keep
+  running. Spec: `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`.
 Owner: `member.derald`. Planned by `member.ai.grok.xai`.
 Project: `project.x64base.dotscript`. Lifecycle: SDLC.
 Lanes claimed: AIF-217, AIF-218, AIF-219 (run `AIFGEN-20261229-dotscript10`).
@@ -105,7 +110,7 @@ program reopens none of it.
 | --- | --- | --- | --- | --- | --- |
 | AIF-217 | `dotscript-1-0-spec` | `language_spec` (new) | The DotScript 1.0 language specification and conformance suite | 1 | E1 (planned v2, room reserved in 1.0) |
 | AIF-218 | `dotscript-functions-procedures` | `functions_procedures` | Points at AIF-109. Functions and procedures under D1-D4: call frames, parameters, LOCAL, RETURN (AIF-109 build plan M0-M4, M6, and its own M7 docs) | 3 | E3, E7, E8 (approved for build after M1) |
-| AIF-219 | `dotscript-error-handling` | `error_handling` | Points at AIF-109. Error handling under D5: error state a script can read, keeping STOP_ON_ERROR (AIF-109 build plan M5, after AIF-218 completes M3, and its own M7 docs). Structured ON ERROR / TRY stays deferred per D5 | 3 | E4a (approved for build after M1); E4b (outside M5; planned v2, room reserved in 1.0) |
+| AIF-219 | `dotscript-error-handling` | `error_handling` | Points at AIF-109. Error handling under D5: error state a script can read, keeping STOP_ON_ERROR (AIF-109 build plan M5, after AIF-218 completes M3, and its own M7 docs). Structured ON ERROR / TRY stays deferred per D5 | 3 | E4a (approved for build after M1); E15 (in 1.0 by owner ruling, outside M5); E4b (outside M5; planned v2, room reserved in 1.0) |
 
 Claims: `coordination/aif/AIF-217.claim`, `coordination/aif/AIF-218.claim`,
 `coordination/aif/AIF-219.claim`.
@@ -376,7 +381,7 @@ Outside the engine:
 
 ### Phase 3: Core language (C3)
 
-Lanes: AIF-218 (E3, E7, E8), AIF-219 (E4a; E4b outside M5); E5 and E6 not yet chartered.
+Lanes: AIF-218 (E3, E7, E8), AIF-219 (E4a; E15 and E4b outside M5); E5 and E6 not yet chartered.
 Goal: Functions, scope, readable errors and dependable execution.
 
 Outside the engine:
@@ -524,7 +529,7 @@ decides.
 | E12 | Restricted execution profile for scripts | Safer running of others' scripts. | Medium. Easy to leave holes. | OS-level sandbox and disposable data copies. | planned v2, room reserved in 1.0 |
 | E13 | Debugger hooks: step, breakpoint, inspect | Interactive debugging. | Medium. Hooks in the hot path. | Richer offline analysis of TRACE output. | planned v2, room reserved in 1.0 |
 | E14 | Language version marker and deprecation warnings | Enforces the compatibility policy. | Low to medium. | Linter-only checks against a header comment. | planned v2, room reserved in 1.0 |
-| E15 | Report an unclosed block: a missing ENDIF or ENDSCAN | Proposed in v1.13 from review #1886. Today the rest of the script is swallowed with no message and exit 0, and when a called script does it the caller's next lines vanish too. | Low to medium. Scripts that rely on the silence would start to report. | An external linter for unclosed blocks. | proposed, needs owner scope |
+| E15 | Report an unclosed block: a missing ENDIF, ENDSCAN, ENDLOOP, ENDWHILE or ENDUNTIL | Proposed from review #1886. Before E15 the rest of the script was swallowed with no message and exit 0, and when a called script did it the caller's next lines vanished too. | Low. Without STOP_ON_ERROR it only prints a warning and keeps the old behavior. With STOP_ON_ERROR on, such a script now stops. | An external linter for unclosed blocks. | in 1.0 (owner, 2026-12-29); built in source under AIF-219, waiting for the maintainer's run |
 
 ### v2 room
 
@@ -539,7 +544,7 @@ v2 item or decides an open question.
 | --- | --- |
 | E1 Register and grade conformance specs | Conformance cases keep stable ids and verdicts that can later be registered in `kRegressionSpecs`. The interim transcript checks stay interim and add no second grading vocabulary. Open question 5 stays open |
 | E2 Normalize contract status and examples in source | Contracts and catalog rows written in 1.0, including the M7 docs of AIF-218 and AIF-219, use the existing status axes and add no parallel status vocabulary, so one normalization can cover them later |
-| E4b Wider error recording | E4a only reads the existing error state. 1.0 does not define "recorded error" as exactly today's set, does not widen recording, and keeps every new error id (`FUNC_*` and the probe's) in the existing message catalog, so recording more failures later changes no probe, id or STOP_ON_ERROR contract |
+| E4b Wider error recording | E4a only reads the existing error state. 1.0 does not define "recorded error" as exactly today's set, does not widen recording, and keeps every new error id (`FUNC_*` and the probe's) in the existing message catalog, so recording more failures later changes no probe, id or STOP_ON_ERROR contract. The one exception is E15, which the owner put in 1.0: it records an error only for an unclosed block and only when STOP_ON_ERROR is on, through the same catalog and error path |
 | E5 Nonzero exit code on a stopped script; script arguments | 1.0 gives exit codes no new meaning and adds no script-argument syntax. Nothing in 1.0 may rely on a stopped `--script` run exiting 0. Open question 7 stays open |
 | E6 One execution path for all script readers | Function capture and calls behave the same in every reader that captures bodies, and a reader that cannot capture refuses the definition (functions spec F37), so unifying the readers later changes no function semantics. Open question 8 stays open |
 | E9 General loop, multi-way branch, early exit, FOR EACH | No break, continue, case or FOR EACH keyword is introduced, and EXIT, LOOP, DO, CASE and CONTINUE keep their meanings (C3). The frame model keeps a loop able to run inside a function body: loops in bodies are refused only until M4 (FQ7, ruled), and early exit from a body stays possible through RETURN. Open question 9 stays open |
@@ -644,5 +649,6 @@ and 9 were appended so that 1-7 keep the numbers used in review.
 | 2026-12-29 | v1.11 | Owner ruling 2026-12-29, about 3:27 PM PT: "also allow bare $a[i] = expr". AIF-038 accepts `$a[i] = expr` beside `VAR a[i] = expr`, for indexed targets only; `$name = expr` is still not an assignment (functions spec F5). |
 | 2026-12-29 | v1.12 | Owner ruling 2026-12-29, about 3:27 PM PT: "add F_T6 to #1189 now and say so". The AIF-038 branch is merged into the M3 branch and its two change-log rows are renumbered from v1.8 and v1.9 to v1.10 and v1.11. F_T6 is in DOTSCRIPT_FUNC (40 markers), so that condition of the M3 exit gate is met in source; the gate waits for the maintainer's run. Functions spec v0.5. |
 | 2026-12-29 | v1.13 | Recorded the LabTalk peer review of v1.5, board.worklog thread 1351 posts #1886, #1893 and #1900, with its citations checked at development dae06562fd. Nested-block defect added to gap 5 and E7; E15 (unclosed blocks) proposed, needs owner scope; STOP_ON_ERROR gaps against E4a, E4b and E5; HELP drift and the teaching-row gap under Phase 2; peer views on questions 1-9, including the DO CASE suggestion. Views only; no decision, no scope change and no engine change. |
-| 2026-12-29 | v1.14 | AIF-218 M4 lift the nesting ceilings (E7), built in source on `grok/aif-218-m4-lift-nesting` (stacked on M3): script depth under `kDotScriptMaxScriptDepth`, nested SCAN, LOOP, WHILE and UNTIL, loops inside function bodies, spec DOTSCRIPT_NEST. Decisions and the open question on the cap value are in sec. 9 and sec. 19 of the functions spec (v0.6). Waits for the maintainer's run. |
-| 2026-12-29 | v1.15 | Owner ruling 2026-12-29, about 4:35 PM PT: user-function calls inside indexed assignment are allowed in 1.0. Built in source on `grok/aif-218-m4-lift-nesting` with spec DOTSCRIPT_ARRAY_CALLS (functions spec sec. 20, arrays spec sec. 9). |
+| 2026-12-29 | v1.14 | Owner ruling 2026-12-29, about 4:35 PM PT: "1.0" for E15 (report an unclosed block, from the LabTalk review #1886). The owner then required backward compatibility and answered "good" to a warning that names the open line and keeps today's behavior, with a hard error only under STOP_ON_ERROR. E15 covers IF, SCAN, LOOP, WHILE and UNTIL. Built in source on `grok/aif-219-e15-unclosed-block` under AIF-219 with spec DOTSCRIPT_UNCLOSED_BLOCKS and `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`, waiting for the maintainer's run. E4b stays planned v2. |
+| 2026-12-29 | v1.15 | AIF-218 M4 lift the nesting ceilings (E7), built in source on `grok/aif-218-m4-lift-nesting` (stacked on M3): script depth under `kDotScriptMaxScriptDepth`, nested SCAN, LOOP, WHILE and UNTIL, loops inside function bodies, spec DOTSCRIPT_NEST. Decisions and the open question on the cap value are in sec. 9 and sec. 19 of the functions spec (v0.6). Waits for the maintainer's run. |
+| 2026-12-29 | v1.16 | Owner ruling 2026-12-29, about 4:35 PM PT: user-function calls inside indexed assignment are allowed in 1.0. Built in source on `grok/aif-218-m4-lift-nesting` with spec DOTSCRIPT_ARRAY_CALLS (functions spec sec. 20, arrays spec sec. 9). |

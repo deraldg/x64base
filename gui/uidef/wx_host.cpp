@@ -73,6 +73,8 @@
 #endif
 #ifdef UIDEF_MENU_TABLE
 #include <wx/msgdlg.h>
+#include "uidef_look.hpp"
+#include "uidef_paint.hpp"
 #include "uidef_app.hpp"                // the whole app as one row
 #include "uidef_menu.hpp"               // the menu bar read from a table
 #endif
@@ -257,12 +259,32 @@ const uidef::app::App* app(std::string* why) {
 } // namespace uidef_host
 #endif
 
+#ifdef UIDEF_MENU_TABLE
+// The app's colors: the row of HOUSE_Themes that its own row names, or the one
+// the person picked (uidef_look.hpp). The launcher says which copy of the table (UIDEF_THEMES); else the one beside the
+// table of apps. A theme that cannot be used leaves the system's colors.
+static void use_theme() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    const auto* row = uidef_host::app(nullptr);
+    if (!row) return;
+    const char* named = std::getenv("UIDEF_THEMES");
+    const std::string path = named && *named ? std::string(named)
+        : (std::filesystem::path(std::getenv("UIDEF_APPS")).parent_path() / "HOUSE_Themes.dbf").string();
+    uidef::look::start(path, row->theme);
+}
+#endif
+
 // Called by the generated code right after it creates its frame. The root
 // build gives the window the house x64base icon (title bar, taskbar, Alt+Tab),
 // the same bundle the Workbench and the wx GUI use (src/gui/wx/res/app_icon.hpp,
 // provenance in that folder's README). Owner 2026-12-17: "add our icon".
 extern "C" void uidef_host_frame(wxFrame* frame) {
 #ifdef UIDEF_HOST_IN_TREE
+#ifdef UIDEF_MENU_TABLE
+    use_theme();   // before a list is filled
+#endif
     if (frame) frame->SetIcons(dottalk::gui::wxui::app_icon_bundle());
 #ifdef UIDEF_MENU_TABLE
     // The title is the row's. An app with no designed screens shows a table in
@@ -317,6 +339,7 @@ static bool menu_from_table(wxFrame* frame) {
     app.where += server && *server
         ? "Change a row with DotTalk++, then start the app again."
         : "To change it: File, Open table, " + stem + ". Change a row, Commit edits, then start the app again.";
+    app.where += "\n\nThe program adds View, Colors by itself.";
     if (row) app.where += "\n\nThe app itself is a row too: " + row->id + " in\n" + std::getenv("UIDEF_APPS");
     const auto actions = uidef::menu::standard_actions(frame, uidef::data::provider(), app);
     const auto problems = uidef::menu::install(frame, table.rows, actions);
@@ -351,16 +374,25 @@ extern "C" void uidef_host_frame_ready(wxFrame* frame) {
     if (frame && menus) uidef::form::guard_close(frame);
     else if (frame) uidef::form::install_menu(frame, uidef::data::provider());
 #endif
+#ifdef UIDEF_MENU_TABLE
+    uidef::look::menu(frame);
+    uidef::paint::apply(frame);
+#endif
     (void)menus;
     (void)frame;
 }
 
 extern "C" void uidef_host_dress(wxWindow* top) {
+#ifdef UIDEF_MENU_TABLE
+    use_theme();   // a default form fills its list before it says it is a frame
+#endif
 #ifdef UIDEF_TEXT_SIZE
     uidef_text::dress(top);
-#else
-    (void)top;
 #endif
+#ifdef UIDEF_MENU_TABLE
+    uidef::paint::apply(top);
+#endif
+    (void)top;
 }
 
 // A page made after the window opened (uidef_grid.hpp Host::page).
@@ -368,9 +400,12 @@ extern "C" void uidef_host_page(wxWindow* page, const std::function<void()>& mak
 #ifdef UIDEF_TEXT_SIZE
     uidef_text::page(page, make);
 #else
-    (void)page;
     make();
 #endif
+#ifdef UIDEF_MENU_TABLE
+    uidef::paint::apply(page);
+#endif
+    (void)page;
 }
 
 // The host's half of shutdown, called by the data seam's shutdown() after the

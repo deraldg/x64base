@@ -342,6 +342,20 @@ public:
     // its own offsetof, like record_count; flushed. Call it under the append
     // lock or commit fence the minting path already holds.
     bool storeAutoQNext64(std::uint64_t next);
+    // AUTOINC plan, VFP step (2026-12-30): a VFP integer field that carries
+    // the native autoincrement mark (flags 0x0C). The descriptor holds the
+    // NEXT number and the STEP; vfp_autoinc.cpp has the measured rules. Always
+    // false for x64 (its one-field PRIMARY key numbers rows) and classic.
+    bool isAutoIncField(int field1) const noexcept;
+    bool hasAutoIncField() const noexcept;
+    // Read from disk now, so a number another process drew is seen.
+    bool readAutoInc(int field1, long long& next, int& step);
+    // Call it under the append lock or commit fence the minting path holds.
+    bool storeAutoIncNext(int field1, long long next);
+    // Declare / undeclare. The caller holds the table exclusively and has
+    // checked `next` against the numbers in the table.
+    bool setAutoIncDurable(int field1, long long next, int step, std::string* err = nullptr);
+    bool clearAutoIncDurable(int field1, std::string* err = nullptr);
     // Columnar C1b: make the next write in THIS open move the generation
     // again. BUILDCOL calls it after a build, so a write later in the same
     // open still marks the new column copy stale (otherwise only the file

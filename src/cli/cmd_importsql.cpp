@@ -2318,6 +2318,18 @@ namespace
                          " e.g. SRC_" << key_name << ") or leave that column out of the file.\n";
             return;
         }
+        // AUTOINC plan, VFP step: the same for a field the table numbers.
+        for (std::size_t c = 0; c < target_of.size(); ++c)
+        {
+            if (!area.isAutoIncField(static_cast<int>(target_of[c]) + 1)) continue;
+            const std::string auto_name = area.fields()[target_of[c]].name;
+            std::cout << "IMPORT: REFUSED\n";
+            std::cout << "  " << auto_name << " is an AUTOINC field; the table numbers it and source column "
+                      << (c + 1) << " would land on it.\n";
+            std::cout << "  Leave that column out of the file, or import first and then SET AUTOINC FIELD "
+                      << auto_name << ".\n";
+            return;
+        }
 
         // AIF-169 P2 (owner card 2026-11-29): NULL AS <token> stores a NULL
         // where the target field is declared NULL. A token cell aimed at a

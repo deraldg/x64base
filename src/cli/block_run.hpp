@@ -29,35 +29,35 @@ namespace xbase { class DbArea; }
 
 namespace dottalk::blocks {
 
-enum class Kind { None, Loop, While, Until, Scan };
+enum class BlockKind { None, Loop, While, Until, Scan };
 
-const char* opener_name(Kind k);
-const char* closer_name(Kind k);
+const char* opener_name(BlockKind k);
+const char* closer_name(BlockKind k);
 // The block a line opens or closes. USAGE, HELP and ? requests are None.
-Kind opener_of(const std::string& line);
-Kind closer_of(const std::string& line);
+BlockKind opener_of(const std::string& line);
+BlockKind closer_of(const std::string& line);
 
 inline constexpr std::size_t kNone = static_cast<std::size_t>(-1);
 // For each line that opens a block closed later in 'lines', the index of the
 // closer; kNone elsewhere. An unmatched opener or closer stays unmatched.
 std::vector<std::size_t> match_blocks(const std::vector<std::string>& lines);
 
-bool capturing(Kind k);
-void capture_line(Kind k, xbase::DbArea& area, const std::string& line);
-void drop_capture(Kind k);
+bool capturing(BlockKind k);
+void capture_line(BlockKind k, xbase::DbArea& area, const std::string& line);
+void drop_capture(BlockKind k);
 
 // Used by a reader while it captures the body of one block.
 struct NestCounter {
     int open[5] = {0, 0, 0, 0, 0};
     // True when 'line' belongs to a block nested in the body being captured
     // and would otherwise have been taken as its end.
-    bool inner(Kind outer, const std::string& line);
+    bool inner(BlockKind outer, const std::string& line);
 };
 
 // One running loop. A subclass supplies the policy of its command.
 class Run {
 public:
-    Run(Kind kind, xbase::DbArea& area, std::vector<std::string> body);
+    Run(BlockKind kind, xbase::DbArea& area, std::vector<std::string> body);
     virtual ~Run();
     Run(const Run&) = delete;
     Run& operator=(const Run&) = delete;
@@ -73,9 +73,9 @@ public:
     void finish();
 
     xbase::DbArea& area() const { return area_; }
-    Kind kind() const { return kind_; }
+    BlockKind kind() const { return kind_; }
     // True when the line from next() closes a nested block.
-    bool closing_inner() const { return inner_ != Kind::None; }
+    bool closing_inner() const { return inner_ != BlockKind::None; }
     std::size_t iteration() const { return iteration_; }
     virtual void execute(const std::string& line);
 
@@ -91,14 +91,14 @@ protected:
     bool stopped_ = false;
 
 private:
-    Kind kind_;
+    BlockKind kind_;
     std::vector<std::size_t> match_;
     std::size_t pc_ = 0;
     std::size_t iteration_ = 0;
     bool inside_ = false;
     bool over_ = false;
     bool finished_ = false;
-    Kind inner_ = Kind::None;
+    BlockKind inner_ = BlockKind::None;
 };
 
 // Runs the loop now, or hands it to the function executor that asked for it.

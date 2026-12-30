@@ -1110,6 +1110,47 @@ lessons:
     role, and a teacher worksheet with expected answers (the lesson's own promotion list).
   notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no
     row.
+- id: lesson.student.score_against_codd
+  title: Score the Database Against Codd
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/score_against_codd_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.database.table
+  - concept.database.index
+  - concept.metadata.catalog
+  commands:
+  - DOTSCRIPT
+  - DDL
+  - SQLSEL
+  - GO
+  - SKIP
+  - INDEX
+  - VIEW
+  - CREATE
+  - REPLACE
+  - FKEY
+  proofs:
+  - proof.lesson.score_against_codd
+  related:
+  - labs/score_against_codd/make_shed.dts
+  - labs/score_against_codd/shed.py
+  - labs/score_against_codd/MEMBERS.schema.json
+  - labs/score_against_codd/LOANS.schema.json
+  - labs/score_against_codd/test_score.py
+  - lessons/student/the_rules_move_in_v0.md
+  - ../docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md
+  - ../docs/manuals/user/pydottalk.md
+  credit: 'The question how to teach and illustrate Codd''s principles with our own system: Derald. The
+    lab, lesson, tests and source search: Claude (Anthropic).'
+  proof_state: runtime_observed
+  next_gate: A student who did not write it follows it on Windows, with step 8 (run on Linux only, 2026-12-30).
 - id: lesson.student.selfdoc_comments_to_help
   title: Comments to Contracts to HELP
   kind: lesson

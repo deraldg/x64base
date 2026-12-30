@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "name": "Track",
+  "table": "Track",
+  "description": "Captions for the Chinook app.",
+  "fields": [
+    {"name": "TrackId", "type": "I", "display": {"caption": "Track ID"}},
+    {"name": "Name", "type": "C", "length": 200, "display": {"caption": "Name"}},
+    {"name": "AlbumId", "type": "I", "display": {"caption": "Album ID"}},
+    {"name": "MediaTypeId", "type": "I", "display": {"caption": "Media type ID"}},
+    {"name": "GenreId", "type": "I", "display": {"caption": "Genre ID"}},
+    {"name": "Composer", "type": "C", "length": 220, "display": {"caption": "Composer"}},
+    {"name": "Milliseconds", "type": "I", "display": {"caption": "Length (ms)", "format": "9,999,999"}},
+    {"name": "Bytes", "type": "I", "display": {"caption": "Bytes", "format": "9,999,999,999"}},
+    {"name": "UnitPrice", "type": "N", "length": 12, "decimals": 2, "display": {"caption": "Unit price"}}
+  ]
+}

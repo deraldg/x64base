@@ -30,7 +30,9 @@ inline constexpr std::size_t   legacy_max_index_slots = @DOTTALK_LEGACY_MAX_INDE
 // One name for two graphs is the count-discipline defect R126 ruled on: name
 // what is in a count, and say which question it answers.
 inline constexpr std::size_t   max_relation_depth     = @DOTTALK_MAX_RELATION_DEPTH@;
-inline constexpr std::size_t   max_workspace_depth    = @DOTTALK_MAX_WORKSPACE_DEPTH@;
+inline constexpr std::size_t   max_workspace_depth      = @DOTTALK_MAX_WORKSPACE_DEPTH@;
+inline constexpr std::size_t   dotscript_max_call_depth = @DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH@;
+inline constexpr std::size_t   dotscript_max_script_depth = @DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH@;
 
 namespace x64 {
 inline constexpr std::uint64_t max_record_bytes      = @DOTTALK_X64_MAX_RECORD_BYTES@ull;
@@ -60,6 +62,8 @@ static_assert(max_fields > 0, "build vector max_fields must be positive");
 static_assert(max_areas  > 0, "build vector max_areas must be positive");
 static_assert(max_relation_depth  > 0, "build vector max_relation_depth must be positive");
 static_assert(max_workspace_depth > 0, "build vector max_workspace_depth must be positive");
+static_assert(dotscript_max_call_depth > 0, "build vector dotscript_max_call_depth must be positive");
+static_assert(dotscript_max_script_depth > 0, "build vector dotscript_max_script_depth must be positive");
 static_assert(max_fields <= std::numeric_limits<std::uint32_t>::max(),
               "build vector max_fields must fit a 32-bit field index");
 static_assert(max_areas  <= std::numeric_limits<std::uint32_t>::max(),
