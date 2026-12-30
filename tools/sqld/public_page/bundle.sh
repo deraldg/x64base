@@ -24,20 +24,27 @@ repo="$(cd "$here/../../.." && pwd)"
 programs="$(cd "$1" && pwd)"
 out="$(realpath -m "$2")"
 [[ ! -e "$out" ]] || { echo "There is a file already at $out" >&2; exit 1; }
+[[ -z "$(git -C "$repo" --no-optional-locks status --porcelain -uall -- gui/web bindings/js tools/sqld/public_page)" ]] || { echo "Commit first: the bundle names one commit, and these files differ from it. See git status -uall." >&2; exit 1; }
 for p in x64base_sqld sqld_new_login; do
   [[ -x "$programs/$p" ]] || { echo "No $p in $programs. Build it: cmake --build <build folder> --target x64base_sqld sqld_new_login dottalkpp house_app_check" >&2; exit 1; }
 done
 for p in src/dottalkpp uidef/house_app_check; do
   [[ -x "$programs/$p" ]] || { echo "No $p in $programs, which makes the apps' tables. Build dottalkpp and house_app_check with DOTTALK_BUILD_UIDEF_WORKBENCH=ON" >&2; exit 1; }
 done
-node="$(readlink -f "$(command -v node)")"
-"$node" -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 20 || (a === 20 && b >= 9) ? 0 : 1)' || { echo "The page needs Node.js 20.9 or later" >&2; exit 1; }
-! ldd "$node" | grep -q libnode || { echo "This Node.js is in pieces (Ubuntu's own package). Use the one from https://nodejs.org" >&2; exit 1; }
-
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 to="$work/x64base-public-page"
-mkdir -p "$to"/{bin,tables}
+mkdir -p "$to"/{bin,tables} "$work/node"
+
+# Node.js as nodejs.org makes it, today's newest of this line, and not the one on this
+# computer: that can be anybody's build, and the bundle may be given to others.
+from=https://nodejs.org/dist/latest-v22.x
+curl -fsS "$from/SHASUMS256.txt" -o "$work/node/sums"
+file="$(awk '$2 ~ /^node-v[0-9.]+-linux-x64\.tar\.xz$/ { print $2 }' "$work/node/sums")"
+[[ -n "$file" ]] || { echo "No Node.js for Linux in $from/SHASUMS256.txt" >&2; exit 1; }
+curl -fsS "$from/$file" -o "$work/node/$file"
+( cd "$work/node" && grep -F "  $file" sums | sha256sum -c --quiet - && tar xJf "$file" --strip-components=1 "${file%.tar.xz}/bin/node" "${file%.tar.xz}/LICENSE" )
+node="$work/node/bin/node"
 install -m 755 "$programs/x64base_sqld" "$programs/sqld_new_login" "$node" "$to/bin/"
 install -m 644 "$here/warm.mjs" "$to/bin/"
 strip "$to/bin/x64base_sqld" "$to/bin/sqld_new_login"
@@ -48,6 +55,10 @@ web="$repo/gui/web"
   UIDEF_WEB_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 "$node" node_modules/next/dist/bin/next build )
 cp -r "$web/.next/standalone" "$to/page"
 cp -r "$web/.next/static" "$to/page/gui/web/.next/static"
+json=/usr/share/doc/nlohmann-json3-dev/copyright   # Ubuntu's package, compiled into x64base_sqld
+[[ -f "$json" ]] || { echo "There is no $json: install nlohmann-json3-dev" >&2; exit 1; }
+"$node" "$here/licenses.mjs" "$to/page" "$web" "$work/node/LICENSE" "JSON for Modern C++ (in x64base_sqld)=$json" > "$to/THIRD_PARTY_LICENSES.txt"
+cp "$repo/COPYING" "$to/LICENSE"
 
 # Each app's data copy, made the way the app itself makes it, in a clean folder with only
 # what git holds: the copy beside the app can have anybody's edits in it.
