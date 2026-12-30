@@ -5,8 +5,7 @@
 * catalogued refusal inside its own DSF-...-BEGIN / DSF-...-END block.
 * Rules proved: docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md (F numbers below).
 *
-* F_T6 (array parameter shared with the caller, rebinding stays local) is BLOCKED
-* on AIF-038 indexed assignment (owner ruling FQ4) and is not in this script.
+* F_T6 uses AIF-038 indexed assignment (owner ruling FQ4).
 * F_T16 (same script under --script and DOTSCRIPT) cannot be shown from inside one
 * run; src/tests/test_dotscript_functions_cli.py runs this file both ways.
 *
@@ -127,6 +126,21 @@ FUNCTION DSF_ARR()
     RETURN {10, 20, 30}
 ENDFUNC
 
+FUNCTION DSF_SETFIRST($DSFVALS)
+    VAR dsfvals[1] = 99
+    RETURN $dsfvals[1]
+ENDFUNC
+
+FUNCTION DSF_REBIND($DSFVALS)
+    VAR dsfvals = {7, 8}
+    VAR dsfvals[1] = 70
+    RETURN $dsfvals[1]
+ENDFUNC
+
+FUNCTION DSF_SETVIA($DSFVALS)
+    RETURN DSF_SETFIRST($dsfvals)
+ENDFUNC
+
 * ---- F_T1 define, call, use the result in an expression ----
 ? "F_T1_result_in_expression:" + (DSF_DOUBLE(20) + 2 = 42)
 VAR dsf_r = DSF_DOUBLE(DSF_DOUBLE(3)) - 1
@@ -169,7 +183,15 @@ VAR dsf_inner = 0
 ? "F_T5_inner_shadow_wins:" + ($dsf_inner = 30)
 ? "F_T5_global_intact_after:" + ($dsf_y = 10)
 
-* ---- F_T6 BLOCKED on AIF-038 indexed assignment (FQ4). Not proved here. ----
+* ---- F_T6 an array parameter is shared; rebinding stays local (C1, F11) ----
+VAR dsf_list = {1, 2, 3}
+? "F_T6_callee_sees_write:" + (DSF_SETFIRST($dsf_list) = 99)
+? "F_T6_caller_sees_write:" + (($dsf_list[1] = 99) AND ($dsf_list[2] = 2))
+? "F_T6_callee_rebinds:" + (DSF_REBIND($dsf_list) = 70)
+? "F_T6_caller_not_rebound:" + (($dsf_list = "{array:3}") AND ($dsf_list[1] = 99))
+VAR dsf_list[1] = 5
+DSF_SETVIA($dsf_list)
+? "F_T6_shared_two_calls_down:" + ($dsf_list[1] = 99)
 
 * ---- F_T7 recursion ----
 ? "F_T7_factorial_5:" + (DSF_FACT(5) = 120)

@@ -32,7 +32,7 @@ MARKERS = ["return_value", "local_shadow", "recursion", "depth_1000", "runs_once
            "array_result", "new_global", "in_loop", "redefine"]
 
 PROOF = HAND.parents[1] / "dotscript_functions_regression.dts"
-PROOF_MARKERS = 35
+PROOF_MARKERS = 40
 PROOF_MESSAGES = [
     "DSF_PAIR takes 2 argument(s) but got 1.",
     "DSF_PAIR takes 2 argument(s) but got 3.",
@@ -87,6 +87,9 @@ CASES = [
     ("stop unwinds", ["FUNCTION STOP1()", "LOCAL $X, $Y", "LOCAL $X", NEVER, "ENDFUNC",
                       "FUNCTION STOP2()", "STOP1()", NEVER, "ENDFUNC", "STOP_ON_ERROR ERROR", "STOP2()", NEVER],
      ["already declared in this function", "stopped (STOP_ON_ERROR ERROR)"], ["NEVER-RUN"]),
+    ("bare indexed assignment in a frame",
+     ["FUNCTION PUT1($VALS)", "LOCAL $own", "VAR own = {0}", "$own[1] = 4", "$vals[1] = $own[1]", "ENDFUNC",
+      "VAR own = {1}", "VAR vals = {2}", "PUT1($vals)", '? "R=" + $vals[1] + $own[1]'], ["R=41"], ["Unknown command"]),
 ]
 
 

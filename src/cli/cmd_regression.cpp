@@ -2925,7 +2925,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "DOTSCRIPT_FUNC",
         "dotscript_functions_regression.dts",
-        "DOTSCRIPT FUNCTIONS, FRAMES, LOCAL AND RETURN (AIF-218, pointing at AIF-109; build plan M3, 2026-12-29 PT). A FUNCTION is defined inline with its parameters on the signature line (D1, D3); a LOCAL is declared and is visible to callees, and an inner declaration shadows it (D2); the call depth stops at 1000 (D4). DotscriptFuncV1 grades 35 markers and 10 message blocks. F_T1 a result used in an expression; F_T2 positional binding; F_T3 FUNC_PARAM_COUNT, body not run, no value stored; F_T4 LOCAL shadows a global; F_T5 callees read the caller's local and an inner shadow wins; F_T7 factorial recursion; F_T8 frame 1000 runs, frame 1001 is FUNC_DEPTH, the session is healthy after; F_T9 FUNC_REDEFINE_BUILTIN; F_T10 calls inside SCAN and LOOP bodies; F_T11-F_T15 and F_T17 from functions spec sec. 14. BLOCKED: F_T6 (array parameter shared, rebinding local; C1) waits for AIF-038 indexed assignment under owner ruling FQ4, so a green run does NOT prove C1. NOT CLAIMED: --script (F_T16), which src/tests/test_dotscript_functions_cli.py runs beside DOTSCRIPT; loops inside bodies (M4); that a refusal is recorded for STOP_ON_ERROR. Disposable SANDBOX DSFREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
+        "DOTSCRIPT FUNCTIONS, FRAMES, LOCAL AND RETURN (AIF-218, pointing at AIF-109; build plan M3, 2026-12-29 PT). A FUNCTION is defined inline with its parameters on the signature line (D1, D3); a LOCAL is declared and is visible to callees, and an inner declaration shadows it (D2); the call depth stops at 1000 (D4). DotscriptFuncV1 grades 40 markers and 10 message blocks. F_T1 a result used in an expression; F_T2 positional binding; F_T3 FUNC_PARAM_COUNT, body not run, no value stored; F_T4 LOCAL shadows a global; F_T5 callees read the caller's local and an inner shadow wins; F_T6 an array parameter is shared with the caller and rebinding it stays local (C1, F11; uses AIF-038 indexed assignment); F_T7 factorial recursion; F_T8 frame 1000 runs, frame 1001 is FUNC_DEPTH, the session is healthy after; F_T9 FUNC_REDEFINE_BUILTIN; F_T10 calls inside SCAN and LOOP bodies; F_T11-F_T15 and F_T17 from functions spec sec. 14. NOT CLAIMED: --script (F_T16), which src/tests/test_dotscript_functions_cli.py runs beside DOTSCRIPT; loops inside bodies (M4); that a refusal is recorded for STOP_ON_ERROR. Disposable SANDBOX DSFREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DotscriptFuncV1,
@@ -19573,8 +19573,7 @@ bool validate_dotscript_out(const std::string& transcript)
 }
 
 // DOTSCRIPT_FUNC (2026-12-29 PT, AIF-218, build plan M3). Every marker once, in
-// order and true; each refusal inside its own block. F_T6 is absent on purpose:
-// it waits for AIF-038 indexed assignment (owner ruling FQ4).
+// order and true; each refusal inside its own block.
 bool validate_dotscript_func(const RegressionSpec& spec, const std::string& transcript)
 {
     const char* L = "DOTSCRIPT_FUNC";
@@ -19611,7 +19610,7 @@ bool validate_dotscript_func(const RegressionSpec& spec, const std::string& tran
         std::cout << L << ": FAIL -- the script did not reach its end.\n";
         return false;
     }
-    static constexpr std::array<const char*, 35> kMarkers = {{
+    static constexpr std::array<const char*, 40> kMarkers = {{
         "F_T0_fixture_written",
         "F_T1_result_in_expression",
         "F_T1_nested_result_stored",
@@ -19627,6 +19626,11 @@ bool validate_dotscript_func(const RegressionSpec& spec, const std::string& tran
         "F_T5_seen_two_calls_down",
         "F_T5_inner_shadow_wins",
         "F_T5_global_intact_after",
+        "F_T6_callee_sees_write",
+        "F_T6_caller_sees_write",
+        "F_T6_callee_rebinds",
+        "F_T6_caller_not_rebound",
+        "F_T6_shared_two_calls_down",
         "F_T7_factorial_5",
         "F_T7_factorial_10",
         "F_T8_stopped_at_frame_1000",
@@ -19649,8 +19653,7 @@ bool validate_dotscript_func(const RegressionSpec& spec, const std::string& tran
         "F_T17_body_not_run"
     }};
     if (!validate_true_marker_contract(transcript, spec.name, "F_T", kMarkers)) return false;
-    std::cout << L << ": PASS -- 35 markers and 10 message blocks. F_T6 (C1) is not\n"
-                      "  covered: blocked on AIF-038 indexed assignment.\n";
+    std::cout << L << ": PASS -- 40 markers and 10 message blocks.\n";
     return true;
 }
 
