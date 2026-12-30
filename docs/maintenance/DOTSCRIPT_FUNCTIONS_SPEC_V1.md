@@ -5,14 +5,14 @@
                   the two spec-decided items on 2026-12-29 (sec. 11, sec. 12).
                   M2 (core frames) is built in source and waits for the
                   maintainer's run (sec. 17). M3 (prove and promote) is in
-                  source with F_T6 blocked on AIF-038 (sec. 18). M4 and later
-                  are PLANNED.
+                  source with F_T6 included and waits for that run too
+                  (sec. 18). M4 and later are PLANNED.
     lane        : AIF-218 (dotscript-functions-procedures), pointing at AIF-109
     project     : project.x64base.dotscript, DotScript 1.0 release program
     owner       : member.derald
     author      : member.ai.grok.xai
     date        : 2026-12-29 PT
-    version     : v0.4 (owner-approved pending peer review; M2 and M3 progress added)
+    version     : v0.5 (owner-approved pending peer review; M2 and M3 progress added)
     measured at : development b5e3914b87a1b6ae0a0a3964ededb3b9d311f6ee
 
 ## 0. Authority and how to read this
@@ -508,7 +508,8 @@ choices OK)". Each question is kept below with the ruling.
   Progress 2026-12-29: the owner ruled "a: build indexed assignment in 1.0 under AIF-038 as its own PR".
   AIF-038 built `VAR name[i] = expr` in source on
   `grok/aif-038-indexed-assignment` (s9 implementation note). F_T6 can use
-  it once that branch and the functions code are together.
+  it once that branch and the functions code are together. Both are on the
+  M3 branch since v0.5, and F_T6 is in the proof script (sec. 18).
 - **FQ5. Reach of FUNC_UNDEFINED.** Ruled as recommended: `FUNC_UNDEFINED` only where a user function is asked for by name (F56). Recommended: F56. The alternative, using
   it for every unknown function, changes existing output and would record
   errors that are only printed today.
@@ -763,25 +764,29 @@ runs the hand script there (G1, G4). No rule above is changed.
 
 Added in v0.4. The proof for build plan M3 is written on branch
 `grok/aif-218-m3-prove-and-promote`, stacked on the M2 branch at `1bc1bdc051`.
-The M3 exit gate is not met: F_T6 is missing and the maintainer has not run
-it (G1, G4). No rule above is changed and no engine behavior is added.
+The F_T6 condition of the M3 exit gate is met in source since v0.5. The gate
+itself still waits for the maintainer's Windows run (G1, G4). No rule above
+is changed and M3 adds no engine behavior.
 
 - **Proof.** `dottalkpp/data/scripts/dotscript_functions_regression.dts` is
   promoted as spec `DOTSCRIPT_FUNC` in `kRegressionSpecs`, explicit run
   until soaked. The compiler sizes that table, so G2's count needs no edit
-  (sec. 13.6). Its validator `DotscriptFuncV1` requires 35 markers, each
+  (sec. 13.6). Its validator `DotscriptFuncV1` requires 40 markers, each
   once, in order and true, and 10 blocks that hold the expected messages.
-- **Cases.** F_T1 to F_T5, F_T7 to F_T15 and F_T17. F_T16 is the same script
+- **Cases.** F_T1 to F_T15 and F_T17. F_T16 is the same script
   run under `--script` and DOTSCRIPT by
   `src/tests/test_dotscript_functions_cli.py`. No case changes data through
   a function or opens a transaction; the one table is a throwaway fixture
   that the cases only read.
-- **F_T6 is blocked on AIF-038.** FQ4 rules that AIF-038 delivers indexed
-  assignment before M3. development `1a629fb27` has no script-level array
-  mutation, so neither half of F_T6 is in the script and a green
-  DOTSCRIPT_FUNC does not prove C1 or F11. The doctrine text of the spec
-  entry and the validator's PASS line say so. F_T6 is added when AIF-038
-  delivers.
+- **F_T6.** Added in v0.5 by owner ruling 2026-12-29 ("add F_T6 to #1189
+  now and say so"). The AIF-038 branch `grok/aif-038-indexed-assignment`
+  (PR #1190, `4e17fe3073`) is merged into the M3 branch for it. Five markers
+  show that an element written through a parameter is seen by the callee and
+  by the caller, also two calls down, and that rebinding the parameter does
+  not rebind the caller (C1, F11). The CLI test adds one case of the bare
+  `$a[i] = expr` form inside a frame. A user function called inside the
+  index or value of an indexed assignment is still refused
+  (`FUNC_CALL_CONTEXT`) in both forms.
 - **F_T12.** No command releases a variable, so only the first run in a
   session proves that the global was created.
 - **Not in M3.** E7 (M4), E8 (M6), E4a (M5) and every v2 item. ERRORSTOP and
@@ -795,3 +800,4 @@ it (G1, G4). No rule above is changed and no engine behavior is added.
 | 2026-12-29 | v0.2 | Owner scope ruling, "a but scope in and allow room for all in v2": E3, E7 and E8 approved for build after M1; added Room for v2. Owner answered "a" on FQ1-FQ7 (all recommended) and accepted both spec-decided items; sec. 12 is now Owner rulings. Status: owner-approved pending peer review. |
 | 2026-12-29 | v0.3 | M2 core frames built in source, waiting for the maintainer's run. Added sec. 17. No rule changed. |
 | 2026-12-29 | v0.4 | M3 proof script promoted as DOTSCRIPT_FUNC, waiting for the maintainer's run; F_T6 blocked on AIF-038. Added sec. 18. No rule changed. |
+| 2026-12-29 | v0.5 | F_T6 added to DOTSCRIPT_FUNC (40 markers) after AIF-038 indexed assignment was merged into the M3 branch; sec. 18 updated. The F5 note on the bare indexed form comes from AIF-038 (owner ruling 2026-12-29). No function rule changed. |
