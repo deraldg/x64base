@@ -16,6 +16,7 @@
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 #include "cli/expr/fn_custom.hpp"
 #include "date/date_arith.hpp"
 #include "date/date_utils.hpp"
@@ -89,7 +90,8 @@ const BuiltinFnSpec* find_builtin(const std::string& name) {
   };
   if (const auto* p = find(string_fn_specs(), string_fn_specs_count())) return p;
   if (const auto* p = find(date_fn_specs(), date_fn_specs_count())) return p;
-  return find(numeric_fn_specs(), numeric_fn_specs_count());
+  if (const auto* p = find(numeric_fn_specs(), numeric_fn_specs_count())) return p;
+  return find(error_fn_specs(), error_fn_specs_count());
 }
 
 bool logical_text(const std::string& raw, bool& out) {

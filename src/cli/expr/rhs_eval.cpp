@@ -44,6 +44,7 @@
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_numeric.hpp"
+#include "cli/expr/fn_error.hpp"
 #include "cli/expr/fn_custom.hpp"                     // RUNTIME_DEF_FAMILY runtime custom fns
 #include "cli/expr/value_eval.hpp"
 #include "xexpr/var_store.hpp"   // DotScript $name memory variables (AIF-038)
@@ -603,6 +604,20 @@ static bool call_custom_builtin(const std::string& name_upper, const std::vector
     return false;
 }
 
+static bool call_error_builtin(const std::string& name_upper, const std::vector<std::string>& argv, std::string& out) {
+    const auto* specs = dottalk::expr::error_fn_specs();
+    const std::size_t n = dottalk::expr::error_fn_specs_count();
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto& s = specs[i];
+        if (name_upper == s.name) {
+            const int argc = static_cast<int>(argv.size());
+            if (argc < spec_min_args(s) || argc > spec_max_args(s)) return false;
+            try { out = s.fn(argv); return true; } catch (const std::exception& e) { note_fn_error(e); return false; } catch (...) { return false; }
+        }
+    }
+    return false;
+}
+
 static bool call_numeric_builtin(const std::string& name_upper, const std::vector<std::string>& argv, std::string& out) {
     const auto* specs = dottalk::expr::numeric_fn_specs();
     const std::size_t n = dottalk::expr::numeric_fn_specs_count();
@@ -1068,6 +1083,17 @@ private:
                         double d = 0.0;
                         if (parse_double_strict(result, d)) out = make_number(d);
                         else out = make_string(result);
+                    }
+                    return true;
+                }
+
+                if (call_error_builtin(fn,args,result)) {
+                    if (fn == "ERROR_GEN") {
+                        double d = 0.0;
+                        if (parse_double_strict(result, d)) out = make_number(d);
+                        else out = make_string(result);
+                    } else {
+                        out = make_string(result);
                     }
                     return true;
                 }
