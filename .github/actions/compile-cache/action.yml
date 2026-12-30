@@ -1,0 +1,68 @@
+# @dottalk.file v1
+# subsystem: ci
+# layer: build
+# owns: the compile cache steps shared by ci.yml and build-windows.yml
+# project: project.x64base.runtime
+# lane: AIF-191
+# owner: member.derald
+# status: candidate
+# entry: uses: ./.github/actions/compile-cache with step install, restore or save
+# invoked_by: .github/workflows/ci.yml and build-windows.yml
+# Why, and what keeps it honest: tools/ci/compile_cache.py.
+name: Compile cache
+description: Keep compiled files between runs (ccache)
+inputs:
+  step:
+    description: install (before configure), restore (after configure) or save (after the tests)
+    required: true
+  build-dir:
+    description: the CMake build folder (restore)
+    default: ""
+  key:
+    description: the key that restore gave (save)
+    default: ""
+outputs:
+  launcher:
+    description: configure options for Ninja
+    value: ${{ steps.install.outputs.launcher }}
+  vs-globals:
+    description: configure option for Visual Studio
+    value: ${{ steps.install.outputs.vs-globals }}
+  key:
+    description: the name this run saves under
+    value: ${{ steps.key.outputs.key }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      if: inputs.step == 'install'
+      shell: bash
+      run: $(command -v python || command -v python3) tools/ci/compile_cache.py install
+    - id: key
+      if: inputs.step == 'restore'
+      shell: bash
+      env:
+        BUILD_DIR_IN: ${{ inputs.build-dir }}
+      run: $(command -v python || command -v python3) tools/ci/compile_cache.py key "$BUILD_DIR_IN"
+    - if: inputs.step == 'restore' && steps.key.outputs.key != ''
+      continue-on-error: true
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.restore }}
+    # The counts that came with the cache are not this run's.
+    - if: inputs.step == 'restore' && steps.key.outputs.key != ''
+      continue-on-error: true
+      shell: bash
+      run: '"$RUNNER_TEMP/ccache-tool/ccache" --zero-stats'
+    - id: report
+      if: inputs.step == 'save' && inputs.key != ''
+      shell: bash
+      run: $(command -v python || command -v python3) tools/ci/compile_cache.py report
+    - if: inputs.step == 'save' && steps.report.outputs.save == 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ${{ inputs.key }}

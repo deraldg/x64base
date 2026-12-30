@@ -41,6 +41,11 @@
 # Papers only (2026-12-22 PT, AIF-191): on development and pull requests into it,
 # a change that touches only documents, pictures and queue rows skips the builds
 # (tools/ci/changed_lane.py). A skipped build is evidence of nothing but that.
+#
+# Compile cache (2026-12-30 PT, AIF-191): on development and pull requests into it,
+# a file whose source, headers, options and compiler are unchanged is not compiled
+# again. The first development build of each day compiles everything. Linking and
+# the tests always run. tools/ci/compile_cache.py.
 
 name: Build (Windows, MSVC + vcpkg)
 
@@ -153,6 +158,12 @@ jobs:
           git clone https://github.com/microsoft/vcpkg %RUNNER_TEMP%\vcpkg
           %RUNNER_TEMP%\vcpkg\bootstrap-vcpkg.bat
 
+      - name: Get the compile cache tool
+        id: ccache
+        uses: ./.github/actions/compile-cache
+        with:
+          step: install
+
       - name: Configure (CMake + MSVC)
         shell: cmd
         run: >
@@ -164,6 +175,7 @@ jobs:
           "-DVCPKG_MANIFEST_FEATURES=tv;index"
           -DDOTTALK_WITH_INDEX=ON
           -DBUILD_PYDOTTALK=OFF
+          ${{ steps.ccache.outputs.vs-globals }}
 
       - name: Save vcpkg cache
         # Only after a configure that worked. A cache is never written twice under
@@ -178,7 +190,16 @@ jobs:
             ${{ runner.temp }}/vcpkg-bincache
           key: vcpkg2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
 
+      - name: Restore the compile cache
+        id: objects
+        if: steps.ccache.outputs.vs-globals != ''
+        uses: ./.github/actions/compile-cache
+        with:
+          step: restore
+          build-dir: ${{ env.BUILD_DIR }}
+
       - name: Build
+        id: build
         shell: cmd
         run: cmake --build %BUILD_DIR% --config %CONFIG% --parallel
 
@@ -202,3 +223,12 @@ jobs:
       - name: Test (ctest)
         shell: cmd
         run: ctest --test-dir %BUILD_DIR% -C %CONFIG% --output-on-failure
+
+      # After the tests, because one of them compiles the ODBC driver. A failed test
+      # does not make the compiled files wrong, so they are kept then too.
+      - name: Save the compile cache
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: ./.github/actions/compile-cache
+        with:
+          step: save
+          key: ${{ steps.objects.outputs.key }}

@@ -42,6 +42,11 @@
 # Papers only (2026-12-22 PT, AIF-191): on development and pull requests into it,
 # a change that touches only documents, pictures and queue rows skips the builds
 # (tools/ci/changed_lane.py). A skipped build is evidence of nothing but that.
+#
+# Compile cache (2026-12-30 PT, AIF-191): on development and pull requests into it,
+# a file whose source, headers, options and compiler are unchanged is not compiled
+# again. The first development build of each day compiles everything. Linking and
+# the tests always run. tools/ci/compile_cache.py.
 
 name: CI
 
@@ -108,6 +113,7 @@ jobs:
         run: |
           python tools/formats/gen_format_codecs.py --check --root .
           python tools/ci/test_changed_lane.py
+          python tools/ci/test_compile_cache.py
 
   windows-core:
     name: Windows / MSVC core
@@ -174,8 +180,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "vcpkg checkout failed in $v" }
           if ($IsWindows) { & "$v\bootstrap-vcpkg.bat" -disableMetrics } else { & "$v/bootstrap-vcpkg.sh" -disableMetrics }
           if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed in $v" }
+      - name: Get the compile cache tool
+        id: ccache
+        uses: ./.github/actions/compile-cache
+        with:
+          step: install
       - name: Configure
-        run: cmake --preset core-vcpkg
+        run: cmake --preset core-vcpkg ${{ steps.ccache.outputs.launcher }}
       - name: Save vcpkg cache
         # Only after a configure that worked. A cache is never written twice under
         # one key, so saving after a failed download kept a cache without LMDB for
@@ -188,10 +199,26 @@ jobs:
             ${{ runner.temp }}/vcpkg-downloads
             ${{ runner.temp }}/vcpkg-bincache
           key: vcpkg2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
+      - name: Restore the compile cache
+        id: objects
+        if: steps.ccache.outputs.launcher != ''
+        uses: ./.github/actions/compile-cache
+        with:
+          step: restore
+          build-dir: build/core-vcpkg
       - name: Build
+        id: build
         run: cmake --build --preset core-vcpkg --parallel
       - name: Test
         run: ctest --preset core-vcpkg
+      # After the tests, because one of them compiles the ODBC driver. A failed test
+      # does not make the compiled files wrong, so they are kept then too.
+      - name: Save the compile cache
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: ./.github/actions/compile-cache
+        with:
+          step: save
+          key: ${{ steps.objects.outputs.key }}
       - name: Install release shape
         run: cmake --install build/core-vcpkg --prefix stage
       - uses: actions/upload-artifact@v4
@@ -264,8 +291,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "vcpkg checkout failed in $v" }
           if ($IsWindows) { & "$v\bootstrap-vcpkg.bat" -disableMetrics } else { & "$v/bootstrap-vcpkg.sh" -disableMetrics }
           if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed in $v" }
+      - name: Get the compile cache tool
+        id: ccache
+        uses: ./.github/actions/compile-cache
+        with:
+          step: install
       - name: Configure
-        run: cmake --preset core-vcpkg
+        run: cmake --preset core-vcpkg ${{ steps.ccache.outputs.launcher }}
       - name: Save vcpkg cache
         # Only after a configure that worked. A cache is never written twice under
         # one key, so saving after a failed download kept a cache without LMDB for
@@ -278,7 +310,23 @@ jobs:
             ${{ runner.temp }}/vcpkg-downloads
             ${{ runner.temp }}/vcpkg-bincache
           key: vcpkg2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
+      - name: Restore the compile cache
+        id: objects
+        if: steps.ccache.outputs.launcher != ''
+        uses: ./.github/actions/compile-cache
+        with:
+          step: restore
+          build-dir: build/core-vcpkg
       - name: Build
+        id: build
         run: cmake --build --preset core-vcpkg --parallel
       - name: Test
         run: ctest --preset core-vcpkg
+      # After the tests, because one of them compiles the ODBC driver. A failed test
+      # does not make the compiled files wrong, so they are kept then too.
+      - name: Save the compile cache
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: ./.github/actions/compile-cache
+        with:
+          step: save
+          key: ${{ steps.objects.outputs.key }}
