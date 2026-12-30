@@ -282,4 +282,65 @@ bool resolve_element(const Value& root, const std::vector<Value>& indexes,
     return false;
 }
 
+namespace {
+std::string trim_copy(const std::string& s) {
+    std::size_t b = 0, e = s.size();
+    while (b < e && static_cast<unsigned char>(s[b]) <= ' ') ++b;
+    while (e > b && static_cast<unsigned char>(s[e - 1]) <= ' ') --e;
+    return s.substr(b, e - b);
+}
+bool name_start(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_'; }
+bool name_char(char c) { return name_start(c) || (c >= '0' && c <= '9'); }
+} // namespace
+
+bool split_indexed_assignment(const std::string& text, std::string& name,
+                              std::vector<std::string>& indexes, std::string& expr) {
+    indexes.clear();
+    std::size_t i = text.find('[');
+    if (i == std::string::npos) return false;
+    name = trim_copy(text.substr(0, i));
+    const auto skip = [&]() { while (i < text.size() && static_cast<unsigned char>(text[i]) <= ' ') ++i; };
+    while (i < text.size() && text[i] == '[') {
+        std::size_t start = ++i;
+        int depth = 0;
+        char quote = 0;
+        bool closed = false;
+        for (; i < text.size(); ++i) {
+            const char c = text[i];
+            if (quote) { if (c == quote) quote = 0; continue; }   // a doubled quote reopens
+            if (c == '"' || c == '\'') { quote = c; continue; }
+            if (c == '(' || c == '[' || c == '{') { ++depth; continue; }
+            if (depth > 0) { if (c == ')' || c == ']' || c == '}') --depth; continue; }
+            if (c == ',' || c == ']') {
+                indexes.push_back(trim_copy(text.substr(start, i - start)));
+                if (indexes.back().empty()) return false;
+                start = i + 1;
+                if (c == ']') { closed = true; ++i; break; }
+                continue;
+            }
+            if (c == ')' || c == '}') return false;
+        }
+        if (!closed) return false;
+        skip();
+    }
+    if (i >= text.size() || text[i] != '=' || (i + 1 < text.size() && text[i + 1] == '=')) return false;
+    expr = trim_copy(text.substr(i + 1));
+    return !expr.empty();
+}
+
+bool bare_indexed_assignment(const std::string& line, std::string& rest) {
+    const std::string t = trim_copy(line);
+    if (t.size() < 2 || t[0] != '$' || !name_start(t[1])) return false;
+    std::size_t i = 2;
+    while (i < t.size() && name_char(t[i])) ++i;
+    while (i < t.size() && static_cast<unsigned char>(t[i]) <= ' ') ++i;
+    if (i >= t.size() || t[i] != '[') return false;
+    std::string name, expr;
+    std::vector<std::string> indexes;
+    const std::string body = t.substr(1);
+    if (!split_indexed_assignment(body, name, indexes, expr)) return false;
+    rest = body;
+    return true;
+}
+
 } // namespace dottalk::array

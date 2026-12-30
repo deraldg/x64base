@@ -46,6 +46,8 @@
 //   array. Indexes start at 1 and must be exact integers; the array never
 //   grows. <name>[2,3] is <name>[2][3]. Every variable sharing the array sees
 //   the change. An assignment that would put an array inside itself is refused.
+//   $<name>[<index>] = <expression> on a line of its own does the same thing.
+//   That bare form needs an index; $<name> = <expression> is not an assignment.
 //
 // risk:
 //   mutates_table_data: no
@@ -109,52 +111,12 @@ static std::string ltrim_copy(std::string s) {
 
 // ---- Indexed assignment (AIF-038, arrays spec sec. 8, 9, 11, 13) -------------
 // The spec writes $A[1] = value. The engine spells the spec's $A = {...} as
-// VAR a = {...}, so the element form is VAR a[1] = value.
+// VAR a = {...}, so the element form is VAR a[1] = value. The dispatcher also
+// routes the bare statement $a[1] = value here as VAR a[1] = value (owner
+// ruling 2026-12-29, indexed targets only; see shell_execute_line).
 
 namespace arr = dottalk::array;
 using dottalk::helpdata::MessageId;
-
-static std::string trim_copy(const std::string& s) {
-    std::size_t b = 0, e = s.size();
-    while (b < e && static_cast<unsigned char>(s[b]) <= ' ') ++b;
-    while (e > b && static_cast<unsigned char>(s[e - 1]) <= ' ') --e;
-    return s.substr(b, e - b);
-}
-
-// Splits "name[i][j,k] = expr". False when the line has another shape.
-static bool split_indexed(const std::string& text, std::string& name,
-                          std::vector<std::string>& indexes, std::string& expr) {
-    std::size_t i = text.find('[');
-    if (i == std::string::npos) return false;
-    name = trim_copy(text.substr(0, i));
-    const auto skip = [&]() { while (i < text.size() && static_cast<unsigned char>(text[i]) <= ' ') ++i; };
-    while (i < text.size() && text[i] == '[') {
-        std::size_t start = ++i;
-        int depth = 0;
-        char quote = 0;
-        bool closed = false;
-        for (; i < text.size(); ++i) {
-            const char c = text[i];
-            if (quote) { if (c == quote) quote = 0; continue; }   // a doubled quote reopens
-            if (c == '"' || c == '\'') { quote = c; continue; }
-            if (c == '(' || c == '[' || c == '{') { ++depth; continue; }
-            if (depth > 0) { if (c == ')' || c == ']' || c == '}') --depth; continue; }
-            if (c == ',' || c == ']') {
-                indexes.push_back(trim_copy(text.substr(start, i - start)));
-                if (indexes.back().empty()) return false;
-                start = i + 1;
-                if (c == ']') { closed = true; ++i; break; }
-                continue;
-            }
-            if (c == ')' || c == '}') return false;
-        }
-        if (!closed) return false;
-        skip();
-    }
-    if (i >= text.size() || text[i] != '=' || (i + 1 < text.size() && text[i + 1] == '=')) return false;
-    expr = trim_copy(text.substr(i + 1));
-    return !expr.empty();
-}
 
 static bool declared_numeric(const std::string& fn) {
     const auto* sig = dottalk::expr::find_function_signature(fn);
@@ -188,7 +150,7 @@ static void var_eval_error(const std::string& err) {
 static void assign_element(xbase::DbArea& current, const std::string& text) {
     std::string name, expr;
     std::vector<std::string> parts;
-    if (!split_indexed(text, name, parts, expr)) { print_var_usage(); return; }
+    if (!arr::split_indexed_assignment(text, name, parts, expr)) { print_var_usage(); return; }
     const VarNameCheck check = validate_var_name(name);
     if (!check.ok) { std::cout << check.message << "\n"; return; }
 
@@ -248,7 +210,10 @@ static void assign_element(xbase::DbArea& current, const std::string& text) {
 static bool looks_indexed(const std::string& text) {
     const std::size_t b = text.find('[');
     if (b == std::string::npos) return false;
-    const std::string head = trim_copy(text.substr(0, b));
+    std::size_t from = 0, to = b;
+    while (from < to && static_cast<unsigned char>(text[from]) <= ' ') ++from;
+    while (to > from && static_cast<unsigned char>(text[to - 1]) <= ' ') --to;
+    const std::string head = text.substr(from, to - from);
     return !head.empty() && std::all_of(head.begin(), head.end(), [](unsigned char c) {
         return std::isalnum(c) || c == '_' || c == '$';
     });

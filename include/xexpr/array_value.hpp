@@ -151,4 +151,15 @@ private:
 bool resolve_element(const Value& root, const std::vector<Value>& indexes,
                      ElementLValue& out, ResolveFailure& failure);
 
+// The one splitter of an indexed assignment line, "name[i][j,k] = expr". False
+// when the text has another shape; '==' is not '='.
+bool split_indexed_assignment(const std::string& text, std::string& name,
+                              std::vector<std::string>& indexes, std::string& expr);
+
+// The bare statement "$name[i] = expr" (owner ruling 2026-12-29). True only for
+// a well-formed indexed assignment; 'rest' is then the line without its '$',
+// ready for VAR. "$name = expr" has no subscript and is never accepted
+// (functions spec F5).
+bool bare_indexed_assignment(const std::string& line, std::string& rest);
+
 } // namespace dottalk::array
