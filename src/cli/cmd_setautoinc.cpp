@@ -33,6 +33,9 @@
 //     is kept in the table file: in a VFP table, in the field's own descriptor,
 //     exactly as Visual FoxPro stores it.
 //   A VFP AUTOINC field is an integer (I) field that does not allow NULL.
+//   Step A3: a dBASE or FoxPro 2.6 table keeps it in spare bytes of the field's
+//     descriptor (xbase/vfp_autoinc.cpp). The field is numeric (N) without
+//     decimals. FoxPro itself does not know the counter: it asks for a number.
 //   One AUTOINC field per table. A table made by Visual FoxPro may have more;
 //     all of them are numbered.
 //   Declared on a table with rows, numbering starts one above the highest
@@ -83,7 +86,9 @@ void usage()
     print_line("  SET AUTOINC FIELD <name> [NEXT <n>] [STEP <s>]   (the table numbers this field)");
     print_line("  SET AUTOINC FIELD <name> OFF");
     print_line("Notes:");
-    print_line("  - For VFP tables, on an integer (I) field. The table file keeps the next number.");
+    print_line("  - A VFP table: an integer (I) field. The table file keeps the next number.");
+    print_line("  - A dBASE or FoxPro 2.6 table: a numeric (N) field without decimals. The table");
+    print_line("    file keeps the next number, but only DotTalk++ uses it: FoxPro does not number the row.");
     print_line("  - An x64 table numbers its primary key: SET UNIQUE FIELD <name> PRIMARY.");
 }
 
@@ -135,6 +140,7 @@ void cmd_SET_AUTOINC(xbase::DbArea& A, std::istringstream& in)
     if (!A.isOpen()) { print_line("SET AUTOINC: no table is open."); return; }
 
     if (!any) {
+        A.refreshAutoInc();
         if (!A.hasAutoIncField()) { print_line("AUTOINC: (none)"); return; }
         for (int f = 1; f <= static_cast<int>(A.fields().size()); ++f)
             if (A.isAutoIncField(f)) print_line(status_line(A, f));
@@ -173,17 +179,13 @@ void cmd_SET_AUTOINC(xbase::DbArea& A, std::istringstream& in)
         refuse("an x64 table numbers its primary key; use SET UNIQUE FIELD " + name + " PRIMARY");
         return;
     }
-    const auto version = A.versionByte();
-    if (version != 0x30 && version != 0x31 && version != 0x32) {
-        refuse("an AUTOINC field in a dBASE or FoxPro 2.6 table is not built yet");
-        return;
-    }
 
     // The header changes, and another session's open copy would not see it.
     xbase::locks::ExclusiveTableHold hold;
     std::string err;
     if (!hold.acquire(A, &err)) { refuse("the table is in use (" + err + ")"); return; }
 
+    A.refreshAutoInc();
     if (off) {
         if (!A.isAutoIncField(f1)) { refuse(name + " is not an AUTOINC field"); return; }
         if (!A.clearAutoIncDurable(f1, &err)) { refuse(err); return; }

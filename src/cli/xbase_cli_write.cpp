@@ -31,6 +31,7 @@
 // the same write -- so every outcome here is returned, never rendered.
 
 #include "xbase_cli.hpp"
+#include "xbase_64.hpp"
 #include "xbase_locks.hpp"
 
 #include <cctype>
@@ -367,15 +368,14 @@ bool blank_key_value(const std::string& v)
     return true;
 }
 
-// AUTOINC plan, VFP step. A VFP source's numbered fields keep their mark, their
-// next number and their step in a VFP destination that has the field. Any other
-// destination gets the numbers and no counter, and the caller is told.
+// AUTOINC plan, VFP and classic steps. A source's numbered field keeps its next
+// number and its step in a VFP or classic destination that can hold them. Any
+// other destination gets the numbers and no counter, and the caller is told.
 KeyTravelResult carry_autoinc(const DbArea& src, DbArea& dst, KeyTravel choice)
 {
     KeyTravelResult r;
     r.proceed = true;
-    const std::uint8_t v = dst.versionByte();
-    const bool vfp = v == 0x30 || v == 0x31 || v == 0x32;
+    const bool x64 = dst.versionByte() == xbase::DBF_VERSION_64;
     for (int f1 = 1; f1 <= static_cast<int>(src.fields().size()); ++f1) {
         if (!src.isAutoIncField(f1)) continue;
         const std::string name = src.fields()[static_cast<std::size_t>(f1) - 1].name;
@@ -387,8 +387,8 @@ KeyTravelResult carry_autoinc(const DbArea& src, DbArea& dst, KeyTravel choice)
         if (df0 < 0) continue;   // SORT ... FIELDS left it out
         if (choice == KeyTravel::Drop) {
             said = "AUTOINC " + name + " not carried (dropped by request)";
-        } else if (!vfp) {
-            said = "AUTOINC " + name + " not carried: this table format does not keep the counter; " + name +
+        } else if (x64) {
+            said = "AUTOINC " + name + " not carried: an x64 table numbers its primary key; " + name +
                    " is an ordinary field in the copy";
         } else if (const_cast<DbArea&>(src).readAutoInc(f1, next, step) &&   // reads the header, moves nothing
                    dst.setAutoIncDurable(df0 + 1, next, step, &why)) {
@@ -405,7 +405,7 @@ KeyTravelResult carry_autoinc(const DbArea& src, DbArea& dst, KeyTravel choice)
 
 KeyTravelResult carryPrimaryKey(const DbArea& src, DbArea& dst, KeyTravel choice)
 {
-    if (src.hasAutoIncField()) return carry_autoinc(src, dst, choice);   // VFP: it has no x64 key
+    if (src.hasAutoIncField()) return carry_autoinc(src, dst, choice);   // VFP or classic: it has no x64 key
 
     KeyTravelResult r;
 

@@ -6,7 +6,7 @@ by field type, not by the name SID"; finding
 `docs/maintenance/AIF156_FINDING_NUMBERING_BY_THE_NAME_SID_V1.md`). Only this
 README and the `.gitkeep` files are tracked. The spec builds
 its tables under `dbf/` (x64 and VFP) and `cdb/dbf/` (FoxPro 2.6, in a database
-whose `cdb/schemas/` will hold the key catalog row A3 adds) and erases them at
+whose `cdb/schemas/` stays empty: since A3 the counter is in the table file) and erases them at
 both ends.
 
 The x64 arms use a one-field PRIMARY key, which numbers its rows; an x64

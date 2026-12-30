@@ -1,0 +1,31 @@
+test,counter,result
+"PACK removes row 4, then a new row",table,1 2 3 5
+"PACK removes row 4, then a new row",header,1 2 3 5
+then ZAP and a new row,table,6
+then ZAP and a new row,header,6
+"a field is added with FIELDMGR, then a new row (3 was used and packed)",table,1 2 4
+"a field is added with FIELDMGR, then a new row (3 was used and packed)",header,1 2 4
+"only the .dbf is copied to another folder, then a new row",table,1 2 3 -
+"only the .dbf is copied to another folder, then a new row",header,1 2 3 4
+"the file is renamed outside DotTalk++, then a new row",table,1 2 3 -
+"the file is renamed outside DotTalk++, then a new row",header,1 2 3 4
+the .dbf is restored from a backup with 3 rows after 6 were used,table,1 2 3 7
+the .dbf is restored from a backup with 3 rows after 6 were used,header,1 2 3 4
+two programs add 300 rows each at the same time,table,"293 of 600 rows got in (the rest were refused: table locked), 0 repeated numbers, 0 without a number, highest 294, 6.9 s"
+two programs add 300 rows each at the same time,header,"409 of 600 rows got in (the rest were refused: table locked), 0 repeated numbers, 0 without a number, highest 409, 3.4 s"
+"FoxPro's driver adds row 9 and changes row 2, then a new row",table,1 2 3 9 10
+"FoxPro's driver adds row 9 and changes row 2, then a new row",header,1 2 3 9 10
+"FoxPro's driver then adds a field, then a new row",table,1 2 3 9 10 -  (file type 0x30; ok)
+"FoxPro's driver then adds a field, then a new row",header,1 2 3 9 10 -  (file type 0x30; ok)
+"FoxPro's driver adds rows 5 and 2 (out of order), then 3 new rows",table,1 2 3 5 2 4 5 6
+"FoxPro's driver adds rows 5 and 2 (out of order), then 3 new rows",header,1 2 3 5 2 4 5 6
+"an older DotTalk++ adds a row and packs row 1 away, then a new row",table,2 3 - 4
+"an older DotTalk++ adds a row and packs row 1 away, then a new row",header,2 3 - 4
+"the counter is lost, then a new row",table,1 2 3 -
+"the counter is lost, then a new row",header,1 2 3 -
+"the field is declared again, then a new row",table,1 2 3 - 4
+"the field is declared again, then a new row",header,1 2 3 - 4
+8 and 9 were used and packed; one byte of the counter (10) is damaged to 8; a new row,table,1 2 3 4 5 6 7 8
+8 and 9 were used and packed; one byte of the counter (10) is damaged to 8; a new row,header,1 2 3 4 5 6 7 -
+"12 times: the program is killed while adding rows, then 2 new rows",table,"388 rows, 0 repeated numbers, 8 without a number"
+"12 times: the program is killed while adding rows, then 2 new rows",header,"1117 rows, 0 repeated numbers, 3 without a number"

@@ -49,7 +49,7 @@ struct FieldInfo {
     // stored; derived hints are not reported here.
     std::string caption;
     std::string help;
-    bool autoinc{};           // a VFP field declared AUTOINC: the table numbers it, and it is read-only
+    bool autoinc{};           // a VFP or classic field declared AUTOINC: the table numbers it, and it is read-only
     std::string column_def;   // the field's DEFAULT rule in COLUMN_DEF form, "" for none (AIF-184 RD3)
 };
 

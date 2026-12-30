@@ -81,8 +81,8 @@
 //   rows are loaded, as SET UNIQUE FIELD <name> PRIMARY does; the next APPEND
 //   mints above the loaded maximum. Any other flavor, a field that is not in
 //   the schema, a nullable field or a composite key is refused before anything
-//   is written. A field of "type": "AUTOINC" is an integer field that a VFP
-//   table numbers (one per table); the rows of the SEED keep their numbers and
+//   is written. A field of "type": "AUTOINC" is an integer field that the
+//   table numbers (I in VFP, N(10,0) in dBASE and FoxPro 2.6; one per table); the rows of the SEED keep their numbers and
 //   the next row gets one more than the highest. VALIDATE checks the same. Keys identify rows for XWP clients
 //   (docs/contracts/X64BASE_XWP_V1.md 7.7a) and ODBC SQLPrimaryKeys.
 //   A relation in the schema's "relations" list with "enforce": "HARD" and this
@@ -1183,21 +1183,20 @@ static std::vector<FieldDef> parse_fields_from_schema(const fs::path& schema_pat
         FieldDef d;
         d.name     = name;
         d.autoinc  = up(ty) == "AUTOINC";
-        if (d.autoinc && flavor != DbfFlavor::VFP) {
-            throw std::runtime_error("field '" + name + "' is AUTOINC, and " +
-                (flavor == DbfFlavor::X64 ? std::string("an X64 table numbers its primary key: use type I and \"primary_key\": [\"") +
-                                                name + "\"]"
-                                          : ddl_flavor_name(flavor) + " tables cannot store that yet") +
-                "; nothing was written");
+        if (d.autoinc && flavor == DbfFlavor::X64) {
+            throw std::runtime_error("field '" + name + "' is AUTOINC, and an X64 table numbers its primary key:"
+                " use type I and \"primary_key\": [\"" + name + "\"]; nothing was written");
         }
-        d.type     = xbase::dbf_create::supports_type_now(t, flavor) ? t : '\0';
+        // Classic has no integer type, so its AUTOINC field is N(10,0).
+        const bool classic_autoinc = d.autoinc && flavor != DbfFlavor::VFP;
+        d.type     = classic_autoinc ? 'N' : xbase::dbf_create::supports_type_now(t, flavor) ? t : '\0';
         if (d.type == '\0') {
             throw std::runtime_error(
                 "field '" + name + "' type '" + std::string(1, t) +
                 "' is not supported by " + ddl_flavor_name(flavor));
         }
-        d.length   = safe_len_for_type(d.type, len, flavor);
-        d.decimals = safe_decimals_for_type(d.type, dec);
+        d.length   = safe_len_for_type(d.type, classic_autoinc ? 10 : len, flavor);
+        d.decimals = safe_decimals_for_type(d.type, classic_autoinc ? 0 : dec);
 
         if (d.type == 'D') { d.length = 8;  d.decimals = 0; }
         if (d.type == 'L') { d.length = 1;  d.decimals = 0; }

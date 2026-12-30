@@ -1,0 +1,81 @@
+round,job,counter,seconds
+1,"100 rows, one APPEND each","none, program A",1.289
+1,"2000 rows, one APPEND 2000","none, program A",0.0142
+1,"500 rows, one COMMIT","none, program A",0.0548
+1,"100 rows, one SQL INSERT each","none, program A",1.97
+1,"100 rows, one APPEND each",table,2.5888
+1,"2000 rows, one APPEND 2000",table,0.0445
+1,"500 rows, one COMMIT",table,0.061
+1,"100 rows, one SQL INSERT each",table,2.7746
+1,"100 rows, one APPEND each","none, program B",0.9712
+1,"2000 rows, one APPEND 2000","none, program B",0.0095
+1,"500 rows, one COMMIT","none, program B",0.0457
+1,"100 rows, one SQL INSERT each","none, program B",2.0085
+1,"100 rows, one APPEND each",header,1.4353
+1,"2000 rows, one APPEND 2000",header,0.0309
+1,"500 rows, one COMMIT",header,0.0316
+1,"100 rows, one SQL INSERT each",header,1.8032
+2,"100 rows, one APPEND each","none, program A",1.0257
+2,"2000 rows, one APPEND 2000","none, program A",0.0138
+2,"500 rows, one COMMIT","none, program A",0.0422
+2,"100 rows, one SQL INSERT each","none, program A",1.8282
+2,"100 rows, one APPEND each",table,2.3707
+2,"2000 rows, one APPEND 2000",table,0.0518
+2,"500 rows, one COMMIT",table,0.0535
+2,"100 rows, one SQL INSERT each",table,2.9029
+2,"100 rows, one APPEND each","none, program B",0.898
+2,"2000 rows, one APPEND 2000","none, program B",0.0143
+2,"500 rows, one COMMIT","none, program B",0.0336
+2,"100 rows, one SQL INSERT each","none, program B",1.7069
+2,"100 rows, one APPEND each",header,1.3605
+2,"2000 rows, one APPEND 2000",header,0.0249
+2,"500 rows, one COMMIT",header,0.0411
+2,"100 rows, one SQL INSERT each",header,1.9551
+3,"100 rows, one APPEND each","none, program A",1.0875
+3,"2000 rows, one APPEND 2000","none, program A",0.0115
+3,"500 rows, one COMMIT","none, program A",0.0334
+3,"100 rows, one SQL INSERT each","none, program A",1.8532
+3,"100 rows, one APPEND each",table,2.2841
+3,"2000 rows, one APPEND 2000",table,0.0429
+3,"500 rows, one COMMIT",table,0.0542
+3,"100 rows, one SQL INSERT each",table,3.2997
+3,"100 rows, one APPEND each","none, program B",0.8738
+3,"2000 rows, one APPEND 2000","none, program B",0.0089
+3,"500 rows, one COMMIT","none, program B",0.033
+3,"100 rows, one SQL INSERT each","none, program B",1.7958
+3,"100 rows, one APPEND each",header,1.19
+3,"2000 rows, one APPEND 2000",header,0.0338
+3,"500 rows, one COMMIT",header,0.0495
+3,"100 rows, one SQL INSERT each",header,1.7332
+4,"100 rows, one APPEND each","none, program A",1.1241
+4,"2000 rows, one APPEND 2000","none, program A",0.0169
+4,"500 rows, one COMMIT","none, program A",0.0596
+4,"100 rows, one SQL INSERT each","none, program A",2.3502
+4,"100 rows, one APPEND each",table,3.2992
+4,"2000 rows, one APPEND 2000",table,0.0587
+4,"500 rows, one COMMIT",table,0.0681
+4,"100 rows, one SQL INSERT each",table,2.9618
+4,"100 rows, one APPEND each","none, program B",1.0763
+4,"2000 rows, one APPEND 2000","none, program B",0.0167
+4,"500 rows, one COMMIT","none, program B",0.0553
+4,"100 rows, one SQL INSERT each","none, program B",1.9908
+4,"100 rows, one APPEND each",header,1.6226
+4,"2000 rows, one APPEND 2000",header,0.0368
+4,"500 rows, one COMMIT",header,0.0524
+4,"100 rows, one SQL INSERT each",header,2.2575
+5,"100 rows, one APPEND each","none, program A",1.5318
+5,"2000 rows, one APPEND 2000","none, program A",0.0164
+5,"500 rows, one COMMIT","none, program A",0.0549
+5,"100 rows, one SQL INSERT each","none, program A",2.2833
+5,"100 rows, one APPEND each",table,3.1496
+5,"2000 rows, one APPEND 2000",table,0.0506
+5,"500 rows, one COMMIT",table,0.0852
+5,"100 rows, one SQL INSERT each",table,3.1544
+5,"100 rows, one APPEND each","none, program B",1.1233
+5,"2000 rows, one APPEND 2000","none, program B",0.015
+5,"500 rows, one COMMIT","none, program B",0.0539
+5,"100 rows, one SQL INSERT each","none, program B",2.3371
+5,"100 rows, one APPEND each",header,2.0649
+5,"2000 rows, one APPEND 2000",header,0.0317
+5,"500 rows, one COMMIT",header,0.0496
+5,"100 rows, one SQL INSERT each",header,2.3521

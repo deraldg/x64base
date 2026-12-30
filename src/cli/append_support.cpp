@@ -160,6 +160,16 @@ namespace
         return out;
     }
 
+    // With the lock held and before the row is added: no number is handed out
+    // from a counter that cannot be moved past it.
+    static bool counter_is_ready(xbase::DbArea& A)
+    {
+        std::string why;
+        if (dottalk::rowkeys::counter_ready(A, why)) return true;
+        cli::cmdout::print_line("APPEND: refused -- " + why + ".");
+        return false;
+    }
+
     // AIF-184 RD2. A blank row gives no field a value, so every DEFAULT applies
     // and a REQUIRED field without one refuses the row (ruling RD-d) before
     // anything is written. The refusal is printed here.
@@ -381,6 +391,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
             {{"detail", fence->error}});
         return false;
     }
+    if (!counter_is_ready(A)) return false;
 
     bool ok = true;
     std::size_t done = 0;
@@ -582,6 +593,7 @@ bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint32_t& rn)
             {{"detail", fence->error}});
         return false;
     }
+    if (!counter_is_ready(A)) return false;
 
     const bool ok = append_raw_locked(A, rn, fills);
 
@@ -623,6 +635,7 @@ bool dottalk_append_many_raw(xbase::DbArea& A, std::size_t count)
             {{"detail", fence->error}});
         return false;
     }
+    if (!counter_is_ready(A)) return false;
 
     bool ok = true;
     std::uint32_t rn = 0;
@@ -680,6 +693,7 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
             {{"detail", fence->error}});
         return false;
     }
+    if (!counter_is_ready(A)) return false;
 
     bool ok = false;
     std::uint32_t rn = 0;

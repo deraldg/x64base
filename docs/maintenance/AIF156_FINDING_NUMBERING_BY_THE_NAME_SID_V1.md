@@ -42,7 +42,25 @@ of an integer column (SQL IDENTITY, VFP AUTOINC, dBASE 7 "+"), never a name.
   byte as Visual FoxPro 9 writes it. Visual FoxPro added rows to our table and
   we went on after it. IMPORT and legacy INSERT now number the field too, also
   the x64 primary key, which both left blank.
-- Still to come: A3 (classic, in the key catalog) and A4 (the name rule ends).
+- A3 (2026-12-30 PT): a dBASE or FoxPro 2.6 table does the same, with the
+  counter in spare bytes 24 to 30 of the field's descriptor
+  (`src/xbase/vfp_autoinc.cpp`: mark, step, next, check). The plan had said
+  "the file has no room" and put it in the key catalog; Derald asked about the
+  header slot, and the bytes were free in all 89 classic tables of the data
+  tree. They survive APPEND and PACK in older builds and INSERT and UPDATE by
+  Microsoft's FoxPro driver. Not tested: FoxPro 2.6 and dBASE themselves. A
+  program that rebuilds the file may drop the mark; the field is then an
+  ordinary one until it is declared again. Owner choice after a comparison and
+  a review by Grok (BBS #2193, #2230, #2237):
+  `labtalk/labs/where_the_counter_lives/README.md`.
+- Fixed with A3, for VFP and classic tables: rows another program added in any
+  order are all read once per open (`DbArea::highestAutoInc`), so 5 and then 2
+  no longer give 5 a second time. For x64 too: a row is refused when its
+  counter cannot be written (`counter_ready`).
+- Found with A3: a number too long for its field was cut to fit, so an N(1) key
+  held 1 again after 9, on x64 primary keys as well. New rows are now refused
+  (22003) when the numbers no longer fit.
+- Still to come: A4 (the name rule ends).
 
 ## Lesson
 

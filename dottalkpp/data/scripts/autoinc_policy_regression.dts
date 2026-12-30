@@ -18,6 +18,7 @@
 ; A2 (2026-12-30 PT): T8 green (3 of 7), and guards G5 to G15. A VFP table
 ; keeps the mark (0x0C), the next number and the step in the field
 ; descriptor, byte for byte as Visual FoxPro 9 writes them.
+; A3 (2026-12-30 PT): T9 green (4 of 7), and guards G16 to G23.
 ;
 ; SHAPE (the KEYS idiom). Part A guards must read .T. on every build.
 ; Part B arms state the target; AutoincPolicyV1 counts the arms that read
@@ -41,6 +42,10 @@
 ;     AI_G13 SQLSEL INSERT with a value for it is refused
 ;     AI_G14 a SORT copy goes on numbering from the same counter
 ;     AI_G15 SET AUTOINC ... OFF: the next row stays blank
+;     AI_G16..G23 (A3): the same on a FoxPro 2.6 table, whose counter is a
+;            kept in spare bytes of its field descriptor. G22: a byte
+;            copy (COPY TO) goes on from the same number. G23: a new table
+;            does not inherit the counter of an erased one of its name
 ;   Part B acceptance arms
 ;     AI_T1  x64: after PACK removes the row holding 3, APPEND numbers 4  (A-c, A1)
 ;     AI_T2  x64: after ZAP, APPEND numbers 5, not 1                       (A-c, A1)
@@ -49,7 +54,7 @@
 ;     AI_T5  FoxPro 2.6: the same                                       (A-d, A4)
 ;     AI_T8  VFP: SET AUTOINC FIELD on an I field numbers rows, and the
 ;            next number survives CLOSE and USE (kept in the file)      (A-b, A2)
-;     AI_T9  FoxPro 2.6: the same, kept in the key catalog              (A-b, A3)
+;     AI_T9  FoxPro 2.6: the same, kept in the file                     (A-b, A3)
 ;   An x64 AUTOINC field is not tested: in x64 the one-field PRIMARY key
 ;   numbers rows, and a separate AUTOINC field waits until a table needs
 ;   one (owner, 2026-12-25 PT).
@@ -73,6 +78,8 @@ SET PATH INDEXES systems/autoinc_fixture/cdb/dbf
 SET PATH LMDB systems/autoinc_fixture/cdb/dbf
 ERASE AIFC CONFIRM
 ERASE AIFA CONFIRM
+ERASE AIFB CONFIRM
+ERASE AIFD CONFIRM
 SET PATH DBF systems/autoinc_fixture/dbf
 SET PATH INDEXES systems/autoinc_fixture/dbf
 SET PATH LMDB systems/autoinc_fixture/dbf
@@ -208,6 +215,47 @@ APPEND
 ? "AI_T9_classic_autoinc_kept_in_catalog:" + (RECCOUNT() = 3 .AND. ID = 3)
 CLOSE
 
+CREATE FOX26 AIFB (ID AUTOINC, NAME C(10))
+APPEND 3
+GO BOTTOM
+? "AI_G16_classic_type_word_numbers_rows:" + (RECCOUNT() = 3 .AND. ID = 3)
+REPLACE ID WITH 99
+? "AI_G17_classic_numbered_field_is_read_only:" + (ID = 3)
+DELETE
+PACK
+USE AIFB
+APPEND
+? "AI_G18_classic_pack_does_not_reuse_a_number:" + (RECCOUNT() = 3 .AND. ID = 4)
+ZAP
+USE AIFB
+APPEND
+? "AI_G19_classic_zap_does_not_reuse_a_number:" + (RECCOUNT() = 1 .AND. ID = 5)
+SET AUTOINC FIELD ID NEXT 10 STEP 5
+APPEND 3
+GO BOTTOM
+? "AI_G20_classic_next_and_step:" + (RECCOUNT() = 4 .AND. ID = 20)
+TABLE ON
+APPEND
+REPLACE NAME WITH "ONE"
+APPEND
+REPLACE NAME WITH "TWO"
+COMMIT
+TABLE OFF
+SQLSEL INSERT INTO AIFB (NAME) VALUES ('SQL')
+GO BOTTOM
+? "AI_G21_classic_commit_and_insert_are_numbered:" + (RECCOUNT() = 7 .AND. ID = 35)
+COPY TO AIFD
+CLOSE
+USE AIFD
+APPEND
+? "AI_G22_classic_copy_goes_on:" + (RECCOUNT() = 8 .AND. ID = 40)
+CLOSE
+ERASE AIFD CONFIRM
+CREATE FOX26 AIFD (ID N(10,0), NAME C(10))
+APPEND
+? "AI_G23_classic_new_table_of_an_old_name_is_plain:" + (RECCOUNT() = 1 .AND. EMPTY(ID))
+CLOSE
+
 FORMULA "AI-END"
 
 WORKSPACE CLOSE ALL
@@ -216,6 +264,8 @@ SET PATH INDEXES systems/autoinc_fixture/cdb/dbf
 SET PATH LMDB systems/autoinc_fixture/cdb/dbf
 ERASE AIFC CONFIRM
 ERASE AIFA CONFIRM
+ERASE AIFB CONFIRM
+ERASE AIFD CONFIRM
 SET PATH DBF systems/autoinc_fixture/cdb/schemas
 SET PATH INDEXES systems/autoinc_fixture/cdb/schemas
 SET PATH LMDB systems/autoinc_fixture/cdb/schemas

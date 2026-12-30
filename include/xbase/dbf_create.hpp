@@ -46,7 +46,7 @@ struct FieldSpec {
     // caller holding one field cannot know it.
     bool         nullable {false};
 
-    // AUTOINC plan, VFP step. Declared with the type word AUTOINC: an I field
+    // AUTOINC plan. Declared with the type word AUTOINC: an I field (VFP; N(10,0) in classic)
     // the table numbers. create_dbf() does not write the mark; the caller sets
     // it on the finished table with DbArea::setAutoIncDurable(), after any rows
     // are in, so numbering starts above them.
