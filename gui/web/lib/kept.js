@@ -10,12 +10,14 @@
 // UIDEF_WEB_KEEP=1 says that nobody writes to the tables while the page runs, as on the
 // public page, where setup.sh puts new tables and starts the page again. A report that
 // takes seconds is then asked once: whoever opens it meanwhile waits for that same answer,
-// and later ones get it at once. Without the setting every page asks the database.
+// and later ones get it at once. Queries run one at a time, whatever their databases: right after a
+// start, two slow ones together would each take twice as long and pass the server's limit.
+// Without the setting every page asks the database.
 
 /** Answers by key. ask(key, run) runs `run` at most once at a time for a key; an answer that
  *  took `slowMs` is kept, up to `mostCells` values in all, and the one unused longest goes first. */
 export class Kept {
-  #slowMs; #mostCells; #now; #answers = new Map(); #running = new Map(); #cells = 0;
+  #slowMs; #mostCells; #now; #answers = new Map(); #running = new Map(); #cells = 0; #last = Promise.resolve();
   constructor({ slowMs = 100, mostCells = 200_000, now = () => performance.now() } = {}) {
     this.#slowMs = slowMs;
     this.#mostCells = mostCells;
@@ -30,14 +32,15 @@ export class Kept {
     }
     const running = this.#running.get(key);
     if (running) return running;
-    const start = this.#now();
-    const mine = run();
-    this.#running.set(key, mine);
-    try {
-      const answer = await mine;
+    const mine = this.#last.then(async () => {
+      const start = this.#now();   // its own time, not the wait
+      const answer = await run();
       if (this.#now() - start >= this.#slowMs) this.#keep(key, answer);
       return answer;
-    } finally { this.#running.delete(key); }
+    });
+    this.#last = mine.catch(() => {});   // a failure does not stop the next one
+    this.#running.set(key, mine);
+    try { return await mine; } finally { this.#running.delete(key); }
   }
   #keep(key, answer) {
     const cells = 1 + answer.rows.length * answer.columns.length;

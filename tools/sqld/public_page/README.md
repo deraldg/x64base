@@ -46,7 +46,9 @@ backstop of contract S, 9m is not in it.
 A report that takes a second or more there is asked once: `UIDEF_WEB_KEEP=1` lets the page
 keep the answer of a slow query while it runs, which is right only because nobody writes to
 these tables. `x64base-warm` opens every screen once after a start or an update, one at a
-time, so the first visitor does not wait either. What it found is in
+time, so the first visitor does not wait either. In the minutes before it is done, the
+screens' queries run one at a time, so a slow report waits its turn and still fits in the
+5 seconds. What it found is in
 `journalctl -u x64base-warm`.
 
 One address can be a whole class or office. Sixty a minute is then shared.
