@@ -41,4 +41,15 @@ bool eval_rhs_avalue(xbase::DbArea* areaOrNull,
                      dottalk::array::Value& out,
                      std::string* errOut = nullptr);
 
+// AIF-038, 2026-12-29: one subscript of an indexed assignment. Same grammar as
+// eval_rhs_avalue, but a number this evaluator carries as text comes back as a
+// number: an N, F, B, I or Y field, or the result of a built-in for which
+// numeric_fn(NAME) is true. Real text stays text, so "2" is not an index.
+// A written fraction too small for a double comes back as text and is refused.
+bool eval_rhs_index(xbase::DbArea* areaOrNull,
+                    const std::string& exprText,
+                    dottalk::array::Value& out,
+                    std::string* errOut,
+                    bool (*numeric_fn)(const std::string& nameUpper));
+
 } // namespace dottalk::expr

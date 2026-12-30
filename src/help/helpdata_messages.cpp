@@ -1979,6 +1979,11 @@ const std::vector<MessageDef>& all_messages()
             "WARNING",
             "{file} could not be opened ({detail}); writes here will not update it. Rebuild it with BUILDLMDB (CNX: REBUILD) before trusting its order or SEEK."
         },
+        { MessageId::ArrayExpected, "ARRAY_EXPECTED", "SUBSYSTEM:ARRAY", "ERROR", "ERROR", "{target} is not an array." },
+        { MessageId::ArrayIndexType, "ARRAY_INDEX_TYPE", "SUBSYSTEM:ARRAY", "ERROR", "ERROR", "Array index {index} is not an exact integer." },
+        { MessageId::ArrayIndexRange, "ARRAY_INDEX_RANGE", "SUBSYSTEM:ARRAY", "ERROR", "ERROR", "Array index {index} is outside the valid range 1..{length}." },
+        { MessageId::ArrayIntermediateType, "ARRAY_INTERMEDIATE_TYPE", "SUBSYSTEM:ARRAY", "ERROR", "ERROR", "Element {index} of {target} is not an array and cannot be indexed." },
+        { MessageId::ArrayCycle, "ARRAY_CYCLE", "SUBSYSTEM:ARRAY", "ERROR", "ERROR", "Cannot store this array in {target}: the array would contain itself." },
         {
             MessageId::RelDiagParentFieldNotFoundText,
             "REL_DIAG_PARENT_FIELD_NOT_FOUND_TEXT",
@@ -10286,6 +10291,11 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::TableExclusiveRefusedText, "en-US", "refused -- the table is in use ({detail}). This command replaces the table's files and needs it exclusively; nothing was changed." },
         { MessageId::IndexUpkeepOpenText, "en-US", "{file} stays open: writes keep it current (physical order)." },
         { MessageId::IndexUpkeepFailedText, "en-US", "{file} could not be opened ({detail}); writes here will not update it. Rebuild it with BUILDLMDB (CNX: REBUILD) before trusting its order or SEEK." },
+        { MessageId::ArrayExpected, "en-US", "{target} is not an array." },
+        { MessageId::ArrayIndexType, "en-US", "Array index {index} is not an exact integer." },
+        { MessageId::ArrayIndexRange, "en-US", "Array index {index} is outside the valid range 1..{length}." },
+        { MessageId::ArrayIntermediateType, "en-US", "Element {index} of {target} is not an array and cannot be indexed." },
+        { MessageId::ArrayCycle, "en-US", "Cannot store this array in {target}: the array would contain itself." },
         { MessageId::RelDiagParentFieldNotFoundText, "en-US", "parent field not found: {field}" },
         { MessageId::RelDiagChildFieldNotFoundText, "en-US", "child field not found: {field}" },
         { MessageId::RelDiagAddedText, "en-US", "{parent} -> {child} ON {fields}" },

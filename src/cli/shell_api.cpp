@@ -39,6 +39,7 @@
 #include "shell_api_extras.hpp"
 #include "cli/command_output.hpp"
 #include "cli/expr/value_eval.hpp"
+#include "xexpr/array_value.hpp"   // AIF-038: bare indexed assignment
 #include "cli/rel_refresh_suppress.hpp"
 #include "set_relations.hpp"          // relations_api::refresh_if_enabled()
 #include "cli/settings.hpp"
@@ -455,6 +456,22 @@ bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine)
             // SQL-mode aliases need the SQL verb as part of the statement.
             tok.clear();
             tok.str(macroLine);
+        }
+    }
+
+    // AIF-038, owner ruling 2026-12-29: the bare statement $a[i] = expr runs as
+    // VAR a[i] = expr, so it has one implementation and passes the same registry
+    // checks. Only a well-formed indexed assignment is taken. $a = expr, every
+    // other line that starts with '$', SQL mode and a command already registered
+    // under that token keep their earlier behavior.
+    if (!sqlsel::sql_mode() && cmdToken[0] == '$') {
+        std::string rest;
+        if (dottalk::array::bare_indexed_assignment(macroLine, rest) &&
+            registry().map().find(U) == registry().map().end() &&
+            registry().map().find("VAR") != registry().map().end()) {
+            routed_command = "VAR";
+            tok.clear();
+            tok.str(rest);
         }
     }
 
