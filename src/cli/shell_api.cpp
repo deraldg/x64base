@@ -333,10 +333,9 @@ bool shell_script_push(const std::filesystem::path& scriptFile, bool as_subscrip
     auto& st = script_stack();
     const auto full = normalize_script_path(scriptFile);
 
-    if (as_subscript && !st.empty() && st.back().subscript) {
-        if (err) *err = "nested subscripts are not allowed";
-        return false;
-    }
+    // AIF-218 M4: subscripts nest. Depth is capped by the caller
+    // (kDotScriptMaxScriptDepth in cmd_dotscript.cpp). Re-entering a script
+    // that is running stays refused: recursion belongs to functions.
     for (const auto& f : st) {
         if (normalize_script_path(f.file) == full) {
             if (err) *err = "self-call/recursive script call is not allowed";

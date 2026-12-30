@@ -38,7 +38,7 @@ inline void shell_dispatch_line_void(xbase::DbArea& area, const std::string& lin
 }
 
 // DotScript/Test script execution context helpers.
-// These support one-level subscript composition with relative path resolution.
+// These support nested subscript composition with relative path resolution.
 bool shell_script_push(const std::filesystem::path& scriptFile, bool as_subscript, std::string* err = nullptr);
 void shell_script_pop();
 bool shell_script_active();
