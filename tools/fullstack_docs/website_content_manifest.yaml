@@ -464,7 +464,7 @@ classes:
       - docs/dev/project-truth
       - docs/dev/roadmap
       - docs/labtalk/agent-sync
-      - {path: docs/labtalk/current-work, generator: tools/fullstack_docs/build_current_work_feed.py, source: "labtalk/registries/projects.yaml + labtalk/registries/ai_portal_tasks.yaml"}
+      - {path: docs/labtalk/current-work, generator: "site:scripts/derive-dev-queue-authority.mjs", source: "coordination/DEV_QUEUE.csv + labtalk/registries/projects.yaml"}
       - docs/dev/website-documentation-matrix
   reported:
     direction: S-rep
