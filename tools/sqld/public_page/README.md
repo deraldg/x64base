@@ -63,7 +63,8 @@ One address can be a whole class or office. Sixty a minute is then shared.
 
    The build folder is configured with `-DDOTTALK_BUILD_UIDEF_WORKBENCH=ON
    -DDOTTALK_INDEX_MODE=LMDB`. `bundle.sh` makes each app's tables with the engine, from
-   what git holds, so commit first.
+   what git holds, so commit first. Node.js in it is the newest 22 from nodejs.org, and
+   `THIRD_PARTY_LICENSES.txt` has the license of every outside program.
 
 3. Copy it to the server, and there:
 
@@ -86,6 +87,10 @@ installs its security updates by itself, but a new kernel still waits for a rest
   in `/opt/x64base.old`. `Update-PublicPage.ps1` does it from the computer that holds the
   server's key: it copies the newest `x64base-public-page-*.tar.gz` in Downloads, runs
   `setup.sh`, then looks at the page and runs a query. With `-Check` it only looks.
+- **Keep it on GitHub:** `Release-PublicPage.ps1 -Bundle <file>` says what a release of the
+  bundle would hold, and with `-Draft` makes a draft that only the owner sees. He publishes
+  it with the button there, or not. The nightly backup then keeps the file too. The commit
+  must be in `development` first, so that everybody can read the source of the programs.
 - **Stop it:** `sudo systemctl disable --now caddy x64base-page x64base-sqld`
 - **Look:** `systemctl status x64base-sqld x64base-page`, `/var/log/x64base-sqld/sqld.log`.
   The log has a line for each query, without its text. Caddy keeps no access log, so
@@ -98,6 +103,8 @@ installs its security updates by itself, but a new kernel still waits for a rest
 | `bundle.sh` | builds the page and packs everything into one file |
 | `setup.sh` | sets up or updates the server |
 | `Update-PublicPage.ps1` | the update, from Windows |
+| `Release-PublicPage.ps1` | the bundle as a draft release on GitHub, from Windows |
+| `licenses.mjs` | the outside programs' licenses, for the bundle |
 | `x64base-sqld.service`, `x64base-page.service` | the two programs as services, locked down |
 | `x64base-warm.service`, `warm.mjs` | opens every screen once after a start |
 | `sqld.json`, `Caddyfile`, `logrotate` | the settings of the SQL server, the HTTPS door and the log |
