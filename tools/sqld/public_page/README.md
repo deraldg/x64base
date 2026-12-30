@@ -73,13 +73,12 @@ visitor may have it, with the first data put back before they get it.
 - They are for practice only. An update or a restart of the page puts every copy away.
 
 The two statements at once are what keep the memory in bounds, measured 2026-12-30 PT in a Linux cloud
-container, with this bundle set up as on the server (stand-ins for apt, systemd and the
-firewall; each program as its own user). Eight visitors editing, refreshing and opening every
+container, with this bundle set up by `setup.sh` (stand-ins for apt and the firewall) and both
+services under a real systemd with all their restrictions. Eight visitors editing, refreshing and opening every
 report, twelve reading the six databases, and too large queries beside them: the SQL server
-used 301 MB at the most and the page 203 MB, no answer was wrong, and the slowest took 2.7 s.
+used 345 MB at the most and the page 203 MB, no answer was wrong, and the slowest took 2.7 s.
 Without that limit the server used 516 MB. Neither program could write to `original/`
-or to the tables everybody sees. The restrictions of the two services have not been run with
-the new folder under a real systemd.
+or to the tables everybody sees.
 
 ## Try the public rules first, on Grimwood
 
