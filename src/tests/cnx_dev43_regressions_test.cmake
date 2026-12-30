@@ -1,7 +1,7 @@
 # @dottalk.file v1
 # subsystem: index
 # layer: test
-# owns: CNX on the vdisk (F7), ADDTAG on a built container (F8) and keyed SEEK under CNX, DEV-43
+# owns: CNX on the vdisk (F7), ADDTAG on a built container (F8), keyed SEEK under CNX, and CNX WALK/TRACE on short runs, DEV-43
 # project: project.x64base.runtime
 # lane: XIDX-TXN-02
 # owner: member.derald
@@ -15,7 +15,10 @@
 #   s9: SEEK under a CNX order walked the table in physical order and never
 #       gave a SET NEAR candidate; INDEXSEEK printed 0. Both now binary-search
 #       the permutation on live values (CnxBackend::lowerBoundLive).
-# This runs the SAME three scripts the curated suite grades (REGRESSION specs
+#   WALK (2026-12-30, found by Codex): CNX WALK and TRACE read a fixed 256 bytes,
+#       so a tag of 55 rows or fewer at the end of the file said READ FAILED,
+#       and with eight 2-row tags BODY printed the next block's header.
+# The first three arms run the SAME three scripts the curated suite grades (REGRESSION specs
 # CNX_VDISK, CNX_ADDTAG and CNX_SEEK), copied from dottalkpp/data/scripts, so
 # the suite and CTest cannot drift apart. Negative control, Windows 2026-12-08,
 # the same tree built with the F7/F8 fix files at HEAD: CV_T1/T3/T4/T6 read
@@ -101,8 +104,50 @@ foreach(_want "INDEXSEEK(): 4" "INDEXSEEK(): 0" "INDEXSEEK(): 2")
   math(EXPR _n "${_n} + 1")
 endforeach()
 
+# CNX WALK/TRACE on short runs. One tag of N rows ends the file 32 + 4N bytes
+# after its block starts: 55 rows is the last count a 256-byte read failed on.
+set(_walk "STOP_ON_ERROR OFF\nCLOSE ALL\n")
+foreach(_rows 2 55 56)
+  string(APPEND _walk "CREATE X64 CNXW${_rows} (A N(6,0))\nAPPEND ${_rows}\n"
+         "REPLACE ALL A WITH RECNO()\nCNX CREATE\nCNX ADDTAG A\nSET CNX\nREBUILD\n"
+         "CNX WALK A\nCNX TRACE A\nCLOSE\nERASE CNXW${_rows} CONFIRM\n")
+endforeach()
+string(APPEND _walk "CREATE X64 CNXW8 (A N(6,0), B N(6,0), C N(6,0), D N(6,0), "
+       "E N(6,0), F N(6,0), G N(6,0), H N(6,0))\nAPPEND 2\nREPLACE ALL A WITH RECNO()\nCNX CREATE\n")
+foreach(_tag A B C D E F G H)
+  string(APPEND _walk "CNX ADDTAG ${_tag}\n")
+endforeach()
+string(APPEND _walk "SET CNX\nREBUILD\n")
+foreach(_tag A B C D E F G H)
+  string(APPEND _walk "CNX WALK ${_tag}\n")
+endforeach()
+string(APPEND _walk "CLOSE\nERASE CNXW8 CONFIRM\n")
+file(WRITE "${WORK}/cnx_walk.dts" "${_walk}")
+execute_process(
+  COMMAND "${WORK}/bin/${_exe_name}" --script "${WORK}/cnx_walk.dts"
+  WORKING_DIRECTORY "${WORK}/data"
+  OUTPUT_VARIABLE _out ERROR_VARIABLE _err TIMEOUT 120)
+file(WRITE "${WORK}/cnx_walk.stdout.txt" "${_out}")
+file(WRITE "${WORK}/cnx_walk.stderr.txt" "${_err}")
+string(FIND "${_out}" "READ FAILED" _pos)
+if(NOT _pos LESS 0)
+  message(FATAL_ERROR "CNX_DEV43: CNX WALK printed READ FAILED on a good index; see ${WORK}/cnx_walk.stdout.txt")
+endif()
+# count, text: 2 rows (WALK and TRACE, plus the eight tags), then 55 and 56 rows.
+foreach(_want "10;recs=2 run_bytes=40" "2;recs=55 run_bytes=252" "2;recs=56 run_bytes=256"
+              "10;first_u32=1,2[\r\n]" "4;first_u32=1,2,3,4,5,6,7,8[\r\n]")
+  list(GET _want 0 _count)
+  list(GET _want 1 _text)
+  string(REGEX MATCHALL "${_text}" _hits "${_out}")
+  list(LENGTH _hits _found)
+  if(NOT _found EQUAL _count)
+    message(FATAL_ERROR "CNX_DEV43: CNX WALK gave '${_text}' ${_found} time(s), not ${_count}; see ${WORK}/cnx_walk.stdout.txt")
+  endif()
+  math(EXPR _n "${_n} + 1")
+endforeach()
+
 # The disk arms must not take the developer's store, and they erase their tables.
-file(GLOB_RECURSE _leak "${WORK}/data/*CNXADR*" "${WORK}/data/*CNXSK*")
+file(GLOB_RECURSE _leak "${WORK}/data/*CNXADR*" "${WORK}/data/*CNXSK*" "${WORK}/data/*CNXW*")
 if(_leak)
   message(FATAL_ERROR "CNX_DEV43: a disposable table was left behind (the scripts erase them): ${_leak}")
 endif()

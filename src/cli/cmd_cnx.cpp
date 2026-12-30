@@ -21,7 +21,7 @@
 // WALK notes:
 //   - Read-only diagnostic
 //   - Uses root_page_off from the CNX tag directory
-//   - Prints RUN1 header/body summary
+//   - Prints RUN1 header/body summary, never bytes past the block's run_bytes
 //   - Follows plausible child offsets recursively with loop/depth protection
 //   - Does NOT modify CNX or replace backend traversal
 
@@ -310,14 +310,24 @@ static void walk_run1_node(CNXHandle* h,
     }
     visited.insert(off);
 
-    std::vector<unsigned char> buf(256);
-    if (!cnxfile::read_at(h, off, buf.data(), buf.size())) {
+    // Read the 32-byte header, then no more than the block says it holds. A fixed
+    // 256-byte read failed on any block nearer than that to the end of the file
+    // (a tag of 55 rows or fewer), and showed the next block's bytes as this
+    // one's record numbers. cnx_document.cpp reads a block the same way.
+    std::vector<unsigned char> buf(32);
+    bool read_ok = cnxfile::read_at(h, off, buf.data(), buf.size());
+    Run1Header hdr{};
+    const bool is_run1 = read_ok && parse_run1_header(buf, hdr);
+    if (is_run1 && hdr.run_bytes > buf.size()) {
+        buf.resize(std::min<std::size_t>(256, hdr.run_bytes));
+        read_ok = cnxfile::read_at(h, off, buf.data(), buf.size());
+    }
+    if (!read_ok) {
         std::cout << ind << "READ FAILED off=" << off << "\n";
         return;
     }
 
-    Run1Header hdr{};
-    if (!parse_run1_header(buf, hdr)) {
+    if (!is_run1) {
         std::cout << ind << "NODE off=" << off << "  "
                   << hex_ascii_summary(buf, 0, 32) << "\n";
         return;
