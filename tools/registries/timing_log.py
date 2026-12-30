@@ -43,7 +43,7 @@ qc, ROOT = pa.qc, pa.ROOT
 TABLE = "SYSTIMING"
 CSV_NAME = f"{TABLE}_IMPORT_v1.csv"
 SEED_REL = pa.SCRIPTS_REL / f"{TABLE}_SEED_v1.dts"
-MACHINES = {"grimwood", "cloud-linux"}
+MACHINES = {"grimwood", "cloud-linux", "github"}
 MS = ("BEFORE_MS", "AFTER_MS")
 
 

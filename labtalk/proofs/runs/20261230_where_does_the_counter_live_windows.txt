@@ -1,0 +1,15 @@
+Where Does the Counter Live? -- tests of the lesson's steps, Windows 11, 2026-12-30 PT
+engine: branch claude/project-thread-1a8gf2 at a132452950, Release
+command: python -m unittest discover -s labtalk/labs/where_the_counter_lives -p "test_*.py" -v
+
+test_a_lock_that_is_not_obeyed (test_counter_lab.TheCounter.test_a_lock_that_is_not_obeyed) ... ok
+test_a_number_thrown_away_is_not_used_again (test_counter_lab.TheCounter.test_a_number_thrown_away_is_not_used_again) ... ok
+test_an_old_copy_is_put_back (test_counter_lab.TheCounter.test_an_old_copy_is_put_back) ... ok
+test_the_file_travels_without_its_counter (test_counter_lab.TheCounter.test_the_file_travels_without_its_counter) ... ok
+test_two_clerks_get_one_number (test_counter_lab.TheCounter.test_two_clerks_get_one_number) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.360s
+
+OK
+return code 0

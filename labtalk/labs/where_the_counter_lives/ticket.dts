@@ -1,0 +1,15 @@
+* ticket.dts -- one new ticket in BYHAND, numbered from your own counter.
+* Look, use, add one. Read it closely: later you do these steps by hand.
+SELECT 2
+USE COUNTERS
+VAR mine = NEXT_NO
+SELECT 1
+USE BYHAND
+APPEND
+REPLACE ID WITH $mine
+CLOSE
+SELECT 2
+REPLACE NEXT_NO WITH $mine + 1
+CLOSE
+SELECT 1
+? "BYHAND GAVE " + LTRIM(STR($mine))

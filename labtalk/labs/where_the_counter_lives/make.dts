@@ -1,0 +1,22 @@
+* make.dts -- the lab Where Does the Counter Live: two tables of tickets.
+* BYHAND is numbered by a counter you keep yourself, in the table COUNTERS.
+* BUILTIN is numbered by DotTalk++, with a counter inside the table's own file.
+* Everything is made new each time in dottalkpp/data/tmp/counter_lab. Nothing
+* else is written.
+SETPATH DBF &_DATA/tmp/counter_lab
+SETPATH INDEXES &_DATA/tmp/counter_lab
+SETPATH LMDB &_DATA/tmp/counter_lab
+CLOSE ALL
+ERASE COUNTERS CONFIRM
+ERASE BYHAND CONFIRM
+ERASE BUILTIN CONFIRM
+CREATE FOX26 COUNTERS (TNAME C(10), NEXT_NO N(6))
+APPEND
+REPLACE TNAME WITH "BYHAND"
+REPLACE NEXT_NO WITH 1
+CLOSE
+CREATE FOX26 BYHAND (ID N(6), WHO C(10))
+CLOSE
+CREATE FOX26 BUILTIN (ID AUTOINC, WHO C(10))
+CLOSE
+? "READY"
