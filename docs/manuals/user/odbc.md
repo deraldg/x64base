@@ -51,10 +51,9 @@ with its DLL at `%ProgramData%\x64base\odbc\x64base_odbc.dll`.
   193). On the development machine the default `pwsh` is the 32-bit one; use
   `%ProgramFiles%\PowerShell\7\pwsh.exe`.
 - A development build can be registered beside the installed one, under its
-  own name, without touching it. On the development machine
-  `x64base ODBC (dev)` names the clone's
-  `build\odbc-check\Release\x64base_odbc.dll` (registered 2026-12-05,
-  elevated).
+  own name, without touching it. Remove that name when you are done: it stays at
+  the version it was built from. On the development machine `x64base ODBC (dev)`
+  was one, left at 0.3.8 and retired 2026-12-30.
 
 ### Linux (unixODBC, since 0.3.8)
 
@@ -95,10 +94,10 @@ no administrator; its `Driver` value is the DLL's full path:
 ```powershell
 $k = 'HKCU:\Software\ODBC\ODBC.INI\x64dev'
 if (-not (Test-Path $k)) { New-Item $k | Out-Null }
-Set-ItemProperty $k -Name Driver -Value 'D:\code\ccode\build\odbc-check\Release\x64base_odbc.dll'
+Set-ItemProperty $k -Name Driver -Value 'C:\ProgramData\x64base\odbc\x64base_odbc.dll'
 Set-ItemProperty $k -Name DATABASE -Value 'D:\code\ccode\dottalkpp\data\DBF'
 Set-ItemProperty $k -Name ACCESS -Value 'READWRITE'
-Set-ItemProperty 'HKCU:\Software\ODBC\ODBC.INI\ODBC Data Sources' -Name x64dev -Value 'x64base ODBC (dev)'
+Set-ItemProperty 'HKCU:\Software\ODBC\ODBC.INI\ODBC Data Sources' -Name x64dev -Value 'x64base ODBC (experimental)'
 ```
 
 **Trap: never `New-Item -Force` the `ODBC Data Sources` key.** It recreates
@@ -250,6 +249,17 @@ removed last row's number was used again.
 earlier answers `HY000` "Native table open failed", and an older CLI says "x64
 table_flags contain unknown bits". An INSERT starts the counter; reading, UPDATE
 and DELETE do not. Update every program that opens the table before you add rows.
+
+**A field declared AUTOINC in a FoxPro or dBASE table numbers itself (0.3.16 and
+later).** Leave it out of the INSERT; naming it is refused `23000`. Driver 0.3.15 and
+earlier leaves it blank. A field is no longer numbered because it is named `SID`:
+declare it (`SET UNIQUE FIELD SID PRIMARY` for x64, `SET AUTOINC FIELD SID`
+otherwise).
+
+**A foreign key declared HARD is checked (0.3.16 and later).** An INSERT or UPDATE
+that names no parent row is refused `23000`, and so is a DELETE of a parent row that
+still has children. `FKEY LIST` in the CLI shows a database's foreign keys. Driver
+0.3.15 and earlier checks none.
 
 **A new row is completed before it is stored (0.3.10 and later).** A field left
 out gets its DEFAULT, and an INSERT that leaves a REQUIRED field empty is refused
