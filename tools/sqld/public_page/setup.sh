@@ -73,7 +73,7 @@ systemctl restart --no-block x64base-warm   # opens every screen once, about two
 
 # Only SSH and the web page can be reached from outside. SSH first, on the port it really
 # uses, so that turning the firewall on cannot lock its owner out.
-ssh_ports="$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }')"
+ssh_ports="$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }' || true)"   # a computer without SSH has no sshd
 for p in ${ssh_ports:-22} 80 443; do ufw allow "$p/tcp"; done
 ufw --force enable
 echo "Set up from commit $(cat COMMIT). Open https://$name/sql once the name points at this computer."
