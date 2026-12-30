@@ -246,7 +246,7 @@ static bool insert_one_row(xbase::DbArea& A,
     }
 
     // DQ-0149 K3 second part: the row may not repeat a key. Fields the append
-    // mints (SET UNIQUE FIELD, SID) are not known yet and are not checked.
+    // mints (the primary key, an AUTOINC field) are not known yet and are not checked.
     std::vector<dottalk::keys::KeyChange> key_changes;
     {
         dottalk::keys::RowWrite w;

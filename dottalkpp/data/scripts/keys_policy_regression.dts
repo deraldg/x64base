@@ -62,7 +62,7 @@
 ; until K5).
 ;
 ; K3 part 3 (2026-12-23 PT, ruling K-h): APPEND numbers only the one-field
-; primary key and SID, so T7 is green (10 of 11); a plain APPEND is checked
+; primary key (and, until AUTOINC step A4, SID), so T7 is green (10 of 11); a plain APPEND is checked
 ; (guard G15). DOTTALK_UNIQUE_MINT=1 brings back numbering of every unique
 ; field. Only T11 stays red (K5).
 ;
@@ -172,11 +172,9 @@ REPLACE TXT WITH "BLANK"
 
 CLOSE
 
-; DQ-0261 (owner card "Warn now, stop later", 2026-12-22 PT): a blank field
-; numbered ONLY because it is named SID says so, once per table per session.
-; G10 proves the numbering still happens (two appends read 1 and 2); the
-; validator counts the NOTE lines inside KEYS-SID: exactly one for KSID. A
-; second KEYS run in the same session reads zero (the table was already told).
+; DQ-0261, closed by AUTOINC step A4 (2026-12-30 PT): a field that nothing
+; declares is not numbered for being named SID. G10: it stays blank on two
+; appends; G11: the validator finds no NOTE line inside KEYS-SID.
 CREATE X64 KSID (SID N(6,0), TXT C(8))
 CLOSE
 USE KSID
@@ -185,7 +183,7 @@ APPEND
 APPEND
 FORMULA "KEYS-SID-END"
 GO BOTTOM
-? "KEYS_G10_sid_still_numbered_by_name:" + (SID = 2)
+? "KEYS_G10_sid_not_numbered_by_name:" + (EMPTY(SID) .AND. RECCOUNT() = 2)
 CLOSE
 
 FORMULA "KEYS-DDL-BEGIN"

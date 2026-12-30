@@ -113,10 +113,10 @@ APPEND
 * the T3 pair alone cannot tell apart.
 ? "PKD_G3_undeclared_append_parked_on_a_blank_row:" + (ALLTRIM(LNAME) = "")
 
-* PKD_G5 -- THE CONTROL. Nothing declares SID, here or in run 1, and the
-* generator that fills it consults nothing. If this is red, generation did not
-* run at all in this process and the arm below is measuring the wrong thing.
-? "PKD_G5_undeclared_SID_minted_by_name:" + (SID = 3)
+* PKD_G5 -- THE CONTROL. Nothing declares SID, here or in run 1, so it stays
+* blank. If this is red, a field is numbered without a declaration again, and
+* the arm below does not prove that the stamped one was read.
+? "PKD_G5_undeclared_SID_stays_blank:" + EMPTY(SID)
 
 * PKD_T3 / PKD_T3B -- THE ARM. Same row, same APPEND, the field that IS declared
 * and IS stamped in the header.

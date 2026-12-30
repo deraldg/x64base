@@ -60,7 +60,18 @@ of an integer column (SQL IDENTITY, VFP AUTOINC, dBASE 7 "+"), never a name.
 - Found with A3: a number too long for its field was cut to fit, so an N(1) key
   held 1 again after 9, on x64 primary keys as well. New rows are now refused
   (22003) when the numbers no longer fit.
-- Still to come: A4 (the name rule ends).
+- A4 (2026-12-30 PT): the name rule is gone, and with it the notice (DQ-0261).
+  A field named SID is a field like any other: declare it (x64 SET UNIQUE FIELD
+  SID PRIMARY; a dBASE, FoxPro 2.6 or VFP table SET AUTOINC FIELD SID, for VFP on
+  an integer field) or give the number yourself. ENROLL.SID and STUD_MAJ.SID,
+  references to a student, now stay blank until somebody fills them.
+  STUDENTS.SID is declared in the house tables of x64 (primary key) and x32
+  (AUTOINC, next 50000200); the VFP one stays undeclared, because its SID is N(8)
+  and a VFP counter needs an integer field.
+- Found with A4, not changed: a UNIQUE or PRIMARY declaration kept only in the
+  session is found by the table's name (`src/cli/unique_registry.cpp`). After
+  SET UNIQUE FIELD SID PRIMARY on one STUDENTS, another STUDENTS in another folder
+  was numbered in the same session.
 
 ## Lesson
 

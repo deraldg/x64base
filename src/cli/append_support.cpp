@@ -193,7 +193,7 @@ namespace
     // may not repeat a key, against the stored rows or each other. A blank key
     // part is a value (owner card "Blank is a value"), so on a table with a
     // UNIQUE key a second blank row is refused; the fields the append numbers
-    // (the primary key, SID) are not known yet and are not checked. The refusal
+    // (the primary key, an AUTOINC field) are not known yet and are not checked. The refusal
     // is printed here. `checks` holds the foreign key check's locks (a DEFAULT
     // may be a reference): the caller keeps it until its rows are in.
     static bool keys_allow_blank_rows(xbase::DbArea& A, const Fills& fills, std::size_t count,

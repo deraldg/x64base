@@ -177,7 +177,7 @@ bool is_unique_field(xbase::DbArea& A, const std::string& field_name) {
 // separate process that issues NO declaration, opening a table whose PRIMARY
 // flag is stamped in its header:
 //
-//   PKD_G5_undeclared_SID_minted_by_name:.T.            <- minted by name match
+//   PKD_G5_undeclared_SID_minted_by_name:.T.            <- minted by name match (that rule ended 2026-12-30)
 //   PKD_T3_stamped_key_minted_without_a_declaration:.F. <- declared, stamped, BLANK
 //   PKD_T4_the_key_could_be_filled_by_hand:.F.          <- and cannot be filled
 //
