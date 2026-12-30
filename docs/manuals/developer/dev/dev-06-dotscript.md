@@ -4,12 +4,21 @@
 page_id: DEV-06
 title: DotScript
 status: DRAFT
-last_verified: 2026-05-24
+last_verified: 2026-12-30
 ```
+
+Rewritten for DotScript 1.0 milestone M7 (documentation), lanes AIF-218
+(functions and procedures) and AIF-219 (error handling), under the AIF-109
+build plan `docs/maintenance/DOTSCRIPT_BUILD_PLAN_V1.md` sec. 4, M7. Every
+behavior below is read from the merged source on `development` and from the
+regression scripts named beside it. Nothing here was run on Windows for this
+chapter; the proofs are the registered regressions.
 
 ## Identity
 
-DotScript is the canonical automation path for DotTalk++ command sequences. `DO` is an entry into DotScript execution.
+DotScript is the canonical automation path for DotTalk++ command sequences.
+`DO` is an entry into DotScript execution. A script runs one logical line at a
+time through the shell command executor.
 
 ## Important setup scripts
 
@@ -26,3 +35,221 @@ Observed correction: `do meta` failed; `do metadata` worked.
 ## Practical rule
 
 Scripts prepare state. Transcripts prove what happened. HELP/META stores record mined evidence. Manuals explain the verified result.
+
+## Functions and procedures (AIF-218)
+
+Normative spec: `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md` (rule
+numbers F1-F56 below are its rules). Proof: `REGRESSION RUN DOTSCRIPT_FUNC`
+(`dottalkpp/data/scripts/dotscript_functions_regression.dts`).
+
+### Grammar
+
+```text
+FUNCTION <name>([$p1[, $p2 ...]])
+    <body lines>
+ENDFUNC
+
+LOCAL $name[, $name ...]
+RETURN [<expression>]
+
+FUNCTION LIST
+FUNCTION INFO <name>
+FUNCTION USAGE
+```
+
+```text
+FUNCTION ADDTAX($AMT, $RATE)
+    LOCAL $TAX
+    VAR TAX = $AMT * $RATE
+    RETURN $AMT + $TAX
+ENDFUNC
+
+? ADDTAX(100, 0.05)        && 105
+ADDTAX(100, 0.05)          && a call statement; the result is discarded
+```
+
+- Parameters are written only on the `FUNCTION` line, each with the `$`
+  sigil. A function with no parameters is `FUNCTION NAME()` (D1, F2).
+- `ENDFUNC` is required. The next definition does not close the previous
+  one (spec sec. 2.1).
+- Keywords and names are case-insensitive, and keywords are spelled in full
+  (F1). A definition is recognized only when `(` follows the name (F7).
+- A call gives exactly the declared number of arguments. Too few or too many
+  is `FUNC_PARAM_COUNT`, and the body does not run (F15).
+- A definition takes effect when its `ENDFUNC` runs. Definitions last for the
+  session and are never written to disk; defining the same name again
+  replaces it (F28, F29).
+- A built-in function cannot be redefined (`FUNC_REDEFINE_BUILTIN`, F30).
+- A definition is top-level only. Defining inside IF, a loop, or another
+  function is refused (`FUNC_DEFINE_CONTEXT`, spec sec. 9).
+- Calls work in `?`, CALC, VAR, IF, RETURN, as a statement `NAME(args)`, and
+  in the index and value of `VAR a[i] = expr` and `$a[i] = expr`. They are
+  refused in FOR, WHILE and UNTIL conditions, SET FILTER, REPLACE, SQLSEL,
+  index keys, stored rules and triggers (`FUNC_CALL_CONTEXT`, spec sec. 9).
+- There is no command-side `NAME args` call for a function (F10). The opt-in
+  DEFCMD form below is the command-side path.
+
+Where DotScript departs from classic xBase on purpose (spec sec. 2.1, the
+go-for-gold note): parameters sit on the signature instead of a PARAMETERS
+line (D1); `LOCAL` is visible to callees, like xBase PRIVATE (D2); `ENDFUNC`
+is required; and the argument count is exact.
+
+### Scope
+
+- A local exists only by declaration: a parameter or a `LOCAL` statement.
+  `LOCAL $x` creates `$x` with the value NIL when that line runs (F19).
+- Scope is Pascal-style: a local is visible in the declaring function and in
+  every function it calls, directly or indirectly. An inner declaration of
+  the same name shadows the outer one until the inner call ends (D2, F18).
+- `$name` searches the current frame, then each calling frame outward, then
+  the global frame. It never names a field. A bare `name` never names a
+  variable; it is a field or a literal, as before (F20).
+- An assignment inside a function updates the nearest binding of that name,
+  searching outward. If there is none, it creates a global (F21).
+- Arguments are evaluated once each, left to right, in the caller's frame
+  (F14). Scalars are copied; an array is passed by reference, so an element
+  written through a parameter is seen by the caller, while rebinding the
+  parameter changes only the local binding (C1, F11, F12). Proof of the
+  array case: F_T6 in DOTSCRIPT_FUNC.
+- `RETURN [expr]` ends the current function and resumes at the call site. It
+  never ends the script. `RETURN` with no expression, and reaching `ENDFUNC`,
+  return NIL (F24, F25). `RETURN` outside a function is refused
+  (`RETURN_OUTSIDE_FRAME`, F27).
+- Work areas, the record pointer, open transactions and settings are shared
+  with the caller (F31).
+
+### Recursion and limits
+
+```text
+FUNCTION FACT($N)
+    IF $N <= 1
+        RETURN 1
+    ENDIF
+    RETURN $N * FACT($N - 1)
+ENDFUNC
+
+? FACT(5)                  && 120
+```
+
+- AND and OR evaluate both sides, so a recursive call must be guarded by an
+  `IF` statement (F42).
+- At most `kDotScriptMaxCallDepth` calls may be active at once. The 1000th
+  active frame is allowed and the 1001st is refused with `FUNC_DEPTH`
+  (D4, F33). The depth is checked before the frame is allocated (F34).
+- Loops (SCAN, LOOP, WHILE, UNTIL) may be used inside a function body and
+  may nest, since M4. Each loop must be closed in the body, and block
+  keywords are written in full. `RETURN` inside a loop ends the function and
+  every loop it opened (spec sec. 9).
+
+| Build vector (`config/build_vectors.cmake`) | Default | Counts | Refusal |
+| --- | --- | --- | --- |
+| `DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH` | 1000 | active function frames, including opt-in DEFFN | `FUNC_DEPTH` |
+| `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` | 16 | active DOTSCRIPT runs, the outermost included; function calls use none of it | `DOTSCRIPT: nesting limit reached (max 16 active scripts).` |
+| `DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH` | 64 | active opt-in DEFCMD runs, direct or through a function | `FUNC_DEPTH` |
+
+The constants are declared in `include/cli/dotscript_frames.hpp`. `BUILDVECTORS`
+reports the three values (`include/cli/build_vectors_report.hpp`). Before M4,
+scripts could nest only a main script plus one subscript; M4 lifted that to
+the script-depth cap, and a script that is already running still cannot call
+itself (`src/cli/cmd_dotscript.cpp`). Proof: `REGRESSION RUN DOTSCRIPT_NEST`.
+The script-depth default of 16 is recorded as provisional for the owner
+(functions spec sec. 19).
+
+### DEFFN and DEFCMD (M6)
+
+Source: `src/cli/cmd_deffn.cpp`, `src/cli/cmd_defcmd.cpp`,
+`src/cli/dotscript_functions.cpp`. Proof: `REGRESSION RUN DEFPROMO`
+(`dottalkpp/data/scripts/def_promo_regression.dts`). DEFFN and DEFCMD are
+registered only when the EXTERNAL component is built
+(`src/cli/shell_commands.cpp`).
+
+```text
+DEFFN DOUBLE($N) = $N * 2
+? DOUBLE(21)               && 42
+
+DEFCMD SAY($MSG) = ? $MSG
+SAY "hello"                && hello
+```
+
+- The opt-in form is selected only when `(` follows the name directly (F45).
+- Opt-in `DEFFN <NAME>([$p1[, ...]]) = <expression>` is a one-expression
+  function that runs as `RETURN <expression>`, with the same frames,
+  parameter binding, arity and depth rules as `FUNCTION` (F46).
+- Opt-in `DEFCMD <NAME>([$p1[, ...]]) = <command line>` registers a session
+  command. It is called as `NAME expr1, expr2`, with comma-separated
+  expressions (F47).
+- The legacy forms `<NAME> = <text>` and `<NAME> <text>` are unchanged: a
+  legacy DEFFN returns its stored text, and a legacy DEFCMD prints its stored
+  body and any trailing arguments (F44).
+- An opt-in DEFCMD body is one command line, so a body that opens SCAN, LOOP,
+  WHILE or UNTIL is refused at definition, with the same messages a FUNCTION
+  body gives (review #2218).
+- An opt-in DEFCMD may not take the name of a built-in shortcut, because the
+  dispatcher expands shortcuts first (`src/cli/cmd_defcmd.cpp`, guard 3).
+  The legacy DEFCMD forms do not make this check.
+- Nested opt-in DEFCMD runs stop at `DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH`
+  (default 64) with `FUNC_DEPTH`.
+- `UNDEFFN` removes legacy and opt-in DEFFN entries and never removes a
+  `FUNCTION` definition. `UNDEFCMD` removes both DEFCMD kinds (F48).
+- The `LP` shortcut for `LOOP` was removed in PR #1216. `LP` is now an
+  unknown command unless a DEFCMD defines it.
+
+## Error handling (AIF-219)
+
+### The error probe (M5)
+
+Source: `src/cli/expr/fn_error.cpp`, catalog text in
+`src/cli/expr/function_catalog.cpp`. Proof: `REGRESSION RUN DOTSCRIPT_ERRPROBE`
+(`dottalkpp/data/scripts/dotscript_errprobe_regression.dts`).
+
+- `ERROR_STATE()` returns `"OK"`, `"WARNING"` or `"ERROR"`.
+  `ERROR_STATE(<part>)` takes `SEVERITY`, `OK` (`.T.` or `.F.`), `CODE` or
+  `HRESULT`, `FACILITY`, `NUMBER`, or `MESSAGE`. An unknown part returns an
+  empty string and changes nothing.
+- `ERROR_GEN()` returns a counter that rises by 1 each time a canonical error
+  is recorded. `ERROR_CLEAR` resets `ERROR_STATE()` to `OK` but does not reset
+  `ERROR_GEN()`.
+- Only failures recorded through the canonical error path appear. E4a does
+  not widen which failures are recorded.
+
+The documented pattern, the scripted poor-man's TRY (build plan M5 item 2):
+
+```text
+ERROR_CLEAR
+VAR g = ERROR_GEN()
+STOP_ON_ERROR __BOGUS_SEVERITY__      && the operation that may fail
+IF ERROR_GEN() > $g
+    && handle the recorded error
+ENDIF
+```
+
+TRY/CATCH stays deferred (D5).
+
+### STOP_ON_ERROR and unclosed blocks (E15)
+
+- `STOP_ON_ERROR OFF | WARNING | ERROR` sets the threshold at which a running
+  script stops. OFF is the default. It stops scripts run with `--script` and
+  DOTSCRIPT, never the prompt (`src/cli/cmd_stop_on_error.cpp`).
+- Since E15, a script that reaches its end with an IF, SCAN, LOOP, WHILE or
+  UNTIL block still open is reported. With STOP_ON_ERROR OFF it is a warning
+  (`SCRIPT_UNCLOSED_BLOCK_WARNING`) and the script behaves as before. With
+  STOP_ON_ERROR at WARNING or ERROR it is an error
+  (`SCRIPT_UNCLOSED_BLOCK_ERROR`) and the script stops. The warning records no
+  error state. Spec: `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`
+  sec. 2. Proof: `REGRESSION RUN DOTSCRIPT_UNCLOSED_BLOCKS`.
+
+## Message ids
+
+The function messages are catalogued and localizable in
+`src/help/helpdata_messages.cpp`: `FUNC_DEPTH`, `FUNC_PARAM_COUNT`,
+`FUNC_UNDEFINED`, `FUNC_REDEFINE_BUILTIN`, `LOCAL_OUTSIDE_FRAME`,
+`FUNC_SYNTAX`, `FUNC_NAME_CONFLICT`, `FUNC_DEFINE_CONTEXT`,
+`FUNC_CALL_CONTEXT`, `FUNC_BLOCK_IN_BODY` (no longer raised since M4),
+`LOCAL_REDECLARED`, `RETURN_OUTSIDE_FRAME`, and the `FUNC_LIST_*`,
+`FUNC_INFO_SIGNATURE` and `FUNC_USAGE` texts. The unclosed-block messages are
+`SCRIPT_UNCLOSED_BLOCK_WARNING` and `SCRIPT_UNCLOSED_BLOCK_ERROR`. Each has an
+en-US text in the same file.
+
+Some DEFCMD refusals are still printed directly and have no message id, for
+example `DEFCMD: <name> is a built-in shortcut and cannot be redefined.`
+(`src/cli/cmd_defcmd.cpp`).

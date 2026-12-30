@@ -52,8 +52,9 @@ Do not invent:
 - SQL syntax where a native DotTalk++ command is required;
 - Visual FoxPro behavior that current source/runtime does not prove;
 - command abbreviations, quoting, clauses, or path behavior from model memory;
-- unlimited script nesting—the current limit is a main script plus one
-  subscript.
+- unlimited script nesting--scripts may nest up to the build vector
+  DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH (default 16 active DOTSCRIPT runs),
+  and a running script cannot call itself;
 
 Unknown commands are reported in the transcript, but the runner continues to
 later lines. A process exit code of zero is therefore not sufficient proof that

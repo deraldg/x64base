@@ -44,6 +44,13 @@
 //   followed by any trailing arguments.
 //   DEFCMD refuses to shadow a protected built-in and refuses to overwrite any
 //   pre-existing non-scratch command. Redefining your own scratch command is OK.
+//   The opt-in form also refuses a name that is a built-in shortcut, because the
+//   dispatcher expands shortcuts before it looks up a command. The legacy forms
+//   do not make this check.
+//   An opt-in body is one command line, so a body that opens SCAN, LOOP, WHILE
+//   or UNTIL is refused at definition.
+//   Nested opt-in DEFCMD runs stop at DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH
+//   (default 64) with FUNC_DEPTH.
 //   Registered as a non-protected Extension-origin command in the live registry.
 //   Remove with UNDEFCMD.
 //
