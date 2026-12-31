@@ -23155,19 +23155,10 @@ void run_regression_default_suite(DbArea& area, const std::string& log_path,
 // HOW THE FAILURE IS MANUFACTURED. AIF-159 measured and closed three routes: a
 // read-only DBF cannot be opened at all (USE opens read-write or not at all),
 // FinalizeFailure is gated behind SET INDEXTXN (default OFF then, ON since 2026-12-11), and
-// AreaUnknown is unreachable from the command surface. What is left is a
+// AreaUnknown is unreachable from the command surface. What was left was a
 // concurrently held RECORD LOCK, which apply_one_recno takes per record.
 //
-// AND THE LOCK DOES NOT NEED A LIVE PROCESS BEHIND IT, which is what collapses
-// this from PKDURABLE's two-process shape into a file. It needs a LIVE PID and
-// a FOREIGN OWNER STRING, and those are different things: liveness is
-// `meta.pid_valid && !is_pid_alive(meta.pid)`, and the host field is not
-// consulted. So the pid is taken from current_owner().id -- ours, certainly
-// alive -- while the owner string reads "foreign:<pid>:1", which is not our
-// owner id and is therefore refused to us.
-//
-// TAKING THE PID BY PARSING current_owner() rather than calling getpid() is
-// deliberate: no platform header, and the value is self-evidently the live one.
+// The lock had to be foreign and look alive. It is history: see RowWriteFault.
 // ===========================================================================
 
 static const char* const kGroupFailSetupScript    = "group_apply_failure_setup.dts";
@@ -23184,101 +23175,14 @@ static const char* const kGroupFailStageScript   = "group_apply_failure_stage.dt
 static const char* const kGroupFailCommitScript  = "group_apply_failure_commit.dts";
 static const char* const kGroupFailTeardownScript = "group_apply_failure_teardown.dts";
 
-// "<host>:<pid>:<ms>" -> "<pid>", or empty when the shape is not what we expect.
-static std::string owner_pid_field(const std::string& owner_id)
-{
-    const std::size_t a = owner_id.find(':');
-    if (a == std::string::npos) return std::string{};
-    const std::size_t b = owner_id.find(':', a + 1);
-    if (b == std::string::npos) return std::string{};
-    return owner_id.substr(a + 1, b - a - 1);
-}
-
-// THE SLOT HAS ALREADY MOVED BY THE TIME THIS IS ASKED, and the first cut of
-// this function did not know that. The setup script runs BEFORE the fence and
-// does `SET PATH DBF DBF/SANDBOX`, so get_slot(DBF) already points at the
-// sandbox -- and appending "SANDBOX" again produced
-// ...\DBF\SANDBOX\SANDBOX\GRPFAIL1.dbf.lock.1. create_directories made the
-// extra folder, the write succeeded, `armed` read true, and the armed pass came
-// out byte-identical to the control. A wrong path that reports success is the
-// same shape as every other defect this lane has removed.
-//
-// So it is the slot AS IT STANDS, and section 3 below stops trusting that.
-static std::filesystem::path group_fail_lock_path()
-{
-    return dottalk::paths::get_slot(dottalk::paths::Slot::DBF) /
-           "GRPFAIL1.dbf.lock.1";
-}
-
-// RAII, AND THE DESTRUCTOR IS THE POINT. This leaves a live fence on a fixture
-// path. If the work script throws, or a marker check returns early, or someone
-// adds a branch above the cleanup, the file has to go anyway -- otherwise the
-// next run of anything touching GRPFAIL1 meets a stale lock and reports a
-// durability failure that is really yesterday's litter. PKDURABLE learned this
-// as "a guard against evidence surviving a run has to sit where the run cannot
-// skip it".
-struct ForeignRecordFence {
-    std::filesystem::path path;
-    bool armed = false;
-
-    explicit ForeignRecordFence(std::filesystem::path p) : path(std::move(p)) {
-        // IT MUST LAND BESIDE A REAL TABLE, and this is the check that would
-        // have caught the doubled-SANDBOX path immediately instead of one run
-        // later. A sidecar with no .dbf next to it fences nothing; refusing to
-        // arm says so, where create_directories said the opposite.
-        // TWO STRIPS AND NO APPEND. "GRPFAIL1.dbf.lock.1" -> drop ".1" ->
-        // "GRPFAIL1.dbf.lock" -> drop ".lock" -> "GRPFAIL1.dbf", which IS the
-        // table. The first cut appended ".dbf" to that and looked for
-        // "GRPFAIL1.dbf.dbf". The check was right and its arithmetic was not --
-        // which is the check earning its place twice in two runs.
-        std::filesystem::path dbf = path;
-        dbf.replace_extension();            // drop ".1"
-        dbf.replace_extension();            // drop ".lock"  -> "<table>.dbf"
-        std::error_code ec;
-        if (!std::filesystem::exists(dbf, ec)) {
-            std::cout << "  FENCE: no table at " << dbf.string() << "\n"
-                         "  Refusing to arm -- a sidecar with no table beside it\n"
-                         "  fences nothing and would make this pass a duplicate\n"
-                         "  of the control.\n";
-            return;
-        }
-
-        const std::string pid = owner_pid_field(xbase::locks::current_owner().id);
-        if (pid.empty()) return;
-
-        // THE FORMAT IS write_lock_file's, five lines, and the first cut wrote
-        // two. `pid` is ITS OWN LINE and is not parsed out of the owner string,
-        // so a sidecar without one leaves LockMeta::pid_valid false. OUR pid, so
-        // is_pid_alive says live; a FOREIGN owner id, so lock_is_mine says not
-        // ours. Those are different fields and the fence needs both answers.
-        std::ofstream out(path, std::ios::binary | std::ios::trunc);
-        if (!out) return;
-        out << "DotTalk++ lock\n"
-            << "owner=foreign:" << pid << ":1\n"
-            << "member=member.test.foreign\n"
-            << "pid=" << pid << "\n"
-            << "ms=1\n";
-        out.flush();
-        armed = out.good() && std::filesystem::exists(path, ec);
-        if (armed) std::cout << "  FENCE: " << path.string() << "\n";
-    }
-
-    ~ForeignRecordFence() {
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
-    }
-
-    ForeignRecordFence(const ForeignRecordFence&)            = delete;
-    ForeignRecordFence& operator=(const ForeignRecordFence&) = delete;
-};
-
-// GRPFAIL's fault: the first row written to GRPFAIL1 fails as on a full disk.
+// The fault of GRPFAIL and GRPNATIVE: the first row written to GRPFAIL1 fails as on a full disk.
 // The stream is failed at the last moment, so nothing reaches the file.
 //
-// It used to be ForeignRecordFence. Since the SQLSEL row locks (DQ-0194,
-// DQ-0225, 2026-12-20/21) a commit trusts the row locks its transaction holds
-// and does not read those files again, so a lock file overwritten behind its
-// back stopped nothing and the armed pass went red.
+// It used to be a foreign lock file written over the record's own after staging.
+// Since the SQLSEL row locks (DQ-0194, DQ-0225, 2026-12-20/21) a SQL commit does
+// not read those files again, so that stopped nothing. A COMMIT or GROUPCOMMIT
+// of TABLE ON changes does read them since 2026-12-31 and refuses before
+// anything is decided, so there it no longer failed the APPLY either.
 //
 // ONCE: the reopen in the same script replays the journal through the same
 // write, and that one has to work. The stream is made good again when the next
@@ -23350,11 +23254,11 @@ static bool run_group_native_pass(DbArea& area, bool armed)
     std::cout << "\nREGRESSION: AIF-160 GROUP NATIVE FAILURE -- PASS "
               << (armed ? "2, ARMED" : "1, CONTROL") << "\n"
               << (armed
-                    ? "  A live foreign record lock on GRPFAIL1 row 1. GROUPCOMMIT\n"
+                    ? "  The write of GRPFAIL1 row 1 fails, as on a full disk. GROUPCOMMIT\n"
                       "  decides, GRPFAIL2 applies, GRPFAIL1 does not -- and NOTHING\n"
                       "  walks the areas afterward, so the journal handle stays OPEN\n"
                       "  and the retry COMMIT reaches journal_begin_commit alive.\n"
-                    : "  No lock. Both members apply, both journals are deleted, and\n"
+                    : "  No fault. Both members apply, both journals are deleted, and\n"
                       "  the retry is the no-op it should be over a clean buffer.\n");
 
     std::string setup_out;
@@ -23394,20 +23298,16 @@ static bool run_group_native_pass(DbArea& area, bool armed)
         // Same window as GRPFAIL: after the buffers are dirty, before the
         // group applies. Both members are already gathered, so the group will
         // decide and only the APPLY can fail.
-        std::optional<ForeignRecordFence> fence;
-        if (armed) {
-            fence.emplace(group_fail_lock_path());
-            if (!fence->armed) {
-                std::cout << "GROUP NATIVE FAILURE: FAIL -- could not write the foreign\n"
-                             "  record lock at " << group_fail_lock_path().string() << "\n"
-                             "  The armed pass CANNOT be distinguished from the control\n"
-                             "  without it, so this is an unrun measurement, not a pass.\n";
-                return false;
-            }
-        }
+        std::optional<RowWriteFault> fault;
+        if (armed) fault.emplace();
         ran = trigger_veto_run_script(area, kGroupNativeCommitScript, work_out);
     }
     if (!ran) return false;
+    if (armed && RowWriteFault::fired != 1) {
+        std::cout << "GROUP NATIVE FAILURE: FAIL -- the row write was never made to fail,\n"
+                     "  so this is an unrun measurement, not a pass.\n";
+        return false;
+    }
 
     const char* const t1 = armed ? "GN_T1_member_one_applied:.F."
                                  : "GN_T1_member_one_applied:.T.";
@@ -23449,13 +23349,6 @@ static bool run_group_native_arm(DbArea& area)
 
     std::string teardown_out;
     (void)trigger_veto_run_script(area, kGroupFailTeardownScript, teardown_out);
-
-    std::error_code ec;
-    if (std::filesystem::exists(group_fail_lock_path(), ec)) {
-        std::filesystem::remove(group_fail_lock_path(), ec);
-        std::cout << "GROUP NATIVE FAILURE: warning -- a foreign lock survived the\n"
-                     "  arm and was removed here. Some path skipped the guard.\n";
-    }
 
     if (!control || !armed) {
         std::cout << "GROUP NATIVE FAILURE: FAIL\n";
