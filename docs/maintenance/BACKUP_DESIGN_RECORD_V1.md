@@ -158,8 +158,8 @@ Read these before building anything new here.
 - **Windows' own settings**: scheduled tasks, ODBC data source names, installed programs. The
   runbook lists what to set up again.
 - **Loose files directly in `D:\code`**, such as `register-bbsd-startup.ps1` and
-  `afb-startup.ps1`. They are outside every folder in the default list. Moving them into the
-  repository would close this.
+  `afb-startup.ps1`, until `add --files-only D:\code` has been run on the machine (runbook,
+  section 5). After that the hourly copies hold them. The nightly zips do not.
 - **The WSL side**, including the house Ollama models.
 - **Files and notes that live only in the Claude project.** A weekly copy to the machine is
   still to be worked out.

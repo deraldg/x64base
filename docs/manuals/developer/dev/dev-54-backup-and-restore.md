@@ -103,12 +103,13 @@ encrypts it. The script adds what restic does not decide by itself:
 | Rule | Where |
 | --- | --- |
 | Copy whole folders and name only what to leave out | `versioned_excludes.txt` |
+| Copy only the files directly in a folder, when asked | `loose`, listed again every hour, so a new file is not forgotten. `loose_files` applies the exclude list itself, by file name only: restic copies a file given by name even when the list names it |
 | Hold the disk still while reading, so a table and its memo are from one instant | `frozen_view`: restic's `--use-fs-snapshot`, only when run as administrator |
 | Copy from the first store to the others, so every place has the same history | `copy_to`: `restic copy`, into a store made with the same chunking |
 | Notice a wipe | `vanished`: compares the last two copies; 1,000 files gone sets `hold.json` |
 | Say when a drive with backups has under 15 GB free | `low_space`, at the start of each hourly run |
 | Drop nothing while `hold.json` exists | `drop_old`; `release` removes the file |
-| Group copies by machine, not by folder list | `forget --group-by host`, so adding a folder does not start a second history |
+| Group copies by machine, not by folder list | `forget --group-by host`, so adding a folder does not start a second history. `backup --group-by host` for the same reason: unchanged files are not read again |
 | Read every store completely over 30 nights | `check --read-data-subset=n/30` |
 
 A file that another program holds open can fail to copy. restic then ends with 3 and the
@@ -118,7 +119,7 @@ Files in `%LOCALAPPDATA%\x64base\backup`. None of them belongs in the repository
 
 | File | Holds |
 | --- | --- |
-| `versioned.json` | `store`, `copies`, `offline`, `folders`, `watched`, `watched_not` |
+| `versioned.json` | `store`, `copies`, `offline`, `folders`, `loose`, `watched`, `watched_not` |
 | `hold.json` | exists while old copies are being kept |
 | `alerts.json` | when each email subject was last sent, for the 20-hour limit |
 | `versioned_<year-month>.log` | the log |
