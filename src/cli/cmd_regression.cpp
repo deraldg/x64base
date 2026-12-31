@@ -14032,7 +14032,7 @@ bool validate_keys_policy(const std::string& transcript)
               << " of 11 key arms green, as recorded (DQ-0149 K3 part 4: REPLACE, MULTIREP, the browser "
                  "SAVE, SQLSEL, legacy INSERT/UPDATE, IMPORT, IMPORTSQL, the DDL seed and APPEND refuse "
                  "a repeated key; APPEND "
-                 "numbers only the primary key and SID; indexes[].unique stays metadata until K5).\n";
+                 "numbers only the declared primary key; indexes[].unique stays metadata until K5).\n";
     return true;
 }
 
