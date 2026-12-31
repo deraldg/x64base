@@ -170,7 +170,7 @@ std::string render_label(std::string_view label_code,
 }
 
 std::string render_status_text(const StatusMessage& message, const LocaleContext& locale) {
-    const std::string resolved = gui_text(message.code, locale);
+    const std::string resolved = gui_text(message.text_key.empty() ? message.code : message.text_key, locale);
     if (!resolved.empty()) {
         return resolved;
     }

@@ -18,6 +18,7 @@
 #include "cli/memo_field_store.hpp"
 #include "cli/path_resolver.hpp"
 #include "helpdata_messages.hpp"
+#include "security/sha256.hpp"
 
 #include "cdx/cdx.hpp"
 #include "xindex/lmdb_key.hpp"   // numeric keys in numeric order
@@ -401,7 +402,7 @@ const std::vector<SeedMessageRow>& priority_b_message_rows()
 
 const std::vector<SeedTextRow>& priority_b_text_rows()
 {
-    static const std::vector<SeedTextRow> rows{
+    static const std::vector<SeedTextRow> fixed_rows{
         {"20", "DISPLAY_USAGE_TEXT", "DisplayUsageText",
          "en-US", "0000000020|en-US", "DISPLAY_USAGE_TEXT|en-US",
          "Usage:\n  DISPLAY\n  DISPLAY USAGE\n  DISPLAY <recno>",
@@ -457,22 +458,33 @@ const std::vector<SeedTextRow>& priority_b_text_rows()
          "Usage:\n  PRIOR\n  PRIOR USAGE",
          "",
          "ACTIVE", "src/help/helpdata_messages.cpp"},
-        {"31", "BBOX_MESSAGING_LANE_TEXT", "BBoxMessagingLaneText",
-         "en-US", "0000000031|en-US", "BBOX_MESSAGING_LANE_TEXT|en-US",
-         "MESSAGING BLACKBOX\n  DATA IN: hard-coded text, message IDs, message arguments, locale/language rows\n  PROCESS: extract, catalog, localize, validate placeholders, replace source strings gradually\n  OUT: x64base message catalog, localized runtime text, typed warnings/errors/status/help messages\n  CONTROL: SET LANGUAGE / SET LOCALE selects message-rendering locale where supported.",
-         "",
-         "ACTIVE", "src/help/helpdata_messages.cpp"},
-        {"32", "MAINT_BOUNDARY_TEXT", "MaintBoundaryText",
-         "en-US", "0000000032|en-US", "MAINT_BOUNDARY_TEXT|en-US",
-         "MAINT BOUNDARY\n  first-wave MAINT is inspection-only.\n  It must not mutate:\n    - source files\n    - HELP DATA or raw HELP DBFs\n    - CMDHELPCHK expectations\n    - metadata catalogs\n    - DBF/CDX/LMDB artifacts\n    - runtime scripts\n    - publications or media\n  Mutation lanes require separate guarded packages and explicit authorization.",
-         "",
-         "ACTIVE", "src/help/helpdata_messages.cpp"},
         {"33", "DDICT_USAGE_TEXT", "DDictUsageText",
          "en-US", "0000000033|en-US", "DDICT_USAGE_TEXT|en-US",
          "Usage:\n  DDICT HELP\n  DDICT STATUS\n  DDICT TABLES\n  DDICT OBJECTS [TYPE <type>] [PROFILE <profile>]\n  DDICT FIELDS <table>\n  DDICT TAGS <table>\n  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n  DDICT EVIDENCE <object-id-or-name>\nNotes:\n  DDICT is read-only over the active Data Dictionary catalog.",
          "",
          "ACTIVE", "src/help/helpdata_messages.cpp"},
     };
+    // Keep the import IDs stable even when MessageId ordinals move.
+    // Derive these translations from the compiled catalog, never a live DBF.
+    static const std::vector<SeedTextRow> rows = [] {
+        auto result = fixed_rows;
+        for (const auto& seed : priority_b_message_rows()) {
+            const auto* def = find_message_by_key(seed.symbol);
+            if (!def || (def->id != MessageId::BBoxMessagingLaneText &&
+                         def->id != MessageId::MaintBoundaryText))
+                continue;
+            for (const auto& row : all_message_texts()) {
+                if (row.id != def->id) continue;
+                const std::string locale = row.locale;
+                result.push_back({seed.msgid, seed.symbol, seed.enumname, locale,
+                                  std::string(10 - seed.msgid.size(), '0') + seed.msgid + "|" + locale,
+                                  seed.symbol + "|" + locale, row.text,
+                                  dottalk::security::sha256_hex_core(row.text),
+                                  "ACTIVE", "src/help/helpdata_messages.cpp"});
+            }
+        }
+        return result;
+    }();
     return rows;
 }
 
@@ -1869,7 +1881,8 @@ std::string format_message_catalog(const std::string& locale,
     if (!message || !message->text) {
         return {};
     }
-    return apply_vars(message->text, vars);
+    // Resolve compiled locale rows before falling back to the English definition.
+    return format_message(message->id, vars, locale);
 }
 
 

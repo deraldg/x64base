@@ -13,6 +13,7 @@
 
 #include "cli/memory_budget.hpp"
 
+#include "cli/command_output.hpp"
 #include "cli/bulk_source.hpp"      // RowSource::kDefaultBlockBytes (M-j: fixed, reported)
 #include "cli/settings.hpp"         // SET COMMIT CHUNK state
 #include "cli/vdisk_config.hpp"     // the one physical-RAM probe (G8) + VDISK budget (M-i)
@@ -23,6 +24,7 @@
 #include <mutex>
 
 namespace cli::membudget {
+using dottalk::helpdata::MessageId;
 namespace {
 
 constexpr std::uint64_t MB = 1024ull * 1024ull;
@@ -35,7 +37,8 @@ struct State {
     bool          default_auto = true;
     std::uint64_t default_mb   = 0;
     const char*   default_source = "DEFAULT";
-    std::string   env_note;
+    std::string   ignored_value;
+    bool          invalid_number = false;
 };
 
 std::mutex& mu() { static std::mutex m; return m; }
@@ -70,11 +73,12 @@ State initial_state() {
     }
     std::uint64_t n = 0;
     if (!parse_mb(v, n)) {
-        st.env_note = "DOTTALK_MEMORY_MB='" + v + "' ignored: not a number of MB or AUTO";
+        st.ignored_value = v;
+        st.invalid_number = true;
         return st;
     }
     if (n < kMinMb || n > max_mb()) {
-        st.env_note = "DOTTALK_MEMORY_MB=" + v + " ignored: must be " + range_text() + " or AUTO";
+        st.ignored_value = v;
         return st;
     }
     st.auto_mode = st.default_auto = false;
@@ -93,8 +97,7 @@ std::string with_commas(std::uint64_t n) {
 
 bool check_mb(std::uint64_t mb, std::string& why) {
     if (mb < kMinMb || mb > max_mb()) {
-        why = "SET MEMORY: refused -- size must be " + range_text() +
-              " (or AUTO); the setting is unchanged";
+        why = cli::cmdout::message_text(MessageId::SetMemoryRefused, {{"range", range_text()}});
         return false;
     }
     return true;
@@ -125,7 +128,12 @@ Snapshot snapshot() {
     s.source       = st.source;
     s.default_auto = st.default_auto;
     s.default_mb   = st.default_mb;
-    s.env_note     = st.env_note;
+    if (!st.ignored_value.empty()) {
+        s.env_note = st.invalid_number
+            ? cli::cmdout::message_text(MessageId::SetMemoryEnvInvalid, {{"value", st.ignored_value}})
+            : cli::cmdout::message_text(MessageId::SetMemoryEnvRange,
+                                        {{"value", st.ignored_value}, {"range", range_text()}});
+    }
     return s;
 }
 
@@ -186,53 +194,56 @@ std::string fmt_mb(std::uint64_t bytes) { return with_commas(bytes / MB) + " MB"
 
 std::string summary_line() {
     const Snapshot s = snapshot();
-    std::string line = "SET MEMORY: ";
-    if (s.auto_mode) {
-        line += "AUTO = " + fmt_mb(s.budget_bytes);
-        line += s.ram_bytes ? " (" + std::to_string(kAutoPercent) + "% of " + fmt_mb(s.ram_bytes) + " RAM"
-                            : std::string(" (RAM unknown: the floor");
-    } else {
-        line += fmt_mb(s.budget_bytes);
-        line += s.ram_bytes ? " (" + fmt_mb(s.ram_bytes) + " RAM" : std::string(" (RAM unknown");
-    }
-    line += "; source " + std::string(s.source) + "; reporting only)";
-    return line;
+    const auto budget = (s.auto_mode ? "AUTO = " : "") + fmt_mb(s.budget_bytes);
+    const auto ram = !s.ram_bytes
+        ? cli::cmdout::message_text(s.auto_mode ? MessageId::SetMemoryFloor : MessageId::SetMemoryUnknown)
+        : s.auto_mode
+            ? cli::cmdout::message_text(MessageId::SetMemoryRatio,
+                  {{"pct", std::to_string(kAutoPercent)}, {"ram", fmt_mb(s.ram_bytes)}})
+            : cli::cmdout::message_text(MessageId::SetMemoryRam, {{"ram", fmt_mb(s.ram_bytes)}});
+    return cli::cmdout::message_text(MessageId::SetMemorySummary,
+        {{"budget", budget}, {"ram", ram}, {"source", s.source}});
 }
 
 std::vector<std::string> status_lines() {
     const Snapshot s = snapshot();
     std::vector<std::string> out;
     out.push_back(summary_line());
-    if (!s.env_note.empty()) out.push_back("  note    : " + s.env_note);
+    if (!s.env_note.empty()) out.push_back(cli::cmdout::message_text(MessageId::SetMemoryNote,
+        {{"note", s.env_note}}));
     if (!s.auto_mode && s.ram_bytes && s.budget_bytes > s.ram_bytes / 2)
-        out.push_back("  note    : more than half of physical RAM (AUTO never goes past half)");
-    const auto share = [&](unsigned pct) { return fmt_mb(s.budget_bytes / 100 * pct); };
-    out.push_back("  shares  : work " + share(kWorkPct) + " (" + std::to_string(kWorkPct) + "%), staging " +
-                  share(kStagingPct) + " (" + std::to_string(kStagingPct) + "%), buffer " +
-                  share(kBufferPct) + " (" + std::to_string(kBufferPct) + "%), reserve " +
-                  share(kReservePct) + " (" + std::to_string(kReservePct) + "%)");
-    out.push_back("  enforced: no -- the limits below are still fixed; later steps apply the shares");
-    out.push_back("  default : " + (s.default_auto ? std::string("AUTO") : with_commas(s.default_mb) + " MB") +
-                  " (SET MEMORY DEFAULT restores it)");
+        out.push_back(cli::cmdout::message_text(MessageId::SetMemoryHalf));
+    const auto share = [&](unsigned pct) {
+        return fmt_mb(s.budget_bytes / 100 * pct) + " (" + std::to_string(pct) + "%)";
+    };
+    out.push_back(cli::cmdout::message_text(MessageId::SetMemoryShares,
+        {{"work", share(kWorkPct)},
+         {"stage", share(kStagingPct)},
+         {"buffer", share(kBufferPct)},
+         {"reserve", share(kReservePct)}}));
+    out.push_back(cli::cmdout::message_text(MessageId::SetMemoryLimits));
+    out.push_back(cli::cmdout::message_text(MessageId::SetMemoryDefault,
+        {{"size", s.default_auto ? std::string("AUTO") : with_commas(s.default_mb) + " MB"}}));
 
     const long chunk = cli::Settings::commitChunkRows();
-    out.push_back("  table buffer cap : " + with_commas(dottalk::build::table_buffer::max_changes) +
-                  " records (build vector)");
-    out.push_back("  COMMIT chunk     : " +
-                  (chunk == 0 ? std::string("OFF") : with_commas(static_cast<std::uint64_t>(chunk)) + " rows") +
-                  " (source " + std::string(cli::Settings::commitChunkSource()) + ")");
-    out.push_back("  read block       : " + fmt_mb(cli::bulk::RowSource::kDefaultBlockBytes) +
-                  " (bulk reader, fixed)");
+    out.push_back(cli::cmdout::message_text(MessageId::SetMemoryBuffer,
+        {{"count", with_commas(dottalk::build::table_buffer::max_changes)}}));
+    const auto chunk_size = chunk == 0 ? "OFF" : cli::cmdout::message_text(
+        MessageId::SetChunkRows, {{"rows", with_commas(static_cast<std::uint64_t>(chunk))}});
+    out.push_back(cli::cmdout::message_text(MessageId::SetMemoryChunk,
+        {{"size", chunk_size}, {"source", cli::Settings::commitChunkSource()}}));
+    out.push_back(cli::cmdout::message_text(MessageId::SetMemoryBlock,
+        {{"size", fmt_mb(cli::bulk::RowSource::kDefaultBlockBytes)}}));
 
     const auto vcfg = dottalk::vdisk::load_vdisk_config(dottalk::vdisk::default_ini_path());
     if (!vcfg.present || !vcfg.enabled) {
-        out.push_back("  VDISK            : not configured (its own budget when it is)");
+        out.push_back(cli::cmdout::message_text(MessageId::SetMemoryVdiskOff));
     } else {
         const std::uint64_t v = dottalk::vdisk::recommended_budget_bytes(vcfg);
-        out.push_back("  VDISK            : " + fmt_mb(v) + " (its own budget, not a share)");
+        out.push_back(cli::cmdout::message_text(MessageId::SetMemoryVdisk, {{"size", fmt_mb(v)}}));
         if (s.ram_bytes && (s.budget_bytes + v) > s.ram_bytes / 100 * 60)
-            out.push_back("  warning : SET MEMORY + VDISK = " + fmt_mb(s.budget_bytes + v) +
-                          ", more than 60% of physical RAM");
+            out.push_back(cli::cmdout::message_text(MessageId::SetMemoryWarning,
+                {{"size", fmt_mb(s.budget_bytes + v)}}));
     }
     return out;
 }

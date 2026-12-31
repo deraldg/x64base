@@ -125,15 +125,7 @@ void print_maint_lane() {
 }
 
 void print_contracts_lane() {
-    cli::cmdout::print_line("Contracts lane");
-    cli::cmdout::print_line("  Data in:");
-    cli::cmdout::print_line("    chat decisions, source USAGE blocks, @dottalk.contract annotations, HELP/CMDHELP evidence, governance docs, database/UI/build/safety contracts");
-    cli::cmdout::print_line("  Process:");
-    cli::cmdout::print_line("    intake -> classify -> register -> cross-link -> validate -> promote -> supersede");
-    cli::cmdout::print_line("  Information out:");
-    cli::cmdout::print_line("    contract registry, lifecycle state, intake queue, scan reports, drift reports, promotion tasks");
-    cli::cmdout::print_line("  Manager mode:");
-    cli::cmdout::print_line("    MAINT CONTRACTS is the read-only manager/inspector; BBOX CONTRACTS explains the model.");
+    cli::cmdout::print_message(MessageId::BBoxContractsLaneText);
 }
 
 } // namespace

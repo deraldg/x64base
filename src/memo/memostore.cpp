@@ -292,13 +292,20 @@ void MemoStore::close() noexcept
             } catch (...) {
             }
         }
-        _fp.close();
     }
+    (void)close_after_flush();
+}
 
+bool MemoStore::close_after_flush() noexcept
+{
+    const bool was_open = _fp.is_open();
+    if (was_open) _fp.close();
+    const bool closed = was_open && !_fp.fail() && !_fp.is_open();
     _read_only = false;
     _path.clear();
     _hdr = dtx::make_default_header();
     _live_index.clear();
+    return closed;
 }
 
 MemoPutResult MemoStore::put_text(std::string_view text)

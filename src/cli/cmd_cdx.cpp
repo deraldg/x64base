@@ -326,19 +326,13 @@ void cmd_CDX(xbase::DbArea& area, std::istringstream& args)
             // as though authoritative with nothing saying which build path
             // maintains them -- the same species as the four reports
             // repaired 2026-09-10. When the container's env exists, say so.
-            // print_line keeps it message-catalog-free (the SET PARALLEL
-            // precedent), and the note deliberately names NO PATH: MR-P3
-            // fails any CDX INFO line mentioning a .cnx, and MR-P1/P2 read
-            // only the "CDX file" line, so a pathless note cannot disturb
-            // the validator in either direction.
+            // Keep the note pathless so METAREPORT reads only the container line.
             {
                 const fs::path envdir =
                     dottalk::paths::resolve_lmdb_env_for_cdx(target);
                 if (file_exists(envdir)) {
-                    cli::cmdout::print_line(
-                        "CDX INFO: per-tag root_off/recs are written by the "
-                        "NATIVE rebuild only; this container is LMDB-backed "
-                        "(env present) -- LMDB INFO holds the live keys.");
+                    cli::cmdout::print_prefixed_message(
+                        "CDX INFO", dottalk::helpdata::MessageId::CdxInfoLmdbNote);
                 }
             }
             cdxfile::close(h);
@@ -431,7 +425,7 @@ void cmd_CDX(xbase::DbArea& area, std::istringstream& args)
         fs::path target;
         if (!resolve_target_path(area, args, target)) {
             cli::cmdout::print_prefixed_message(
-                "CDX ADDTAG", dottalk::helpdata::MessageId::CdxAddTagUnableResolvePathText);
+                "CDX ADDTAG", dottalk::helpdata::MessageId::CdxCreateUnableResolvePathText);
             return;
         }
         if (!file_exists(target)) {
@@ -444,7 +438,8 @@ void cmd_CDX(xbase::DbArea& area, std::istringstream& args)
         CDXHandle* h = nullptr;
         if (!cdxfile::open(target.string(), h)) {
             cli::cmdout::print_prefixed_message(
-                "CDX ADDTAG", dottalk::helpdata::MessageId::CdxAddTagOpenFailedText);
+                "CDX ADDTAG", dottalk::helpdata::MessageId::CdxUnableOpenText,
+                {{"path", target.string()}});
             return;
         }
 
@@ -469,14 +464,14 @@ void cmd_CDX(xbase::DbArea& area, std::istringstream& args)
         args >> name;
         if (name.empty()) {
             cli::cmdout::print_prefixed_message(
-                "CDX DROPTAG", dottalk::helpdata::MessageId::CdxDropTagMissingNameText);
+                "CDX DROPTAG", dottalk::helpdata::MessageId::CdxAddTagMissingNameText);
             return;
         }
 
         fs::path target;
         if (!resolve_target_path(area, args, target)) {
             cli::cmdout::print_prefixed_message(
-                "CDX DROPTAG", dottalk::helpdata::MessageId::CdxDropTagUnableResolvePathText);
+                "CDX DROPTAG", dottalk::helpdata::MessageId::CdxCreateUnableResolvePathText);
             return;
         }
         if (!file_exists(target)) {
@@ -489,7 +484,8 @@ void cmd_CDX(xbase::DbArea& area, std::istringstream& args)
         CDXHandle* h = nullptr;
         if (!cdxfile::open(target.string(), h)) {
             cli::cmdout::print_prefixed_message(
-                "CDX DROPTAG", dottalk::helpdata::MessageId::CdxDropTagOpenFailedText);
+                "CDX DROPTAG", dottalk::helpdata::MessageId::CdxUnableOpenText,
+                {{"path", target.string()}});
             return;
         }
 

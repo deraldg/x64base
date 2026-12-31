@@ -22,7 +22,7 @@
 // docs: docs/ui/GUI_THREADING_RAII_CONTRACT_V1.md
 // @dottalk.contract.end
 
-#include "gui/core/model.hpp"
+#include "gui/core/localization.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -34,6 +34,7 @@ class Session {
 public:
     Session();
     ~Session();
+    void set_locale(const LocaleContext& locale) { locale_ = locale; }
 
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
@@ -81,6 +82,7 @@ private:
                                std::filesystem::path* saved_path = nullptr) const;
     bool mirror_workspace_add_table(const std::filesystem::path& path,
                                     std::vector<StatusMessage>& messages);
+    LocaleContext locale_ = locale_context_from_environment();
     std::unique_ptr<Impl> impl_;
 };
 

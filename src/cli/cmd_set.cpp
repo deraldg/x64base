@@ -484,7 +484,7 @@ static std::string msg22y_message_proof_mode_status(const std::string& mode) {
     const std::string locale = msg22y_current_message_locale();
     std::unordered_map<std::string, std::string> args;
     args["mode"] = mode;
-    const std::string routed = dottalk::helpdata::format_message_catalog(symbol, locale, args);
+    const std::string routed = dottalk::helpdata::format_message_catalog(locale, symbol, args);
     if (!msg22y_unresolved_message_text(routed, symbol)) {
         return routed;
     }
@@ -493,53 +493,21 @@ static std::string msg22y_message_proof_mode_status(const std::string& mode) {
     // scripts can continue to recognize proof-mode transitions after this seam
     // is routed. Localized suffixes make the active locale visible without
     // breaking the long-lived diagnostic contract.
-    if (locale == "es") {
-        return std::string("Message routing proof mode: ") + mode +
-               " / Modo de prueba de enrutamiento de mensajes: " + mode;
-    }
-    if (locale == "fr") {
-        return std::string("Message routing proof mode: ") + mode +
-               " / Mode de preuve du routage des messages : " + mode;
-    }
-    if (locale == "de") {
-        return std::string("Message routing proof mode: ") + mode +
-               " / Nachrichten-Routing-Pruefmodus: " + mode;
-    }
-    if (locale == "it") {
-        return std::string("Message routing proof mode: ") + mode +
-               " / Modalita prova instradamento messaggi: " + mode;
-    }
-    return std::string("Message routing proof mode: ") + mode;
+    return cli::cmdout::message_text(dottalk::helpdata::MessageId::SetProofModeStatus, args);
 }
 
 static std::string msg22y_message_proof_boundary_note() {
     const std::string symbol = "MESSAGE_PROOF_BOUNDARY_NOTE";
     const std::string locale = msg22y_current_message_locale();
     const std::unordered_map<std::string, std::string> args;
-    const std::string routed = dottalk::helpdata::format_message_catalog(symbol, locale, args);
+    const std::string routed = dottalk::helpdata::format_message_catalog(locale, symbol, args);
     if (!msg22y_unresolved_message_text(routed, symbol)) {
         return routed;
     }
 
     // Preserve the no-writeback tokens exactly; the regression pack depends on
     // them and they are also the safety contract users should see.
-    const std::string invariant =
-        "boundary: proof mode changes runtime diagnostic state only; "
-        "no DBF/CDX/LMDB mutation; no runtime writeback";
-
-    if (locale == "es") {
-        return invariant + " / limite: el modo de prueba solo cambia el estado diagnostico";
-    }
-    if (locale == "fr") {
-        return invariant + " / limite : le mode de preuve ne change que l'etat diagnostique";
-    }
-    if (locale == "de") {
-        return invariant + " / Grenze: Der Pruefmodus aendert nur den Diagnosestatus";
-    }
-    if (locale == "it") {
-        return invariant + " / confine: la modalita prova cambia solo lo stato diagnostico";
-    }
-    return invariant;
+    return cli::cmdout::message_text(dottalk::helpdata::MessageId::SetProofBoundaryNote);
 }
 // MSG-022Y END SET MESSAGE PROOF status text catalog routing helpers
 
@@ -698,6 +666,7 @@ bool message_locale_from_text(const std::string& text, std::string& locale) {
 
 void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     using cli::Settings;
+    using dottalk::helpdata::MessageId;
 
     auto& S   = Settings::instance();
     auto& R   = cli::OutputRouter::instance();
@@ -751,35 +720,36 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     if (opt == "MODE") {
         std::string value;
         if (!(args >> value)) {
-            out << "MODE: " << sqlsel::session_mode_name() << " (session only).\n";
+            out << cli::cmdout::message_text(MessageId::SetModeQuery,
+                {{"mode", std::string(sqlsel::session_mode_name())}}) << '\n';
             return;
         }
         value = up_copy(value);
         if (value == "TO") {
             if (!(args >> value)) {
-                out << "SET MODE: expected NATIVE, SQL, or OTHER.\n";
+                out << cli::cmdout::message_text(MessageId::SetModeExpected) << '\n';
                 return;
             }
             value = up_copy(value);
         }
         std::string trailing;
         if (args >> trailing) {
-            out << "SET MODE: unexpected trailing input '" << trailing << "'.\n";
+            out << cli::cmdout::message_text(MessageId::SetModeTrailing, {{"input", trailing}}) << '\n';
             return;
         }
         if (sqlsel::transaction_active() && value != "SQL") {
-            out << "SET MODE: COMMIT or ROLLBACK the active SQL transaction first.\n";
+            out << cli::cmdout::message_text(MessageId::SetModeTransaction) << '\n';
             return;
         }
         if (value == "NATIVE") sqlsel::set_session_mode(sqlsel::SessionMode::Native);
         else if (value == "SQL") sqlsel::set_session_mode(sqlsel::SessionMode::Sql);
         else if (value == "OTHER") sqlsel::set_session_mode(sqlsel::SessionMode::Other);
         else {
-            out << "SET MODE: expected NATIVE, SQL, or OTHER (got '" << value << "').\n";
+            out << cli::cmdout::message_text(MessageId::SetModeInvalid, {{"value", value}}) << '\n';
             return;
         }
-        out << "MODE: " << sqlsel::session_mode_name()
-            << " (session only; prompt and aliases updated).\n";
+        out << cli::cmdout::message_text(MessageId::SetModeChanged,
+            {{"mode", std::string(sqlsel::session_mode_name())}}) << '\n';
         return;
     }
 
@@ -1287,21 +1257,24 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     if (opt == "VERBOSE") {
         std::string tok;
         if (!(args >> tok)) {
-            cli::cmdout::print_line(std::string("SET VERBOSE: ") + (S.verbose_on.load() ? "ON" : "OFF"));
+            cli::cmdout::print_message(MessageId::SetOptionState,
+                {{"option", "VERBOSE"}, {"state", S.verbose_on.load() ? "ON" : "OFF"}});
             return;
         }
         const std::string up = up_copy(tok);
         if (up == "STATUS" || up == "CHECK") {
-            cli::cmdout::print_line(std::string("SET VERBOSE: ") + (S.verbose_on.load() ? "ON" : "OFF"));
+            cli::cmdout::print_message(MessageId::SetOptionState,
+                {{"option", "VERBOSE"}, {"state", S.verbose_on.load() ? "ON" : "OFF"}});
             return;
         }
         bool on = S.verbose_on.load();
         if (!parse_on_off(tok, on)) {
-            cli::cmdout::print_line("Usage: SET VERBOSE ON|OFF|STATUS   (default OFF)");
+            cli::cmdout::print_message(MessageId::SetVerboseUsage);
             return;
         }
         S.verbose_on.store(on);
-        cli::cmdout::print_line(std::string("SET VERBOSE: ") + (on ? "ON" : "OFF"));
+        cli::cmdout::print_message(MessageId::SetOptionState,
+            {{"option", "VERBOSE"}, {"state", on ? "ON" : "OFF"}});
         return;
     }
 
@@ -1340,10 +1313,12 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   SET OPTIMIZE
     if (opt == "OPTIMIZE") {
         const auto state = [&]() {
-            return std::string("SET OPTIMIZE REPORT: ") + (S.optimize_report_on.load() ? "ON" : "OFF");
+            return cli::cmdout::message_text(MessageId::SetOptionState,
+                {{"option", "OPTIMIZE REPORT"}, {"state", S.optimize_report_on.load() ? "ON" : "OFF"}});
         };
         const auto opt_state = [&]() {
-            return std::string("SET OPTIMIZE: ") + (S.optimize_on.load() ? "ON" : "OFF");
+            return cli::cmdout::message_text(MessageId::SetOptionState,
+                {{"option", "OPTIMIZE"}, {"state", S.optimize_on.load() ? "ON" : "OFF"}});
         };
         std::string tok;
         if (!(args >> tok)) { cli::cmdout::print_line(opt_state()); cli::cmdout::print_line(state()); return; }
@@ -1352,7 +1327,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         if (up != "REPORT") {
             bool on = S.optimize_on.load();
             if (!parse_on_off(tok, on)) {
-                cli::cmdout::print_line("Usage: SET OPTIMIZE ON|OFF   (default OFF)   or   SET OPTIMIZE REPORT ON|OFF");
+                cli::cmdout::print_message(MessageId::SetOptimizeUsage);
                 return;
             }
             S.optimize_on.store(on);
@@ -1365,7 +1340,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         if (vup == "STATUS" || vup == "CHECK") { cli::cmdout::print_line(state()); return; }
         bool on = S.optimize_report_on.load();
         if (!parse_on_off(val, on)) {
-            cli::cmdout::print_line("Usage: SET OPTIMIZE REPORT ON|OFF   (default OFF)");
+            cli::cmdout::print_message(MessageId::SetOptimizeReportUsage);
             return;
         }
         S.optimize_report_on.store(on);
@@ -1597,37 +1572,23 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // usage:
     //   SET RECURSION
     //   SET RECURSION ON|OFF
-    //
-    // Output goes through plain cout rather than the message catalog on
-    // purpose: the help DBFs under dottalkpp/data/help are owned by a
-    // concurrent full-stack document push, and minting MessageIds here would
-    // put this lane's edits in the middle of that regeneration. The text is
-    // deliberately boring so the eventual catalog entry is a transcription
-    // rather than a redesign.
     if (opt == "RECURSION") {
         std::string tok;
         if (!(args >> tok)) {
-            out << "SET RECURSION is "
-                << (xbase::workspace::recursion_enabled() ? "ON" : "OFF") << ".\n";
+            out << cli::cmdout::message_text(MessageId::SetRecursionQuery,
+                {{"state", xbase::workspace::recursion_enabled() ? "ON" : "OFF"}}) << '\n';
             return;
         }
 
         bool on = xbase::workspace::recursion_enabled();
         if (!parse_on_off(tok, on)) {
-            out << "Usage:\n";
-            out << "  SET RECURSION            (report current state)\n";
-            out << "  SET RECURSION ON|OFF\n";
-            out << "Notes:\n";
-            out << "  - ON: an operation on a workspace descends into workspaces nested\n";
-            out << "    under it. A close is post-order, children before parent.\n";
-            out << "  - OFF: an operation touches only the workspace named. Nested\n";
-            out << "    workspaces still EXIST and stay open; the skip is reported.\n";
-            out << "  - This does not restrict how many workspaces may be open.\n";
+            out << cli::cmdout::message_text(MessageId::SetRecursionUsage) << '\n';
             return;
         }
 
         xbase::workspace::set_recursion_enabled(on);
-        out << "SET RECURSION " << (on ? "ON" : "OFF") << ".\n";
+        out << cli::cmdout::message_text(MessageId::SetRecursionChanged,
+            {{"state", on ? "ON" : "OFF"}}) << '\n';
         return;
     }
 
@@ -1702,7 +1663,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // SET INDEXTXN ON|OFF  (transactional in-COMMIT index maintenance)
     // Default ON (2026-12-11 owner ruling): incremental maintenance inside COMMIT for
     // the active transactional (CDX/LMDB) backend. OFF keeps the legacy batch
-    // behavior (BUILDLMDB / REBUILD / REINDEX) and turns off SQLSEL's WHERE seek. print_line keeps it message-catalog-free.
+    // behavior (BUILDLMDB / REBUILD / REINDEX) and turns off SQLSEL's WHERE seek.
     // @dottalk.subusage v1
     // parent: SET
     // sub: INDEXTXN
@@ -1716,8 +1677,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   Transactional in-COMMIT index maintenance. Default ON (2026-12-11):
     //   COMMIT maintains the active CDX/LMDB backend incrementally, and
     //   SQLSEL WHERE may seek its tags. OFF keeps the legacy batch
-    //   behaviour (BUILDLMDB / REBUILD / REINDEX) and the SQLSEL scan. Deliberately message-catalog-free (print_line), so it is
-    //   NOT localized -- unlike its ladder siblings.
+    //   behaviour (BUILDLMDB / REBUILD / REINDEX) and the SQLSEL scan.
     //   AIF-067: absent from SetUsageText, so previously undiscoverable.
     // usage:
     //   SET INDEXTXN
@@ -1727,27 +1687,28 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     if (opt == "INDEXTXN") {
         std::string tok;
         if (!(args >> tok)) {
-            cli::cmdout::print_line(std::string("SET INDEXTXN: ") +
-                (S.index_txn_on.load() ? "ON" : "OFF"));
+            cli::cmdout::print_message(MessageId::SetOptionState,
+                {{"option", "INDEXTXN"}, {"state", S.index_txn_on.load() ? "ON" : "OFF"}});
             return;
         }
         const std::string up = up_copy(tok);
         if (up == "STATUS" || up == "CHECK") {
-            cli::cmdout::print_line(std::string("SET INDEXTXN: ") +
-                (S.index_txn_on.load() ? "ON" : "OFF"));
+            cli::cmdout::print_message(MessageId::SetOptionState,
+                {{"option", "INDEXTXN"}, {"state", S.index_txn_on.load() ? "ON" : "OFF"}});
             return;
         }
         if (up == "USAGE" || up == "HELP" || up == "?") {
-            cli::cmdout::print_line("Usage: SET INDEXTXN ON|OFF   (default ON; OFF = legacy batch rebuild)");
+            cli::cmdout::print_message(MessageId::SetIndexTxnUsage);
             return;
         }
         bool on = S.index_txn_on.load();
         if (!parse_on_off(tok, on)) {
-            cli::cmdout::print_line("Usage: SET INDEXTXN ON|OFF");
+            cli::cmdout::print_message(MessageId::SetIndexTxnShortUsage);
             return;
         }
         S.index_txn_on.store(on);
-        cli::cmdout::print_line(std::string("SET INDEXTXN: ") + (on ? "ON" : "OFF"));
+        cli::cmdout::print_message(MessageId::SetOptionState,
+            {{"option", "INDEXTXN"}, {"state", on ? "ON" : "OFF"}});
         return;
     }
 
@@ -1791,9 +1752,8 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
                     const auto* be = im->backend();
                     const std::string eng = be ? be->engineName() : std::string{};
                     if (!eng.empty()) {
-                        cli::cmdout::print_line(
-                            "INDEXENGINE AREA: " + eng
-                            + (be->enginePinned() ? " (pinned by WORKSPACE LOAD)" : ""));
+                        cli::cmdout::print_message(be->enginePinned() ? MessageId::SetIndexPinned : MessageId::SetIndexArea,
+                                                   {{"engine", eng}});
                     }
                 }
             } catch (...) {}
@@ -1857,11 +1817,11 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     if (opt == "REPROCESS") {
         const auto report = [&]() {
             const std::uint32_t ms = xbase::locks::write_wait_ms();
-            cli::cmdout::print_line(ms == 0 ? std::string("SET REPROCESS: OFF (a locked write is refused at once)")
-                                            : "SET REPROCESS: " + std::to_string(ms) + " ms");
+            if (ms == 0) cli::cmdout::print_message(MessageId::SetReprocessOff);
+            else cli::cmdout::print_message(MessageId::SetReprocessWait, {{"ms", std::to_string(ms)}});
         };
         const auto usage = [&]() {
-            cli::cmdout::print_line("Usage: SET REPROCESS TO <ms>|OFF   (0..600000 ms; default 1000)");
+            cli::cmdout::print_message(MessageId::SetReprocessUsage);
         };
         std::string tok;
         if (!(args >> tok)) { report(); return; }
@@ -1882,7 +1842,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         for (char c : up) { if (c < '0' || c > '9') { digits = false; break; } n = n * 10 + static_cast<std::uint64_t>(c - '0'); }
         if (!digits) { usage(); return; }
         if (n > 600000) {
-            cli::cmdout::print_line("SET REPROCESS: refused -- the wait must be 0..600000 ms (or OFF); the setting is unchanged");
+            cli::cmdout::print_message(MessageId::SetReprocessRefused);
             return;
         }
         xbase::locks::set_write_wait_ms(static_cast<std::uint32_t>(n));
@@ -1914,12 +1874,13 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         bool on = S.txn_abort_on.load();
         if (given && up != "STATUS" && up != "CHECK") {
             if (!parse_on_off(tok, on)) {
-                cli::cmdout::print_line("Usage: SET TXNABORT ON|OFF   (default ON; in a script, COMMIT refuses after a failed line)");
+                cli::cmdout::print_message(MessageId::SetTxnAbortUsage);
                 return;
             }
             S.txn_abort_on.store(on);
         }
-        cli::cmdout::print_line(std::string("SET TXNABORT: ") + (on ? "ON" : "OFF"));
+        cli::cmdout::print_message(MessageId::SetOptionState,
+            {{"option", "TXNABORT"}, {"state", on ? "ON" : "OFF"}});
         return;
     }
 
@@ -1954,14 +1915,14 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     if (opt == "LOCKESCALATE") {
         const auto report = [&]() {
             const std::size_t n = xbase::locks::row_lock_escalation();
-            const std::string from = xbase::locks::row_lock_escalation_is_set()
-                ? std::string("set") : std::string("default");
-            cli::cmdout::print_line(n == 0
-                ? "SET LOCKESCALATE: OFF (row locks only, never the whole table) (" + from + ")"
-                : "SET LOCKESCALATE: " + std::to_string(n) + " rows (" + from + ")");
+            const auto from = cli::cmdout::message_text(xbase::locks::row_lock_escalation_is_set()
+                ? MessageId::SetLockExplicit : MessageId::SetLockDefault);
+            if (n == 0) cli::cmdout::print_message(MessageId::SetLockDisabled, {{"source", from}});
+            else cli::cmdout::print_message(MessageId::SetLockRows,
+                {{"rows", std::to_string(n)}, {"source", from}});
         };
         const auto usage = [&]() {
-            cli::cmdout::print_line("Usage: SET LOCKESCALATE TO <rows>|OFF|DEFAULT   (0..100000000 rows; 0 = OFF; default 100)");
+            cli::cmdout::print_message(MessageId::SetLockEscalateUsage);
         };
         std::string tok;
         if (!(args >> tok)) { report(); return; }
@@ -1979,7 +1940,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         for (char c : up) { if (c < '0' || c > '9') { digits = false; break; } n = n * 10 + static_cast<std::uint64_t>(c - '0'); }
         if (!digits) { usage(); return; }
         if (n > xbase::locks::kMaxRowLockEscalation) {
-            cli::cmdout::print_line("SET LOCKESCALATE: refused -- the row count must be 0..100000000 (or OFF / DEFAULT); the setting is unchanged");
+            cli::cmdout::print_message(MessageId::SetLockRefused);
             return;
         }
         xbase::locks::set_row_lock_escalation(static_cast<std::size_t>(n));
@@ -2011,10 +1972,11 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   SET BLOBMAX STATUS
     if (opt == "BLOBMAX") {
         const auto report = [&]() {
-            cli::cmdout::print_line("SET BLOBMAX: " + std::to_string(xbase::x64_blob_max_bytes()) + " bytes");
+            cli::cmdout::print_message(MessageId::SetBlobBytes,
+                {{"bytes", std::to_string(xbase::x64_blob_max_bytes())}});
         };
         const auto usage = [&]() {
-            cli::cmdout::print_line("Usage: SET BLOBMAX TO <bytes>|DEFAULT   (1..2147483647; default 1073741824 = 1 GiB)");
+            cli::cmdout::print_message(MessageId::SetBlobMaxUsage);
         };
         std::string tok;
         if (!(args >> tok)) { report(); return; }
@@ -2035,7 +1997,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         for (char c : up) { if (c < '0' || c > '9') { digits = false; break; } n = n * 10 + static_cast<std::uint64_t>(c - '0'); }
         if (!digits) { usage(); return; }
         if (!xbase::set_x64_blob_max_bytes(n)) {
-            cli::cmdout::print_line("SET BLOBMAX: refused -- the limit must be 1..2147483647 bytes; the setting is unchanged");
+            cli::cmdout::print_message(MessageId::SetBlobRefused);
             return;
         }
         report();
@@ -2047,7 +2009,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // section 6). One budget per process, split into fixed shares (work 60,
     // staging 20, buffer 10, reserve 10). REPORTING ONLY in B3: nothing obeys
     // it yet. Shape copies SET COMMIT CHUNK: out-of-range sizes are REFUSED
-    // with the limit named, never clamped. print_line: catalog-free.
+    // with the limit named, never clamped.
     // @dottalk.subusage v1
     // parent: SET
     // sub: MEMORY
@@ -2072,9 +2034,8 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     if (opt == "MEMORY") {
         namespace mb = cli::membudget;
         const auto usage = [&]() {
-            cli::cmdout::print_line("Usage: SET MEMORY <MB>|AUTO|DEFAULT [<MB>|AUTO]|STATUS   (MB "
-                                    + std::to_string(mb::kMinMb) + ".." + std::to_string(mb::max_mb())
-                                    + "; default AUTO = 25% of RAM, max half)");
+            cli::cmdout::print_message(MessageId::SetMemoryUsage,
+                {{"min", std::to_string(mb::kMinMb)}, {"max", std::to_string(mb::max_mb())}});
         };
         const auto parse_mb = [](const std::string& u, std::uint64_t& out) -> bool {
             if (u.empty() || u.size() > 9) return false;
@@ -2135,7 +2096,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // chunk-done line to the redo journal, release the lock. A crash resumes
     // after the last done chunk (ruling "last good chunk"). Shape copies SET
     // PARALLEL. Out-of-range values are REFUSED with the limit named, never
-    // clamped (C-b). Deliberately message-catalog-free (print_line).
+    // clamped (C-b).
     // @dottalk.subusage v1
     // parent: SET
     // sub: COMMIT
@@ -2167,21 +2128,21 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         using cli::detail::kCommitChunkMaxRows;
         using cli::detail::kCommitChunkMaxMb;
         const auto usage = [&]() {
-            cli::cmdout::print_line("Usage: SET COMMIT CHUNK <rows>|OFF|DEFAULT [<rows>]|MB <n>|STATUS"
-                                    "   (rows " + std::to_string(kCommitChunkMinRows) + ".."
-                                    + std::to_string(kCommitChunkMaxRows) + ", MB 0.."
-                                    + std::to_string(kCommitChunkMaxMb) + ")");
+            cli::cmdout::print_message(MessageId::SetChunkUsage,
+                {{"min", std::to_string(kCommitChunkMinRows)},
+                 {"max", std::to_string(kCommitChunkMaxRows)},
+                 {"mb", std::to_string(kCommitChunkMaxMb)}});
         };
         const auto report = [&]() {
             const long r = cli::Settings::commitChunkRows();
             const long mb = cli::Settings::commitChunkMb();
-            std::string line = "SET COMMIT CHUNK: ";
-            line += (r == 0) ? std::string("OFF (one chunk per COMMIT)")
-                             : std::to_string(r) + " rows";
-            if (r != 0 && mb != 0) line += ", " + std::to_string(mb) + " MB";
-            line += " (source " + std::string(cli::Settings::commitChunkSource()) + "; default "
-                  + std::to_string(cli::Settings::commitChunkRowsDefault()) + " rows)";
-            cli::cmdout::print_line(line);
+            const auto size = r == 0 ? cli::cmdout::message_text(MessageId::SetChunkOff)
+                : mb == 0 ? cli::cmdout::message_text(MessageId::SetChunkRows, {{"rows", std::to_string(r)}})
+                          : cli::cmdout::message_text(MessageId::SetChunkLimited,
+                                {{"rows", std::to_string(r)}, {"mb", std::to_string(mb)}});
+            cli::cmdout::print_message(MessageId::SetChunkStatus, {
+                {"size", size}, {"source", cli::Settings::commitChunkSource()},
+                {"default", std::to_string(cli::Settings::commitChunkRowsDefault())}});
         };
         const auto parse_long = [](const std::string& u, long& out) -> bool {
             if (u.empty() || u.size() > 12) return false;
@@ -2193,10 +2154,8 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         const auto rows_ok = [&](const std::string& tok, long& n) -> bool {
             if (!parse_long(tok, n)) { usage(); return false; }
             if (n < kCommitChunkMinRows || n > kCommitChunkMaxRows) {
-                cli::cmdout::print_line("SET COMMIT CHUNK: refused -- rows must be "
-                                        + std::to_string(kCommitChunkMinRows) + ".."
-                                        + std::to_string(kCommitChunkMaxRows)
-                                        + " (or OFF); the setting is unchanged");
+                cli::cmdout::print_message(MessageId::SetChunkRowsRefused,
+                    {{"min", std::to_string(kCommitChunkMinRows)}, {"max", std::to_string(kCommitChunkMaxRows)}});
                 return false;
             }
             return true;
@@ -2229,9 +2188,8 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
             long n = 0;
             if (!(args >> mtok) || !parse_long(mtok, n)) { usage(); return; }
             if (n > kCommitChunkMaxMb) {
-                cli::cmdout::print_line("SET COMMIT CHUNK: refused -- MB must be 0.."
-                                        + std::to_string(kCommitChunkMaxMb)
-                                        + " (0 = no byte cap); the setting is unchanged");
+                cli::cmdout::print_message(MessageId::SetChunkMbRefused,
+                    {{"max", std::to_string(kCommitChunkMaxMb)}});
                 return;
             }
             cli::Settings::setCommitChunkMb(n);
@@ -2253,7 +2211,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // prints one "XCOL: ..." line for each scan that could not use one; OFF
     // reads rows only. A stale or absent copy is never read, so answers are
     // the same either way. DOTTALK_COLUMNAR=0 starts a process OFF.
-    // BUILDCOL SKIP ON|OFF is the C2a synonym. print_line: catalog-free.
+    // BUILDCOL SKIP ON|OFF is the C2a synonym.
     // @dottalk.subusage v1
     // parent: SET
     // sub: COLUMNAR
@@ -2273,8 +2231,8 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   SET COLUMNAR USAGE|HELP|?
     if (opt == "COLUMNAR") {
         const auto report = [&]() {
-            cli::cmdout::print_line(std::string("SET COLUMNAR: ") +
-                                    cli::xcol::mode_name(cli::xcol::columnar_mode()));
+            cli::cmdout::print_message(MessageId::SetOptionState,
+                {{"option", "COLUMNAR"}, {"state", cli::xcol::mode_name(cli::xcol::columnar_mode())}});
         };
         std::string tok;
         if (!(args >> tok)) { report(); return; }
@@ -2283,7 +2241,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         if (up == "AUTO") { cli::xcol::set_columnar_mode(cli::xcol::Mode::Auto); report(); return; }
         if (up == "ON")   { cli::xcol::set_columnar_mode(cli::xcol::Mode::On);   report(); return; }
         if (up == "OFF")  { cli::xcol::set_columnar_mode(cli::xcol::Mode::Off);  report(); return; }
-        cli::cmdout::print_line("Usage: SET COLUMNAR AUTO|ON|OFF   (default AUTO; OFF reads rows only)");
+        cli::cmdout::print_message(MessageId::SetColumnarUsage);
         return;
     }
 
@@ -2300,7 +2258,6 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // chooser: the post-PERF-4 curve (PIN-PERF4-001) measured 12 beating 8 on
     // BOTH probe statements with no degradation through 22 -- the heap-lock
     // and unwinder-lock walls that made wide counts degrade are gone.
-    // print_line keeps it message-catalog-free, like its INDEXTXN sibling.
     // @dottalk.subusage v1
     // parent: SET
     // sub: PARALLEL
@@ -2315,7 +2272,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   eligible single-table scans across n workers with private cursors
     //   (AIF-120 R21). Statements the pool cannot serve honestly (DML,
     //   subquery predicates, memo columns, small tables) report the decline
-    //   and run serial. Deliberately message-catalog-free (print_line).
+    //   and run serial.
     //   ON resolves to the session's DEFAULT width (compiled 8 per the OQ-P1
     //   curve; movable with SET PARALLEL DEFAULT <n> or DOTTALK_PARALLEL_ON
     //   -- the post-PERF-4 curve measured 12 winning both probe statements
@@ -2329,13 +2286,13 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     if (opt == "PARALLEL") {
         const auto report = [&]() {
             const int n = S.parallel_workers.load();
-            if (n <= 1) cli::cmdout::print_line("SET PARALLEL: OFF");
-            else cli::cmdout::print_line("SET PARALLEL: " + std::to_string(n) + " worker(s)");
+            if (n <= 1) cli::cmdout::print_message(MessageId::SetOptionState,
+                {{"option", "PARALLEL"}, {"state", "OFF"}});
+            else cli::cmdout::print_message(MessageId::SetParallelWorkers, {{"n", std::to_string(n)}});
         };
         const auto usage = [&]() {
-            cli::cmdout::print_line("Usage: SET PARALLEL <n>|ON|OFF|DEFAULT <n>   (default OFF; ON = "
-                                    + std::to_string(cli::Settings::parallelOnWorkers())
-                                    + "; n in 2..64)");
+            cli::cmdout::print_message(MessageId::SetParallelUsage,
+                {{"n", std::to_string(cli::Settings::parallelOnWorkers())}});
         };
         const auto parse_width = [&](const std::string& u, int& out) -> bool {
             int n = 0;
@@ -2350,8 +2307,8 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         const std::string up = up_copy(tok);
         if (up == "STATUS" || up == "CHECK") {
             report();
-            cli::cmdout::print_line("SET PARALLEL: ON = " + std::to_string(cli::Settings::parallelOnWorkers())
-                                    + " worker(s) (SET PARALLEL DEFAULT <n> to change)");
+            cli::cmdout::print_message(MessageId::SetParallelOn,
+                {{"n", std::to_string(cli::Settings::parallelOnWorkers())}});
             return;
         }
         if (up == "USAGE" || up == "HELP" || up == "?") { usage(); return; }
@@ -2360,8 +2317,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
             int n = 0;
             if (!(args >> dtok) || !parse_width(up_copy(dtok), n)) { usage(); return; }
             cli::Settings::setParallelOnWorkers(n);
-            cli::cmdout::print_line("SET PARALLEL: ON now means " + std::to_string(n)
-                                    + " worker(s) (session only; the active width is unchanged)");
+            cli::cmdout::print_message(MessageId::SetParallelDefault, {{"n", std::to_string(n)}});
             return;
         }
         if (up == "OFF" || up == "0" || up == "1") {
@@ -2430,10 +2386,8 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         }
 
         if (sev.empty()) {
-            cli::cmdout::print_info(
-                "SET ERRORSTOP",
-                std::string("threshold is ") +
-                    xbase::error::errorstop_level_name(xbase::error::get_errorstop()));
+            cli::cmdout::print_prefixed_message("SET ERRORSTOP", MessageId::SetErrorStopQuery,
+                {{"level", xbase::error::errorstop_level_name(xbase::error::get_errorstop())}});
             return;
         }
 
@@ -2442,16 +2396,14 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
             xbase::error::parse_errorstop_level(sev, &ok);
         if (!ok) {
             xbase::error::set_last_error(xbase::error::e_invalid_argument());
-            cli::cmdout::print_info(
-                "SET ERRORSTOP",
-                std::string("invalid severity '") + sev + "'; use OFF, WARNING, or ERROR.");
+            cli::cmdout::print_prefixed_message("SET ERRORSTOP", MessageId::SetErrorStopInvalid,
+                {{"value", sev}});
             return;
         }
 
         xbase::error::set_errorstop(lvl);
-        cli::cmdout::print_info(
-            "SET ERRORSTOP",
-            std::string("threshold set to ") + xbase::error::errorstop_level_name(lvl));
+        cli::cmdout::print_prefixed_message("SET ERRORSTOP", MessageId::SetErrorStopChanged,
+            {{"level", xbase::error::errorstop_level_name(lvl)}});
         return;
     }
 

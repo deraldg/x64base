@@ -222,6 +222,11 @@ def _entries(seg: str):
 def read_registry(root: Path) -> dict:
     hpp = (root / REGISTRY_HPP).read_text(encoding="utf-8", errors="replace")
     cpp = (root / REGISTRY_CPP).read_text(encoding="utf-8", errors="replace")
+    # The standalone SQL engine also consumes these canonical English definitions.
+    sqlsel_include = '#include "sqlsel_message_defs.inc"'
+    if sqlsel_include in cpp:
+        defaults = (root / REGISTRY_CPP).with_name("sqlsel_message_defs.inc")
+        cpp = cpp.replace(sqlsel_include, defaults.read_text(encoding="utf-8"))
     body = re.search(r"enum class MessageId\s*\{(.*?)\};", hpp, re.S).group(1)
     body = re.sub(r"//[^\n]*|/\*.*?\*/", "", body, flags=re.S)
     enum_ids = [x.strip() for x in body.split(",") if x.strip()]

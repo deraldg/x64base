@@ -99,7 +99,6 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <iostream>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -111,6 +110,7 @@ namespace fs = std::filesystem;
 using cnxfile::CNXHandle;
 
 namespace {
+using dottalk::helpdata::MessageId;
 
 static inline std::string trim_copy(std::string s)
 {
@@ -208,33 +208,21 @@ static std::uint32_t rd_u32_le(const unsigned char* p)
          | (static_cast<std::uint32_t>(p[3]) << 24);
 }
 
-static std::string hex_ascii_summary(const std::vector<unsigned char>& buf,
-                                     std::size_t start,
-                                     std::size_t n)
+static std::string node_summary(std::uint64_t off, const std::vector<unsigned char>& buf)
 {
-    std::ostringstream os;
-    if (start >= buf.size()) {
-        os << "hex=  ascii=\"\"";
-        return os.str();
-    }
-
-    const std::size_t end = std::min(start + n, buf.size());
-
-    os << "hex=";
-    for (std::size_t i = start; i < end; ++i) {
-        if (i > start) os << ' ';
-        char tmp[4];
-        std::snprintf(tmp, sizeof(tmp), "%02X", static_cast<unsigned>(buf[i]));
-        os << tmp;
-    }
-
-    os << "  ascii=\"";
-    for (std::size_t i = start; i < end; ++i) {
+    std::ostringstream hex;
+    std::string ascii;
+    const auto end = std::min<std::size_t>(32, buf.size());
+    for (std::size_t i = 0; i < end; ++i) {
         const unsigned char c = buf[i];
-        os << (std::isprint(c) ? static_cast<char>(c) : '.');
+        if (i) hex << ' ';
+        char tmp[4];
+        std::snprintf(tmp, sizeof(tmp), "%02X", static_cast<unsigned>(c));
+        hex << tmp;
+        ascii += std::isprint(c) ? static_cast<char>(c) : '.';
     }
-    os << '"';
-    return os.str();
+    return cli::cmdout::message_text(MessageId::CnxWalkNode,
+        {{"off", std::to_string(off)}, {"hex", hex.str()}, {"ascii", ascii}});
 }
 
 struct Run1Header {
@@ -300,12 +288,14 @@ static void walk_run1_node(CNXHandle* h,
     const std::string ind = indent_of(depth);
 
     if (depth > max_depth) {
-        std::cout << ind << "(max depth reached at off=" << off << ")\n";
+        cli::cmdout::print_line(ind + cli::cmdout::message_text(
+            MessageId::CnxWalkDepth, {{"off", std::to_string(off)}}));
         return;
     }
 
     if (visited.find(off) != visited.end()) {
-        std::cout << ind << "(already visited off=" << off << ")\n";
+        cli::cmdout::print_line(ind + cli::cmdout::message_text(
+            MessageId::CnxWalkVisited, {{"off", std::to_string(off)}}));
         return;
     }
     visited.insert(off);
@@ -323,47 +313,42 @@ static void walk_run1_node(CNXHandle* h,
         read_ok = cnxfile::read_at(h, off, buf.data(), buf.size());
     }
     if (!read_ok) {
-        std::cout << ind << "READ FAILED off=" << off << "\n";
+        cli::cmdout::print_line(ind + cli::cmdout::message_text(
+            MessageId::CnxWalkReadError, {{"off", std::to_string(off)}}));
         return;
     }
 
     if (!is_run1) {
-        std::cout << ind << "NODE off=" << off << "  "
-                  << hex_ascii_summary(buf, 0, 32) << "\n";
+        cli::cmdout::print_line(ind + node_summary(off, buf));
         return;
     }
 
-    std::cout << ind << "RUN1 NODE off=" << off
-              << " ver=" << hdr.version
-              << " tag_id=" << hdr.tag_id
-              << " flags=" << hdr.flags
-              << " recs=" << hdr.rec_count
-              << " run_bytes=" << hdr.run_bytes
-              << "\n";
+    cli::cmdout::print_line(ind + cli::cmdout::message_text(MessageId::CnxWalkRun,
+        {{"off", std::to_string(off)}, {"ver", std::to_string(hdr.version)},
+         {"tag_id", std::to_string(hdr.tag_id)}, {"flags", std::to_string(hdr.flags)},
+         {"recs", std::to_string(hdr.rec_count)}, {"run_bytes", std::to_string(hdr.run_bytes)}}));
 
-    std::cout << ind << "  BODY first_u32=";
-    bool first = true;
+    std::ostringstream body;
     for (std::size_t pos = 32; pos + 4 <= buf.size() && pos < 64; pos += 4) {
-        const std::uint32_t v = rd_u32_le(buf.data() + pos);
-        if (!first) std::cout << ",";
-        std::cout << v;
-        first = false;
+        if (pos > 32) body << ',';
+        body << rd_u32_le(buf.data() + pos);
     }
-    std::cout << "\n";
+    cli::cmdout::print_line(ind + "  " + cli::cmdout::message_text(
+        MessageId::CnxWalkBody, {{"values", body.str()}}));
 
     const auto kids = collect_plausible_child_offsets(buf, hdr, page_sz_opt);
-
     if (kids.empty()) {
-        std::cout << ind << "  plausible_children=(none)\n";
+        cli::cmdout::print_line(ind + "  " + cli::cmdout::message_text(MessageId::CnxWalkNoChildren));
         return;
     }
 
-    std::cout << ind << "  plausible_children=";
+    std::ostringstream children;
     for (std::size_t i = 0; i < kids.size(); ++i) {
-        if (i) std::cout << ",";
-        std::cout << kids[i];
+        if (i) children << ',';
+        children << kids[i];
     }
-    std::cout << "\n";
+    cli::cmdout::print_line(ind + "  " + cli::cmdout::message_text(
+        MessageId::CnxWalkChildren, {{"values", children.str()}}));
 
     const std::size_t limit = std::min<std::size_t>(kids.size(), 3);
     for (std::size_t i = 0; i < limit; ++i) {

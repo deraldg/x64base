@@ -8,6 +8,7 @@ add_library(dottalk_gui_core STATIC
   relation_parse.cpp
   gui_cli_bridge.cpp
   session.cpp
+  "${CMAKE_SOURCE_DIR}/src/help/helpdata_messages.cpp"
 )
 
 target_include_directories(dottalk_gui_core
@@ -34,6 +35,10 @@ if (TARGET memo)
   target_link_libraries(dottalk_gui_core PUBLIC memo)
 endif()
 
+if (TARGET xindex)
+  target_link_libraries(dottalk_gui_core PRIVATE xindex)
+endif()
+
 target_sources(dottalk_gui_core PRIVATE
   "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
   "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp"
@@ -52,7 +57,7 @@ target_sources(dottalk_gui_core PRIVATE
 )
 
 if (MSVC)
-  target_compile_options(dottalk_gui_core PRIVATE /W4 /permissive-)
+  target_compile_options(dottalk_gui_core PRIVATE /W4 /permissive- /utf-8)
 else()
   target_compile_options(dottalk_gui_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
@@ -70,7 +75,7 @@ if (BUILD_TESTING)
   target_compile_features(dottalk_gui_core_async_smoke PRIVATE cxx_std_20)
 
   if (MSVC)
-    target_compile_options(dottalk_gui_core_async_smoke PRIVATE /W4 /permissive-)
+    target_compile_options(dottalk_gui_core_async_smoke PRIVATE /W4 /permissive- /utf-8)
   else()
     target_compile_options(dottalk_gui_core_async_smoke PRIVATE -Wall -Wextra -Wpedantic)
   endif()

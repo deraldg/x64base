@@ -476,9 +476,7 @@ static std::string default_container_for_flavor(const xbase::DbArea& area) {
         if (container_exists(cdx)) return cdx;
         const std::string cnx = resolve_index_path(area, "", ".cnx").string();
         if (container_exists(cnx)) {
-            cli::cmdout::print_line(
-                "SET ORDER: advisory -- no .cdx container found; using existing CNX"
-                " (LMDB-backed CDX is the preferred x64 index).");
+            cli::cmdout::print_prefixed_message("SET ORDER", MessageId::SetOrderCnxFallback);
             return cnx;
         }
         return cdx;
@@ -515,9 +513,7 @@ static bool validate_explicit_container_for_flavor(const xbase::DbArea& area,
             // CNX-on-x64 (owner ruling 2026-08-09): explicit .cnx is honored
             // with an advisory; CDX/LMDB stays the preferred x64 default.
             // Mirrors the SET INDEX guard in cmd_setindex.cpp.
-            cli::cmdout::print_line(
-                "SET ORDER: advisory -- LMDB-backed CDX is the preferred index for x64 tables;"
-                " using CNX as explicitly requested.");
+            cli::cmdout::print_prefixed_message("SET ORDER", MessageId::SetOrderCnxNotice);
             return true;
         }
         if (!isCdx) {
@@ -800,8 +796,7 @@ void cmd_SETORDER(xbase::DbArea& currentArea, std::istringstream& args)
         if (looks_like_container_token(toks[i])) {
             cli::cmdout::print_prefixed_message("SET ORDER", MessageId::SetOrderExpectsTagNotContainerText);
             cli::cmdout::print_message(MessageId::SetOrderUseTitleText);
-            cli::cmdout::print_line("  SET INDEX TO " + toks[i]);
-            cli::cmdout::print_line("  SET ORDER TO TAG <tag>");
+            cli::cmdout::print_message(MessageId::SetOrderSyntax, {{"file", toks[i]}});
             return;
         }
 
@@ -822,7 +817,7 @@ void cmd_SETORDER(xbase::DbArea& currentArea, std::istringstream& args)
 
         std::string flavorErr;
         if (!validate_explicit_container_for_flavor(*target, container, flavorErr)) {
-            cli::cmdout::print_line("SET ORDER: " + flavorErr);
+            cli::cmdout::print_info("SET ORDER", flavorErr);
             return;
         }
     }
@@ -851,7 +846,7 @@ void cmd_SETORDER(xbase::DbArea& currentArea, std::istringstream& args)
 
     if (isInx) {
         cli::cmdout::print_prefixed_message("SET ORDER", MessageId::SetOrderInxNotImplementedText);
-        cli::cmdout::print_line("Use SET INDEX TO <file>.inx for single-order attachment.");
+        cli::cmdout::print_message(MessageId::SetOrderInxHint);
         return;
     }
 
@@ -860,7 +855,7 @@ void cmd_SETORDER(xbase::DbArea& currentArea, std::istringstream& args)
 
     if (isCdx) {
         if (!cdx_has_tag(container, tag, err)) {
-            cli::cmdout::print_line("SET ORDER: " + err);
+            cli::cmdout::print_info("SET ORDER", err);
             return;
         }
 
@@ -887,7 +882,7 @@ void cmd_SETORDER(xbase::DbArea& currentArea, std::istringstream& args)
         if (err.empty()) {
             cli::cmdout::print_prefixed_message("SET ORDER", MessageId::SetOrderUnableActivateOrderText);
         } else {
-            cli::cmdout::print_line("SET ORDER: " + err);
+            cli::cmdout::print_info("SET ORDER", err);
         }
         return;
     }

@@ -99,12 +99,17 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "xbase.hpp"
 #include "cli/external_process_policy.hpp"
 #include "common/path_state.hpp"
 #include "identity/identity_admin.hpp"
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -120,7 +125,7 @@ std::string uppercase_copy(std::string s)
     return s;
 }
 
-// Same blacklist as cmd_sftp.cpp, plus '%'. On Windows std::system() goes
+// Same blacklist as cmd_sftp.cpp, plus '%'. On Windows _wsystem() goes
 // through cmd.exe, which expands %NAME% INSIDE double quotes -- so a subject
 // containing %PATH% would leak the path into an outbound mail. SFTP never hit
 // this because its arguments are temp paths and user@host targets; a mail
@@ -308,6 +313,28 @@ int run_probe(const std::vector<std::string>& args,
         return -1;
     }
 
+#ifdef _WIN32
+    // Keep native paths wide and decode CLI text as UTF-8. A narrow system()
+    // call would reinterpret the localized subject using the Windows ANSI page.
+    std::wstring command = L"\"" + fs::path(python_exe()).wstring() + L"\" \"" + script.wstring() + L"\"";
+    for (const auto& arg : args) {
+        const std::string quoted = quote_for_shell(arg);
+        const int bytes = static_cast<int>(quoted.size());
+        // A UTF-8 byte sequence needs at most that many UTF-16 units.
+        std::wstring wide(quoted.size(), L'\0');
+        const int size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, quoted.data(), bytes,
+                                             wide.data(), bytes);
+        if (!size) {
+            err = std::system_category().message(static_cast<int>(GetLastError()));
+            return -1;
+        }
+        wide.resize(size);
+        command += L" " + wide;
+    }
+    if (!bodyPath.empty()) command += L" < \"" + bodyPath.wstring() + L"\"";
+    // cmd /c removes the outermost quotes when the executable is quoted.
+    return _wsystem((L"\"" + command + L"\"").c_str());
+#else
     std::string command = quote_for_shell(python_exe());
     command += " " + quote_for_shell(script.string());
     for (const std::string& a : args) {
@@ -316,17 +343,8 @@ int run_probe(const std::vector<std::string>& args,
     if (!bodyPath.empty()) {
         command += " < " + quote_for_shell(bodyPath.string());
     }
-
-#ifdef _WIN32
-    // std::system runs `cmd /c <command>`. When the line starts with a quote and
-    // holds more than two, cmd strips the first and the last quote, mangling the
-    // quoted python path ("The filename, directory name, or volume label syntax
-    // is incorrect.", probe exit 1). Measured 2026-12-09 on Grimwood, owner's
-    // first SMTP SEND. One extra pair of outer quotes is what cmd strips instead.
-    command = "\"" + command + "\"";
-#endif
-
     return std::system(command.c_str());
+#endif
 }
 
 // Map the probe's exit codes back to the operator. The probe already

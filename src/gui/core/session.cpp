@@ -9,6 +9,7 @@
 
 #include "dottalk/scratch_sidecar.hpp"
 #include "gui/core/session.hpp"
+#include "help/helpdata_messages.hpp"
 #include "xbase/workspace_membership.hpp"
 #include "xbase/workspace_naming.hpp"   // I1.2: relations carry their owning workspace
 
@@ -49,25 +50,43 @@ namespace dottalk::gui {
 
 namespace {
 
-StatusMessage make_status(Severity severity, std::string code, std::string text, std::string detail = {}) {
+StatusMessage make_status(Severity severity, const LocaleContext& locale, GuiTextId id, std::string detail) {
     StatusMessage message;
     message.severity = severity;
-    message.text = std::move(text);
-    message.code = std::move(code);
+    message.text = gui_text(id, locale);
+    message.text_key = gui_text_key(id);
+    // Variants such as gui.order.direction:ascending share one public event code.
+    message.code = message.text_key.substr(0, message.text_key.find(':'));
     message.detail = std::move(detail);
     return message;
 }
 
-StatusMessage info(std::string code, std::string text, std::string detail = {}) {
-    return make_status(Severity::info, std::move(code), std::move(text), std::move(detail));
+StatusMessage info(const LocaleContext& locale, GuiTextId id, std::string detail = {}) {
+    return make_status(Severity::info, locale, id, std::move(detail));
 }
 
-StatusMessage warning(std::string code, std::string text, std::string detail = {}) {
-    return make_status(Severity::warning, std::move(code), std::move(text), std::move(detail));
+StatusMessage warning(const LocaleContext& locale, GuiTextId id, std::string detail = {}) {
+    return make_status(Severity::warning, locale, id, std::move(detail));
 }
 
-StatusMessage error(std::string code, std::string text, std::string detail = {}) {
-    return make_status(Severity::error, std::move(code), std::move(text), std::move(detail));
+StatusMessage error(const LocaleContext& locale, GuiTextId id, std::string detail = {}) {
+    return make_status(Severity::error, locale, id, std::move(detail));
+}
+
+// Substitute in a single pass so braces in paths and user input stay literal.
+std::string session_text(const LocaleContext& locale, GuiTextId id,
+                         const std::string& first, const std::string& second = {}) {
+    const auto pattern = gui_text(id, locale);
+    std::string result;
+    for (std::size_t i = 0; i < pattern.size(); ++i) {
+        if (pattern.compare(i, 3, "{0}") == 0 || pattern.compare(i, 3, "{1}") == 0) {
+            result += pattern[i + 1] == '0' ? first : second;
+            i += 2;
+        } else {
+            result += pattern[i];
+        }
+    }
+    return result;
 }
 
 std::string trim_ascii(std::string value) {
@@ -169,24 +188,47 @@ bool parse_i64_prefix(const std::string& text, long long& out) {
     return !digits.empty() && digits != "+" && digits != "-" && parse_i64(digits, out);
 }
 
+// The shell may change language inside a script, independently of the GUI.
+// Use the CLI's own templates for each line, including the area and index
+// labels. Cache the literal boundaries once, outside the per-table loop.
+struct WorkspaceMarkers {
+    std::string scan, area, index, attached;
+};
+
+const std::vector<WorkspaceMarkers>& workspace_markers() {
+    static const auto markers = [] {
+        using namespace dottalk::helpdata;
+        std::vector<WorkspaceMarkers> rows;
+        for (const auto& locale : available_locales()) {
+            const auto prefix = [&](MessageId id, const char* field) {
+                const std::string text = find_message_text(id, locale);
+                return text.substr(0, text.find(field));
+            };
+            rows.push_back({
+                prefix(MessageId::WorkspaceScan, "{directory}"),
+                trim_ascii(prefix(MessageId::WorkspaceArea, "{area}")) + " ",
+                prefix(MessageId::WorkspaceIndexStatus, "{file}"),
+                std::string(find_message_text(MessageId::WorkspaceIndexAttached, locale)) + "]"
+            });
+        }
+        return rows;
+    }();
+    return markers;
+}
+
 std::optional<std::filesystem::path> workspace_open_dir_from_cli_output(const std::string& output) {
-    constexpr const char* marker = "WORKSPACE OPEN: scanning directory:";
     std::istringstream stream(output);
     std::string line;
     std::optional<std::filesystem::path> found;
     while (std::getline(stream, line)) {
-        const auto pos = line.find(marker);
-        if (pos == std::string::npos) {
-            continue;
-        }
-
-        std::string text = trim_ascii(line.substr(pos + std::char_traits<char>::length(marker)));
-        const auto option_pos = text.find(" [");
-        if (option_pos != std::string::npos) {
-            text = trim_ascii(text.substr(0, option_pos));
-        }
-        if (!text.empty()) {
-            found = std::filesystem::path(text);
+        for (const auto& m : workspace_markers()) {
+            const auto pos = line.find(m.scan);
+            if (pos == std::string::npos) continue;
+            auto text = trim_ascii(line.substr(pos + m.scan.size()));
+            const auto option = text.find(" [");
+            if (option != std::string::npos) text = trim_ascii(text.substr(0, option));
+            if (!text.empty()) found = std::filesystem::path(text);
+            break;
         }
     }
     return found;
@@ -373,35 +415,25 @@ std::vector<WorkspaceOpenIndexAttachment> workspace_open_indexes_from_cli_output
     std::string line;
     while (std::getline(stream, line)) {
         line = trim_ascii(line);
-        constexpr const char* area_prefix = "Area ";
-        if (line.rfind(area_prefix, 0) != 0) {
-            continue;
-        }
+        for (const auto& m : workspace_markers()) {
+            if (!line.starts_with(m.area)) continue;
+            long long area0 = 0;
+            if (!parse_i64_prefix(line.substr(m.area.size()), area0) || area0 < 0) continue;
 
-        long long area0 = 0;
-        if (!parse_i64_prefix(line.substr(std::char_traits<char>::length(area_prefix)), area0) || area0 < 0) {
-            continue;
-        }
+            const auto label = line.find(m.index);
+            if (label == std::string::npos) continue;
+            const auto start = label + m.index.size();
+            const auto end = line.find(m.attached, start);
+            if (end == std::string::npos || end == start) continue;
 
-        const auto index_pos = line.find("[index:");
-        if (index_pos == std::string::npos || line.find(", attached", index_pos) == std::string::npos) {
-            continue;
-        }
-
-        std::string rest = trim_ascii(line.substr(index_pos + 7));
-        const auto comma = rest.find(',');
-        if (comma != std::string::npos) {
-            rest = trim_ascii(rest.substr(0, comma));
-        }
-        if (rest.empty()) {
-            continue;
-        }
-
-        if (auto container = resolve_workspace_open_index_container(dbf_dir, std::filesystem::path(rest))) {
-            WorkspaceOpenIndexAttachment attachment;
-            attachment.area_ordinal = static_cast<AreaOrdinal>(area0);
-            attachment.container = std::move(*container);
-            attachments.push_back(std::move(attachment));
+            const auto token = trim_ascii(line.substr(start, end - start));
+            if (auto container = resolve_workspace_open_index_container(dbf_dir, token)) {
+                WorkspaceOpenIndexAttachment attachment;
+                attachment.area_ordinal = static_cast<AreaOrdinal>(area0);
+                attachment.container = std::move(*container);
+                attachments.push_back(std::move(attachment));
+            }
+            break;
         }
     }
     return attachments;
@@ -720,7 +752,7 @@ std::filesystem::path default_order_container_for_area(const xbase::DbArea& area
     return resolve_gui_index_token(area, "", is_v64_area(area) ? ".cdx" : ".cnx");
 }
 
-bool position_gui_area_to_first_ordered(xbase::DbArea& area, std::string& err) {
+bool position_gui_area_to_first_ordered(const LocaleContext& locale_, xbase::DbArea& area, std::string& err) {
     err.clear();
     std::vector<std::uint64_t> recnos;
     cli::OrderIterSpec spec;
@@ -730,13 +762,13 @@ bool position_gui_area_to_first_ordered(xbase::DbArea& area, std::string& err) {
 
     const std::uint64_t recno = spec.ascending ? recnos.front() : recnos.back();
     if (recno == 0 || recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max())) {
-        err = "ordered record number is outside GUI range";
+        err = gui_text(GuiTextId::SessionRecordRange, locale_);
         return false;
     }
     return area.gotoRec(static_cast<int32_t>(recno)) && area.readCurrent();
 }
 
-bool position_gui_area_to_last_ordered(xbase::DbArea& area, std::string& err) {
+bool position_gui_area_to_last_ordered(const LocaleContext& locale_, xbase::DbArea& area, std::string& err) {
     err.clear();
     std::vector<std::uint64_t> recnos;
     cli::OrderIterSpec spec;
@@ -746,13 +778,13 @@ bool position_gui_area_to_last_ordered(xbase::DbArea& area, std::string& err) {
 
     const std::uint64_t recno = spec.ascending ? recnos.back() : recnos.front();
     if (recno == 0 || recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max())) {
-        err = "ordered record number is outside GUI range";
+        err = gui_text(GuiTextId::SessionRecordRange, locale_);
         return false;
     }
     return area.gotoRec(static_cast<int32_t>(recno)) && area.readCurrent();
 }
 
-bool skip_gui_area_ordered(xbase::DbArea& area, int delta, std::string& err) {
+bool skip_gui_area_ordered(const LocaleContext& locale_, xbase::DbArea& area, int delta, std::string& err) {
     err.clear();
     if (delta == 0) {
         return area.readCurrent();
@@ -770,26 +802,26 @@ bool skip_gui_area_ordered(xbase::DbArea& area, int delta, std::string& err) {
     const auto current = static_cast<std::uint64_t>(std::max(0, area.recno()));
     const auto it = std::find(recnos.begin(), recnos.end(), current);
     if (it == recnos.end()) {
-        err = "current record is not present in the active order";
+        err = gui_text(GuiTextId::SessionOrderMissing, locale_);
         return false;
     }
 
     const long long index = static_cast<long long>(std::distance(recnos.begin(), it));
     const long long next = index + static_cast<long long>(delta);
     if (next < 0 || next >= static_cast<long long>(recnos.size())) {
-        err = "ordered skip is outside the active order range";
+        err = gui_text(GuiTextId::SessionSkipRange, locale_);
         return false;
     }
 
     const std::uint64_t recno = recnos[static_cast<std::size_t>(next)];
     if (recno == 0 || recno > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max())) {
-        err = "ordered record number is outside GUI range";
+        err = gui_text(GuiTextId::SessionRecordRange, locale_);
         return false;
     }
     return area.gotoRec(static_cast<int32_t>(recno)) && area.readCurrent();
 }
 
-bool activate_gui_order(xbase::DbArea& area,
+bool activate_gui_order(const LocaleContext& locale_, xbase::DbArea& area,
                         const std::filesystem::path& container,
                         const std::string& tag,
                         bool ascending,
@@ -810,7 +842,7 @@ bool activate_gui_order(xbase::DbArea& area,
     } else if (ends_with_ci(container_text, ".cnx")) {
         opened = xindex::ensure_manager(area).openCnx(container_text, tag_upper, &err);
     } else {
-        err = "GUI ordered browse supports CDX/CNX activation in this bridge pass.";
+        err = gui_text(GuiTextId::SessionOrderSupport, locale_);
     }
 
     if (!opened) {
@@ -820,13 +852,13 @@ bool activate_gui_order(xbase::DbArea& area,
     }
 
     std::string move_err;
-    if (!position_gui_area_to_first_ordered(area, move_err) && err.empty()) {
+    if (!position_gui_area_to_first_ordered(locale_, area, move_err) && err.empty()) {
         err = move_err;
     }
     return true;
 }
 
-bool attach_gui_order_container(xbase::DbArea& area, const std::filesystem::path& container, std::string& err) {
+bool attach_gui_order_container(const LocaleContext& locale_, xbase::DbArea& area, const std::filesystem::path& container, std::string& err) {
     err.clear();
     const std::string container_text = container.string();
     xindex::ensure_manager(area).close();
@@ -841,7 +873,7 @@ bool attach_gui_order_container(xbase::DbArea& area, const std::filesystem::path
     } else if (ends_with_ci(container_text, ".cnx")) {
         opened = xindex::ensure_manager(area).openCnx(container_text, {}, &err);
     } else {
-        err = "GUI workspace index mirror supports CDX/CNX containers.";
+        err = gui_text(GuiTextId::SessionIndexSupport, locale_);
     }
 
     if (!opened) {
@@ -852,7 +884,7 @@ bool attach_gui_order_container(xbase::DbArea& area, const std::filesystem::path
     return true;
 }
 
-bool mirror_setpath_output_to_gui(const std::string& output, std::vector<StatusMessage>& messages) {
+bool mirror_setpath_output_to_gui(const LocaleContext& locale_, const std::string& output, std::vector<StatusMessage>& messages) {
     std::istringstream stream(output);
     std::string line;
     std::size_t changed = 0;
@@ -881,14 +913,13 @@ bool mirror_setpath_output_to_gui(const std::string& output, std::vector<StatusM
     }
 
     if (changed > 0) {
-        messages.push_back(info("gui.paths.synced",
-                                "GUI path slots mirrored SETPATH output from DotTalk++ shell.",
-                                std::to_string(changed) + " path slot(s)"));
+        messages.push_back(info(locale_, GuiTextId::StatusPathsSynced,
+                                session_text(locale_, GuiTextId::SessionPathSlots, std::to_string(changed))));
     }
     return changed > 0;
 }
 
-bool mirror_set_index_to_gui(xbase::DbArea& area,
+bool mirror_set_index_to_gui(const LocaleContext& locale_, xbase::DbArea& area,
                              const std::vector<std::string>& words,
                              std::vector<StatusMessage>& messages) {
     std::size_t i = 0;
@@ -922,33 +953,29 @@ bool mirror_set_index_to_gui(xbase::DbArea& area,
                                                               is_v64_area(area) ? ".cdx" : ".cnx");
     if (tag.empty()) {
         std::string err;
-        if (!attach_gui_order_container(area, container, err)) {
-            messages.push_back(warning("gui.order.index_attach_failed",
-                                       "DotTalk++ shell index attach succeeded, but GUI index attach failed.",
+        if (!attach_gui_order_container(locale_, area, container, err)) {
+            messages.push_back(warning(locale_, GuiTextId::StatusOrderIndexAttachFailed,
                                        err));
             return false;
         }
-        messages.push_back(info("gui.order.index_attached",
-                                "GUI attached the same index container used by the DotTalk++ shell.",
+        messages.push_back(info(locale_, GuiTextId::StatusOrderIndexAttached,
                                 container.string()));
         return true;
     }
 
     std::string err;
-    if (activate_gui_order(area, container, tag, true, err)) {
-        messages.push_back(info("gui.order.activated",
-                                "GUI activated the same ordered index used by the DotTalk++ shell.",
+    if (activate_gui_order(locale_, area, container, tag, true, err)) {
+        messages.push_back(info(locale_, GuiTextId::StatusOrderActivated,
                                 container.string() + " TAG " + upper_ascii(tag)));
         return true;
     }
 
-    messages.push_back(warning("gui.order.activate_failed",
-                               "DotTalk++ shell order succeeded, but GUI order activation failed.",
+    messages.push_back(warning(locale_, GuiTextId::StatusOrderActivateFailed,
                                err));
     return false;
 }
 
-bool mirror_set_order_to_gui(xbase::DbArea& area,
+bool mirror_set_order_to_gui(const LocaleContext& locale_, xbase::DbArea& area,
                              std::vector<std::string> words,
                              std::vector<StatusMessage>& messages) {
     std::size_t i = 0;
@@ -975,7 +1002,7 @@ bool mirror_set_order_to_gui(xbase::DbArea& area,
     if (is_physical_order_token(words[i])) {
         xindex::ensure_manager(area).close();
         orderstate::clearOrder(area);
-        messages.push_back(info("gui.order.cleared", "GUI order returned to physical record order."));
+        messages.push_back(info(locale_, GuiTextId::StatusOrderCleared));
         return true;
     }
 
@@ -1003,21 +1030,19 @@ bool mirror_set_order_to_gui(xbase::DbArea& area,
     }
 
     std::string err;
-    if (activate_gui_order(area, container, tag, ascending, err)) {
-        messages.push_back(info("gui.order.activated",
-                                "GUI activated the same ordered index used by the DotTalk++ shell.",
+    if (activate_gui_order(locale_, area, container, tag, ascending, err)) {
+        messages.push_back(info(locale_, GuiTextId::StatusOrderActivated,
                                 container.string() + " TAG " + upper_ascii(tag) +
                                     (ascending ? " ASC" : " DESC")));
         return true;
     }
 
-    messages.push_back(warning("gui.order.activate_failed",
-                               "DotTalk++ shell order succeeded, but GUI order activation failed.",
+    messages.push_back(warning(locale_, GuiTextId::StatusOrderActivateFailed,
                                err));
     return false;
 }
 
-bool mirror_order_direction_to_gui(xbase::DbArea& area,
+bool mirror_order_direction_to_gui(const LocaleContext& locale_, xbase::DbArea& area,
                                    bool ascending,
                                    std::vector<StatusMessage>& messages) {
     if (!orderstate::hasOrder(area)) {
@@ -1025,13 +1050,12 @@ bool mirror_order_direction_to_gui(xbase::DbArea& area,
     }
     orderstate::setAscending(area, ascending);
     std::string err;
-    if (!position_gui_area_to_first_ordered(area, err)) {
-        messages.push_back(warning("gui.order.position_failed",
-                                   "GUI order direction changed, but cursor positioning failed.",
+    if (!position_gui_area_to_first_ordered(locale_, area, err)) {
+        messages.push_back(warning(locale_, GuiTextId::StatusOrderPositionFailed,
                                    err));
     }
-    messages.push_back(info("gui.order.direction",
-                            ascending ? "GUI order direction is ascending." : "GUI order direction is descending."));
+    messages.push_back(info(locale_, ascending ? GuiTextId::StatusOrderDirectionAscending
+                                           : GuiTextId::StatusOrderDirectionDescending));
     return true;
 }
 
@@ -1205,7 +1229,7 @@ std::string command_suggestion(const std::string& verb) {
 // model.hpp's format_area_ordinal(), and the ordinal it formats is now looked up
 // in the area list rather than reconstructed by arithmetic from an identity.
 
-std::string dbf_flavor_label(const xbase::DbArea& area) {
+std::string dbf_flavor_label(const LocaleContext& locale_, const xbase::DbArea& area) {
     std::ostringstream out;
     switch (area.versionByte()) {
     case 0x03:
@@ -1230,10 +1254,10 @@ std::string dbf_flavor_label(const xbase::DbArea& area) {
         out << "x64base/x64";
         break;
     default:
-        out << "unknown";
+        out << gui_text(GuiTextId::SessionUnknown, locale_);
         break;
     }
-    out << " (version 0x"
+    out << gui_text(GuiTextId::SessionVersion, locale_)
         << std::uppercase << std::hex << std::setw(2) << std::setfill('0')
         << static_cast<int>(area.versionByte()) << ")";
     return out.str();
@@ -1268,12 +1292,12 @@ bool workspace_dbf_path_less_like_cli(const std::filesystem::path& left,
     return lower_ascii(left.filename().string()) < lower_ascii(right.filename().string());
 }
 
-void write_cli_result(std::ostringstream& out, const RuntimeCliResult& cli) {
-    out << "External DotTalk++ CLI";
+void write_cli_result(const LocaleContext& locale_, std::ostringstream& out, const RuntimeCliResult& cli) {
+    out << gui_text(GuiTextId::SessionExternalCli, locale_);
     if (!cli.executable.empty()) {
         out << " (" << cli.executable.string() << ")";
     }
-    out << "\nexit=" << cli.exit_code << "\n";
+    out << "\n" << gui_text(GuiTextId::SessionExit, locale_) << cli.exit_code << "\n";
     if (!cli.output.empty()) {
         out << cli.output;
     }
@@ -1731,7 +1755,7 @@ Session::Session()
         RuntimeCliResult cli = impl_->shell_runtime->run(RuntimeCliRequest{
             .command = "DOTSCRIPT " + script.string(),
         });
-        mirror_setpath_output_to_gui(cli.output, ignored_messages);
+        mirror_setpath_output_to_gui(locale_, cli.output, ignored_messages);
         if (output_clears_relations(cli.output)) {
             impl_->relations.clear();
         }
@@ -1760,7 +1784,7 @@ OpenTableResult Session::open_table(const OpenTableRequest& request) {
     result.display_name = request.path.filename().string();
 
     if (request.path.empty()) {
-        result.messages.push_back(warning("gui.open_table.path_missing", "No table path was provided."));
+        result.messages.push_back(warning(locale_, GuiTextId::StatusOpenTablePathMissing));
         return result;
     }
 
@@ -1774,8 +1798,7 @@ OpenTableResult Session::open_table(const OpenTableRequest& request) {
             result.path = existing->path;
             result.display_name = existing->display_name;
             result.record_count = existing->area().isOpen() ? existing->area().recCount64() : 0;
-            result.messages.push_back(info("gui.open_table.already_open",
-                                           "Table already open; selected existing GUI work area."));
+            result.messages.push_back(info(locale_, GuiTextId::StatusOpenTableAlreadyOpen));
             return result;
         }
 
@@ -1788,8 +1811,7 @@ OpenTableResult Session::open_table(const OpenTableRequest& request) {
             // area. Falling back is the silent-replacement behaviour this lane
             // exists to kill."
             throw std::runtime_error(
-                "no unoccupied work area (all " + std::to_string(xbase::MAX_AREA) +
-                " are in use). Nothing was opened.");
+                session_text(locale_, GuiTextId::SessionNoSlot, std::to_string(xbase::MAX_AREA)));
         }
         auto area = std::make_unique<Impl::Area>(impl_->engine, slot);
         area->path = request.path;
@@ -1821,11 +1843,11 @@ OpenTableResult Session::open_table(const OpenTableRequest& request) {
         }
         impl_->active_area_id = area->id;
         impl_->areas.push_back(std::move(area));
-        result.messages.push_back(info("gui.open_table.opened", "Table opened in a new GUI work area."));
+        result.messages.push_back(info(locale_, GuiTextId::StatusOpenTableOpened));
     } catch (const std::exception& ex) {
-        result.messages.push_back(error("gui.open_table.failed", "Unable to open table.", ex.what()));
+        result.messages.push_back(error(locale_, GuiTextId::StatusOpenTableFailed, ex.what()));
     } catch (...) {
-        result.messages.push_back(error("gui.open_table.failed", "Unable to open table.", "unknown error"));
+        result.messages.push_back(error(locale_, GuiTextId::StatusOpenTableFailed, gui_text(GuiTextId::SessionUnknownError, locale_)));
     }
 
     return result;
@@ -1856,20 +1878,18 @@ namespace {
 
 // Enter the workspace `nm` in the GUI's OWN handle space, creating it if
 // needed. Returns 0 on refusal.
-std::uint64_t gui_enter_workspace(const std::string& nm,
+std::uint64_t gui_enter_workspace(const LocaleContext& locale_, const std::string& nm,
                                   std::vector<StatusMessage>& messages) {
     if (nm.empty()) return 0;
     std::uint64_t h = xbase::workspace::find_by_name_ci(nm);
     if (h == 0) h = xbase::workspace::create(nm, 0);
     if (h == 0) {
-        messages.push_back(warning("gui.workspace.create_failed",
-                                   "The GUI could not create a workspace for this open.",
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceCreateFailed,
                                    nm));
         return 0;
     }
     if (!xbase::workspace::set_current_handle(h)) {
-        messages.push_back(warning("gui.workspace.enter_failed",
-                                   "The GUI created a workspace but could not enter it.",
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceEnterFailed,
                                    nm));
         return 0;
     }
@@ -1936,8 +1956,7 @@ std::size_t Session::mirror_workspace_open_directory(const std::filesystem::path
                                                      std::vector<StatusMessage>& messages) {
     std::error_code ec;
     if (dir.empty() || !std::filesystem::is_directory(dir, ec)) {
-        messages.push_back(warning("gui.workspace.open_dir_missing",
-                                   "WORKSPACE OPEN did not mirror into GUI areas because the directory was not found.",
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceOpenDirMissing,
                                    dir.string()));
         return 0;
     }
@@ -1949,12 +1968,11 @@ std::size_t Session::mirror_workspace_open_directory(const std::filesystem::path
     std::string name_err;
     const std::string ws_name = xbase::workspace::name_for_directory(dir, name_err);
     if (ws_name.empty()) {
-        messages.push_back(warning("gui.workspace.open_dir_unnameable",
-                                   "WORKSPACE OPEN did not mirror because the directory implies no usable workspace name.",
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceOpenDirUnnameable,
                                    dir.string() + ": " + name_err));
         return 0;
     }
-    if (gui_enter_workspace(ws_name, messages) == 0) return 0;
+    if (gui_enter_workspace(locale_, ws_name, messages) == 0) return 0;
 
     std::vector<std::filesystem::path> dbfs;
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
@@ -1981,8 +1999,7 @@ std::size_t Session::mirror_workspace_open_directory(const std::filesystem::path
                 // area. Falling back is the silent-replacement behaviour this lane
                 // exists to kill."
                 throw std::runtime_error(
-                    "no unoccupied work area (all " + std::to_string(xbase::MAX_AREA) +
-                    " are in use). Nothing was opened.");
+                    session_text(locale_, GuiTextId::SessionNoSlot, std::to_string(xbase::MAX_AREA)));
             }
             auto area = std::make_unique<Impl::Area>(impl_->engine, slot);
             area->path = dbf;
@@ -1993,12 +2010,10 @@ std::size_t Session::mirror_workspace_open_directory(const std::filesystem::path
             impl_->areas.push_back(std::move(area));
             ++opened;
         } catch (const std::exception& ex) {
-            messages.push_back(warning("gui.workspace.open_table_failed",
-                                       "A WORKSPACE OPEN table could not be mirrored into a GUI area.",
+            messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceOpenTableFailedOpen,
                                        dbf.string() + ": " + ex.what()));
         } catch (...) {
-            messages.push_back(warning("gui.workspace.open_table_failed",
-                                       "A WORKSPACE OPEN table could not be mirrored into a GUI area.",
+            messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceOpenTableFailedOpen,
                                        dbf.string()));
         }
     }
@@ -2007,9 +2022,8 @@ std::size_t Session::mirror_workspace_open_directory(const std::filesystem::path
         impl_->active_area_id = impl_->areas.front()->id;
     }
     if (already > 0) {
-        messages.push_back(info("gui.workspace.open_reentry",
-                                "WORKSPACE OPEN re-entered a workspace and left its open tables alone.",
-                                std::to_string(already) + " table(s) already open in " + ws_name));
+        messages.push_back(info(locale_, GuiTextId::StatusWorkspaceOpenReentry,
+                                session_text(locale_, GuiTextId::SessionAlreadyOpen, std::to_string(already), ws_name)));
     }
 
     std::size_t indexes_attached = 0;
@@ -2037,12 +2051,11 @@ std::size_t Session::mirror_workspace_open_directory(const std::filesystem::path
         }
 
         std::string err;
-        if (attach_gui_order_container(area->area(), attachment.container, err)) {
+        if (attach_gui_order_container(locale_, area->area(), attachment.container, err)) {
             ++indexes_attached;
             index_attached_area_ids.insert(area->id);
         } else {
-            messages.push_back(warning("gui.workspace.index_attach_failed",
-                                       "A WORKSPACE OPEN index could not be mirrored into a GUI area.",
+            messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceIndexAttachFailedOpen,
                                        attachment.container.string() + ": " + err));
         }
     }
@@ -2061,24 +2074,21 @@ std::size_t Session::mirror_workspace_open_directory(const std::filesystem::path
             }
 
             std::string err;
-            if (attach_gui_order_container(area->area(), *container, err)) {
+            if (attach_gui_order_container(locale_, area->area(), *container, err)) {
                 ++indexes_attached;
                 index_attached_area_ids.insert(area->id);
             } else {
-                messages.push_back(warning("gui.workspace.index_attach_failed",
-                                           "A WORKSPACE OPEN index could not be mirrored into a GUI area.",
+                messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceIndexAttachFailedOpen,
                                            container->string() + ": " + err));
             }
         }
     }
 
-    messages.push_back(info("gui.workspace.open_mirrored",
-                            "WORKSPACE OPEN mirrored DBF tables into GUI areas.",
-                            std::to_string(opened) + " table(s)"));
+    messages.push_back(info(locale_, GuiTextId::StatusWorkspaceOpenMirrored,
+                            session_text(locale_, GuiTextId::SessionTables, std::to_string(opened))));
     if (indexes_attached > 0) {
-        messages.push_back(info("gui.workspace.indexes_mirrored",
-                                "WORKSPACE OPEN mirrored attached index containers into GUI areas.",
-                                std::to_string(indexes_attached) + " index container(s)"));
+        messages.push_back(info(locale_, GuiTextId::StatusWorkspaceIndexesMirroredOpen,
+                                session_text(locale_, GuiTextId::SessionContainers, std::to_string(indexes_attached))));
     }
     return opened;
 }
@@ -2087,8 +2097,7 @@ std::size_t Session::mirror_workspace_load_schema(const std::filesystem::path& s
                                                   std::vector<StatusMessage>& messages) {
     std::error_code ec;
     if (schema_path.empty() || !std::filesystem::is_regular_file(schema_path, ec) || ec) {
-        messages.push_back(warning("gui.workspace.schema_missing",
-                                   "WORKSPACE LOAD did not mirror into GUI areas because the schema file was not found.",
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceSchemaMissingMirror,
                                    schema_path.string()));
         return 0;
     }
@@ -2104,8 +2113,7 @@ std::size_t Session::mirror_memo_workspace(const std::string& name,
     std::string error;
     const auto rows = gui_list_memo_workspaces(error);
     if (!error.empty()) {
-        messages.push_back(warning("gui.workspace.catalog_unavailable",
-                                   "WORKSPACE LOAD could not read the workspace catalog.", error));
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceCatalogUnavailable, error));
         return 0;
     }
 
@@ -2117,15 +2125,13 @@ std::size_t Session::mirror_memo_workspace(const std::string& name,
         if (!r.superseded && r.name == name) row = &r;
     }
     if (!row) {
-        messages.push_back(warning("gui.workspace.memo_name_missing",
-                                   "WORKSPACE LOAD found no live memo workspace of that name.", name));
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceMemoNameMissing, name));
         return 0;
     }
 
     const std::string payload = gui_read_memo_payload(row->snapshot, error);
     if (!error.empty()) {
-        messages.push_back(warning("gui.workspace.memo_read_failed",
-                                   "WORKSPACE LOAD could not read the memo payload.", error));
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceMemoReadFailed, error));
         return 0;
     }
 
@@ -2141,9 +2147,7 @@ std::size_t Session::mirror_memo_workspace(const std::string& name,
     // invisible here. See include/dottalk/minidb_hydrate.hpp.
     const auto ram_root = dottalk::paths::get_slot(dottalk::paths::Slot::RAM);
     if (ram_root.empty()) {
-        messages.push_back(warning("gui.workspace.ram_slot_missing",
-                                   "WORKSPACE LOAD cannot hydrate a MINIDB payload: no RAM path slot "
-                                   "is configured."));
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceRamSlotMissing));
         return 0;
     }
 
@@ -2161,35 +2165,27 @@ std::size_t Session::mirror_memo_workspace(const std::string& name,
         std::filesystem::create_directories(ram_root, ec);   // sidecars land on real disk
         xbase::ramfs::mount(ram_root.string());
         if (!xbase::ramfs::mounted(ram_root.string())) {
-            messages.push_back(warning("gui.workspace.vdisk_mount_failed",
-                                       "WORKSPACE LOAD could not mount a RAM disk for the hydrated "
-                                       "workspace.", ram_root.string()));
+            messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceVdiskMountFailed, ram_root.string()));
             return 0;
         }
-        messages.push_back(info("gui.workspace.vdisk_mounted",
-                                "WORKSPACE LOAD mounted this process's RAM disk. A RAM disk is "
-                                "per-process, so the Workbench keeps its own.",
+        messages.push_back(info(locale_, GuiTextId::StatusWorkspaceVdiskMounted,
                                 ram_root.string()));
     }
     const std::filesystem::path ram_index_root = ram_root / "indexes";
 
     const auto scanned = dottalk::minidb::scan(payload);
     if (!scanned.ok) {
-        messages.push_back(warning("gui.workspace.minidb_unreadable",
-                                   "WORKSPACE LOAD could not read the MINIDB container.", scanned.error));
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceMinidbUnreadable, scanned.error));
         return 0;
     }
 
     const auto placed = dottalk::minidb::materialize(payload, scanned, ram_root, ram_index_root);
     if (!placed.ok) {
-        messages.push_back(warning("gui.workspace.minidb_hydrate_failed",
-                                   "WORKSPACE LOAD could not hydrate the MINIDB container.", placed.error));
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceMinidbHydrateFailed, placed.error));
         return 0;
     }
-    messages.push_back(info("gui.workspace.minidb_hydrated",
-                            "WORKSPACE LOAD hydrated a MINIDB container into the RAM disk.",
-                            std::to_string(placed.files) + " file(s), " +
-                            std::to_string(placed.bytes) + " B from the memo"));
+    messages.push_back(info(locale_, GuiTextId::StatusWorkspaceMinidbHydrated,
+                            session_text(locale_, GuiTextId::SessionMemoBytes, std::to_string(placed.files), std::to_string(placed.bytes))));
 
     // The roots are passed explicitly rather than repointed into the posture
     // text, because this parser reads only AREA and RELATION lines and has
@@ -2214,13 +2210,11 @@ std::size_t Session::mirror_workspace_posture(const std::string& posture,
     const std::string wanted = gui_workspace_name_from_label(label);
     std::uint64_t ws_handle = 0;
     if (wanted.empty()) {
-        messages.push_back(info("gui.workspace.load_unnamed",
-                                "WORKSPACE LOAD could not derive a workspace name from this "
-                                "source, so its areas joined the current workspace.",
+        messages.push_back(info(locale_, GuiTextId::StatusWorkspaceLoadUnnamed,
                                 label));
         ws_handle = xbase::workspace::current_handle();
     } else {
-        ws_handle = gui_enter_workspace(wanted, messages);
+        ws_handle = gui_enter_workspace(locale_, wanted, messages);
         if (ws_handle == 0) return 0;
     }
     const std::string ws_name = xbase::workspace::name_of(ws_handle);
@@ -2229,8 +2223,7 @@ std::size_t Session::mirror_workspace_posture(const std::string& posture,
     std::istringstream posture_stream(posture);
     const auto schema_areas = load_dtschema2_areas_from_stream(posture_stream, schema_relations);
     if (schema_areas.empty()) {
-        messages.push_back(warning("gui.workspace.schema_empty",
-                                   "WORKSPACE LOAD did not mirror into GUI areas because no schema areas were found.",
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceSchemaEmpty,
                                    label));
         return 0;
     }
@@ -2274,8 +2267,7 @@ std::size_t Session::mirror_workspace_posture(const std::string& posture,
             ? resolve_schema_dbf_path(schema_area.dbf, schema_area.index_type)
             : std::optional<std::filesystem::path>(dbf_root / schema_area.dbf.filename());
         if (!dbf) {
-            messages.push_back(warning("gui.workspace.schema_table_missing",
-                                       "A WORKSPACE LOAD schema table could not be mirrored into a GUI area.",
+            messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceSchemaTableMissing,
                                        schema_area.dbf.string()));
             continue;
         }
@@ -2290,8 +2282,7 @@ std::size_t Session::mirror_workspace_posture(const std::string& posture,
                 // area. Falling back is the silent-replacement behaviour this lane
                 // exists to kill."
                 throw std::runtime_error(
-                    "no unoccupied work area (all " + std::to_string(xbase::MAX_AREA) +
-                    " are in use). Nothing was opened.");
+                    session_text(locale_, GuiTextId::SessionNoSlot, std::to_string(xbase::MAX_AREA)));
             }
             auto area = std::make_unique<Impl::Area>(impl_->engine, slot);
             area->path = *dbf;
@@ -2339,18 +2330,16 @@ std::size_t Session::mirror_workspace_posture(const std::string& posture,
                 if (index) {
                     std::string err;
                     const bool attached = !dottalk::dtschema::is_absent(schema_area.tag)
-                        ? activate_gui_order(area->area(), *index, schema_area.tag, true, err)
-                        : attach_gui_order_container(area->area(), *index, err);
+                        ? activate_gui_order(locale_, area->area(), *index, schema_area.tag, true, err)
+                        : attach_gui_order_container(locale_, area->area(), *index, err);
                     if (attached) {
                         ++indexes_attached;
                     } else {
-                        messages.push_back(warning("gui.workspace.index_attach_failed",
-                                                   "A WORKSPACE LOAD index could not be mirrored into a GUI area.",
+                        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceIndexAttachFailedLoad,
                                                    index->string() + ": " + err));
                     }
                 } else {
-                    messages.push_back(warning("gui.workspace.index_missing",
-                                               "A WORKSPACE LOAD schema index was not found.",
+                    messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceIndexMissing,
                                                schema_area.index.string()));
                 }
             }
@@ -2361,23 +2350,19 @@ std::size_t Session::mirror_workspace_posture(const std::string& posture,
             impl_->areas.push_back(std::move(area));
             ++opened;
         } catch (const std::exception& ex) {
-            messages.push_back(warning("gui.workspace.open_table_failed",
-                                       "A WORKSPACE LOAD table could not be mirrored into a GUI area.",
+            messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceOpenTableFailedLoad,
                                        dbf->string() + ": " + ex.what()));
         } catch (...) {
-            messages.push_back(warning("gui.workspace.open_table_failed",
-                                       "A WORKSPACE LOAD table could not be mirrored into a GUI area.",
+            messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceOpenTableFailedLoad,
                                        dbf->string()));
         }
     }
 
-    messages.push_back(info("gui.workspace.load_mirrored",
-                            "WORKSPACE LOAD mirrored schema areas into GUI areas.",
-                            std::to_string(opened) + " table(s) from " + label));
+    messages.push_back(info(locale_, GuiTextId::StatusWorkspaceLoadMirrored,
+                            session_text(locale_, GuiTextId::SessionTablesFrom, std::to_string(opened), label)));
     if (indexes_attached > 0) {
-        messages.push_back(info("gui.workspace.indexes_mirrored",
-                                "WORKSPACE LOAD mirrored attached index containers into GUI areas.",
-                                std::to_string(indexes_attached) + " index container(s)"));
+        messages.push_back(info(locale_, GuiTextId::StatusWorkspaceIndexesMirroredLoad,
+                                session_text(locale_, GuiTextId::SessionContainers, std::to_string(indexes_attached))));
     }
     if (!impl_->relations.empty()) {
         // AIF-120. Mirroring relations into a workspace where NO table opened is
@@ -2386,15 +2371,11 @@ std::size_t Session::mirror_workspace_posture(const std::string& posture,
         // m1_check.dtschema logged 43 table-missing warnings, then "mirrored
         // 58 relation(s)" as info, and the graph drew them as though live.
         if (opened == 0) {
-            messages.push_back(warning("gui.workspace.relations_unbacked",
-                "WORKSPACE LOAD mirrored schema relations, but no table opened -- "
-                "every endpoint is missing.",
-                std::to_string(impl_->relations.size()) +
-                " relation(s) against 0 open area(s)"));
+            messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceRelationsUnbacked,
+                session_text(locale_, GuiTextId::SessionMissingEnds, std::to_string(impl_->relations.size()))));
         } else {
-            messages.push_back(info("gui.workspace.relations_mirrored",
-                                    "WORKSPACE LOAD mirrored schema relations into the GUI workspace model.",
-                                    std::to_string(impl_->relations.size()) + " relation(s)"));
+            messages.push_back(info(locale_, GuiTextId::StatusWorkspaceRelationsMirrored,
+                                    session_text(locale_, GuiTextId::SessionRelations, std::to_string(impl_->relations.size()))));
         }
     }
     return opened;
@@ -2404,8 +2385,7 @@ bool Session::save_workspace_schema(const std::filesystem::path& schema_path,
                                     std::vector<StatusMessage>& messages,
                                     std::filesystem::path* saved_path) const {
     if (schema_path.empty()) {
-        messages.push_back(warning("gui.workspace.schema_name_missing",
-                                   "WORKSPACE SAVE needs a schema file name."));
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceSchemaNameMissingSave));
         return false;
     }
 
@@ -2415,8 +2395,7 @@ bool Session::save_workspace_schema(const std::filesystem::path& schema_path,
     if (!parent.empty()) {
         std::filesystem::create_directories(parent, ec);
         if (ec) {
-            messages.push_back(error("gui.workspace.schema_dir_create_failed",
-                                     "WORKSPACE SAVE could not create the schema directory.",
+            messages.push_back(error(locale_, GuiTextId::StatusWorkspaceSchemaDirCreateFailed,
                                      parent.string() + ": " + ec.message()));
             return false;
         }
@@ -2424,8 +2403,7 @@ bool Session::save_workspace_schema(const std::filesystem::path& schema_path,
 
     std::ofstream file(target, std::ios::binary | std::ios::trunc);
     if (!file) {
-        messages.push_back(error("gui.workspace.schema_write_failed",
-                                 "WORKSPACE SAVE could not open the schema file for writing.",
+        messages.push_back(error(locale_, GuiTextId::StatusWorkspaceSchemaWriteFailedOpen,
                                  target.string()));
         return false;
     }
@@ -2498,8 +2476,7 @@ bool Session::save_workspace_schema(const std::filesystem::path& schema_path,
 
     file.flush();
     if (!file) {
-        messages.push_back(error("gui.workspace.schema_write_failed",
-                                 "WORKSPACE SAVE could not finish writing the schema file.",
+        messages.push_back(error(locale_, GuiTextId::StatusWorkspaceSchemaWriteFailedFinish,
                                  target.string()));
         return false;
     }
@@ -2507,8 +2484,7 @@ bool Session::save_workspace_schema(const std::filesystem::path& schema_path,
     if (saved_path) {
         *saved_path = target;
     }
-    messages.push_back(info("gui.workspace.saved",
-                            "WORKSPACE SAVE wrote the current GUI workspace schema.",
+    messages.push_back(info(locale_, GuiTextId::StatusWorkspaceSaved,
                             target.string()));
     return true;
 }
@@ -2518,8 +2494,7 @@ bool Session::mirror_workspace_add_table(const std::filesystem::path& path,
     std::error_code ec;
     if (path.empty() || !std::filesystem::is_regular_file(path, ec) ||
         lower_ascii(path.extension().string()) != ".dbf") {
-        messages.push_back(warning("gui.workspace.add_path_missing",
-                                   "WORKSPACE ADD did not mirror into GUI areas because the table was not found.",
+        messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceAddPathMissing,
                                    path.string()));
         return false;
     }
@@ -2527,8 +2502,7 @@ bool Session::mirror_workspace_add_table(const std::filesystem::path& path,
     OpenTableResult result = open_table(OpenTableRequest{path});
     messages.insert(messages.end(), result.messages.begin(), result.messages.end());
     if (result.ok) {
-        messages.push_back(info("gui.workspace.add_mirrored",
-                                "WORKSPACE ADD mirrored DBF table into GUI areas.",
+        messages.push_back(info(locale_, GuiTextId::StatusWorkspaceAddMirrored,
                                 path.string()));
     }
     return result.ok;
@@ -2540,14 +2514,14 @@ SelectAreaResult Session::select_area(const SelectAreaRequest& request) {
 
     auto* area = impl_->find_area(request.area_id);
     if (!area || !area->area().isOpen()) {
-        result.messages.push_back(warning("gui.area.not_open", "Requested GUI work area is not open."));
+        result.messages.push_back(warning(locale_, GuiTextId::StatusAreaNotOpen));
         return result;
     }
 
     impl_->active_area_id = request.area_id;
     result.ok = true;
     result.display_name = area->display_name;
-    result.messages.push_back(info("gui.area.selected", "GUI work area selected."));
+    result.messages.push_back(info(locale_, GuiTextId::StatusAreaSelected));
     return result;
 }
 
@@ -2558,19 +2532,19 @@ MoveCursorResult Session::move_cursor(const MoveCursorRequest& request) {
 
     auto* area = impl_->find_area(request.area_id);
     if (!area || !area->area().isOpen()) {
-        result.messages.push_back(warning("gui.area.not_open", "Requested GUI work area is not open."));
+        result.messages.push_back(warning(locale_, GuiTextId::StatusAreaNotOpen));
         return result;
     }
 
     if (request.record_number < 1 || request.record_number > area->area().recCount64() ||
         request.record_number > static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max())) {
-        result.messages.push_back(warning("gui.command.bad_recno", "Record number is outside the area range."));
+        result.messages.push_back(warning(locale_, GuiTextId::StatusCommandBadRecnoRange));
         return result;
     }
 
     impl_->active_area_id = area->id;
     if (!area->area().gotoRec(static_cast<int32_t>(request.record_number)) || !area->area().readCurrent()) {
-        result.messages.push_back(warning("gui.command.nav_failed", "Could not move the active record pointer."));
+        result.messages.push_back(warning(locale_, GuiTextId::StatusCommandNavFailed));
         return result;
     }
 
@@ -2587,7 +2561,7 @@ CloseAreaResult Session::close_area(const CloseAreaRequest& request) {
         return area->id == request.area_id;
     });
     if (it == impl_->areas.end()) {
-        result.messages.push_back(warning("gui.area.not_open", "Requested GUI work area is not open."));
+        result.messages.push_back(warning(locale_, GuiTextId::StatusAreaNotOpen));
         return result;
     }
 
@@ -2624,7 +2598,7 @@ CloseAreaResult Session::close_area(const CloseAreaRequest& request) {
 
     result.ok = true;
     result.active_area_id = impl_->active_area_id;
-    result.messages.push_back(info("gui.area.closed", "GUI work area closed."));
+    result.messages.push_back(info(locale_, GuiTextId::StatusAreaClosed));
     // SAID OUT LOUD, not done quietly. The steward's observation on 2026-08-24
     // was that "closing an area will break any joins and relations open" -- and
     // a cleanup that removes them silently is indistinguishable, from the
@@ -2632,9 +2606,8 @@ CloseAreaResult Session::close_area(const CloseAreaRequest& request) {
     // spec can assert on; a cleanup that reported nothing could only be checked
     // by inspecting the model afterwards.
     if (dropped_relations > 0) {
-        result.messages.push_back(info("gui.area.relations_dropped",
-                                       "Relations naming the closed table were dropped.",
-                                       std::to_string(dropped_relations) + " relation(s)"));
+        result.messages.push_back(info(locale_, GuiTextId::StatusAreaRelationsDropped,
+                                       session_text(locale_, GuiTextId::SessionRelations, std::to_string(dropped_relations))));
     }
     return result;
 }
@@ -2747,7 +2720,7 @@ CommandResult Session::run_command(const CommandRequest& request) {
     const std::string dispatch_command = resolve_shell_shortcut(command);
 
     if (command.empty()) {
-        result.messages.push_back(warning("gui.command.empty", "No command text was provided."));
+        result.messages.push_back(warning(locale_, GuiTextId::StatusCommandEmpty));
         return result;
     }
 
@@ -2756,7 +2729,7 @@ CommandResult Session::run_command(const CommandRequest& request) {
     auto mirror_cli_result_to_gui = [&](const RuntimeCliResult& cli,
                                         const std::string& command_text) -> bool {
         bool workspace_open_mirrored = false;
-        mirror_setpath_output_to_gui(cli.output, result.messages);
+        mirror_setpath_output_to_gui(locale_, cli.output, result.messages);
         if (output_clears_relations(cli.output)) {
             impl_->relations.clear();
         }
@@ -2767,15 +2740,13 @@ CommandResult Session::run_command(const CommandRequest& request) {
 
         if (const auto workspace_dir = workspace_open_dir_from_cli_output(cli.output)) {
             const auto opened = mirror_workspace_open_directory(*workspace_dir, cli.output, {}, result.messages);
-            out << "\nGUI mirror: WORKSPACE OPEN created " << opened
-                << " GUI area(s) from " << workspace_dir->string() << "\n";
+            out << "\n" << session_text(locale_, GuiTextId::SessionMirrorOpen, std::to_string(opened), workspace_dir->string()) << "\n";
             workspace_open_mirrored = true;
         }
 
         if (const auto schema = workspace_load_schema_from_cli_output(cli.output, command_text)) {
             const auto opened = mirror_workspace_load_schema(*schema, result.messages);
-            out << "\nGUI mirror: WORKSPACE LOAD created " << opened
-                << " GUI area(s) from " << schema->string() << "\n";
+            out << "\n" << session_text(locale_, GuiTextId::SessionMirrorLoad, std::to_string(opened), schema->string()) << "\n";
             workspace_open_mirrored = opened > 0;
         }
 
@@ -2788,8 +2759,7 @@ CommandResult Session::run_command(const CommandRequest& request) {
                 // The shell reports a POSITION, and it is resolved as one.
                 if (auto* selected = impl_->find_area_by_ordinal(static_cast<AreaOrdinal>(*cli_area))) {
                     impl_->active_area_id = selected->id;
-                    result.messages.push_back(info("gui.area.shell_selected",
-                                                   "GUI selected the work area reported by the DotTalk++ shell.",
+                    result.messages.push_back(info(locale_, GuiTextId::StatusAreaShellSelected,
                                                    std::to_string(*cli_area)));
                 }
             }
@@ -2801,8 +2771,7 @@ CommandResult Session::run_command(const CommandRequest& request) {
                 *recno <= static_cast<long long>(active->area().recCount64()) &&
                 *recno <= static_cast<long long>(std::numeric_limits<int32_t>::max())) {
                 if (active->area().gotoRec(static_cast<int32_t>(*recno)) && active->area().readCurrent()) {
-                    result.messages.push_back(info("gui.cursor.shell_synced",
-                                                   "GUI cursor mirrored the record reported by the DotTalk++ shell.",
+                    result.messages.push_back(info(locale_, GuiTextId::StatusCursorShellSynced,
                                                    std::to_string(*recno)));
                 }
             }
@@ -2813,12 +2782,12 @@ CommandResult Session::run_command(const CommandRequest& request) {
             const auto words = split_words(command_text);
             if (!words.empty()) {
                 const std::string mirror_verb = lower_ascii(words[0]);
-                if (!mirror_set_index_to_gui(mirror_area->area(), words, result.messages) &&
-                    !mirror_set_order_to_gui(mirror_area->area(), words, result.messages)) {
+                if (!mirror_set_index_to_gui(locale_, mirror_area->area(), words, result.messages) &&
+                    !mirror_set_order_to_gui(locale_, mirror_area->area(), words, result.messages)) {
                     if (mirror_verb == "ascend") {
-                        (void)mirror_order_direction_to_gui(mirror_area->area(), true, result.messages);
+                        (void)mirror_order_direction_to_gui(locale_, mirror_area->area(), true, result.messages);
                     } else if (mirror_verb == "descend") {
-                        (void)mirror_order_direction_to_gui(mirror_area->area(), false, result.messages);
+                        (void)mirror_order_direction_to_gui(locale_, mirror_area->area(), false, result.messages);
                     }
                 }
             }
@@ -2842,78 +2811,78 @@ CommandResult Session::run_command(const CommandRequest& request) {
     };
 
     if (verb == "help" || verb == "aiuto" || verb == "?") {
-        out << "DotTalk++ Workbench command lane\n\n"
-            << "Active GUI commands:\n"
-            << "  help | aiuto      show this command summary\n"
-            << "  about             show workbench identity\n"
-            << "  area              summarize the active GUI work area\n"
+        out << gui_text(GuiTextId::SessionHelpTitle, locale_) << "\n\n"
+            << gui_text(GuiTextId::SessionActiveCommands, locale_) << "\n"
+            << "  help | aiuto      " << gui_text(GuiTextId::SessionHelpSummary, locale_) << "\n"
+            << "  about             " << gui_text(GuiTextId::SessionHelpAbout, locale_) << "\n"
+            << "  area              " << gui_text(GuiTextId::SessionHelpArea, locale_) << "\n"
             << "  areas | workspace list\n"
-            << "                    list open workspace areas\n"
+            << "                    " << gui_text(GuiTextId::SessionHelpAreas, locale_) << "\n"
             << "  workspace open <dir> [CDX]\n"
-            << "                    open every DBF in a directory as GUI areas\n"
-            << "  workspace close   close all GUI work areas\n"
+            << "                    " << gui_text(GuiTextId::SessionHelpOpen, locale_) << "\n"
+            << "  workspace close   " << gui_text(GuiTextId::SessionHelpClose, locale_) << "\n"
             << "  workspace load|save <name.dtschema>\n"
-            << "                    load or save the current GUI workspace schema\n"
-            << "  list | browse     summarize the active browse snapshot\n"
-            << "  status            summarize GUI session status\n"
-            << "  structure         list fields for the active area\n"
+            << "                    " << gui_text(GuiTextId::SessionHelpSchema, locale_) << "\n"
+            << "  list | browse     " << gui_text(GuiTextId::SessionHelpBrowse, locale_) << "\n"
+            << "  status            " << gui_text(GuiTextId::SessionHelpStatus, locale_) << "\n"
+            << "  structure         " << gui_text(GuiTextId::SessionHelpStructure, locale_) << "\n"
             << "  graph | workspace graph\n"
-            << "                    summarize the current workspace graph\n"
-            << "  paths | setpath   show GUI path roots\n"
-            << "  openarch          summarize the GUI open architecture rule\n"
-            << "  select <area>     select a persistent GUI work area\n"
-            << "  dbarea            summarize persistent runtime area state\n"
-            << "  recno             show the active area record pointer\n"
-            << "  goto <n>          move the active area record pointer\n"
-            << "  skip [n]          move relative in the active area\n"
-            << "  top | bottom      move to first or last record\n"
-            << "  set dbf|index     command skeleton for path/index settings\n"
-            << "  scan ... endscan  send multiline SCAN block to the CLI bridge\n"
-            << "  do | dotscript    run a DotTalk++ script through the CLI bridge\n"
-            << "  loop/endloop      CLI control block family; use through the bridge\n"
-            << "  var | set var     CLI variable family; use through the bridge\n"
-            << "  cli <command>     force the DotTalk++ CLI bridge\n\n"
-            << "Unknown commands stay in the GUI so typos do not start a throwaway CLI process.\n"
-            << "Runtime lane: " << impl_->shell_runtime->description()
-            << (impl_->shell_runtime->persistent() ? " (persistent).\n" : " (not persistent yet).\n")
-            << "Known menu commands may use the compatibility bridge while native GUI services mature.\n"
-            << "Set DOTTALKPP_GUI_CLI or DOTTALKPP_EXE to select a dottalkpp executable.";
+            << "                    " << gui_text(GuiTextId::SessionHelpGraph, locale_) << "\n"
+            << "  paths | setpath   " << gui_text(GuiTextId::SessionHelpPaths, locale_) << "\n"
+            << "  openarch          " << gui_text(GuiTextId::SessionHelpArch, locale_) << "\n"
+            << "  select <area>     " << gui_text(GuiTextId::SessionHelpSelect, locale_) << "\n"
+            << "  dbarea            " << gui_text(GuiTextId::SessionHelpDbarea, locale_) << "\n"
+            << "  recno             " << gui_text(GuiTextId::SessionHelpRecno, locale_) << "\n"
+            << "  goto <n>          " << gui_text(GuiTextId::SessionHelpGoto, locale_) << "\n"
+            << "  skip [n]          " << gui_text(GuiTextId::SessionHelpSkip, locale_) << "\n"
+            << "  top | bottom      " << gui_text(GuiTextId::SessionHelpTop, locale_) << "\n"
+            << "  set dbf|index     " << gui_text(GuiTextId::SessionHelpSet, locale_) << "\n"
+            << "  scan ... endscan  " << gui_text(GuiTextId::SessionHelpScan, locale_) << "\n"
+            << "  do | dotscript    " << gui_text(GuiTextId::SessionHelpScript, locale_) << "\n"
+            << "  loop/endloop      " << gui_text(GuiTextId::SessionHelpLoop, locale_) << "\n"
+            << "  var | set var     " << gui_text(GuiTextId::SessionHelpVar, locale_) << "\n"
+            << "  cli <command>     " << gui_text(GuiTextId::SessionHelpCli, locale_) << "\n\n"
+            << gui_text(GuiTextId::SessionHelpUnknown, locale_) << "\n"
+            << gui_text(GuiTextId::SessionRuntime, locale_) << impl_->shell_runtime->description()
+            << (impl_->shell_runtime->persistent() ? gui_text(GuiTextId::SessionPersistent, locale_) + ".\n" : gui_text(GuiTextId::SessionTemporary, locale_) + ".\n")
+            << gui_text(GuiTextId::SessionHelpBridge, locale_) << "\n"
+            << gui_text(GuiTextId::SessionHelpExe, locale_);
     } else if (verb == "about") {
         out << "DotTalk++ Workbench\n"
-            << "A windowed workspace for areas, tables, indexes, relations, browsers, and command lanes.";
+            << gui_text(GuiTextId::SessionAbout, locale_);
     } else if (verb == "openarch" || verb == "architecture") {
         out << "DOTTALK++ GUI OPENARCH\n"
-            << "GUI grows top-down: workbench, workspace graph, areas, projections, scripts, diagnostics.\n"
-            << "Database behavior remains bottom-up and authoritative in DotTalk++ runtime services.\n"
-            << "wx owns native desktop presentation; Python owns fast scripted inspection.\n"
-            << "Commands and scripts flow through the CLI bridge until native GUI services own them.\n"
-            << "Skeleton actions must stay explicit; widget code must not fork database semantics.";
+            << gui_text(GuiTextId::SessionArchitecture, locale_) << "\n"
+            << gui_text(GuiTextId::SessionRuntimeAuthority, locale_) << "\n"
+            << gui_text(GuiTextId::SessionFrontends, locale_) << "\n"
+            << gui_text(GuiTextId::SessionCommands, locale_) << "\n"
+            << gui_text(GuiTextId::SessionWidgets, locale_);
     } else if (verb == "area") {
         const auto* area = impl_->active_area();
         if (!area || !area->area().isOpen()) {
-            result.messages.push_back(warning("gui.snapshot.no_current_table", "No current table is selected."));
-            out << "No current GUI work area is selected.";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusSnapshotNoCurrentTable));
+            out << gui_text(GuiTextId::SessionNoArea, locale_);
         } else {
-            out << "ACTIVE GUI AREA\n"
-                << "Area: " << impl_->visible_ordinal(area->id) << "\n"
-                << "Table: " << area->display_name << "\n"
-                << "Records: " << area->area().recCount64() << "\n"
-                << "Fields: " << area->area().fields().size() << "\n"
-                << "File type: " << dbf_flavor_label(area->area()) << "\n"
-                << "Path: " << area->path.string();
+            out << gui_text(GuiTextId::SessionActiveAreaTitle, locale_) << "\n"
+                << gui_text(GuiTextId::SessionArea, locale_) << impl_->visible_ordinal(area->id) << "\n"
+                << gui_text(GuiTextId::SessionTable, locale_) << area->display_name << "\n"
+                << gui_text(GuiTextId::SessionRecords, locale_) << area->area().recCount64() << "\n"
+                << gui_text(GuiTextId::SessionFields, locale_) << area->area().fields().size() << "\n"
+                << gui_text(GuiTextId::SessionFileType, locale_) << dbf_flavor_label(locale_, area->area()) << "\n"
+                << gui_text(GuiTextId::SessionPath, locale_) << area->path.string();
         }
     } else if (verb == "areas" || dispatch_command == "workspace" || dispatch_command == "workspace list") {
-        out << "WORKSPACE AREAS\n";
+        out << gui_text(GuiTextId::SessionAreas, locale_) << "\n";
         if (impl_->areas.empty()) {
-            out << "  No open areas.";
+            out << gui_text(GuiTextId::SessionEmpty, locale_);
         } else {
             for (const auto& area : impl_->areas) {
                 const bool active = area->id == impl_->active_area_id;
                 out << (active ? "* " : "  ")
                     << impl_->visible_ordinal(area->id) << "  "
-                    << area->display_name << "  records="
+                    << area->display_name << gui_text(GuiTextId::SessionRecordCount, locale_)
                     << (area->area().isOpen() ? area->area().recCount64() : 0)
-                    << "  path=" << area->path.string() << "\n";
+                    << gui_text(GuiTextId::SessionAreaPath, locale_) << area->path.string() << "\n";
             }
         }
     } else if (verb == "workspace") {
@@ -2921,9 +2890,8 @@ CommandResult Session::run_command(const CommandRequest& request) {
         const std::string action = words.size() >= 2 ? lower_ascii(words[1]) : std::string{};
         if (action == "open") {
             if (words.size() < 3) {
-                result.messages.push_back(warning("gui.workspace.open_usage",
-                                                  "WORKSPACE OPEN needs a directory path."));
-                out << "Usage: workspace open <directory> [CDX]";
+                result.messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceOpenUsage));
+                out << gui_text(GuiTextId::SessionOpenUsage, locale_);
             } else {
                 const std::filesystem::path target(words[2]);
                 std::string index_mode;
@@ -2937,29 +2905,28 @@ CommandResult Session::run_command(const CommandRequest& request) {
                 }
                 const auto opened = mirror_workspace_open_directory(target, {}, index_mode, result.messages);
                 out << "WORKSPACE OPEN\n"
-                    << "Directory: " << target.string() << "\n"
-                    << "Opened GUI areas: " << opened << "\n";
+                    << gui_text(GuiTextId::SessionDirectory, locale_) << target.string() << "\n"
+                    << gui_text(GuiTextId::SessionOpenCount, locale_) << opened << "\n";
                 if (!index_mode.empty()) {
-                    out << "Index mode: " << index_mode << "\n";
+                    out << gui_text(GuiTextId::SessionIndexMode, locale_) << index_mode << "\n";
                 }
                 if (impl_->active_area_id != 0) {
                     if (const auto* area = impl_->active_area()) {
-                        out << "Active area: " << impl_->visible_ordinal(area->id)
+                        out << gui_text(GuiTextId::SessionActiveArea, locale_) << impl_->visible_ordinal(area->id)
                             << "  " << area->display_name << "\n";
                     }
                 }
             }
         } else if (action == "add") {
             if (words.size() < 3) {
-                result.messages.push_back(warning("gui.workspace.add_usage",
-                                                  "WORKSPACE ADD needs a DBF path."));
-                out << "Usage: workspace add <table.dbf>";
+                result.messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceAddUsage));
+                out << gui_text(GuiTextId::SessionAddUsage, locale_);
             } else {
                 const std::filesystem::path target(words[2]);
                 const bool opened = mirror_workspace_add_table(target, result.messages);
                 out << "WORKSPACE ADD\n"
-                    << "Table: " << target.string() << "\n"
-                    << (opened ? "GUI area selected/opened." : "No GUI area opened.");
+                    << gui_text(GuiTextId::SessionTable, locale_) << target.string() << "\n"
+                    << (opened ? gui_text(GuiTextId::SessionSelected, locale_) : gui_text(GuiTextId::SessionNotOpened, locale_));
             }
         } else if (action == "close") {
             // R128. BARE CLOSE IS SCOPED, CLOSE ALL IS EVERYWHERE -- the same
@@ -3006,36 +2973,33 @@ CommandResult Session::run_command(const CommandRequest& request) {
                 impl_->active_area_id = impl_->areas.empty() ? 0 : impl_->areas.front()->id;
             }
 
-            result.messages.push_back(info("gui.workspace.closed",
-                                           close_all
-                                             ? "Every GUI work area was closed."
-                                             : "The current workspace's GUI work areas were closed.",
-                                           std::to_string(closed) + " area(s)"));
+            result.messages.push_back(info(locale_, close_all ? GuiTextId::StatusWorkspaceClosedAll
+                                           : GuiTextId::StatusWorkspaceClosedCurrent,
+                                           session_text(locale_, GuiTextId::SessionClosedCount, std::to_string(closed))));
             out << "WORKSPACE CLOSE" << (close_all ? " ALL" : "") << "\n"
-                << "Closed GUI areas: " << closed;
+                << gui_text(GuiTextId::SessionClosedAreas, locale_) << closed;
             if (!close_all && impl_->areas.size() > 0) {
-                out << "\nLeft open in other workspaces: " << impl_->areas.size();
+                out << "\n" << gui_text(GuiTextId::SessionOtherAreas, locale_) << impl_->areas.size();
             }
         } else if (action == "graph") {
-            out << "WORKSPACE GRAPH\n"
-                << "Areas: " << impl_->areas.size() << "\n"
-                << "Active area: ";
+            out << gui_text(GuiTextId::SessionGraph, locale_) << "\n"
+                << gui_text(GuiTextId::SessionAreaCount, locale_) << impl_->areas.size() << "\n"
+                << gui_text(GuiTextId::SessionActiveArea, locale_);
             if (impl_->active_area_id == 0) {
-                out << "none\n";
+                out << gui_text(GuiTextId::SessionNone, locale_) << "\n";
             } else {
                 out << impl_->visible_ordinal(impl_->active_area_id) << "\n";
             }
-            out << "Relations: workspace graph service pending\n"
-                << "Indexes: workspace graph service pending\n"
-                << "Browsers/lists: workspace graph service pending\n"
-                << "ERSATZ presets: workspace graph service pending\n"
-                << "DTSchema load/save: runtime schema service active; graph service pending";
+            out << gui_text(GuiTextId::SessionRelationsPending, locale_) << "\n"
+                << gui_text(GuiTextId::SessionIndexesPending, locale_) << "\n"
+                << gui_text(GuiTextId::SessionBrowsePending, locale_) << "\n"
+                << gui_text(GuiTextId::SessionPresetsPending, locale_) << "\n"
+                << gui_text(GuiTextId::SessionSchemaPending, locale_);
         } else if (action == "load" || action == "save" || action == "saveas") {
             const std::string name = trim_ascii(remove_first_tokens(dispatch_command, 2));
             if (name.empty()) {
-                result.messages.push_back(warning("gui.workspace.schema_name_missing",
-                                                  "WORKSPACE LOAD/SAVE needs a schema file name."));
-                out << "Usage:\n"
+                result.messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceSchemaNameMissingLoadSave));
+                out << gui_text(GuiTextId::SessionUsage, locale_) << "\n"
                     << "  workspace load <name.dtschema>\n"
                     << "  workspace save <name.dtschema>";
             } else if (action == "load") {
@@ -3059,30 +3023,29 @@ CommandResult Session::run_command(const CommandRequest& request) {
                 if (via_memo) {
                     const auto opened = mirror_memo_workspace(memo_name, result.messages);
                     out << "WORKSPACE LOAD (memo)\n"
-                        << "Workspace: " << memo_name << "\n"
-                        << "Opened GUI areas: " << opened << "\n";
+                        << gui_text(GuiTextId::SessionWorkspace, locale_) << memo_name << "\n"
+                        << gui_text(GuiTextId::SessionOpenCount, locale_) << opened << "\n";
                     if (impl_->active_area_id != 0) {
                         if (const auto* area = impl_->active_area()) {
-                            out << "Active area: " << impl_->visible_ordinal(area->id)
+                            out << gui_text(GuiTextId::SessionActiveArea, locale_) << impl_->visible_ordinal(area->id)
                                 << "  " << area->display_name << "\n";
                         }
                     }
                 } else if (const auto schema = resolve_workspace_schema_token(
                                std::filesystem::path(strip_matching_quotes(name)));
                            !schema) {
-                    result.messages.push_back(warning("gui.workspace.schema_missing",
-                                                      "WORKSPACE LOAD could not find the schema file.",
+                    result.messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceSchemaMissingLoad,
                                                       name));
                     out << "WORKSPACE LOAD\n"
-                        << "Schema not found: " << name;
+                        << gui_text(GuiTextId::SessionMissingSchema, locale_) << name;
                 } else {
                     const auto opened = mirror_workspace_load_schema(*schema, result.messages);
                     out << "WORKSPACE LOAD\n"
-                        << "Schema: " << schema->string() << "\n"
-                        << "Opened GUI areas: " << opened << "\n";
+                        << gui_text(GuiTextId::SessionSchema, locale_) << schema->string() << "\n"
+                        << gui_text(GuiTextId::SessionOpenCount, locale_) << opened << "\n";
                     if (impl_->active_area_id != 0) {
                         if (const auto* area = impl_->active_area()) {
-                            out << "Active area: " << impl_->visible_ordinal(area->id)
+                            out << gui_text(GuiTextId::SessionActiveArea, locale_) << impl_->visible_ordinal(area->id)
                                 << "  " << area->display_name << "\n";
                         }
                     }
@@ -3093,16 +3056,15 @@ CommandResult Session::run_command(const CommandRequest& request) {
                                                          result.messages,
                                                          &saved_path);
                 out << "WORKSPACE " << upper_ascii(action) << "\n"
-                    << "Schema: " << normalize_workspace_schema_extension(saved_path.empty()
+                    << gui_text(GuiTextId::SessionSchema, locale_) << normalize_workspace_schema_extension(saved_path.empty()
                         ? resolve_workspace_schema_save_target(name)
                         : saved_path).string() << "\n"
-                    << (saved ? "Workspace schema saved." : "Workspace schema was not saved.");
+                    << (saved ? gui_text(GuiTextId::SessionSaved, locale_) : gui_text(GuiTextId::SessionUnsaved, locale_));
             }
         } else {
-            result.messages.push_back(warning("gui.workspace.unknown",
-                                              "Unknown workspace command.",
+            result.messages.push_back(warning(locale_, GuiTextId::StatusWorkspaceUnknown,
                                               command));
-            out << "WORKSPACE COMMANDS\n"
+            out << gui_text(GuiTextId::SessionWorkspaceCommands, locale_) << "\n"
                 << "  workspace list\n"
                 << "  workspace open <directory> [CDX]\n"
                 << "  workspace add <table.dbf>\n"
@@ -3111,79 +3073,79 @@ CommandResult Session::run_command(const CommandRequest& request) {
                 << "  workspace save <name.dtschema>";
         }
     } else if (verb == "graph" || dispatch_command == "workspace graph") {
-        out << "WORKSPACE GRAPH\n"
-            << "Areas: " << impl_->areas.size() << "\n"
-            << "Active area: ";
+        out << gui_text(GuiTextId::SessionGraph, locale_) << "\n"
+            << gui_text(GuiTextId::SessionAreaCount, locale_) << impl_->areas.size() << "\n"
+            << gui_text(GuiTextId::SessionActiveArea, locale_);
         if (impl_->active_area_id == 0) {
-            out << "none\n";
+            out << gui_text(GuiTextId::SessionNone, locale_) << "\n";
         } else {
             out << impl_->visible_ordinal(impl_->active_area_id) << "\n";
         }
-        out << "Relations: workspace graph service pending\n"
-            << "Indexes: workspace graph service pending\n"
-            << "Browsers/lists: workspace graph service pending\n"
-            << "ERSATZ presets: workspace graph service pending\n"
-            << "DTSchema load/save: runtime schema service active; graph service pending";
+        out << gui_text(GuiTextId::SessionRelationsPending, locale_) << "\n"
+            << gui_text(GuiTextId::SessionIndexesPending, locale_) << "\n"
+            << gui_text(GuiTextId::SessionBrowsePending, locale_) << "\n"
+            << gui_text(GuiTextId::SessionPresetsPending, locale_) << "\n"
+            << gui_text(GuiTextId::SessionSchemaPending, locale_);
     } else if (verb == "status") {
         const auto* area = impl_->active_area();
-        out << "GUI SESSION STATUS\n"
-            << "Open areas: " << impl_->areas.size() << "\n"
-            << "Active area: " << (area ? impl_->visible_ordinal(area->id) : std::string("none")) << "\n";
+        out << gui_text(GuiTextId::SessionStatus, locale_) << "\n"
+            << gui_text(GuiTextId::SessionOpenAreas, locale_) << impl_->areas.size() << "\n"
+            << gui_text(GuiTextId::SessionActiveArea, locale_) << (area ? impl_->visible_ordinal(area->id) : gui_text(GuiTextId::SessionNone, locale_)) << "\n";
         if (area && area->area().isOpen()) {
-            out << "Active table: " << area->display_name << "\n"
-                << "Records: " << area->area().recCount64() << "\n"
-                << "Path: " << area->path.string() << "\n";
+            out << gui_text(GuiTextId::SessionActiveTable, locale_) << area->display_name << "\n"
+                << gui_text(GuiTextId::SessionRecords, locale_) << area->area().recCount64() << "\n"
+                << gui_text(GuiTextId::SessionPath, locale_) << area->path.string() << "\n";
         }
-        out << "Runtime lane: " << impl_->shell_runtime->description()
-            << (impl_->shell_runtime->persistent() ? " (persistent)" : " (not persistent yet)") << "\n"
-            << "CLI bridge: use cli <command> to force the compatibility bridge.";
+        out << gui_text(GuiTextId::SessionRuntime, locale_) << impl_->shell_runtime->description()
+            << (impl_->shell_runtime->persistent() ? gui_text(GuiTextId::SessionPersistent, locale_) : gui_text(GuiTextId::SessionTemporary, locale_)) << "\n"
+            << gui_text(GuiTextId::SessionBridge, locale_);
     } else if (verb == "paths" || verb == "setpath") {
-        out << "GUI PATH ROOTS\n"
+        out << gui_text(GuiTextId::SessionPathRoots, locale_) << "\n"
             << dottalk::paths::describe()
-            << "Startup scripts searched: init.ini, dottalkpp.ini, dotscript.ini\n"
-            << "Shutdown script searched: shutdown.ini";
+            << gui_text(GuiTextId::SessionStartup, locale_) << "\n"
+            << gui_text(GuiTextId::SessionShutdown, locale_);
     } else if (dispatch_command == "set dbf" || dispatch_command == "set database" ||
                dispatch_command == "set index" || dispatch_command == "set indexes") {
-        out << "Command accepted by the Workbench command lane: " << command << "\n"
-            << "SET DBF / SET INDEX GUI controls are skeletons for now.\n"
-            << "Use SETPATH DBF <path> or SETPATH INDEXES <path> through the CLI bridge while the native GUI controls mature.";
-        result.messages.push_back(info("gui.command.skeleton", "Command dispatch skeleton only."));
+        out << gui_text(GuiTextId::SessionAccepted, locale_) << command << "\n"
+            << gui_text(GuiTextId::SessionSetProvisional, locale_) << "\n"
+            << gui_text(GuiTextId::SessionSetPaths, locale_);
+        result.messages.push_back(info(locale_, GuiTextId::StatusCommandSkeleton));
     } else if (verb == "select") {
         const std::string target = remove_first_token(dispatch_command);
         auto* area = impl_->find_area_by_user_token(target);
         if (!area || !area->area().isOpen()) {
-            result.messages.push_back(warning("gui.area.not_open", "Requested GUI work area is not open.", target));
-            out << "No matching GUI work area is open: " << target;
+            result.messages.push_back(warning(locale_, GuiTextId::StatusAreaNotOpen, target));
+            out << gui_text(GuiTextId::SessionNoMatch, locale_) << target;
         } else {
             impl_->active_area_id = area->id;
-            out << "Selected GUI area " << impl_->visible_ordinal(area->id) << ".\n"
-                << "Table: " << area->display_name << "\n"
-                << "Recno: " << area->area().recno64();
+            out << gui_text(GuiTextId::SessionAreaSelected, locale_) << impl_->visible_ordinal(area->id) << ".\n"
+                << gui_text(GuiTextId::SessionTable, locale_) << area->display_name << "\n"
+                << gui_text(GuiTextId::SessionRecno, locale_) << area->area().recno64();
         }
     } else if (verb == "dbarea") {
         const auto* area = impl_->active_area();
         if (!area || !area->area().isOpen()) {
-            result.messages.push_back(warning("gui.snapshot.no_current_table", "No current table is selected."));
-            out << "No current GUI work area is selected.";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusSnapshotNoCurrentTable));
+            out << gui_text(GuiTextId::SessionNoArea, locale_);
         } else {
             out << "DBAREA\n"
-                << "Area: " << impl_->visible_ordinal(area->id) << "\n"
-                << "Logical name: " << area->area().logicalName() << "\n"
-                << "Table: " << area->display_name << "\n"
-                << "File type: " << dbf_flavor_label(area->area()) << "\n"
-                << "Path: " << area->path.string() << "\n"
-                << "Open: yes\n"
-                << "Records: " << area->area().recCount64() << "\n"
-                << "Fields: " << area->area().fields().size() << "\n"
-                << "Recno: " << area->area().recno64() << "\n"
-                << "BOF: " << (area->area().bof() ? "yes" : "no") << "\n"
-                << "EOF: " << (area->area().eof() ? "yes" : "no");
+                << gui_text(GuiTextId::SessionArea, locale_) << impl_->visible_ordinal(area->id) << "\n"
+                << gui_text(GuiTextId::SessionLogicalName, locale_) << area->area().logicalName() << "\n"
+                << gui_text(GuiTextId::SessionTable, locale_) << area->display_name << "\n"
+                << gui_text(GuiTextId::SessionFileType, locale_) << dbf_flavor_label(locale_, area->area()) << "\n"
+                << gui_text(GuiTextId::SessionPath, locale_) << area->path.string() << "\n"
+                << gui_text(GuiTextId::SessionOpenYes, locale_) << "\n"
+                << gui_text(GuiTextId::SessionRecords, locale_) << area->area().recCount64() << "\n"
+                << gui_text(GuiTextId::SessionFields, locale_) << area->area().fields().size() << "\n"
+                << gui_text(GuiTextId::SessionRecno, locale_) << area->area().recno64() << "\n"
+                << "BOF: " << (area->area().bof() ? gui_text(GuiTextId::SessionYes, locale_) : gui_text(GuiTextId::SessionNo, locale_)) << "\n"
+                << "EOF: " << (area->area().eof() ? gui_text(GuiTextId::SessionYes, locale_) : gui_text(GuiTextId::SessionNo, locale_));
         }
     } else if (verb == "recno") {
         auto* area = impl_->active_area();
         if (!area || !area->area().isOpen()) {
-            result.messages.push_back(warning("gui.snapshot.no_current_table", "No current table is selected."));
-            out << "No current table is selected.";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusSnapshotNoCurrentTable));
+            out << gui_text(GuiTextId::StatusSnapshotNoCurrentTable, locale_);
         } else {
             const auto words = split_words(dispatch_command);
             if (words.size() == 1) {
@@ -3192,11 +3154,11 @@ CommandResult Session::run_command(const CommandRequest& request) {
                 long long wanted = 0;
                 if (!parse_i64(words[1], wanted) || wanted < 1 ||
                     wanted > static_cast<long long>(area->area().recCount())) {
-                    result.messages.push_back(warning("gui.command.bad_recno", "RECNO needs a record number in range."));
-                    out << "Usage: recno <record-number>";
+                    result.messages.push_back(warning(locale_, GuiTextId::StatusCommandBadRecnoRecno));
+                    out << gui_text(GuiTextId::SessionRecnoUsage, locale_);
                 } else if (!area->area().gotoRec(static_cast<int32_t>(wanted)) || !area->area().readCurrent()) {
-                    result.messages.push_back(warning("gui.command.nav_failed", "Could not move the active record pointer."));
-                    out << "RECNO failed.";
+                    result.messages.push_back(warning(locale_, GuiTextId::StatusCommandNavFailed));
+                    out << gui_text(GuiTextId::SessionRecnoFailed, locale_);
                 } else {
                     out << area->area().recno64();
                 }
@@ -3207,18 +3169,18 @@ CommandResult Session::run_command(const CommandRequest& request) {
         long long wanted = 0;
         const auto words = split_words(dispatch_command);
         if (!area || !area->area().isOpen()) {
-            result.messages.push_back(warning("gui.snapshot.no_current_table", "No current table is selected."));
-            out << "No current table is selected.";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusSnapshotNoCurrentTable));
+            out << gui_text(GuiTextId::StatusSnapshotNoCurrentTable, locale_);
         } else if (words.size() < 2 || !parse_i64(words[1], wanted) || wanted < 1) {
-            result.messages.push_back(warning("gui.command.bad_recno", "GOTO needs a positive record number."));
-            out << "Usage: goto <record-number>";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusCommandBadRecnoGoto));
+            out << gui_text(GuiTextId::SessionGotoUsage, locale_);
         } else {
             if (wanted > static_cast<long long>(std::numeric_limits<int32_t>::max()) ||
                 !area->area().gotoRec(static_cast<int32_t>(wanted)) || !area->area().readCurrent()) {
-                result.messages.push_back(warning("gui.command.nav_failed", "Could not move the active record pointer."));
-                out << "GOTO failed.";
+                result.messages.push_back(warning(locale_, GuiTextId::StatusCommandNavFailed));
+                out << gui_text(GuiTextId::SessionGotoFailed, locale_);
             } else {
-                out << "Recno: " << area->area().recno64();
+                out << gui_text(GuiTextId::SessionRecno, locale_) << area->area().recno64();
             }
         }
     } else if (verb == "skip") {
@@ -3226,11 +3188,11 @@ CommandResult Session::run_command(const CommandRequest& request) {
         long long delta = 1;
         const auto words = split_words(dispatch_command);
         if (!area || !area->area().isOpen()) {
-            result.messages.push_back(warning("gui.snapshot.no_current_table", "No current table is selected."));
-            out << "No current table is selected.";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusSnapshotNoCurrentTable));
+            out << gui_text(GuiTextId::StatusSnapshotNoCurrentTable, locale_);
         } else if (words.size() >= 2 && !parse_i64(words[1], delta)) {
-            result.messages.push_back(warning("gui.command.bad_skip", "SKIP needs an integer offset."));
-            out << "Usage: skip [offset]";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusCommandBadSkip));
+            out << gui_text(GuiTextId::SessionSkipUsage, locale_);
         } else {
             if (delta > std::numeric_limits<int>::max()) {
                 delta = std::numeric_limits<int>::max();
@@ -3241,61 +3203,61 @@ CommandResult Session::run_command(const CommandRequest& request) {
             const int n = static_cast<int>(delta);
             std::string order_err;
             const bool moved = orderstate::hasOrder(area->area())
-                ? skip_gui_area_ordered(area->area(), n, order_err)
+                ? skip_gui_area_ordered(locale_, area->area(), n, order_err)
                 : (n == 0 ? area->area().readCurrent()
                           : (area->area().skip(n) && area->area().readCurrent()));
 
             if (!moved) {
-                result.messages.push_back(warning("gui.command.nav_failed", "Could not move the active record pointer."));
-                out << "SKIP failed.";
+                result.messages.push_back(warning(locale_, GuiTextId::StatusCommandNavFailed));
+                out << gui_text(GuiTextId::SessionSkipFailed, locale_);
                 if (!order_err.empty()) {
                     out << " " << order_err;
                 }
             } else {
-                out << "Recno: " << area->area().recno64();
+                out << gui_text(GuiTextId::SessionRecno, locale_) << area->area().recno64();
             }
         }
     } else if (verb == "top" || verb == "bottom") {
         auto* area = impl_->active_area();
         if (!area || !area->area().isOpen()) {
-            result.messages.push_back(warning("gui.snapshot.no_current_table", "No current table is selected."));
-            out << "No current table is selected.";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusSnapshotNoCurrentTable));
+            out << gui_text(GuiTextId::StatusSnapshotNoCurrentTable, locale_);
         } else {
             std::string order_err;
             const bool moved = orderstate::hasOrder(area->area())
-                ? (verb == "top" ? position_gui_area_to_first_ordered(area->area(), order_err)
-                                  : position_gui_area_to_last_ordered(area->area(), order_err))
+                ? (verb == "top" ? position_gui_area_to_first_ordered(locale_, area->area(), order_err)
+                                  : position_gui_area_to_last_ordered(locale_, area->area(), order_err))
                 : (verb == "top" ? area->area().top() : area->area().bottom());
             if (!moved || !area->area().readCurrent()) {
-                result.messages.push_back(warning("gui.command.nav_failed", "Could not move the active record pointer."));
-                out << (verb == "top" ? "TOP" : "BOTTOM") << " failed.";
+                result.messages.push_back(warning(locale_, GuiTextId::StatusCommandNavFailed));
+                out << session_text(locale_, GuiTextId::SessionNavigationFailed, verb == "top" ? "TOP" : "BOTTOM");
                 if (!order_err.empty()) {
                     out << " " << order_err;
                 }
             } else {
-                out << "Recno: " << area->area().recno64();
+                out << gui_text(GuiTextId::SessionRecno, locale_) << area->area().recno64();
             }
         }
     } else if (verb == "list" || verb == "browse") {
         const auto* area = impl_->active_area();
         if (!area || !area->area().isOpen()) {
-            result.messages.push_back(warning("gui.snapshot.no_current_table", "No current table is selected."));
-            out << "No current table is selected.";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusSnapshotNoCurrentTable));
+            out << gui_text(GuiTextId::StatusSnapshotNoCurrentTable, locale_);
         } else {
-            out << "BROWSE SUMMARY\n"
-                << "Area: " << impl_->visible_ordinal(area->id) << "\n"
-                << "Table: " << area->display_name << "\n"
-                << "Records: " << area->area().recCount64() << "\n"
-                << "Fields: " << area->area().fields().size() << "\n"
-                << "Use the Browse tab for row data.";
+            out << gui_text(GuiTextId::SessionBrowse, locale_) << "\n"
+                << gui_text(GuiTextId::SessionArea, locale_) << impl_->visible_ordinal(area->id) << "\n"
+                << gui_text(GuiTextId::SessionTable, locale_) << area->display_name << "\n"
+                << gui_text(GuiTextId::SessionRecords, locale_) << area->area().recCount64() << "\n"
+                << gui_text(GuiTextId::SessionFields, locale_) << area->area().fields().size() << "\n"
+                << gui_text(GuiTextId::SessionBrowseTab, locale_);
         }
     } else if (verb == "structure") {
         const auto* area = impl_->active_area();
         if (!area || !area->area().isOpen()) {
-            result.messages.push_back(warning("gui.snapshot.no_current_table", "No current table is selected."));
-            out << "No current table is selected.";
+            result.messages.push_back(warning(locale_, GuiTextId::StatusSnapshotNoCurrentTable));
+            out << gui_text(GuiTextId::StatusSnapshotNoCurrentTable, locale_);
         } else {
-            out << "STRUCTURE " << area->display_name << "\n";
+            out << gui_text(GuiTextId::SessionStructure, locale_) << area->display_name << "\n";
             std::size_t index = 1;
             for (const auto& field : area->area().fields()) {
                 out << index++ << "  " << field.name << "  "
@@ -3308,28 +3270,25 @@ CommandResult Session::run_command(const CommandRequest& request) {
         RuntimeCliResult cli = impl_->shell_runtime->run(build_cli_request(cli_command));
         if (!cli.attempted) {
             out << cli.detail;
-            result.messages.push_back(warning("gui.command.cli_unavailable",
-                                              "DotTalk++ CLI bridge is not available.",
+            result.messages.push_back(warning(locale_, GuiTextId::StatusCommandCliUnavailable,
                                               cli.detail));
         } else {
-            write_cli_result(out, cli);
+            write_cli_result(locale_, out, cli);
             (void)mirror_cli_result_to_gui(cli, cli_command);
             if (!cli.ok) {
-                result.messages.push_back(warning("gui.command.cli_failed",
-                                                  "DotTalk++ CLI command returned a non-zero exit code.",
+                result.messages.push_back(warning(locale_, GuiTextId::StatusCommandCliFailed,
                                                   cli.detail));
             }
         }
     } else {
         if (!should_auto_bridge_command(verb)) {
-            out << "Unknown GUI command: " << verb << "\n";
+            out << gui_text(GuiTextId::SessionUnknownCommand, locale_) << verb << "\n";
             if (const std::string suggestion = command_suggestion(verb); !suggestion.empty()) {
-                out << "Did you mean: " << suggestion << "?\n";
+                out << gui_text(GuiTextId::SessionSuggestion, locale_) << suggestion << "?\n";
             }
-            out << "No external CLI process was started.\n"
-                << "Use cli " << command << " to force the DotTalk++ CLI bridge.";
-            result.messages.push_back(warning("gui.command.unknown",
-                                              "Unknown GUI command; CLI bridge was not started.",
+            out << gui_text(GuiTextId::SessionNoProcess, locale_) << "\n"
+                << session_text(locale_, GuiTextId::SessionForceCli, command);
+            result.messages.push_back(warning(locale_, GuiTextId::StatusCommandUnknown,
                                               command));
             result.ok = true;
             result.output = out.str();
@@ -3338,7 +3297,7 @@ CommandResult Session::run_command(const CommandRequest& request) {
 
         RuntimeCliResult cli = impl_->shell_runtime->run(build_cli_request(dispatch_command));
         if (cli.attempted) {
-            write_cli_result(out, cli);
+            write_cli_result(locale_, out, cli);
             const bool output_workspace_mirrored = mirror_cli_result_to_gui(cli, dispatch_command);
             const auto words = split_words(dispatch_command);
             if (cli.ok && !output_workspace_mirrored && words.size() >= 3 &&
@@ -3355,27 +3314,23 @@ CommandResult Session::run_command(const CommandRequest& request) {
                     }
                 }
                 const auto opened = mirror_workspace_open_directory(target, {}, index_mode, result.messages);
-                out << "\nGUI mirror: WORKSPACE OPEN created " << opened
-                    << " GUI area(s) from " << target.string() << "\n";
+                out << "\n" << session_text(locale_, GuiTextId::SessionMirrorOpen, std::to_string(opened), target.string()) << "\n";
             } else if (cli.ok && words.size() >= 3 &&
                        lower_ascii(words[0]) == "workspace" &&
                        lower_ascii(words[1]) == "add") {
                 const std::filesystem::path target(words[2]);
                 const bool mirrored = mirror_workspace_add_table(target, result.messages);
-                out << "\nGUI mirror: WORKSPACE ADD "
-                    << (mirrored ? "selected/opened" : "did not open")
-                    << " GUI area for " << target.string() << "\n";
+                out << "\n" << session_text(locale_, mirrored ? GuiTextId::SessionMirrorAdd : GuiTextId::SessionMirrorAddFailed, target.string()) << "\n";
             }
             if (!cli.ok) {
-                result.messages.push_back(warning("gui.command.cli_failed",
-                                                  "DotTalk++ CLI command returned a non-zero exit code.",
+                result.messages.push_back(warning(locale_, GuiTextId::StatusCommandCliFailed,
                                                   cli.detail));
             }
         } else {
-            out << "Command accepted by the Workbench command lane: " << command << "\n"
-                << "DotTalk++ CLI bridge is not available yet.\n"
+            out << gui_text(GuiTextId::SessionAccepted, locale_) << command << "\n"
+                << gui_text(GuiTextId::SessionBridgePending, locale_) << "\n"
                 << cli.detail;
-            result.messages.push_back(info("gui.command.skeleton", "Command dispatch skeleton only."));
+            result.messages.push_back(info(locale_, GuiTextId::StatusCommandSkeleton));
         }
     }
 
@@ -3389,7 +3344,7 @@ TableSnapshot Session::snapshot_current_table(const TableSnapshotRequest& reques
     if (!selected || !selected->area().isOpen()) {
         TableSnapshot snapshot;
         snapshot.area_id = request.area_id;
-        snapshot.messages.push_back(warning("gui.snapshot.no_current_table", "No current table is selected."));
+        snapshot.messages.push_back(warning(locale_, GuiTextId::StatusSnapshotNoCurrentTable));
         return snapshot;
     }
 

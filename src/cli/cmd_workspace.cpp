@@ -604,8 +604,9 @@
 #include <vector>
 
 #include "xbase.hpp"
-#include "cli/inx_null.hpp"
-#include "common/disk_case.hpp"     // old_datetime_inx
+#include "cli/inx_null.hpp"           // old_datetime_field
+#include "cli/command_output.hpp"
+#include "common/disk_case.hpp"
 #include "cli/append_fence.hpp"
 #include "xbase_64.hpp"
 #include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_use / memo_auto_on_close
@@ -673,6 +674,20 @@
 
 namespace fs = std::filesystem;
 using std::string;
+
+namespace {
+using dottalk::helpdata::MessageId;
+using cli::cmdout::message_text;
+
+// Match the existing stream formatting of counts, paths and timings. Only
+// display values pass through here. Saved definitions keep their wire syntax.
+template<class T>
+std::string workspace_value(const T& value) {
+    std::ostringstream out;
+    out << value;
+    return out.str();
+}
+} // namespace
 
 namespace cli {
 static WorkspaceImageObserver workspace_image_observer;
@@ -830,8 +845,8 @@ extern "C" xbase::XBaseEngine* shell_engine();
 
 static xbase::DbArea& get_area_0based(int slot0) {
     auto* eng = shell_engine();
-    if (!eng) throw std::runtime_error("WORKSPACE: engine not available");
-    if (slot0 < 0 || slot0 >= xbase::MAX_AREA) throw std::out_of_range("WORKSPACE: area out of range");
+    if (!eng) throw std::runtime_error(message_text(MessageId::WorkspaceEngineMissing));
+    if (slot0 < 0 || slot0 >= xbase::MAX_AREA) throw std::out_of_range(message_text(MessageId::WorkspaceAreaRangeError));
     return eng->area(slot0);
 }
 
@@ -1244,7 +1259,7 @@ static bool attach_workspace_index(xbase::DbArea& A,
 #if !DOTTALK_HAS_XINDEX
     (void)A;
     (void)indexPath;
-    err = "index engine not compiled in this table-only build";
+    err = message_text(MessageId::WorkspaceNoIndexEngine);
     return false;
 #else
     err.clear();
@@ -1253,7 +1268,7 @@ static bool attach_workspace_index(xbase::DbArea& A,
     if (!ip.is_absolute()) ip = resolve_relative_to_root(ip);
 
     if (!index_file_exists(ip)) {
-        err = "index file not found: " + s8(ip);
+        err = message_text(MessageId::WorkspaceIndexMissing, {{"file", workspace_value(s8(ip))}});
         return false;
     }
 
@@ -1265,8 +1280,13 @@ static bool attach_workspace_index(xbase::DbArea& A,
     try { orderstate::clearOrder(A); } catch (...) {}
 
     // DQ-0250 step 2: a T index without the time is not attached.
-    err = dottalk::inxnull::old_datetime_inx(A, path);
-    if (!err.empty()) return false;
+    const auto field = dottalk::inxnull::old_datetime_field(A, path);
+    if (!field.empty()) {
+        err = message_text(MessageId::WorkspaceOldDateIndex,
+            {{"file", s8(ip.filename())}, {"field", field}});
+        return false;
+    }
+    err.clear();
 
     try {
         orderstate::setOrder(A, path);
@@ -1276,7 +1296,7 @@ static bool attach_workspace_index(xbase::DbArea& A,
         err = ex.what();
         return false;
     } catch (...) {
-        err = "failed to seed order state";
+        err = message_text(MessageId::WorkspaceOrderInit);
         return false;
     }
 
@@ -1287,15 +1307,15 @@ static bool attach_workspace_index(xbase::DbArea& A,
         opened = xindex::ensure_manager(A).openCnx(path, {}, &backend_err);
     } else if (ext == ".inx") {
         opened = xindex::ensure_manager(A).load_json(path);
-        if (!opened) backend_err = "load_json failed for INX sidecar";
+        if (!opened) backend_err = message_text(MessageId::WorkspaceInxSidecar);
     } else {
-        backend_err = "unsupported index extension: " + ext;
+        backend_err = message_text(MessageId::WorkspaceIndexExtension, {{"ext", workspace_value(ext)}});
     }
 
     if (!opened) {
         try { xindex::ensure_manager(A).close(); } catch (...) {}
         try { orderstate::clearOrder(A); } catch (...) {}
-        err = backend_err.empty() ? "index backend open failed" : backend_err;
+        err = backend_err.empty() ? message_text(MessageId::WorkspaceBackend) : backend_err;
         return false;
     }
 
@@ -1346,10 +1366,10 @@ static void workspace_memo_auto_attach_after_dbf_open(xbase::DbArea& A,
 
     std::string memo_err;
     if (!cli_memo::memo_auto_on_use(A, openedPath, true, memo_err)) {
-        std::cout << (context ? context : "WORKSPACE")
-                  << ": memo attach failed for "
-                  << s8(dbf.filename())
-                  << ": " << memo_err << "\n";
+        std::cout << message_text(MessageId::WorkspaceMemoAttach,
+            {{"context", workspace_value((context ? context : "WORKSPACE"))},
+             {"file", workspace_value(s8(dbf.filename()))},
+             {"detail", workspace_value(memo_err)}});
     }
 }
 
@@ -1419,7 +1439,7 @@ static std::vector<OpenResult> workspace_open_directory(const fs::path& dir, Ind
 
     if (!fs::exists(dir) || !fs::is_directory(dir)) {
         OpenResult r;
-        r.error = "Not a directory: " + s8(dir);
+        r.error = message_text(MessageId::WorkspaceNotDirectory, {{"path", workspace_value(s8(dir))}});
         results.push_back(std::move(r));
         return results;
     }
@@ -1486,7 +1506,7 @@ static std::vector<OpenResult> workspace_open_directory(const fs::path& dir, Ind
         } catch (const std::exception& ex) {
             r.error = ex.what();
         } catch (...) {
-            r.error = "Unknown error.";
+            r.error = message_text(MessageId::WorkspaceUnknownError);
         }
 
         results.push_back(std::move(r));
@@ -1495,23 +1515,21 @@ static std::vector<OpenResult> workspace_open_directory(const fs::path& dir, Ind
     // WHAT IT DID NOT DO, IT SAYS. A bounded operation that stays quiet about
     // its bound is indistinguishable from one that looked and found nothing.
     if (!already_open.empty()) {
-        std::cout << "WORKSPACE OPEN: " << already_open.size()
-                  << " table(s) already open; left as they were.\n";
+        std::cout << message_text(MessageId::WorkspaceAlreadyOpen,
+            {{"count", workspace_value(already_open.size())}});
     }
     if (broke_contiguity_any) {
-        std::cout << "WORKSPACE OPEN: this workspace's run of areas is no longer "
-                     "contiguous; the allocator took the lowest free slot instead.\n";
+        std::cout << message_text(MessageId::WorkspaceFragmented);
     }
     if (exhausted) {
-        std::cout << "WORKSPACE OPEN: no free work area left (" << xbase::MAX_AREA
-                  << " slots); the remaining tables in this directory were NOT opened.\n";
+        std::cout << message_text(MessageId::WorkspaceFull, {{"limit", workspace_value(xbase::MAX_AREA)}});
     }
 
     return results;
 }
 
 static std::vector<OpenResult> workspace_open_directory_recursive(const fs::path& dir, IndexMode mode, bool fallback) {
-    std::cout << "WORKSPACE OPEN: 'recursive' requested -- stubbed; falling back to flat scan.\n";
+    std::cout << message_text(MessageId::WorkspaceFlatScan);
     return workspace_open_directory(dir, mode, fallback);
 }
 
@@ -1539,7 +1557,7 @@ static OpenResult workspace_open_single_into_current(xbase::DbArea& current, con
     } catch (const std::exception& ex) {
         r.error = ex.what();
     } catch (...) {
-        r.error = "Unknown error.";
+        r.error = message_text(MessageId::WorkspaceUnknownError);
     }
 
     return r;
@@ -1574,7 +1592,7 @@ static bool open_into_area(int area0,
                 if (index_attached) *index_attached = attached;
                 if (index_error && !attached) *index_error = attach_err;
             } else if (index_error) {
-                *index_error = "index file not found: " + s8(ip);
+                *index_error = message_text(MessageId::WorkspaceIndexMissing, {{"file", workspace_value(s8(ip))}});
             }
         }
         return true;
@@ -1582,7 +1600,7 @@ static bool open_into_area(int area0,
         if (err) *err = ex.what();
         return false;
     } catch (...) {
-        if (err) *err = "Unknown error.";
+        if (err) *err = message_text(MessageId::WorkspaceUnknownError);
         return false;
     }
 }
@@ -1600,9 +1618,9 @@ static void print_open_results(const std::vector<OpenResult>& results) {
             continue;
         }
 
-        std::cout << "  Area " << r.area << ": ";
+        std::cout << message_text(MessageId::WorkspaceArea, {{"area", workspace_value(r.area)}});
         if (!r.opened) {
-            std::cout << "FAILED to open '" << s8(r.dbf.filename()) << "'";
+            std::cout << message_text(MessageId::WorkspaceOpenFailed, {{"file", workspace_value(s8(r.dbf.filename()))}});
             if (!r.error.empty()) std::cout << " (" << r.error << ")";
             std::cout << "\n";
             continue;
@@ -1612,10 +1630,11 @@ static void print_open_results(const std::vector<OpenResult>& results) {
         last = r.area;
         ++openedCount;
 
-        std::cout << "opened '" << s8(r.dbf.filename()) << "'";
+        std::cout << message_text(MessageId::WorkspaceOpened, {{"file", workspace_value(s8(r.dbf.filename()))}});
         if (r.indexFile.has_value()) {
-            std::cout << "  [index: " << s8(r.indexFile->filename())
-                      << (r.indexAttached ? ", attached" : ", found (not attached)") << "]";
+            std::cout << message_text(MessageId::WorkspaceIndexStatus,
+                {{"file", workspace_value(s8(r.indexFile->filename()))},
+                 {"status", workspace_value((r.indexAttached ? message_text(MessageId::WorkspaceIndexAttached) : message_text(MessageId::WorkspaceIndexDetached)))}});
             if (!r.indexAttached && !r.indexError.empty()) {
                 std::cout << " (" << r.indexError << ")";
             }
@@ -1623,33 +1642,39 @@ static void print_open_results(const std::vector<OpenResult>& results) {
         std::cout << "\n";
     }
 
-    std::cout << "WORKSPACE: " << openedCount << " table(s) opened";
-    if (openedCount > 0) std::cout << " into area(s) " << first << ".." << last;
+    std::cout << message_text(MessageId::WorkspaceOpenCount, {{"count", workspace_value(openedCount)}});
+    if (openedCount > 0) std::cout << message_text(MessageId::WorkspaceAreaRange,
+        {{"first", workspace_value(first)},
+         {"last", workspace_value(last)}});
     const int capacity = xbase::MAX_AREA;
-    if (openedCount >= capacity) std::cout << " (capped at MAX_AREA=" << capacity << ")";
+    if (openedCount >= capacity) std::cout << message_text(MessageId::WorkspaceCapped, {{"limit", workspace_value(capacity)}});
     std::cout << ".\n";
 }
 
 static void workspace_list_open(bool show_all) {
-    std::cout << "WORKSPACE: Listing open work areas...\n";
+    std::cout << message_text(MessageId::WorkspaceListing);
 
     int open_count = 0;
     for (int area0 = 0; area0 < xbase::MAX_AREA; ++area0) {
         xbase::DbArea& A = get_area_0based(area0);
         if (!A.isOpen()) {
             if (show_all) {
-                std::cout << "  Area " << area0 << ": --- closed ---\n";
+                std::cout << message_text(MessageId::WorkspaceAreaClosed, {{"area", workspace_value(area0)}});
             }
             continue;
         }
         ++open_count;
-        std::cout << "  Area " << area0 << ": " << A.filename() << "\n";
+        std::cout << message_text(MessageId::WorkspaceAreaName,
+            {{"area", workspace_value(area0)},
+             {"name", workspace_value(A.filename())}});
     }
 
     if (show_all) {
-        std::cout << "WORKSPACE: " << open_count << " of " << xbase::MAX_AREA << " area(s) in use.\n";
+        std::cout << message_text(MessageId::WorkspaceInUse,
+            {{"used", workspace_value(open_count)},
+             {"total", workspace_value(xbase::MAX_AREA)}});
     } else {
-        std::cout << "WORKSPACE: " << open_count << " area(s) open.\n";
+        std::cout << message_text(MessageId::WorkspaceOpenAreas, {{"count", workspace_value(open_count)}});
     }
 }
 
@@ -1767,17 +1792,16 @@ static int close_workspace_tree(std::uint64_t h,
     if (!xbase::workspace::exists(h)) return 0;
 
     if (!seen.insert(h).second) {
-        std::cout << "WORKSPACE CLOSE: cycle detected at handle " << h
-                  << " (" << xbase::workspace::name_of(h)
-                  << "); that branch was already closed and is not revisited.\n";
+        std::cout << message_text(MessageId::WorkspaceCycle,
+            {{"handle", workspace_value(h)},
+             {"name", workspace_value(xbase::workspace::name_of(h))}});
         return 0;
     }
 
     if (depth > xbase::workspace::kMaxWorkspaceDepth) {
-        std::cout << "WORKSPACE CLOSE: recursion depth cap "
-                  << xbase::workspace::kMaxWorkspaceDepth
-                  << " reached at handle " << h
-                  << "; deeper workspaces were NOT closed and remain open.\n";
+        std::cout << message_text(MessageId::WorkspaceDepth,
+            {{"limit", workspace_value(xbase::workspace::kMaxWorkspaceDepth)},
+             {"handle", workspace_value(h)}});
         return 0;
     }
 
@@ -1790,9 +1814,9 @@ static int close_workspace_tree(std::uint64_t h,
     } else {
         const auto kids = xbase::workspace::children(h);
         if (!kids.empty()) {
-            std::cout << "WORKSPACE CLOSE: SET RECURSION is OFF; " << kids.size()
-                      << " nested workspace(s) under " << xbase::workspace::name_of(h)
-                      << " were left open.\n";
+            std::cout << message_text(MessageId::WorkspaceSkippedChildren,
+                {{"count", workspace_value(kids.size())},
+                 {"parent", workspace_value(xbase::workspace::name_of(h))}});
         }
     }
 
@@ -1829,9 +1853,7 @@ static int reconcile_unregistered_areas() {
             if (!area_open(A)) continue;
         } catch (...) { continue; }
 
-        std::cout << "WORKSPACE CLOSE: area " << area0
-                  << " was open but belongs to NO workspace -- closing it, and this is a\n"
-                     "  defect in workspace registration, not in this close.\n";
+        std::cout << message_text(MessageId::WorkspaceOrphan, {{"area", workspace_value(area0)}});
         if (close_area_if_open(area0)) orphans++;
     }
     return orphans;
@@ -1901,7 +1923,7 @@ static void close_common_teardown(int close_count, bool scoped) {
 
     normalize_selected_area_after_workspace_change(0);
 
-    std::cout << "WORKSPACE: " << close_count << " area(s) closed.\n";
+    std::cout << message_text(MessageId::WorkspaceClosedAreas, {{"count", workspace_value(close_count)}});
 }
 
 // EVERY workspace. This is what the structural reset paths (WORKSPACE OPEN,
@@ -1909,7 +1931,7 @@ static void close_common_teardown(int close_count, bool scoped) {
 // leave nothing open anywhere. Roots are walked post-order; children reached
 // through their parents are skipped by the visited set.
 static void workspace_close_all() {
-    std::cout << "WORKSPACE CLOSE: Closing all work areas...\n";
+    std::cout << message_text(MessageId::WorkspaceCloseAll);
 
     std::set<std::uint64_t> seen;
     int close_count = 0;
@@ -1923,8 +1945,9 @@ static void workspace_close_all() {
     // to be closed. Announce, because an unreachable workspace is a defect.
     for (const auto h : xbase::workspace::handles()) {
         if (seen.count(h)) continue;
-        std::cout << "WORKSPACE CLOSE: workspace " << h << " (" << xbase::workspace::name_of(h)
-                  << ") was not reachable from any root; closing it directly.\n";
+        std::cout << message_text(MessageId::WorkspaceUnreachable,
+            {{"handle", workspace_value(h)},
+             {"name", workspace_value(xbase::workspace::name_of(h))}});
         close_count += close_workspace_tree(h, /*recursive=*/true, 0, seen, ws_visited);
     }
 
@@ -1946,10 +1969,10 @@ static void workspace_close_current() {
     const std::uint64_t h = xbase::workspace::current_handle();
     const bool recursive  = xbase::workspace::recursion_enabled();
 
-    std::cout << "WORKSPACE CLOSE: closing workspace " << h
-              << " (" << xbase::workspace::name_of(h) << ")"
-              << (recursive ? " and any nested workspaces" : " only (RECURSION OFF)")
-              << "...\n";
+    std::cout << message_text(MessageId::WorkspaceClosing,
+        {{"handle", workspace_value(h)},
+         {"name", workspace_value(xbase::workspace::name_of(h))},
+         {"scope", workspace_value((recursive ? message_text(MessageId::WorkspaceNested) : message_text(MessageId::WorkspaceOnly)))}});
 
     std::set<std::uint64_t> seen;
     int ws_visited  = 0;
@@ -1959,7 +1982,7 @@ static void workspace_close_current() {
     // exists precisely to not pay that. Stated rather than silently skipped --
     // a bounded operation should say what it did not look at.
     if (ws_visited > 1) {
-        std::cout << "WORKSPACE: " << ws_visited << " workspace(s) closed.\n";
+        std::cout << message_text(MessageId::WorkspaceClosedWorkspaces, {{"count", workspace_value(ws_visited)}});
     }
     close_common_teardown(close_count, /*scoped=*/true);
 }
@@ -2061,7 +2084,7 @@ static bool apply_relation_line(const std::string& body) {
     rss >> parent >> child >> on;
 
     if (parent.empty() || child.empty() || up_token(on) != "ON") {
-        std::cout << "  ! RELATION skipped (bad syntax): " << body << "\n";
+        std::cout << message_text(MessageId::WorkspaceRelationSyntax, {{"line", workspace_value(body)}});
         return false;
     }
 
@@ -2069,7 +2092,7 @@ static bool apply_relation_line(const std::string& body) {
     std::getline(rss, rest);
     rest = trim_copy_local(rest);
     if (rest.empty()) {
-        std::cout << "  ! RELATION skipped (no fields): " << body << "\n";
+        std::cout << message_text(MessageId::WorkspaceRelationFields, {{"line", workspace_value(body)}});
         return false;
     }
 
@@ -2098,7 +2121,7 @@ static bool apply_relation_line(const std::string& body) {
     std::vector<std::string> child_fields  = saw_to ? split_tokens(child_csv) : parent_fields;
 
     if (parent_fields.empty() || child_fields.empty()) {
-        std::cout << "  ! RELATION skipped (no fields): " << body << "\n";
+        std::cout << message_text(MessageId::WorkspaceRelationFields, {{"line", workspace_value(body)}});
         return false;
     }
 
@@ -2110,7 +2133,7 @@ static bool apply_relation_line(const std::string& body) {
     }
 
     if (!ok) {
-        std::cout << "  ! RELATION rejected by engine: " << body << "\n";
+        std::cout << message_text(MessageId::WorkspaceRelationRejected, {{"line", workspace_value(body)}});
         return false;
     }
 
@@ -2209,25 +2232,22 @@ static SaveScope compute_save_scope(bool all) {
 
 static void report_save_scope(const SaveScope& sc) {
     if (sc.all) {
-        std::cout << "WORKSPACE SAVE: ALL -- " << sc.in_scope
-                  << " open area(s), every workspace.\n";
+        std::cout << message_text(MessageId::WorkspaceSaveAll, {{"count", workspace_value(sc.in_scope)}});
     } else {
         const std::uint64_t h = xbase::workspace::current_handle();
-        std::cout << "WORKSPACE SAVE: workspace " << h
-                  << " (" << xbase::workspace::name_of(h) << ")"
-                  << (xbase::workspace::recursion_enabled()
-                        ? " and any nested workspaces"
-                        : " only (RECURSION OFF)")
-                  << " -- " << sc.in_scope << " area(s).\n";
+        std::cout << message_text(MessageId::WorkspaceSaveScope,
+            {{"handle", workspace_value(h)},
+             {"name", workspace_value(xbase::workspace::name_of(h))},
+             {"scope", workspace_value((xbase::workspace::recursion_enabled()
+                        ? message_text(MessageId::WorkspaceNested)
+                        : message_text(MessageId::WorkspaceOnly)))},
+             {"count", workspace_value(sc.in_scope)}});
         if (sc.skipped_other > 0) {
-            std::cout << "  NOT saved: " << sc.skipped_other
-                      << " open area(s) in other workspaces."
-                         " WORKSPACE SAVE <name> ALL takes everything.\n";
+            std::cout << message_text(MessageId::WorkspaceOtherAreas, {{"count", workspace_value(sc.skipped_other)}});
         }
         if (sc.skipped_unregistered > 0) {
-            std::cout << "  NOT saved: " << sc.skipped_unregistered
-                      << " open area(s) belonging to no workspace"
-                         " (only ALL reconciles those).\n";
+            std::cout << message_text(MessageId::WorkspaceUnregistered,
+                {{"count", workspace_value(sc.skipped_unregistered)}});
         }
     }
     // NOT a refusal, and that is a decision rather than an oversight: the
@@ -2236,7 +2256,7 @@ static void report_save_scope(const SaveScope& sc) {
     // said LOUDLY because an empty posture written over a live catalog row is
     // the expensive version of this mistake.
     if (sc.in_scope == 0) {
-        std::cout << "  WARNING: nothing is in scope. This posture will be EMPTY.\n";
+        std::cout << message_text(MessageId::WorkspaceEmptyScope);
     }
 }
 
@@ -2468,13 +2488,13 @@ static void workspace_save_to_file(const fs::path& file, int version, const Save
 
     std::ofstream out(outPath, std::ios::binary);
     if (!out.good()) {
-        std::cout << "WORKSPACE SAVE: cannot write file: " << s8(outPath) << "\n";
+        std::cout << message_text(MessageId::WorkspaceSaveFileFailed, {{"file", workspace_value(s8(outPath))}});
         return;
     }
 
     out << stamp_ws_id(workspace_save_to_string(version, sc), file_carrier_wsid());
     out.flush();
-    std::cout << "WORKSPACE SAVE: wrote " << s8(outPath) << "\n";
+    std::cout << message_text(MessageId::WorkspaceSavedFile, {{"file", workspace_value(s8(outPath))}});
 }
 
 // Residence-aware existence probe. A RAM-resident source must be asked through
@@ -2607,12 +2627,12 @@ cli::WorkspaceDefinitionCheck cli::check_workspace_definition(const fs::path& fi
                                                              const fs::path& default_dbf) {
     WorkspaceDefinitionCheck result;
     std::ifstream in(file, std::ios::binary);
-    if (!in) { result.error = "Cannot read workspace definition: " + s8(file); return result; }
+    if (!in) { result.error = message_text(MessageId::WorkspaceDefinitionRead, {{"file", workspace_value(s8(file))}}); return result; }
     std::ostringstream bytes; bytes << in.rdbuf();
-    if (in.bad()) { result.error = "Cannot read complete workspace definition: " + s8(file); return result; }
+    if (in.bad()) { result.error = message_text(MessageId::WorkspaceDefinitionIncomplete, {{"file", workspace_value(s8(file))}}); return result; }
     const auto payload = bytes.str();
     result.version = workspace_schema_version(payload);
-    if (!result.version) { result.error = "Bad or unsupported workspace definition header."; return result; }
+    if (!result.version) { result.error = message_text(MessageId::WorkspaceDefinitionHeader); return result; }
     result.missing = preflight_missing_members(payload, result.declared,
                                               default_dbf.empty() ? dbf_root() : default_dbf);
     return result;
@@ -2676,7 +2696,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
     std::getline(payloadIn, header);
     const int schemaVersion = workspace_schema_version(payloadText);
     if (!schemaVersion) {
-        std::cout << "WORKSPACE LOAD: bad or unsupported file header.\n";
+        std::cout << message_text(MessageId::WorkspaceBadHeader);
         return;
     }
     // A v4 posture's line two is its KIND, already validated by the header
@@ -2688,21 +2708,18 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
         int declared = 0;
         const std::vector<std::string> missing = preflight_missing_members(payloadText, declared, rootDbf);
         if (!missing.empty()) {
-            std::cout << "WORKSPACE LOAD: ABORTED -- the posture declares "
-                      << declared << " table(s); " << missing.size()
-                      << " cannot be found:\n";
+            std::cout << message_text(MessageId::WorkspaceLoadShort,
+                {{"expected", workspace_value(declared)},
+                 {"missing", workspace_value(missing.size())}});
             std::size_t shown = 0;
             for (const auto& m : missing) {
                 if (shown++ == 8) {
-                    std::cout << "  ... and " << (missing.size() - 8) << " more\n";
+                    std::cout << message_text(MessageId::WorkspaceMore, {{"count", workspace_value((missing.size() - 8))}});
                     break;
                 }
                 std::cout << "  ? " << m << "\n";
             }
-            std::cout << "Nothing was closed and nothing was loaded; the current "
-                         "workspace is untouched.\n"
-                         "Fix the location (a v3 posture carries its own DBFROOT), "
-                         "or re-run with PARTIAL to restore only what exists.\n";
+            std::cout << message_text(MessageId::WorkspaceLoadUntouched);
             return;
         }
     }
@@ -2768,7 +2785,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             }
 
             if (n < 0 || n >= xbase::MAX_AREA) {
-                std::cout << "  ! Skip AREA out of range: " << n << "\n";
+                std::cout << message_text(MessageId::WorkspaceSkipRange, {{"area", workspace_value(n)}});
                 continue;
             }
 
@@ -2786,7 +2803,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             std::string engineField = get_field("engine=");
 
             if (dbf.empty()) {
-                std::cout << "  ! AREA " << n << ": missing dbf path, skipping.\n";
+                std::cout << message_text(MessageId::WorkspaceSkipPath, {{"area", workspace_value(n)}});
                 continue;
             }
 
@@ -2808,9 +2825,9 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             const int slot = cli::find_free_area_for_current_workspace(broke);
             if (slot < 0 || slot >= xbase::MAX_AREA) {
                 if (!areas_exhausted) {
-                    std::cout << "  ! AREA " << n << ": no free work area left ("
-                              << xbase::MAX_AREA << " slots); this and any later "
-                                 "table in the posture were NOT opened.\n";
+                    std::cout << message_text(MessageId::WorkspaceLoadFull,
+                        {{"area", workspace_value(n)},
+                         {"limit", workspace_value(xbase::MAX_AREA)}});
                 }
                 areas_exhausted = true;
                 continue;
@@ -2825,16 +2842,19 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             // A posture that names an index which did not attach says so: a
             // table opened without its order is not "restored".
             if (ok && indexPath.has_value() && !index_attached) {
-                std::cout << "  ! AREA " << n << " (slot " << slot << "): index not attached ("
-                          << (index_error.empty() ? std::string("unknown reason") : index_error)
-                          << ")\n";
+                std::cout << message_text(MessageId::WorkspaceLoadIndex,
+                    {{"area", workspace_value(n)},
+                     {"slot", workspace_value(slot)},
+                     {"reason", workspace_value((index_error.empty() ? std::string(message_text(MessageId::WorkspaceUnknownReason)) : index_error))}});
             }
             if (!ok) {
                 // Report the KEY the user's file says AND the slot it was
                 // tried at. Reporting only one of them makes a load failure
                 // unreadable against either the posture or the session.
-                std::cout << "  ! AREA " << n << " (slot " << slot
-                          << "): open failed (" << err << ")\n";
+                std::cout << message_text(MessageId::WorkspaceLoadOpen,
+                    {{"area", workspace_value(n)},
+                     {"slot", workspace_value(slot)},
+                     {"reason", workspace_value(err)}});
             } else {
                 try {
                     xbase::DbArea& A = get_area_0based(slot);
@@ -2844,10 +2864,11 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
                     }
                     if (!tag.empty() && to_lower(tag) != "none") {
                         if (!setActiveTagSafe(A, tag)) {
-                            std::cout << "  ! AREA " << n << " (slot " << slot
-                                      << "): tag '" << tag
-                                      << "' could not be activated";
-                            if (!indexType.empty()) std::cout << " (type=" << indexType << ")";
+                            std::cout << message_text(MessageId::WorkspaceLoadTag,
+                                {{"area", workspace_value(n)},
+                                 {"slot", workspace_value(slot)},
+                                 {"tag", workspace_value(tag)}});
+                            if (!indexType.empty()) std::cout << message_text(MessageId::WorkspaceTagType, {{"type", workspace_value(indexType)}});
                             std::cout << ".\n";
                         }
                     }
@@ -2862,18 +2883,21 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
                         const std::string eu = engineField.empty()
                             ? std::string("SORTED") : to_upper(engineField);
                         if (eu != "SORTED" && eu != "BPTREE") {
-                            std::cout << "  ! AREA " << n << " (slot " << slot
-                                      << "): engine='" << engineField
-                                      << "' is not SORTED or BPTREE; not pinned.\n";
+                            std::cout << message_text(MessageId::WorkspaceEngineUnknown,
+                                {{"area", workspace_value(n)},
+                                 {"slot", workspace_value(slot)},
+                                 {"engine", workspace_value(engineField)}});
                         } else if (!pinCnxEngineSafe(A, eu == "BPTREE")) {
-                            if (!engineField.empty()) std::cout << "  ! AREA " << n << " (slot " << slot
-                                      << "): engine=" << eu
-                                      << " ignored (no CNX index open).\n";
+                            if (!engineField.empty()) std::cout << message_text(MessageId::WorkspaceEngineIgnored,
+                                {{"area", workspace_value(n)},
+                                 {"slot", workspace_value(slot)},
+                                 {"engine", workspace_value(eu)}});
                         } else {
-                            std::cout << "  ENGINE: AREA " << n << " (slot " << slot
-                                      << ") pinned " << eu
-                                      << (engineField.empty() ? " (no engine= recorded)" : "")
-                                      << "\n";
+                            std::cout << message_text(MessageId::WorkspacePinned,
+                                {{"area", workspace_value(n)},
+                                 {"slot", workspace_value(slot)},
+                                 {"engine", workspace_value(eu)},
+                                 {"note", workspace_value((engineField.empty() ? message_text(MessageId::WorkspaceNoEngine) : ""))}});
                         }
                     }
                 } catch (...) {}
@@ -2895,7 +2919,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
                 ++relation_rejected_count;
             }
 #else
-            std::cout << "  ~ RELATION ignored (relations module not present): " << body << "\n";
+            std::cout << message_text(MessageId::WorkspaceNoRelations, {{"line", workspace_value(body)}});
 #endif
         } else if (to_lower(t).rfind("view ", 0) == 0) {
             // DQ-0263: VIEW <name> AS SELECT ... Same rules as VIEW ADD. LOAD
@@ -2904,11 +2928,10 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             cli::views::View view;
             std::string why;
             if (!cli::views::parse(t.substr(5), view, why)) {
-                std::cout << "  ! VIEW skipped: " << why << "\n";
+                std::cout << message_text(MessageId::WorkspaceSkipView, {{"detail", workspace_value(why)}});
             } else if (const auto* here = cli::views::find(ws, view.name)) {
                 if (here->text == view.text) ++view_count;
-                else std::cout << "  ! VIEW skipped: this workspace already has another view named "
-                               << here->name << "; it is kept.\n";
+                else std::cout << message_text(MessageId::WorkspaceViewExists, {{"name", workspace_value(here->name)}});
             } else {
                 cli::views::add(ws, view);
                 ++view_count;
@@ -2932,24 +2955,28 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             // conformity now that multiple workspaces exist. It would buy
             // tidiness at the cost of flexibility and orthogonality, so it is
             // recorded here as a road not taken rather than a backlog item.
-            std::cout << "  FLAVOR: " << trim_copy(t.substr(7)) << "\n";
+            std::cout << message_text(MessageId::WorkspaceFlavorLine,
+                {{"flavor", workspace_value(trim_copy(t.substr(7)))}});
         } else if (to_lower(t).rfind("dbfroot ", 0) == 0) {
             // v3 self-locating roots (owner suggestion 2026-08-11): the
             // posture carries where its tables live. Applied to THIS load's
             // resolution only -- global SETPATH slots are never mutated.
             rootDbf = fs::path(trim_copy(t.substr(8)));
-            std::cout << "  DBFROOT: " << s8(rootDbf) << "\n";
+            std::cout << message_text(MessageId::WorkspaceDbfRootLine,
+                {{"root", workspace_value(s8(rootDbf))}});
         } else if (to_lower(t).rfind("idxroot ", 0) == 0) {
             rootIdx = fs::path(trim_copy(t.substr(8)));
-            std::cout << "  IDXROOT: " << s8(rootIdx) << "\n";
+            std::cout << message_text(MessageId::WorkspaceIndexRootLine,
+                {{"root", workspace_value(s8(rootIdx))}});
         } else if (to_lower(t).rfind("lmdbroot ", 0) == 0) {
             // Recorded + echoed; application is chartered (disk-only rule).
-            std::cout << "  LMDBROOT: " << trim_copy(t.substr(9)) << " (recorded, not applied)\n";
+            std::cout << message_text(MessageId::WorkspaceLmdbRoot, {{"root", workspace_value(trim_copy(t.substr(9)))}});
         } else if (to_lower(t).rfind("wsid ", 0) == 0) {
             // Instance identity line (owner rule 2026-08-11): carrier-flavored
             // unique id. Informational on load; the version line above still
             // governs parsing.
-            std::cout << "  WSID: " << trim_copy(t.substr(5)) << "\n";
+            std::cout << message_text(MessageId::WorkspaceIdLine,
+                {{"id", workspace_value(trim_copy(t.substr(5)))}});
         } else if (to_lower(t).rfind("cursor ", 0) == 0) {
             // v3 session state: restore the physical recno (GPS anchor).
             // Emitted after AREA/REL lines, so the area is already open.
@@ -2994,7 +3021,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             std::string tbl, fld, kind;
             ks >> tbl >> fld >> kind;
             if (tbl.empty() || fld.empty()) {
-                std::cout << "  ! KEY skipped (bad syntax): " << body << "\n";
+                std::cout << message_text(MessageId::WorkspaceKeySyntax, {{"line", workspace_value(body)}});
             // R130 + AIF-137: scoped. This is a WRITE (set_unique_field /
             // set_primary_field), and the unscoped resolver returns the LOWEST
             // engine slot holding the name across EVERY workspace -- so under
@@ -3014,25 +3041,26 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
                                    [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
                     const auto held = dottalk::constraints::rules::unique_fields_for_area(*ka);
                     if (std::find(held.begin(), held.end(), F) == held.end()) {
-                        std::cout << "  ~ KEY: " << tbl << "." << fld
-                                  << " UNIQUE in the posture is not in the database's catalog; "
-                                     "the catalog wins (not applied)\n";
+                        std::cout << message_text(MessageId::WorkspaceKeyConflict,
+                            {{"table", workspace_value(tbl)},
+                             {"field", workspace_value(fld)}});
                         continue;
                     }
                 }
                 unique_reg::set_unique_field(*ka, fld, true);
                 if (is_primary) unique_reg::set_primary_field(*ka, fld);
-                std::cout << "  KEY: " << tbl << "." << fld
-                          << (is_primary ? " PRIMARY" : " UNIQUE") << "\n";
+                std::cout << message_text(
+                    is_primary ? MessageId::WorkspacePrimaryKeyLine : MessageId::WorkspaceUniqueKeyLine,
+                    {{"table", workspace_value(tbl)}, {"field", workspace_value(fld)}});
             } else {
-                std::cout << "  ! KEY skipped (table not open): " << tbl << "\n";
+                std::cout << message_text(MessageId::WorkspaceKeyClosed, {{"line", workspace_value(tbl)}});
             }
         } else if (schemaVersion >= 4 &&
                    dottalk::dtschema::parse_kind_line(t) != dottalk::dtschema::Kind::None) {
             // DTSCHEMA 4 line two: KIND DEFINITION | KIND SESSION (validated
             // with the header, before anything was closed).
         } else {
-            std::cout << "  ~ Unknown line (ignored): " << t << "\n";
+            std::cout << message_text(MessageId::WorkspaceUnknownLine, {{"line", workspace_value(t)}});
         }
     }
 
@@ -3042,17 +3070,19 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
     if (pending_current >= 0) (void)select_engine_area(pending_current);
     else normalize_selected_area_after_workspace_change();
 
-    std::cout << "WORKSPACE LOAD: restored " << area_count << " area(s)";
+    std::cout << message_text(MessageId::WorkspaceRestored, {{"count", workspace_value(area_count)}});
 #if HAVE_RELATIONS
-    std::cout << " and " << relation_count << " relation(s)";
+    std::cout << message_text(MessageId::WorkspaceRestoredRelations,
+        {{"count", workspace_value(relation_count)}});
     if (relation_rejected_count > 0) {
-        std::cout << " (" << relation_rejected_count << " rejected)";
+        std::cout << message_text(MessageId::WorkspaceRejected,
+            {{"count", workspace_value(relation_rejected_count)}});
     }
 #else
-    std::cout << " (relations: stubbed)";
+    std::cout << message_text(MessageId::WorkspaceStubRelations);
 #endif
-    if (cursor_count > 0) std::cout << " (+ " << cursor_count << " cursor(s))";
-    if (view_count > 0) std::cout << " (+ " << view_count << " view(s))";
+    if (cursor_count > 0) std::cout << message_text(MessageId::WorkspaceCursors, {{"count", workspace_value(cursor_count)}});
+    if (view_count > 0) std::cout << message_text(MessageId::WorkspaceViews, {{"count", workspace_value(view_count)}});
     std::cout << ".\n";
 
     // R130: WHAT IT DID THAT THE POSTURE DOES NOT SAY, IT SAYS. A load that
@@ -3060,25 +3090,16 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
     // whose next SELECT surprises them. Same rule R128's OPEN follows for its
     // already-open and contiguity reports.
     if (keys_remapped > 0) {
-        std::cout << "WORKSPACE LOAD: " << keys_remapped
-                  << " table(s) landed at an engine slot other than the number "
-                     "recorded in the posture. The posture's AREA numbers are "
-                     "KEYS, not addresses (R130); use WORKSPACE REGISTRY to see "
-                     "where they are.\n";
+        std::cout << message_text(MessageId::WorkspaceRemapped, {{"count", workspace_value(keys_remapped)}});
     }
     if (broke_contiguity_any) {
-        std::cout << "WORKSPACE LOAD: this workspace's run of areas is no longer "
-                     "contiguous; the allocator took the lowest free slot instead.\n";
+        std::cout << message_text(MessageId::WorkspaceLoadFragmented);
     }
     if (cursor_unmapped > 0) {
-        std::cout << "WORKSPACE LOAD: " << cursor_unmapped
-                  << " CURSOR line(s) named an area this posture never restored; "
-                     "ignored rather than applied to whatever holds that slot.\n";
+        std::cout << message_text(MessageId::WorkspaceIgnoredCursors, {{"count", workspace_value(cursor_unmapped)}});
     }
     if (current_unmapped) {
-        std::cout << "WORKSPACE LOAD: the posture's CURRENT line named an area it "
-                     "never restored, so the selection was left alone. A scoped "
-                     "SAVE can write a CURRENT from outside its own scope.\n";
+        std::cout << message_text(MessageId::WorkspaceCurrentMissing);
     }
     // WORKSPACE LOAD is a structural lifecycle operation: areas and
     // optional relations have now been fully restored. Refresh only after
@@ -3092,7 +3113,7 @@ static void workspace_load_from_file(const fs::path& file, bool allowPartial = f
 
     std::ifstream in(inPath, std::ios::binary);
     if (!in.good()) {
-        std::cout << "WORKSPACE LOAD: cannot read file: " << s8(inPath) << "\n";
+        std::cout << message_text(MessageId::WorkspaceLoadRead, {{"file", workspace_value(s8(inPath))}});
         return;
     }
 
@@ -3143,7 +3164,7 @@ struct WsLock {
     cli::fence::TableFence fence;
     WsLock(xbase::DbArea& area, std::string& err) : fence(area) {
         if (!fence.ready && err.empty())
-            err = "WORKSPACE MEMO: catalog busy (locked by another process)" + (fence.error.empty() ? std::string() : ": " + fence.error);
+            err = message_text(MessageId::WorkspaceCatalogBusy) + (fence.error.empty() ? std::string() : ": " + fence.error);
     }
     explicit operator bool() const { return fence.ready; }
     WsLock(const WsLock&) = delete;
@@ -3152,8 +3173,8 @@ struct WsLock {
 
 static bool set_by_name(xbase::DbArea& a, const char* col, const std::string& v, std::string& err) {
     const int i = fields::findFieldCI(a, col);   // 0-based; -1 = missing
-    if (i < 0) { err = std::string("WORKSPACE MEMO: catalog missing column ") + col; return false; }
-    if (!a.set(i + 1, v)) { err = std::string("WORKSPACE MEMO: cannot set ") + col; return false; }
+    if (i < 0) { err = message_text(MessageId::WorkspaceColumnMissing, {{"column", workspace_value(col)}}); return false; }
+    if (!a.set(i + 1, v)) { err = message_text(MessageId::WorkspaceColumnWrite, {{"column", workspace_value(col)}}); return false; }
     return true;
 }
 static std::string get_by_name(const xbase::DbArea& a, const char* col) {
@@ -3283,7 +3304,7 @@ static bool ensure_catalog(std::string& err) {
 static bool open_catalog(xbase::DbArea& a, std::string& err) {
     if (!ensure_catalog(err)) return false;
     try { a.open(s8(catalog_path())); }
-    catch (const std::exception& e) { err = std::string("WORKSPACE MEMO: cannot open catalog: ") + e.what(); return false; }
+    catch (const std::exception& e) { err = message_text(MessageId::WorkspaceCatalogOpen, {{"detail", workspace_value(e.what())}}); return false; }
 
     // v1-catalog guard: a WORKSPACES.dbf without WS_ID predates the v2
     // schema (2026-08-11). Refuse LOUDLY rather than mis-populate.
@@ -3302,9 +3323,7 @@ static bool open_catalog(xbase::DbArea& a, std::string& err) {
     // Recorded because a stale justification talks the next reader out of
     // something they can now do -- and this one would have.
     if (fields::findFieldCI(a, "WS_ID") < 0) {
-        err = "WORKSPACE MEMO: catalog at " + s8(catalog_path()) +
-              " is pre-v2 (no WS_ID). Remove WORKSPACES.* in the workspaces "
-              "root and re-save; the catalog self-creates with the v2 schema.";
+        err = message_text(MessageId::WorkspaceOldCatalog, {{"file", workspace_value(s8(catalog_path()))}});
         a.close();
         return false;
     }
@@ -3319,7 +3338,7 @@ static bool open_catalog(xbase::DbArea& a, std::string& err) {
 
     std::string merr;
     if (!cli_memo::memo_auto_on_use(a, s8(catalog_path()), true, merr)) {
-        err = "WORKSPACE MEMO: memo sidecar: " + merr;
+        err = message_text(MessageId::WorkspaceMemoSidecar, {{"detail", workspace_value(merr)}});
         a.close();
         return false;
     }
@@ -3382,21 +3401,22 @@ static bool derive_rule_members(const std::vector<dottalk::constraints::rules::w
         std::chrono::steady_clock::now().time_since_epoch().count()));
     const fs::path schemas = scratch / "schemas";
     fs::create_directories(schemas, ec);
-    if (ec) { err = "cannot create scratch folder " + s8(schemas) + ": " + ec.message(); return false; }
+    if (ec) { err = message_text(MessageId::WorkspaceScratch, {{"path", workspace_value(s8(schemas))}, {"detail", workspace_value(ec.message())}}); return false; }
     rw::Report rep;
     const bool ok = rw::derive_flat_catalog(tables, s8(schemas), rep, err);
-    for (const auto& n : rep.notes) std::cout << "  ~ RULES: " << n << "\n";
+    for (const auto& n : rep.notes) std::cout << message_text(MessageId::WorkspaceRulesDiagnostic, {{"detail", workspace_value(n)}});
     if (ok && rep.bindings_written > 0) {
         for (const char* name : {"SYSRULE.dbf", "SYSRULEBIND.dbf"}) {
             RuleMember m; m.name = name;
             std::ifstream in(schemas / name, std::ios::binary);
-            if (!in.good()) { err = std::string("cannot read derived ") + name; break; }
+            if (!in.good()) { err = message_text(MessageId::WorkspaceDerived, {{"file", workspace_value(name)}}); break; }
             std::ostringstream ss; ss << in.rdbuf(); m.bytes = ss.str();
             out.push_back(std::move(m));
         }
         if (err.empty()) {
-            std::cout << "  RULES: carrying " << rep.rules_written << " rule(s), "
-                      << rep.bindings_written << " binding(s)\n";
+            std::cout << message_text(MessageId::WorkspaceCarryRules,
+                {{"rules", workspace_value(rep.rules_written)},
+                 {"bindings", workspace_value(rep.bindings_written)}});
         }
     }
     dottalk::constraints::rules::invalidate_cache();
@@ -3474,10 +3494,10 @@ static std::string build_minidb_container(const std::string& posture, const Save
             const bool index = rel.rfind("indexes/", 0) == 0;
             rel = (index ? "indexes/" : "") + std::string("area-") + std::to_string(area0) + "/" + s8(src.filename());
         }
-        if (destinations.count(to_lower(rel))) throw std::runtime_error("MINIDB member collision: " + rel);
+        if (destinations.count(to_lower(rel))) throw std::runtime_error(message_text(MessageId::WorkspaceCollision, {{"value", workspace_value(rel)}}));
         std::string bytes;
         if (supplied) bytes = *supplied;
-        else if (!read_all_bytes(src, bytes)) throw std::runtime_error("MINIDB cannot read " + s8(src));
+        else if (!read_all_bytes(src, bytes)) throw std::runtime_error(message_text(MessageId::WorkspaceMiniRead, {{"value", workspace_value(s8(src))}}));
         members += "FILE " + std::to_string(bytes.size()) + " " + rel + "\n";
         members += bytes;
         sources.emplace(source, rel); destinations.emplace(to_lower(rel), source);
@@ -3498,7 +3518,7 @@ static std::string build_minidb_container(const std::string& posture, const Save
                 // the container before its bytes are captured (as memo flush does).
                 std::string ierr;
                 if (!save_pending_index_edits(A, ierr))
-                    throw std::runtime_error("MINIDB cannot save index " + s8(ip) + ": " + ierr);
+                    throw std::runtime_error(message_text(MessageId::WorkspaceMiniIndex, {{"path", workspace_value(s8(ip))}, {"detail", workspace_value(ierr)}}));
                 std::string keyed;
                 const bool is_cdx = to_lower(s8(ip.extension())) == ".cdx";
                 const bool built = is_cdx && carried_cdx_with_keys(A, ip, keyed);
@@ -3519,7 +3539,7 @@ static std::string build_minidb_container(const std::string& posture, const Save
             // is_virtual(path) is true under the mount but exists() in the
             // VFS is false for a DTX, so it falls through to the OS read.
             if (auto* ms = cli_memo::memo_backend_for(A); ms && ms->is_open()) {
-                if (!ms->flush().ok) throw std::runtime_error("MINIDB cannot flush memo " + ms->path());
+                if (!ms->flush().ok) throw std::runtime_error(message_text(MessageId::WorkspaceMiniFlush, {{"value", workspace_value(ms->path())}}));
                 const fs::path mp(ms->path());
                 if (!mp.empty()) add(mp, s8(fs::path(table_path).parent_path() / mp.filename()), area0);
             }
@@ -3534,10 +3554,10 @@ static std::string build_minidb_container(const std::string& posture, const Save
         }
         std::vector<RuleMember> rm; std::string rerr;
         if (!derive_rule_members(rsrc, rm, rerr))
-            throw std::runtime_error("MINIDB cannot carry the field rules: " + rerr);
+            throw std::runtime_error(message_text(MessageId::WorkspaceMiniRules, {{"value", workspace_value(rerr)}}));
         for (const auto& m : rm) {
             const std::string rel = "schemas/" + m.name;
-            if (destinations.count(to_lower(rel))) throw std::runtime_error("MINIDB member collision: " + rel);
+            if (destinations.count(to_lower(rel))) throw std::runtime_error(message_text(MessageId::WorkspaceCollision, {{"value", workspace_value(rel)}}));
             members += "FILE " + std::to_string(m.bytes.size()) + " " + rel + "\n";
             members += m.bytes;
             destinations.emplace(to_lower(rel), "derived");
@@ -3551,7 +3571,7 @@ static std::string build_minidb_container(const std::string& posture, const Save
             const auto& paths = area_paths.at(area0);
             auto replace = [&](const std::string& field, const std::string& value) {
                 const auto start = line.find(" | " + field);
-                if (start == std::string::npos) throw std::runtime_error("MINIDB missing posture field " + field);
+                if (start == std::string::npos) throw std::runtime_error(message_text(MessageId::WorkspaceMiniField, {{"value", workspace_value(field)}}));
                 const auto begin = start + 3 + field.size(), end = line.find(" | ", begin);
                 line.replace(begin, end == std::string::npos ? std::string::npos : end - begin, value);
             };
@@ -3656,10 +3676,10 @@ static std::uint64_t chain_root(const WsCatalogScan& s, std::uint64_t id) {
         if (prev == 0) return cur;  // PREV_ID 0 = first row of the chain
         cur = prev;
     }
-    std::cout << "WORKSPACE: WS_ID lineage walk hit its bound of " << s.links.size()
-              << " row(s) starting from WS_ID " << id
-              << " -- the PREV_ID chain in the catalog contains a cycle. Reporting "
-              << cur << " as the root; the catalog needs a look.\n";
+    std::cout << message_text(MessageId::WorkspaceLineageCycle,
+        {{"limit", workspace_value(s.links.size())},
+         {"start", workspace_value(id)},
+         {"root", workspace_value(cur)}});
     return cur;
 }
 
@@ -3696,14 +3716,11 @@ static std::vector<WsChainLink> saved_children(const WsCatalogScan& s,
 static std::string saved_children_refusal(const char* verb, const std::string& name,
                                           const std::vector<WsChainLink>& kids) {
     if (kids.empty()) return std::string();
-    std::string m = std::string(verb) + ": refused -- the catalog holds " +
-                    std::to_string(kids.size()) + " live workspace(s) nested in " + name +
-                    " that this session has not declared:\n";
+    std::string m = message_text(MessageId::WorkspaceSavedChildren, {{"verb", workspace_value(std::string(verb))}, {"count", workspace_value(std::to_string(kids.size()))}, {"name", workspace_value(name)}});
     for (const auto& k : kids) {
-        m += "  name " + k.name + "  WS_ID " + std::to_string(k.id) + "\n";
+        m += message_text(MessageId::WorkspaceSavedChild, {{"name", workspace_value(k.name)}, {"id", workspace_value(std::to_string(k.id))}});
     }
-    m += "  Another session may be using them. Retire each one first with WORKSPACE NEW "
-         "<name>, then WORKSPACE DESTROY <name>. Nothing was changed.";
+    m += message_text(MessageId::WorkspaceRetireChildren);
     return m;
 }
 
@@ -3767,10 +3784,7 @@ static bool ensure_durable_workspace(const std::string& name,
             // The other half of the same race: another session retired the
             // parent after this one declared it. Asked under the FLOCK that
             // DESTROY also takes, so one of the two always sees the other.
-            err = "WORKSPACE NEW: refused -- the parent workspace, WS_ID " +
-                  std::to_string(parent_ws_id) +
-                  ", is no longer live in the catalog. Another session may have "
-                  "destroyed it.";
+            err = message_text(MessageId::WorkspaceParentGone, {{"id", workspace_value(std::to_string(parent_ws_id))}});
         } else {
             const std::uint64_t newId = scan.max_id + 1;
             (void)cli::fence::append_fenced(a);
@@ -3807,8 +3821,7 @@ static bool ensure_durable_workspace(const std::string& name,
                 {
                     std::string serr;
                     if (!xbase::durable_sync(s8(catalog_path()), &serr)) {
-                        std::cout << "WORKSPACE: warning -- catalog written but not"
-                                     " synced to durable media (" << serr << ")\n";
+                        std::cout << message_text(MessageId::WorkspaceSyncCatalog, {{"reason", workspace_value(serr)}});
                     }
                 }
                 // Read the id back FROM THE FIELD, not from memory. A field
@@ -3818,9 +3831,7 @@ static bool ensure_durable_workspace(const std::string& name,
                 const std::uint64_t back =
                     std::strtoull(trim_copy(get_by_name(a, "WS_ID")).c_str(), nullptr, 10);
                 if (back != newId) {
-                    err = "WORKSPACE NEW: birth row read back as WS_ID " +
-                          std::to_string(back) + " after writing " +
-                          std::to_string(newId) + ". Nothing is durable here.";
+                    err = message_text(MessageId::WorkspaceBirthMismatch, {{"actual", workspace_value(std::to_string(back))}, {"expected", workspace_value(std::to_string(newId))}});
                     ok = false;
                 } else {
                     ws_id_out = newId;
@@ -3897,12 +3908,11 @@ static bool retire_durable_workspace(const std::string& name,
                         had_row = true;
                         ok      = true;
                     } else {
-                        err = "WORKSPACE DESTROY: the live catalog row for '" + name +
-                              "' did not take SUPERSEDED. The workspace is NOT retired.";
+                        err = message_text(MessageId::WorkspaceRetireMismatch, {{"name", workspace_value(name)}});
                     }
                 }
             } catch (const std::exception& e) {
-                err = std::string("WORKSPACE DESTROY: catalog write failed: ") + e.what();
+                err = message_text(MessageId::WorkspaceDestroyWrite, {{"detail", workspace_value(e.what())}});
             }
         }
     } // release FLOCK while the area is still open
@@ -4083,21 +4093,17 @@ static bool delete_durable_workspace(const std::string& name,
                 // silently did not stick is the worst failure either verb has.
                 a.gotoRec(rec); a.readCurrent();
                 if (trim_copy(get_by_name(a, "SUPERSEDED")) != "1") {
-                    err = "WORKSPACE DELETE: record " + std::to_string(rec) +
-                          " did not take SUPERSEDED. Stopped; earlier rows are "
-                          "already deleted.";
+                    err = message_text(MessageId::WorkspaceSupersedeRecord, {{"record", workspace_value(std::to_string(rec))}});
                     ok = false; break;
                 }
                 if (!a.isDeleted()) {
-                    err = "WORKSPACE DELETE: record " + std::to_string(rec) +
-                          " did not take the delete flag. Stopped; earlier rows "
-                          "are already deleted.";
+                    err = message_text(MessageId::WorkspaceDeleteRecord, {{"record", workspace_value(std::to_string(rec))}});
                     ok = false; break;
                 }
                 if (already_purged) out.already.push_back(rid);
                 else                out.ids.push_back(rid);
             } catch (const std::exception& e) {
-                err = std::string("WORKSPACE DELETE: catalog write failed: ") + e.what();
+                err = message_text(MessageId::WorkspaceDeleteWrite, {{"detail", workspace_value(e.what())}});
                 ok = false; break;
             }
         }
@@ -4158,7 +4164,7 @@ static void save_to_memo(const std::string& name, int version,
         std::string payload;
         try { payload = minidb ? build_minidb_container(posture, sc, mdFiles, mdBytes) : posture; }
         catch (const std::exception& e) {
-            std::cout << "WORKSPACE SAVE refused: " << e.what() << "\n";
+            std::cout << message_text(MessageId::WorkspaceSaveRefused, {{"reason", workspace_value(e.what())}});
             cli_memo::memo_auto_on_close(a); a.close(); return;
         }
 
@@ -4184,28 +4190,26 @@ static void save_to_memo(const std::string& name, int version,
         std::string payloadSha;
         try { payloadSha = dottalk::security::sha256_hex(payload); }
         catch (const std::exception& e) {
-            std::cout << "WORKSPACE SAVE: warning -- payload identity could not be"
-                      << " computed (" << e.what() << "); PAYLOAD_SHA left blank"
-                      << " for this row.\n";
+            std::cout << message_text(MessageId::WorkspacePayloadIdentity, {{"reason", workspace_value(e.what())}});
         }
 
         // Fresh row + memo payload.
         auto* store = cli_memo::memo_store_for(a);
         if (!store || !store->is_open()) {
-            std::cout << "WORKSPACE MEMO: memo backend not attached.\n";
+            std::cout << message_text(MessageId::WorkspaceMemoMissing);
             cli_memo::memo_auto_on_close(a); a.close(); return;
         }
         dottalk::memo::MemoPutResult mr = store->put_text(payload);
         if (!mr.ok) {
-            std::cout << "WORKSPACE MEMO: memo write failed"
-                      << (mr.error.empty() ? "" : (": " + mr.error)) << "\n";
+            std::cout << message_text(MessageId::WorkspaceMemoWrite,
+                {{"detail", workspace_value((mr.error.empty() ? "" : (": " + mr.error)))}});
             cli_memo::memo_auto_on_close(a); a.close(); return;
         }
 
         if (scan.live_rec >= 0) {
             a.gotoRec(scan.live_rec); a.readCurrent();
             if (!set_by_name(a, "SUPERSEDED", "1", err) || !a.writeCurrent()) {
-                std::cout << "WORKSPACE SAVE refused: cannot supersede previous snapshot " << err << "\n";
+                std::cout << message_text(MessageId::WorkspaceSupersedeFailed, {{"id", workspace_value(err)}});
                 cli_memo::memo_auto_on_close(a); a.close(); return;
             }
         }
@@ -4272,15 +4276,16 @@ static void save_to_memo(const std::string& name, int version,
         dottalk::memo::MemoRef ref{}; ref.token = trim_copy(get_by_name(a, "SNAPSHOT"));
         dottalk::memo::MemoGetResult back = store->get_text(ref);
         if (!back.ok || back.text != payload) {
-            std::cout << "WORKSPACE MEMO: ORACLE FAIL -- readback "
-                      << (back.ok ? "differs from serialized payload" : ("failed: " + back.error))
-                      << " (" << payload.size() << " B written, "
-                      << (back.ok ? std::to_string(back.text.size()) : std::string("?"))
-                      << " B read). Row appended but NOT trustworthy.\n";
+            std::cout << message_text(MessageId::WorkspaceReadback,
+                {{"status", workspace_value((back.ok ? message_text(MessageId::WorkspaceDifferent) : (message_text(MessageId::WorkspaceReadFailed,
+                {{"detail", workspace_value(back.error)}}))))},
+                 {"written", workspace_value(payload.size())},
+                 {"read", workspace_value((back.ok ? std::to_string(back.text.size()) : std::string("?")))}});
         } else {
-            std::cout << "WORKSPACE SAVE: wrote memo '" << name << "' ("
-                      << payload.size() << " B, oracle byte-compare OK) to "
-                      << s8(catalog_path()) << "\n";
+            std::cout << message_text(MessageId::WorkspaceMemoSaved,
+                {{"name", workspace_value(name)},
+                 {"bytes", workspace_value(payload.size())},
+                 {"file", workspace_value(s8(catalog_path()))}});
             // THE READBACK IS NOT RE-HASHED, and that is a decision rather than
             // an omission. `back.text != payload` above is an EXACT comparison,
             // so a hash of the readback could not disagree with it -- adding one
@@ -4289,11 +4294,13 @@ static void save_to_memo(const std::string& name, int version,
             // and cite it; the byte-compare is what proves it describes what a
             // fresh session will read.
             if (!payloadSha.empty())
-                std::cout << "  PAYLOAD_SHA: " << payloadSha << "\n";
+                std::cout << message_text(MessageId::WorkspacePayloadShaLine,
+                    {{"hash", workspace_value(payloadSha)}});
             if (minidb) {
-                std::cout << "  MINIDB 1: " << mdFiles << " file(s), " << mdBytes
-                          << " B of table+index bytes carried IN the memo"
-                          << " (posture " << posture.size() << " B)\n";
+                std::cout << message_text(MessageId::WorkspaceMiniSize,
+                    {{"count", workspace_value(mdFiles)},
+                     {"bytes", workspace_value(mdBytes)},
+                     {"posture", workspace_value(posture.size())}});
             }
         }
         // DURABILITY COMMIT POINT, inside the FLOCK -- AND THE ORDER IS THE
@@ -4318,13 +4325,11 @@ static void save_to_memo(const std::string& name, int version,
             std::string serr;
             const std::string mp = a.memoPath();
             if (!mp.empty() && !xbase::durable_sync(mp, &serr)) {
-                std::cout << "WORKSPACE SAVE: warning -- memo payload written but"
-                             " not synced to durable media (" << serr << ")\n";
+                std::cout << message_text(MessageId::WorkspaceMemoSync, {{"detail", workspace_value(serr)}});
             }
             serr.clear();
             if (!xbase::durable_sync(s8(catalog_path()), &serr)) {
-                std::cout << "WORKSPACE SAVE: warning -- catalog row written but"
-                             " not synced to durable media (" << serr << ")\n";
+                std::cout << message_text(MessageId::WorkspaceRowSync, {{"detail", workspace_value(serr)}});
             }
         }
     } // release FLOCK while area still open
@@ -4406,9 +4411,9 @@ static void report_catalog() {
     if (!open_catalog(a, err)) { std::cout << err << "\n"; return; }
 
     const std::uint64_t n = a.recCount64();
-    std::cout << "WORKSPACE CATALOG: " << s8(catalog_path()) << "\n";
+    std::cout << message_text(MessageId::WorkspaceCatalog, {{"path", workspace_value(s8(catalog_path()))}});
     if (n == 0) {
-        std::cout << "  (empty -- nothing has been saved to the memo carrier yet)\n";
+        std::cout << message_text(MessageId::WorkspaceCatalogEmpty);
         cli_memo::memo_auto_on_close(a); a.close(); return;
     }
 
@@ -4416,8 +4421,7 @@ static void report_catalog() {
     // which is 14 characters at one-digit id and kind. The first release cut
     // it at 12 and published "member#4/kin" for all 106 rows -- an identity
     // truncated mid-token is worse than one omitted, because it reads as data.
-    std::cout << "  NAME                 FMT         BYTES      AREAS  SAVED_AT             AUTHOR         SUP\n"
-                 "  -------------------- ----------- ---------- ------ -------------------- -------------- ---\n";
+    std::cout << message_text(MessageId::WorkspaceCatalogHeader);
 
     std::size_t live = 0, superseded = 0, minidb = 0;
     for (std::uint64_t r = 1; r <= n; ++r) {
@@ -4440,7 +4444,7 @@ static void report_catalog() {
                       << std::setw(7)  << trim_copy(get_by_name(a, "MAX_AREAS")).substr(0, 6)
                       << std::setw(21) << trim_copy(get_by_name(a, "SAVED_AT")).substr(0, 20)
                       << std::setw(15) << trim_copy(get_by_name(a, "AUTHOR")).substr(0, 14)
-                      << (is_super ? "yes" : "")
+                      << (is_super ? message_text(MessageId::WorkspaceSuperseded) : "")
                       << "\n";
         } catch (...) {}
     }
@@ -4459,20 +4463,13 @@ static void report_catalog() {
         }
     }
 
-    std::cout << "  " << n << " row(s): " << live << " live, " << superseded
-              << " superseded.\n";
-    std::cout << "  FMT is the PAYLOAD: DTSCHEMA 4 (older rows: DTSHEMA 2/3) carries a posture and the tables stay\n"
-                 "  where they are; MINIDB 1 carries the table bytes themselves ("
-              << minidb << " here).\n"
-                 "  Every row the SYSTEM writes here is the MEMO carrier: appending to this\n"
-                 "  table IS what saving to a memo does, and no other code path targets it.\n"
-                 "  (It is an ordinary table, so USE + APPEND BLANK can still add a row.)\n"
-                 "  The FILE carrier is therefore NOT listed above: those are the "
-              << fileCarrier << "\n"
-                 "  .dtschema/.dtschemas files in this same directory. Same postures,\n"
-                 "  byte-identical apart from the WSID line; only the placement differs.\n"
-                 "  Saving a name again SUPERSEDES rather than overwrites, so this table\n"
-                 "  keeps its own history; superseded rows retain their bytes.\n";
+    std::cout << message_text(MessageId::WorkspaceRowCount,
+        {{"rows", workspace_value(n)},
+         {"live", workspace_value(live)},
+         {"old", workspace_value(superseded)}});
+    std::cout << message_text(MessageId::WorkspaceCatalogNote,
+        {{"count", workspace_value(minidb)},
+         {"files", workspace_value(fileCarrier)}});
 
     cli_memo::memo_auto_on_close(a);
     a.close();
@@ -4499,13 +4496,13 @@ static MemoFetch fetch_memo_payload(const std::string& name) {
     }
 
     if (token.empty()) {
-        out.error = "WORKSPACE LOAD: no live memo workspace named '" + name + "'.";
+        out.error = message_text(MessageId::WorkspaceNoLiveMemo, {{"name", workspace_value(name)}});
         cli_memo::memo_auto_on_close(a); a.close(); return out;
     }
 
     auto* store = cli_memo::memo_store_for(a);
     if (!store || !store->is_open()) {
-        out.error = "WORKSPACE MEMO: memo backend not attached.";
+        out.error = message_text(MessageId::WorkspaceMemoBackend);
         cli_memo::memo_auto_on_close(a); a.close(); return out;
     }
     dottalk::memo::MemoRef ref{}; ref.token = token;
@@ -4514,7 +4511,7 @@ static MemoFetch fetch_memo_payload(const std::string& name) {
     a.close();
 
     if (!got.ok) {
-        out.error = "WORKSPACE MEMO: memo read failed" +
+        out.error = message_text(MessageId::WorkspaceMemoRead) +
                     (got.error.empty() ? std::string() : (": " + got.error));
         return out;
     }
@@ -4530,14 +4527,16 @@ static void load_from_memo(const std::string& name, bool allowPartial = false) {
     // A MINIDB payload has no disk home to open -- its tables live in the
     // memo. Refuse with the instruction rather than half-loading.
     if (f.text.rfind("MINIDB 1\n", 0) == 0) {
-        std::cout << "WORKSPACE LOAD: '" << name << "' is a MINIDB payload "
-                     "(tables carried in the memo). Hydrate it: VDISK MOUNT "
-                     "(or DO mem), then WORKSPACE LOAD " << name << " MEMO RAM.\n";
+        std::cout << message_text(MessageId::WorkspaceMiniNeedsRam,
+            {{"name", workspace_value(name)},
+             {"target", workspace_value(name)}});
         return;
     }
 
-    std::cout << "WORKSPACE LOAD: memo '" << name << "' (saved " << f.saved_at
-              << ", " << f.text.size() << " B)\n";
+    std::cout << message_text(MessageId::WorkspaceLoadMemo,
+        {{"name", workspace_value(name)},
+         {"saved", workspace_value(f.saved_at)},
+         {"bytes", workspace_value(f.text.size())}});
     std::istringstream in(f.text);
     workspace_load_from_stream(in, "memo:" + name, allowPartial);
 }
@@ -4572,11 +4571,11 @@ static bool hydrate_minidb(const std::string& name, const std::string& payload,
     // browse a container without hydrating it.
     const auto sc = dottalk::minidb::scan(payload);
     if (!sc.ok) {
-        std::cout << "WORKSPACE MINIDB: " << sc.error << ".\n";
+        std::cout << message_text(MessageId::WorkspaceMiniDiagnostic, {{"detail", workspace_value(sc.error)}});
         return false;
     }
     for (const auto& sect : sc.ignored_sections) {
-        std::cout << "  ~ MINIDB: unknown section (ignored): " << sect << "\n";
+        std::cout << message_text(MessageId::WorkspaceUnknownSection, {{"section", workspace_value(sect)}});
     }
 
     // AIF-120. Hydration admission -- the decision the old single-pass hydrator
@@ -4607,33 +4606,30 @@ static bool hydrate_minidb(const std::string& name, const std::string& payload,
             const std::uint64_t want      = sc.ram_file_bytes;
             const std::uint64_t projected = used + want;
             if (projected > budget) {
-                std::cout << "WORKSPACE MINIDB: hydrating '" << name << "' needs "
-                          << want << " B of RAM"
-                          << (sc.sidecar_file_bytes
-                                ? (" (plus " + std::to_string(sc.sidecar_file_bytes)
-                                   + " B of memo sidecars, which go to disk and are"
-                                     " not budgeted here)")
-                                : std::string())
-                          << " on top of " << used
-                          << " B already resident, which exceeds the " << budget
-                          << " B budget (mode=" << dottalk::vdisk::mode_name(cfg.mode)
-                          << ", on_full=" << dottalk::vdisk::on_full_name(cfg.on_full)
-                          << ").\n";
+                std::cout << message_text(MessageId::WorkspaceBudgetExceeded,
+                    {{"name", workspace_value(name)},
+                     {"bytes", workspace_value(want)},
+                     {"sidecars", workspace_value((sc.sidecar_file_bytes
+                                ? (message_text(MessageId::WorkspaceExtraDisk,
+                    {{"bytes", workspace_value(sc.sidecar_file_bytes)}}))
+                                : std::string()))},
+                     {"used", workspace_value(used)},
+                     {"limit", workspace_value(budget)},
+                     {"mode", workspace_value(dottalk::vdisk::mode_name(cfg.mode))},
+                     {"policy", workspace_value(dottalk::vdisk::on_full_name(cfg.on_full))}});
                 if (cfg.on_full == dottalk::vdisk::OnFull::Fail) {
-                    std::cout << "  Refused before writing anything. Raise the budget in "
-                              << dottalk::vdisk::default_ini_path()
-                              << ", DISMISS a resident workspace, or set on_full=warn.\n";
+                    std::cout << message_text(MessageId::WorkspaceBudgetRefused,
+                        {{"config", workspace_value(dottalk::vdisk::default_ini_path())}});
                     return false;
                 }
                 if (cfg.on_full == dottalk::vdisk::OnFull::Spill) {
-                    std::cout << "  on_full=spill has no implementation on the hydration "
-                                 "path; proceeding as warn. Said out loud rather than "
-                                 "treating spill as silent permission.\n";
+                    std::cout << message_text(MessageId::WorkspaceSpill);
                 }
             } else if (cfg.warn_pct && projected * 100 / budget >= cfg.warn_pct) {
-                std::cout << "  ~ MINIDB: after hydration the RAM disk is "
-                          << (projected * 100 / budget) << "% of budget ("
-                          << projected << " / " << budget << " B).\n";
+                std::cout << message_text(MessageId::WorkspaceBudgetUsed,
+                    {{"percent", workspace_value((projected * 100 / budget))},
+                     {"used", workspace_value(projected)},
+                     {"limit", workspace_value(budget)}});
             }
         }
     }
@@ -4652,17 +4648,17 @@ static bool hydrate_minidb(const std::string& name, const std::string& payload,
     // the old tail.
     for (const char* old : {"SYSRULE.dbf", "SYSRULEBIND.dbf"}) {
         if (xbase::ramfs::erase(s8(ramRoot / "schemas" / old)))
-            std::cout << "  ~ MINIDB: replaced the RAM disk's earlier schemas/" << old << "\n";
+            std::cout << message_text(MessageId::WorkspaceSchemaReplaced, {{"file", workspace_value(old)}});
     }
     dottalk::constraints::rules::invalidate_cache();
 
     const auto mat = dottalk::minidb::materialize(payload, sc, ramRoot, ramIdx);
     if (!mat.ok) {
-        std::cout << "WORKSPACE MINIDB: " << mat.error << ".\n";
+        std::cout << message_text(MessageId::WorkspaceMiniDiagnostic, {{"detail", workspace_value(mat.error)}});
         return false;
     }
     for (const auto& note : mat.notes) {
-        std::cout << "  ~ MINIDB: " << note << "\n";
+        std::cout << message_text(MessageId::WorkspaceMiniNote, {{"detail", workspace_value(note)}});
     }
     const std::size_t files = mat.files;
     const std::uint64_t bytes = mat.bytes;
@@ -4682,16 +4678,17 @@ static bool hydrate_minidb(const std::string& name, const std::string& payload,
     // always right -- but memo sidecars bypass the VFS by design, so a workspace
     // carrying one is not RAM-resident in the way this sentence promised.
     // Corrected 2026-08-30; the claim is now made only when it is true.
-    std::cout << "WORKSPACE MINIDB: hydrated '" << name << "' FROM THE MEMO: "
-              << files << " file(s), " << bytes << " B in " << ms << " ms";
+    std::cout << message_text(MessageId::WorkspaceHydrated,
+        {{"name", workspace_value(name)},
+         {"files", workspace_value(files)},
+         {"bytes", workspace_value(bytes)},
+         {"ms", workspace_value(ms)}});
     if (sidecar_bytes == 0) {
-        std::cout << " (read from the memo, nothing touched a disk)\n";
+        std::cout << message_text(MessageId::WorkspaceMemoryOnly);
     } else {
-        std::cout << "\n  " << ram_bytes << " B into the RAM disk, "
-                  << sidecar_bytes << " B of memo sidecar(s) onto REAL DISK"
-                     " under the mount dir -- the DTX layer bypasses the VFS,"
-                     " so those bytes are not RAM-resident and VDISK does not"
-                     " count them.\n";
+        std::cout << message_text(MessageId::WorkspaceDiskSidecars,
+            {{"ram", workspace_value(ram_bytes)},
+             {"disk", workspace_value(sidecar_bytes)}});
     }
     return true;
 }
@@ -4759,16 +4756,12 @@ static bool writeback_to_disk(const std::string& name,
 
     MemoFetch f = fetch_memo_payload(name);
     if (!f.ok) {
-        std::cout << "WORKSPACE WRITEBACK: " << f.error
-                  << " (no catalog row, so no manifest and no source to return "
-                     "to -- a born-in-RAM workspace must say TO <root>, and "
-                     "cannot be completeness-checked)\n";
+        std::cout << message_text(MessageId::WorkspaceNoManifest, {{"detail", workspace_value(f.error)}});
         return false;
     }
     if (rootDbf.empty()) {
         if (f.dbf_root.empty()) {
-            std::cout << "WORKSPACE WRITEBACK: catalog row '" << name
-                      << "' records no DBF_ROOT -- use TO <root>.\n";
+            std::cout << message_text(MessageId::WorkspaceMissingRoot, {{"name", workspace_value(name)}});
             return false;
         }
         rootDbf = fs::path(f.dbf_root);
@@ -4824,9 +4817,7 @@ static bool writeback_to_disk(const std::string& name,
     }
 
     if (wantTables.empty()) {
-        std::cout << "WORKSPACE WRITEBACK: '" << name
-                  << "' has no AREA lines in its posture -- nothing declared "
-                     "to write back.\n";
+        std::cout << message_text(MessageId::WorkspaceNoDeclared, {{"name", workspace_value(name)}});
         return false;
     }
 
@@ -4836,9 +4827,7 @@ static bool writeback_to_disk(const std::string& name,
         const std::string t = to_lower(s8(fs::weakly_canonical(rootDbf)));
         const std::string r = to_lower(s8(fs::weakly_canonical(ramRoot)));
         if (t.rfind(r, 0) == 0) {
-            std::cout << "WORKSPACE WRITEBACK: refusing -- target resolves "
-                         "inside the mounted RAM root (" << s8(ramRoot)
-                      << "). Writeback exists to leave the VFS.\n";
+            std::cout << message_text(MessageId::WorkspaceInsideRam, {{"root", workspace_value(s8(ramRoot))}});
             return false;
         }
     }
@@ -4863,8 +4852,7 @@ static bool writeback_to_disk(const std::string& name,
     auto gather = [&](const fs::path& src, const fs::path& dst) -> bool {
         std::string payload;
         if (!read_all_bytes(src, payload)) {
-            std::cout << "WORKSPACE WRITEBACK: ABORTED -- cannot read "
-                      << s8(src) << " (nothing was written)\n";
+            std::cout << message_text(MessageId::WorkspaceAbortedRead, {{"file", workspace_value(s8(src))}});
             return false;
         }
         if (payload.empty()) ++emptySources;
@@ -4911,9 +4899,9 @@ static bool writeback_to_disk(const std::string& name,
             if (!area_open(A)) continue;
             std::string ierr;
             if (!save_pending_index_edits(A, ierr)) {
-                std::cout << "WORKSPACE WRITEBACK: ABORTED -- cannot save the index of "
-                          << s8(fs::path(A.filename()).filename()) << ": " << ierr
-                          << " (nothing was written)\n";
+                std::cout << message_text(MessageId::WorkspaceAbortedIndex,
+                    {{"file", workspace_value(s8(fs::path(A.filename()).filename()))},
+                     {"reason", workspace_value(ierr)}});
                 return false;
             }
         }
@@ -4926,8 +4914,7 @@ static bool writeback_to_disk(const std::string& name,
     }
 
     if (pending.empty()) {
-        std::cout << "WORKSPACE WRITEBACK: no open areas -- nothing to write "
-                     "back. (Load or hydrate a workspace first.)\n";
+        std::cout << message_text(MessageId::WorkspaceNoAreas);
         return false;
     }
 
@@ -4946,20 +4933,16 @@ static bool writeback_to_disk(const std::string& name,
             if (!found) missing.push_back(want);
         }
         if (!missing.empty()) {
-            std::cout << "WORKSPACE WRITEBACK: ABORTED -- the posture declares "
-                      << wantTables.size() << " table(s); " << missing.size()
-                      << " are not open:\n";
+            std::cout << message_text(MessageId::WorkspaceMissingTables,
+                {{"expected", workspace_value(wantTables.size())},
+                 {"missing", workspace_value(missing.size())}});
             for (const auto& m : missing) std::cout << "  ? " << m << "\n";
-            std::cout << "Nothing was written. Load the whole workspace, or "
-                         "write back the one that is actually open.\n";
+            std::cout << message_text(MessageId::WorkspaceNothingWritten);
             return false;
         }
     }
     if (emptySources) {
-        std::cout << "WORKSPACE WRITEBACK: ABORTED -- " << emptySources
-                  << " source file(s) read as ZERO BYTES. That is the shape of "
-                     "a broken working set, and writing it over disk data "
-                     "would make the loss permanent. Nothing was written.\n";
+        std::cout << message_text(MessageId::WorkspaceEmptySources, {{"count", workspace_value(emptySources)}});
         return false;
     }
 
@@ -4971,21 +4954,19 @@ static bool writeback_to_disk(const std::string& name,
     }
 
     if (!collisions.empty() && !confirmed) {
-        std::cout << "WORKSPACE WRITEBACK: " << collisions.size()
-                  << " existing file(s) would be REPLACED at " << s8(rootDbf)
-                  << ":\n";
+        std::cout << message_text(MessageId::WorkspaceWouldReplace,
+            {{"count", workspace_value(collisions.size())},
+             {"path", workspace_value(s8(rootDbf))}});
         std::size_t shown = 0;
         for (const auto* p : collisions) {
-            if (shown++ == 8) { std::cout << "  ... and "
-                                          << (collisions.size() - 8)
-                                          << " more\n"; break; }
+            if (shown++ == 8) { std::cout << message_text(MessageId::WorkspaceMore, {{"count", workspace_value((collisions.size() - 8))}}); break; }
             std::error_code ec3;
             const auto oldSize = fs::file_size(p->dst, ec3);
             std::cout << "  ~ " << s8(p->dst.filename()) << "  "
                       << (ec3 ? 0u : oldSize) << " B -> " << p->bytes.size()
                       << " B\n";
         }
-        std::cout << "Nothing written. Re-run with CONFIRM to replace them.\n";
+        std::cout << message_text(MessageId::WorkspaceConfirmReplace);
         return false;
     }
 
@@ -5029,14 +5010,14 @@ static bool writeback_to_disk(const std::string& name,
         {
             std::ofstream out(p.dst, std::ios::binary | std::ios::trunc);
             if (!out) {
-                std::cout << "  ! writeback: cannot write " << s8(p.dst) << "\n";
+                std::cout << message_text(MessageId::WorkspaceCannotWrite, {{"file", workspace_value(s8(p.dst))}});
                 anyFail = true;
                 continue;
             }
             out.write(p.bytes.data(), static_cast<std::streamsize>(p.bytes.size()));
             out.flush();
             if (!out) {
-                std::cout << "  ! writeback: short write " << s8(p.dst) << "\n";
+                std::cout << message_text(MessageId::WorkspaceShortWrite, {{"file", workspace_value(s8(p.dst))}});
                 anyFail = true;
                 continue;
             }
@@ -5047,36 +5028,36 @@ static bool writeback_to_disk(const std::string& name,
         // re-read is a claim, not a proof.
         std::string verify;
         if (!read_all_bytes(p.dst, verify) || verify != p.bytes) {
-            std::cout << "  ! writeback: ORACLE MISMATCH on " << s8(p.dst)
-                      << " (wrote " << p.bytes.size() << " B, read back "
-                      << verify.size() << " B) -- the .__wbak copy is the "
-                         "previous content\n";
+            std::cout << message_text(MessageId::WorkspaceMismatch,
+                {{"file", workspace_value(s8(p.dst))},
+                 {"written", workspace_value(p.bytes.size())},
+                 {"read", workspace_value(verify.size())}});
             anyFail = true;
             continue;
         }
 
         ++files;
         bytes += p.bytes.size();
-        std::cout << "  -> " << s8(p.dst.filename()) << "  "
-                  << p.bytes.size() << " B  [oracle OK]\n";
+        std::cout << message_text(MessageId::WorkspaceVerified,
+            {{"file", workspace_value(s8(p.dst.filename()))},
+             {"bytes", workspace_value(p.bytes.size())}});
     }
 
     const auto t1 = std::chrono::steady_clock::now();
     const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
 
-    std::cout << "WORKSPACE WRITEBACK: " << files << " file(s), " << bytes
-              << " B to " << s8(rootDbf) << " in " << ms << " ms";
-    if (backedUp) std::cout << "  (" << backedUp << " replaced, .__wbak kept)";
-    if (anyFail)  std::cout << "  [WITH FAILURES -- see above]";
+    std::cout << message_text(MessageId::WorkspaceWriteStats,
+        {{"files", workspace_value(files)},
+         {"bytes", workspace_value(bytes)},
+         {"root", workspace_value(s8(rootDbf))},
+         {"ms", workspace_value(ms)}});
+    if (backedUp) std::cout << message_text(MessageId::WorkspaceReplaced, {{"count", workspace_value(backedUp)}});
+    if (anyFail)  std::cout << message_text(MessageId::WorkspaceFailures);
     std::cout << "\n";
-    std::cout << "  manifest: " << wantTables.size()
-              << " table(s) declared by the posture, all present.\n";
+    std::cout << message_text(MessageId::WorkspaceManifest, {{"count", workspace_value(wantTables.size())}});
     if (!withIndexes && postureIdxCount) {
-        std::cout << "  indexes: NOT written -- " << postureIdxCount
-                  << " index selection(s) travel in the posture "
-                     "(index=/indextype= per table, mixed types preserved); "
-                     "rebuild at the destination, or re-run WITH INDEXES to "
-                     "copy the container bytes too.\n";
+        std::cout << message_text(MessageId::WorkspaceIndexNotWritten,
+            {{"count", workspace_value(postureIdxCount)}});
     }
     return !anyFail && files > 0;
 }
@@ -5084,8 +5065,7 @@ static bool writeback_to_disk(const std::string& name,
 static void hydrate_to_ram(const std::string& name) {
     const fs::path ramRoot = paths::get_slot(paths::Slot::RAM);
     if (ramRoot.empty() || !xbase::ramfs::mounted(s8(ramRoot))) {
-        std::cout << "WORKSPACE LOAD RAM: VDISK is not mounted -- run VDISK MOUNT "
-                     "(or DO mem) first.\n";
+        std::cout << message_text(MessageId::WorkspaceNotMounted);
         return;
     }
 
@@ -5113,7 +5093,7 @@ static void hydrate_to_ram(const std::string& name) {
             // Observation must not convert a completed engine mutation into a
             // reported loader failure. The host can retry inspection separately.
             try { cli::workspace_image_observer(event); }
-            catch (const std::exception& e) { std::cout << "Image observer: " << e.what() << '\n'; }
+            catch (const std::exception& e) { std::cout << message_text(MessageId::WorkspaceObserver, {{"detail", workspace_value(e.what())}}); }
         }
         return;
     }
@@ -5143,7 +5123,7 @@ static void hydrate_to_ram(const std::string& name) {
         }
     }
     if (entries.empty()) {
-        std::cout << "WORKSPACE LOAD RAM: payload has no AREA entries.\n";
+        std::cout << message_text(MessageId::WorkspaceNoAreaEntries);
         return;
     }
 
@@ -5170,7 +5150,7 @@ static void hydrate_to_ram(const std::string& name) {
         const fs::path srcTable = fs::path(e.dbf).is_absolute() ? fs::path(e.dbf)
                                                                 : srcDbf / e.dbf;
         if (copy_into_ram(srcTable, ramRoot / fs::path(e.dbf).filename(), bytes)) ++copied;
-        else { ++missing; std::cout << "  ! hydrate: missing source " << s8(srcTable) << "\n"; }
+        else { ++missing; std::cout << message_text(MessageId::WorkspaceMissingSource, {{"file", workspace_value(s8(srcTable))}}); }
 
         if (!e.idx.empty() && to_lower(e.idx) != "none") {
             const fs::path srcIndex = fs::path(e.idx).is_absolute() ? fs::path(e.idx)
@@ -5194,19 +5174,19 @@ static void hydrate_to_ram(const std::string& name) {
         }
         std::vector<RuleMember> rm; std::string rerr;
         if (!derive_rule_members(rsrc, rm, rerr)) {
-            std::cout << "  ! hydrate: field rules not carried: " << rerr << "\n";
+            std::cout << message_text(MessageId::WorkspaceNoRules, {{"reason", workspace_value(rerr)}});
         }
         // The RAM database's rules are the latest hydration's: an earlier pair
         // is dropped first (ramfs::open does not truncate), so a table never
         // meets a stale binding left by a workspace hydrated before it.
         for (const char* old : {"SYSRULE.dbf", "SYSRULEBIND.dbf"}) {
             if (xbase::ramfs::erase(s8(ramRoot / "schemas" / old)))
-                std::cout << "  ~ hydrate: replaced the RAM disk's earlier schemas/" << old << "\n";
+                std::cout << message_text(MessageId::WorkspaceHydrateReplace, {{"file", workspace_value(old)}});
         }
         dottalk::constraints::rules::invalidate_cache();
         for (const auto& m : rm) {
             auto out = xbase::ramfs::open(s8(ramRoot / "schemas" / m.name), /*create*/true);
-            if (!out) { std::cout << "  ! hydrate: cannot write schemas/" << m.name << "\n"; continue; }
+            if (!out) { std::cout << message_text(MessageId::WorkspaceHydrateWrite, {{"file", workspace_value(m.name)}}); continue; }
             out->write(m.bytes.data(), static_cast<std::streamsize>(m.bytes.size()));
             out->flush();
             bytes += m.bytes.size(); ++copied;
@@ -5234,10 +5214,13 @@ static void hydrate_to_ram(const std::string& name) {
 
     const auto t1 = std::chrono::steady_clock::now();
     const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-    std::cout << "WORKSPACE HYDRATE: memo '" << name << "' -> RAM: " << copied
-              << " file(s), " << bytes << " B in " << ms << " ms"
-              << (missing ? (" (" + std::to_string(missing) + " source(s) missing)") : "")
-              << "\n";
+    std::cout << message_text(MessageId::WorkspaceHydratedMemo,
+        {{"name", workspace_value(name)},
+         {"files", workspace_value(copied)},
+         {"bytes", workspace_value(bytes)},
+         {"ms", workspace_value(ms)},
+         {"note", workspace_value((missing ? (message_text(MessageId::WorkspaceSourcesMissing,
+        {{"count", workspace_value(missing)}})) : ""))}});
 }
 
 } // namespace ws_memo
@@ -5312,10 +5295,10 @@ static bool collect_workspace_recnos_asc(xbase::DbArea& A,
     } catch (const std::exception& ex) {
         err = ex.what();
     } catch (...) {
-        err = "unknown order iterator failure";
+        err = message_text(MessageId::WorkspaceIterator);
     }
 #else
-    err = "cli/order_iterator.hpp not available; using physical order";
+    err = message_text(MessageId::WorkspacePhysical);
 #endif
 
     // Safe fallback: physical order. This keeps WORKSPACE useful even if the
@@ -5336,7 +5319,7 @@ static std::string workspace_area_label(xbase::DbArea& A) {
     try {
         if (!A.name().empty()) return A.name();
     } catch (...) {}
-    return "(unknown)";
+    return message_text(MessageId::WorkspaceUnknownLabel);
 }
 
 static void print_workspace_tuple_row(xbase::DbArea& A,
@@ -5344,14 +5327,16 @@ static void print_workspace_tuple_row(xbase::DbArea& A,
                                       uint64_t logicalRow,
                                       uint64_t recno) {
     if (recno == 0 || recno > static_cast<uint64_t>(std::numeric_limits<int32_t>::max())) {
-        std::cout << "; TUPLE " << logicalRow << " | RECNO=" << recno
-                  << " | (recno out of 32-bit navigation range)\n";
+        std::cout << message_text(MessageId::WorkspaceTupleOverflow,
+            {{"row", workspace_value(logicalRow)},
+             {"recno", workspace_value(recno)}});
         return;
     }
 
     if (!A.gotoRec(static_cast<int32_t>(recno))) {
-        std::cout << "; TUPLE " << logicalRow << " | RECNO=" << recno
-                  << " | (goto failed)\n";
+        std::cout << message_text(MessageId::WorkspaceTupleGoto,
+            {{"row", workspace_value(logicalRow)},
+             {"recno", workspace_value(recno)}});
         return;
     }
 
@@ -5372,8 +5357,10 @@ static void print_workspace_tuple_row(xbase::DbArea& A,
 
     const auto built = dottalk::build_tuple_from_spec(spec, buildOpt);
     if (!built.ok) {
-        std::cout << "; TUPLE " << logicalRow << " | RECNO=" << recno
-                  << " | (tuple build failed: " << built.error << ")\n";
+        std::cout << message_text(MessageId::WorkspaceTupleBuild,
+            {{"row", workspace_value(logicalRow)},
+             {"recno", workspace_value(recno)},
+             {"detail", workspace_value(built.error)}});
         return;
     }
 
@@ -5397,22 +5384,23 @@ static void workspace_print_tuples(xbase::DbArea& current,
 
     if (opt.area >= 0) {
         if (opt.area >= xbase::MAX_AREA) {
-            std::cout << "WORKSPACE TUPLES: Area out of range: " << opt.area
-                      << " (0.." << (xbase::MAX_AREA - 1) << ")\n";
+            std::cout << message_text(MessageId::WorkspaceTupleRange,
+                {{"area", workspace_value(opt.area)},
+                 {"max", workspace_value((xbase::MAX_AREA - 1))}});
             return;
         }
         try {
             area = &get_area_0based(opt.area);
             areaIndex = opt.area;
         } catch (const std::exception& ex) {
-            std::cout << "WORKSPACE TUPLES: " << ex.what() << "\n";
+            std::cout << message_text(MessageId::WorkspaceTupleDiagnostic, {{"detail", workspace_value(ex.what())}});
             return;
         }
     }
 
     if (!area || !area_open(*area)) {
-        std::cout << "WORKSPACE TUPLES: no table open";
-        if (areaIndex >= 0) std::cout << " in area " << areaIndex;
+        std::cout << message_text(MessageId::WorkspaceTupleClosed);
+        if (areaIndex >= 0) std::cout << message_text(MessageId::WorkspaceTupleArea, {{"area", workspace_value(areaIndex)}});
         std::cout << ".\n";
         return;
     }
@@ -5442,7 +5430,7 @@ static void workspace_print_tuples(xbase::DbArea& current,
     std::vector<uint64_t> recnos;
     std::string err;
     if (!collect_workspace_recnos_asc(*area, recnos, err)) {
-        std::cout << "WORKSPACE TUPLES: could not collect record order";
+        std::cout << message_text(MessageId::WorkspaceTupleOrder);
         if (!err.empty()) std::cout << " (" << err << ")";
         std::cout << ".\n";
         if (savedRecno > 0) {
@@ -5486,7 +5474,7 @@ static void workspace_print_tuples(xbase::DbArea& current,
     }
 
     if (take == 0) {
-        std::cout << "; WORKSPACE TUPLES: no rows in requested range.\n";
+        std::cout << message_text(MessageId::WorkspaceTupleEmpty);
     }
 
     if (savedRecno > 0) {
@@ -5504,8 +5492,8 @@ static void workspace_print_tuples(xbase::DbArea& current,
         }
     }
 
-    std::cout << "; CURSOR: Physical Recno " << savedRecno;
-    if (logicalSaved > 0) std::cout << ", Logical Row " << logicalSaved;
+    std::cout << message_text(MessageId::WorkspaceCursorRecord, {{"recno", workspace_value(savedRecno)}});
+    if (logicalSaved > 0) std::cout << message_text(MessageId::WorkspaceCursorRow, {{"row", workspace_value(logicalSaved)}});
     std::cout << "\n";
 }
 
@@ -5532,91 +5520,8 @@ static std::uint64_t resolve_workspace_token(const string& tok) {
 }
 
 static void workspace_print_usage() {
-    std::cout << "Usage:\n";
-    std::cout << "  WORKSPACE                                   (List open areas)\n";
-    std::cout << "  WORKSPACE USAGE                            (Show this usage)\n";
-    std::cout << "  WORKSPACE ALL                              (List all areas, including closed slots)\n";
-    std::cout << "  WORKSPACE OPEN DBF                         (Open tables from configured DBF slot)\n";
-    std::cout << "  WORKSPACE OPEN [<dir>]                     (Open all tables in dir INTO THE CURRENT workspace)\n";
-    std::cout << "  WORKSPACE OPEN <dir> AS <name>             (Open into a workspace called <name>; makes or re-enters it)\n";
-    std::cout << "  WORKSPACE OPEN <dir> recursive             (STUB: accepts flag; non-recursive for now)\n";
-    std::cout << "  WORKSPACE OPEN <file.dbf>                  (Open single table in current area)\n";
-    std::cout << "  WORKSPACE ADD <file.dbf>                   (Add single table to first free area)\n";
-    std::cout << "  WORKSPACE ADD <target> AUTO|CNX|INX|IDX|CDX|NOINDEX [FALLBACK] [TABLE]\n";
-    std::cout << "  WORKSPACE OPEN <target> CNX [FALLBACK] [recursive] [TABLE]\n";
-    std::cout << "  WORKSPACE OPEN <target> INX|IDX [FALLBACK] [recursive] [TABLE]\n";
-    std::cout << "  WORKSPACE OPEN <target> CDX [FALLBACK] [recursive] [TABLE]   (LMDB)\n";
-    std::cout << "  WORKSPACE OPEN <target> NOINDEX [recursive] [TABLE]\n";
-    std::cout << "  WORKSPACE NEW <name> [UNDER <parent>]      (Create and enter a workspace; allocates its WS_ID)\n";
-    std::cout << "  WORKSPACE DESTROY <name-or-handle>         (Retire an empty, childless workspace)\n";
-    std::cout << "  WORKSPACE DELETE <name>                    (Catalog hygiene: flag a retired name's rows; there is no PACK)\n"
-              "  WORKSPACE PURGE <name>                     (accepted alias for DELETE)\n";
-    std::cout << "  WORKSPACE SWITCH <name-or-handle>          (Enter workspace and select its first open area)\n";
-    std::cout << "  WORKSPACE REGISTRY                         (Report runtime membership and nesting)\n";
-    std::cout << "  WORKSPACE CLOSE                            (Close the CURRENT workspace)\n";
-    std::cout << "  WORKSPACE CLOSE ALL                        (Close every workspace, everywhere)\n";
-    std::cout << "  WORKSPACE CLOSE <n> [m ...]                (Close by area index)\n";
-    std::cout << "  WORKSPACE CLOSE <name|file|stem|alias>[,...] (Close by name/alias; case-insensitive)\n";
-    std::cout << "  WORKSPACE SAVE <file> [V2|V3]              (Save areas [+relations if available])\n";
-    std::cout << "  WORKSPACE SAVE <name> MEMO [V2|V3]         (Save POSTURE into the memo catalog)\n";
-    std::cout << "  WORKSPACE SAVE <name> MEMO MINIDB          (Save CONTAINER: posture + table bytes)\n";
-    std::cout << "  WORKSPACE LOAD <file>                      (Load areas [+relations]; relative/cross-OS paths supported)\n";
-    std::cout << "  WORKSPACE LOAD <name> MEMO                 (Load a POSTURE from the catalog)\n";
-    std::cout << "  WORKSPACE LOAD <name> MEMO RAM             (Hydrate a MINIDB container into the mounted VDISK)\n";
-    std::cout << "  WORKSPACE LOAD <target> [MEMO] PARTIAL     (Restore only what exists; default REFUSES a shortfall)\n";
-    std::cout << "  WORKSPACE CATALOG                          (Report the memo catalog: FMT, size, areas, lineage)\n";
-    std::cout << "  WORKSPACE WRITEBACK <name> [TO <root>] [WITH INDEXES] [CONFIRM]\n";
-    std::cout << "                                             (Return leg: RAM/memo -> real disk)\n";
-    std::cout << "  WORKSPACE TUPLES [LIMIT <n>] [OFFSET <n>] [AREA <n>]\n";
-    std::cout << "Notes:\n";
-    std::cout << "  - WORKSPACE with no arguments is a read-only report of open areas.\n";
-    std::cout << "  - For OPEN: <target> is always the first argument after OPEN.\n";
-    std::cout << "  - WORKSPACE OPEN and WORKSPACE LOAD are both ADDITIVE (R128, R130);\n";
-    std::cout << "    they differ from ADD in GRANULARITY (directory or posture vs one\n";
-    std::cout << "    table), not in whether they destroy your session. To replace, compose\n";
-    std::cout << "    it: WORKSPACE CLOSE ALL then WORKSPACE OPEN <dir>. This line claimed\n";
-    std::cout << "    OPEN replaces until 2026-08-27; that stopped being true on 08-26.\n";
-    std::cout << "  - Relative targets resolve from SETPATH/INIT slots, primarily DBF.\n";
-    std::cout << "  - WORKSPACE OPEN dbf uses the configured DBF slot directly.\n";
-    std::cout << "  - Bare stems like WORKSPACE OPEN students try <DBF>/students.dbf.\n";
-    std::cout << "  - CATALOG reports FMT, the PAYLOAD axis: posture (DTSCHEMA 4; older rows DTSHEMA 2/3) vs table\n";
-    std::cout << "    bytes (MINIDB 1). Every catalogued row is the MEMO carrier by construction;\n";
-    std::cout << "    the FILE carrier is the .dtschema files beside it, counted in the footer.\n";
-    std::cout << "  - MEMO stores a POSTURE (tables stay on disk); MINIDB stores the TABLE BYTES,\n";
-    std::cout << "    so the payload IS the database. MINIDB implies V3 and requires MEMO.\n";
-    std::cout << "  - Plain LOAD <name> MEMO REFUSES a MINIDB payload: its tables have no disk\n";
-    std::cout << "    home, and empty areas over missing files is a silent failure. Use MEMO RAM.\n";
-    std::cout << "  - LOAD enumerates from the POSTURE too, and REFUSES a shortfall BEFORE\n";
-    std::cout << "    it opens anything. Indexes are not checked (derived, rebuildable).\n";
-    std::cout << "    PARTIAL restores only what exists.\n";
-    std::cout << "  - LOAD does not close anything at all any more (R130). A posture's AREA\n";
-    std::cout << "    numbers are KEYS, not engine addresses: its tables are allocated into\n";
-    std::cout << "    the CURRENT workspace wherever there is room, and the saved cursors\n";
-    std::cout << "    follow them there. LOAD says so when a table lands somewhere other\n";
-    std::cout << "    than its recorded number.\n";
-    std::cout << "  - WRITEBACK enumerates from the POSTURE, never the session's attach order.\n";
-    std::cout << "    A shortfall ABORTS having written nothing. CONFIRM is required to replace;\n";
-    std::cout << "    replaced files are kept as <name>.__wbak. WITH INDEXES copies container\n";
-    std::cout << "    BYTES only -- LMDB is not carried, so the destination needs BUILDLMDB.\n";
-    std::cout << "  - Without CNX/INX/CDX, index files are chosen by DBF flavor: true x64/v128 CDX, classic VFP/v32 CNX.\n";
-    std::cout << "  - REGISTRY reports the RUNTIME workspace membership (which areas belong to\n";
-    std::cout << "    which workspace right now), which is not the catalog: WORKSPACES.dbf is the\n";
-    std::cout << "    persistence authority and answers what has been SAVED.\n";
-    std::cout << "  - NEW <name> [UNDER <parent>] creates and enters a workspace, BORN DURABLE:\n";
-    std::cout << "    it adopts the durable identity its name already means in the catalog, or\n";
-    std::cout << "    writes a birth row to mint one (D10.1). This line said NEW was runtime-only\n";
-    std::cout << "    until 2026-08-24; that stopped being true when D10.1 landed on 08-23.\n";
-    std::cout << "  - SWITCH <name-or-handle> sets which workspace the NEXT opened area joins.\n";
-    std::cout << "    It selects the destination's first open area. Empty NEW/SWITCH selects an\n"
-                 "    unused area (no table open); entry is refused when all areas are occupied.\n";
-    std::cout << "    The model is SWITCH-then-open. Names must be unique, and a name cannot be\n";
-    std::cout << "    reclaimed in a session -- there is no DROP verb.\n";
-    std::cout << "  - Bare CLOSE is SCOPED to the current workspace and costs one walk of ITS\n";
-    std::cout << "    members, not a sweep of every area slot. CLOSE ALL is the old everywhere\n";
-    std::cout << "    behaviour and is the only form that also reconciles unregistered areas.\n";
-    std::cout << "  - SET RECURSION ON|OFF decides whether a CLOSE descends into nested\n";
-    std::cout << "    workspaces. OFF still permits multiple workspaces -- they are parallel\n";
-    std::cout << "    rather than nested -- and a skipped child is reported, never silent.\n";
+    std::cout << message_text(MessageId::WorkspaceUsage);
+    std::cout << message_text(MessageId::WorkspaceNotes);
 }
 
 std::string workspace_last_loaded_file() {
@@ -5705,20 +5610,19 @@ static bool workspace_enter_for_open(const std::string& nm, const fs::path& dir)
             // ceremony, not safety.
             origins[existing] = want;
         } else if (!same_dir_key(it->second, want)) {
-            std::cout << "WORKSPACE OPEN: refused. The name " << nm
-                      << " is already the workspace for a DIFFERENT directory.\n"
-                      << "  open  : " << it->second << "\n"
-                      << "  asked : " << want << "\n"
-                      << "  Two directories cannot share one workspace name -- the name is the\n"
-                      << "  handle a person uses. Use WORKSPACE OPEN <dir> AS <name>.\n";
+            std::cout << message_text(MessageId::WorkspaceNameConflict,
+                {{"name", workspace_value(nm)},
+                 {"current", workspace_value(it->second)},
+                 {"requested", workspace_value(want)}});
             return false;
         }
         if (!xbase::workspace::set_current_handle(existing)) {
-            std::cout << "WORKSPACE OPEN: could not enter workspace " << nm << ".\n";
+            std::cout << message_text(MessageId::WorkspaceEnterFailed, {{"name", workspace_value(nm)}});
             return false;
         }
-        std::cout << "WORKSPACE OPEN: re-entering workspace " << existing
-                  << " (" << nm << "); adding only what is not already open.\n";
+        std::cout << message_text(MessageId::WorkspaceReenter,
+            {{"handle", workspace_value(existing)},
+             {"name", workspace_value(nm)}});
         return true;
     }
 
@@ -5731,14 +5635,14 @@ static bool workspace_enter_for_open(const std::string& nm, const fs::path& dir)
     std::string derr;
     if (!ws_memo::ensure_durable_workspace(nm, wsId, adopted, derr)) {
         std::cout << (derr.empty()
-                        ? std::string("WORKSPACE OPEN: could not allocate a durable WS_ID.")
+                        ? std::string(message_text(MessageId::WorkspaceOpenAllocate))
                         : derr) << "\n";
-        std::cout << "  Nothing was opened.\n";
+        std::cout << message_text(MessageId::WorkspaceNothingOpened);
         return false;
     }
     const std::uint64_t h = xbase::workspace::create(nm, 0);
     if (h == 0) {
-        std::cout << "WORKSPACE OPEN: could not create workspace " << nm << ".\n";
+        std::cout << message_text(MessageId::WorkspaceCreateFailed, {{"name", workspace_value(nm)}});
         return false;
     }
     // R131 Q2 -- INHERIT. A workspace is stamped with the environment that was
@@ -5747,20 +5651,22 @@ static bool workspace_enter_for_open(const std::string& nm, const fs::path& dir)
     cli::workspace_roots_ensure_stamped(xbase::workspace::current_handle());
     cli::workspace_roots_bind_from_slots(h);
     if (!xbase::workspace::set_ws_id(h, wsId)) {
-        std::cout << "WORKSPACE OPEN: handle " << h << " would not take WS_ID " << wsId
-                  << ". The catalog row stands; the runtime handle does not know about it.\n";
+        std::cout << message_text(MessageId::WorkspaceIdRejected,
+            {{"handle", workspace_value(h)},
+             {"id", workspace_value(wsId)}});
     }
     if (!xbase::workspace::set_current_handle(h)) {
-        std::cout << "WORKSPACE OPEN: created workspace " << nm
-                  << " but could not enter it.\n";
+        std::cout << message_text(MessageId::WorkspaceCreatedNotEntered, {{"name", workspace_value(nm)}});
         return false;
     }
     workspace_origin_table()[h] = want;
-    std::cout << "WORKSPACE OPEN: workspace " << h << "  name " << nm
-              << "  WS_ID " << wsId << "  <- " << s8(dir) << "\n";
+    std::cout << message_text(MessageId::WorkspaceOpenWorkspace,
+        {{"handle", workspace_value(h)},
+         {"name", workspace_value(nm)},
+         {"id", workspace_value(wsId)},
+         {"path", workspace_value(s8(dir))}});
     if (adopted) {
-        std::cout << "  ADOPTED the durable identity this name already holds in the "
-                     "catalog.\n";
+        std::cout << message_text(MessageId::WorkspaceAdopted);
     }
     return true;
 }
@@ -5806,11 +5712,12 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // that never fired. Every line here is a FIELD of the membership,
             // not a summary of it, so a spec can go red on contents.
             const auto hs = xbase::workspace::handles();
-            std::cout << "WORKSPACE REGISTRY (runtime membership)\n";
-            std::cout << "  current handle : " << xbase::workspace::current_handle() << "\n";
-            std::cout << "  recursion      : "
-                      << (xbase::workspace::recursion_enabled() ? "ON" : "OFF") << "\n";
-            std::cout << "  workspaces     : " << hs.size() << "\n";
+            std::cout << message_text(MessageId::WorkspaceRegistry);
+            std::cout << message_text(MessageId::WorkspaceCurrentHandle,
+                {{"handle", workspace_value(xbase::workspace::current_handle())}});
+            std::cout << message_text(MessageId::WorkspaceRecursion,
+                {{"state", workspace_value((xbase::workspace::recursion_enabled() ? "ON" : "OFF"))}});
+            std::cout << message_text(MessageId::WorkspaceWorkspaceCount, {{"count", workspace_value(hs.size())}});
             for (const auto h : hs) {
                 const auto mem = xbase::workspace::members(h);
                 // AIF-078 stage 3 added parent and depth. They are printed as
@@ -5823,13 +5730,14 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 // because 0 is not a legal WS_ID and printing it bare would
                 // invite someone to compare against it.
                 const std::uint64_t wsid = xbase::workspace::ws_id_of(h);
-                std::cout << "  handle " << h
-                          << "  name " << xbase::workspace::name_of(h)
-                          << "  parent " << xbase::workspace::parent_of(h)
-                          << "  depth " << xbase::workspace::depth_of(h)
-                          << "  members " << mem.size()
-                          << "  WS_ID " << (wsid ? std::to_string(wsid)
-                                                 : std::string("(none yet)")) << "\n";
+                std::cout << message_text(MessageId::WorkspaceRegistryRow,
+                    {{"handle", workspace_value(h)},
+                     {"name", workspace_value(xbase::workspace::name_of(h))},
+                     {"parent", workspace_value(xbase::workspace::parent_of(h))},
+                     {"depth", workspace_value(xbase::workspace::depth_of(h))},
+                     {"members", workspace_value(mem.size())},
+                     {"id", workspace_value((wsid ? std::to_string(wsid)
+                                                 : std::string(message_text(MessageId::WorkspaceNoId))))}});
                 for (std::size_t i = 0; i < mem.size(); ++i) {
                     if (mem[i] < 0) continue;   // vacated local slot, awaiting reuse
                     // 0-based, matching the engine slot beside it (owner ruling
@@ -5848,9 +5756,10 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                         (eng_for_handle && mem[i] >= 0 && mem[i] < xbase::MAX_AREA)
                             ? eng_for_handle->area(mem[i]).areaHandle()
                             : 0;
-                    std::cout << "    local " << i
-                              << "  engine slot " << mem[i]
-                              << "  area handle " << ah << "\n";
+                    std::cout << message_text(MessageId::WorkspaceMember,
+                        {{"local", workspace_value(i)},
+                         {"slot", workspace_value(mem[i])},
+                         {"handle", workspace_value(ah)}});
                 }
             }
 
@@ -5864,13 +5773,13 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // zero: "absent" and "not instrumented" must not look alike.
             {
                 const std::size_t amb = cli::ambiguity_count();
-                std::cout << "  name ambiguity : " << amb << " resolution(s)\n";
+                std::cout << message_text(MessageId::WorkspaceAmbiguities, {{"count", workspace_value(amb)}});
                 for (const auto& h2 : cli::ambiguity_ledger()) {
-                    std::cout << "    name " << h2.name
-                              << "  site " << h2.site
-                              << "  chose area " << h2.chosen_slot
-                              << "  hits " << h2.hits
-                              << "  candidates";
+                    std::cout << message_text(MessageId::WorkspaceResolution,
+                        {{"name", workspace_value(h2.name)},
+                         {"site", workspace_value(h2.site)},
+                         {"area", workspace_value(h2.chosen_slot)},
+                         {"hits", workspace_value(h2.hits)}});
                     for (std::size_t k = 0; k < h2.engine_slots.size(); ++k) {
                         std::cout << " ws" << h2.ws_handles[k]
                                   << ":a" << h2.engine_slots[k];
@@ -5907,8 +5816,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // half-born to roll back.
             auto toks = split_tokens(rest_of_args);
             if (toks.empty()) {
-                std::cout << "WORKSPACE NEW: missing name.\n";
-                std::cout << "  Use: WORKSPACE NEW <name> [UNDER <parent-name-or-handle>]\n";
+                std::cout << message_text(MessageId::WorkspaceNewName);
                 return;
             }
 
@@ -5917,27 +5825,25 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
 
             if (toks.size() >= 2) {
                 if (!ci_equal(toks[1], "under") || toks.size() < 3) {
-                    std::cout << "WORKSPACE NEW: unexpected '" << toks[1] << "'.\n";
-                    std::cout << "  Use: WORKSPACE NEW <name> [UNDER <parent-name-or-handle>]\n";
+                    std::cout << message_text(MessageId::WorkspaceUnexpected, {{"token", workspace_value(toks[1])}});
+                    std::cout << message_text(MessageId::WorkspaceNewSyntax);
                     return;
                 }
                 parent = resolve_workspace_token(toks[2]);
                 if (parent == 0) {
-                    std::cout << "WORKSPACE NEW: no such parent workspace: " << toks[2] << "\n";
+                    std::cout << message_text(MessageId::WorkspaceNoParent, {{"name", workspace_value(toks[2])}});
                     return;
                 }
             }
 
             if (xbase::workspace::find_by_name_ci(nm) != 0) {
-                std::cout << "WORKSPACE NEW: a workspace named " << nm
-                          << " already exists; names are the handle a person uses "
-                             "and two of them is an ambiguity, not a convenience.\n";
+                std::cout << message_text(MessageId::WorkspaceDuplicate, {{"name", workspace_value(nm)}});
                 return;
             }
 
             const int entry_area = workspace_entry_area(0);
             if (entry_area < 0) {
-                std::cout << "WORKSPACE NEW: no unused area available; close a table first. Nothing was created.\n";
+                std::cout << message_text(MessageId::WorkspaceNoFreeNew);
                 return;
             }
 
@@ -5959,11 +5865,8 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             if (parent != 0) {
                 parentWsId = xbase::workspace::ws_id_of(parent);
                 if (parentWsId == 0) {
-                    std::cout << "WORKSPACE NEW: refused -- the parent workspace has no"
-                                 " durable identity yet, so its containment cannot be"
-                                 " recorded.\n";
-                    std::cout << "  A parent must be durable before a child can name it"
-                                 " (R137). Nothing was created.\n";
+                    std::cout << message_text(MessageId::WorkspaceParentTransient);
+                    std::cout << message_text(MessageId::WorkspaceParentRequired);
                     return;
                 }
                 newDepth = xbase::workspace::depth_of(parent) + 1;
@@ -5971,19 +5874,16 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             if (!ws_memo::ensure_durable_workspace(nm, wsId, adopted, derr,
                                                    parentWsId, newDepth)) {
                 std::cout << (derr.empty()
-                                ? std::string("WORKSPACE NEW: could not allocate a durable "
-                                              "WS_ID.")
+                                ? std::string(message_text(MessageId::WorkspaceNewAllocate))
                                 : derr)
                           << "\n";
-                std::cout << "  Nothing was created. A workspace is born durable "
-                             "(AIF-078 D10.1), so a catalog that cannot be written "
-                             "is a refusal, not a warning.\n";
+                std::cout << message_text(MessageId::WorkspaceBirthRefused);
                 return;
             }
 
             const std::uint64_t h = xbase::workspace::create(nm, parent);
             if (h == 0) {
-                std::cout << "WORKSPACE NEW: refused.\n";
+                std::cout << message_text(MessageId::WorkspaceNewRefused);
                 return;
             }
             // R131 Q2 -- INHERIT, ruled 2026-08-29. The new workspace is
@@ -6004,28 +5904,28 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // zero id, and a RE-stamp with a different id -- and the house
             // rule is to count successes rather than attempts.
             if (!xbase::workspace::set_ws_id(h, wsId)) {
-                std::cout << "WORKSPACE NEW: handle " << h << " would not take WS_ID "
-                          << wsId << ". The catalog row stands; the runtime handle "
-                             "does not know about it.\n";
+                std::cout << message_text(MessageId::WorkspaceNewIdRejected,
+                    {{"handle", workspace_value(h)},
+                     {"id", workspace_value(wsId)}});
             }
 
-            std::cout << "WORKSPACE NEW: handle " << h << "  name " << nm
-                      << "  parent " << parent
-                      << "  depth " << xbase::workspace::depth_of(h)
-                      << "  WS_ID " << wsId << "\n";
+            std::cout << message_text(MessageId::WorkspaceCreated,
+                {{"handle", workspace_value(h)},
+                 {"name", workspace_value(nm)},
+                 {"parent", workspace_value(parent)},
+                 {"depth", workspace_value(xbase::workspace::depth_of(h))},
+                 {"id", workspace_value(wsId)}});
             if (adopted) {
                 // Announced, never silent: adopting is a different act from
                 // minting, and a person who expected a fresh id needs to be
                 // told their name already meant something.
-                std::cout << "  ADOPTED the durable identity this name already holds "
-                             "in the catalog. WS_NAME is the key, so a live chain "
-                             "under this name keeps its WS_ID rather than gaining "
-                             "a second one.\n";
+                std::cout << message_text(MessageId::WorkspaceAdoptedChain);
             }
             xbase::workspace::set_current_handle(h);
             (void)select_engine_area(entry_area);
-            std::cout << "  Current workspace: " << nm << "; area " << entry_area
-                      << " (no table open). New tables join this workspace.\n";
+            std::cout << message_text(MessageId::WorkspaceNewCurrent,
+                {{"name", workspace_value(nm)},
+                 {"area", workspace_value(entry_area)}});
 
         } else if (sub_command == "destroy") {
             // AIF-078 D10.3 (steward, 2026-08-23: "it is the same lane").
@@ -6051,8 +5951,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // is the exact shape this lane keeps finding.
             auto toks = split_tokens(rest_of_args);
             if (toks.empty()) {
-                std::cout << "WORKSPACE DESTROY: missing target.\n";
-                std::cout << "  Use: WORKSPACE DESTROY <name-or-handle>\n";
+                std::cout << message_text(MessageId::WorkspaceDestroyTarget);
                 return;
             }
 
@@ -6068,57 +5967,47 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 // namespace and the dispatch does not.
                 const std::uint64_t head = ws_memo::catalog_live_head_id(toks[0]);
                 if (head == 0) {
-                    std::cout << "WORKSPACE DESTROY: no such workspace: " << toks[0] << "\n";
+                    std::cout << message_text(MessageId::WorkspaceMissingWorkspace, {{"name", workspace_value(toks[0])}});
                     return;
                 }
-                std::cout << "WORKSPACE DESTROY: no handle for '" << toks[0]
-                          << "' in this session -- but the CATALOG HOLDS A LIVE ROW"
-                             " for that name, WS_ID " << head << ".\n";
-                std::cout << "  This is a CATALOG-ONLY HEAD. DESTROY resolves names through the\n"
-                             "  RUNTIME registry, so it cannot reach the row, and the bare\n"
-                             "  'no such workspace' it used to answer read as though the name\n"
-                             "  were free. It is not: the next WORKSPACE NEW would ADOPT it.\n";
-                std::cout << "  Retire it with adopt-then-DESTROY, which is the two lines that\n"
-                             "  give the head a handle and then supersede it:\n";
-                std::cout << "      WORKSPACE NEW " << toks[0] << "\n";
-                std::cout << "      WORKSPACE DESTROY " << toks[0] << "\n";
-                std::cout << "  NEW reports ADOPTED and keeps WS_ID " << head << "; DESTROY then\n"
-                             "  supersedes it. No new row is written and no delete flag is set,\n"
-                             "  so the history stays readable. WORKSPACE DELETE reaches the same\n"
-                             "  head without adoption -- heavier, and it flags the row.\n";
+                std::cout << message_text(MessageId::WorkspaceCatalogOnly,
+                    {{"name", workspace_value(toks[0])},
+                     {"id", workspace_value(head)}});
+                std::cout << message_text(MessageId::WorkspaceAdoptInstructions);
+                std::cout << message_text(MessageId::WorkspaceAdoptSyntax, {{"name", workspace_value(toks[0])}});
+                std::cout << message_text(MessageId::WorkspaceDestroySyntax, {{"name", workspace_value(toks[0])}});
+                std::cout << message_text(MessageId::WorkspaceAdoptHistory, {{"id", workspace_value(head)}});
                 return;
             }
             if (h == xbase::workspace::kDefaultHandle) {
-                std::cout << "WORKSPACE DESTROY: DEFAULT cannot be destroyed.\n";
-                std::cout << "  Invariant I1: an area belongs to exactly ONE workspace and "
-                             "there is no null one, which needs DEFAULT to outlive every "
-                             "other workspace.\n";
+                std::cout << message_text(MessageId::WorkspaceDefaultProtected);
+                std::cout << message_text(MessageId::WorkspaceDefaultReason);
                 return;
             }
 
             const std::size_t mem = xbase::workspace::member_count(h);
             if (mem != 0) {
-                std::cout << "WORKSPACE DESTROY: refused -- workspace " << h << " ("
-                          << xbase::workspace::name_of(h) << ") still holds "
-                          << mem << " open area(s).\n";
-                std::cout << "  Close them first (WORKSPACE SWITCH " << xbase::workspace::name_of(h)
-                          << ", then WORKSPACE CLOSE). Destroy does not cascade, so it can never be the thing "
-                             "that silently orphaned an open area. Nothing was changed.\n";
+                std::cout << message_text(MessageId::WorkspaceHeldAreas,
+                    {{"handle", workspace_value(h)},
+                     {"name", workspace_value(xbase::workspace::name_of(h))},
+                     {"count", workspace_value(mem)}});
+                std::cout << message_text(MessageId::WorkspaceCloseFirst,
+                    {{"target", workspace_value(xbase::workspace::name_of(h))}});
                 return;
             }
 
             const auto kids = xbase::workspace::children(h);
             if (!kids.empty()) {
-                std::cout << "WORKSPACE DESTROY: refused -- workspace " << h << " ("
-                          << xbase::workspace::name_of(h) << ") has "
-                          << kids.size() << " nested workspace(s):\n";
+                std::cout << message_text(MessageId::WorkspaceNestedCount,
+                    {{"handle", workspace_value(h)},
+                     {"name", workspace_value(xbase::workspace::name_of(h))},
+                     {"count", workspace_value(kids.size())}});
                 for (const auto k : kids) {
-                    std::cout << "  handle " << k << "  name "
-                              << xbase::workspace::name_of(k) << "\n";
+                    std::cout << message_text(MessageId::WorkspaceChild,
+                        {{"handle", workspace_value(k)},
+                         {"name", workspace_value(xbase::workspace::name_of(k))}});
                 }
-                std::cout << "  Destroy them first. A parent removed out from under its "
-                             "children would leave their parent pointer naming a handle "
-                             "that resolves to nothing. Nothing was changed.\n";
+                std::cout << message_text(MessageId::WorkspaceChildrenFirst);
                 return;
             }
 
@@ -6133,12 +6022,10 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             std::string derr;
             if (!ws_memo::retire_durable_workspace(dnm, retired, hadRow, derr)) {
                 std::cout << (derr.empty()
-                                ? std::string("WORKSPACE DESTROY: could not retire the "
-                                              "durable row.")
+                                ? std::string(message_text(MessageId::WorkspaceDestroyFailed))
                                 : derr)
                           << "\n";
-                std::cout << "  Nothing was destroyed. The runtime workspace is untouched, "
-                             "which is the safe half to be left holding.\n";
+                std::cout << message_text(MessageId::WorkspaceNotDestroyed);
                 return;
             }
 
@@ -6152,33 +6039,26 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 // reaching here means the two disagree. Say so loudly rather
                 // than reporting a success that did not happen -- and note the
                 // catalog row IS already retired at this point.
-                std::cout << "WORKSPACE DESTROY: the runtime registry refused handle " << h
-                          << " AFTER its durable row was retired.\n";
-                std::cout << "  This should be unreachable -- the verb re-checks every "
-                             "refusal destroy() makes. The catalog now has no live row for '"
-                          << dnm << "' while the handle still exists. Report this.\n";
+                std::cout << message_text(MessageId::WorkspaceRegistryRefused, {{"handle", workspace_value(h)}});
+                std::cout << message_text(MessageId::WorkspaceRegistryConflict, {{"name", workspace_value(dnm)}});
                 return;
             }
 
-            std::cout << "WORKSPACE DESTROY: handle " << h << "  name " << dnm << "\n";
+            std::cout << message_text(MessageId::WorkspaceDestroyed,
+                {{"handle", workspace_value(h)},
+                 {"name", workspace_value(dnm)}});
             if (hadRow) {
-                std::cout << "  Durable identity RETIRED: WS_ID " << retired
-                          << " -- its live catalog row is now SUPERSEDED, so the name has "
-                             "no live row and a future WORKSPACE NEW " << dnm
-                          << " will mint a FRESH WS_ID rather than adopt this one.\n";
-                std::cout << "  History kept: every row in the chain is still there and "
-                             "still readable. A destroyed workspace leaves a record, not a "
-                             "hole.\n";
+                std::cout << message_text(MessageId::WorkspaceRetired,
+                    {{"id", workspace_value(retired)},
+                     {"name", workspace_value(dnm)}});
+                std::cout << message_text(MessageId::WorkspaceHistory);
             } else {
-                std::cout << "  No live catalog row to retire"
-                          << (known ? " (the runtime handle carried WS_ID " +
-                                      std::to_string(known) + ", which the catalog does not "
-                                      "list as live)"
-                                    : " (this workspace never had a durable identity)")
-                          << ". The runtime workspace is gone.\n";
+                std::cout << message_text(MessageId::WorkspaceGone,
+                    {{"reason", workspace_value((known ? message_text(MessageId::WorkspaceGoneId,
+                    {{"id", workspace_value(known)}})
+                                    : message_text(MessageId::WorkspaceNeverDurable)))}});
             }
-            std::cout << "  Handle " << h << " is NOT reused: a stale handle held by an area "
-                         "must resolve to 'gone' and never to somebody else.\n";
+            std::cout << message_text(MessageId::WorkspaceNoReuse, {{"handle", workspace_value(h)}});
 
         } else if (sub_command == "delete" || sub_command == "purge") {
             // AIF-078. Steward ruling 2026-08-24: shape "A -- flag, never
@@ -6229,28 +6109,19 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // DESTROY's own ordering comment is built to avoid.
             auto toks = split_tokens(rest_of_args);
             if (toks.empty()) {
-                std::cout << "WORKSPACE DELETE: missing target.\n";
-                std::cout << "  Use: WORKSPACE DELETE <name>   (WORKSPACE PURGE is an accepted alias)\n";
-                std::cout << "  Flags CATALOG ROWS by WS_NAME -- sets the delete flag and SUPERSEDED. Nothing is removed and there is deliberately no WORKSPACE PACK. This is catalog "
-                             "hygiene, not a session verb.\n";
+                std::cout << message_text(MessageId::WorkspaceDeleteUsage);
                 return;
             }
             const std::string pnm = trim_copy(toks[0]);
 
             if (xbase::workspace::find_by_name_ci(pnm) != 0) {
-                std::cout << "WORKSPACE DELETE: refused -- '" << pnm
-                          << "' is a workspace DECLARED IN THIS SESSION.\n";
-                std::cout << "  Retire it first (WORKSPACE DESTROY " << pnm
-                          << "), which supersedes its live row and releases the "
-                             "name. Deleting a declared workspace's rows would leave it "
-                             "running with no durable identity. Nothing was "
-                             "changed.\n";
+                std::cout << message_text(MessageId::WorkspaceDeleteActive, {{"name", workspace_value(pnm)}});
+                std::cout << message_text(MessageId::WorkspaceRetireFirst, {{"target", workspace_value(pnm)}});
                 return;
             }
             if (ci_equal(pnm, "DEFAULT")) {
-                std::cout << "WORKSPACE DELETE: DEFAULT cannot be deleted.\n";
-                std::cout << "  Invariant I1 needs DEFAULT to outlive every other "
-                             "workspace, and that applies to its history too.\n";
+                std::cout << message_text(MessageId::WorkspaceCannotDeleteDefault);
+                std::cout << message_text(MessageId::WorkspaceKeepDefault);
                 return;
             }
 
@@ -6258,22 +6129,17 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             std::string perr;
             if (!ws_memo::delete_durable_workspace(pnm, pr, perr)) {
                 std::cout << (perr.empty()
-                                ? std::string("WORKSPACE DELETE: the catalog write failed.")
+                                ? std::string(message_text(MessageId::WorkspaceDeleteFailed))
                                 : perr)
                           << "\n";
                 if (!pr.ids.empty()) {
-                    std::cout << "  PARTIAL: " << pr.ids.size()
-                              << " row(s) were already purged before the stop. The "
-                                 "catalog is consistent -- every purged row carries "
-                                 "BOTH the delete flag and SUPERSEDED -- but the "
-                                 "chain is not fully done. Re-run to finish.\n";
+                    std::cout << message_text(MessageId::WorkspacePartialDelete, {{"count", workspace_value(pr.ids.size())}});
                 }
                 return;
             }
 
             if (pr.ids.empty() && pr.already.empty()) {
-                std::cout << "WORKSPACE DELETE: no catalog rows carry the name '"
-                          << pnm << "'. Nothing was changed.\n";
+                std::cout << message_text(MessageId::WorkspaceNoRows, {{"name", workspace_value(pnm)}});
                 return;
             }
 
@@ -6283,7 +6149,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 }
             };
 
-            std::cout << "WORKSPACE DELETE: name " << pnm << "\n";
+            std::cout << message_text(MessageId::WorkspaceDeleteName, {{"name", workspace_value(pnm)}});
             // WHAT THE RENAME BOUGHT, VISIBLE HERE. Under the old name this
             // block needed four paragraphs explaining that nothing was removed,
             // because the verb was called PURGE and the behaviour was the
@@ -6292,33 +6158,26 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // left is the one thing the vocabulary does NOT say -- that there is
             // deliberately no WORKSPACE PACK, and why.
             if (pr.ids.empty()) {
-                std::cout << "  Nothing to do: all " << pr.already.size()
-                          << " row(s) for this name were ALREADY deleted, WS_ID";
+                std::cout << message_text(MessageId::WorkspaceAlreadyDeleted,
+                    {{"count", workspace_value(pr.already.size())}});
                 say_ids(pr.already);
                 std::cout << "\n";
             } else {
-                std::cout << "  Deleted " << pr.ids.size() << " row(s), WS_ID";
+                std::cout << message_text(MessageId::WorkspaceDeleted, {{"count", workspace_value(pr.ids.size())}});
                 say_ids(pr.ids);
                 std::cout << "\n";
                 if (!pr.already.empty()) {
-                    std::cout << "  " << pr.already.size()
-                              << " further row(s) were ALREADY deleted and did not change, WS_ID";
+                    std::cout << message_text(MessageId::WorkspaceUnchangedRows,
+                        {{"count", workspace_value(pr.already.size())}});
                     say_ids(pr.already);
                     std::cout << "\n";
                 }
             }
             if (pr.had_live) {
-                std::cout << "  One of them was a LIVE HEAD: a WORKSPACE NEW " << pnm
-                          << " would have ADOPTED it and inherited whatever the last "
-                             "run left in that row. It will now mint fresh.\n";
+                std::cout << message_text(MessageId::WorkspaceDeletedHead, {{"name", workspace_value(pnm)}});
             }
-            std::cout << "  HIGH-WATER MARK PRESERVED: the next WS_ID is still "
-                      << (pr.high + 1) << ".\n";
-            std::cout << "  THERE IS DELIBERATELY NO WORKSPACE PACK. Allocation is "
-                         "max(WS_ID)+1 derived from the surviving rows, so the "
-                         "deleted rows must keep being COUNTED. Pack this catalog "
-                         "and the next WORKSPACE NEW would inherit a deleted "
-                         "workspace's durable identity.\n";
+            std::cout << message_text(MessageId::WorkspaceHighWater, {{"id", workspace_value((pr.high + 1))}});
+            std::cout << message_text(MessageId::WorkspaceNoPack);
             // CORRECTED 2026-08-24, same day, by AIF-123. This line used to say
             // "LOCATE reaches them even with SET DELETED ON", which was true of
             // the engine when it was written and stopped being true a few hours
@@ -6327,25 +6186,22 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // the engine changes, or it becomes the most authoritative wrong
             // answer in the system -- the user reads it at the moment of doing
             // the thing.
-            std::cout << "  The rows are hidden under SET DELETED ON and visible under "
-                         "SET DELETED OFF (AIF-123). What stops a WORKSPACE NEW "
-                         "adopting them is SUPERSEDED, not the delete flag.\n";
+            std::cout << message_text(MessageId::WorkspaceDeletedVisibility);
 
         } else if (sub_command == "switch") {
             auto toks = split_tokens(rest_of_args);
             if (toks.empty()) {
-                std::cout << "WORKSPACE SWITCH: missing target.\n";
-                std::cout << "  Use: WORKSPACE SWITCH <name-or-handle>\n";
+                std::cout << message_text(MessageId::WorkspaceSwitchTarget);
                 return;
             }
             const std::uint64_t h = resolve_workspace_token(toks[0]);
             if (h == 0) {
-                std::cout << "WORKSPACE SWITCH: no such workspace: " << toks[0] << "\n";
+                std::cout << message_text(MessageId::WorkspaceSwitchMissing, {{"name", workspace_value(toks[0])}});
                 return;
             }
             const int entry_area = workspace_entry_area(h);
             if (entry_area < 0) {
-                std::cout << "WORKSPACE SWITCH: destination is empty and no unused area is available; close a table first.\n";
+                std::cout << message_text(MessageId::WorkspaceSwitchFull);
                 return;
             }
             // R131. STAMP THE ONE WE ARE LEAVING FIRST, and the order is
@@ -6360,10 +6216,11 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             cli::workspace_roots_ensure_stamped(xbase::workspace::current_handle());
 
             xbase::workspace::set_current_handle(h);
-            std::cout << "WORKSPACE SWITCH: current handle " << h
-                      << " (" << xbase::workspace::name_of(h) << ")"
-                      << ", depth " << xbase::workspace::depth_of(h)
-                      << ", members " << xbase::workspace::member_count(h) << "\n";
+            std::cout << message_text(MessageId::WorkspaceSwitched,
+                {{"handle", workspace_value(h)},
+                 {"name", workspace_value(xbase::workspace::name_of(h))},
+                 {"depth", workspace_value(xbase::workspace::depth_of(h))},
+                 {"members", workspace_value(xbase::workspace::member_count(h))}});
 
             // R131 sec 1 and 11.2: the environment follows the workspace. This
             // is the line that closes sec 3's founding defect -- MCC's
@@ -6373,23 +6230,22 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             cli::workspace_roots_ensure_stamped(h);
             (void)cli::workspace_roots_apply_to_slots(h);
             (void)select_engine_area(entry_area);
-            std::cout << "  Current area: " << entry_area
-                      << (get_area_0based(entry_area).isOpen() ? "\n" : " (no table open)\n");
+            std::cout << message_text(MessageId::WorkspaceCurrentArea,
+                {{"area", workspace_value(entry_area)},
+                 {"note", workspace_value((get_area_0based(entry_area).isOpen() ? "\n" : message_text(MessageId::WorkspaceNoOpen)))}});
 
         } else if (sub_command == "add") {
             auto toks = split_tokens(rest_of_args);
 
             if (toks.empty()) {
-                std::cout << "WORKSPACE ADD: missing DBF target.\n";
-                std::cout << "  Use: WORKSPACE ADD <file.dbf> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [TABLE]\n";
+                std::cout << message_text(MessageId::WorkspaceAddTarget);
                 return;
             }
 
             if (ci_equal(toks[0], "cnx") || ci_equal(toks[0], "inx") ||
                 ci_equal(toks[0], "idx") || ci_equal(toks[0], "cdx") ||
                 ci_equal(toks[0], "auto") || parse_noindex_ci(toks[0])) {
-                std::cout << "WORKSPACE ADD: target must come first.\n";
-                std::cout << "  Use: WORKSPACE ADD <target> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [TABLE]\n";
+                std::cout << message_text(MessageId::WorkspaceAddFirst);
                 return;
             }
 
@@ -6402,7 +6258,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 const std::string& tok = toks[i];
 
                 if (parse_recursive_ci(tok)) {
-                    std::cout << "WORKSPACE ADD: recursive is not supported for single-table add.\n";
+                    std::cout << message_text(MessageId::WorkspaceSingleRecursive);
                     return;
                 }
                 if (parse_fallback_ci(tok)) { want_fallback = true; continue; }
@@ -6414,33 +6270,33 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                     continue;
                 }
 
-                std::cout << "WORKSPACE ADD: unknown option '" << tok << "' (ignored).\n";
+                std::cout << message_text(MessageId::WorkspaceUnknownAdd, {{"option", workspace_value(tok)}});
             }
 
             if (want_fallback && indexMode == IndexMode::None) {
-                std::cout << "WORKSPACE ADD: FALLBACK ignored (CNX/INX/CDX not specified).\n";
+                std::cout << message_text(MessageId::WorkspaceAddFallback);
                 want_fallback = false;
             }
 
             spec = resolve_open_target(spec);
             if (!fs::exists(spec) || !fs::is_regular_file(spec) || !ieq_ext(spec, ".dbf")) {
-                std::cout << "WORKSPACE ADD: Path not found or unsupported: " << s8(spec) << "\n";
-                std::cout << "  Use: WORKSPACE ADD <file.dbf> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [TABLE]\n";
+                std::cout << message_text(MessageId::WorkspaceAddPath, {{"path", workspace_value(s8(spec))}});
+                std::cout << message_text(MessageId::WorkspaceAddSyntax);
                 return;
             }
 
             const int dup_area = find_open_area_for_path(spec);
             if (dup_area >= 0) {
-                std::cout << "WORKSPACE ADD: table already open in area " << dup_area
-                          << ": " << s8(spec) << "\n";
+                std::cout << message_text(MessageId::WorkspaceAlreadyInArea,
+                    {{"area", workspace_value(dup_area)},
+                     {"file", workspace_value(s8(spec))}});
                 (void)select_engine_area(dup_area);
                 return;
             }
 
             const int area0 = first_closed_area_index();
             if (area0 < 0) {
-                std::cout << "WORKSPACE ADD: no free work area is available"
-                          << " (MAX_AREA=" << xbase::MAX_AREA << ").\n";
+                std::cout << message_text(MessageId::WorkspaceAddFull, {{"limit", workspace_value(xbase::MAX_AREA)}});
                 return;
             }
 
@@ -6463,14 +6319,14 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 } catch (const std::exception& ex) {
                     r.indexError = ex.what();
                 } catch (...) {
-                    r.indexError = "unknown index attach error";
+                    r.indexError = message_text(MessageId::WorkspaceAttachError);
                 }
             }
 
-            std::cout << "WORKSPACE ADD: opening single table into area " << area0
-                      << ": " << s8(spec)
-                      << (want_table ? " [TABLE]" : "")
-                      << "\n";
+            std::cout << message_text(MessageId::WorkspaceAdding,
+                {{"area", workspace_value(area0)},
+                 {"file", workspace_value(s8(spec))},
+                 {"options", workspace_value((want_table ? " [TABLE]" : ""))}});
             print_open_results(std::vector<OpenResult>{r});
 
             if (r.opened) {
@@ -6478,11 +6334,11 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
 #if HAVE_TABLE
                 if (want_table) {
                     table_enable_for_area_if_open(area0);
-                    std::cout << "WORKSPACE ADD: TABLE enabled for area " << area0 << ".\n";
+                    std::cout << message_text(MessageId::WorkspaceAddTable, {{"area", workspace_value(area0)}});
                 }
 #else
                 if (want_table) {
-                    std::cout << "WORKSPACE ADD: TABLE requested but table_state module not present.\n";
+                    std::cout << message_text(MessageId::WorkspaceAddNoTable);
                 }
 #endif
                 refresh_relations_if_enabled_safe();
@@ -6494,8 +6350,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             if (!toks.empty() && (ci_equal(toks[0], "cnx") || ci_equal(toks[0], "inx") ||
                                   ci_equal(toks[0], "idx") || ci_equal(toks[0], "cdx") ||
                                   ci_equal(toks[0], "auto") || parse_noindex_ci(toks[0]))) {
-                std::cout << "WORKSPACE OPEN: target must come first.\n";
-                std::cout << "  Use: WORKSPACE OPEN <target> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [recursive] [TABLE]\n";
+                std::cout << message_text(MessageId::WorkspaceOpenFirst);
                 return;
             }
 
@@ -6511,7 +6366,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
 
                 if (ci_equal(tok, "as")) {
                     if (i + 1 >= toks.size()) {
-                        std::cout << "WORKSPACE OPEN: AS needs a workspace name.\n";
+                        std::cout << message_text(MessageId::WorkspaceAsName);
                         return;
                     }
                     as_name = toks[++i];
@@ -6527,18 +6382,18 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                     continue;
                 }
 
-                std::cout << "WORKSPACE OPEN: unknown option '" << tok << "' (ignored).\n";
+                std::cout << message_text(MessageId::WorkspaceUnknownOpen, {{"option", workspace_value(tok)}});
             }
 
             if (want_fallback && indexMode == IndexMode::None) {
-                std::cout << "WORKSPACE OPEN: FALLBACK ignored (CNX/INX/CDX not specified).\n";
+                std::cout << message_text(MessageId::WorkspaceOpenFallback);
                 want_fallback = false;
             }
 
             try {
                 auto* eng = shell_engine();
                 if (eng && !dottalk::dirty::maybe_prompt_all(*eng, "WORKSPACE OPEN")) {
-                    std::cout << "WORKSPACE OPEN canceled.\n";
+                    std::cout << message_text(MessageId::WorkspaceOpenCanceled);
                     return;
                 }
             } catch (...) {}
@@ -6595,17 +6450,17 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                     const std::uint64_t cur_h = xbase::workspace::current_handle();
                     std::string cur_nm = xbase::workspace::name_of(cur_h);
                     if (cur_nm.empty()) cur_nm = "DEFAULT";
-                    std::cout << "WORKSPACE OPEN: opening into the CURRENT workspace "
-                              << cur_h << " (" << cur_nm << ").\n"
-                              << "  Use WORKSPACE OPEN <dir> AS <name> for a workspace of its own.\n";
+                    std::cout << message_text(MessageId::WorkspaceOpenCurrent,
+                        {{"handle", workspace_value(cur_h)},
+                         {"name", workspace_value(cur_nm)}});
                 }
 
-                std::cout << "WORKSPACE OPEN: scanning directory: " << s8(spec)
-                          << (want_recursive ? " (recursive=stub)" : "")
-                          << (mode_tag() ? (string(" [") + mode_tag() + "]") : "")
-                          << (want_fallback && mode_tag() ? " [FALLBACK]" : "")
-                          << (want_table ? " [TABLE]" : "")
-                          << "\n";
+                std::cout << message_text(MessageId::WorkspaceScan,
+                    {{"directory", workspace_value(s8(spec))},
+                     {"recursive", workspace_value((want_recursive ? message_text(MessageId::WorkspaceRecursiveStub) : ""))},
+                     {"mode", workspace_value((mode_tag() ? (string(" [") + mode_tag() + "]") : ""))},
+                     {"fallback", workspace_value((want_fallback && mode_tag() ? " [FALLBACK]" : ""))},
+                     {"table", workspace_value((want_table ? " [TABLE]" : ""))}});
 
                 auto results = want_recursive
                     ? workspace_open_directory_recursive(spec, indexMode, want_fallback)
@@ -6616,22 +6471,21 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
 #if HAVE_TABLE
                 if (want_table) {
                     const int n = table_enable_for_results(results);
-                    std::cout << "WORKSPACE OPEN: TABLE enabled for " << n << " opened area(s).\n";
+                    std::cout << message_text(MessageId::WorkspaceTableEnabled, {{"count", workspace_value(n)}});
                 }
 #else
                 if (want_table) {
-                    std::cout << "WORKSPACE OPEN: TABLE requested but table_state module not present.\n";
+                    std::cout << message_text(MessageId::WorkspaceNoTableModule);
                 }
 #endif
 
             } else if (fs::exists(spec) && fs::is_regular_file(spec) && ieq_ext(spec, ".dbf")) {
-                std::cout << "WORKSPACE OPEN: opening single table into current area"
-                          << (get_area_index(current) >= 0 ? (" " + std::to_string(get_area_index(current))) : "")
-                          << ": " << s8(spec)
-                          << (mode_tag() ? (string(" [") + mode_tag() + "]") : "")
-                          << (want_fallback && mode_tag() ? " [FALLBACK]" : "")
-                          << (want_table ? " [TABLE]" : "")
-                          << "\n";
+                std::cout << message_text(MessageId::WorkspaceOpenSingle,
+                    {{"area", workspace_value((get_area_index(current) >= 0 ? (" " + std::to_string(get_area_index(current))) : ""))},
+                     {"file", workspace_value(s8(spec))},
+                     {"mode", workspace_value((mode_tag() ? (string(" [") + mode_tag() + "]") : ""))},
+                     {"fallback", workspace_value((want_fallback && mode_tag() ? " [FALLBACK]" : ""))},
+                     {"table", workspace_value((want_table ? " [TABLE]" : ""))}});
 
                 OpenResult r = workspace_open_single_into_current(current, spec, indexMode, want_fallback);
                 print_open_results(std::vector<OpenResult>{r});
@@ -6639,30 +6493,17 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
 #if HAVE_TABLE
                 if (want_table && r.opened && r.area >= 0) {
                     table_enable_for_area_if_open(r.area);
-                    std::cout << "WORKSPACE OPEN: TABLE enabled for area " << r.area << ".\n";
+                    std::cout << message_text(MessageId::WorkspaceOpenTable, {{"area", workspace_value(r.area)}});
                 }
 #else
                 if (want_table) {
-                    std::cout << "WORKSPACE OPEN: TABLE requested but table_state module not present.\n";
+                    std::cout << message_text(MessageId::WorkspaceNoTableModule);
                 }
 #endif
 
             } else {
-                std::cout << "WORKSPACE OPEN: Path not found or unsupported: " << s8(spec) << "\n";
-                std::cout << "Usage:\n";
-                std::cout << "  WORKSPACE OPEN [<dir>]                      (Open all tables in dir)\n";
-                std::cout << "  WORKSPACE OPEN <dir> recursive             (STUB)\n";
-                std::cout << "  WORKSPACE OPEN <file.dbf>                  (Open single table in current area)\n";
-                std::cout << "  WORKSPACE OPEN <target> CNX [FALLBACK] [recursive] [TABLE]\n";
-                std::cout << "  WORKSPACE OPEN <target> INX|IDX [FALLBACK] [recursive] [TABLE]\n";
-                std::cout << "  WORKSPACE OPEN <target> CDX [FALLBACK] [recursive] [TABLE]   (LMDB)\n";
-                std::cout << "  WORKSPACE OPEN <target> NOINDEX [recursive] [TABLE]\n";
-                std::cout << "Notes:\n";
-                std::cout << "  - <target> is always the first argument after OPEN.\n";
-                std::cout << "  - Relative targets resolve from SETPATH/INIT slots, primarily DBF.\n";
-                std::cout << "  - WORKSPACE OPEN dbf uses the DBF slot directly.\n";
-                std::cout << "  - Bare stems like WORKSPACE OPEN students try <DBF>/students.dbf.\n";
-                std::cout << "  - Without CNX/INX/CDX, indexes are chosen by DBF flavor: true x64/v128 CDX, classic VFP/v32 CNX.\n";
+                std::cout << message_text(MessageId::WorkspaceOpenPath, {{"path", workspace_value(s8(spec))}});
+                std::cout << message_text(MessageId::WorkspaceOpenUsage);
             }
             // WORKSPACE OPEN is ADDITIVE since R128: it enters a workspace and
             // then may open zero, one, or many tables into it, closing nothing.
@@ -6674,7 +6515,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             try {
                 auto* eng = shell_engine();
                 if (eng && !dottalk::dirty::maybe_prompt_all(*eng, "WORKSPACE CLOSE")) {
-                    std::cout << "WORKSPACE CLOSE canceled.\n";
+                    std::cout << message_text(MessageId::WorkspaceCloseCanceled);
                     return;
                 }
             } catch (...) {}
@@ -6708,8 +6549,9 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                                 }
                             }
                         } else {
-                            std::cout << "WORKSPACE CLOSE: Area out of range: " << n
-                                      << " (0.." << (xbase::MAX_AREA - 1) << ")\n";
+                            std::cout << message_text(MessageId::WorkspaceCloseRange,
+                                {{"area", workspace_value(n)},
+                                 {"max", workspace_value((xbase::MAX_AREA - 1))}});
                         }
                     } else {
                         total_closed += workspace_close_matching_token(tok);
@@ -6720,8 +6562,8 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 if (total_closed > 0) clear_relations_all_safe();
 #endif
 
-                if (total_closed == 0) std::cout << "WORKSPACE: No matching open areas to close.\n";
-                else std::cout << "WORKSPACE: " << total_closed << " area(s) closed.\n";
+                if (total_closed == 0) std::cout << message_text(MessageId::WorkspaceNoMatch);
+                else std::cout << message_text(MessageId::WorkspaceClosedAreas, {{"count", workspace_value(total_closed)}});
             }
 
             // WORKSPACE CLOSE invalidates area membership and relation anchors.
@@ -6789,10 +6631,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
 
             // ---- version contradictions, judged once and order-independently -
             if (ver_twice) {
-                std::cout << "WORKSPACE SAVE: refused -- the format version is named"
-                             " more than once.\n";
-                std::cout << "  Say V2 or V3 exactly once, or neither. Nothing was"
-                             " saved.\n";
+                std::cout << message_text(MessageId::WorkspaceDuplicateVersion);
                 return;
             }
             if (as_minidb && ver_declared && ver == 2) {
@@ -6803,12 +6642,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 // stated intent without saying so -- the same reason NEW ...
                 // UNDER a parent with no durable identity refuses instead of
                 // recording 0.
-                std::cout << "WORKSPACE SAVE: refused -- MINIDB cannot be saved as"
-                             " V2.\n";
-                std::cout << "  A MINIDB container carries table BYTES and its"
-                             " embedded posture must be self-locating to survive"
-                             " being re-pointed at RAM, which is what V3 adds.\n";
-                std::cout << "  Drop the V2, or say V3. Nothing was saved.\n";
+                std::cout << message_text(MessageId::WorkspaceMiniV2);
                 return;
             }
             if (as_minidb) ver = 3;   // implied, and now stated in one place
@@ -6819,11 +6653,10 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             const SaveScope scope = compute_save_scope(save_all);
 
             if (to_memo) {
-                if (wsargs.empty()) std::cout << "WORKSPACE SAVE: missing workspace name before MEMO.\n";
+                if (wsargs.empty()) std::cout << message_text(MessageId::WorkspaceSaveName);
                 else { report_save_scope(scope); ws_memo::save_to_memo(wsargs, ver, as_minidb, scope); }
             } else if (as_minidb) {
-                std::cout << "WORKSPACE SAVE: MINIDB is a memo carrier "
-                             "(WORKSPACE SAVE <name> MEMO MINIDB).\n";
+                std::cout << message_text(MessageId::WorkspaceMiniMemo);
             } else {
                 fs::path out = wsargs.empty() ? fs::path("session") : fs::path(wsargs);
                 report_save_scope(scope);
@@ -6870,19 +6703,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             }
 
             if (wsargs.empty() && toRoot.empty()) {
-                std::cout << "WORKSPACE WRITEBACK <name> [TO <root>] [WITH INDEXES] [CONFIRM]\n"
-                             "  Writes every table the POSTURE declares, plus each area's memo\n"
-                             "  sidecar, to disk -- the return leg of disk -> memo -> RAM -> disk.\n"
-                             "  The posture is the manifest: a table it declares that is not open\n"
-                             "  ABORTS the writeback rather than reporting a partial success.\n"
-                             "  Default target is the catalog row's DBF_ROOT (where it came from).\n"
-                             "  Reads are residence-aware, so a RAM working set writes out fine.\n"
-                             "  Index FILES are not written by default -- each table's index\n"
-                             "  choice (index=/indextype=) travels in the posture and is\n"
-                             "  rebuildable at the destination, mixed types preserved. WITH\n"
-                             "  INDEXES copies the attached container bytes as well.\n"
-                             "  Zero-byte sources abort; existing targets need CONFIRM and are\n"
-                             "  kept as .__wbak; every landed file is re-read and byte-compared.\n";
+                std::cout << message_text(MessageId::WorkspaceWriteUsage);
             } else {
                 (void)ws_memo::writeback_to_disk(wsargs, toRoot, confirmed, withIndexes);
             }
@@ -6891,7 +6712,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             try {
                 auto* eng = shell_engine();
                 if (eng && !dottalk::dirty::maybe_prompt_all(*eng, "WORKSPACE LOAD")) {
-                    std::cout << "WORKSPACE LOAD canceled.\n";
+                    std::cout << message_text(MessageId::WorkspaceLoadCanceled);
                     return;
                 }
             } catch (...) {}
@@ -6923,14 +6744,13 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
                 } else break;
             }
             if (to_ram && !from_memo) {
-                std::cout << "WORKSPACE LOAD: RAM hydration is memo-carrier only today "
-                             "(WORKSPACE LOAD <name> MEMO RAM).\n";
+                std::cout << message_text(MessageId::WorkspaceRamMemo);
             } else if (from_memo) {
-                if (wsargs.empty()) std::cout << "WORKSPACE LOAD: missing workspace name before MEMO.\n";
+                if (wsargs.empty()) std::cout << message_text(MessageId::WorkspaceLoadName);
                 else if (to_ram)   ws_memo::hydrate_to_ram(wsargs);
                 else               ws_memo::load_from_memo(wsargs, allow_partial);
             } else if (wsargs.empty()) {
-                std::cout << "WORKSPACE LOAD: missing file path.\n";
+                std::cout << message_text(MessageId::WorkspaceMissingFile);
             } else {
                 workspace_load_from_file(fs::path(wsargs), allow_partial);
             }
@@ -6949,12 +6769,12 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             workspace_list_open(false);
 
         } else {
-            std::cout << "WORKSPACE: Unknown subcommand '" << sub_command << "'.\n";
+            std::cout << message_text(MessageId::WorkspaceUnknownCommand, {{"command", workspace_value(sub_command)}});
             workspace_print_usage();
         }
     } catch (const std::exception& ex) {
-        std::cout << "WORKSPACE: Error: " << ex.what() << "\n";
+        std::cout << message_text(MessageId::WorkspaceError, {{"detail", workspace_value(ex.what())}});
     } catch (...) {
-        std::cout << "WORKSPACE: Unknown error.\n";
+        std::cout << message_text(MessageId::WorkspaceUnknown);
     }
 }
