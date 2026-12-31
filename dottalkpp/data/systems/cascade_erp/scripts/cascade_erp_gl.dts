@@ -4,6 +4,11 @@
 *     DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts
 * It opens and writes nothing by itself.
 *
+* WITH THANKS TO xTUPLE POSTBOOKS, the open source ERP by OpenMFG LLC, d/b/a xTuple, and
+* its contributors. Periods that close, one posting routine for every module, a balance
+* check before the first line is written, and reversing entries are ideas learned from it.
+* The code is our own; none of theirs is copied. See CREDITS.md.
+*
 * WORK ON A COPY. Cascade V1 is sealed (34 tables). GLSETUP adds two tables, and only
 * in a folder that is marked as a copy: it holds CASCADE_App_Menu.dbf (the app's own
 * copy, app/data/dbf) or a file named CASCADE_GL_COPY.txt. Point the slots there:

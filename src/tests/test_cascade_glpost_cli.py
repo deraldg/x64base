@@ -26,7 +26,7 @@ and GLCHECK names that one entry and nothing else, and it prints how often it ha
 
     python3 src/tests/test_cascade_glpost_cli.py <dottalkpp program>
 
--v prints the output of a failed case. Exit 0: every case held. Everything is written
+--no-index leaves case 2 out, for a build without indexes. -v prints the output of a failed case. Exit 0: every case held. Everything is written
 to a temporary folder; the Cascade bundle is only read.
 """
 import re
@@ -179,9 +179,12 @@ def killed(engine, home):
 
 
 def main():
-    engine = str(Path([a for a in sys.argv[1:] if a != "-v"][0]).resolve())
+    engine = str(Path([a for a in sys.argv[1:] if not a.startswith("-")][0]).resolve())
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
         for part in (proof, indexed, held, killed):
+            if part is indexed and "--no-index" in sys.argv:
+                print("left out: index files (this build has none)")
+                continue
             part(engine, home)
     print("every case held" if not failed else f"{failed} case(s) failed")
     return 1 if failed else 0

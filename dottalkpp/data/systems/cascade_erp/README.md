@@ -38,6 +38,13 @@ write to the journal is still possible, and the app does not call these yet. How
 call them, the rules and the limits are at the top of `scripts/cascade_erp_gl.dts`.
 Proof: `REGRESSION RUN CASCADE_GLPOST` and `src/tests/test_cascade_glpost_cli.py`.
 
+**With thanks to xTuple PostBooks.** The design of these periods and of the one
+posting routine comes from studying PostBooks, the open source ERP by OpenMFG LLC,
+d/b/a xTuple, and its contributors: periods that close, one routine for every
+module, a balance check before the first line is written, and reversing entries. It is a remarkable
+piece of work to have given away. The code here is our own; none of theirs is
+copied. The full credit is in `CREDITS.md`, "Techniques we borrow".
+
 Sample app (GUI rough-out, 2026-12-16): `gui/uidef/author_cascade.py` writes the
 UIDEF document CASCADEAPP. Since phase 1 "Reach" (2026-12-17) it shows all 43
 Cascade objects: one page per module (Sales and receivables, Purchasing and
