@@ -6,7 +6,7 @@
 # lane: AIF-183
 # owner: member.derald
 # status: candidate
-# entry: pwsh -NoProfile -File tools/bbs/register_bbs_wake.ps1 [-Minutes 2] [-NewKey] [-Unregister]
+# entry: pwsh -NoProfile -File tools/bbs/register_bbs_wake.ps1 [-Minutes 2] [-NewKey] [-Unregister] [-Grok] [-Codex]
 # invoked_by: the owner, once per machine
 <#
 .SYNOPSIS
@@ -22,12 +22,20 @@
   2. Reads the BBS once as a dry run.
   3. Registers the task. It runs only while the owner is logged on and never twice at once.
 
+  The same task also pings Grok and Codex (tools/bbs/bbs_wake_agents.py). Each is switched
+  on by itself; the task needs no new registration for it:
+    -Grok   asks for the address and the key of Grok's webhook. Neither is shown.
+    -Codex  switches on the read-only Codex runs, at most 2 a day.
+  One agent off: create PAUSE_GROK or PAUSE_CODEX in the folder below.
+
   Off switch: create %LOCALAPPDATA%\x64base\bbs_wake\PAUSE. Delete it to resume.
 #>
 param(
     [int]$Minutes = 2,
     [switch]$NewKey,
-    [switch]$Unregister
+    [switch]$Unregister,
+    [switch]$Grok,
+    [switch]$Codex
 )
 $ErrorActionPreference = 'Stop'
 $TaskName = 'x64base BBS Wake'
@@ -51,6 +59,23 @@ if ($NewKey -or -not (Test-Key)) {
     Write-Host 'Paste the key from claude.ai when asked for the password, then press Enter. It is not shown.'
     cmdkey "/generic:$KeyName" "/user:$WakeTask" /pass
     if (-not (Test-Key)) { throw 'The key was not stored. Run this again with -NewKey.' }
+}
+if ($Grok -or $Codex) {
+    if ($Grok) {
+        Write-Host 'Grok, 1 of 2: paste the webhook ADDRESS (https://...) and press Enter. It is not shown.'
+        cmdkey '/generic:x64base-grok-wake-url' '/user:grok' /pass
+        Write-Host 'Grok, 2 of 2: paste the webhook KEY and press Enter. It is not shown.'
+        cmdkey '/generic:x64base-grok-wake' '/user:grok' /pass
+    }
+    if ($Codex) {
+        $stateDir = Join-Path $env:LOCALAPPDATA 'x64base\bbs_wake'
+        New-Item -ItemType Directory -Force $stateDir | Out-Null
+        New-Item -ItemType File -Force (Join-Path $stateDir 'CODEX_ON') | Out-Null
+    }
+    $now = & $py $runner status
+    $now | Write-Host
+    if ($Grok -and -not ($now -match '^\s+grok: (active|PAUSED)')) { throw 'Grok is still off: the address must start with https://, and the key must not be empty. Run this again with -Grok.' }
+    return
 }
 & $py $runner run --dry-run
 if ($LASTEXITCODE -ne 0) { throw "The BBS could not be read (exit $LASTEXITCODE). Nothing was registered." }

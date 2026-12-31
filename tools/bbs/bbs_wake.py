@@ -11,6 +11,9 @@
 # invoked_by: the "x64base BBS Wake" scheduled task (tools/bbs/register_bbs_wake.ps1), manual
 """bbs_wake.py -- watch the BBS without an AI, and wake Claude only when someone waits on it.
 
+Since 2026-12-30 the same run also pings Grok and Codex when Claude or the owner waits on
+them: bbs_wake_agents.py. A fault there never stops the wake for Claude.
+
 Owner, 2026-12-28 PT: check often "without draining my account", and "checker wakes
 claude, claude wakes me". No AI runs in this script. It reads board.worklog every two
 minutes as the project's own member. When a message waits on Claude it makes one web
@@ -48,6 +51,7 @@ is retried. Stdlib only.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -62,6 +66,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import ai_relay_watch as arw  # noqa: E402  (take_lock, save_state, load_state)
+import bbs_wake_agents as agents  # noqa: E402
 import bbs_wire as bw  # noqa: E402
 
 MEMBER = "member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm"
@@ -121,14 +126,20 @@ def waits_on_us(m: dict, thread: list[dict], me: str) -> bool | None:
     return None if thread and thread[0]["id"] == m["id"] else False
 
 
-def handoff_threads(root: Path, me: str) -> set[int]:
-    """Threads whose HANDOFF subject addresses our member. Runs the engine once, read only."""
+def handoff_recipients(root: Path) -> dict[int, str]:
+    """Thread -> recipient for every HANDOFF thread. Runs the engine once, read only."""
     import handoff_status as hs
     exe = root / "dottalkpp" / "bin" / ("dottalkpp.exe" if os.name == "nt" else "dottalkpp")
     got = hs.parse(hs.run_engine(root, exe, root / "dottalkpp" / "data" / "tmp" / "bbs_wake"))
     if not got["threads"] or not got["members"]:
         raise RuntimeError("could not read the hand-off subjects through the engine")
-    return {int(r["THREAD"]) for r in hs.build(got, 24, bw.BOARD, time.time()) if hs.matches_to(me, r["TO"])}
+    return {int(r["THREAD"]): r["TO"] for r in hs.build(got, 24, bw.BOARD, time.time())}
+
+
+def handoff_threads(recipients: dict[int, str], me: str) -> set[int]:
+    """Threads whose HANDOFF subject addresses our member."""
+    import handoff_status as hs
+    return {t for t, to in recipients.items() if hs.matches_to(me, to)}
 
 
 def scan(client, st: dict, me: str, now: float, subjects) -> None:
@@ -299,6 +310,7 @@ def cmd_status(sd: Path) -> int:
           f"failed calls in a row: {st.get('fails', 0)}")
     if st.get("last"):
         print(f"  last wake {ago(st['last']['at'])}: {st['last']['text']} {st['last']['session']}")
+    print("\n".join(agents.status_lines(st, sd, time.time())))
     return 0
 
 
@@ -327,11 +339,19 @@ def main(argv=None) -> int:
     try:
         st = arw.load_state(sd)
         st.pop("items", None)
-        root = args.root.resolve()
-        rc = run_once(st, client, args.member, time.time(), key=read_key(),
-                      subjects=lambda: handoff_threads(root, args.member), dry=args.dry_run)
-        if not args.dry_run:
-            arw.save_state(sd, st)
+        recipients = functools.cache(lambda: handoff_recipients(args.root.resolve()))
+        save = (lambda: None) if args.dry_run else (lambda: arw.save_state(sd, st))
+        now = time.time()
+        rc = run_once(st, client, args.member, now, key=read_key(),
+                      subjects=lambda: handoff_threads(recipients(), args.member), dry=args.dry_run)
+        save()
+        if "down_since" not in st and now >= st.get("login_after", 0):
+            try:
+                agents.step(st, client, sd, now, subjects=recipients, save=save, dry=args.dry_run,
+                            alert=lambda cause, subject, body: alert(st, cause, subject, body, now, mail_owner))
+            except Exception as e:                          # Claude's part is done and saved already
+                print(f"bbs-wake: the step for Grok and Codex failed ({type(e).__name__})")
+        save()
         return rc
     finally:
         lock.unlink(missing_ok=True)

@@ -17,6 +17,7 @@ try {
     $PSNativeCommandUseErrorActionPreference = $false
     $steps = @(
         @{ Name = 'Unit tests'; Run = @('tools\bbs\test_bbs_wake.py') },
+        @{ Name = 'Unit tests, Grok and Codex'; Run = @('tools\bbs\test_bbs_wake_agents.py') },
         @{ Name = 'Real BBS, dry run'; Run = @('tools\bbs\bbs_wake.py', 'run', '--dry-run') },
         @{ Name = 'Status'; Run = @('tools\bbs\bbs_wake.py', 'status') }
     )
@@ -32,7 +33,7 @@ catch { $verdicts['Script stopped'] = "FAIL ($($_.Exception.Message))" }
 finally {
     Write-Host ''
     Write-Host '==== BBS wake check summary ===='
-    foreach ($k in $verdicts.Keys) { Write-Host ('{0,-24} {1}' -f $k, $verdicts[$k]) }
+    foreach ($k in $verdicts.Keys) { Write-Host ('{0,-27} {1}' -f $k, $verdicts[$k]) }
     Write-Host "Full log: $transcript"
     Stop-Transcript | Out-Null
 }
