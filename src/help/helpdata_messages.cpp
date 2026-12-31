@@ -11543,6 +11543,16 @@ const std::vector<MessageDef>& all_messages()
           "the BLOB value is {arg1} bytes, over the BLOB limit of {arg2} bytes (SET BLOBMAX)" },
         { MessageId::ImportSqlTextTooLong, "IMPORTSQL_TEXT_TOO_LONG", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
           "  Line {arg1}, column {arg2} ({arg3} -> field {arg4}): the text is {arg5} bytes and field {arg6} holds {arg7} (C); a value is never stored cut short: \"{arg8}\". Nothing was imported.\n" },
+        { MessageId::ImportSqlSdfPlaces, "IMPORTSQL_SDF_PLACES", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
+          "{arg1}: name a column and its first and last place, such as (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfOverlap, "IMPORTSQL_SDF_OVERLAP", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
+          "the places of {arg1} and {arg2} overlap" },
+        { MessageId::ImportSqlSdfStray, "IMPORTSQL_SDF_STRAY", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
+          "line {arg1} holds something at place {arg2}, where no column is named: {arg3}" },
+        { MessageId::ImportSqlSdfNeedsPlaces, "IMPORTSQL_SDF_NEEDS_PLACES", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
+          "without a table SDF needs the places, such as FORMAT SDF (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfMemo, "IMPORTSQL_SDF_MEMO", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
+          "{arg1} is a memo, and an SDF file holds only its object id. Name the places of the other fields" },
         { MessageId::ImportSqlInvalidDatetime, "IMPORTSQL_INVALID_DATETIME", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
           "invalid datetime for field ({arg1})" },
         { MessageId::ImportSqlFieldRefusal, "IMPORTSQL_FIELD_REFUSAL", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
@@ -11601,6 +11611,7 @@ const std::vector<MessageDef>& all_messages()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+          "  IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]\n"
           "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
           "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
           "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
@@ -11627,6 +11638,10 @@ const std::vector<MessageDef>& all_messages()
           "    <alias> ...): TABLE <t> or QUERY <select>, the rest of the line, so FORMAT\n"
           "    comes last. Columns map to fields by name as SQLITE; NULL into a field not\n"
           "    declared NULL is stored blank and counted. Needs the ODBC client in the build.\n"
+          "  - FORMAT SDF reads lines of fixed width, as EXPORT ... SDF writes them: the\n"
+          "    places come from the open table, or from (BOOK 1-6, TITLE 7-36), counted\n"
+          "    from 1. - 37-40 reads past places; text at a place nobody named refuses\n"
+          "    the file. PREVIEW, VALIDATE and SCHEMA need the places.\n"
           "  - FORMAT SQLITE TABLE <t> reads one SQLite table read-only; columns map to\n"
           "    fields by name as JSON keys do; BLOB refused; NULL into a field not\n"
           "    declared NULL is stored blank and counted.\n"
@@ -26216,6 +26231,56 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  Zeile {arg1}, Spalte {arg2} ({arg3} -> Feld {arg4}): Der Text umfasst {arg5} Bytes, Feld {arg6} fasst {arg7} (C). Werte werden nie abgeschnitten: \"{arg8}\". Nichts importiert.\n" },
         { MessageId::ImportSqlTextTooLong, "it",
           "  Riga {arg1}, colonna {arg2} ({arg3} -> campo {arg4}): il testo occupa {arg5} byte e il campo {arg6} ne accetta {arg7} (C). I valori non vengono troncati: \"{arg8}\". Nessun dato importato.\n" },
+        { MessageId::ImportSqlSdfPlaces, "en-US",
+          "{arg1}: name a column and its first and last place, such as (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfPlaces, "es",
+          "{arg1}: indique una columna y su primera y última posición, por ejemplo (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfPlaces, "fr",
+          "{arg1} : indiquez une colonne et sa première et sa dernière position, par exemple (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfPlaces, "de",
+          "{arg1}: eine Spalte und ihre erste und letzte Stelle angeben, zum Beispiel (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfPlaces, "it",
+          "{arg1}: indicare una colonna e la sua prima e ultima posizione, ad esempio (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfOverlap, "en-US",
+          "the places of {arg1} and {arg2} overlap" },
+        { MessageId::ImportSqlSdfOverlap, "es",
+          "las posiciones de {arg1} y {arg2} se superponen" },
+        { MessageId::ImportSqlSdfOverlap, "fr",
+          "les positions de {arg1} et {arg2} se chevauchent" },
+        { MessageId::ImportSqlSdfOverlap, "de",
+          "die Stellen von {arg1} und {arg2} überschneiden sich" },
+        { MessageId::ImportSqlSdfOverlap, "it",
+          "le posizioni di {arg1} e {arg2} si sovrappongono" },
+        { MessageId::ImportSqlSdfStray, "en-US",
+          "line {arg1} holds something at place {arg2}, where no column is named: {arg3}" },
+        { MessageId::ImportSqlSdfStray, "es",
+          "la línea {arg1} contiene algo en la posición {arg2}, donde no hay ninguna columna indicada: {arg3}" },
+        { MessageId::ImportSqlSdfStray, "fr",
+          "la ligne {arg1} contient quelque chose à la position {arg2}, où aucune colonne n'est indiquée : {arg3}" },
+        { MessageId::ImportSqlSdfStray, "de",
+          "Zeile {arg1} enthält etwas an Stelle {arg2}, für die keine Spalte angegeben ist: {arg3}" },
+        { MessageId::ImportSqlSdfStray, "it",
+          "la riga {arg1} contiene qualcosa alla posizione {arg2}, dove non è indicata alcuna colonna: {arg3}" },
+        { MessageId::ImportSqlSdfNeedsPlaces, "en-US",
+          "without a table SDF needs the places, such as FORMAT SDF (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfNeedsPlaces, "es",
+          "sin una tabla, SDF necesita las posiciones, por ejemplo FORMAT SDF (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfNeedsPlaces, "fr",
+          "sans table, SDF a besoin des positions, par exemple FORMAT SDF (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfNeedsPlaces, "de",
+          "ohne Tabelle braucht SDF die Stellen, zum Beispiel FORMAT SDF (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfNeedsPlaces, "it",
+          "senza una tabella SDF richiede le posizioni, ad esempio FORMAT SDF (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfMemo, "en-US",
+          "{arg1} is a memo, and an SDF file holds only its object id. Name the places of the other fields" },
+        { MessageId::ImportSqlSdfMemo, "es",
+          "{arg1} es un campo memo, y un archivo SDF solo contiene su id de objeto. Indique las posiciones de los demás campos" },
+        { MessageId::ImportSqlSdfMemo, "fr",
+          "{arg1} est un champ mémo, et un fichier SDF ne contient que son identifiant d'objet. Indiquez les positions des autres champs" },
+        { MessageId::ImportSqlSdfMemo, "de",
+          "{arg1} ist ein Memofeld, und eine SDF-Datei enthält nur dessen Objekt-ID. Die Stellen der anderen Felder angeben" },
+        { MessageId::ImportSqlSdfMemo, "it",
+          "{arg1} è un campo memo, e un file SDF contiene solo il suo id oggetto. Indicare le posizioni degli altri campi" },
         { MessageId::ImportSqlInvalidDatetime, "en-US",
           "invalid datetime for field ({arg1})" },
         { MessageId::ImportSqlInvalidDatetime, "es",
@@ -26474,6 +26539,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+          "  IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]\n"
           "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
           "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
           "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
@@ -26500,6 +26566,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    <alias> ...): TABLE <t> or QUERY <select>, the rest of the line, so FORMAT\n"
           "    comes last. Columns map to fields by name as SQLITE; NULL into a field not\n"
           "    declared NULL is stored blank and counted. Needs the ODBC client in the build.\n"
+          "  - FORMAT SDF reads lines of fixed width, as EXPORT ... SDF writes them: the\n"
+          "    places come from the open table, or from (BOOK 1-6, TITLE 7-36), counted\n"
+          "    from 1. - 37-40 reads past places; text at a place nobody named refuses\n"
+          "    the file. PREVIEW, VALIDATE and SCHEMA need the places.\n"
           "  - FORMAT SQLITE TABLE <t> reads one SQLite table read-only; columns map to\n"
           "    fields by name as JSON keys do; BLOB refused; NULL into a field not\n"
           "    declared NULL is stored blank and counted.\n"
@@ -26540,6 +26610,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+          "  IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]\n"
           "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
           "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
           "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
@@ -26567,6 +26638,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    línea, por eso FORMAT va al final. Las columnas se asignan por nombre como en\n"
           "    SQLITE. Los valores NULL de campos no declarados NULL se guardan en blanco y se\n"
           "    cuentan.\n"
+          "  - FORMAT SDF lee líneas de ancho fijo, como las escribe EXPORT ... SDF: las\n"
+          "    posiciones salen de la tabla abierta o de (BOOK 1-6, TITLE 7-36), contadas\n"
+          "    desde 1. - 37-40 omite posiciones; un texto en una posición no indicada hace\n"
+          "    que se rechace el archivo. PREVIEW, VALIDATE y SCHEMA necesitan las posiciones.\n"
           "  - FORMAT SQLITE TABLE <t> lee una tabla SQLite en modo de solo lectura. Asigna las\n"
           "    columnas por nombre como las claves JSON. Rechaza BLOB. Los valores NULL de campos\n"
           "    no declarados NULL se guardan en blanco y se cuentan.\n"
@@ -26604,6 +26679,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+          "  IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]\n"
           "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
           "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
           "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
@@ -26631,6 +26707,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    placez donc FORMAT en dernier. Les noms déterminent les champs comme pour SQLITE.\n"
           "    Les valeurs NULL destinées à des champs non déclarés NULL sont stockées à blanc et\n"
           "    comptées.\n"
+          "  - FORMAT SDF lit des lignes de largeur fixe, comme les écrit EXPORT ... SDF : les\n"
+          "    positions viennent de la table ouverte ou de (BOOK 1-6, TITLE 7-36), comptées\n"
+          "    à partir de 1. - 37-40 saute des positions ; un texte à une position non\n"
+          "    indiquée fait refuser le fichier. PREVIEW, VALIDATE et SCHEMA exigent les positions.\n"
           "  - FORMAT SQLITE TABLE <t> lit une table SQLite en lecture seule. Les colonnes sont\n"
           "    associées par nom comme les clés JSON. Les BLOB sont refusés. Les valeurs NULL des\n"
           "    champs non déclarés NULL sont stockées à blanc et comptées.\n"
@@ -26670,6 +26750,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+          "  IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]\n"
           "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
           "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
           "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
@@ -26697,6 +26778,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    Rest der Zeile, daher steht FORMAT am Ende. Die Zuordnung erfolgt wie bei SQLITE\n"
           "    nach Namen. NULL in Feldern ohne NULL-Deklaration wird als Leerwert gespeichert und\n"
           "    gezählt.\n"
+          "  - FORMAT SDF liest Zeilen fester Breite, wie EXPORT ... SDF sie schreibt: Die\n"
+          "    Stellen kommen aus der offenen Tabelle oder aus (BOOK 1-6, TITLE 7-36), ab 1\n"
+          "    gezählt. - 37-40 übergeht Stellen; Text an einer nicht angegebenen Stelle\n"
+          "    führt zur Ablehnung der Datei. PREVIEW, VALIDATE und SCHEMA brauchen die Stellen.\n"
           "  - FORMAT SQLITE TABLE <t> liest eine SQLite-Tabelle schreibgeschützt. Spalten werden\n"
           "    wie JSON-Schlüssel nach Namen zugeordnet. BLOB wird abgelehnt. NULL in Feldern ohne\n"
           "    NULL-Deklaration wird als Leerwert gespeichert und gezählt.\n"
@@ -26736,6 +26821,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+          "  IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]\n"
           "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
           "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
           "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
@@ -26763,6 +26849,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    riga, quindi FORMAT va alla fine. Le colonne sono associate per nome come in SQLITE.\n"
           "    I valori NULL nei campi non dichiarati NULL vengono salvati come campi vuoti e\n"
           "    contati.\n"
+          "  - FORMAT SDF legge righe a larghezza fissa, come le scrive EXPORT ... SDF: le\n"
+          "    posizioni vengono dalla tabella aperta o da (BOOK 1-6, TITLE 7-36), contate\n"
+          "    da 1. - 37-40 salta delle posizioni; un testo in una posizione non indicata\n"
+          "    fa rifiutare il file. PREVIEW, VALIDATE e SCHEMA richiedono le posizioni.\n"
           "  - FORMAT SQLITE TABLE <t> legge una tabella SQLite in sola lettura. Le colonne sono\n"
           "    associate per nome come le chiavi JSON. I BLOB vengono rifiutati. I valori NULL nei\n"
           "    campi non dichiarati NULL vengono salvati come campi vuoti e contati.\n"
@@ -42467,6 +42557,16 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ImportSqlBlobLimit, "nl", "de BLOB-waarde is {arg1} bytes, meer dan de BLOB-limiet van {arg2} bytes (SET BLOBMAX)" },
         { MessageId::ImportSqlTextTooLong, "pt-BR", "  Linha {arg1}, coluna {arg2} ({arg3} -> campo {arg4}): o texto tem {arg5} bytes e o campo {arg6} comporta {arg7} (C); um valor nunca é guardado cortado: \"{arg8}\". Nada foi importado.\n" },
         { MessageId::ImportSqlTextTooLong, "nl", "  Regel {arg1}, kolom {arg2} ({arg3} -> veld {arg4}): de tekst is {arg5} bytes en veld {arg6} bevat er {arg7} (C); een waarde wordt nooit afgekapt bewaard: \"{arg8}\". Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlSdfPlaces, "pt-BR", "{arg1}: informe uma coluna e sua primeira e última posição, por exemplo (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfPlaces, "nl", "{arg1}: geef een kolom met de eerste en laatste plaats, zoals (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfOverlap, "pt-BR", "as posições de {arg1} e {arg2} se sobrepõem" },
+        { MessageId::ImportSqlSdfOverlap, "nl", "de plaatsen van {arg1} en {arg2} overlappen" },
+        { MessageId::ImportSqlSdfStray, "pt-BR", "a linha {arg1} contém algo na posição {arg2}, onde nenhuma coluna foi informada: {arg3}" },
+        { MessageId::ImportSqlSdfStray, "nl", "regel {arg1} bevat iets op plaats {arg2}, waar geen kolom is opgegeven: {arg3}" },
+        { MessageId::ImportSqlSdfNeedsPlaces, "pt-BR", "sem uma tabela, SDF precisa das posições, por exemplo FORMAT SDF (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfNeedsPlaces, "nl", "zonder tabel heeft SDF de plaatsen nodig, zoals FORMAT SDF (BOOK 1-6, TITLE 7-36)" },
+        { MessageId::ImportSqlSdfMemo, "pt-BR", "{arg1} é um campo memo, e um arquivo SDF contém apenas o id do objeto. Informe as posições dos outros campos" },
+        { MessageId::ImportSqlSdfMemo, "nl", "{arg1} is een memoveld, en een SDF-bestand bevat alleen het object-id. Geef de plaatsen van de andere velden" },
         { MessageId::ImportSqlInvalidDatetime, "pt-BR", "datetime inválido para o campo ({arg1})" },
         { MessageId::ImportSqlInvalidDatetime, "nl", "ongeldige datetime voor het veld ({arg1})" },
         { MessageId::ImportSqlFieldRefusal, "pt-BR", "valor recusado pelo campo" },
@@ -42525,7 +42625,8 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
             "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
             "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-            "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
+            "  IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]\n"
+          "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
             "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
             "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
             "  IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
@@ -42551,6 +42652,10 @@ const std::vector<MessageTextDef>& all_message_texts()
             "    <alias> ...): TABLE <t> ou QUERY <select>, o resto da linha; por isso FORMAT\n"
             "    vem por último. As colunas se associam pelo nome, como em SQLITE; NULL em um\n"
             "    campo não declarado NULL fica em branco e é contado. Requer o cliente ODBC.\n"
+            "  - FORMAT SDF lê linhas de largura fixa, como EXPORT ... SDF as grava: as\n"
+            "    posições vêm da tabela aberta ou de (BOOK 1-6, TITLE 7-36), contadas a\n"
+            "    partir de 1. - 37-40 pula posições; texto em uma posição não informada faz\n"
+            "    o arquivo ser recusado. PREVIEW, VALIDATE e SCHEMA precisam das posições.\n"
             "  - FORMAT SQLITE TABLE <t> lê uma tabela SQLite somente para leitura; as colunas\n"
             "    se associam aos campos pelo nome, como as chaves JSON; BLOB é recusado; NULL em\n"
             "    um campo não declarado NULL fica em branco e é contado.\n"
@@ -42591,7 +42696,8 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
             "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
             "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-            "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
+            "  IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]\n"
+          "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
             "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
             "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
             "  IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
@@ -42617,6 +42723,10 @@ const std::vector<MessageTextDef>& all_message_texts()
             "    <alias> ...): TABLE <t> of QUERY <select>, de rest van de regel; daarom komt\n"
             "    FORMAT als laatste. Kolommen koppelen op naam zoals bij SQLITE; NULL in een veld\n"
             "    zonder NULL wordt leeg opgeslagen en geteld. Vereist de ODBC-client in de build.\n"
+            "  - FORMAT SDF leest regels met vaste breedte, zoals EXPORT ... SDF ze schrijft: de\n"
+            "    plaatsen komen uit de open tabel of uit (BOOK 1-6, TITLE 7-36), geteld vanaf\n"
+            "    1. - 37-40 slaat plaatsen over; tekst op een plaats die niet is opgegeven\n"
+            "    laat het bestand weigeren. PREVIEW, VALIDATE en SCHEMA hebben de plaatsen nodig.\n"
             "  - FORMAT SQLITE TABLE <t> leest één SQLite-tabel alleen-lezen; kolommen koppelen\n"
             "    op naam aan velden zoals JSON-sleutels; BLOB geweigerd; NULL in een veld zonder\n"
             "    NULL wordt leeg opgeslagen en geteld.\n"

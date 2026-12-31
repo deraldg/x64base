@@ -162,6 +162,44 @@ LIST ALL
 2 record(s) listed.
 ```
 
+## Files with fixed places, in and out
+
+Many older systems write files without commas or a header line. Every column
+sits at its own places on the line, and blanks fill the rest. DotTalk++ calls
+such a file SDF.
+
+Say which places each column has, counted from 1, both ends included. Look
+first, then load into an open table (new on 2026-12-31):
+
+```text
+IMPORTSQL PREVIEW old/BOOKS.DAT FORMAT SDF (BOOK 1-6, TITLE 7-24, PRICE 25-31)
+USE BOOKS
+IMPORTSQL FILE old/BOOKS.DAT TO BOOKS FORMAT SDF (BOOK 1-6, TITLE 7-24, PRICE 25-31)
+```
+
+- **The whole file loads, or none of it.** A value that does not fit its field
+  names its line, and the table stays as it was.
+- **Text at a place you did not name refuses the file**, because that is how a
+  wrong layout shows itself. To pass over places on purpose, use a dash for the
+  name: `(BOOK 1-6, - 7-24, PRICE 25-31)`.
+- Blanks after a text are dropped, and blanks before it are kept. Numbers and
+  dates lose both. `NULL AS ''` at the end of the command makes an empty cell
+  NULL in a field declared `NULL`.
+- Places count bytes, so in a UTF-8 file an accented letter takes two or more.
+
+`EXPORT TO <file> SDF` writes such a file from the open table. To read it back
+into a table with the same fields, leave the places out:
+
+```text
+EXPORT TO out/BOOKS SDF
+IMPORTSQL FILE out/BOOKS.sdf TO BOOKS2 FORMAT SDF
+```
+
+A memo field has no text in an SDF file, so a table with one needs the places of
+its other fields. Files written before 2026-12-31 can hold integer (`I`), double
+(`B`) or currency (`Y`) values with digits missing: they were cut to 4 or 8
+places. Export those tables again.
+
 ## Remove deleted records for good
 
 ```text
