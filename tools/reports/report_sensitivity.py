@@ -13,8 +13,8 @@
 
 The marks are the `sensitivity:` values of the `portal.reports` items. The rule fails
 closed (S-01 in docs/maintenance/AI_SYSTEMS_INTEGRATION_REQUIREMENTS_V1.md): only a
-report marked `public` or `internal` is written. `private`, `restricted`, a misspelled
-mark, no mark, no entry, or a registry that cannot be read all keep the report out.
+report marked `public` or `internal` is written. `restricted`, a misspelled
+mark, the retired word `private`, no mark, no entry, or a registry that cannot be read all keep the report out.
 
 An item is matched by the file name it is published under: `output:` when the item
 names one (a page with no static copy in docs/reports), else the name in `path:`.

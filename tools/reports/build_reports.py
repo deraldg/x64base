@@ -242,8 +242,8 @@ THEME_SCRIPT = ("(function(){try{var t=localStorage.getItem('theme')||'light';"
                 "document.documentElement.classList.toggle('dark',d);}catch(e){}})();")
 
 BANDS = {
- 'private': ('band priv',
-   'PRIVATE -- DO NOT PUBLISH. Authentication-surface map (member keys, permission '
+ 'restricted': ('band priv',
+   'RESTRICTED -- DO NOT PUBLISH. Authentication-surface map (member keys, permission '
    'matrix, port and protocol). Internal use only. See docs/reports/REPORTS_PUBLICATION_NOTE_V1.md'),
  'internal': ('band int',
    'INTERNAL -- review before any publication to x64base.com or public main. '
@@ -513,7 +513,7 @@ r2=page("DotTalk++ BBS -- Access and Identity",
         + "<h2>Who may post where</h2>" + who_tbl
         + "<h2>Roles and their permissions</h2>" + role_tbl
         + "<h2>Connecting</h2>" + conn,
-        sensitivity='private')
+        sensitivity='restricted')
 emit('BBS_ACCESS_REPORT.html', r2)
 
 # =====================================================================
@@ -855,17 +855,17 @@ def _build_rulings():
     script = ROOT / 'tools' / 'reports' / 'build_rulings_report.py'
     if not script.is_file():
         return None
-    # The rulings view is PRIVATE (portal.yaml: report.aif_rulings) -- unratified
+    # The rulings view is RESTRICTED (portal.yaml: report.aif_rulings) -- unratified
     # decisions, steward recommendations, declared biases, the open error ledger.
-    # It does not route through emit(), so the private-skip there cannot protect
+    # It does not route through emit(), so the skip there cannot protect
     # it; refuse at the source instead. Gate on PUBLIC alone, NOT on the mark:
-    # `private` means never PUBLISH, not never GENERATE -- BBS_ACCESS_REPORT is
-    # private and still builds for internal use. An earlier revision checked
+    # `restricted` means never PUBLISH, not never GENERATE -- BBS_ACCESS_REPORT is
+    # restricted and still builds for internal use. An earlier revision checked
     # `PUBLIC or is_private(...)` (now is_withheld), which blocked the leak AND suppressed the
     # internal copy, i.e. the report's only reason to exist. Gating on the flag
     # also fails closed if the registry entry is ever removed.
     if PUBLIC:
-        print('SKIPPED (private per portal.yaml): AIF_RULINGS_REPORT.html')
+        print('SKIPPED (restricted per portal.yaml): AIF_RULINGS_REPORT.html')
         return None
     argv = sys.argv[:]
     buf = io.StringIO()
@@ -929,10 +929,10 @@ def _scheduled_counts(script_name, report, history_keys):
     except KeyError:
         return True, None
 
-def _build_private_daily(script_name, report, pattern, history_keys=None):
-    """Run a private daily-report generator in-process; return its regex groups or None.
+def _build_restricted_daily(script_name, report, pattern, history_keys=None):
+    """Run a restricted daily-report generator in-process; return its regex groups or None.
 
-    Both reports are PRIVATE in portal.yaml and are gated on PUBLIC alone, for
+    Both reports are RESTRICTED in portal.yaml and are gated on PUBLIC alone, for
     the reason _build_rulings() gives. Neither records history from here: the
     scheduled --daily run (tools/reports/run_daily_reports.py) is the only
     writer, so a live page view stays read-only. Failure is advisory."""
@@ -941,7 +941,7 @@ def _build_private_daily(script_name, report, pattern, history_keys=None):
     if not script.is_file():
         return None
     if PUBLIC:
-        print(f'SKIPPED (private per portal.yaml): {report}')
+        print(f'SKIPPED (restricted per portal.yaml): {report}')
         return None
     skipped, groups = _scheduled_counts(script_name, report, history_keys)
     if skipped:
@@ -966,9 +966,9 @@ def _build_private_daily(script_name, report, pattern, history_keys=None):
     m = _re.search(pattern, out)
     return m.groups() if m else None
 
-_open_items = _build_private_daily('build_open_items_report.py', 'OPEN_ITEMS_REPORT.html',
+_open_items = _build_restricted_daily('build_open_items_report.py', 'OPEN_ITEMS_REPORT.html',
                                    r'\((\d+) due of (\d+)(?:, (\d+) R no row)?')
-_contracts = _build_private_daily('build_contract_inventory_report.py',
+_contracts = _build_restricted_daily('build_contract_inventory_report.py',
                                   'CONTRACT_INVENTORY_REPORT.html',
                                   r'\((\d+) contract\(s\) in window, (\d+) file\(s\), (\d+) no example',
                                   history_keys=('contracts', 'files', 'no_examples'))
@@ -977,7 +977,7 @@ _contracts = _build_private_daily('build_contract_inventory_report.py',
 # INDEX
 # =====================================================================
 def _kpi_tile(n, label, href):
-    # A count tile links to its detail page, unless that page is not emitted (a private
+    # A count tile links to its detail page, unless that page is not emitted (a restricted
     # report in a --public build): then the tile stays plain rather than a dead link.
     if is_withheld(href.split('#')[0]):
         return f'<div class="kpi"><div class="n">{n}</div><div class="l">{label}</div></div>'
@@ -1001,7 +1001,7 @@ _open_items_card = ('' if _open_items is None else f"""
 date (<code>coordination/OPEN_ITEMS.md</code>), oldest first, and R-numbers cited with no register
 row. Recorded once a day for the trend. Answers: <i>what did I park, and what is now overdue?</i>
 Currently <b>{_open_items[0]} due</b> of {_open_items[1]}{f', {_open_items[2]} R-numbers with no row' if _open_items[2] else ''}.</div>
-<div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>""")
+<div style="margin-top:8px"><span class="pill bad">restricted -- never publish</span></div></div>""")
 
 # Weekly (run_daily_reports.py, owner 2026-12-18 PT). Under --skip-weekly the card says
 # which scheduled copy it describes, and still shows when no copy exists yet.
@@ -1019,7 +1019,7 @@ command files with no contract, empty <code>lane:</code>/<code>owns:</code> head
 {('The weekly job builds it on Mondays.' if _contracts is None else
   ('At the last weekly run: ' if _contracts_weekly else 'Currently ')
   + f'<b>{_contracts[0]} contract(s)</b> across {_contracts[1]} file(s), {_contracts[2]} with no example.')}</div>
-<div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>""")
+<div style="margin-top:8px"><span class="pill bad">restricted -- never publish</span></div></div>""")
 
 _rulings_card = ('' if _rulings is None else f"""
 <div class="card"><h3 style="margin-top:0"><a href="AIF_RULINGS_REPORT.html">AI Portal -- Open Rulings</a></h3>
@@ -1027,7 +1027,7 @@ _rulings_card = ('' if _rulings is None else f"""
 recommendation and any declared bias, plus what each ruling blocks.
 Answers: <i>what is waiting on me, and what unblocks if I decide it?</i>
 Currently <b>{_rulings[0]} open</b>, {_rulings[1]} ratified.</div>
-<div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>""")
+<div style="margin-top:8px"><span class="pill bad">restricted -- never publish</span></div></div>""")
 
 _regenerate_command = f"python tools/reports/build_reports.py --source {_args.source}"
 _regenerate_source = {
@@ -1083,19 +1083,19 @@ with handoff posts pretty-printed. Answers: <i>what is on the board right now?</
 <div class="card"><h3 style="margin-top:0"><a href="BBS_ACCESS_REPORT.html">BBS -- Access and Identity</a></h3>
 <div class="dim small">Members, roles, the full permission matrix, who may post to which room,
 and the connection recipe. Answers: <i>who can do what, and how do I get in?</i></div>
-<div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>
+<div style="margin-top:8px"><span class="pill bad">restricted -- never publish</span></div></div>
 
 <div class="card"><h3 style="margin-top:0"><a href="/AI/coordination">Coordination status</a></h3>
 <div class="dim small">Rulings the work is waiting for, the dev queue, open pull requests, the daily checks,
 unanswered hand-offs and lane claims, each with its own as-of time. Opens only on this computer,
 through the local gateway. Answers: <i>what is next, and what is stuck?</i></div>
-<div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>
+<div style="margin-top:8px"><span class="pill bad">restricted -- never publish</span></div></div>
 
 <div class="card"><h3 style="margin-top:0"><a href="/AI/costs">AI costs</a></h3>
 <div class="dim small">Each AI's plan, and dated readings of how much of its allowance is used, from the
 x64 tables SYSAIPLAN and SYSAICOST. Opens only on this computer, through the local gateway.
 Answers: <i>what do the AIs cost, and which one is running low?</i></div>
-<div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>
+<div style="margin-top:8px"><span class="pill bad">restricted -- never publish</span></div></div>
 
 <div class="card"><h3 style="margin-top:0"><a href="/memory">Frontal Memory -- persistent-memory architecture</a></h3>
 <div class="dim small">The private site section for the persistent-memory system: the thesis and

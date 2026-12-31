@@ -98,30 +98,32 @@ Every governed report-like artifact MUST have one primary class:
 
 ## 5. Sensitivity and publication requirements
 
-The existing report tooling uses `public`, `internal`, and `private`. M1 fixes
-their required meaning without changing the implementation:
+The existing report tooling uses `public`, `internal`, and `restricted`
+(spelled `private` until 2026-12-31 PT; R155, 213.6). M1 fixes their required
+meaning without changing the implementation:
 
 | Sensitivity | Required meaning |
 | --- | --- |
-| `private` | MUST NOT enter a public build or public repository projection. |
+| `restricted` | MUST NOT enter a public build or public repository projection. |
 | `internal` | Default-deny. MAY become a publication candidate only through artifact-specific review and an explicit allow-list decision. |
 | `public` | Review has passed for the named artifact and revision; publication still requires the separate publication authority and build gate. |
 
 | ID | Requirement |
 | --- | --- |
 | `S-01` | A missing, unknown, or unrecognized sensitivity MUST fail closed and be excluded from public output. |
-| `S-02` | Public generation MUST start from an explicit artifact allow-list. It MUST NOT publish a directory or include every artifact not marked `private`. |
+| `S-02` | Public generation MUST start from an explicit artifact allow-list. It MUST NOT publish a directory or include every artifact not marked `restricted`. |
 | `S-03` | An `internal` artifact MUST NOT be emitted by public mode until a reviewed record changes that exact artifact and revision to `public`. |
-| `S-04` | Authentication surfaces, member keys, credential-presence indicators, permission matrices, private protocol details, and unratified owner rulings MUST remain `private`. |
+| `S-04` | Authentication surfaces, member keys, credential-presence indicators, permission matrices, private protocol details, and unratified owner rulings MUST remain `restricted`. |
 | `S-05` | Board publication MUST be selected per board and MUST review post bodies. A board's harmless structure does not make its posts public. |
 | `S-06` | Absolute local paths, internal infrastructure details, proof command lines, and identity data MUST receive a sensitivity review before public use. |
 | `S-07` | Publication authorization MUST remain separate from document review, public-build generation, commit, push, and live readback. Passing one stage MUST NOT imply another. |
-| `S-08` | A public build MUST prove that all `private`, unreviewed `internal`, missing-sensitivity, and non-allow-listed artifacts are absent. |
+| `S-08` | A public build MUST prove that all `restricted`, unreviewed `internal`, missing-sensitivity, and non-allow-listed artifacts are absent. |
 | `S-09` | Website-to-repository network access MUST remain outside this requirements slice; importing public material does not justify granting agent egress. |
 
-The present `build_reports.py --public` behavior is not claimed compliant with
-`S-01` through `S-03`: it currently suppresses `private` items but does not
-require `internal` items to be explicitly promoted to `public`. That is a
+The present `build_reports.py --public` behavior meets `S-01`: since
+2026-12-31 PT (AIF-213) it writes only reports marked `public` or `internal`.
+It is not claimed compliant with `S-02` and `S-03`, because it does not require
+`internal` items to be explicitly promoted to `public`. That is a
 recorded implementation gap for M3/M4, not an M1 code change.
 
 ## 6. Trespass and delegated-authorization requirements

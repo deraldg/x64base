@@ -17,7 +17,7 @@ not be published are gitignored here; build them locally.
 
 ## 1. Direction A -- publishing reports OUT to x64base.com
 
-### `BBS_ACCESS_REPORT.html` -- **PRIVATE. Do not publish.**
+### `BBS_ACCESS_REPORT.html` -- **RESTRICTED. Do not publish.**
 
 This is an **authentication-surface map**. It contains no secrets, and that is exactly why it is
 easy to publish by mistake. What it gives an outsider:
