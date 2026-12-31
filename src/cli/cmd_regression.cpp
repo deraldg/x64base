@@ -404,6 +404,7 @@ enum class RegressionValidator {
     CascadeViewsV1,       // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
     DotscriptFuncV1,       // 2026-12-29 DotScript functions, frames, LOCAL, RETURN (AIF-218 M3)
     DotscriptNestV1, // 2026-12-29 DotScript nested subscripts and blocks (AIF-218 M4)
+    CascadeGlpostV1, // 2026-12-31 Cascade accounting periods and balanced posting (AIF-105)
     DotscriptArrayCallsV1, // 2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)
     DefPromoV1,            // 2026-12-29 DotScript M6 DEFFN/DEFCMD promotion (AIF-218, E8)
     DotscriptErrProbeV1   // 2026-12-29 DotScript error probe ERROR_STATE/ERROR_GEN (AIF-219 M5)
@@ -2965,6 +2966,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::CascadeViewsV1,
         true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "CASCADE_GLPOST",
+        "cascade_glpost_regression.dts",
+        "CASCADE'S ACCOUNTING PERIODS AND BALANCED POSTING (2026-12-31 PT, AIF-105). systems/cascade_erp/scripts/cascade_erp_gl.dts defines GLSETUP, GLOPEN, GLPOST, GLREVERSE, GLCLOSE and GLCHECK; this runs them on a copy of the two ledger tables in dbf/sandbox/glpost. GLP_1 the twelve periods of 2026 and a header for each of the 9 entries; a folder not marked as a copy is refused. GLP_2 sixteen refusals, one of them a value too wide to store, after which row counts and both totals are as before. GLP_3 one header and its lines saved together; 0012 and 12 are different references. GLP_4 a reversal nets to zero on every account it touched and happens once; a closed period refuses a posting, a reversal and a second close. GLP_5 GLCHECK names an entry and a line written around GLPOST. The sealed bundle is only read. NOT covered here: killing the program while it posts, a second session holding the ledger, and index files; src/tests/test_cascade_glpost_cli.py does those. NOT claimed: a direct write to the journal is not prevented. Explicit-run.",
+        false,
+        false,
+        RegressionValidator::CascadeGlpostV1,
+        true    // FUNC_* and COMMIT messages print through cli::cmdout
     },
     {
         "DESCRIBE_VIEW",
@@ -19836,6 +19846,85 @@ bool validate_dotscript_nest(const RegressionSpec& spec, const std::string& tran
     return true;
 }
 
+// CASCADE_GLPOST (2026-12-31, AIF-105). Every marker once, in order and true;
+// GLCHECK names exactly the two faults the script plants.
+bool validate_cascade_glpost(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "CASCADE_GLPOST";
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "GLP-CHECK-BEGIN", "GLP-CHECK-END", lines, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 2> kFound = {{
+        "GLCHECK: entry 11 (GL 0012) does not balance: debits 9.00, credits 5.00",
+        "GLCHECK: journal line 32 ( STRAY) has 0 headers"
+    }};
+    for (const char* want : kFound) {
+        bool seen = false;
+        for (const std::string& line : lines) {
+            if (line.find(want) != std::string::npos) { seen = true; break; }
+        }
+        if (!seen) {
+            std::cout << L << ": FAIL -- GLCHECK did not print: " << want << "\n";
+            return false;
+        }
+    }
+    if (transcript.find("GLP-REGRESSION-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- the script did not reach its end.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 43> kMarkers = {{
+        "GLP_1_not_open_refused",
+        "GLP_1_unmarked_folder_refused",
+        "GLP_1_unmarked_folder_untouched",
+        "GLP_1_nine_headers_clean",
+        "GLP_1_twelve_periods",
+        "GLP_1_february",
+        "GLP_1_second_setup_refused",
+        "GLP_2_bad_date",
+        "GLP_2_no_period",
+        "GLP_2_already_posted",
+        "GLP_2_no_reference",
+        "GLP_2_long_reference",
+        "GLP_2_reserved_reference",
+        "GLP_2_one_line",
+        "GLP_2_line_not_given",
+        "GLP_2_no_account",
+        "GLP_2_inactive_account",
+        "GLP_2_both_sides",
+        "GLP_2_neither_side",
+        "GLP_2_negative",
+        "GLP_2_one_cent_off",
+        "GLP_2_does_not_store",
+        "GLP_2_reverse_unknown",
+        "GLP_2_nothing_changed",
+        "GLP_2_still_clean",
+        "GLP_3_posted",
+        "GLP_3_twice_refused",
+        "GLP_3_one_header_three_lines",
+        "GLP_3_zeros_kept",
+        "GLP_3_12_is_not_0012",
+        "GLP_4_reversed",
+        "GLP_4_reversed_once",
+        "GLP_4_nets_to_zero",
+        "GLP_4_names_its_entry",
+        "GLP_4_close_needs_a_name",
+        "GLP_4_closed",
+        "GLP_4_close_recorded",
+        "GLP_4_closed_once",
+        "GLP_4_closed_refuses_post",
+        "GLP_4_closed_refuses_reverse",
+        "GLP_4_nothing_changed",
+        "GLP_5_clean_first",
+        "GLP_5_two_problems"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "GLP_", kMarkers)) return false;
+    std::cout << L << ": PASS -- 43 markers and the two planted faults.\n";
+    return true;
+}
+
 // DOTSCRIPT_ARRAY_CALLS (2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)). Every marker once, in order and true; each
 // expected message inside its own block.
 bool validate_dotscript_array_calls(const RegressionSpec& spec, const std::string& transcript)
@@ -20390,6 +20479,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::CascadeGlpostV1:
+            return validate_cascade_glpost(spec, transcript);
         case RegressionValidator::DotscriptNestV1:
             return validate_dotscript_nest(spec, transcript);
         case RegressionValidator::DotscriptArrayCallsV1:
