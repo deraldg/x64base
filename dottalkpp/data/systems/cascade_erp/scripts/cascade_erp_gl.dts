@@ -1,0 +1,524 @@
+* cascade_erp_gl.dts -- accounting periods and balanced posting for Cascade (AIF-105)
+*
+* Defines six functions. They last for the session, so run this file at each start:
+*     DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts
+* It opens and writes nothing by itself.
+*
+* WITH THANKS TO xTUPLE POSTBOOKS, the open source ERP by OpenMFG LLC, d/b/a xTuple, and
+* its contributors. Periods that close, one posting routine for every module, a balance
+* check before the first line is written, and reversing entries are ideas learned from it.
+* The code is our own; none of theirs is copied. See CREDITS.md.
+*
+* WORK ON A COPY. Cascade V1 is sealed (34 tables). GLSETUP adds two tables, and only
+* in a folder that is marked as a copy: it holds CASCADE_App_Menu.dbf (the app's own
+* copy, app/data/dbf) or a file named CASCADE_GL_COPY.txt. Point the slots there:
+*     SET PATH DBF systems/cascade_erp/app/data/dbf      (and INDEXES, LMDB, SCHEMAS)
+*
+*   GLSETUP()     Once per copy. Makes CASCADE_GL_Periods (the 12 months of 2026) and
+*                 CASCADE_GL_Entries, with one header for each entry in the journal.
+*   GLOPEN()      Opens the four ledger tables in free areas. Once per session.
+*   GLPOST($date, $module, $ref, $desc, $acct, $dr, $cr, $n)
+*                 Posts one entry of $n lines (2 to 50). $date is "YYYY-MM-DD"; $acct,
+*                 $dr and $cr are arrays: account number, debit, credit. Saves the
+*                 header and every line, or nothing.
+*   GLREVERSE($entry, $date)   Posts the opposite of an entry. Its module is GL and its
+*                 reference REV-<entry>, so an entry can be reversed once.
+*   GLCLOSE($period, $who)     Closes a period, "YYYY-MM". There is no reopening.
+*   GLCHECK()     Reads the whole ledger and lists what is wrong.
+*
+* Every answer is text: "POSTED 10", "CLOSED 2026-03", "OK: ...", or "REFUSED: <why>".
+*     VAR a = {2, 8}
+*     VAR d = {150.00, 0}
+*     VAR c = {0, 150.00}
+*     ? GLPOST("2026-04-02", "SALES", "SO-260005", "Invoice SO-260005", $a, $d, $c, 2)
+*
+* RULES. A posted entry is never edited, only reversed. A closed period takes nothing.
+* COMMIT OR ROLL BACK YOUR OWN WORK FIRST: GROUPCOMMIT saves every table with waiting
+* changes, and a refusal rolls back what waits in the four ledger tables.
+* NOT PROTECTED: a direct INSERT or REPLACE into the journal is still accepted. GLCHECK
+* finds it afterwards when the entry does not match its header.
+* AFTER A CRASH, RUN GLCHECK(). A posting cut off is there whole or not at all, with one
+* exception: a kill in the moment the commit is writing can leave rows of that one entry
+* there twice (the engine adds the new rows again when it opens the table). GLCHECK names
+* it.
+*
+* WHY IT READS BACK. A REPLACE that fails, and a LOCK that is not granted, do not stop a
+* function, so each line is compared after it is stored and again after the commit.
+* A SELECT of a table that is not open leaves the current area as it was, and a field
+* that is not there reads as its own name, so GL_READY looks for one field of each table.
+* Two texts that both look like numbers compare as numbers ("0012" = "12"), so module and
+* reference are compared as one key, CONCAT("K:",module,"|",reference). (In a FOR,
+* "K:" + ALLTRIM(field) loses the zeros of "0012"; CONCAT does not.) The body of a LOOP or SCAN
+* keeps the area it began in, so work in another table is done by a function it calls.
+* SET CONSOLE OFF before a call and ON after it hides the engine's running messages.
+
+* 1 when the four ledger tables are open, else 0.
+FUNCTION GL_READY()
+  LOCAL $w
+  VAR w = "?"
+  SELECT CASCADE_GL_Accounts
+  VAR w = Account_Name
+  IF UPPER($w) = "ACCOUNT_NAME"
+    RETURN 0
+  ENDIF
+  SELECT CASCADE_GL_Periods
+  VAR w = Closed_By
+  IF UPPER($w) = "CLOSED_BY"
+    RETURN 0
+  ENDIF
+  SELECT CASCADE_GL_Entries
+  VAR w = Reversal_Of
+  IF UPPER($w) = "REVERSAL_OF"
+    RETURN 0
+  ENDIF
+  SELECT CASCADE_GL_Journal
+  VAR w = Journal_ID
+  IF UPPER($w) = "JOURNAL_ID"
+    RETURN 0
+  ENDIF
+  RETURN 1
+ENDFUNC
+
+* Locks the periods, headers and journal for one change: 1 when all three are held.
+FUNCTION GL_HOLD()
+  LOCAL $g
+  VAR g = ERROR_GEN()
+  SELECT CASCADE_GL_Periods
+  LOCK TABLE
+  SELECT CASCADE_GL_Entries
+  LOCK TABLE
+  SELECT CASCADE_GL_Journal
+  LOCK TABLE
+  IF ERROR_GEN() > $g
+    VAR g = GL_DROP()
+    RETURN 0
+  ENDIF
+  TABLE BUFFER ON PERSISTENT
+  SELECT CASCADE_GL_Entries
+  TABLE BUFFER ON PERSISTENT
+  SELECT CASCADE_GL_Periods
+  TABLE BUFFER ON PERSISTENT
+  RETURN 1
+ENDFUNC
+
+* Discards whatever still waits in those three tables, and unlocks them.
+FUNCTION GL_DROP()
+  SELECT CASCADE_GL_Periods
+  ROLLBACK
+  TABLE OFF
+  UNLOCK ALL
+  SELECT CASCADE_GL_Entries
+  ROLLBACK
+  TABLE OFF
+  UNLOCK ALL
+  SELECT CASCADE_GL_Journal
+  ROLLBACK
+  TABLE OFF
+  UNLOCK ALL
+  RETURN 1
+ENDFUNC
+
+* "" when the period of $date is open, else the reason it cannot be used.
+FUNCTION GL_WHY_NOT($date)
+  LOCAL $per
+  LOCAL $day
+  VAR day = DTOS(CTOD($date))
+  IF NOT (LEN($date) = 10 AND SUBSTR($day,1,4) + "-" + SUBSTR($day,5,2) + "-" + SUBSTR($day,7,2) = $date)
+    RETURN "the date must be a real day written YYYY-MM-DD"
+  ENDIF
+  VAR per = SUBSTR($date,1,7)
+  SELECT CASCADE_GL_Periods
+  LOCATE FOR Period = $per
+  IF NOT FOUND()
+    RETURN "there is no period " + $per
+  ENDIF
+  IF NOT (ALLTRIM(Status) = "OPEN")
+    RETURN "period " + $per + " is closed"
+  ENDIF
+  RETURN ""
+ENDFUNC
+
+* How many headers have this key.
+FUNCTION GL_HEADS($key)
+  LOCAL $n
+  VAR n = 0
+  SELECT CASCADE_GL_Entries
+  SCAN FOR CONCAT("K:",Source_Module,"|",Source_Ref) = $key
+    VAR n = $n + 1
+  ENDSCAN
+  RETURN $n
+ENDFUNC
+
+* The number of the entry with this key, as text.
+FUNCTION GL_ENTRY($key)
+  SELECT CASCADE_GL_Entries
+  LOCATE FOR CONCAT("K:",Source_Module,"|",Source_Ref) = $key
+  RETURN LTRIM(STR(Entry_ID,20,0))
+ENDFUNC
+
+* What the journal lines of a key add up to: debits, credits, lines, and how many of
+* them have another date or period than $date.
+FUNCTION GL_SUMS($key, $date)
+  LOCAL $sd
+  LOCAL $sc
+  LOCAL $n
+  LOCAL $off
+  VAR sd = 0
+  VAR sc = 0
+  VAR n = 0
+  VAR off = 0
+  SELECT CASCADE_GL_Journal
+  SCAN FOR CONCAT("K:",Source_Module,"|",Source_Ref) = $key
+    VAR sd = $sd + Debit
+    VAR sc = $sc + Credit
+    VAR n = $n + 1
+    IF NOT (Entry_Date = $date AND Period = SUBSTR($date,1,7))
+      VAR off = $off + 1
+    ENDIF
+  ENDSCAN
+  RETURN {$sd, $sc, $n, $off}
+ENDFUNC
+
+* "" when an account can be posted to, else what is wrong with it.
+FUNCTION GL_BAD_ACCOUNT($a)
+  SELECT CASCADE_GL_Accounts
+  LOCATE FOR Account_ID = $a
+  IF NOT FOUND()
+    RETURN "names an account that does not exist"
+  ENDIF
+  IF NOT (Active = 1)
+    RETURN "names an inactive account"
+  ENDIF
+  RETURN ""
+ENDFUNC
+
+* Adds one header and reads it back: 1 when it stored.
+FUNCTION GL_ADD_HEAD($date, $mod, $ref, $desc, $sum, $cnt, $rev)
+  SELECT CASCADE_GL_Entries
+  APPEND
+  REPLACE Entry_Date WITH $date
+  REPLACE Period WITH SUBSTR($date,1,7)
+  REPLACE Source_Module WITH $mod
+  REPLACE Source_Ref WITH $ref
+  REPLACE Description WITH $desc
+  REPLACE Total WITH $sum
+  REPLACE Line_Count WITH $cnt
+  REPLACE Reversal_Of WITH $rev
+  IF Total = $sum AND Line_Count = $cnt AND Reversal_Of = $rev AND Entry_Date = $date AND Period = SUBSTR($date,1,7) AND CONCAT("K:",Source_Module,"|",Source_Ref) = CONCAT("K:",$mod,"|",$ref)
+    RETURN 1
+  ENDIF
+  RETURN 0
+ENDFUNC
+
+FUNCTION GLOPEN()
+  IF NOT (FILE("CASCADE_GL_Periods.dbf") AND FILE("CASCADE_GL_Entries.dbf"))
+    RETURN "REFUSED: this folder has no accounting periods yet; run GLSETUP()"
+  ENDIF
+  USE CASCADE_GL_Accounts IN FREE
+  USE CASCADE_GL_Periods IN FREE
+  USE CASCADE_GL_Entries IN FREE
+  USE CASCADE_GL_Journal IN FREE
+  IF GL_READY() = 1
+    RETURN "OPEN"
+  ENDIF
+  RETURN "REFUSED: a ledger table did not open"
+ENDFUNC
+
+* Adds one month to the open periods table.
+FUNCTION GL_MONTH($first)
+  LOCAL $last
+  VAR last = DTOS(DATEADD(GOMONTH(CTOD($first),1),-1))
+  APPEND
+  REPLACE Period WITH SUBSTR($first,1,7)
+  REPLACE Start_Date WITH $first
+  REPLACE End_Date WITH SUBSTR($first,1,8) + SUBSTR($last,7,2)
+  REPLACE Status WITH "OPEN"
+  RETURN 1
+ENDFUNC
+
+FUNCTION GLSETUP()
+  LOCAL $x
+  LOCAL $mod
+  LOCAL $ref
+  LOCAL $sums
+  IF NOT (FILE("CASCADE_App_Menu.dbf") OR FILE("CASCADE_GL_COPY.txt"))
+    RETURN "REFUSED: this folder is not marked as a working copy; nothing was added"
+  ENDIF
+  IF FILE("CASCADE_GL_Periods.dbf") OR FILE("CASCADE_GL_Entries.dbf")
+    RETURN "REFUSED: this folder already has accounting periods; nothing was changed"
+  ENDIF
+  IF NOT (FILE("CASCADE_GL_Journal.dbf") AND FILE("CASCADE_GL_Accounts.dbf"))
+    RETURN "REFUSED: this folder has no Cascade ledger"
+  ENDIF
+  CREATE X64 CASCADE_GL_Entries (Entry_ID N(20,0), Entry_Date C(10), Period C(7), Source_Module C(13), Source_Ref C(12), Description C(40), Total N(20,6), Line_Count N(10,0), Reversal_Of N(20,0))
+  SET UNIQUE FIELD Entry_ID PRIMARY
+  CLOSE
+  CREATE X64 CASCADE_GL_Periods (Period C(7), Start_Date C(10), End_Date C(10), Status C(6), Closed_Date C(10), Closed_By C(32))
+  VAR x = GL_MONTH("2026-01-01")
+  VAR x = GL_MONTH("2026-02-01")
+  VAR x = GL_MONTH("2026-03-01")
+  VAR x = GL_MONTH("2026-04-01")
+  VAR x = GL_MONTH("2026-05-01")
+  VAR x = GL_MONTH("2026-06-01")
+  VAR x = GL_MONTH("2026-07-01")
+  VAR x = GL_MONTH("2026-08-01")
+  VAR x = GL_MONTH("2026-09-01")
+  VAR x = GL_MONTH("2026-10-01")
+  VAR x = GL_MONTH("2026-11-01")
+  VAR x = GL_MONTH("2026-12-01")
+  CLOSE
+  VAR x = GLOPEN()
+  IF $x <> "OPEN"
+    RETURN $x
+  ENDIF
+  * One header for each module and reference, in the order of the journal.
+  SELECT CASCADE_GL_Journal
+  SCAN
+    VAR mod = ALLTRIM(Source_Module)
+    VAR ref = ALLTRIM(Source_Ref)
+    IF GL_HEADS(CONCAT("K:",$mod,"|",$ref)) = 0
+      VAR sums = GL_SUMS(CONCAT("K:",$mod,"|",$ref), Entry_Date)
+      VAR x = GL_ADD_HEAD(Entry_Date, $mod, $ref, ALLTRIM(Description), $sums[1], $sums[3], 0)
+    ENDIF
+  ENDSCAN
+  RETURN GLCHECK()
+ENDFUNC
+
+* The posting itself, for GLPOST and GLREVERSE. $rev is the entry it reverses, or 0.
+FUNCTION GL_STORE($date, $mod, $ref, $desc, $acct, $dr, $cr, $n, $rev)
+  LOCAL $i
+  LOCAL $a
+  LOCAL $d
+  LOCAL $c
+  LOCAL $sd
+  LOCAL $sc
+  LOCAL $ok
+  LOCAL $why
+  LOCAL $key
+  IF $mod = "" OR $ref = "" OR LEN($mod) > 13 OR LEN($ref) > 12 OR LEN($desc) > 28
+    RETURN "REFUSED: module needs 1 to 13 characters, reference 1 to 12, description at most 28"
+  ENDIF
+  IF NOT ($n >= 2 AND $n <= 50 AND $n = INT($n))
+    RETURN "REFUSED: an entry needs 2 to 50 lines"
+  ENDIF
+  IF GL_READY() = 0
+    RETURN "REFUSED: the ledger tables are not open; run GLOPEN()"
+  ENDIF
+  VAR sd = 0
+  VAR sc = 0
+  VAR i = 1
+  LOOP 50
+    IF $i <= $n
+      VAR a = -1
+      VAR d = -1
+      VAR c = -1
+      VAR a = $acct[$i]
+      VAR d = $dr[$i]
+      VAR c = $cr[$i]
+      IF $d < 0 OR $c < 0
+        RETURN "REFUSED: line " + LTRIM(STR($i)) + " has a missing or negative amount"
+      ENDIF
+      IF NOT (($d > 0 AND $c = 0) OR ($d = 0 AND $c > 0))
+        RETURN "REFUSED: line " + LTRIM(STR($i)) + " needs a debit or a credit, not both and not neither"
+      ENDIF
+      VAR why = GL_BAD_ACCOUNT($a)
+      IF $why <> ""
+        RETURN "REFUSED: line " + LTRIM(STR($i)) + " " + $why
+      ENDIF
+      VAR sd = $sd + $d
+      VAR sc = $sc + $c
+      VAR i = $i + 1
+    ENDIF
+  ENDLOOP
+  IF $sd <> $sc
+    RETURN "REFUSED: debits " + LTRIM(STR($sd,20,2)) + " and credits " + LTRIM(STR($sc,20,2)) + " differ"
+  ENDIF
+  * Nobody else can close the period or post the same reference from here on.
+  IF GL_HOLD() = 0
+    RETURN "REFUSED: another session is using the ledger; try again"
+  ENDIF
+  VAR why = GL_WHY_NOT($date)
+  IF $why <> ""
+    VAR ok = GL_DROP()
+    RETURN "REFUSED: " + $why
+  ENDIF
+  VAR key = CONCAT("K:",$mod,"|",$ref)
+  IF GL_HEADS($key) > 0
+    VAR why = $mod + " " + $ref + " is already posted as entry " + GL_ENTRY($key)
+    VAR ok = GL_DROP()
+    RETURN "REFUSED: " + $why
+  ENDIF
+  SELECT CASCADE_GL_Journal
+  LOCATE FOR CONCAT("K:",Source_Module,"|",Source_Ref) = $key
+  IF FOUND()
+    VAR ok = GL_DROP()
+    RETURN "REFUSED: " + $mod + " " + $ref + " already has journal lines but no header; run GLCHECK()"
+  ENDIF
+  * The totals of what was stored must agree too, not only what was asked for.
+  VAR ok = 1
+  VAR sd = 0
+  VAR sc = 0
+  VAR i = 1
+  LOOP 50
+    IF $i <= $n
+      APPEND
+      REPLACE Entry_Date WITH $date
+      REPLACE Account_ID WITH $acct[$i]
+      REPLACE Description WITH $desc
+      REPLACE Debit WITH $dr[$i]
+      REPLACE Credit WITH $cr[$i]
+      REPLACE Source_Module WITH $mod
+      REPLACE Source_Ref WITH $ref
+      REPLACE Period WITH SUBSTR($date,1,7)
+      REPLACE Posted WITH 1
+      IF NOT (Debit = $dr[$i] AND Credit = $cr[$i] AND Account_ID = $acct[$i] AND Entry_Date = $date AND Period = SUBSTR($date,1,7) AND CONCAT("K:",Source_Module,"|",Source_Ref) = $key)
+        VAR ok = 0
+      ENDIF
+      VAR sd = $sd + Debit
+      VAR sc = $sc + Credit
+      VAR i = $i + 1
+    ENDIF
+  ENDLOOP
+  IF $sd <> $sc OR GL_ADD_HEAD($date, $mod, $ref, $desc, $sd, $n, $rev) = 0
+    VAR ok = 0
+  ENDIF
+  IF $ok = 0
+    VAR ok = GL_DROP()
+    RETURN "REFUSED: a value did not store; nothing was saved"
+  ENDIF
+  GROUPCOMMIT
+  * A refused commit keeps its changes waiting. Drop them, then look at what is stored.
+  VAR ok = GL_DROP()
+  IF GL_HEADS($key) = 0
+    RETURN "REFUSED: the commit did not go through; nothing was saved"
+  ENDIF
+  RETURN "POSTED " + GL_ENTRY($key)
+ENDFUNC
+
+FUNCTION GLPOST($date, $module, $ref, $desc, $acct, $dr, $cr, $n)
+  IF UPPER(ALLTRIM($module)) = "GL" AND UPPER(LEFT(LTRIM($ref),4)) = "REV-"
+    RETURN "REFUSED: GL REV- references are kept for GLREVERSE()"
+  ENDIF
+  RETURN GL_STORE($date, UPPER(ALLTRIM($module)), UPPER(ALLTRIM($ref)), ALLTRIM($desc), $acct, $dr, $cr, $n, 0)
+ENDFUNC
+
+FUNCTION GLREVERSE($entry, $date)
+  LOCAL $key
+  LOCAL $cnt
+  LOCAL $num
+  LOCAL $i
+  LOCAL $a
+  LOCAL $d
+  LOCAL $c
+  IF GL_READY() = 0
+    RETURN "REFUSED: the ledger tables are not open; run GLOPEN()"
+  ENDIF
+  SELECT CASCADE_GL_Entries
+  LOCATE FOR Entry_ID = $entry
+  IF NOT FOUND()
+    RETURN "REFUSED: there is no such entry"
+  ENDIF
+  VAR num = LTRIM(STR(Entry_ID,20,0))
+  VAR key = CONCAT("K:",Source_Module,"|",Source_Ref)
+  VAR cnt = Line_Count
+  VAR a = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}
+  VAR d = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}
+  VAR c = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}
+  VAR i = 0
+  SELECT CASCADE_GL_Journal
+  SCAN FOR CONCAT("K:",Source_Module,"|",Source_Ref) = $key
+    VAR i = $i + 1
+    IF $i <= 50
+      VAR a[$i] = Account_ID
+      VAR d[$i] = Credit
+      VAR c[$i] = Debit
+    ENDIF
+  ENDSCAN
+  IF $i <> $cnt
+    RETURN "REFUSED: entry " + $num + " does not match its journal lines; run GLCHECK()"
+  ENDIF
+  RETURN GL_STORE($date, "GL", "REV-" + $num, "Reverse entry " + $num, $a, $d, $c, $cnt, $entry)
+ENDFUNC
+
+FUNCTION GLCLOSE($period, $who)
+  LOCAL $why
+  LOCAL $x
+  LOCAL $today
+  IF ALLTRIM($who) = "" OR LEN(ALLTRIM($who)) > 32
+    RETURN "REFUSED: say who closes the period, in 1 to 32 characters"
+  ENDIF
+  IF GL_READY() = 0
+    RETURN "REFUSED: the ledger tables are not open; run GLOPEN()"
+  ENDIF
+  IF GL_HOLD() = 0
+    RETURN "REFUSED: another session is using the ledger; try again"
+  ENDIF
+  VAR why = GL_WHY_NOT($period + "-01")
+  IF $why <> ""
+    VAR x = GL_DROP()
+    RETURN "REFUSED: " + $why
+  ENDIF
+  VAR today = DTOS(DATE())
+  VAR today = SUBSTR($today,1,4) + "-" + SUBSTR($today,5,2) + "-" + SUBSTR($today,7,2)
+  REPLACE Closed_Date WITH $today
+  REPLACE Closed_By WITH ALLTRIM($who)
+  REPLACE Status WITH "CLOSED"
+  GROUPCOMMIT
+  VAR x = GL_DROP()
+  SELECT CASCADE_GL_Periods
+  LOCATE FOR Period = $period
+  IF ALLTRIM(Status) = "CLOSED"
+    RETURN "CLOSED " + $period
+  ENDIF
+  RETURN "REFUSED: the commit did not go through; the period is still open"
+ENDFUNC
+
+FUNCTION GLCHECK()
+  LOCAL $bad
+  LOCAL $heads
+  LOCAL $lines
+  LOCAL $total
+  LOCAL $name
+  LOCAL $key
+  LOCAL $sums
+  LOCAL $n
+  IF GL_READY() = 0
+    RETURN "REFUSED: the ledger tables are not open; run GLOPEN()"
+  ENDIF
+  VAR bad = 0
+  VAR heads = 0
+  VAR lines = 0
+  VAR total = 0
+  * Every header against its lines.
+  SELECT CASCADE_GL_Entries
+  SCAN
+    VAR heads = $heads + 1
+    VAR key = CONCAT("K:",Source_Module,"|",Source_Ref)
+    VAR name = "GLCHECK: entry " + LTRIM(STR(Entry_ID,20,0)) + " (" + ALLTRIM(Source_Module) + " " + ALLTRIM(Source_Ref) + ") "
+    VAR sums = GL_SUMS($key, Entry_Date)
+    VAR total = $total + $sums[1]
+    IF $sums[1] <> $sums[2]
+      VAR bad = $bad + 1
+      ? $name + "does not balance: debits " + LTRIM(STR($sums[1],20,2)) + ", credits " + LTRIM(STR($sums[2],20,2))
+    ELSE
+      IF $sums[1] <> Total OR $sums[3] <> Line_Count OR $sums[4] > 0 OR Period <> SUBSTR(Entry_Date,1,7)
+        VAR bad = $bad + 1
+        ? $name + "does not match its journal lines"
+      ENDIF
+    ENDIF
+  ENDSCAN
+  * Every line has exactly one header.
+  SELECT CASCADE_GL_Journal
+  SCAN
+    VAR lines = $lines + 1
+    VAR n = GL_HEADS(CONCAT("K:",Source_Module,"|",Source_Ref))
+    IF $n <> 1
+      VAR bad = $bad + 1
+      ? "GLCHECK: journal line " + LTRIM(STR(Journal_ID,20,0)) + " (" + ALLTRIM(Source_Module) + " " + ALLTRIM(Source_Ref) + ") has " + LTRIM(STR($n)) + " headers"
+    ENDIF
+  ENDSCAN
+  IF $bad = 0
+    RETURN "OK: " + LTRIM(STR($heads)) + " entries, " + LTRIM(STR($lines)) + " lines, " + LTRIM(STR($total,20,2)) + " on each side"
+  ENDIF
+  RETURN "PROBLEMS: " + LTRIM(STR($bad))
+ENDFUNC

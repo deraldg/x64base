@@ -1,0 +1,193 @@
+* cascade_glpost_regression.dts -- accounting periods and balanced posting (AIF-105)
+*
+* Runs systems/cascade_erp/scripts/cascade_erp_gl.dts on a throwaway copy of the two
+* Cascade ledger tables in dbf/sandbox/glpost. The sealed bundle is only read.
+* Spec CASCADE_GLPOST; graded by validate_cascade_glpost in src/cli/cmd_regression.cpp.
+* Killing the program is not possible from here: src/tests/test_cascade_glpost_cli.py
+* runs this file, then kills the program while it posts.
+SET ECHO OFF
+STOP_ON_ERROR OFF
+WORKSPACE CLOSE ALL
+ERASE DIR dbf/sandbox/glpost CONFIRM
+COPY FILE systems/cascade_erp/dbf/CASCADE_GL_Journal.dbf TO dbf/sandbox/glpost/CASCADE_GL_Journal.dbf
+COPY FILE systems/cascade_erp/dbf/CASCADE_GL_Accounts.dbf TO dbf/sandbox/glpost/CASCADE_GL_Accounts.dbf
+SET PATH DBF dbf/sandbox/glpost
+SET PATH INDEXES dbf/sandbox/glpost
+SET PATH LMDB dbf/sandbox/glpost
+SET PATH SCHEMAS dbf/sandbox/glpost
+DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts
+
+* Rows, headers and both totals of the ledger, as one text.
+FUNCTION GLT_STATE()
+  LOCAL $n
+  LOCAL $h
+  LOCAL $d
+  LOCAL $c
+  VAR n = 0
+  VAR h = 0
+  VAR d = 0
+  VAR c = 0
+  SELECT CASCADE_GL_Entries
+  SCAN
+    VAR h = $h + 1
+  ENDSCAN
+  SELECT CASCADE_GL_Journal
+  SCAN
+    VAR n = $n + 1
+    VAR d = $d + Debit
+    VAR c = $c + Credit
+  ENDSCAN
+  RETURN "h" + LTRIM(STR($h)) + " n" + LTRIM(STR($n)) + " d" + LTRIM(STR($d,20,2)) + " c" + LTRIM(STR($c,20,2))
+ENDFUNC
+
+* Debits less credits of one account.
+FUNCTION GLT_NET($a)
+  LOCAL $t
+  VAR t = 0
+  SELECT CASCADE_GL_Journal
+  SCAN FOR Account_ID = $a
+    VAR t = $t + Debit - Credit
+  ENDSCAN
+  RETURN $t
+ENDFUNC
+
+* ---- 1. Tables and headers -------------------------------------------------
+VAR r = GLCHECK()
+? "GLP_1_not_open_refused:" + (LEFT($r,8) = "REFUSED:")
+VAR r = GLSETUP()
+? "GLP_1_unmarked_folder_refused:" + ($r = "REFUSED: this folder is not marked as a working copy; nothing was added")
+? "GLP_1_unmarked_folder_untouched:" + (NOT FILE("CASCADE_GL_Periods.dbf") AND NOT FILE("CASCADE_GL_Entries.dbf"))
+COPY FILE scripts/cascade_glpost_regression.dts TO dbf/sandbox/glpost/CASCADE_GL_COPY.txt
+VAR r = GLSETUP()
+? "GLP_1_nine_headers_clean:" + ($r = "OK: 9 entries, 20 lines, 14794.75 on each side")
+SELECT CASCADE_GL_Periods
+? "GLP_1_twelve_periods:" + (RECCOUNT() = 12)
+LOCATE FOR Period = "2026-02"
+? "GLP_1_february:" + (Start_Date = "2026-02-01" AND End_Date = "2026-02-28" AND Status = "OPEN")
+VAR r = GLSETUP()
+? "GLP_1_second_setup_refused:" + (LEFT($r,8) = "REFUSED:")
+
+* ---- 2. Every refusal leaves the ledger as it was --------------------------
+VAR before = GLT_STATE()
+VAR a = {2, 8, 6}
+VAR d = {110.10, 0, 0}
+VAR c = {0, 100.00, 10.10}
+VAR r = GLPOST("2026-02-31", "SALES", "SO-T1", "Bad day", $a, $d, $c, 3)
+? "GLP_2_bad_date:" + ($r = "REFUSED: the date must be a real day written YYYY-MM-DD")
+VAR r = GLPOST("2027-02-01", "SALES", "SO-T1", "No period", $a, $d, $c, 3)
+? "GLP_2_no_period:" + ($r = "REFUSED: there is no period 2027-02")
+VAR r = GLPOST("2026-04-02", "SALES", "SO-260001", "Twice", $a, $d, $c, 3)
+? "GLP_2_already_posted:" + ($r = "REFUSED: SALES SO-260001 is already posted as entry 3")
+VAR r = GLPOST("2026-04-02", "SALES", "", "No reference", $a, $d, $c, 3)
+? "GLP_2_no_reference:" + (LEFT($r,8) = "REFUSED:")
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1-IS-TOO-LONG", "Long", $a, $d, $c, 3)
+? "GLP_2_long_reference:" + (LEFT($r,8) = "REFUSED:")
+VAR r = GLPOST("2026-04-02", "GL", "REV-3", "Reserved", $a, $d, $c, 3)
+? "GLP_2_reserved_reference:" + ($r = "REFUSED: GL REV- references are kept for GLREVERSE()")
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "One line", $a, $d, $c, 1)
+? "GLP_2_one_line:" + ($r = "REFUSED: an entry needs 2 to 50 lines")
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "Fourth line", $a, $d, $c, 4)
+? "GLP_2_line_not_given:" + ($r = "REFUSED: line 4 has a missing or negative amount")
+VAR x = {2, 99, 6}
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "No account", $x, $d, $c, 3)
+? "GLP_2_no_account:" + ($r = "REFUSED: line 2 names an account that does not exist")
+SELECT CASCADE_GL_Accounts
+LOCATE FOR Account_ID = 11
+REPLACE Active WITH 0
+VAR x = {2, 8, 11}
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "Inactive", $x, $d, $c, 3)
+? "GLP_2_inactive_account:" + ($r = "REFUSED: line 3 names an inactive account")
+VAR x = {110.10, 100.00, 0}
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "Both sides", $a, $x, $c, 3)
+? "GLP_2_both_sides:" + ($r = "REFUSED: line 2 needs a debit or a credit, not both and not neither")
+VAR x = {0, 100.00, 10.10}
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "Neither", $a, $x, $x, 3)
+? "GLP_2_neither_side:" + ($r = "REFUSED: line 1 needs a debit or a credit, not both and not neither")
+VAR x = {0, 120.20, -10.10}
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "Negative", $a, $d, $x, 3)
+? "GLP_2_negative:" + ($r = "REFUSED: line 3 has a missing or negative amount")
+VAR x = {0, 100.00, 10.11}
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "One cent", $a, $d, $x, 3)
+? "GLP_2_one_cent_off:" + ($r = "REFUSED: debits 110.10 and credits 110.11 differ")
+* Too wide for the field: every check before storing passes, only the read-back can tell.
+VAR x = {999999999999999999999, 0}
+VAR y = {0, 999999999999999999999}
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "Too wide", $a, $x, $y, 2)
+? "GLP_2_does_not_store:" + ($r = "REFUSED: a value did not store; nothing was saved")
+VAR r = GLREVERSE(99, "2026-04-02")
+? "GLP_2_reverse_unknown:" + ($r = "REFUSED: there is no such entry")
+VAR after = GLT_STATE()
+? "GLP_2_nothing_changed:" + ($after = $before)
+VAR r = GLCHECK()
+? "GLP_2_still_clean:" + ($r = "OK: 9 entries, 20 lines, 14794.75 on each side")
+
+* ---- 3. Posting ------------------------------------------------------------
+VAR n2 = GLT_NET(2)
+VAR n8 = GLT_NET(8)
+VAR n6 = GLT_NET(6)
+VAR r = GLPOST("2026-04-02", "sales", " so-t1 ", "Good entry", $a, $d, $c, 3)
+? "GLP_3_posted:" + ($r = "POSTED 10")
+VAR r = GLPOST("2026-04-02", "SALES", "SO-T1", "Good entry", $a, $d, $c, 3)
+? "GLP_3_twice_refused:" + ($r = "REFUSED: SALES SO-T1 is already posted as entry 10")
+VAR after = GLT_STATE()
+? "GLP_3_one_header_three_lines:" + ($after = "h10 n23 d14904.85 c14904.85")
+VAR x = {5, 0}
+VAR y = {0, 5}
+VAR r = GLPOST("2026-05-03", "GL", "0012", "Looks like a number", $a, $x, $y, 2)
+? "GLP_3_zeros_kept:" + ($r = "POSTED 11")
+VAR r = GLPOST("2026-05-03", "GL", "12", "Another reference", $a, $x, $y, 2)
+? "GLP_3_12_is_not_0012:" + ($r = "POSTED 12")
+
+* ---- 4. Reversing and closing ----------------------------------------------
+VAR r = GLREVERSE(10, "2026-04-30")
+? "GLP_4_reversed:" + ($r = "POSTED 13")
+VAR r = GLREVERSE(10, "2026-04-30")
+? "GLP_4_reversed_once:" + ($r = "REFUSED: GL REV-10 is already posted as entry 13")
+VAR m2 = GLT_NET(2)
+VAR m8 = GLT_NET(8)
+VAR m6 = GLT_NET(6)
+? "GLP_4_nets_to_zero:" + ($m2 = $n2 + 10 AND $m8 = $n8 - 10 AND $m6 = $n6)
+SELECT CASCADE_GL_Entries
+LOCATE FOR Entry_ID = 13
+? "GLP_4_names_its_entry:" + (Reversal_Of = 10)
+VAR r = GLCLOSE("2026-04", " ")
+? "GLP_4_close_needs_a_name:" + (LEFT($r,8) = "REFUSED:")
+VAR r = GLCLOSE("2026-04", "regression")
+? "GLP_4_closed:" + ($r = "CLOSED 2026-04")
+SELECT CASCADE_GL_Periods
+LOCATE FOR Period = "2026-04"
+? "GLP_4_close_recorded:" + (ALLTRIM(Status) = "CLOSED" AND ALLTRIM(Closed_By) = "regression" AND LEN(ALLTRIM(Closed_Date)) = 10)
+VAR before = GLT_STATE()
+VAR r = GLCLOSE("2026-04", "regression")
+? "GLP_4_closed_once:" + ($r = "REFUSED: period 2026-04 is closed")
+VAR r = GLPOST("2026-04-15", "SALES", "SO-T2", "Late", $a, $d, $c, 3)
+? "GLP_4_closed_refuses_post:" + ($r = "REFUSED: period 2026-04 is closed")
+VAR r = GLREVERSE(11, "2026-04-15")
+? "GLP_4_closed_refuses_reverse:" + ($r = "REFUSED: period 2026-04 is closed")
+VAR after = GLT_STATE()
+? "GLP_4_nothing_changed:" + ($after = $before)
+
+* ---- 5. GLCHECK finds a line written around GLPOST -------------------------
+VAR r = GLCHECK()
+? "GLP_5_clean_first:" + ($r = "OK: 13 entries, 30 lines, 15024.95 on each side")
+SELECT CASCADE_GL_Journal
+APPEND
+REPLACE Entry_Date WITH "2026-05-03"
+REPLACE Account_ID WITH 2
+REPLACE Debit WITH 4
+REPLACE Source_Module WITH "GL"
+REPLACE Source_Ref WITH "0012"
+REPLACE Period WITH "2026-05"
+APPEND
+REPLACE Source_Ref WITH "STRAY"
+FORMULA "GLP-CHECK-BEGIN"
+VAR r = GLCHECK()
+FORMULA "GLP-CHECK-END"
+? "GLP_5_two_problems:" + ($r = "PROBLEMS: 2")
+
+WORKSPACE CLOSE ALL
+SET PATH DBF dbf
+SET PATH INDEXES indexes
+SET PATH LMDB lmdb
+SET PATH SCHEMAS schemas
+? "GLP-REGRESSION-DONE"
