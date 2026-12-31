@@ -237,6 +237,12 @@ before the merge saw. `.\PR-Queue.ps1 -Mode history` prints both, with a count;
 the same merge counts as in order. Checks count too, so `no` can also mean "merged
 before its checks finished".
 
+**Web work is based on the sandbox for now** (owner, 2026-12-30 PT). Until the
+redesign is live (AIF-214), a web pull request has the base
+`sandbox/site-streamline`, not the site branch. The site branch takes no new work
+unless the owner asks for it. The rules below hold for the site branch, including
+the pull request that brings the sandbox into it.
+
 **Pull requests into the site branch merge one at a time** (owner "yea"
 2026-12-22, after PR 721 merged and PR 720 then conflicted). The site branch is
 `claude/project-thread-s6mew5`, the x64base.com source; every project follows this:

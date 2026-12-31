@@ -760,7 +760,8 @@ that gap:
   state, open questions), dated, and refreshed at each maintainer-session closeout.
 - It publishes on the **website's** cadence, independent of engine snapshots, so it is
   the freshest public state an outside agent can reach without local-drive access.
-- Source: `D:\dev\x64base-site/content/docs/labtalk/agent-sync.mdx`. It is
+- Source: `D:\dev\x64base-site/content/docs/labtalk/agent-sync.mdx` (until the
+  redesign is live, edit the sandbox copy; see "New web work goes to the sandbox"). It is
   documentation only — no engine source, no build dependency — so it can be republished
   as often as state changes.
 - Precedence: the live Agent Sync page is fresher than this GitHub portal between
@@ -859,7 +860,7 @@ sandbox -> peer review or approval -> dev -> approval -> production
 | | Dev | Production |
 | --- | --- | --- |
 | Engine | `development` | `main`, by reviewed promotion through `C:\x64base` |
-| x64base.com | `D:\dev\x64base-site` | `.\Publish-Site.ps1` |
+| x64base.com | `sandbox/site-streamline` in `D:\dev\x64base-site-sandbox` until the redesign is live, then `D:\dev\x64base-site` | `.\Publish-Site.ps1`, from `D:\dev\x64base-site` only |
 | dottalkpp.com | `D:\dev\dottalkpp-lean` | merge to `main` of `deraldg/dottalkpp` |
 
 Returned packages are reviewed and applied selectively in `D:\code\ccode`.
@@ -867,8 +868,18 @@ They are compiled and tested there first. Only proven, relevant files are
 promoted to `C:\x64base`, verified again in staged form, committed, and pushed.
 
 Website work is separate. When verified behavior changes public documentation,
-update and build `D:\dev\x64base-site`, then commit and publish that repository
+update and build the site in the sandbox (next paragraph) and commit it there
 with a reference to the supporting x64base source commit.
+
+**New web work goes to the sandbox (owner, 2026-12-30 PT: "i want to make sure
+all current web dev is going to the sandbox since it is going to be the new site
+and not waste time posting to the current site").** Until the redesign is live
+(AIF-214), base every change to x64base.com on the branch
+`sandbox/site-streamline` (`D:\dev\x64base-site-sandbox`, preview
+`npm run sandbox` on port 3010). The live site branch takes no new work unless
+the owner asks for it. The sandbox is never published from its own folder: it
+goes live by one reviewed pull request into the site branch, after a backup and
+with the owner's go. The dev -> prod rule below still governs every publish.
 
 **Website dev -> prod (owner rule 2026-12-14: "dev->prod not the other way
 around").** The dev folder is `D:\dev\x64base-site` on its site branch (see

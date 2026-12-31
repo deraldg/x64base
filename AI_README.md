@@ -499,7 +499,7 @@ sandbox -> peer review or approval -> dev -> approval -> production
 | | Dev | Production |
 | --- | --- | --- |
 | Engine | `development` | `main`, by reviewed promotion through `C:\x64base` |
-| x64base.com | `D:\dev\x64base-site` | `.\Publish-Site.ps1` |
+| x64base.com | `sandbox/site-streamline` in `D:\dev\x64base-site-sandbox` until the redesign is live, then `D:\dev\x64base-site` | `.\Publish-Site.ps1`, from `D:\dev\x64base-site` only |
 | dottalkpp.com | `D:\dev\dottalkpp-lean` | merge to `main` of `deraldg/dottalkpp` |
 
 Use this as the default local authority map:
@@ -509,7 +509,8 @@ Use this as the default local authority map:
 - Laboratory Campus / LabTalk tree: `D:\code\ccode\labtalk`
 - sterilized publication staging: `C:\x64base`
 - staged DotTalk++ projection: `C:\x64base\dottalkpp`
-- website source tree (x64base.com): `D:\dev\x64base-site`
+- website source tree (x64base.com): `D:\dev\x64base-site`; new web work goes to
+  `D:\dev\x64base-site-sandbox` until the redesign is live
 - lean site source tree (dottalkpp.com): `D:\dev\dottalkpp-lean` (repo
   `deraldg/dottalkpp`; generator `build_lean_site.py` is the truth)
 
@@ -527,6 +528,16 @@ Normal website flow:
 ```text
 D:\dev\x64base-site -> owner review on its local dev server -> build/public artifact -> GitHub Pages -> x64base.com
 ```
+
+**New web work goes to the sandbox (owner, 2026-12-30 PT: "i want to make sure
+all current web dev is going to the sandbox since it is going to be the new site
+and not waste time posting to the current site").** Until the redesign is live
+(AIF-214), base every change to x64base.com on the branch
+`sandbox/site-streamline` (`D:\dev\x64base-site-sandbox`, preview
+`npm run sandbox` on port 3010). The live site branch takes no new work unless
+the owner asks for it. The sandbox is never published from its own folder: it
+goes live by one reviewed pull request into the site branch, after a backup and
+with the owner's go. The dev -> prod rule below still governs every publish.
 
 **Website dev -> prod (owner rule 2026-12-14: "dev->prod not the other way
 around").** The dev folder is `D:\dev\x64base-site` on its site branch (see
