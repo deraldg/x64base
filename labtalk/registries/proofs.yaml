@@ -1907,6 +1907,20 @@ proofs:
     the year with a forecast (20261226_boat_lessons_forecast_cloud.txt). NOT covered: Windows, the x64
     tables or SQLSEL, what customers would do at another price (the data assumes the same demand at every
     price), and whether anyone learns from the lesson. Program, tests and runs by Claude (Anthropic, member.ai.claude).'
+- id: proof.lesson.where_does_the_counter_live
+  label: A counter in a table and one in the file header number tickets alike, and each breaks in its
+    own place
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261230_where_does_the_counter_live_windows.txt
+  item_id: labtalk/labs/where_the_counter_lives/test_counter_lab.py
+  return_code: 0
+  related:
+  - labtalk/labs/where_the_counter_lives/README.md
+  - labtalk/lessons/student/where_does_the_counter_live_v0.md
+  notes: 'Windows 11, 2026-12-30 PT: 5 of 5 tests. They do the steps of the lesson with one or two running
+    programs and check every number in its table of expected observations, also the lock that a script
+    asks for and does not wait for. NOT covered: Linux, a network share, FoxPro 2.6 and dBASE themselves,
+    and whether anyone learns from the lesson. Lab, tests and run by Claude (Anthropic).'
 - id: proof.lesson.who_got_the_bad_batch
   label: One cup of yogurt leads back to its milk and forward to 4 batches, 14 stores and a pig farm
   state: runtime_observed

@@ -1,0 +1,17 @@
+* ticket_locked.dts -- ticket.dts, but nobody else may look at the counter
+* between our look and our "add one".
+SELECT 2
+USE COUNTERS
+LOCK TABLE
+VAR mine = NEXT_NO
+SELECT 1
+USE BYHAND
+APPEND
+REPLACE ID WITH $mine
+CLOSE
+SELECT 2
+REPLACE NEXT_NO WITH $mine + 1
+UNLOCK TABLE
+CLOSE
+SELECT 1
+? "BYHAND GAVE " + LTRIM(STR($mine))

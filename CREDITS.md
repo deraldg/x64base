@@ -116,6 +116,10 @@ now developed in the open) -- the protocol the local x64base MCP server speaks s
 (`tools/ai_plugins/mcp_server/`). The server implements the specification directly with the Python
 standard library; no MCP SDK code is copied. Lane: AIF-183 (`docs/maintenance/X64BASE_MCP_SERVER_V1.md`).
 
+**ccache** (GPL-3.0, Andrew Tridgell, Joel Rosdahl and contributors, `github.com/ccache/ccache`) --
+keeps compiled files between the GitHub builds, so a small change compiles only what it touches. Used
+by the build jobs only; none of it is in the product. Lane: AIF-191.
+
 **restic** (BSD 2-Clause, Alexander Neumann and contributors, `github.com/restic/restic`, `restic.net`) --
 the backup program behind the hourly versioned copies (`tools/backup_tools/versioned_backup.py`). It is used,
 not shipped: installed with `winget install restic.restic`, and no code of it is in the tree.
