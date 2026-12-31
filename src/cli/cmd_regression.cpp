@@ -1311,7 +1311,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "SQLSEL_PREDICATES",
         "sqlsel_predicates_regression.dts",
-        "TPC-H gaps round A (2026-12-11; owner card \"Go A, OI-080 compares as date\"): the SQL predicate words and aggregate forms SQLSEL lacked. Twenty SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table: LIKE and NOT LIKE with % and _ (letter case as '='), IN and NOT IN lists including a NULL item (NOT IN (1, NULL) is UNKNOWN for every row), BETWEEN and NOT BETWEEN, a decimal sum in a BETWEEN bound (0.06 + 0.01 keeps a stored 0.07, the TPC-H Q06 lesson), DATE 'YYYY-MM-DD' literals, DATE + INTERVAL n MONTH / DAY, ISO date text against a D field compared as a date (OI-080), EXTRACT(YEAR FROM d) grouped by its alias, COUNT(DISTINCT x) with 12.5 and 12.50 one value, GROUP BY an expression, HAVING against an uncorrelated scalar subquery (Q11), and alias.field in an aggregate whose WHERE has EXISTS (Q04). The parser additions are shared with native FOR clauses. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        "TPC-H gaps round A (2026-12-11; owner card \"Go A, OI-080 compares as date\"): the SQL predicate words and aggregate forms SQLSEL lacked. Twenty-seven SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table: LIKE and NOT LIKE with % and _ (letter case as '='), IN and NOT IN lists including a NULL item (NOT IN (1, NULL) is UNKNOWN for every row), BETWEEN and NOT BETWEEN, a decimal sum in a BETWEEN bound (0.06 + 0.01 keeps a stored 0.07, the TPC-H Q06 lesson), DATE 'YYYY-MM-DD' literals, DATE + INTERVAL n MONTH / DAY, ISO date text against a D field compared as a date (OI-080), date-and-time text against a D field compared as a moment (2026-12-31), EXTRACT(YEAR FROM d) grouped by its alias, COUNT(DISTINCT x) with 12.5 and 12.50 one value, GROUP BY an expression, HAVING against an uncorrelated scalar subquery (Q11), and alias.field in an aggregate whose WHERE has EXISTS (Q04). The parser additions are shared with native FOR clauses. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselPredicatesV1
@@ -5518,21 +5518,27 @@ bool validate_sqlsel_join_stream(const std::string& transcript)
 // TPC-H gaps round A (2026-12-11): SQL predicate words and aggregate forms.
 bool validate_sqlsel_predicates(const std::string& transcript)
 {
-    static constexpr std::array<SqlselOraclePair, 20> pairs{{
+    static constexpr std::array<SqlselOraclePair, 27> pairs{{
         {"PR-S01", "PR-O01", false}, {"PR-S02", "PR-O02", false}, {"PR-S03", "PR-O03", false},
         {"PR-S04", "PR-O04", false}, {"PR-S05", "PR-O05", false}, {"PR-S06", "PR-O06", false},
         {"PR-S07", "PR-O07", false}, {"PR-S08", "PR-O08", false}, {"PR-S09", "PR-O09", false},
         {"PR-S10", "PR-O10", false}, {"PR-S11", "PR-O11", false}, {"PR-S12", "PR-O12", false},
         {"PR-S13", "PR-O13", false}, {"PR-S14", "PR-O14", false}, {"PR-S15", "PR-O15", false},
         {"PR-S16", "PR-O16", false}, {"PR-S17", "PR-O17", false}, {"PR-S18", "PR-O18", false},
-        {"PR-S19", "PR-O19", false}, {"PR-S20", "PR-O20", false},
+        {"PR-S19", "PR-O19", false}, {"PR-S20", "PR-O20", false}, {"PR-S21", "PR-O21", false},
+        {"PR-S22", "PR-O22", false}, {"PR-S23", "PR-O23", false}, {"PR-S24", "PR-O24", false},
+        {"PR-S25", "PR-O25", false}, {"PR-S26", "PR-O26", false}, {"PR-S27", "PR-O27", false},
     }};
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_PREDICATES", pairs)) return false;
     if (transcript_count(transcript, "SQLSEL: HAVING subquery evaluated once -- 135.00.") != 1) {
         std::cout << "SQLSEL_PREDICATES: FAIL -- expected the HAVING subquery to run once (135.00).\n";
         return false;
     }
-    std::cout << "SQLSEL_PREDICATES: PASS -- 20/20 ordered row sets equal SQLite.\n";
+    if (transcript_count(transcript, "'2026-02-30 10:00:00' is not a valid date-time") != 1) {
+        std::cout << "SQLSEL_PREDICATES: FAIL -- expected '2026-02-30 10:00:00' to be refused once.\n";
+        return false;
+    }
+    std::cout << "SQLSEL_PREDICATES: PASS -- 27/27 ordered row sets equal SQLite; 1 refusal.\n";
     return true;
 }
 

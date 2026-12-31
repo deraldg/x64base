@@ -617,6 +617,18 @@ std::optional<std::string> datetime_key(const RecordView& rv, const Expr* e) {
   if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return without_zero_fraction(stamp);
   return std::nullopt;
 }
+
+// 2026-12-31 PT: a date (D field, DATE '...', CTOD()...) compared with
+// date-AND-TIME text is that date at midnight against that moment. iso_date_text
+// takes only 'YYYY-MM-DD', so '2024-12-31 23:59:59' used to compare as TEXT
+// ('20240720' vs '2024-12-31 ...'): wrong rows, no warning. Text of any other
+// shape is not claimed here.
+bool date_meets_datetime_text(const RecordView& rv, const Expr* date, const Expr* text) {
+  const auto* ls = dynamic_cast<const LitString*>(text);
+  if (!ls || ls->v.size() < 14 || dynamic_cast<const LitDate*>(text) || !expr_is_date(rv, date)) return false;
+  std::string stamp, why;
+  return sqlsel::iso_compare_stamp(ls->v, stamp, why) != sqlsel::IsoDatetime::NotIso;
+}
 } // namespace
 
 namespace {
@@ -665,7 +677,8 @@ bool is_short_number(const RecordView& rv, const Expr* e) {
 static bool compare_exprs(const RecordView& rv, const Expr* lhs_in, CmpOp op, const Expr* rhs_in) {
   const Expr* lhs = lhs_in;
   const Expr* rhs = rhs_in;
-  if (expr_is_datetime(rv, lhs) || expr_is_datetime(rv, rhs)) {
+  if (expr_is_datetime(rv, lhs) || expr_is_datetime(rv, rhs) ||
+      date_meets_datetime_text(rv, lhs, rhs) || date_meets_datetime_text(rv, rhs, lhs)) {
     const auto a = datetime_key(rv, lhs);
     const auto b = datetime_key(rv, rhs);
     if (a && b) {
