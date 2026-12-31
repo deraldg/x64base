@@ -1,0 +1,16 @@
+; A spreadsheet with semicolons, decimal commas and years of two digits.
+[FILE]
+FORMAT=SEMICOLON
+DATES=MM/DD/YY
+CENTURY=1950
+DECIMAL=COMMA
+EMPTY=n/a
+LEFT OUT=Remarks
+ROWS=3
+[COLUMNS]
+MEMBER=nr
+NAME=Full name
+JOINED=Joined
+OWES=Owes
+[TOTALS]
+OWES=1243.25

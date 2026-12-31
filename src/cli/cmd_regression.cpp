@@ -2367,6 +2367,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false   // SI_ markers are ? lines on std::cout
     },
     {
+        "IMPORT_MAP",
+        "import_map_regression.dts",
+        "SOMEBODY ELSE'S FILE, BY A MAP FILE (2026-12-31 PT, DQ-0413, AIF-206). IMPORTSQL MAP printed its words and reported success without doing anything (OI-075). Now a map file says which of their columns feeds which field, how days and amounts are written, which codes change, what is left out, and the rows and totals the file must have; MAP CHECK goes through it all and writes nothing, MAP LOAD writes. IM_ markers for fixed places in code page 437, a semicolon file with decimal commas and two-digit years, tabs without a line of names, NDJSON and SQLite, and the refusals, each graded by its reason: a column nobody named, a day that is no day, more decimals than the field, bytes that are not UTF-8, another number of rows, another total, a two-digit year without its century, a word the map file does not have, no map file, the PRIMARY key. Self-contained (dottalkpp/data/systems/importmap_fixture); mints no catalog row.",
+        false,
+        false,
+        RegressionValidator::RulesDbV1,
+        false   // IM_ markers are ? lines on std::cout
+    },
+    {
         "RULES_CATALOG",
         "rules_catalog_regression.dts",
         "FIELD RULES CATALOG (AIF-184 P1/P2, 2026-12-08). RULE IMPORT turns a database's text rules into <db>/schemas/SYSRULE + SYSRULEBIND; RULE BIND overrides one value (blank inherits, '-' clears); RULE DEFINE adds a rule; RULE UNBIND frees the field (before AIF-184 P5 retired the hidden catalog it handed the field back to the hidden bootstrap rule); the SQL path obeys the same catalog; a nested database inherits definitions from its parent and may shadow one by name; superseded rows are kept with ACTIVE = F; RULE EXPORT writes the table files back. Graded by RC_ markers.",
@@ -13265,6 +13274,43 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
             return false;
         }
         return validate_true_marker_contract(transcript, "IMPORTSQL_HEADER", "IH_", kExpected);
+    }
+    if (name == "IMPORT_MAP") {
+        static constexpr std::array<const char*, 13> kExpected = {{
+            "IM_T1_check_writes_nothing",
+            "IM_T2_places_days_and_cents",
+            "IM_T3_code_page_437_became_utf8",
+            "IM_T4_code_changed_and_fixed_word",
+            "IM_T5_no_day_is_null",
+            "IM_T6_quotes_comma_and_century",
+            "IM_T7_empty_word_and_next_century",
+            "IM_T8_minus_at_the_end",
+            "IM_T9_no_line_of_names",
+            "IM_T10_ndjson_with_a_null",
+            "IM_T11_sqlite_table",
+            "IM_T12_nothing_refused_came_in",
+            "IM_T13_primary_key_refused"
+        }};
+        bool ok = true;
+        std::error_code ec;
+        std::filesystem::remove(std::filesystem::path("tmp") / "import_map.sqlite", ec);
+        // Each refusal for its own reason, not only a table left as it was.
+        for (const char* why : {"MAP CHECK: OK", "Not filled by the map: NOTE",
+                                "the file also has price, town",
+                                "line 2, day: '02/30/2026' is no day written as MM/DD/YYYY",
+                                "line 2, price: '1.505' has 3 decimals, and FINE holds 2",
+                                "line 2, town: this is not UTF-8",
+                                "the map file says 2 rows, and the file has 1",
+                                "the map file says FINE adds up to 1.51, and the file has 1.5",
+                                "CENTURY says which hundred years",
+                                "map file, line 3: [FILE] has no DATE",
+                                "there is no map file",
+                                "Expected syntax: IMPORTSQL MAP CHECK|LOAD"}) {
+            if (transcript.find(why) != std::string::npos) continue;
+            std::cout << "IMPORT_MAP: FAIL -- missing words: " << why << "\n";
+            ok = false;
+        }
+        return validate_true_marker_contract(transcript, "IMPORT_MAP", "IM_", kExpected) && ok;
     }
     if (name == "SDF_IMPORT") {
         static constexpr std::array<const char*, 13> kExpected = {{

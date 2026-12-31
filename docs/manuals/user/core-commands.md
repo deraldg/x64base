@@ -200,6 +200,85 @@ its other fields. Files written before 2026-12-31 can hold integer (`I`), double
 (`B`) or currency (`Y`) values with digits missing: they were cut to 4 or 8
 places. Export those tables again.
 
+## Somebody else's file: a map file
+
+An old program's file has its own names, its own way to write a day, and codes
+in place of words. A map file says how each of its columns becomes a field of
+your table. It is a small text file you write once (new on 2026-12-31):
+
+```text
+# The books of an old DOS program (made up), as it wrote them out.
+[FILE]
+FORMAT=SDF
+PLACES=number 1-6, title 7-24, bought 25-32, price 33-39, kind 40
+ENCODING=CP437
+DATES=YYYYMMDD
+CENTS=PRICE
+EMPTY=00000000
+ROWS=3
+
+[COLUMNS]
+BOOK=number
+TITLE=title
+BOUGHT=bought
+PRICE=price
+KIND=kind
+SHELF='main'
+
+[CHANGE KIND]
+A=adult
+C=child
+
+[TOTALS]
+PRICE=1018.04
+```
+
+Try it first, as often as you like, then load:
+
+```text
+USE BOOKS
+IMPORTSQL MAP CHECK books.map BOOKS.DAT TO BOOKS
+IMPORTSQL MAP LOAD books.map BOOKS.DAT TO BOOKS
+```
+
+`MAP CHECK` reads the whole file, shows the first value of every field, and
+writes nothing:
+
+```text
+  BOOK   <- number  B00001
+  BOUGHT <- bought  1999-04-12
+  PRICE  <- price   12.99
+  KIND   <- kind    adult
+
+MAP CHECK: OK
+  Rows that would be imported: 3. Nothing was imported.
+```
+
+| In `[FILE]` | Means |
+| --- | --- |
+| `FORMAT` | `CSV`, `SEMICOLON`, `TAB`, `PIPE`, `SDF`, `JSON`, `NDJSON` or `SQLITE`. Always needed |
+| `PLACES` | for `SDF`: the places of each column |
+| `TABLE` | for `SQLITE`: which table |
+| `HEADER=NO` | the file has no line of names; its columns are called 1, 2, 3 |
+| `ENCODING` | `WINDOWS-1252`, `CP437`, `CP850` and others; without it UTF-8 |
+| `DATES` | such as `MM/DD/YYYY` or `YYYYMMDD`; without it `YYYY-MM-DD` |
+| `CENTURY` | for years of two digits: with `1950`, 50 is 1950 and 49 is 2049 |
+| `DECIMAL` | `POINT` or `COMMA`; takes `$1,234.50` or `1.234,50`, and a minus at either end |
+| `CENTS` | your fields whose amounts leave the point out: `0001299` is 12.99 |
+| `EMPTY` | values that mean there is none, such as `n/a` |
+| `LEFT OUT` | their columns that you agreed not to bring in |
+| `ROWS` | how many rows there must be |
+
+Under `[COLUMNS]`, a value in single quotes is the same text for every row.
+Under `[CHANGE <field>]`, a code you do not list stays as it is. An empty cell
+is NULL in a field declared `NULL`, and blank elsewhere.
+
+**Nothing is dropped in silence.** A column the map does not name, a day that is
+no day, an amount with more decimals than the field, or another number of rows
+or another total than you wrote refuses the whole file and says which line. So
+ask the customer how many rows there are and for a total they know, and write
+both in the map.
+
 ## Remove deleted records for good
 
 ```text
