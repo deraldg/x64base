@@ -654,6 +654,10 @@ SQLSEL COUNT(*) FROM EVENTS WHERE STAMP >= '2024-01-15 12:00:00.250'
 SQLSEL INSERT INTO EVENTS (ID,STAMP) VALUES (7,CURRENT_TIMESTAMP(3))
 ```
 
+- A date (`D`) field compared with text that holds a date and a time counts as
+  midnight of its day, so `DUE <= '2024-12-31 23:59:59'` keeps December 31.
+  Before 2026-12-31 such a comparison could keep the wrong rows. A date and time
+  that is not on the calendar is refused.
 - `CURRENT_TIMESTAMP` and `UNOW()` give the UTC time in whole seconds.
   `CURRENT_TIMESTAMP(3)` and `UNOW(3)` add the milliseconds.
 - A value with finer digits is rounded to the nearest millisecond when it is

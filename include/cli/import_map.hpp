@@ -25,6 +25,7 @@
 //   DECIMAL=COMMA           or POINT: takes 1.234,50 with $ and thousands too
 //   CENTS=PRICE, OWES       our fields whose amounts leave the point out
 //   EMPTY=n/a, 00000000     values that mean there is none
+//   NUMBER=LOAN             our field that gets 1, 2, 3: their rows had no key
 //   LEFT OUT=Remarks        columns agreed to be of no use
 //   ROWS=6                  how many there must be
 //   [COLUMNS]
@@ -37,7 +38,9 @@
 //
 // Nothing is guessed or dropped in silence: a column the map does not name, a
 // day that is no day, an amount with more decimals than the field, another
-// number of rows or another total each refuse the file, with the line.
+// number of rows or another total each refuse the file, with the line. A file
+// with one wrong habit has it on every line, so the first eight lines that are
+// wrong are named, and the others are counted.
 //
 // This only turns their cells into ours. IMPORTSQL reads the file and puts the
 // cells through its own gates, and the one row writer stores them.
@@ -127,7 +130,7 @@ public:
             if (section == "CHANGE") fresh = change_[target].emplace(unquoted(key), unquoted(value)).second;
             else if (section == "FILE") {
                 static const std::set<std::string> known{"FORMAT", "PLACES", "TABLE", "HEADER", "ENCODING", "DATES", "CENTURY",
-                                                         "DECIMAL", "CENTS", "EMPTY", "LEFT OUT", "ROWS"};
+                                                         "DECIMAL", "CENTS", "EMPTY", "NUMBER", "LEFT OUT", "ROWS"};
                 if (!known.count(name)) return bad("[FILE] has no " + key);
                 fresh = file.emplace(name, value).second;
             }
@@ -161,7 +164,7 @@ public:
     bool bind(std::vector<std::string> heads, std::string& err)
     {
         heads_ = heads.size();
-        seen_ = 0;
+        seen_ = read_ = 0;
         first_.clear();
         for (auto& t : totals_) t.second.sum = {};
         std::set<std::string> have, used;
@@ -172,7 +175,7 @@ public:
         }
         const std::string names = joined(heads);
         for (Column& c : columns_) {
-            if (c.constant) continue;
+            if (c.constant || c.counted) continue;
             const auto at = std::find_if(heads.begin(), heads.end(), [&](const std::string& h) { return textio::up(h) == textio::up(c.source); });
             if (at == heads.end()) { err = "the file has no column " + c.source + ". It has " + names; return false; }
             c.at = static_cast<std::size_t>(at - heads.begin());
@@ -199,15 +202,16 @@ public:
     bool row(const std::vector<std::string>& in, std::size_t line, const std::string& none, std::vector<std::string>& out, std::string& err)
     {
         const std::string where = "line " + std::to_string(line);
+        ++read_;
         if (in.size() != heads_) {
             err = where + " has " + std::to_string(in.size()) + " values, and the file has " + std::to_string(heads_) + " columns";
             return false;
         }
         std::vector<std::string> cells;
         for (const Column& c : columns_) {
-            const std::string theirs = c.constant ? c.source : in[c.at] == none ? std::string() : in[c.at];
+            const std::string theirs = c.counted ? std::to_string(read_) : c.constant ? c.source : in[c.at] == none ? std::string() : in[c.at];
             std::string v = theirs, why;
-            bool ok = c.constant || text(v, why);
+            bool ok = c.constant || c.counted || text(v, why);
             const std::string bare = textio::trim(v);
             if (const auto ch = change_.find(c.field.name); ok && ch != change_.end())
                 if (const auto to = ch->second.find(bare); to != ch->second.end()) v = to->second;
@@ -219,7 +223,7 @@ public:
                 else if (numeric(c.field.type)) ok = number(v, c, why);
             }
             if (!ok) {
-                err = where + ", " + (c.constant ? c.field.name : c.source) + ": " + (why.empty() ? "'" + theirs.substr(0, 40) + "' is no value for it" : why);
+                err = where + ", " + (c.constant || c.counted ? c.field.name : c.source) + ": " + (why.empty() ? "'" + theirs.substr(0, 40) + "' is no value for it" : why);
                 return false;
             }
             if (const auto t = totals_.find(c.field.name); t != totals_.end() && !v.empty()) {
@@ -280,7 +284,7 @@ public:
     }
 
 private:
-    struct Column { Field field; std::string source; bool constant = false; bool cents = false; std::size_t at = 0; };
+    struct Column { Field field; std::string source; bool constant = false, counted = false, cents = false; std::size_t at = 0; };
     struct Total { dottalk::expr::ExactDecimal want, sum; };
 
     std::vector<Field> fields_;
@@ -293,11 +297,11 @@ private:
     int century_ = 0, page_ = xbase::codepage::kUtf8;
     char point_ = 0;                                  // 0: numbers are plain, as SQL writes them
     long rows_ = -1;
-    std::size_t heads_ = 0, seen_ = 0;
+    std::size_t heads_ = 0, seen_ = 0, read_ = 0;     // seen_: the good ones of the rows read
 
     static bool numeric(char t) { return t == 'N' || t == 'F' || t == 'I' || t == 'B' || t == 'Y'; }
     static bool digits(const std::string& s) { return !s.empty() && s.find_first_not_of("0123456789") == std::string::npos; }
-    static std::string shown(const Column& c) { return c.constant ? "'" + c.source + "'" : c.source; }
+    static std::string shown(const Column& c) { return c.counted ? "(1, 2, 3)" : c.constant ? "'" + c.source + "'" : c.source; }
     static std::string unquoted(const std::string& s)
     {
         return s.size() > 1 && s.front() == '"' && s.back() == '"' ? split_quoted(s, '\0').front() : s;
@@ -369,6 +373,15 @@ private:
             const auto c = std::find_if(columns_.begin(), columns_.end(), [&](const Column& x) { return x.field.name == textio::up(s); });
             if (c == columns_.end() || !numeric(c->field.type)) { err = "CENTS names " + s + ", which is no field of numbers under [COLUMNS]"; return false; }
             c->cents = true;
+        }
+        if (!file["NUMBER"].empty()) {
+            const Field* f = field(textio::up(file["NUMBER"]));
+            if (!f || !numeric(f->type)) { err = "NUMBER names " + file["NUMBER"] + ", which is no field of numbers in the table"; return false; }
+            if (mapped(f->name)) { err = "NUMBER names " + f->name + ", which has a column under [COLUMNS] too"; return false; }
+            Column c;
+            c.field = *f;
+            c.counted = true;
+            columns_.push_back(std::move(c));
         }
         if (!file["ROWS"].empty()) {
             if (!digits(file["ROWS"]) || file["ROWS"].size() > 9) { err = "ROWS is a number"; return false; }

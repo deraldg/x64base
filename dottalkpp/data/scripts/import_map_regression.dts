@@ -13,6 +13,7 @@
 ;   IM_T6..T8   semicolons, decimal comma, two-digit years
 ;   IM_T9..T11  tabs without names, NDJSON, SQLite
 ;   IM_T12..T13 refusals (the grader looks for each reason), and the key
+;   IM_T14..T15 rows numbered 1, 2, 3; eight wrong lines named, the rest counted
 ;
 ; Fixture systems/importmap_fixture; tables erased at both ends. Mints no catalog row.
 ; ============================================================
@@ -92,6 +93,15 @@ USE IMK
 SET UNIQUE FIELD MEMBER PRIMARY
 IMPORTSQL MAP LOAD systems/importmap_fixture/loans_tab.map systems/importmap_fixture/loans.csv TO IMK
 ? "IM_T13_primary_key_refused:" + (RECCOUNT() = 0)
+CLOSE
+USE IML
+ZAP CONFIRM
+USE IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/numbered.map "systems/importmap_fixture/no key.csv" TO IML
+GO BOTTOM
+? "IM_T14_rows_are_numbered:" + (RECCOUNT() = 3 .AND. MEMBER = 3 .AND. BOOK = "B00003")
+IMPORTSQL MAP CHECK systems/importmap_fixture/bad_many.map systems/importmap_fixture/many.csv TO IML
+? "IM_T15_wrong_lines_refused:" + (RECCOUNT() = 3)
 CLOSE
 FORMULA "IMPORTMAP-END"
 

@@ -1311,7 +1311,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "SQLSEL_PREDICATES",
         "sqlsel_predicates_regression.dts",
-        "TPC-H gaps round A (2026-12-11; owner card \"Go A, OI-080 compares as date\"): the SQL predicate words and aggregate forms SQLSEL lacked. Twenty SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table: LIKE and NOT LIKE with % and _ (letter case as '='), IN and NOT IN lists including a NULL item (NOT IN (1, NULL) is UNKNOWN for every row), BETWEEN and NOT BETWEEN, a decimal sum in a BETWEEN bound (0.06 + 0.01 keeps a stored 0.07, the TPC-H Q06 lesson), DATE 'YYYY-MM-DD' literals, DATE + INTERVAL n MONTH / DAY, ISO date text against a D field compared as a date (OI-080), EXTRACT(YEAR FROM d) grouped by its alias, COUNT(DISTINCT x) with 12.5 and 12.50 one value, GROUP BY an expression, HAVING against an uncorrelated scalar subquery (Q11), and alias.field in an aggregate whose WHERE has EXISTS (Q04). The parser additions are shared with native FOR clauses. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        "TPC-H gaps round A (2026-12-11; owner card \"Go A, OI-080 compares as date\"): the SQL predicate words and aggregate forms SQLSEL lacked. Twenty-seven SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table: LIKE and NOT LIKE with % and _ (letter case as '='), IN and NOT IN lists including a NULL item (NOT IN (1, NULL) is UNKNOWN for every row), BETWEEN and NOT BETWEEN, a decimal sum in a BETWEEN bound (0.06 + 0.01 keeps a stored 0.07, the TPC-H Q06 lesson), DATE 'YYYY-MM-DD' literals, DATE + INTERVAL n MONTH / DAY, ISO date text against a D field compared as a date (OI-080), date-and-time text against a D field compared as a moment (2026-12-31), EXTRACT(YEAR FROM d) grouped by its alias, COUNT(DISTINCT x) with 12.5 and 12.50 one value, GROUP BY an expression, HAVING against an uncorrelated scalar subquery (Q11), and alias.field in an aggregate whose WHERE has EXISTS (Q04). The parser additions are shared with native FOR clauses. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselPredicatesV1
@@ -2370,7 +2370,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "IMPORT_MAP",
         "import_map_regression.dts",
-        "SOMEBODY ELSE'S FILE, BY A MAP FILE (2026-12-31 PT, DQ-0413, AIF-206). IMPORTSQL MAP printed its words and reported success without doing anything (OI-075). Now a map file says which of their columns feeds which field, how days and amounts are written, which codes change, what is left out, and the rows and totals the file must have; MAP CHECK goes through it all and writes nothing, MAP LOAD writes. IM_ markers for fixed places in code page 437, a semicolon file with decimal commas and two-digit years, tabs without a line of names, NDJSON and SQLite, and the refusals, each graded by its reason: a column nobody named, a day that is no day, more decimals than the field, bytes that are not UTF-8, another number of rows, another total, a two-digit year without its century, a word the map file does not have, no map file, the PRIMARY key. Self-contained (dottalkpp/data/systems/importmap_fixture); mints no catalog row.",
+        "SOMEBODY ELSE'S FILE, BY A MAP FILE (2026-12-31 PT, DQ-0413, AIF-206). IMPORTSQL MAP printed its words and reported success without doing anything (OI-075). Now a map file says which of their columns feeds which field, how days and amounts are written, which codes change, what is left out, and the rows and totals the file must have; MAP CHECK goes through it all and writes nothing, MAP LOAD writes. IM_ markers for fixed places in code page 437, a semicolon file with decimal commas and two-digit years, tabs without a line of names, NDJSON and SQLite, and the refusals, each graded by its reason: a column nobody named, a day that is no day, more decimals than the field, bytes that are not UTF-8, another number of rows, another total, a two-digit year without its century, a word the map file does not have, no map file, the PRIMARY key, and ten wrong lines in one file, of which eight are named. Rows without a key are numbered. Self-contained (dottalkpp/data/systems/importmap_fixture); mints no catalog row.",
         false,
         false,
         RegressionValidator::RulesDbV1,
@@ -5518,21 +5518,27 @@ bool validate_sqlsel_join_stream(const std::string& transcript)
 // TPC-H gaps round A (2026-12-11): SQL predicate words and aggregate forms.
 bool validate_sqlsel_predicates(const std::string& transcript)
 {
-    static constexpr std::array<SqlselOraclePair, 20> pairs{{
+    static constexpr std::array<SqlselOraclePair, 27> pairs{{
         {"PR-S01", "PR-O01", false}, {"PR-S02", "PR-O02", false}, {"PR-S03", "PR-O03", false},
         {"PR-S04", "PR-O04", false}, {"PR-S05", "PR-O05", false}, {"PR-S06", "PR-O06", false},
         {"PR-S07", "PR-O07", false}, {"PR-S08", "PR-O08", false}, {"PR-S09", "PR-O09", false},
         {"PR-S10", "PR-O10", false}, {"PR-S11", "PR-O11", false}, {"PR-S12", "PR-O12", false},
         {"PR-S13", "PR-O13", false}, {"PR-S14", "PR-O14", false}, {"PR-S15", "PR-O15", false},
         {"PR-S16", "PR-O16", false}, {"PR-S17", "PR-O17", false}, {"PR-S18", "PR-O18", false},
-        {"PR-S19", "PR-O19", false}, {"PR-S20", "PR-O20", false},
+        {"PR-S19", "PR-O19", false}, {"PR-S20", "PR-O20", false}, {"PR-S21", "PR-O21", false},
+        {"PR-S22", "PR-O22", false}, {"PR-S23", "PR-O23", false}, {"PR-S24", "PR-O24", false},
+        {"PR-S25", "PR-O25", false}, {"PR-S26", "PR-O26", false}, {"PR-S27", "PR-O27", false},
     }};
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_PREDICATES", pairs)) return false;
     if (transcript_count(transcript, "SQLSEL: HAVING subquery evaluated once -- 135.00.") != 1) {
         std::cout << "SQLSEL_PREDICATES: FAIL -- expected the HAVING subquery to run once (135.00).\n";
         return false;
     }
-    std::cout << "SQLSEL_PREDICATES: PASS -- 20/20 ordered row sets equal SQLite.\n";
+    if (transcript_count(transcript, "'2026-02-30 10:00:00' is not a valid date-time") != 1) {
+        std::cout << "SQLSEL_PREDICATES: FAIL -- expected '2026-02-30 10:00:00' to be refused once.\n";
+        return false;
+    }
+    std::cout << "SQLSEL_PREDICATES: PASS -- 27/27 ordered row sets equal SQLite; 1 refusal.\n";
     return true;
 }
 
@@ -13277,7 +13283,7 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
         return validate_true_marker_contract(transcript, "IMPORTSQL_HEADER", "IH_", kExpected);
     }
     if (name == "IMPORT_MAP") {
-        static constexpr std::array<const char*, 13> kExpected = {{
+        static constexpr std::array<const char*, 15> kExpected = {{
             "IM_T1_check_writes_nothing",
             "IM_T2_places_days_and_cents",
             "IM_T3_code_page_437_became_utf8",
@@ -13290,7 +13296,9 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
             "IM_T10_ndjson_with_a_null",
             "IM_T11_sqlite_table",
             "IM_T12_nothing_refused_came_in",
-            "IM_T13_primary_key_refused"
+            "IM_T13_primary_key_refused",
+            "IM_T14_rows_are_numbered",
+            "IM_T15_wrong_lines_refused"
         }};
         bool ok = true;
         std::error_code ec;
@@ -13306,6 +13314,8 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
                                 "CENTURY says which hundred years",
                                 "map file, line 3: [FILE] has no DATE",
                                 "there is no map file",
+                                "line 10, town: 'day 9' is no day",
+                                "and 2 more lines that are wrong",
                                 "Expected syntax: IMPORTSQL MAP CHECK|LOAD"}) {
             if (transcript.find(why) != std::string::npos) continue;
             std::cout << "IMPORT_MAP: FAIL -- missing words: " << why << "\n";
