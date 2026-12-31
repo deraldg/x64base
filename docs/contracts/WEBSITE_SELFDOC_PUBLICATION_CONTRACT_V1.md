@@ -15,7 +15,9 @@ runtime documents.
 
 `D:\code\ccode` is the implementation truth.
 
-`D:\dev\x64base-site` is the public publication surface.
+`D:\dev\x64base-site` is the public publication surface. New web work goes to the
+sandbox until it has moved in there (`AI_PORTAL.md`, "New web work goes to the
+sandbox").
 
 The site may reorganize, summarize, and present material for readers, but it
 must not invent technical truth that the runtime/source tree cannot support.
