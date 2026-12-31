@@ -95,7 +95,7 @@ Overlay Table::overlay_for(std::uint64_t recno) const {
     return merge_overlay_from_tb(recno, tb);
 }
 
-bool Table::overlay_value(int recno, int field1, std::string& inout) const {
+bool Table::overlay_value(std::int64_t recno, int field1, std::string& inout) const {
     if (!table_enabled()) return false;
     if (recno <= 0 || field1 <= 0) return false;
 
@@ -127,7 +127,7 @@ void Table::apply_overlay(Row& row) const {
     // Cache overlays per (area0, recno) for this one apply call.
     struct Key {
         int area0;
-        int recno;
+        std::int64_t recno;
         bool operator<(const Key& o) const {
             if (area0 != o.area0) return area0 < o.area0;
             return recno < o.recno;
@@ -135,7 +135,7 @@ void Table::apply_overlay(Row& row) const {
     };
     std::map<Key, Overlay> ov_cache;
 
-    auto get_overlay_cached = [&](int area0, int recno) -> const Overlay& {
+    auto get_overlay_cached = [&](int area0, std::int64_t recno) -> const Overlay& {
         Key k{area0, recno};
         auto it = ov_cache.find(k);
         if (it != ov_cache.end()) return it->second;
@@ -150,7 +150,7 @@ void Table::apply_overlay(Row& row) const {
     // Apply overlay per value cell
     for (size_t i = 0; i < row.values.size(); ++i) {
         int a0   = _area0;
-        int rno  = row.recno;
+        std::int64_t rno = row.recno;
         int f1   = static_cast<int>(i) + 1;
 
         if (!row.refs.empty()) {
@@ -173,15 +173,16 @@ void Table::apply_overlay(Row& row) const {
     }
 }
 
-std::vector<std::string> Table::read_record_values_no_side_effect(int recno) const {
+std::vector<std::string> Table::read_record_values_no_side_effect(std::int64_t recno) const {
     auto& db = _eng.area(_area0);
     if (!db.isOpen()) throw std::runtime_error("Table: area not open");
-    if (recno <= 0 || recno > db.recCount()) throw std::runtime_error("Table: recno out of range");
+    const auto rn = static_cast<std::uint64_t>(recno);
+    if (recno <= 0 || rn > db.recCount64()) throw std::runtime_error("Table: recno out of range");
 
-    const int saved = db.recno();
+    const std::uint64_t saved = db.recno64();
 
     // Move, read, extract, restore.
-    if (!db.gotoRec(recno)) throw std::runtime_error("Table: gotoRec failed");
+    if (!db.gotoRec64(rn)) throw std::runtime_error("Table: gotoRec failed");
     (void)db.readCurrent(); // best-effort; many callers already keep current loaded
 
     const int n = db.fieldCount();
@@ -192,15 +193,15 @@ std::vector<std::string> Table::read_record_values_no_side_effect(int recno) con
     }
 
     // Restore cursor if possible (avoid messing with calling command)
-    if (saved > 0 && db.hasRecno(static_cast<std::uint64_t>(saved))) {
-        (void)db.gotoRec(saved);
+    if (saved > 0 && db.hasRecno(saved)) {
+        (void)db.gotoRec64(saved);
         (void)db.readCurrent();
     }
 
     return vals;
 }
 
-Row Table::snapshot_physical(int recno) const {
+Row Table::snapshot_physical(std::int64_t recno) const {
     Row row{};
     row.area0 = _area0;
     row.recno = recno;
@@ -220,7 +221,7 @@ Row Table::snapshot_physical(int recno) const {
     return row;
 }
 
-Row Table::snapshot_view(int recno) const {
+Row Table::snapshot_view(std::int64_t recno) const {
     Row row = snapshot_physical(recno);
     apply_overlay(row);
     return row;

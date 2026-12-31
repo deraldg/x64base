@@ -42,7 +42,9 @@ RULES.
   ACKed     some reply (KIND 1) in that thread was written by a member whose
             key matches the recipient by prefix (member.ai.codex matches
             member.ai.codex.local; member.ai.claude matches member.ai.claude.cowork).
-            Any reply by the recipient counts; the house wording is "ACK".
+            Any reply by the recipient counts; the house wording is "ACK". Not counted: a reply
+            with AUTO_ACK in it, which bbs_wake_agents.py posts for Codex after a short
+            automatic run. Nobody has started the work then, so the hand-off stays open.
   relayed   not ACKed, but a reply begins "Relayed for <name>" and <name> is one
             dot-segment of the recipient's key (Grok -> member.ai.grok.xai). Hosted
             AIs cannot post; the relayer's reply is their answer. Resolved.
@@ -154,6 +156,7 @@ def is_handoff(subject: str) -> bool:
 
 BROADCAST = {"all", "any", "anyone", "everyone", "everybody"}
 ANY = "*"
+AUTO_ACK = "(automatic short run, no work started)"
 
 
 def split_subject(subject: str) -> tuple[str, str]:
@@ -226,7 +229,7 @@ def build(got, hours: float, board_key: str, now: float):
                 to = new[-1]
         known = bool(to) and (to == ANY or all(any(matches(m, k) for m in members.values())
                                                 for k in to.split(",")))
-        acks = [p for p in posts if p[2] == "1" and matches_to(p[1], to)
+        acks = [p for p in posts if p[2] == "1" and matches_to(p[1], to) and AUTO_ACK not in (p[4] or "")
                 and not (to == ANY and matches(p[1], opener_key))]
         relays = [p for p in posts if p[2] == "1" and relayed_for(p[4], to)]
         try:

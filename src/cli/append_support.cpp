@@ -416,7 +416,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
     bool handled = false;
     // DECIDED BEFORE THE FIRST ROW. finalize_appended_record() calls
     // xindex::ensure_manager(), which leaves an (empty) index manager on the
-    // area, and after that the row writer reads the table as indexed. So the
+    // area; since 2026-12-30 such a manager no longer counts as an index. The
     // index check is made here, and the bulk branch writes its first row's
     // keys itself -- the same readCurrent / set / writeCurrent steps, without
     // the inline index step, which has nothing to update.

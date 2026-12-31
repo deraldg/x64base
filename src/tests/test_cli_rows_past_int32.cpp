@@ -235,6 +235,29 @@ int main(int argc, char** argv) {
         {"RECALL REST past the limit", "GO " + p2 + "\nRECALL REST\nGO " + p2 + "\n? DELETED()\nSET DELETED ON\n",
          {".F."}, {".T."}},
     };
+    // LIST, COPY, SORT and REINDEX. A copy of every row would write 43 GB, so
+    // COPY AS X64 is not run here; the refusals must leave nothing behind.
+    const fs::path inx = data / "indexes" / "BYTAG.inx";
+    const std::string inx_bytes("2INX\x01\0\x08\0\x03\0TAG\0\0\0\0\0\0\0\0\xFF\xFF\xFF\xFF", 25);
+    { std::ofstream(inx, std::ios::binary) << inx_bytes; }
+    const std::vector<Step> more = {
+        {"LIST from a row past the limit", "SET ORDER TO 0\nGO " + p1 + "\nLIST NEXT 2\n",
+         {p1 + " 77", "PAST1", p2 + " 78", "PAST2", "2 record(s) listed"}, {"(empty)", " -1"}},
+        {"LIST REST FOR across the limit", "GO 2147483640\nLIST REST FOR ID = 77\n",
+         {p1 + " 77", "\n1 record(s) listed"}, {"(empty)", " -1"}},
+        {"LIST from the top", "GO 1\nLIST NEXT 3\n", {"FIRST", "SECOND", "THIRD"}, {"(empty)"}},
+        {"LIST in the active order", "SET ORDER TO TAG TAG\nLIST FOR ID > 0 .AND. ID < 100\nSET ORDER TO 0\n",
+         {p1 + " 77", p2 + " 78", "SECOND"}, {"(empty)", " -1"}},
+        {"LIST shows a buffered edit past the limit",
+         "GO " + p1 + "\nTABLE ON\nREPLACE TAG WITH 'BUFFED'\nLIST NEXT 1\nROLLBACK\nTABLE OFF\n",
+         {p1 + " 77", "BUFFED"}, {"(empty)", " -1"}},
+        {"SORT the first rows", "SORT TO SRT ON TAG DESC WHILE ID > 0\n", {"selected 3, wrote 3"}, {" -1"}},
+        {"COPY AS VFP refuses", "COPY TO CV AS VFP\n", {"refused", "2147483647"}, {"Copied"}},
+        {"COPY AS FOX26 refuses", "COPY TO CF AS FOX26\n", {"refused", "2147483647"}, {"Copied"}},
+        {"REINDEX INX refuses", "REINDEX INX BYTAG\n", {"refused", "2147483647"}, {"wrote", "Wrote"}},
+        {"REINDEX CNX refuses", "CNX CREATE\nCNX ADDTAG TAG\nREINDEX CNX\n", {"refused", "2147483647"}, {"done  OK"}},
+    };
+    steps.insert(steps.end(), more.begin(), more.end());
     if (full) {
         // LIMIT without ORDER BY still counts every match for its closing line.
         steps.push_back({"SQLSEL LIMIT, every row", "SQLSEL SELECT ID, TAG FROM BIGT LIMIT 2\n",
@@ -244,6 +267,16 @@ int main(int argc, char** argv) {
         steps.push_back({"SEEK without an index, to the end", "SEEK TAG PAST1\n? RECNO()\n", {p1}, {" -1"}});
     }
     run_steps(exe, data, "big", common + "USE BIGT\n", steps);
+
+    std::ifstream inx_in(inx, std::ios::binary);
+    const std::string inx_now((std::istreambuf_iterator<char>(inx_in)), std::istreambuf_iterator<char>());
+    const auto after = [](bool ok, const char* what) {
+        std::cout << (ok ? "pass " : "FAIL ") << "after: " << what << "\n";
+        if (!ok) ++failures;
+    };
+    after(inx_now == inx_bytes, "the refused REINDEX left the INX as it was");
+    after(!fs::exists(data / "dbf" / "CV.dbf") && !fs::exists(data / "dbf" / "CF.dbf"),
+          "the refused copies left no table");
 
     fs::current_path(work.parent_path(), ec);
     if (failures == 0) fs::remove(dbf, ec);   // 43 GB by name, whatever it holds on disk

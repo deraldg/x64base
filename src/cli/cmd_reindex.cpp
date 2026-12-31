@@ -115,6 +115,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <limits>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -324,6 +325,15 @@ static bool read_inx_expr_token(const fs::path& tagFile, std::string& exprTokOut
 // Build (rewrite) the index file for the given expression token.
 static bool build_inx(DbArea& A, const std::string& exprTok, const fs::path& outPath) {
     if (!A.isOpen()) { cli::cmdout::print_prefixed_message("REINDEX", dottalk::helpdata::MessageId::ReindexNoTableOpenText); return false; }
+
+    // An INX holds its row count and positions in 32 bits. Refused before the
+    // file is opened for writing, so the index that is there stays as it is.
+    if (A.recCount64() > static_cast<std::uint64_t>(std::numeric_limits<std::int32_t>::max())) {
+        cli::cmdout::print_line("REINDEX: refused -- the table has " + std::to_string(A.recCount64()) +
+                                " records and an INX index cannot hold more than 2147483647. "
+                                "Nothing was written. Use a CDX index.");
+        return false;
+    }
 
     const auto& Fs = A.fields();
     const int fcount = static_cast<int>(Fs.size());
