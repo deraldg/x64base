@@ -105,48 +105,71 @@ class OldFiles(Case):
 
 
 class NewFiles(Case):
-    """What export writes is what the tables hold, or there is no file."""
+    """What export writes is what the tables hold, or there is no file. The engine writes it, by a map file."""
     COLUMNS = [["K", "Nr", "whole"], ["N", "Name", "text"], ["D", "Day", "date"], ["M", "Owes", "money"], ["Q", "Weight", "number"]]
-    ROWS = [["1", 'Eva "Evie", Example', "20250103", "1250", "0.125"], ["22", "Jos\u00e9; 007", None, "-0.5", None], ["3", "007", "19990412", None, "12"]]
+    ROWS = ("1, 'Eva \"Evie\", Example', '20250103', 1250, 0.125", "22, 'Jos\u00e9; 007', NULL, -0.5, NULL", "3, '007', '19990412', NULL, 12")
 
-    def files(self, name, rows=None, **about):
-        f = solution_export.Files(TRIAL / "out")
-        self.addCleanup(f.drop)
+    def setUp(self):
+        super().setUp()
+        if not ENGINE:
+            return
+        solution.run_script(ENGINE, [f"SET PATH DBF {TRIAL}", "CREATE X64 T (K N(4,0), N C(30), D D NULL, M N(9,2) NULL, Q N(8,3) NULL)", "CLOSE ALL"], TRIAL)
+        self.data = solution.AppEngine({"T": {}}, solution.DATA, ENGINE, TRIAL, TRIAL, False)
+        self.addCleanup(self.data.close)
+        self.stored = [f"INSERT INTO T (K, N, D, M, Q) VALUES ({row})" for row in self.ROWS]        # never committed: a form's file has what the form did
+
+    def files(self, name, select="SELECT * FROM T ORDER BY N DESC", **about):
+        f = solution_export.Files(TRIAL / "out", self.data)
         try:
-            f.add(name, rows or self.ROWS, self.COLUMNS, about)
-            return f.finish()[0].partition(": ")[2]
+            f.add(name, solution_export.map_file(about, self.COLUMNS, name), select, self.stored)
+            said = f.finish()[0].partition(": ")
+            self.assertEqual(said[0], "File with 3 rows")
+            return Path(said[2]).read_bytes().decode({"windows-1252": "cp1252"}.get(about.get("encoding"), about.get("encoding", "utf-8")))
         finally:
             f.drop()
 
-    def test_each_shape_reads_back(self):
+    @unittest.skipUnless(ENGINE, "needs --engine")
+    def test_each_shape(self):
+        """Written out by hand, so that no program of ours says what is right."""
         fixed = {"Nr": "1-4", "Name": "5-30", "Day": "31-40", "Owes": "41-48", "Weight": "50-59"}
-        for name, about in (("a.csv", {}), ("a.tsv", {}), ("a.psv", {"dates": "DD.MM.YYYY"}), ("a.json", {}),
-                            ("b.csv", dict(separator="semicolon", decimal="comma", encoding="windows-1252", dates="MM/DD/YYYY", empty="n/a", cents=["M"])),
-                            ("a.txt", dict(fixed=fixed, encoding="cp850", dates="YYYYMMDD", cents=["M"])),
-                            ("c.csv", dict(change={"N": {"007": "Bond"}}))):
+        jose, eva = "Jos\u00e9; 007", 'Eva "Evie", Example'
+        for name, about, want in (
+                ("a.csv", {}, f'Nr,Name,Day,Owes,Weight\r\n22,{jose},,-0.50,\r\n1,"Eva ""Evie"", Example",2025-01-03,1250.00,0.125\r\n3,007,1999-04-12,,12.000\r\n'),
+                ("a.tsv", {}, f"Nr\tName\tDay\tOwes\tWeight\r\n22\t{jose}\t\t-0.50\t\r\n1\t{eva}\t2025-01-03\t1250.00\t0.125\r\n3\t007\t1999-04-12\t\t12.000\r\n"),
+                ("a.psv", {"dates": "DD.MM.YYYY"}, f"Nr|Name|Day|Owes|Weight\r\n22|{jose}||-0.50|\r\n1|{eva}|03.01.2025|1250.00|0.125\r\n3|007|12.04.1999||12.000\r\n"),
+                ("b.csv", dict(separator="semicolon", decimal="comma", encoding="windows-1252", dates="MM/DD/YYYY", empty="n/a", cents=["M"]),
+                 f'Nr;Name;Day;Owes;Weight\r\n22;"{jose}";n/a;-050;n/a\r\n1;"Eva ""Evie"", Example";01/03/2025;125000;0,125\r\n3;007;04/12/1999;n/a;12,000\r\n'),
+                ("a.txt", dict(fixed=fixed, encoding="cp850", dates="YYYYMMDD", cents=["M"]),
+                 f"  22{jose:26}{'':10}-0000050{'':11}\r\n   1{eva:26}20250103  00125000      0.125\r\n   3{'007':26}19990412  {'':8}     12.000\r\n"),
+                ("c.csv", dict(change={"N": {"007": "Bond"}}, separator="comma"), f'Nr,Name,Day,Owes,Weight\r\n22,{jose},,-0.50,\r\n1,"Eva ""Evie"", Example",2025-01-03,1250.00,0.125\r\n3,Bond,1999-04-12,,12.000\r\n')):
             with self.subTest(name):
-                path = Path(self.files(name, **about))
-                self.assertIsNone(solution_export.prove(path, self.ROWS, self.COLUMNS, about))
-                self.assertIsNotNone(solution_export.prove(path, [self.ROWS[0][:3] + ["1250.01", "0.125"], *self.ROWS[1:]], self.COLUMNS, about))
-        self.assertEqual((TRIAL / "out" / "b.csv").read_bytes().split(b"\r\n")[2], b'22;"Jos\xe9; 007";n/a;-050;n/a')
-        self.assertEqual((TRIAL / "out" / "a.txt").read_bytes().split(b"\r\n")[0], b'   1Eva "Evie", Example       20250103  00125000      0.125')
+                self.assertEqual(self.files(name, **about), want)
+        got = json.loads(self.files("a.json"))
+        self.assertEqual([list(r.values()) for r in got], [[22, jose, None, -0.5, None], [1, eva, "2025-01-03", 1250, 0.125], [3, "007", "1999-04-12", None, 12]])
+        self.assertEqual(self.data.ask("SELECT K FROM T"), [])
 
+    @unittest.skipUnless(ENGINE, "needs --engine")
     def test_what_cannot_be_said_is_refused_and_leaves_no_file(self):
         fixed = {"Nr": "1-1", "Name": "5-30", "Day": "31-40", "Owes": "41-48", "Weight": "50-59"}
-        for name, about, words in (("a.txt", dict(fixed=fixed), "Row 2 of a.txt: Nr has 1 places, and 22 needs 2"),
-                                   ("a.csv", dict(encoding="cp437", separator="comma", change={"N": {"007": "\u0416"}}), "cp437 has no letter \u0416"),
-                                   ("a.csv", dict(empty="007"), "would not say the same as the tables: line 4: Name"),
+        for name, about, words in (("a.txt", dict(fixed=fixed), "a.txt: row 1, Nr has 1 places, and '22' needs 2"),
+                                   ("a.csv", dict(encoding="cp437", separator="comma", change={"N": {"007": "\u0416"}}), "has no letter for something in '\u0416'"),
+                                   ("a.csv", dict(empty="007"), "N: '007' would come back as ''"),
+                                   ("a.tsv", dict(change={"N": {"007": "a\tb"}}), "holds a line break or the separator"),
                                    ("../a.csv", {}, "cannot be the name of a file")):
             with self.subTest(words):
                 with self.assertRaises(solution_export.Refused) as no:
                     self.files(name, **about)
                 self.assertIn(words, str(no.exception))
                 self.assertEqual(list((TRIAL / "out").glob("*")), [])
+        with self.assertRaisesRegex(RuntimeError, "did not write a.csv"):
+            self.files("a.csv", "SELECT NOPE FROM T")
 
+    @unittest.skipUnless(ENGINE, "needs --engine")
     def test_an_older_file_stays(self):
-        first, second = Path(self.files("a.csv")), Path(self.files("a.csv", [["9", "x", None, None, None]]))
-        self.assertEqual((first.name, second.name), ("a.csv", "a-2.csv"))
-        self.assertIn(b"Evie", first.read_bytes())
+        first = self.files("a.csv")
+        self.files("a.csv", "SELECT * FROM T ORDER BY K")
+        self.assertEqual(sorted(p.name for p in (TRIAL / "out").glob("*")), ["a-2.csv", "a.csv"])
+        self.assertEqual((TRIAL / "out" / "a.csv").read_bytes().decode(), first)
 
     def test_a_wrong_step_is_named(self):
         for old, new, words in (
@@ -158,6 +181,8 @@ class NewFiles(Case):
                 ("columns: {BOOK: Book, LENT: Since}", "columns: {BOOK: Book, LENT: Book}", "a name of its own"),
                 ("        from: LOANS\n", "        from: LONS\n", "LONS is no kept table or output"),
                 ("        cents: [PRICE]\n", "        cents: [TITLE]\n", "only money has cents"),
+                ("        cents: [PRICE]\n", "        change: {TITLE: {Hatchet: x, Holes: x}}\n", "nobody could tell them apart"),
+                ("{number: 1-6, title: 7-36, author: 37-56, bought: 57-64, price: 65-71}\n        columns: {BOOK: number", "{the number: 1-6, title: 7-36, author: 37-56, bought: 57-64, price: 65-71}\n        columns: {BOOK: the number", "a name here is one word"),
                 ("price: 65-71}\n        columns", "prize: 65-71}\n        columns", "fixed must give the first and last place of each"),
                 ("same as: old/BOOKS.DAT", "same as: old/BOOKS.TXT", "same as names a file")):
             with self.subTest(new):
@@ -420,17 +445,6 @@ class Cases(Case):
         n, said = self.wrong(OLD.replace("title: 7-36, author: 37-56, bought: 57-64, price: 65-71}\n        columns", "title: 7-35, author: 36-56, bought: 57-64, price: 65-71}\n        columns"))
         self.assertEqual(n, 1, said)
         self.assertIn("NOT the same as old/BOOKS.DAT", said)
-
-    def test_our_file_and_the_engines_own_export_agree(self):
-        """EXPORT writes the kept table under our names. The word export must write the same file from the same rows."""
-        s, (theirs,) = self.kept(OLD, "BOOKS")
-        rows = [["" if r[c[0]] is None else str(r[c[0]]).replace("-", "") if c[1] == "D" else str(r[c[0]]) for c in s.tables["BOOKS"]["cols"]] for r in theirs]
-        columns = [[c[0], c[0], {"C": "text", "D": "date", "N": "money"}[c[1][0]]] for c in s.tables["BOOKS"]["cols"]]
-        files = solution_export.Files(TRIAL / "out")
-        files.add("ours.json", rows, columns, {})
-        ours = json.loads(Path(files.finish()[0].partition(": ")[2]).read_text(encoding="utf-8"))
-        self.assertEqual(len(theirs), 6)
-        self.assertEqual([{k: v for k, v in r.items() if v is not None} for r in ours], [{k: v for k, v in r.items() if v is not None} for r in theirs])
 
     def test_a_file_shows_what_the_form_did_before_it(self):
         """A step above export stores a loan, and the file has it. An output keeps its own order."""

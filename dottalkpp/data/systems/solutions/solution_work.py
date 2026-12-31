@@ -131,7 +131,7 @@ class Desk(app_desk.Desk):
         boxes, rules, office = self.plan["forms"][form]["boxes"], self.plan["forms"][form]["rules"], self.office
         known, kinds, noted = {}, rules["kinds"], []
         home = self.papers.parent
-        files = Files((self.app if home.is_relative_to(self.app) else home) / "out")       # a case is tried on a copy, and its files go away with it
+        files = Files((self.app if home.is_relative_to(self.app) else home) / "out", office.data)       # a case is tried on a copy, and its files go away with it
         ask = lambda select: office.data.ask(select, [q for q, _rows in noted])  # noqa: E731
         for name, box in boxes.items():
             typed = self[name].strip() or box["if_empty"]
@@ -197,12 +197,8 @@ class Desk(app_desk.Desk):
                     known.pop("new " + step["fresh"], None)             # a new row takes the next number, also when this form gave one before
                 noted.append((sql(step["run"]), step["rows"]))
             elif "export" in step:
-                rows, at = ask(sql(step["select"])), [step["shown"].index(c) for c, _t, _k in step["columns"]]
-                if not rows and step["none"]:
+                if not files.add(words(step["export"]), step["map"], sql(step["select"]), [q for q, _rows in noted]) and step["none"]:
                     raise Refused(words(step["none"]))
-                if any(len(row) != len(step["shown"]) for row in rows):
-                    raise RuntimeError("a row has a | in it, so its columns cannot be told apart")
-                files.add(words(step["export"]), [[row[i] for i in at] for row in rows], step["columns"], step["shape"])
             elif "repeat" in step:
                 rows = rows_of(step)
                 if not rows:

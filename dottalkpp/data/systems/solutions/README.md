@@ -140,10 +140,11 @@ known after the last step of `do`. A form can go through 500 rows. Both take `fi
 ```
 
 - The name says the shape: `.csv`, `.tsv`, `.psv` or `.json`. A `.txt` or `.dat` needs `separator` or `fixed`. `separator`, `fixed`, `encoding`, `dates`,
-  `decimal` and `cents` mean the same as under `import` below, `empty` is the one word to write for nothing, and `change` turns ours into theirs.
+  `decimal` and `cents` mean the same as under `import` below, `empty` is the one word to write for nothing, and `change` turns ours into theirs. Two of ours cannot become the same word.
+- The engine writes the file, with `EXPORT MAP`. A number has as many decimals as its column in the table, and money always two.
 - `columns` is ours, then theirs. Without it every column goes along under our name. `where`, `first by`, `last by` and `else` work as in the other words.
 - The file is in `<name>/app/out`, and the form shows where. An older file is never written over: the new one becomes `out-2.csv`.
-- Nothing is cut off to make it fit. Before the file gets its name it is read back and compared with the rows. When one value differs, the form is refused and there is no file.
+- Nothing is cut off to make it fit. The engine reads each row back before it writes it. When one value would come back different, the form is refused and there is no file.
 - It is done with the rest of the form: the file has what the steps above it did, and when a step below refuses, there is no file.
 - A case can hold it against an example the customer gave: `{do: GIVE_BOOKS, get: done, same as: old/BOOKS.DAT}`. How the lines end does not count.
 
@@ -263,8 +264,6 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - A page shows one list. The layout is always pages, buttons and a list.
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
 - `decide` gives a word. It cannot choose between different steps.
-- `export` shapes its files in Python, because the engine's own `EXPORT` writes a whole table under our names. As the engine learns more, the work moves there.
-  `import` has moved.
 - `send` and `approve` are not words yet. `export` makes a file, and a person takes it from there.
 - `export` makes no Excel or SQLite file, and does not write into another database.
 - `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.
@@ -276,7 +275,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - `solution.py`: reads the file, makes the app, tries the cases
 - `solution_words.py`: the words, checked against the tables and turned into steps
 - `solution_import.py`: shows a customer's old file, and writes the map file by which the engine reads it
-- `solution_export.py`: makes a file for somebody else, and proves it
+- `solution_export.py`: writes the map file by which the engine writes a file for somebody else
 - `solution_work.py`: carries out the steps when a button is pressed
 - `test_solution.py`: mistakes that must be named, and rules that must go wrong when broken.
   `python test_solution.py`, or with `--engine <dottalkpp>` for the ones that run the engine

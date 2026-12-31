@@ -10,7 +10,7 @@
 """The rows of a kept table can come from an old file: delimited text, fixed-width text, JSON or SQLite. The old file is only read.
 
 The engine reads it: map_file turns the import part of solution.yaml into a map file, and the script of the app's tables has
-IMPORTSQL MAP LOAD <map file> <old file> TO <table>. The readers here serve the first look, and solution_export.py, which proves a new file with them.
+IMPORTSQL MAP LOAD <map file> <old file> TO <table>. The readers here serve the first look.
 
 Working out what such a file holds is the real work, so nothing is guessed and nothing is dropped in silence. A column nobody mapped, a line of
 another length, a day that is no day, a file with more rows than the customer said: the engine names each, with its line, and loads nothing.
@@ -18,7 +18,6 @@ another length, a day that is no day, a file with more rows than the customer sa
 from __future__ import annotations
 
 import csv
-import datetime as dt
 import io
 import json
 import re
@@ -151,7 +150,6 @@ def read(path, spec):
     return delimited(text, SEPARATORS[sep])
 
 
-# ---------------------------------------------------------------- one value
 def day_pattern(form):
     """MM/DD/YYYY as a pattern. Without marks between them, each part has all its digits."""
     if sorted(re.findall(r"YYYY|MM|DD", form)) != ["DD", "MM", "YYYY"] or re.search(r"[A-Za-z0-9]", re.sub(r"YYYY|MM|DD", "", form)):
@@ -160,26 +158,17 @@ def day_pattern(form):
     return re.compile(re.escape(form).replace("YYYY", r"(?P<y>\d{4})").replace("MM", f"(?P<m>{short})").replace("DD", f"(?P<d>{short})"))
 
 
-def turned(v, kind, dates, comma):
-    """A value of the old file as our kind, or None when it is none."""
-    if kind == "date":
-        m = dates.fullmatch(re.sub(r"[ T]00:00(:00(\.0+)?)?$", "", v))
-        try:
-            return f"{dt.date(int(m['y']), int(m['m']), int(m['d'])):%Y-%m-%d}" if m else None
-        except ValueError:
-            return None
-    if kind in ("whole", "number", "money"):
-        thousands, point = (".", ",") if comma else (",", ".")
-        v = re.sub(r"^(-?)[$\u20ac\u00a3] ?", r"\1", v)
-        if not re.fullmatch(rf"-?(\d+|\d{{1,3}}({re.escape(thousands)}\d{{3}})+)?({re.escape(point)}\d+)?", v) or not re.search(r"\d", v):
-            return None
-        whole, _p, part = v.replace(thousands, "").replace(point, ".").partition(".")
-        part = part.rstrip("0")
-        if len(part) > {"whole": 0, "number": 3, "money": 2}[kind]:
-            return None
-        whole = re.sub(r"^(-?)0*(?=\d)", r"\1", whole if whole not in ("", "-") else whole + "0")       # 0012 is 12, so that keys meet
-        return ("0" if whole == "-0" and not part else whole) + (f".{part}" if part else "")
-    return v
+# ---------------------------------------------------------------- a map file
+def quoted(v):
+    return '"' + v.replace('"', '""') + '"'
+
+
+def map_text(about, form, items, columns, change):
+    """The parts a map file has for either way. items: (word, value), left out when there is no value. columns: ours and theirs. change: theirs and ours."""
+    lines = [f"# {about}", "[FILE]", f"FORMAT={form}", *(f"{k}={v}" for k, v in items if v), "", "[COLUMNS]", *(f"{ours}={quoted(theirs)}" for ours, theirs in columns.items())]
+    for col, codes in change.items():
+        lines += ["", f"[CHANGE {col}]", *(f"{quoted(a)}={quoted(b)}" for a, b in codes.items())]
+    return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------- a kept table
@@ -230,22 +219,14 @@ def map_file(s, table, cols, spec, where, folder):
     if kind == "json":                                  # one list, or a row on each line
         with (folder / name).open("rb") as f:
             sep = "json" if f.read(200).lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"[") else "ndjson"
-    q = lambda v: '"' + v.replace('"', '""') + '"'  # noqa: E731
     form = {"fixed": "sdf", "sqlite": "sqlite"}.get(kind, "csv" if sep == "comma" else sep)
-    lines = [f"# How {name} fits {table}. Try it by hand in DotTalk++: IMPORTSQL MAP CHECK <this file> <the old file> TO {table}", "[FILE]", f"FORMAT={form.upper()}"]
     # text may hold $1,234.50. A number in JSON or SQLite is plain, unless the solution says how it is written
     decimal = spec.get("decimal") or ("point" if kind in ("delimited", "fixed") else "")
-    for key, value in (("PLACES", ", ".join(f"{n} {at}" for n, at in fixed.items())), ("TABLE", spec.get("table")), ("ENCODING", spec.get("encoding", "utf-8").replace("utf-8", "")),
-                       ("DATES", spec.get("dates")), ("DECIMAL", decimal.upper()), ("CENTS", ", ".join(cents)), ("EMPTY", ", ".join(map(q, empty))),
-                       ("NUMBER", number), ("LEFT OUT", ", ".join(map(q, leave))), ("ROWS", spec["rows"])):
-        if value:
-            lines.append(f"{key}={value}")
-    lines += ["", "[COLUMNS]", *(f"{ours_}={q(theirs)}" for ours_, theirs in columns.items())]
-    for col, codes in change.items():
-        lines += ["", f"[CHANGE {col}]", *(f"{q(a)}={q(b)}" for a, b in codes.items())]
-    if totals:
-        lines += ["", "[TOTALS]", *(f"{col}={v}" for col, v in totals.items())]
-    return "\n".join(lines) + "\n"
+    text = map_text(f"How {name} fits {table}. Try it by hand in DotTalk++: IMPORTSQL MAP CHECK <this file> <the old file> TO {table}", form.upper(), (
+        ("PLACES", ", ".join(f"{n} {at}" for n, at in fixed.items())), ("TABLE", spec.get("table")), ("ENCODING", spec.get("encoding", "utf-8").replace("utf-8", "")),
+        ("DATES", spec.get("dates")), ("DECIMAL", decimal.upper()), ("CENTS", ", ".join(cents)), ("EMPTY", ", ".join(map(quoted, empty))),
+        ("NUMBER", number), ("LEFT OUT", ", ".join(map(quoted, leave))), ("ROWS", spec["rows"])), columns, change)
+    return text + ("\n[TOTALS]\n" + "".join(f"{col}={v}\n" for col, v in totals.items()) if totals else "")
 
 
 # ---------------------------------------------------------------- the first look
