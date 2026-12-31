@@ -1,0 +1,19 @@
+# Orders for a shop's old program: a day as DD.MM.YY, a decimal comma, its own codes.
+[FILE]
+FORMAT=SEMICOLON
+ENCODING=WINDOWS-1252
+DATES=DD.MM.YY
+CENTURY=1950
+DECIMAL=COMMA
+DECIMALS=PAID 2
+EMPTY=-
+LEFT OUT=Clerk
+[COLUMNS]
+ORDERNO=Order
+NAME=Customer
+DAY=Day
+PAID=Paid
+STATE=Status
+[CHANGE STATE]
+O=open
+C=closed

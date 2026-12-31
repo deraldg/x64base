@@ -29,6 +29,12 @@ namespace sqlsel {
 // is not statement-shaped, allowing the caller's legacy predicate-scan path.
 bool try_execute_select(const std::string& tail);
 
+// The rows of a SELECT (or WITH ... SELECT) for a command that writes them
+// somewhere, as the session sees them: its open tables, views and its own
+// uncommitted changes. Text comes as UTF-8. False when it was refused; the
+// reason is printed, as for a SELECT at the prompt.
+bool select_rows(const std::string& statement, QueryResult& out);
+
 // Execute any canonical SQLsel statement. SELECT remains backward-compatible
 // with the keyword-optional SQLSEL form; INSERT/UPDATE/DELETE and transaction
 // control require their SQL keyword.

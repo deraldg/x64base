@@ -1,0 +1,109 @@
+; ============================================================
+; EXPORT_MAP -- a file for somebody else's program (2026-12-31 PT, DQ-0419)
+;
+; WHY THIS EXISTS. EXPORT writes a table under our names, with our days and
+; numbers. Another program needs its own; IMPORTSQL MAP already had a file that
+; says how the two fit. EXPORT MAP writes by that same map.
+;
+; THE RULES. The rows are the open table, or the answer to a SELECT. Each row is
+; turned into their cells, read back by the map, and compared. One that would
+; come back different refuses the export, and no file is left.
+;
+;   EM_T1..T2   fixed places in and out by one map (the grader compares bytes)
+;   EM_T3..T5   semicolons, code page, codes: out, and in again
+;   EM_T6..T7   tabs without names, and JSON
+;   EM_T8       a SELECT, with changes that are not committed yet,
+;               and refusals (the grader looks for each reason)
+;
+; Fixture systems/exportmap_fixture; tables erased at both ends. Mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/exportmap_fixture/dbf
+SET PATH INDEXES systems/exportmap_fixture/dbf
+SET PATH LMDB systems/exportmap_fixture/dbf
+ERASE EMO CONFIRM
+ERASE EMB CONFIRM
+ERASE EMC CONFIRM
+
+FORMULA "EXPORTMAP-BEGIN"
+CREATE X64 EMB (BOOK C(6), TITLE C(18), BOUGHT D NULL, PRICE N(7,2), KIND C(8), SHELF C(8))
+CLOSE
+CREATE X64 EMO (ORDERNO N(6,0), NAME C(20), DAY D NULL, PAID N(8,2) NULL, STATE C(6), RATE N(6,3) NULL)
+CLOSE
+CREATE X64 EMC (ORDERNO N(6,0), NAME C(20), DAY D NULL, PAID N(8,2) NULL, STATE C(6), RATE N(6,3) NULL)
+CLOSE
+SELECT 1
+USE EMB
+IMPORTSQL MAP LOAD systems/importmap_fixture/books.map systems/importmap_fixture/BOOKS.DAT TO EMB
+EXPORT MAP systems/importmap_fixture/books.map TO tmp/export_map_books.dat
+IMPORTSQL MAP LOAD systems/importmap_fixture/books.map tmp/export_map_books.dat TO EMB
+? "EM_T1_fixed_places_come_back:" + (RECCOUNT() = 6)
+GO 4
+? "EM_T2_code_page_and_cents:" + (LEFT(TITLE, 3) = "Caf" .AND. LEN(ALLTRIM(TITLE)) = 10 .AND. PRICE = 12.99 .AND. DTOS(BOUGHT) = "19990412")
+CLOSE
+USE EMO
+IMPORTSQL FILE systems/exportmap_fixture/orders.csv TO EMO DELIM COMMA NULL AS ''
+EXPORT MAP systems/exportmap_fixture/orders.map TO "tmp/export map orders.csv"
+CLOSE
+SELECT 2
+USE EMC
+IMPORTSQL MAP LOAD systems/exportmap_fixture/orders.map "tmp/export map orders.csv" TO EMC
+GO TOP
+? "EM_T3_separator_and_comma:" + (RECCOUNT() = 3 .AND. ALLTRIM(NAME) = "Example; Ana" .AND. PAID = 12.5 .AND. ALLTRIM(STATE) = "open")
+GO 2
+? "EM_T4_two_digit_year_and_letter:" + (DTOS(DAY) = "19991231" .AND. LEN(ALLTRIM(NAME)) = 17 .AND. ALLTRIM(STATE) = "closed")
+GO 3
+? "EM_T5_the_word_for_empty:" + (ISNULL(DAY) .AND. ISNULL(PAID))
+CLOSE
+SELECT 1
+USE EMO
+EXPORT MAP systems/exportmap_fixture/orders_tab.map TO tmp/export_map_orders.tab
+EXPORT MAP systems/exportmap_fixture/orders_json.map TO tmp/export_map_orders.json
+SELECT 2
+USE EMC
+ZAP CONFIRM
+USE EMC
+IMPORTSQL MAP LOAD systems/exportmap_fixture/orders_tab.map tmp/export_map_orders.tab TO EMC
+GO 2
+? "EM_T6_tabs_without_names:" + (RECCOUNT() = 3 .AND. ORDERNO = 2 .AND. PAID = 1250 .AND. DTOS(DAY) = "19991231")
+IMPORTSQL MAP LOAD systems/exportmap_fixture/orders_json.map tmp/export_map_orders.json TO EMC
+GO 6
+? "EM_T7_json_with_null:" + (RECCOUNT() = 6 .AND. ORDERNO = 3 .AND. ISNULL(PAID) .AND. ALLTRIM(NAME) = "Ben Example")
+CLOSE
+SELECT 1
+SET MODE SQL
+BEGIN
+UPDATE EMO SET STATE = 'closed' WHERE ORDERNO = 1
+EXPORT MAP systems/exportmap_fixture/sums.map TO tmp/export_map_sums.csv SELECT STATE, SUM(PAID) AS TOTAL FROM EMO GROUP BY STATE ORDER BY STATE
+ROLLBACK
+EXPORT MAP systems/exportmap_fixture/sums.map TO tmp/export_map_sums2.csv SELECT STATE, SUM(PAID) AS TOTAL FROM EMO GROUP BY STATE ORDER BY STATE
+EXPORT MAP systems/exportmap_fixture/sums.map TO tmp/export_map_never.csv SELECT NOPE FROM EMO
+EXPORT MAP systems/exportmap_fixture/sums.map TO tmp/export_map_never.csv SELECT STATE FROM EMO
+SET MODE NATIVE
+SELECT 1
+EXPORT MAP systems/exportmap_fixture/bad_places.map TO tmp/export_map_never.csv
+EXPORT MAP systems/exportmap_fixture/bad_letters.map TO tmp/export_map_never.csv
+EXPORT MAP systems/exportmap_fixture/bad_codes.map TO tmp/export_map_never.csv
+EXPORT MAP systems/exportmap_fixture/bad_empty.map TO tmp/export_map_never.csv
+EXPORT MAP systems/exportmap_fixture/bad_cents.map TO tmp/export_map_never.csv
+EXPORT MAP systems/exportmap_fixture/bad_tab.map TO tmp/export_map_never.csv
+EXPORT MAP systems/exportmap_fixture/bad_fixed.map TO tmp/export_map_never.csv
+EXPORT MAP systems/exportmap_fixture/none.map TO tmp/export_map_never.csv
+EXPORT MAP systems/exportmap_fixture/sums.map tmp/export_map_never.csv
+SET FILTER TO ORDERNO = 1
+EXPORT MAP systems/exportmap_fixture/orders.map TO tmp/export_map_never.csv
+SET FILTER TO
+? "EM_T8_nothing_changed_here:" + (RECCOUNT() = 3)
+CLOSE
+FORMULA "EXPORTMAP-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/exportmap_fixture/dbf
+SET PATH INDEXES systems/exportmap_fixture/dbf
+SET PATH LMDB systems/exportmap_fixture/dbf
+ERASE EMO CONFIRM
+ERASE EMB CONFIRM
+ERASE EMC CONFIRM

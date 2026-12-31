@@ -389,3 +389,4 @@ DQ-0415,"One word for reports that stay out of publication: restricted, with a p
 DQ-0416,Only the owner can read the key of the project's files,fix,AIF-190,P2,S,,open,,,,2026-12-31,PR 1267,,
 DQ-0417,Cascade ERP: accounting periods and balanced posting in DotScript,feature,AIF-105,P2,M,,open,,,,2026-12-31,PR 1262,Merged 2026-12-31 PT; done once REGRESSION RUN CASCADE_GLPOST has passed on Grimwood,
 DQ-0418,Recovery writes each new row of a killed COMMIT once,fix,,P1,M,,open,,,,2026-12-31,PR 1268,Merged 2026-12-31 PT; done once built on Grimwood,
+DQ-0419,"EXPORT MAP: write a file for another program by the map file that IMPORTSQL MAP reads with, from a table or a SELECT",feature,AIF-206,P2,M,,doing,claude,DQ-0413,,2026-12-31,src/cli/cmd_export.cpp export_by_map; include/cli/import_map.hpp,"Owner go-ahead 2026-12-31 PT in the project thread. Spec EXPORT_MAP. Done once Check-EXPORTMAP-Windows.ps1 has passed on Grimwood. Next: solutions write their files with it",

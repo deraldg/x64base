@@ -30,6 +30,7 @@
 //   EXPORT <open-area-token> TO <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]
 //   EXPORT [TO] <file.vcf> VCARD [VERSION 3.0|4.0]
 //   EXPORT <open-area-token> TO <file.vcf> VCARD [VERSION 3.0|4.0]
+//   EXPORT MAP <mapfile> TO <file> [SELECT ...]
 //
 // notes:
 //   EXPORT [TO] <file> writes the current table to the named file.
@@ -91,6 +92,17 @@
 //   values escaped, CRLF, folded at 75 octets without splitting a UTF-8
 //   character; a card with no FN (3.0: no N) refuses the export; same block
 //   reads and side file as JSON.
+//   MAP <mapfile> TO <file> [SELECT ...] (2026-12-31 PT, AIF-206, DQ-0419)
+//   writes a file for somebody else's program, by the map file that IMPORTSQL
+//   MAP reads one with (include/cli/import_map.hpp): their column names and
+//   places, days, codes, cents, code page. The rows are the open table, or the
+//   answer to the SELECT, which sees the session's own uncommitted changes.
+//   Every row is read back by the map before it is written, and one that would
+//   come back different refuses the export, naming row and field; so does a
+//   value that does not fit its places. CSV, SEMICOLON, TAB, PIPE and SDF lines
+//   end with CR LF. A LEFT OUT column is written empty. The file is written
+//   whole or not at all, and replaces one of that name. A file name with a
+//   space goes in double quotes. Graded by REGRESSION EXPORT_MAP.
 //
 // risk:
 //   reads_table_records: yes
@@ -114,6 +126,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -132,6 +145,8 @@
 #include "cli/export_sqlite.hpp"
 #include "cli/export_vcard.hpp"
 #include "cli/geojson_tree.hpp"
+#include "cli/import_map.hpp"
+#include "sqlsel_statement.hpp"
 #include <nlohmann/json.hpp>
 #include "cli/text_show.hpp"   // DQ-0243
 
@@ -932,6 +947,133 @@ static bool export_area_to_file(xbase::DbArea& area,
     return true;
 }
 
+// EXPORT MAP <mapfile> TO <file> [SELECT ...]. The question goes to SQLSEL; the
+// map turns each row and proves it; this lays out the lines.
+static void export_by_map(xbase::DbArea& area, const std::string& mapfile, const std::string& dest, std::string select)
+{
+    using cli::import_map::Map;
+    auto refuse = [](const std::string& why) {
+        cli::cmdout::print_prefixed_message("EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+                                            {{"detail", "MAP refused: " + why + ". Nothing was exported."}});
+    };
+    const bool whole = select.empty();
+    if (whole) {
+        if (!area.isOpen()) {
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::ExportNoFileOpenText);
+            return;
+        }
+        // A SELECT does not look at SET FILTER, and dropping it in silence would write rows the person hid.
+        if (filter::has_active_filter(&area)) { refuse("SET FILTER is on. Write what it says as SELECT ... WHERE"); return; }
+        select = "SELECT * FROM " + safe_logical_name(area);
+    }
+    sqlsel::QueryResult rows;
+    if (!sqlsel::select_rows(select, rows)) { refuse("the SELECT gave no answer"); return; }
+
+    std::vector<cli::import_map::Field> fields;
+    std::vector<std::string> names;
+    std::vector<char> types;
+    for (const auto& c : rows.columns) {
+        const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(c.ftype)));
+        names.push_back(export_upper(textio::trim(c.name)));
+        types.push_back(t);
+        if (t == 'W') { refuse(names.back() + " is a BLOB, which has no place in such a file"); return; }
+        // B: a number of any length, for the comparison after reading it back.
+        const bool number = t == 'N' || t == 'F' || t == 'I' || t == 'B' || t == 'Y';
+        fields.push_back({names.back(), number ? 'B' : t == ' ' ? 'C' : t, 38, true});
+    }
+    Map map;
+    map.subject = whole ? "the table" : "the answer";
+    std::string why, unused;
+    std::vector<Map::Place> places;
+    if (!map.load(mapfile, std::move(fields), why)) { refuse(why); return; }
+    if (map.delim == 'Q') { refuse("a map file writes no SQLite. EXPORT ... SQLITE TABLE does"); return; }
+    if (!map.bind_out(names, places, unused, why)) { refuse(why); return; }
+
+    const bool json = map.delim == 'J' || map.delim == 'N';
+    const bool quoted = map.delim == ',' || map.delim == ';';
+    std::string made;
+    auto line_out = [&](const std::vector<std::string>& cells) -> bool {
+        std::ostringstream line;
+        std::string sdf(map.delim == 'D' ? places.back().last : 0, ' ');
+        for (std::size_t i = 0; i < cells.size(); ++i) {
+            const Map::Place& p = places[i];
+            std::string cell;
+            if (map.page() == xbase::codepage::kUtf8) cell = cells[i];
+            else if (!xbase::codepage::encode(map.page(), cells[i], cell)) {
+                why = p.name + ": " + xbase::codepage::label(map.page()) + " has no letter for something in '" + cells[i].substr(0, 60) + "'";
+                return false;
+            }
+            if (map.delim == 'D') {
+                const std::size_t wide = p.last - p.first;
+                if (cell.size() > wide) { why = p.name + " has " + std::to_string(wide) + " places, and '" + cells[i].substr(0, 60) + "' needs " + std::to_string(cell.size()); return false; }
+                if (cell.find_first_of("\r\n") != std::string::npos) { why = p.name + " holds a line break"; return false; }
+                if (p.zeros && !cell.empty() && cell.find_first_not_of("0123456789-") == std::string::npos)
+                    cell.insert(cell[0] == '-' ? 1 : 0, wide - cell.size(), '0');
+                sdf.replace(p.right ? p.last - cell.size() : p.first, cell.size(), cell);
+                continue;
+            }
+            if (i) line << map.delim;
+            if (quoted) {
+                if (cells.size() == 1 && cell.empty()) line << "\"\"";   // an empty line would be no row
+                else write_delimited_cell(line, cell, map.delim);
+            }
+            else if (cell.find_first_of(std::string("\r\n") + map.delim) != std::string::npos) {
+                why = p.name + ": '" + cells[i].substr(0, 60) + "' holds a line break or the separator, and such a file has no quotes. SEMICOLON and CSV do";
+                return false;
+            }
+            else line << cell;
+        }
+        made += (map.delim == 'D' ? sdf : line.str()) + "\r\n";
+        return true;
+    };
+    if (!json && map.delim != 'D' && map.header) {
+        std::vector<std::string> heads;
+        for (const auto& p : places) heads.push_back(p.name);
+        if (!line_out(heads)) { refuse("the line of names, " + why); return; }
+    }
+    if (map.delim == 'J') made += "[\n";
+    for (std::size_t r = 0; r < rows.rows.size(); ++r) {
+        const auto& row = rows.rows[r];
+        std::vector<Map::Ours> ours;
+        for (std::size_t i = 0; i < names.size(); ++i)
+            ours.push_back({row.values[i], types[i], row.cell_kind(i) != dottalk::TupleCellKind::Present});
+        std::vector<std::string> cells;
+        if (!map.theirs(ours, r + 1, cells, why)) { refuse(why); return; }
+        if (!json) {
+            if (!line_out(cells)) { refuse("row " + std::to_string(r + 1) + ", " + why); return; }
+            continue;
+        }
+        if (map.delim == 'J' && r) made += ",\n";
+        made += "{";
+        for (std::size_t i = 0; i < cells.size(); ++i) {
+            std::string v;
+            if (cells[i].empty()) v = "null";
+            else if (!(places[i].right && json_number_text(cells[i], v))) {
+                try { v = nlohmann::json(cells[i]).dump(-1, ' ', false, nlohmann::json::error_handler_t::strict); }
+                catch (const std::exception&) { refuse("row " + std::to_string(r + 1) + ", " + places[i].name + ": the text is not valid UTF-8"); return; }
+            }
+            made += (i ? "," : "") + nlohmann::json(places[i].name).dump() + ":" + v;
+        }
+        made += map.delim == 'N' ? "}\n" : "}";
+    }
+    if (map.delim == 'J') made += rows.rows.empty() ? "]\n" : "\n]\n";
+
+    const std::string side = dest + ".exporting";
+    std::error_code ec;
+    {
+        std::ofstream out(side, std::ios::binary);
+        out << made;
+        out.close();
+        if (!out) { fs::remove(side, ec); refuse("could not write " + dest); return; }
+    }
+    fs::rename(side, dest, ec);
+    if (ec) { fs::remove(side, ec); refuse("could not move the file into place at " + dest); return; }
+    for (const std::string& l : map.report(std::string(1, '\x01'), " -> ")) cli::cmdout::print_line("  " + l);
+    if (!unused.empty()) cli::cmdout::print_line("  Not written, the map file does not name: " + unused);
+    if (map.asks_totals()) cli::cmdout::print_line("  ROWS and TOTALS in the map file are for a file that comes in. They were not asked here.");
+    cli::cmdout::print_message(dottalk::helpdata::MessageId::ExportedCountText, {{"count", std::to_string(rows.rows.size())}, {"dest", dest}});
+}
+
 } // namespace
 
 void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
@@ -939,6 +1081,31 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
     if (is_export_usage_request(raw_args)) {
         print_export_usage();
         return;
+    }
+
+    // EXPORT MAP <mapfile> TO <file> [SELECT ...]. EXPORT MAP TO <file> is still an area called MAP.
+    {
+        std::istringstream words(raw_args);
+        std::string first, mapfile, to, dest, rest;
+        words >> first >> std::quoted(mapfile, '"', '\0') >> to >> std::quoted(dest, '"', '\0');
+        if (export_upper(first) == "EXPORT") {       // the line may still hold the command
+            words.clear();
+            words.str(raw_args.substr(raw_args.find(first) + first.size()));
+            words >> first >> std::quoted(mapfile, '"', '\0') >> to >> std::quoted(dest, '"', '\0');
+        }
+        if (export_upper(first) == "MAP" && !ieq_to(mapfile)) {
+            std::getline(words, rest);
+            rest = textio::trim(rest);
+            while (!rest.empty() && (rest.back() == ';' || rest.back() == ' ')) rest.pop_back();
+            const std::string verb = export_upper(rest.substr(0, rest.find_first_of(" \t(")));
+            if (!ieq_to(to) || dest.empty() || (!rest.empty() && verb != "SELECT" && verb != "WITH")) {
+                cli::cmdout::print_prefixed_message("EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+                    {{"detail", "expected EXPORT MAP <mapfile> TO <file> [SELECT ...]. Nothing was exported."}});
+                return;
+            }
+            export_by_map(a, mapfile, dest, rest);
+            return;
+        }
     }
 
     // Accepted forms:

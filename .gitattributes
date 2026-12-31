@@ -29,6 +29,7 @@ docs/maintenance/external_ai_intake/**/payload/**           -text
 # Fixed-width fixtures: the line ends and the DOS end mark are what is tested.
 dottalkpp/data/systems/sdfimport_fixture/*.DAT -text
 dottalkpp/data/systems/importmap_fixture/* -text
+dottalkpp/data/systems/exportmap_fixture/* -text
 
 *.ps1       text eol=crlf
 *.bat       text eol=crlf

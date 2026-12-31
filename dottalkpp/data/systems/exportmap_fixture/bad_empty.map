@@ -1,0 +1,5 @@
+[FILE]
+FORMAT=CSV
+EMPTY=closed
+[COLUMNS]
+STATE=state
