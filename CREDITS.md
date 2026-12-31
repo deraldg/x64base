@@ -103,7 +103,9 @@ manager: the **Microsoft ODBC Driver Manager** (`odbc32`, part of Windows) on Wi
 copied) elsewhere. Drivers it is tested with are used, not shipped: the **SQLite ODBC driver** by
 Christian Werner (BSD-style license, `www.ch-werner.de/sqliteodbc`), the **Microsoft Access Database
 Engine** and **Microsoft ODBC Driver for SQL Server**. The test data is **Chinook** by Luis Rocha (MIT,
-`github.com/lerocha/chinook-database`). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
+`github.com/lerocha/chinook-database`). In the other direction, **Power BI Desktop** (Microsoft) read x64base
+tables through the x64base ODBC driver on 2026-12-30; it is used as a client, not shipped (`docs/manuals/user/odbc.md`,
+"Clients measured"). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
 
 **DuckDB** (MIT, Stichting DuckDB Foundation and contributors, `github.com/duckdb/duckdb`, `duckdb.org`) --
 the analytical database behind the optional `DUCKDB` command, and the independent check on `SQLSEL` in the

@@ -1,0 +1,90 @@
+table 'Saved AP Aging'
+	isHidden
+	lineageTag: d3b13f43-4063-544c-b1c7-363354e434ab
+
+	column 'AP invoice ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2b880e70-5ff4-5066-86df-32c9b16df0a8
+		summarizeBy: none
+		sourceColumn: AP_Invoice_ID
+
+	column 'Invoice number'
+		dataType: string
+		lineageTag: cc31b827-e900-550c-a0ce-66a213b12bcb
+		summarizeBy: none
+		sourceColumn: Invoice_Number
+
+	column 'Vendor code'
+		dataType: string
+		lineageTag: 84468625-cc1d-5fa7-b5d4-310f7c2c444f
+		summarizeBy: none
+		sourceColumn: Vendor_Code
+
+	column Vendor
+		dataType: string
+		lineageTag: 9bb1354e-5105-52fa-b881-b9d82f819244
+		summarizeBy: none
+		sourceColumn: Vendor_Name
+
+	column 'Invoice date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: b7d26767-a7f8-5213-8d7e-31d716beefd2
+		summarizeBy: none
+		sourceColumn: Invoice_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Due date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: cf535de4-4086-5e80-b743-6085ed4ffe3c
+		summarizeBy: none
+		sourceColumn: Due_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Days past due'
+		dataType: int64
+		formatString: 0
+		lineageTag: a9f3aa50-66c6-5f96-9ca7-d35174ea591f
+		summarizeBy: none
+		sourceColumn: Days_Past_Due
+
+	column 'Total amount'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 7e230931-204b-54af-9f88-6bb75d0db942
+		summarizeBy: none
+		sourceColumn: Total_Amount
+
+	column 'Amount paid'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: cf7e7724-9ff3-5754-b2a0-ebb9e8797f78
+		summarizeBy: none
+		sourceColumn: Amount_Paid
+
+	column Balance
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 80251ab6-f617-5af6-8c1d-089014a4022d
+		summarizeBy: none
+		sourceColumn: Balance
+
+	column Status
+		dataType: string
+		lineageTag: 4830520a-995f-509e-b09a-717bc6c7b54d
+		summarizeBy: none
+		sourceColumn: Status
+
+	partition 'Saved AP Aging' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_v_AP_Aging", {{"AP_Invoice_ID", "int"}, {"Invoice_Number", "text"}, {"Vendor_Code", "text"}, {"Vendor_Name", "text"}, {"Invoice_Date", "date"}, {"Due_Date", "date"}, {"Days_Past_Due", "int"}, {"Total_Amount", "number"}, {"Amount_Paid", "number"}, {"Balance", "number"}, {"Status", "text"}})
+				in
+				    Rows
+

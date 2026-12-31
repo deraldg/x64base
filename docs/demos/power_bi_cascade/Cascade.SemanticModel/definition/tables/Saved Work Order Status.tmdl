@@ -1,0 +1,89 @@
+table 'Saved Work Order Status'
+	isHidden
+	lineageTag: c1ce36d5-c09b-524e-b3bd-e88924fd7bf9
+
+	column 'WO ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: ecfb2f75-ec88-5a1a-8d99-7ff299e4b315
+		summarizeBy: none
+		sourceColumn: WO_ID
+
+	column 'WO number'
+		dataType: string
+		lineageTag: 1bfe8fe4-bc6d-55be-af94-8cdae9393d9a
+		summarizeBy: none
+		sourceColumn: WO_Number
+
+	column SKU
+		dataType: string
+		lineageTag: 53f0a134-e77d-5113-ab71-c1def17db4ab
+		summarizeBy: none
+		sourceColumn: SKU
+
+	column Description
+		dataType: string
+		lineageTag: 1919aa73-4dcf-55b9-ad90-6343161b922d
+		summarizeBy: none
+		sourceColumn: Description
+
+	column 'Qty ordered'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 0ad6297a-0d88-5a7d-a013-b98e071d8c92
+		summarizeBy: none
+		sourceColumn: Qty_Ordered
+
+	column 'Qty completed'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: af0c2ca7-4554-5a33-92bd-a211297233b4
+		summarizeBy: none
+		sourceColumn: Qty_Completed
+
+	column 'Qty scrapped'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: b3a69d9d-faba-5918-b555-d642da7c9343
+		summarizeBy: none
+		sourceColumn: Qty_Scrapped
+
+	column Status
+		dataType: string
+		lineageTag: 5e89ea44-9a92-5f1a-acf7-c609476030d5
+		summarizeBy: none
+		sourceColumn: Status
+
+	column 'Start date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: b0463d03-4f6e-5129-9a86-991f7df6897e
+		summarizeBy: none
+		sourceColumn: Start_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Due date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 6ee4872f-ceb8-5815-a0ab-2d29570acc39
+		summarizeBy: none
+		sourceColumn: Due_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'SO number'
+		dataType: string
+		lineageTag: 644a4c79-6c46-59cc-899c-57c94a46a51f
+		summarizeBy: none
+		sourceColumn: SO_Number
+
+	partition 'Saved Work Order Status' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_v_Work_Order_Status", {{"WO_ID", "int"}, {"WO_Number", "text"}, {"SKU", "text"}, {"Description", "text"}, {"Qty_Ordered", "number"}, {"Qty_Completed", "number"}, {"Qty_Scrapped", "number"}, {"Status", "text"}, {"Start_Date", "date"}, {"Due_Date", "date"}, {"SO_Number", "text"}})
+				in
+				    Rows
+
