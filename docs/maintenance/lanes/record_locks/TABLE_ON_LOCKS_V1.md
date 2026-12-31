@@ -64,6 +64,18 @@ SQLSEL statement there, and the table lock of a big job had the same fault.
   program holds by now refuses the whole COMMIT ("rec 1 locked"); nothing is written and the buffer is kept. A single
   record whose lock file went missing is locked again before it is compared, so no write fits in between.
 
+Two more faults from Codex's second reading (BBS #2714), both reproduced on Linux and repaired the same day:
+
+- **Between two chunks of a COMMIT** (`SET COMMIT CHUNK`) the table lock is given back for a moment. A record whose lock
+  file had gone missing was then free: another program changed record 1001, and the COMMIT wrote over it and said
+  "complete". COMMIT now takes a missing record lock again, keeps a table lock it had to take again until the changes
+  are gone, and compares each record once more when it writes it after such a gap. A record that differs is not
+  written: "record 1001 was changed by something else while this COMMIT was running".
+- **A borrowed table lock.** One `APPEND` in a second work area counted the first area's `LOCK TABLE` as its own, and
+  closing the second area gave it away. A borrow now ends with the write (`xbase::locks::forget_table_borrow`), and
+  closing an area leaves the table lock to any other area that holds it. `LOCK TABLE` in an area beside a big job's
+  waiting changes now says that the lock ends with them; it used to promise one of its own.
+
 The SQL server and the ODBC driver open a table once for each connection and cannot reach this through two areas.
 
 COMMIT, cloud Linux, unoptimized build, 1,000 records, medians, before -> after: one record 0.57 -> 0.55 ms; 90 records
@@ -75,6 +87,9 @@ earlier run had the first two faster after the repair, so the sizes are approxim
 
 - Editors that `set()` a field and call `writeCurrent()` themselves do not wait for these locks. The check at COMMIT
   catches a change they made.
+- When a chunked COMMIT stops on a record changed in the gap, its journal is kept until COMMIT or ROLLBACK. A program
+  killed right then replays it at the next `USE`, over that change. It takes a lock file deleted from outside within
+  the gap, another program's write in the same gap, and then the kill.
 - An older program takes no lock under TABLE ON. Beside it, the check at COMMIT protects only the newer one.
 - A program that stands still with waiting changes keeps its records locked. The refusal names it; nothing times out.
 
@@ -116,4 +131,6 @@ running; differences under about 10% are noise. The two-program test passes ther
 
 `src/tests/test_two_program_writes_cli.py` (ctest `dottalkpp_two_program_writes_test`): 33 cases, 16 of them for
 TABLE ON. All hold; the program before this change fails 10. Since 2026-12-31 PT 43 cases: the 10 new ones are for two
-work areas and lost lock files, and the program before that repair fails all 10.
+work areas and lost lock files, and the program before that repair fails all 10. The 8 after them
+(51 cases) are for lost locks at COMMIT and borrowed table locks; the program before them fails 7, and the eighth
+checks that a borrow does not keep the table locked.

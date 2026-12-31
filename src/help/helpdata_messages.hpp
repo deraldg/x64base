@@ -2831,6 +2831,7 @@ enum class MessageId {
     // 2026-12-30: refusals development added while the sweep was open. APPENDED.
     CommitRefusedKept,
     CommitRecordChanged,
+    CommitRecordChangedMeanwhile,
     SqlUpdateWhereField,
     SqlEraseWhereField,
     SqlEraseRefused,

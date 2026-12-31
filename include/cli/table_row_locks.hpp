@@ -54,9 +54,10 @@ bool waiting_rows_are_locked(int area0);
 
 // COMMIT, before that check: does no other program hold a record that was locked
 // here? The lock files are asked, not this program's memory, because a lock can
-// be removed from outside. Without a table lock (`table_is_ours`) one that went
-// missing is taken again, so nothing can write the record between the check and
-// COMMIT's own write. `beside_others`: ours is the commit fence, beside which
+// be removed from outside. One that went missing is taken again, so nothing can
+// write the record between the check and COMMIT's own write, nor while a chunked
+// COMMIT gives the table lock back between two chunks. `table_is_ours`: this
+// program has the table lock; `beside_others`: it is the commit fence, beside which
 // others may hold records. False: `recno` and `err` say which record and who.
 bool hold_waiting_rows(xbase::DbArea& area, int area0, bool table_is_ours, bool beside_others,
                        std::uint64_t& recno, std::string* err);
@@ -64,6 +65,13 @@ bool hold_waiting_rows(xbase::DbArea& area, int area0, bool table_is_ours, bool 
 // The check at COMMIT. False when a record no longer holds what it held when it
 // was locked: something wrote it without asking for the lock. Moves the cursor.
 bool waiting_rows_unchanged(xbase::DbArea& area, int area0, std::uint64_t& recno);
+// The same for the record the area stands on, as just read.
+bool current_row_unchanged(xbase::DbArea& area, int area0);
+
+// COMMIT took the table lock (`fresh`: it was not held before). Did the waiting
+// changes stand on one that went missing? Then the new one is theirs: true, and
+// it is kept until they are gone.
+bool table_lock_was_lost(int area0, bool fresh);
 
 // This program wrote the current record itself, at once (RECALL): that is the
 // content the check at COMMIT compares with from now on.

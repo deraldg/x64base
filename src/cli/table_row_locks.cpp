@@ -201,8 +201,13 @@ bool hold_waiting_rows(xbase::DbArea& area, int area0, bool table_is_ours, bool 
         if (table_is_ours) {
             // Nobody can take a record now, so one look at its file is enough.
             xbase::locks::LockHolder h;
-            if (!xbase::locks::record_lock_holder(area, it->first, &h) || h.owner_id == me.id) continue;
-            if (err) *err = "held by " + (h.has_member ? h.member + ", " : std::string()) + h.owner_id;
+            if (xbase::locks::record_lock_holder(area, it->first, &h)) {
+                if (h.owner_id == me.id) continue;
+            } else if (xbase::locks::try_lock_record_staged(area, it->first, me, err) ==
+                       xbase::locks::StageLockResult::Locked) {
+                continue;   // it had gone missing
+            }
+            if (err && !h.owner_id.empty()) *err = "held by " + (h.has_member ? h.member + ", " : std::string()) + h.owner_id;
         } else if (xbase::locks::wait_lock_record_staged(area, it->first, me, err)) {
             continue;
         }
@@ -224,6 +229,18 @@ bool waiting_rows_unchanged(xbase::DbArea& area, int area0, std::uint64_t& recno
         return false;
     }
     return true;
+}
+
+bool current_row_unchanged(xbase::DbArea& area, int area0) {
+    const RowLocks* s = live_locks(area0);
+    if (!s || !s->compare) return true;
+    const auto row = s->rows.find(area.recno64());
+    return row == s->rows.end() || contents(area) == row->second;
+}
+
+bool table_lock_was_lost(int area0, bool fresh) {
+    const RowLocks* s = live_locks(area0);
+    return fresh && s && s->table != RowLocks::Table::None;
 }
 
 void note_row_written(xbase::DbArea& area, int area0) {

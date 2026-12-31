@@ -111,6 +111,9 @@ bool holds_table_lock  (const DbArea& a);
 // no longer do (false). While they do, unlock_table() from another work area
 // on the same table leaves the lock, and it goes when nothing waits any more.
 void table_lock_waits  (DbArea& a, bool waits);
+// This work area only leaned on a table lock this program already had, for one
+// write, and is done: it no longer counts as holding it. The lock itself stays.
+void forget_table_borrow(DbArea& a);
 bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out);
 
 // Independent session identity, retaining this process's liveness metadata.

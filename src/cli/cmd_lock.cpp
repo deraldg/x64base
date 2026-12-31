@@ -205,8 +205,13 @@ void cmd_LOCK(xbase::DbArea& a, std::istringstream& iss) {
 
     if (rest == "ALL" || rest == "TABLE") {
         std::string err;
+        const bool held_already = xbase::locks::holds_table_lock(a);
         if (xbase::locks::try_lock_table(a, me, &err)) {
-            if (!dottalk::table::note_user_table_lock(cli::slot_of_area(&a))) {
+            // The lock of changes waiting in another work area ends with them too.
+            xbase::locks::LockHolder h;
+            const bool lent = !held_already && xbase::locks::table_lock_holder(a, &h) && h.intent;
+            if (lent) xbase::locks::forget_table_borrow(a);
+            if (lent || !dottalk::table::note_user_table_lock(cli::slot_of_area(&a))) {
                 cli::cmdout::print_line("LOCK: the table is already locked by the waiting changes, "
                                         "until COMMIT or ROLLBACK.");
                 return;

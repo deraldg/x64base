@@ -1098,6 +1098,12 @@ void table_lock_waits(DbArea& a, bool waits) {
     }
 }
 
+void forget_table_borrow(DbArea& a) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    const auto it = book().find(&a);
+    if (it != book().end()) it->second.table = false;
+}
+
 bool holds_table_lock(const DbArea& a) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     const auto it = book().find(&a);
@@ -1721,11 +1727,16 @@ void release_held(DbArea& a) {
     }
     it->second.writers.clear();
 
-    if (it->second.table || it->second.table_drop_after) {
+    // Closing one work area leaves the table lock to another one that holds it
+    // too, by its own LOCK TABLE or its waiting changes (2026-12-31 PT).
+    bool held_elsewhere = false;
+    for (const auto& [area, other] : book())
+        if (area != &a && other.table && area->filename() == a.filename()) held_elsewhere = true;
+    if ((it->second.table || it->second.table_drop_after) && !held_elsewhere) {
         std::string ignored;
         (void)unlock_table(a, me, &ignored);
-        it->second.table = false;
     }
+    it->second.table = false;
 
     // AIF-113: DROP THE ROW, do not merely empty it. book() is a
     // process-global keyed on `const DbArea*` and NOTHING in this translation

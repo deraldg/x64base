@@ -462,7 +462,8 @@ static bool table_has_after_trigger(xbase::DbArea& A) noexcept {
 static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
                             bool maintain_index, CommitKeyCounter* kc = nullptr,
                             bool table_lock_held = false,
-                            std::uint64_t landed_at = 0) {
+                            std::uint64_t landed_at = 0,
+                            int compare_area0 = -1) {
     // THE STAGED NUMBER IS A BUFFER KEY, NOT AN ADDRESS (OWNER RULING 2026-09-19,
     // OI-043 option A). It orders the multimap and joins read-your-own-writes to
     // its row. It is NOT where the record goes.
@@ -540,6 +541,14 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     // OI-102: this row was read before its lock. Under the table lock nobody
     // else could have written it since.
     if (!table_lock_held && !appended_now && !A.readCurrent()) return false;
+
+    // A chunked COMMIT gave the table lock back since its check: the same check
+    // again, on the row just read, so another program's change is not wiped out.
+    if (compare_area0 >= 0 && !dottalk::table::current_row_unchanged(A, compare_area0)) {
+        commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitRecordChangedMeanwhile,
+            {{"rn", std::to_string(rn)}});
+        return false;
+    }
 
 #if DOTTALK_HAS_XINDEX
     // Pre-image key snapshot (all field-backed tags) BEFORE mutating field bytes.
@@ -1050,6 +1059,9 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
         const bool ours = xbase::locks::table_lock_holder(A, &h) &&
                           h.owner_id == xbase::locks::current_owner().id;
         std::string why;
+        if (!ctx.insert_lock->beside_others &&
+            dottalk::table::table_lock_was_lost(area0, ctx.insert_lock->acquired_here))
+            ctx.insert_lock->acquired_here = false;   // released with the changes, not between chunks
         if (!dottalk::table::hold_waiting_rows(A, area0, ours, ctx.insert_lock->beside_others,
                                                changed, &why)) {
             dottalk::table::set_dirty(area0, true);
@@ -1409,6 +1421,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     // EVERY recno up to its last one and a failed row is not applied.
     std::uint64_t chunk_n = 0;
     std::uint64_t chunk_b = 0;
+    bool after_gap = false;   // the table lock was given back since the check
     const std::uint64_t row_bytes =
         static_cast<std::uint64_t>(A.recLength() > 0 ? A.recLength() : 1);
 
@@ -1419,7 +1432,8 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         const Agg agg = aggregate_for_recno(tb, recno);
         const auto at = landed.rows.find(recno);
         const bool ok = apply_one_recno(A, agg, talk, maintain_index, &key_counter,
-                                        table_lock_held, at == landed.rows.end() ? 0 : at->second);
+                                        table_lock_held, at == landed.rows.end() ? 0 : at->second,
+                                        after_gap ? area0 : -1);
 
         if (ok) {
             ++applied_ok;
@@ -1467,6 +1481,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         // THE GAP (ruling C-d). Give the table lock back so other sessions get
         // a turn, then take it again exactly as phase 1 did: table lock, else
         // per-row record locks.
+        after_gap = true;
         take_update_fence(ctx);
         if (!ctx.insert_lock->ready) {
             dottalk::table::set_dirty(area0, true);
