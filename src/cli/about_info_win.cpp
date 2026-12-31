@@ -21,6 +21,7 @@
 
 #include "xbase/about_info.hpp"
 #include "cli/vdisk_config.hpp"   // physical_ram_bytes (G8: one RAM probe)
+#include "dottalk/build_stamp.hpp"
 
 #include <iomanip>
 #include <sstream>
@@ -51,7 +52,7 @@ namespace about_info
 
     std::string build_date_time()
     {
-        return std::string(__DATE__) + " " + __TIME__;
+        return dottalk::build_stamp();   // the exe's own time; __DATE__ is this file's last compile
     }
 
     std::string architecture()

@@ -12,6 +12,7 @@
 """Works in a temporary folder with a password of its own. Touches no real store, no
 Credential Manager entry, sends no email and no heartbeat."""
 import contextlib
+import datetime as dt
 import io
 import os
 import shutil
@@ -129,6 +130,18 @@ class Versioned(unittest.TestCase):
         for i, s in enumerate(self.c["copies"]):
             self.assertEqual(self.back("SYSPOST.dbf", f"o{i}", store=s)["SYSPOST.dbf"], "one")
 
+    def test_the_projects_files_are_fetched_and_trouble_there_stops_nothing(self):
+        old = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=11)
+        c = {**self.c, "copies": []}
+        with mock.patch.object(vb.project_files, "load", lambda: {"to": "x"}):
+            with mock.patch.object(vb.project_files, "fetch", lambda: (1, old)):
+                self.assertIn("1 new packs", self.quiet(vb.nightly, c))
+            with mock.patch.object(vb.project_files, "fetch", side_effect=vb.project_files.PackError("no net")):
+                self.quiet(vb.nightly, c)
+        self.assertEqual([s for s, _ in self.mail], ["The project has stopped sending its files",
+                                                     "The project's files could not be fetched"])
+        self.assertEqual(self.beats, ["versioned_utc"] * 2)
+
     def test_a_missing_place_does_not_stop_the_others_and_is_not_called_done(self):
         shutil.rmtree(self.c["copies"][0])
         with self.assertRaisesRegex(vb.BackupError, "copy1"):
@@ -176,6 +189,27 @@ class Versioned(unittest.TestCase):
         self.assertEqual(c["folders"], [str(self.b / "live"), str(more)])
         self.quiet(vb.hourly, c)
         self.assertIn("papers/a.txt", vb.restic(c["store"], "ls", "latest").stdout)
+        self.assertEqual(self.mail, [])
+
+    def test_only_the_files_directly_in_a_folder(self):
+        more = self.b / "code"
+        (more / "below").mkdir(parents=True)
+        for name in ("start.ps1", "BBS_smoke.ps1", "my.token", "below/big.txt"):
+            (more / name).write_text(name)
+        self.quiet(vb.main, ["add", "--files-only", str(more)])
+        self.quiet(vb.main, ["add", "--files-only", str(more)])
+        c = vb.config()
+        self.assertEqual((c["folders"], c["loose"]), ([str(self.b / "live")], [str(more)]))
+        self.quiet(vb.hourly, c)
+        (more / "new.vbs").write_text("made later")
+        said = self.quiet(vb.hourly, c)
+        self.assertIn(" 1 new, 0 changed", said, "one more file must not make restic read everything as new")
+        listing = vb.restic(c["store"], "ls", "latest").stdout
+        self.assertIn("code/start.ps1", listing)
+        self.assertIn("code/new.vbs", listing)
+        self.assertNotIn("below", listing)
+        for never in ("smoke", "my.token"):
+            self.assertNotIn(never, listing)
         self.assertEqual(self.mail, [])
 
 

@@ -158,11 +158,12 @@ Read these before building anything new here.
 - **Windows' own settings**: scheduled tasks, ODBC data source names, installed programs. The
   runbook lists what to set up again.
 - **Loose files directly in `D:\code`**, such as `register-bbsd-startup.ps1` and
-  `afb-startup.ps1`. They are outside every folder in the default list. Moving them into the
-  repository would close this.
+  `afb-startup.ps1`, until `add --files-only D:\code` has been run on the machine (runbook,
+  section 5). After that the hourly copies hold them. The nightly zips do not.
 - **The WSL side**, including the house Ollama models.
-- **Files and notes that live only in the Claude project.** A weekly copy to the machine is
-  still to be worked out.
+- **Files and notes that live only in the Claude project**, until `project_files.py setup` has
+  been run on the machine (runbook, section 5). After that the project sends what is new once
+  a week, and up to a week of it can be missing. Release packages (`*.tar.gz`) are left out.
 - **A write in progress.** The frozen view shows every file at one instant, but a BBS post
   being written at that instant can be half done. Only an engine command could close that.
 - **The time between hourly copies**, and any time the machine is off.

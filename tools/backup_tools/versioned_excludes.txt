@@ -28,6 +28,9 @@ __pycache__
 # Only dead links from an old sandbox, no files; each would be reported as unreadable every hour
 **/ccode/tmp/vroot
 
+# A program that can be downloaded again
+gh.exe
+
 # Secrets: they are kept in the password manager, not in a backup
 **/x64base/bbs/tokens
 **/x64base/moodle
@@ -38,6 +41,9 @@ smtp_cred.xml
 **/x64base/lti/tool_private.pem
 **/x64base/lti/flask_secret
 secret.json
+# An old BBS test with two tokens written into it
+bbs_smoke.ps1
 gmail_app_password.txt
 *.token
+project_files_key.pem
 .env
