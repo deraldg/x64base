@@ -343,3 +343,5 @@ acc.20261229.the-backup-system-is-written-down,commit,ccode,c94db4bfa,T,merge of
 acc.20261229.the-backup-system-is-written-down,commit,ccode,65006b55c,F,merge of PR #1170 (related work)
 acc.20261230.the-sixth-push-went-into-the-sandbox-and,commit,ccode,a7a39e96f,T,merge of PR #1174
 acc.20261230.the-sixth-push-went-into-the-sandbox-and,commit,ccode,e75d127c7,T,merge of PR #1176
+acc.20261230.power-bi-desktop-reads-x64base-over-odbc,tag,ccode,odbc-v0.3.16-lmdb,T,
+acc.20261230.power-bi-desktop-reads-x64base-over-odbc,commit,ccode,00c18304c,T,merge of PR #1228 (user guide: the Power BI row)
