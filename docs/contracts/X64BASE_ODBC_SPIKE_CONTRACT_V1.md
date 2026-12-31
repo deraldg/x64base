@@ -429,7 +429,9 @@ any refused enlistment lock, roll the transaction back: `40001` for
 contention, `HY000` otherwise (OW5). A decided commit whose apply or index
 save did not finish returns `SQL_SUCCESS_WITH_INFO` `01000`; it is committed.
 `SQLDisconnect` with a transaction open is `25000`; a session destroyed with
-one open rolls it back. Isolation READ COMMITTED; a SELECT inside a
+one open rolls it back. At process exit the driver closes nothing: an open
+transaction has reached no decision, so it is undone, and its lock files are
+reclaimed as a dead owner's. Isolation READ COMMITTED; a SELECT inside a
 transaction sees that transaction's staged rows (D3). Advertised per s12.1:
 `SQL_TC_DML`, READ COMMITTED, `SQL_MULTIPLE_ACTIVE_TXN` Y, `SQL_CB_PRESERVE`.
 Probes `txn.*`, `lock.*`; tests `odbc_dml_context` D1-D15.

@@ -137,8 +137,15 @@ struct Handle {
     char state[6]{};
     x64text::wch message[256]{};
 };
-std::recursive_mutex mutex;
-std::unordered_map<SQLHANDLE, std::unique_ptr<Handle>> handles;
+// Both are allocated once and never destroyed, on purpose. A program may end
+// with connections open; destroying the map then closes their tables from a
+// static destructor, and the engine's own statics (locks, trigger hooks), which
+// were created later, are already gone: access violation at exit, up to 0.3.16.
+// The system frees the memory and files, and the next program recovers a dead
+// program's lock files. SQLDisconnect still closes everything itself.
+std::recursive_mutex& mutex = *new std::recursive_mutex;
+std::unordered_map<SQLHANDLE, std::unique_ptr<Handle>>& handles =
+    *new std::unordered_map<SQLHANDLE, std::unique_ptr<Handle>>;
 std::uintptr_t serial = 1;
 Handle* find(SQLHANDLE h, SQLSMALLINT type) {
     auto it = handles.find(h);

@@ -2,6 +2,15 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## After 0.3.16 (not released yet)
+
+- **Fixed: on Windows, a program that ended without closing its connection
+  crashed as it exited** (access violation in the driver, 0.3.16 and earlier).
+  Saved changes stay and an open transaction is undone, as before. The lock
+  files of that open transaction now stay until the next program on the same
+  computer writes to the table; see the user guide, section 7, for a table on a
+  network share. Guard: odbc_driver_manager_connection.
+
 ## 0.3.16 -- foreign keys are checked
 
 One version number and the same source for Windows and Linux. The Linux

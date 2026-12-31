@@ -531,11 +531,74 @@ void repeated_key(SQLHENV env, const wstr& driver, const fs::path& dir) {
     SQLFreeHandle(SQL_HANDLE_DBC,dbc);
 }
 
+// A program that ends while a connection is open (it returned from main, or
+// failed, without SQLDisconnect) must end cleanly: a saved change stays, an open
+// transaction is undone, and the next program can write the same row. Each case
+// runs in a child process, which is this test started again with --exit-child.
+// Up to 0.3.16 the driver closed the connection from a static destructor, after
+// the engine's own lock and hook tables were gone: access violation at exit.
+int exit_child(const wstr& mode, const fs::path& driver, const fs::path& dir) {
+    try {
+#if defined(_WIN32)
+        DriverSandbox registry(driver.wstring(), dir.parent_path().filename().wstring() + W("-exit-") + mode);
+#else
+        DriverSandbox registry(dir, driver.string());
+#endif
+        SQLHENV env{}; SQLHDBC dbc{}; SQLHSTMT stmt{};
+        ok(SQLAllocHandle(SQL_HANDLE_ENV,SQL_NULL_HANDLE,&env),SQL_HANDLE_ENV,env,"Child ENV");
+        ok(SQLSetEnvAttr(env,SQL_ATTR_ODBC_VERSION,reinterpret_cast<SQLPOINTER>(SQL_OV_ODBC3),0),SQL_HANDLE_ENV,env,"Child version");
+        ok(SQLAllocHandle(SQL_HANDLE_DBC,env,&dbc),SQL_HANDLE_ENV,env,"Child DBC");
+        auto cs=W("DRIVER={x64base-connection-test};DATABASE=")+braces(ptext(dir))+W(";ACCESS=READWRITE;");
+        ok(SQLDriverConnectW(dbc,nullptr,Q(cs.data()),SQL_NTS,nullptr,0,nullptr,SQL_DRIVER_NOPROMPT),SQL_HANDLE_DBC,dbc,"Child connect");
+        if (mode==W("transaction"))
+            ok(SQLSetConnectAttrW(dbc,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(static_cast<std::uintptr_t>(SQL_AUTOCOMMIT_OFF)),0),
+               SQL_HANDLE_DBC,dbc,"Child manual commit");
+        ok(SQLAllocHandle(SQL_HANDLE_STMT,dbc,&stmt),SQL_HANDLE_DBC,dbc,"Child statement");
+        const wstr sql=mode==W("read") ? W("SELECT ID, NOTES FROM notes") : W("UPDATE rows SET LABEL = 'child' WHERE ID = 100");
+        ok(SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS),SQL_HANDLE_STMT,stmt,"Child statement run");
+        if (mode==W("read")) ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Child fetch");
+        registry.verify_cleanup();
+        return 0;   // on purpose: cursor, transaction and connection stay open
+    } catch (const std::exception& e) { std::cerr << "FAIL (child): " << e.what() << '\n'; return 1; }
+}
+void exit_while_connected(SQLHENV env, const wstr& driver, const fs::path& program,
+                          const fs::path& driver_file, const fs::path& root) {
+    for (const auto* m : {W("read"),W("saved"),W("transaction")}) {
+        const wstr mode=m;
+        const auto dir=root/(W("exit-")+mode);
+        fs::create_directories(dir);
+        sql_fixture(dir,100); memo_fixture(dir,"notes","text");
+#if defined(_WIN32)
+        const auto command=L"\"\""+program.wstring()+L"\" --exit-child "+mode+L" \""+driver_file.wstring()+L"\" \""+dir.wstring()+L"\"\"";
+        const int rc=_wsystem(command.c_str());
+#else
+        const auto command="\""+program.string()+"\" --exit-child "+out(mode)+" \""+driver_file.string()+"\" \""+dir.string()+"\"";
+        const int rc=std::system(command.c_str());
+#endif
+        require(rc==0,("A program that ends while connected ("+out(mode)+") ended with code "+std::to_string(rc)).c_str());
+        SQLHDBC dbc{}; SQLHSTMT stmt{};
+        ok(SQLAllocHandle(SQL_HANDLE_DBC,env,&dbc),SQL_HANDLE_ENV,env,"DBC after a child");
+        auto cs=W("DRIVER=")+braces(driver)+W(";DATABASE=")+braces(ptext(dir))+W(";ACCESS=READWRITE;");
+        ok(SQLDriverConnectW(dbc,nullptr,Q(cs.data()),SQL_NTS,nullptr,0,nullptr,SQL_DRIVER_NOPROMPT),SQL_HANDLE_DBC,dbc,"Connect after a child");
+        ok(SQLAllocHandle(SQL_HANDLE_STMT,dbc,&stmt),SQL_HANDLE_DBC,dbc,"Statement after a child");
+        const auto label=one_text(stmt,W("SELECT LABEL FROM rows WHERE ID = 100"));
+        require(label==(mode==W("saved") ? W("child") : W("abcdef")),("Row after a child ("+out(mode)+"): "+out(label)).c_str());
+        ok(SQLExecDirectW(stmt,Q(W("UPDATE rows SET LABEL = 'next' WHERE ID = 100")),SQL_NTS),SQL_HANDLE_STMT,stmt,"Write after a child");
+        require(one_text(stmt,W("SELECT LABEL FROM rows WHERE ID = 100"))==W("next"),"Read back after a child");
+        SQLFreeHandle(SQL_HANDLE_STMT,stmt);
+        ok(SQLDisconnect(dbc),SQL_HANDLE_DBC,dbc,"Disconnect after a child");
+        SQLFreeHandle(SQL_HANDLE_DBC,dbc);
+        for (const auto& file : fs::directory_iterator(dir))
+            require(file.path().filename().string().find(".lock")==std::string::npos,("Lock left behind: "+file.path().filename().string()).c_str());
+    }
+}
+
 #if defined(_WIN32)
 int wmain(int argc, wchar_t** argv) {
 #else
 int main(int argc, char** argv) {
 #endif
+    if (argc == 5 && fs::path(argv[1]) == "--exit-child") return exit_child(ptext(argv[2]), argv[3], argv[4]);
     if (argc != 2) return 2;
     static_assert(sizeof(void*) == 8);
     const auto root = fs::temp_directory_path() / ("x64odbc-dm-" +
@@ -982,6 +1045,7 @@ int main(int argc, char** argv) {
         exact_numbers(env,driver,root/"numbers");
         logical_alone(env,driver,root/"flags");
         repeated_key(env,driver,root/"keys");
+        exit_while_connected(env,driver,argv[0],argv[1],root);
         ok(SQLDisconnect(b),SQL_HANDLE_DBC,b,"Disconnect B failed");
         ok(SQLFreeHandle(SQL_HANDLE_DBC,a),SQL_HANDLE_DBC,a,"Free A failed"); a = nullptr;
         ok(SQLFreeHandle(SQL_HANDLE_DBC,b),SQL_HANDLE_DBC,b,"Free B failed"); b = nullptr;
