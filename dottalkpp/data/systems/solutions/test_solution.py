@@ -12,6 +12,7 @@
 """Each test breaks the book shelf in one way and looks for the words that say so."""
 import contextlib
 import io
+import json
 import shutil
 import sqlite3
 import sys
@@ -21,6 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import solution  # noqa: E402
+import solution_export  # noqa: E402
 
 SHELF = (HERE / "book_shelf" / "solution.yaml").read_text(encoding="utf-8")
 ART = (HERE / "art_room" / "solution.yaml").read_text(encoding="utf-8")
@@ -161,6 +163,66 @@ class OldFiles(Case):
                     self.assertIn(w, out.getvalue())
 
 
+class NewFiles(Case):
+    """What export writes is what the tables hold, or there is no file."""
+    COLUMNS = [["K", "Nr", "whole"], ["N", "Name", "text"], ["D", "Day", "date"], ["M", "Owes", "money"], ["Q", "Weight", "number"]]
+    ROWS = [["1", 'Eva "Evie", Example', "20250103", "1250", "0.125"], ["22", "Jos\u00e9; 007", None, "-0.5", None], ["3", "007", "19990412", None, "12"]]
+
+    def files(self, name, rows=None, **about):
+        f = solution_export.Files(TRIAL / "out")
+        self.addCleanup(f.drop)
+        try:
+            f.add(name, rows or self.ROWS, self.COLUMNS, about)
+            return f.finish()[0].partition(": ")[2]
+        finally:
+            f.drop()
+
+    def test_each_shape_reads_back(self):
+        fixed = {"Nr": "1-4", "Name": "5-30", "Day": "31-40", "Owes": "41-48", "Weight": "50-59"}
+        for name, about in (("a.csv", {}), ("a.tsv", {}), ("a.psv", {"dates": "DD.MM.YYYY"}), ("a.json", {}),
+                            ("b.csv", dict(separator="semicolon", decimal="comma", encoding="windows-1252", dates="MM/DD/YYYY", empty="n/a", cents=["M"])),
+                            ("a.txt", dict(fixed=fixed, encoding="cp850", dates="YYYYMMDD", cents=["M"])),
+                            ("c.csv", dict(change={"N": {"007": "Bond"}}))):
+            with self.subTest(name):
+                path = Path(self.files(name, **about))
+                self.assertIsNone(solution_export.prove(path, self.ROWS, self.COLUMNS, about))
+                self.assertIsNotNone(solution_export.prove(path, [self.ROWS[0][:3] + ["1250.01", "0.125"], *self.ROWS[1:]], self.COLUMNS, about))
+        self.assertEqual((TRIAL / "out" / "b.csv").read_bytes().split(b"\r\n")[2], b'22;"Jos\xe9; 007";n/a;-050;n/a')
+        self.assertEqual((TRIAL / "out" / "a.txt").read_bytes().split(b"\r\n")[0], b'   1Eva "Evie", Example       20250103  00125000      0.125')
+
+    def test_what_cannot_be_said_is_refused_and_leaves_no_file(self):
+        fixed = {"Nr": "1-1", "Name": "5-30", "Day": "31-40", "Owes": "41-48", "Weight": "50-59"}
+        for name, about, words in (("a.txt", dict(fixed=fixed), "Row 2 of a.txt: Nr has 1 places, and 22 needs 2"),
+                                   ("a.csv", dict(encoding="cp437", separator="comma", change={"N": {"007": "\u0416"}}), "cp437 has no letter \u0416"),
+                                   ("a.csv", dict(empty="007"), "would not say the same as the tables: line 4: Name"),
+                                   ("../a.csv", {}, "cannot be the name of a file")):
+            with self.subTest(words):
+                with self.assertRaises(solution_export.Refused) as no:
+                    self.files(name, **about)
+                self.assertIn(words, str(no.exception))
+                self.assertEqual(list((TRIAL / "out").glob("*")), [])
+
+    def test_an_older_file_stays(self):
+        first, second = Path(self.files("a.csv")), Path(self.files("a.csv", [["9", "x", None, None, None]]))
+        self.assertEqual((first.name, second.name), ("a.csv", "a-2.csv"))
+        self.assertIn(b"Evie", first.read_bytes())
+
+    def test_a_wrong_step_is_named(self):
+        for old, new, words in (
+                ("file: out_{MEMBER}.csv", "file: out_{MEMBR}.csv", "{MEMBR} is nothing here"),
+                ("file: out_{MEMBER}.csv", "file: ../out.csv", "file needs a plain name"),
+                ("file: out_{MEMBER}.csv", "file: out.xlsx", "file needs a plain name that ends with .csv"),
+                ("file: out_{MEMBER}.csv", "file: out.txt", ".txt says nothing about its kind"),
+                ("columns: {BOOK: Book, LENT: Since}", "columns: {BOOK: Book, LET: Since}", "there is no column LET"),
+                ("columns: {BOOK: Book, LENT: Since}", "columns: {BOOK: Book, LENT: Book}", "a name of its own"),
+                ("        from: LOANS\n", "        from: LONS\n", "LONS is no kept table or output"),
+                ("        cents: [PRICE]\n", "        cents: [TITLE]\n", "only money has cents"),
+                ("price: 65-71}\n        columns", "prize: 65-71}\n        columns", "fixed must give the first and last place of each"),
+                ("same as: old/BOOKS.DAT", "same as: old/BOOKS.TXT", "same as names a file")):
+            with self.subTest(new):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, OLD)).problems))
+
+
 class Mistakes(Case):
     """What is wrong in the file is named, in a sentence, before anything is made."""
 
@@ -256,7 +318,7 @@ class Cases(Case):
         return n, out.getvalue()
 
     def test_the_example_goes_as_expected(self):
-        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (OLD, 9):
+        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (OLD, 12):
             n, said = self.wrong(text)
             self.assertEqual(n, 0, said)
             self.assertEqual(said.count("ok    case"), cases)
@@ -319,6 +381,38 @@ class Cases(Case):
             with contextlib.redirect_stdout(out):
                 self.assertGreater(solution.try_cases(s, maker, ENGINE), 0)
             self.assertIn(f"WRONG {t} came in", out.getvalue())
+
+    def test_a_file_with_one_other_letter_is_caught(self):
+        n, said = self.wrong(OLD.replace("title: 7-36, author: 37-56, bought: 57-64, price: 65-71}\n        columns", "title: 7-35, author: 36-56, bought: 57-64, price: 65-71}\n        columns"))
+        self.assertEqual(n, 1, said)
+        self.assertIn("NOT the same as old/BOOKS.DAT", said)
+
+    def test_our_file_and_the_engines_own_export_agree(self):
+        """EXPORT writes the kept table under our names. The word export must hold the same books, in the same order."""
+        s = self.read(OLD)
+        maker = solution.make(s, TRIAL / "app", ENGINE)
+        dbf = TRIAL / "copy" / "dbf"
+        dbf.mkdir(parents=True)
+        (TRIAL / "copy" / "schemas").mkdir()
+        out = TRIAL / "copy" / "engine.json"
+        solution.run_script(ENGINE, [f"SET PATH DBF {dbf}", f"SET PATH INDEXES {dbf}", f"SET PATH LMDB {dbf.parent}", f"SET PATH TMP {dbf}", f"DOTSCRIPT {maker.rel}/tables/{maker.low}_app_tables.dts",
+                                     "USE BOOKS NOINDEX", f"EXPORT TO {out} JSON", "CLOSE ALL"], TRIAL)
+        theirs = json.loads(out.read_text(encoding="utf-8"))
+        columns = [[c[0], c[0], {"C": "text", "D": "date", "N": "money"}[c[1][0]]] for c in s.tables["BOOKS"]["cols"]]
+        files = solution_export.Files(TRIAL / "out")
+        files.add("ours.json", [["" if v == "" else v.replace("-", "") if k[2] == "date" else v for v, k in zip(r, columns)] for r in s.rows["BOOKS"]], columns, {})
+        ours = json.loads(Path(files.finish()[0].partition(": ")[2]).read_text(encoding="utf-8"))
+        self.assertEqual(len(theirs), 6)
+        self.assertEqual([{k: v for k, v in r.items() if v is not None} for r in ours], [{k: v for k, v in r.items() if v is not None} for r in theirs])
+
+    def test_a_file_shows_what_the_form_did_before_it(self):
+        """A step above export stores a loan, and the file has it. An output keeps its own order."""
+        text = broken("    - store: {in: LOANS, LOAN: new", "    - store: {in: LOANS, LOAN: new", OLD)
+        a = text.index("    - say:   \"{name} has {title} for")
+        text = text[:a] + "    - export: {from: OUT, file: out.json}\n    - check: {fewer than: 4, in: OUT, else: too many}\n" + text[a:]
+        text = text.replace("because: Ana Example has Hatchet}", "because: File with 2 rows}")
+        n, said = self.wrong(text)
+        self.assertEqual(n, 0, said)
 
     def test_a_form_can_go_through_only_so_many_rows(self):
         rows = "".join(f"      - [{n}, 3, PEAS, 1]\n" for n in range(5, 506))

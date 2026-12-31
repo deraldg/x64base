@@ -405,13 +405,15 @@ class Solution:
         if not isinstance(case, dict) or ("do" in case) == ("see" in case):
             self.say(where, "needs either do (a form) or see (an output)")
         elif "do" in case:
-            self.only(case, ("do", "with", "get", "because"), where)
+            self.only(case, ("do", "with", "get", "because", "same as"), where)
             if case["do"] not in self.plan:
                 self.say(where, f"input has no form {case['do']}")
             elif extra := set(self.part(case, "with", where)) - set(self.plan[case["do"]]["boxes"]):
                 self.say(where, f"the form {case['do']} has no box {', '.join(sorted(extra))}")
             if case.get("get") not in ("done", "refused"):
                 self.say(where, "get must be done or refused")
+            if "same as" in case and (case.get("get") != "done" or not (isinstance(case["same as"], str) and inside(case["same as"]) and (self.folder / case["same as"]).is_file())):
+                self.say(where, "same as names a file in the folder of the solution. The form must be done, and hand over a file that says the same")
             if case.get("get") == "refused" and not case.get("because"):
                 self.say(where, "a refusal needs a because: words of the sentence you expect, or it may be refused for another reason")
         else:
@@ -527,6 +529,16 @@ def shown(v):
     return f"{float(v):g}" if re.fullmatch(r"-?\d{1,15}(\.\d+)?", v) and not re.fullmatch(r"0\d+", v) else v
 
 
+def inside(name):
+    """A file under the folder of the solution, and nowhere else."""
+    return not re.match(r"[/\\]|[A-Za-z]:", name) and ".." not in Path(name).parts
+
+
+def lines_of(path):
+    """What a file says, without how its lines end, and without the mark at the end of a DOS file."""
+    return path.read_bytes().rstrip(b"\x1a").replace(b"\r\n", b"\n").rstrip(b"\n").split(b"\n")
+
+
 def exact(v, typ):
     """A value as it is kept, to compare with an old file. Unlike shown, this rounds nothing."""
     v = "" if v is None else str(v).strip()
@@ -589,10 +601,16 @@ def try_cases(s, maker, program):
                                      timeout=120, env={**os.environ, "UIDEF_ENGINE": str(program)})
                 first, _nl, rest = answer.read_text(encoding="utf-8").partition("\n") if answer.is_file() else ("WRONG", "", run.stderr[-800:])
                 got = {"OK": "done", "NO": "refused"}.get(first, "an error")
-                rest = " ".join(rest.replace("Not done: ", "").replace("Nothing was written.", "").split())
+                rest = " ".join(rest.replace(f"{home / 'out'}{os.sep}", "").replace("Not done: ", "").replace("Nothing was written.", "").split())
                 ok = got == case["get"] and case.get("because", "").lower() in rest.lower()
                 rest = short(rest) if got == "an error" else rest
-                tell(ok, f"case {n}: {case['do']} {', '.join((case.get('with') or {}).values())}: {got}. {rest}", f"you expected {case['get']}" + (f", because: {case['because']}" if case.get("because") else ""))
+                made, like = sorted((home / "out").glob("*")), case.get("same as")
+                if like and ok:
+                    ok = len(made) == 1 and lines_of(made[0]) == lines_of(s.folder / like)
+                    rest += f". It is {'the same as' if ok else 'NOT the same as'} {like}"
+                for p in made:                                  # each case starts with an empty folder
+                    p.unlink()
+                tell(ok, f"case {n}: {' '.join(p for p in (case['do'], ', '.join((case.get('with') or {}).values())) if p)}: {got}. {rest}", f"you expected {case['get']}" + (f", because: {case['because']}" if case.get("because") else ""))
             else:
                 heads = [c[0] for c in next(r for r in s.lists if r["name"] == "V_" + case["see"])["cols"]]
                 rows = [dict(zip(heads, map(shown, r))) for r in ask(views["v_" + case["see"].lower()][1])[0]]

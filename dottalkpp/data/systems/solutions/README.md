@@ -24,7 +24,7 @@ The first example is [`book_shelf/solution.yaml`](book_shelf/solution.yaml). The
 `labtalk/lessons/student/from_a_problem_to_an_app_v0.md`. The second, [`art_room/solution.yaml`](art_room/solution.yaml),
 has two paint cupboards, teams with a limit, and jars that must be used first. The third, [`seed_club/solution.yaml`](seed_club/solution.yaml),
 has orders with many lines, each filled from one or more bags. The fourth, [`old_library/solution.yaml`](old_library/solution.yaml),
-starts with the files of three old programs.
+starts with the files of three old programs, and hands its books back in the form the old one had.
 
 ## Start your own
 
@@ -77,6 +77,7 @@ process:
 | `save` | changes one row | `{in: LOANS, BACK: "{DAY}"}`, `{in: STOCK, where: {...}, JARS: "JARS - {QTY}"}` |
 | `transfer` | less in one row, more in another, both or neither | `{in: STOCK, column: JARS, amount: "{QTY}", from: {SHELF: 1}, to: {SHELF: 2}, else: ...}` |
 | `remove` | takes one row away | `{in: TEAMS}` |
+| `export` | hands rows over in a file others can open | see below |
 | `repeat` | does steps for each row of a table | see below |
 | `split` | spreads an amount over rows, one after another | see below |
 | `say` | tells what was done; always the last step | `"{title} is lent"` |
@@ -125,6 +126,26 @@ Two more words live elsewhere: a person **picks** in a box, and rows are **sorte
 the row at hand. When all the rows together have too little, the form is refused with `else`. The steps under `do` write down what
 was taken; `split` itself changes nothing. The second line of an order sees what the first line took. Words named inside are not
 known after the last step of `do`. A form can go through 500 rows. Both take `first by` or `last by`; without one, the key gives the order.
+
+**A file for somebody else.** `export` puts rows of a kept table or an output in a file:
+
+```yaml
+    - export:
+        from: BOOKS
+        file: BOOKS_{today}.DAT
+        fixed: {number: 1-6, title: 7-36, author: 37-56, bought: 57-64, price: 65-71}
+        columns: {BOOK: number, TITLE: title, AUTHOR: author, BOUGHT: bought, PRICE: price}
+        dates: YYYYMMDD
+        cents: [PRICE]
+```
+
+- The name says the shape: `.csv`, `.tsv`, `.psv` or `.json`. A `.txt` or `.dat` needs `separator` or `fixed`. `separator`, `fixed`, `encoding`, `dates`,
+  `decimal` and `cents` mean the same as under `import` below, `empty` is the one word to write for nothing, and `change` turns ours into theirs.
+- `columns` is ours, then theirs. Without it every column goes along under our name. `where`, `first by`, `last by` and `else` work as in the other words.
+- The file is in `<name>/app/out`, and the form shows where. An older file is never written over: the new one becomes `out-2.csv`.
+- Nothing is cut off to make it fit. Before the file gets its name it is read back and compared with the rows. When one value differs, the form is refused and there is no file.
+- It is done with the rest of the form: the file has what the steps above it did, and when a step below refuses, there is no file.
+- A case can hold it against an example the customer gave: `{do: GIVE_BOOKS, get: done, same as: old/BOOKS.DAT}`. How the lines end does not count.
 
 **SQL, for what the words cannot say.** A step can be `run: UPDATE ...`, or `run: {run: UPDATE ..., rows: 3}` when it must change
 3 rows. `find` can take a whole SELECT, and `check: {no rows: SELECT ..., else: ...}` refuses when the SELECT finds a row. A form can also
@@ -199,7 +220,7 @@ kept:
 | `change` | their codes, and ours |
 | `number` | our key, when they had none. The rows are numbered from 1 |
 
-It reads `.csv`, other separated text, lines of fixed lengths, `.json` (a list of rows, or one row on each line) and SQLite.
+Spaces before and after a value are dropped. It reads `.csv`, other separated text, lines of fixed lengths, `.json` (a list of rows, or one row on each line) and SQLite.
 From Access, Excel or a database server, save the table as CSV first.
 A problem is named with its line in the old file, and nothing is loaded until every one is solved.
 
@@ -237,7 +258,10 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - A page shows one list. The layout is always pages, buttons and a list.
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
 - `decide` gives a word. It cannot choose between different steps.
-- `send`, `approve` and `export` are not words yet.
+- `import` and `export` read and shape files in Python. The engine's `IMPORTSQL FILE` loads the rows and its SQL gives them back. Its own `EXPORT` writes a
+  whole table under our names, and `IMPORTSQL` reads no fixed lengths and maps no names yet. As the engine learns these, the work moves there.
+- `send` and `approve` are not words yet. `export` makes a file, and a person takes it from there.
+- `export` makes no Excel or SQLite file, and does not write into another database.
 - `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.
 - Nobody logs in. Anyone who opens the app can change any kept row in its table, past the
   rules of the forms.
@@ -247,6 +271,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - `solution.py`: reads the file, makes the app, tries the cases
 - `solution_words.py`: the words, checked against the tables and turned into steps
 - `solution_import.py`: reads a customer's old file, and maps it to our columns
+- `solution_export.py`: makes a file for somebody else, and proves it
 - `solution_work.py`: carries out the steps when a button is pressed
 - `test_solution.py`: mistakes that must be named, and rules that must go wrong when broken.
   `python test_solution.py`, or with `--engine <dottalkpp>` for the ones that run the engine

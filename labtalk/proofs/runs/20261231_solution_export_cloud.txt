@@ -1,0 +1,59 @@
+export in a solution: rows handed over in a file, line for line what the old program had
+Date (UTC): 2026-12-31T21:10:35Z
+Platform: cloud container, Linux 6.18.44-fc-v5796, Python 3.13.18
+Tree: deraldg/x64base development @ afbe038fd with this change added. The engine was built earlier the same day; no engine source is changed here.
+
+== solution.py old_library
+Library from old files: 3 tables kept, 4 input forms, 3 reasons to refuse, 3 outputs, 12 cases
+  ok    MEMBERS starts with 5 rows
+  ok    BOOKS starts with 6 rows
+  ok    LOANS starts with 4 rows
+  ok    MEMBERS came in from old/members.csv: 5 rows, every value the same
+  ok    BOOKS came in from old/BOOKS.DAT: 6 rows, every value the same
+  ok    LOANS came in from old/loans.json: 4 rows, every value the same
+  ok    output OUT can be asked: 2 rows
+  ok    output OWING can be asked: 3 rows
+  ok    output SHELF can be asked: 6 rows
+  ok    choices ON_SHELF can be asked: 4 rows
+  ok    choices ALL_MEMBERS can be asked: 5 rows
+  ok    choices OUT_NOW can be asked: 2 rows
+  ok    case 1: OWING shows MEMBER 1003, NAME is Cora Example, OWES is 1250, KIND is child
+  ok    case 2: OWING shows 3 rows
+  ok    case 3: SHELF shows BOOK 000012, TITLE is Charlotte's Web, PRICE is 12.99, BOUGHT is 1999-04-12
+  ok    case 4: SHELF shows BOOK 000041, BOUGHT is empty
+  ok    case 5: OUT shows 2 rows
+  ok    case 6: OUT shows TITLE Hatchet, NAME is Dev Example, LENT is 2025-12-10
+  ok    case 7: LEND 000013, 1001: refused. Hatchet is already out
+  ok    case 8: RETURN 3: done. Loan 3 is back
+  ok    case 9: LEND 000013, 1001: done. Ana Example has Hatchet for 21 days
+  ok    case 10: GIVE_BOOKS: done. The books are ready for the old program. File with 6 rows: BOOKS_2026-12-31.DAT. It is the same as old/BOOKS.DAT
+  ok    case 11: GIVE_OUT 1001: done. What Ana Example has out is in a file. File with 1 row: out_1001.csv
+  ok    case 12: GIVE_OUT 1007: refused. Dev Example has nothing out
+All went as expected
+exit code 0
+
+== changed in GIVE_BOOKS: title one place shorter, author one longer
+Library from old files: 3 tables kept, 4 input forms, 3 reasons to refuse, 3 outputs, 12 cases
+  WRONG case 10: GIVE_BOOKS: done. The books are ready for the old program. File with 6 rows: BOOKS_2026-12-31.DAT. It is NOT the same as old/BOOKS.DAT
+         you expected done
+1 went wrong
+
+== changed in GIVE_BOOKS: title 4 places shorter
+Library from old files: 3 tables kept, 4 input forms, 3 reasons to refuse, 3 outputs, 12 cases
+  WRONG case 10: GIVE_BOOKS: refused. Row 1 of BOOKS_2026-12-31.DAT: title has 14 places, and Charlotte's Web needs 15. Nothing is cut off
+         you expected done
+1 went wrong
+
+== solution.py book_shelf (last line)
+All went as expected
+
+== solution.py art_room (last line)
+All went as expected
+
+== solution.py seed_club (last line)
+All went as expected
+
+== test_solution.py --engine (one test compares a file with the engine's own EXPORT of the same books)
+Ran 26 tests in 21.163s
+
+OK
