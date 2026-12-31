@@ -16,7 +16,7 @@ Diagram attachment: `DIAG-CMDAUTH-004`
 Canonical source:
 `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg`
 
-Source extraction snapshot: `262` registered command keys and `262` parsed usage contract blocks.
+Source extraction snapshot: `266` registered command keys and `266` parsed usage contract blocks.
 
 ## Source-Derived Commands
 
@@ -83,15 +83,15 @@ Source extraction snapshot: `262` registered command keys and `262` parsed usage
 | `DBAREAS` | workspace | supported | Report current, selected, or all open DbArea/work-area state. | `src\cli\cmd_dbareas.cpp` |
 | `DDICT` | data-dictionary | supported | Read-only Data Dictionary inspection command for active catalog metadata. | `src\cli\cmd_ddict.cpp` |
 | `DDL` | schema | supported | Fetch schema files, validate schema files, and create DBF tables from JSON schema definitions with optional seed rows and sidecar metadata. | `src\cli\cmd_ddl.cpp` |
-| `DEFCMD` | diagnostics | experimental | Define an ephemeral, session-only scratch command at runtime, without a rebuild or source edit. Intended as an AI/developer testbed for verifying token parsing and command routing. | `src\cli\cmd_defcmd.cpp` |
-| `DEFFN` | diagnostics | experimental | Define an ephemeral, session-only expression function at runtime, without a rebuild or source edit. The function resolves inside ? / CALC / WHERE via the fn_custom seam. Part of the RUNTIME_DEF_FAMILY lane (sibling to DEFCMD). | `src\cli\cmd_deffn.cpp` |
+| `DEFCMD` | diagnostics | experimental | Define an ephemeral, session-only scratch command at runtime, without a rebuild or source edit. Supports an opt-in executable command form with parameters and the legacy text-echo form. | `src\cli\cmd_defcmd.cpp` |
+| `DEFFN` | diagnostics | experimental | Define an ephemeral, session-only expression function at runtime, without a rebuild or source edit. Supports an opt-in expression form with parameters and the legacy text-macro form. Part of the RUNTIME_DEF_FAMILY / AIF-218 M6 lane (sibling to DEFCMD). | `src\cli\cmd_deffn.cpp` |
 | `DELETE` | data | supported | Mark the current record or selected records deleted, honoring filters and applying index delete snapshots in direct-write mode. | `src\cli\cmd_delete.cpp` |
 | `DESCEND` | index | supported | Set the active order/tag direction to descending for the current work area. | `src\cli\cmd_descend.cpp` |
 | `DESCRIBE` | diagnostics | experimental | Report what an open table says about itself, for any user interface to render from: each field's facts (name, type, length, decimals, nullable, primary) and its display hints (width in character cells, alignment, caption), every hint tagged with where it came from. | `src\cli\cmd_describe.cpp` |
 | `DIR` | filesystem | supported | List a directory or show a single file entry through DotTalk++ path resolution. | `src\cli\cmd_dir.cpp` |
 | `DISPLAY` | record | supported | Display the current record or display a requested record by record number. | `src\cli\cmd_display.cpp` |
 | `DOTHELP` | help | supported | Show project-native DotTalk++ reference entries from the dotref catalog. | `src\cli\cmd_dothelp.cpp` |
-| `DOTSCRIPT` | script | supported | Run a DotTalk++ script file, resolving bare names through SCRIPTS, supporting @file notation, TRACE mode, and one-level subscript nesting. | `src\cli\cmd_dotscript.cpp` |
+| `DOTSCRIPT` | script | supported | Run a DotTalk++ script file, resolving bare names through SCRIPTS, supporting @file notation, TRACE mode, and subscript nesting under a named depth cap. | `src\cli\cmd_dotscript.cpp` |
 | `DRAWIO` | integration | supported | Launch diagrams.net, or list/open draw.io files from configured diagram paths. | `src\cli\cmd_drawio.cpp` |
 | `DROPCOL` | index | supported | Remove the column copy &lt;table&gt;.xcol of the current table. | `src\cli\cmd_xcol.cpp` |
 | `DUCKDB` | sql | experimental | Optional DuckDB command: open a DuckDB database or an in-memory one, look at its tables, run queries (also over CSV, Parquet and JSON files), and run statements. Needs the DuckDB library, a separate download. | `src\cli\cmd_duckdb.cpp` |
@@ -99,6 +99,7 @@ Source extraction snapshot: `262` registered command keys and `262` parsed usage
 | `ECHO` | output | supported | Print or comment-echo text through the output router depending on SET ECHO state. | `src\cli\cmd_echo.cpp` |
 | `EDIT` | utility-editor | supported | Launch the configured external editor for a file path. | `src\edu\edu_edit.cpp` |
 | `ELSE` | script-flow-helper | implementation-shim | Empty translation-unit shim for ELSE command ownership. | `src\cli\cmd_else.cpp` |
+| `ENDFUNC` | syntax-command | experimental | Close a FUNCTION definition and file its body. | `src\cli\cmd_function.cpp` |
 | `ENDIF` | syntax-command | active | Close an IF control block. | `src\cli\cmd_if.cpp` |
 | `ENDLOOP` | script | supported | End the active LOOP block and replay buffered commands through the shell executor. | `src\cli\cmd_loop.cpp` |
 | `ENDSCAN` | syntax-command | active | Close a SCAN loop block. | `src\cli\cmd_scan.hpp` |
@@ -133,6 +134,7 @@ Source extraction snapshot: `262` registered command keys and `262` parsed usage
 | `FOXSTANDARD` | help | supported | Render static historical FoxPro-standard reference topics. | `src\cli\cmd_foxstandard.cpp` |
 | `FOXTALK` | turbo-vision-ui | supported-conditional | Launch the ArcticTalk Turbo Vision shell when TV support is available. | `src\tv\cmd_foxtalk.cpp` |
 | `FOXTUI` | turbo-vision-ui | supported-conditional | Launch the orthogonal FoxPro-style command window when Turbo Vision is linked. | `src\cli\cmd_foxtui.cpp` |
+| `FUNCTION` | script | experimental | Define a DotScript function with parameters and a body, or list the functions defined. | `src\cli\cmd_function.cpp` |
 | `GENERIC` | turbo-vision-developer-ui | developer | Launch the generic Turbo Vision developer workbench. | `src\tv\cmd_generic.cpp` |
 | `GO` | navigation | supported | Refresh the current record, move to table/order endpoints, move to an absolute record number, or skip relative to the current record. | `src\cli\cmd_go.cpp` |
 | `GOTO` | navigation | supported | Move the current work-area cursor to an absolute record number, first record, or last record through the shared navigation layer. | `src\cli\cmd_goto.cpp` |
@@ -159,6 +161,7 @@ Source extraction snapshot: `262` registered command keys and `262` parsed usage
 | `LMDB` | index | developer | Inspect and control the per-area LMDB backed CDX index backend through the current DbArea IndexManager. | `src\cli\cmd_lmdb.cpp` |
 | `LMDBDUMP` | diagnostics | developer | Open an LMDB environment read-only and dump keys and values for diagnostics, with optional named DB, grep, limit, and start-key controls. | `src\cli\cmd_lmdb_dump.cpp` |
 | `LMDB_UTIL` | diagnostics | deprecated | Deprecated disabled LMDB utility command that points users to the per-area LMDB command. | `src\cli\cmd_lmdb_util.cpp` |
+| `LOCAL` | script | experimental | Declare variables local to the running function. | `src\cli\cmd_function.cpp` |
 | `LOCATE` | navigation | supported | Locate the first record matching a predicate, using simple CDX fast-path when possible and selector-backed scanning otherwise. | `src\cli\cmd_locate.cpp` |
 | `LOCK` | concurrency | supported | Acquire record or table locks for the current table and inspect lock status or lock ownership. | `src\cli\cmd_lock.cpp` |
 | `LOOP` | script | supported | Start buffering commands for later replay by ENDLOOP, with optional quiet mode and numeric repetition labels. | `src\cli\cmd_loop.cpp` |
@@ -201,6 +204,7 @@ Source extraction snapshot: `262` registered command keys and `262` parsed usage
 | `REL_REFRESH` | relation | supported | Refresh active relations for the current parent area. | `src\cli\cmd_relations.cpp` |
 | `REPLACE` | data | supported | Replace one field in the current record by field name or field index, preserving RHS expression evaluation, type validation, memo conversion, and table-buffer semantics. | `src\cli\cmd_replace.cpp` |
 | `RETRO` | display | supported | Display retro computer/system splash screens with system-specific terminal profiles. | `src\cli\cmd_retro.cpp` |
+| `RETURN` | script | experimental | End the running function and give its caller a value. | `src\cli\cmd_function.cpp` |
 | `ROLLBACK` | table-buffer | supported | Discard buffered/uncommitted table changes for the current area or all areas, or only those made after a savepoint. | `src\cli\cmd_rollback.cpp` |
 | `RULE` | validation | supported | Inspect, author and move per-database field rules: named rules (SYSRULE) and table.field bindings with value overrides (SYSRULEBIND). | `src\cli\cmd_rule.cpp` |
 | `SAVEPOINT` | table-buffer | supported | Name a point in the current area's waiting changes, to go back to with ROLLBACK TO before COMMIT. | `src\cli\cmd_savepoint.cpp` |

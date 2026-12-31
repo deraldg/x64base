@@ -176,7 +176,7 @@ const sectionSummary = [
 const commandSummary = [
   {
     title: "DotScript",
-    description: "Scripts, variables, control flow, comments, line continuation, and one-level nesting.",
+    description: "Scripts, variables, control flow, comments, line continuation, and nested scripts.",
     href: "/docs/dottalk/dotscript-language-guide",
     icon: Code2
   },
