@@ -76,6 +76,7 @@
 #include "xbase_locks.hpp"
 #include "textio.hpp"
 #include "cli/command_output.hpp"
+#include "cli/finish_temp_table.hpp"
 #include "cli/order_state.hpp"
 #include "cli/row_key_plan.hpp"   // identity_secure: the key counter outlives ZAP
 
@@ -306,7 +307,9 @@ void cmd_ZAP(xbase::DbArea& A, std::istringstream& in) {
         if (!exclusive.acquire(A, &lock_err)) {
             cli::cmdout::print_prefixed_message(
                 "ZAP", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
-                {{"detail", lock_err}});
+                {{"detail", A.isReadOnly()
+                    ? cli::cmdout::message_text(dottalk::helpdata::MessageId::TableReadOnlyReason)
+                    : lock_err}});
             return;
         }
     }
@@ -381,7 +384,7 @@ void cmd_ZAP(xbase::DbArea& A, std::istringstream& in) {
         has_term = !headerBlock.empty() && headerBlock.back() == 0x0D;
     }
     if (!has_term) {
-        cli::cmdout::print_prefixed_message("Warning", dottalk::helpdata::MessageId::ZapHeaderNoTerminatorText);
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::ZapHeaderNoTerminatorText);
     }
 
     src.close();
@@ -415,11 +418,12 @@ void cmd_ZAP(xbase::DbArea& A, std::istringstream& in) {
         return;
     }
 
-    out.flush();
-    out.close();
-
-    std::error_code ec_size;
-    fs::resize_file(tmpPath, headerLen + 1, ec_size);
+    if (!cli::finish_temp_table(out, tmpPath)) {
+        cli::cmdout::print_prefixed_message(
+            "ZAP", dottalk::helpdata::MessageId::TableTempFinalizeFailed,
+            {{"path", s8(tmpPath)}});
+        return;
+    }
 
     if (!replace_file_with_backup(origPath, tmpPath, bakPath)) {
         fs::remove(tmpPath);

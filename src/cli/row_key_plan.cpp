@@ -15,6 +15,7 @@
 // does, without linking APPEND's console output into the ODBC driver.
 
 #include "cli/row_key_plan.hpp"
+#include "cli/table_core_output.hpp"
 
 #include <cctype>
 #include <cstdlib>
@@ -32,6 +33,9 @@
 
 namespace
 {
+    using dottalk::helpdata::MessageId;
+    using cli::coreout::message_text;
+
     // DQ-0261: where the name-only SID notice goes, and the tables already told.
     dottalk::rowkeys::NoticeSink g_notice_sink = nullptr;
     std::mutex g_notice_mu;
@@ -147,12 +151,9 @@ namespace
         }
 
         if (unreadable > 0) {
-            std::cout << "APPEND: WARNING -- " << unreadable
-                      << " value(s) in the key field could not be read as a number "
-                      << "and were skipped when computing the next key (first at "
-                      << "record " << first_unreadable_rec << ": \""
-                      << first_unreadable_val << "\"). The generated key may "
-                      << "collide with one of them.\n";
+            cli::coreout::prefixed_message(nullptr, "APPEND", MessageId::AppendKeyWarning,
+                {{"count", std::to_string(unreadable)}, {"recno", std::to_string(first_unreadable_rec)},
+                 {"value", first_unreadable_val}});
         }
 
         if (mx == std::numeric_limits<long long>::min())
@@ -244,15 +245,15 @@ namespace
         std::uint64_t stored = 0;
         bool live = false;
         long long next = 0;
-        const char* from = "table scan";
+        MessageId from = MessageId::AppendTraceScan;
         if (A.readAutoQNext64(stored, live) && live &&
             stored <= static_cast<std::uint64_t>(std::numeric_limits<long long>::max())) {
             next = static_cast<long long>(stored);
-            from = "header counter";
+            from = MessageId::AppendTraceCounter;
             const long long last = last_other_row_value(A, field1);
             if (last != std::numeric_limits<long long>::min() && last >= next) {
                 next = last + 1;
-                from = "header counter, raised to the last row";
+                from = MessageId::AppendTraceRaised;
             }
         } else {
             next = compute_next_numeric(A, field1);
@@ -260,8 +261,8 @@ namespace
         if (next >= 1 && next < std::numeric_limits<long long>::max())
             (void)A.storeAutoQNext64(static_cast<std::uint64_t>(next) + 1u);
         if (trace)
-            std::cout << "[APPEND TRACE] primary key field #" << field1 << " next=" << next
-                      << " (" << from << ")\n";
+            std::cout << message_text(MessageId::AppendTracePrimary,
+                {{"field", std::to_string(field1)}, {"next", std::to_string(next)}, {"source", message_text(from)}}) << '\n';
         return next;
     }
 
@@ -302,8 +303,8 @@ namespace
             }
             const long long next = compute_next_numeric(A, idx);
             if (trace) {
-                std::cout << "[APPEND TRACE] unique field " << f
-                          << " (#" << idx << ") next=" << next << "\n";
+                std::cout << message_text(MessageId::AppendTraceUnique,
+                    {{"name", f}, {"field", std::to_string(idx)}, {"next", std::to_string(next)}}) << '\n';
             }
             plan.push_back(PlannedKey{idx, std::to_string(next)});
         }
@@ -323,20 +324,16 @@ namespace
             if (!g_notice_told.insert(key).second) return;
         }
         std::string table = A.name();
-        if (table.empty()) table = "this table";
+        if (table.empty()) table = message_text(MessageId::AppendUnnamedTable);
         // AUTOINC ruling A-e (2026-12-25 PT): the advice must be one this
         // table accepts. SET UNIQUE FIELD ... PRIMARY is stored in the x64
         // header only; a VFP or classic table refuses it, so those are told
         // what replaces the name rule instead of a command they cannot run.
         // Same test as DbArea::setPrimaryKeyDurable (x64_field_meta.cpp).
         const bool x64 = (A.versionByte() == xbase::DBF_VERSION_64);
-        sink("NOTE: " + table + ".SID was numbered " + std::to_string(next) +
-             " only because the field is named SID; nothing declares it. Numbering by"
-             " name will end." +
-             std::string(x64 ? " To keep it: SET UNIQUE FIELD SID PRIMARY."
-                             : " A declared AUTOINC field will replace it; this table"
-                               " format cannot hold SET UNIQUE FIELD SID PRIMARY.") +
-             " (Shown once per table.)");
+        sink(message_text(MessageId::AppendSidNote,
+            {{"table", table}, {"next", std::to_string(next)},
+             {"advice", message_text(x64 ? MessageId::AppendSidKeep : MessageId::AppendSidAuto)}}));
     }
 
     static void plan_sid_if_needed(xbase::DbArea& A, std::vector<PlannedKey>& plan, bool trace)
@@ -360,7 +357,8 @@ namespace
 
         const long long next = compute_next_numeric(A, sid);
         if (trace) {
-            std::cout << "[APPEND TRACE] SID field #" << sid << " next=" << next << "\n";
+            std::cout << message_text(MessageId::AppendTraceSid,
+                {{"field", std::to_string(sid)}, {"next", std::to_string(next)}}) << '\n';
         }
         plan.push_back(PlannedKey{sid, std::to_string(next)});
         note_name_only_sid(A, next);

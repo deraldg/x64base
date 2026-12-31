@@ -215,12 +215,12 @@ namespace {
         std::error_code ec;
         const auto fileSize = fs::file_size(srcP, ec);
         if (ec) {
-            err = "failed to get file size: " + ec.message();
+            err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFileSizeError, {{"detail", ec.message()}});
             return false;
         }
 
         if (fileSize < headerLen) {
-            err = "file is smaller than header length";
+            err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackShortFile);
             return false;
         }
 
@@ -327,7 +327,9 @@ void cmd_TURBOPACK(xbase::DbArea& A, std::istringstream& S)
         if (!exclusive.acquire(A, &lock_err)) {
             cli::cmdout::print_prefixed_message(
                 "TURBOPACK", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
-                {{"detail", lock_err}});
+                {{"detail", A.isReadOnly()
+                    ? cli::cmdout::message_text(dottalk::helpdata::MessageId::TableReadOnlyReason)
+                    : lock_err}});
             return;
         }
     }
@@ -443,24 +445,25 @@ void cmd_TURBOPACK(xbase::DbArea& A, std::istringstream& S)
 
     in.close();
 
-    update_header_timestamp_and_count(header, kept);
-    out.seekp(0, ios::beg);
-    out.write(header.data(), headerLen);
+    // Write EOF while still positioned after the last retained record.
+    // Rewriting the header leaves the stream at the first record's flag.
+    out.put(static_cast<char>(0x1A));
     if (!out) {
-        cli::cmdout::print_prefixed_message("TURBOPACK", dottalk::helpdata::MessageId::TurbopackFailedUpdateHeaderText);
+        cli::cmdout::print_prefixed_message("TURBOPACK", dottalk::helpdata::MessageId::TurbopackWriteErrorText,
+            {{"kept", std::to_string(kept)}});
         out.close();
         fs::remove(tmpP);
         return;
     }
-
-    char eofc = char(0x1A);
-    out.write(&eofc, 1);
-    out.flush();
+    update_header_timestamp_and_count(header, kept);
+    out.seekp(0, ios::beg);
+    out.write(header.data(), headerLen);
     out.close();
-
-    auto expected_size = uint64_t(headerLen) + uint64_t(kept) * recLen + 1;
-    error_code ec_trunc;
-    fs::resize_file(tmpP, expected_size, ec_trunc);
+    if (!out) {
+        cli::cmdout::print_prefixed_message("TURBOPACK", dottalk::helpdata::MessageId::TurbopackFailedUpdateHeaderText);
+        fs::remove(tmpP);
+        return;
+    }
 
     fs::path bakP = srcP;
     bakP.replace_extension(".turbo.bak");

@@ -145,6 +145,7 @@
 #include "cli/field_store_validation.hpp"
 #include "cli/cli_currency.hpp"
 #include "cli/command_output.hpp"
+#include "cli/field_store_messages.hpp"
 
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_date.hpp"
@@ -439,7 +440,7 @@ struct RecordLockGuard {
         if (!acquire) return;
         std::string err;
         locked = xbase::locks::try_lock_record(A, rn, &err);
-        if (!locked) throw std::runtime_error(err.empty() ? "lock failed" : err);
+        if (!locked) throw std::runtime_error(err.empty() ? cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceLockFailed) : err);
     }
 
     ~RecordLockGuard() {
@@ -635,7 +636,10 @@ static bool split_replace_scope(const std::string& tail, std::string& value,
 
     sc.any = true;
     value = textio::trim(tail.substr(0, words.front().first));
-    if (value.empty()) { err = "WITH needs a value before " + words.front().second; return false; }
+    if (value.empty()) {
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceBefore, {{"word", words.front().second}});
+        return false;
+    }
 
     for (std::size_t k = 0; k < words.size(); ++k) {
         const std::string& w = words[k].second;
@@ -645,19 +649,34 @@ static bool split_replace_scope(const std::string& tail, std::string& value,
 
         if (w == "FOR" || w == "WHILE") {
             const bool is_for = (w == "FOR");
-            if (is_for ? sc.has_for : sc.has_while) { err = w + " is given twice"; return false; }
-            if (arg.empty()) { err = w + " needs a condition"; return false; }
+            if (is_for ? sc.has_for : sc.has_while) {
+                err = cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceTwice, {{"word", w}});
+                return false;
+            }
+            if (arg.empty()) {
+                err = cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceCondition, {{"word", w}});
+                return false;
+            }
             (is_for ? sc.for_expr : sc.while_expr) = arg;
             (is_for ? sc.has_for : sc.has_while) = true;
             continue;
         }
-        if (sc.kind != ReplaceScope::Kind::None) { err = "only one scope (ALL, REST, NEXT n, RECORD n) may be given"; return false; }
+        if (sc.kind != ReplaceScope::Kind::None) {
+            err = cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceOneScope);
+            return false;
+        }
         if (w == "ALL" || w == "REST") {
-            if (!arg.empty()) { err = w + " takes no argument (got '" + arg + "')"; return false; }
+            if (!arg.empty()) {
+                err = cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceNoArgument, {{"word", w}, {"arg", arg}});
+                return false;
+            }
             sc.kind = (w == "ALL") ? ReplaceScope::Kind::All : ReplaceScope::Kind::Rest;
             continue;
         }
-        if (!parse_count(arg, sc.n)) { err = w + " needs a whole number of 1 or more"; return false; }
+        if (!parse_count(arg, sc.n)) {
+            err = cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplacePositive, {{"word", w}});
+            return false;
+        }
         sc.kind = (w == "NEXT") ? ReplaceScope::Kind::Next : ReplaceScope::Kind::Record;
     }
 
@@ -680,7 +699,8 @@ struct ReplaceCursorRestore {
 };
 
 static void scoped_refuse(const std::string& why) {
-    cli::cmdout::print_line("REPLACE: " + why + " - refusing; nothing was written.");
+    cli::cmdout::print_prefixed_message("REPLACE", dottalk::helpdata::MessageId::ReplaceRefusal,
+        {{"detail", why}});
 }
 
 // One row's test of a FOR or WHILE condition on the CURRENT record, with an
@@ -712,9 +732,7 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
 
     if (xbase::is_blob_field(A, field1) || is_x64_memo_field(A, field1) ||
         xfg::is_memo_type(fd.type) || fd.type == 'G' || fd.type == 'g') {
-        scoped_refuse("field " + fd.name + " is a memo or BLOB field, which scoped REPLACE "
-                      "(ALL/REST/NEXT/RECORD/FOR/WHILE) does not write yet; use REPLACE on one "
-                      "record at a time");
+        scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceMemoScope, {{"field", fd.name}}));
         return;
     }
 
@@ -754,9 +772,8 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
         spec.report_as = "REPLACE";   // SET OPTIMIZE REPORT line (DQ-0212)
         const auto sel = cli::scan::collect_selected_recnos(A, spec);
         if (sel.eval_error_rows > 0) {
-            cli::cmdout::print_line("REPLACE FOR error: " + sel.eval_error + " (" +
-                std::to_string(sel.eval_error_rows) +
-                " row(s) could not be evaluated) - refusing; nothing was written.");
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::ReplaceForFailure,
+                {{"detail", sel.eval_error}, {"count", std::to_string(sel.eval_error_rows)}});
             return;
         }
         if (sc.kind == ReplaceScope::Kind::Record) {
@@ -766,7 +783,10 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
             rows = sel.recnos;
         }
     } catch (const std::exception& e) {
-        scoped_refuse(std::string(sc.has_for ? "FOR" : "scope") + " error: " + e.what());
+        scoped_refuse(cli::cmdout::message_text(sc.has_for
+            ? dottalk::helpdata::MessageId::ReplaceForError
+            : dottalk::helpdata::MessageId::ReplaceScopeError,
+            {{"detail", e.what()}}));
         return;
     }
 
@@ -775,28 +795,33 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
     bool any_null = false;
     plan.reserve(rows.size());
     for (std::uint64_t rn : rows) {
-        if (!A.gotoRec64(rn)) { scoped_refuse("record " + std::to_string(rn) + " could not be read"); return; }
+        if (!A.gotoRec64(rn)) {
+            scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceCannotRead,
+                {{"rn", std::to_string(rn)}}));
+            return;
+        }
         try {
             if (sc.has_while) {
                 bool go = false; std::string err;
                 if (!eval_row_condition(A, sc.while_expr, go, err)) {
-                    cli::cmdout::print_line("REPLACE WHILE error: " + err + " (at record " +
-                        std::to_string(rn) + ") - refusing; nothing was written.");
+                    cli::cmdout::print_message(dottalk::helpdata::MessageId::ReplacePredicateError,
+                        {{"word", "WHILE"}, {"detail", err}, {"rn", std::to_string(rn)}});
                     return;
                 }
                 if (!go) break;
                 if (sc.has_for) {
                     bool take = false;
                     if (!eval_row_condition(A, sc.for_expr, take, err)) {
-                        cli::cmdout::print_line("REPLACE FOR error: " + err + " (at record " +
-                            std::to_string(rn) + ") - refusing; nothing was written.");
+                        cli::cmdout::print_message(dottalk::helpdata::MessageId::ReplacePredicateError,
+                            {{"word", "FOR"}, {"detail", err}, {"rn", std::to_string(rn)}});
                         return;
                     }
                     if (!take) continue;
                 }
             }
         } catch (const std::exception& e) {
-            scoped_refuse(std::string("condition error at record ") + std::to_string(rn) + ": " + e.what());
+            scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceConditionError,
+                {{"rn", std::to_string(rn)}, {"detail", e.what()}}));
             return;
         }
 
@@ -804,22 +829,28 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
         try {
             if (!null_value) user_value = evaluate_replace_value(A, value_raw);
         } catch (const dottalk::expr::ArithmeticRefusal& ex) {
-            scoped_refuse("record " + std::to_string(rn) + ": " + ex.what());
+            scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceRecordError,
+                {{"rn", std::to_string(rn)}, {"detail", ex.what()}}));
             return;
         }
         if (!user_value) { plan.emplace_back(rn, std::nullopt); any_null = true; continue; }
         std::string normalized, err;
         if (!cli_currency::validate_and_normalize_currency_pair_field(A, field1, *user_value, normalized, err)) {
-            scoped_refuse("record " + std::to_string(rn) + ": " + err);
+            scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceRecordError,
+                {{"rn", std::to_string(rn)}, {"detail", err}}));
             return;
         }
         std::string stored;
         if (!dottalk::cli::memo_field_store::build_x64_memo_stored_value(A, field1, normalized, stored, err)) {
-            scoped_refuse("record " + std::to_string(rn) + ": " + err);
+            scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceRecordError,
+                {{"rn", std::to_string(rn)}, {"detail", err}}));
             return;
         }
-        if (!dottalk::fieldstore::validate_and_normalize(A, field1, stored, err)) {
-            scoped_refuse("record " + std::to_string(rn) + ": " + err);
+        dottalk::fieldstore::StoreRefusal refusal;
+        if (!dottalk::fieldstore::validate_and_normalize(A, field1, stored, err, &refusal)) {
+            cli::cmdout::localize_field_error(refusal, err);
+            scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceRecordError,
+                {{"rn", std::to_string(rn)}, {"detail", err}}));
             return;
         }
         plan.emplace_back(rn, std::move(stored));
@@ -836,21 +867,22 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
     // Asked before the first write: a later row's NULL must not stop the command
     // with the earlier rows written.
     if (any_null && !null_value && !A.fieldIsNullable(field1)) {
-        scoped_refuse(fd.name + ": the value is NULL in some rows and the field does not allow NULL");
+        scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceNullDenied, {{"field", fd.name}}));
         return;
     }
     const bool buffered = dottalk::table::is_enabled(area0);
     if (buffered && any_null) {
-        scoped_refuse(std::string(null_value ? "WITH NULL" : "a NULL value") + " cannot be buffered while TABLE buffering is ON (COMMIT or ROLLBACK first)");
+        scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceNullBuffer,
+            {{"value", null_value
+            ? "WITH NULL"
+            : cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceNullValue)}}));
         return;
     }
     if (buffered) {
         const std::size_t held = dottalk::table::get_tb(area0).record_count();
         if (held + plan.size() > dottalk::table::TableBuffer::kMaxChanges) {
-            scoped_refuse(std::to_string(plan.size()) + " row(s) would not fit in the table buffer (" +
-                          std::to_string(held) + " of " +
-                          std::to_string(dottalk::table::TableBuffer::kMaxChanges) +
-                          " records held); COMMIT first or narrow the scope");
+            scoped_refuse(cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceCapacity,
+                {{"rows", std::to_string(plan.size())}, {"held", std::to_string(held)}, {"limit", std::to_string(dottalk::table::TableBuffer::kMaxChanges)}}));
             return;
         }
     }
@@ -869,20 +901,25 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
             ok = false; err = e.what();
         }
         if (!ok) {
-            cli::cmdout::print_line("REPLACE: stopped at record " + std::to_string(rn) + ": " +
-                (err.empty() ? std::string("write failed") : err) + "; " +
-                std::to_string(written) + " record(s) were already " +
-                (buffered ? "staged (ROLLBACK undoes them)." : "written."));
+            cli::cmdout::print_prefixed_message("REPLACE", buffered
+                ? dottalk::helpdata::MessageId::ReplaceStaged
+                : dottalk::helpdata::MessageId::ReplaceStopped,
+                {{"rn", std::to_string(rn)}, {"detail", err.empty()
+                    ? cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceWriteReason)
+                    : err}, {"count", std::to_string(written)}});
             return;
         }
         if (!err.empty() && warn.empty()) warn = err;
         ++written;
     }
     if (!warn.empty()) {
-        cli::cmdout::print_line("REPLACE: records written, but " + warn + "; REINDEX/REBUILD needed.");
+        cli::cmdout::print_prefixed_message("REPLACE", dottalk::helpdata::MessageId::ReplaceIndexWarning,
+            {{"detail", warn}});
     }
-    cli::cmdout::print_line("REPLACE: " + std::to_string(written) + " replaced" +
-                            (buffered ? " (buffered)" : ""));
+    cli::cmdout::print_prefixed_message("REPLACE", buffered
+        ? dottalk::helpdata::MessageId::ReplaceTotalBuffered
+        : dottalk::helpdata::MessageId::ReplaceTotal,
+        {{"count", std::to_string(written)}});
 }
 
 } // namespace
@@ -993,7 +1030,7 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
             cli::cmdout::print_prefixed_message(
                 "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
                 {{"detail", field_name + ": " +
-                            (null_err.empty() ? std::string("write failed")
+                            (null_err.empty() ? cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceWriteReason)
                                               : null_err) + "."}});
             return;
         }
@@ -1003,18 +1040,14 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
         // both go through the same envelope. Say so rather than printing a
         // clean success over a stale index.
         if (!null_err.empty()) {
-            cli::cmdout::print_prefixed_message(
-                "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
-                {{"detail", "NULL written, but the index was not maintained: " +
-                            null_err + ". Treat the index as stale for this "
-                            "field."}});
+            cli::cmdout::print_prefixed_message("REPLACE", dottalk::helpdata::MessageId::ReplaceNullWarning,
+                {{"detail", null_err}});
             return;
         }
 
         if (Settings::instance().talk_on.load()) {
-            cli::cmdout::print_prefixed_message(
-                "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
-                {{"detail", "field " + std::to_string(field1) + " set to NULL"}});
+            cli::cmdout::print_prefixed_message("REPLACE", dottalk::helpdata::MessageId::ReplaceNullDone,
+                {{"field", std::to_string(field1)}});
         }
     };
     {
@@ -1045,9 +1078,8 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
         if (!value) { store_null(); return; }
         user_value = *value;
     } catch (const dottalk::expr::ArithmeticRefusal& ex) {
-        cli::cmdout::print_prefixed_message(
-            "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
-            {{"detail", std::string(ex.what()) + "; nothing written."}});
+        cli::cmdout::print_prefixed_message("REPLACE", dottalk::helpdata::MessageId::ReplaceNothing,
+            {{"detail", ex.what()}});
         return;
     }
 
@@ -1069,15 +1101,15 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
                 err = e.what();
             }
             if (ev.kind != dottalk::expr::EvalValue::K_String) {
-                cli::cmdout::print_prefixed_message(
-                    "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
-                    {{"detail", (err.empty() ? std::string("the BLOB value could not be evaluated") : err) + "; nothing written."}});
+                cli::cmdout::print_prefixed_message("REPLACE", dottalk::helpdata::MessageId::ReplaceNothing,
+                    {{"detail", err.empty()
+                        ? cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceBlobFailure)
+                        : err}});
                 return;
             }
             if (!::cli::blob_object_for_bytes(A, field1, ev.text, stored_value, err)) {
-                cli::cmdout::print_prefixed_message(
-                    "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
-                    {{"detail", "refused: " + err + "; nothing written."}});
+                cli::cmdout::print_prefixed_message("REPLACE", dottalk::helpdata::MessageId::ReplaceBlobRefused,
+                    {{"detail", err}});
                 return;
             }
             blob_stored = true;
@@ -1105,8 +1137,10 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
     }
 
     std::string validate_err;
+    dottalk::fieldstore::StoreRefusal refusal;
     if (!dottalk::fieldstore::validate_and_normalize(
-            A, field1, stored_value, validate_err)) {
+            A, field1, stored_value, validate_err, &refusal)) {
+        cli::cmdout::localize_field_error(refusal, validate_err);
         cli::cmdout::print_prefixed_message(
             "REPLACE",
             dottalk::helpdata::MessageId::ReplaceDetailText,
@@ -1137,7 +1171,9 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
             cli::cmdout::print_prefixed_message(
                 "REPLACE",
                 dottalk::helpdata::MessageId::ReplaceDetailText,
-                {{"detail", (write_err.empty() ? std::string("write failed") : write_err) + "."}});
+                {{"detail", (write_err.empty()
+                    ? cli::cmdout::message_text(dottalk::helpdata::MessageId::ReplaceWriteReason)
+                    : write_err) + "."}});
             return;
         }
 
@@ -1153,11 +1189,8 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
         // alone would read this success as a failure. A dedicated warning id is
         // a message-catalog change and is still not smuggled into this slice.
         if (!write_err.empty()) {
-            cli::cmdout::print_prefixed_message(
-                "REPLACE",
-                dottalk::helpdata::MessageId::ReplaceDetailText,
-                {{"detail", "record written, but " + write_err +
-                            "; REINDEX/REBUILD needed."}});
+            cli::cmdout::print_prefixed_message("REPLACE", dottalk::helpdata::MessageId::ReplaceOneIndexWarning,
+                {{"detail", write_err}});
         }
 
         if (Settings::instance().talk_on.load()) {

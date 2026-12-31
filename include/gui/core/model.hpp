@@ -126,6 +126,7 @@ struct StatusMessage {
     std::string text;
     std::string code;
     std::string detail;
+    std::string text_key; // Optional wording variant for a shared status code.
 };
 
 struct TaskProgress {

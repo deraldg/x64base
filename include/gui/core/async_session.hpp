@@ -48,6 +48,7 @@ public:
     TaskId submit_command(CommandRequest request);
     TaskId submit_table_snapshot(TableSnapshotRequest request);
 
+    void set_locale(const LocaleContext& locale);
     void cancel_pending();
 
 private:

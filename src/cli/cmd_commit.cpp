@@ -222,27 +222,22 @@ std::string describe(const Outcome& outcome)
 {
     switch (outcome.verdict) {
         case Verdict::Complete:
-            return "the buffered changes are committed";
+            return cli::cmdout::message_text(dottalk::helpdata::MessageId::CommitVerdictComplete);
         case Verdict::NoChanges:
-            return "there were no buffered changes to commit";
+            return cli::cmdout::message_text(dottalk::helpdata::MessageId::CommitVerdictEmpty);
         case Verdict::PartialRecordFailure:
-            return "COMMIT applied " + std::to_string(outcome.applied_ok) +
-                   " record(s) and could not apply " + std::to_string(outcome.applied_fail) +
-                   "; the unapplied changes are still buffered";
+            return cli::cmdout::message_text(dottalk::helpdata::MessageId::CommitVerdictPartial,
+                {{"ok", std::to_string(outcome.applied_ok)}, {"fail", std::to_string(outcome.applied_fail)}});
         case Verdict::FinalizeFailure:
-            return "COMMIT applied the records but a finalize step failed "
-                   "(memo, index, or journal); the buffered changes were restored";
+            return cli::cmdout::message_text(dottalk::helpdata::MessageId::CommitVerdictFinalize);
         case Verdict::RefusedByTrigger:
-            return "a BEFORE trigger refused the commit; nothing was applied and "
-                   "the changes are still buffered";
+            return cli::cmdout::message_text(dottalk::helpdata::MessageId::CommitVerdictTrigger);
         case Verdict::RefusedByRule:
-            return "a new row leaves a REQUIRED field without a value; nothing was "
-                   "applied and the changes are still buffered";
+            return cli::cmdout::message_text(dottalk::helpdata::MessageId::CommitVerdictRule);
         case Verdict::AreaUnknown:
-            return "the work area holding the buffered changes could not be "
-                   "determined; nothing was attempted";
+            return cli::cmdout::message_text(dottalk::helpdata::MessageId::CommitVerdictArea);
     }
-    return "COMMIT reported an unrecognized verdict";
+    return cli::cmdout::message_text(dottalk::helpdata::MessageId::CommitVerdictUnknown);
 }
 
 void commit_area(xbase::DbArea& A, bool interactive_rebuild, Outcome& out)
@@ -320,9 +315,7 @@ void cmd_COMMIT(xbase::DbArea& A, std::istringstream& in) {
     // both branches so COMMIT ALL is covered too -- ALL would otherwise walk
     // into the enlisted area from the side.
     if (sqlsel::transaction_active()) {
-        std::cout << "COMMIT: a SQL transaction is active; end it with COMMIT or "
-                     "ROLLBACK in SQL mode (SET MODE SQL). A native COMMIT would "
-                     "apply the buffer and leave the transaction open.\n";
+        cli::cmdout::print_prefixed_message("COMMIT", dottalk::helpdata::MessageId::CommitSqlActive);
         return;
     }
 
@@ -383,11 +376,7 @@ void cmd_COMMIT(xbase::DbArea& A, std::istringstream& in) {
 // every member, writes ONE durable decision, and only then applies. There is no
 // instant at which some members are committed and others are not.
 //
-// STRAIGHT PROSE, NOT THE MESSAGE CATALOGUE. This verb is experimental and its
-// output will change while the lane settles; minting catalogue MessageIds now
-// would freeze wording that is not ready, and every one of them would need a
-// locale row. std::cout matches how the durable_sync warnings in this file and
-// in cmd_workspace.cpp already report.
+// GROUPCOMMIT shares the CLI message catalog and output router with COMMIT.
 // @dottalk.usage v1
 // owner: DOT|GROUPCOMMIT
 // command: GROUPCOMMIT
@@ -425,7 +414,7 @@ void cmd_GROUPCOMMIT(xbase::DbArea& A, std::istringstream& in) {
 
     auto* eng = shell_engine();
     if (!eng) {
-        std::cout << "GROUPCOMMIT: engine unavailable.\n";
+        cli::cmdout::print_prefixed_message("GROUPCOMMIT", dottalk::helpdata::MessageId::GroupCommitEngine);
         return;
     }
 
@@ -435,38 +424,15 @@ void cmd_GROUPCOMMIT(xbase::DbArea& A, std::istringstream& in) {
         for (auto& c : up) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
 
         if (up == "USAGE" || up == "HELP" || up == "?") {
-            std::cout <<
-                "GROUPCOMMIT -- commit every buffered area as ONE atomic decision.\n"
-                "  GROUPCOMMIT              commit all dirty areas as one group\n"
-                "  GROUPCOMMIT AUTO         rebuild indexes without prompting (default)\n"
-                "  GROUPCOMMIT MANUAL       prompt on index rebuild\n"
-                "  GROUPCOMMIT USAGE        this text\n"
-                "\n"
-                "Arguments may appear in any order; the LAST of AUTO/MANUAL wins. An\n"
-                "unrecognized argument is REFUSED and nothing is committed.\n"
-                "\n"
-                "Unlike COMMIT ALL, which commits each area independently, a crash\n"
-                "during GROUPCOMMIT leaves either ALL members applied or NONE.\n"
-                "\n"
-                "REQUIRES 'TABLE BUFFER ON PERSISTENT' for that guarantee to survive a\n"
-                "power cut, and the ON is load-bearing: 'TABLE BUFFER PERSISTENT' alone\n"
-                "sets the mode WITHOUT enabling the buffer, so no journal is opened and\n"
-                "there is nothing to recover. Under the default RamOnly there is no log.\n"
-                "\n"
-                "IF A MEMBER DOES NOT FINISH APPLYING, the group has still COMMITTED and\n"
-                "that member's journal replays at the next USE of its table. Its buffer\n"
-                "is left holding a copy of a transaction that ALREADY committed, so\n"
-                "COMMIT is refused and CLOSE, USE and QUIT each prompt and cancel.\n"
-                "ROLLBACK is the exit: it discards the stale buffer and KEEPS the\n"
-                "journal, which is what lets the next USE finish the transaction.\n";
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::GroupCommitUsageText);
             return;
         } else if (up == "MANUAL" || up == "INTERACTIVE") {
             interactive_rebuild = true;
         } else if (up == "AUTO") {
             interactive_rebuild = false;
         } else {
-            std::cout << "GROUPCOMMIT: unrecognized argument '" << tok
-                      << "'. GROUPCOMMIT USAGE for help.\n";
+            cli::cmdout::print_prefixed_message("GROUPCOMMIT", dottalk::helpdata::MessageId::GroupCommitArgument,
+                {{"arg", tok}});
             return;
         }
     }
@@ -475,8 +441,7 @@ void cmd_GROUPCOMMIT(xbase::DbArea& A, std::istringstream& in) {
     // command knows nothing about sql_transaction_state, so it would apply the
     // buffer and leave the SQL scope open.
     if (sqlsel::transaction_active()) {
-        std::cout << "GROUPCOMMIT: a SQL transaction is active; end it with COMMIT or "
-                     "ROLLBACK in SQL mode (SET MODE SQL).\n";
+        cli::cmdout::print_prefixed_message("GROUPCOMMIT", dottalk::helpdata::MessageId::GroupCommitSqlActive);
         return;
     }
 
@@ -494,7 +459,7 @@ void cmd_GROUPCOMMIT(xbase::DbArea& A, std::istringstream& in) {
     }
 
     if (members.empty()) {
-        std::cout << "GROUPCOMMIT: no buffered changes in any area.\n";
+        cli::cmdout::print_prefixed_message("GROUPCOMMIT", dottalk::helpdata::MessageId::GroupCommitEmpty);
         return;
     }
 
@@ -503,16 +468,14 @@ void cmd_GROUPCOMMIT(xbase::DbArea& A, std::istringstream& in) {
         cli::commit::commit_group(members, talk, interactive_rebuild);
 
     if (!r.committed) {
-        std::cout << "GROUPCOMMIT: REFUSED -- " << r.error << ".\n"
-                  << "  NOTHING was applied and no group decision was written."
-                     " Every buffer is intact.\n";
+        cli::cmdout::print_prefixed_message("GROUPCOMMIT", dottalk::helpdata::MessageId::GroupCommitRefused,
+            {{"detail", r.error}});
         return;
     }
 
-    std::cout << "GROUPCOMMIT: committed " << r.members << " table(s) as one group, "
-              << r.applied_ok << " record(s) applied";
-    if (r.applied_bad > 0) std::cout << ", " << r.applied_bad << " failed";
-    std::cout << ".\n";
+    cli::cmdout::print_prefixed_message("GROUPCOMMIT", dottalk::helpdata::MessageId::GroupCommitDone,
+        {{"tables", std::to_string(r.members)}, {"ok", std::to_string(r.applied_ok)}, {"failed", r.applied_bad > 0
+            ? cli::cmdout::message_text(dottalk::helpdata::MessageId::GroupCommitFailedCount, {{"count", std::to_string(r.applied_bad)}}) : ""}});
 
     // The group is COMMITTED. A member that did not finish applying has not lost
     // its transaction -- its journal still carries the P record and the decision
@@ -521,6 +484,7 @@ void cmd_GROUPCOMMIT(xbase::DbArea& A, std::istringstream& in) {
     // genuinely different things, and a reader who assumes the usual meaning of
     // "failed" would reach for a backup they do not need.
     if (!r.error.empty()) {
-        std::cout << "  NOTE: " << r.error << ".\n";
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::GroupCommitNote,
+            {{"detail", r.error}});
     }
 }

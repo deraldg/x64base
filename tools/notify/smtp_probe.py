@@ -14,8 +14,8 @@
 #
 # Usage:
 #   python smtp_probe.py --probe                   # login only, report OK/fail
-#   python smtp_probe.py --send SUBJECT            # body from stdin, to SMTP_USER
-#   python smtp_probe.py --send SUBJECT --to ADDR  # body from stdin, to ADDR
+#   python smtp_probe.py --send SUBJECT            # UTF-8 body from stdin, to SMTP_USER
+#   python smtp_probe.py --send SUBJECT --to ADDR  # UTF-8 body from stdin, to ADDR
 #   add --debug for the full wire conversation (stderr)
 #
 # --to defaults to SMTP_USER, which is what this did before the flag existed, so
@@ -90,7 +90,7 @@ def main() -> int:
                 msg["From"] = user
                 msg["To"] = to
                 msg["Subject"] = subject
-                msg.set_content(sys.stdin.read() or "probe")
+                msg.set_content(sys.stdin.buffer.read().decode("utf-8") or "probe")
                 s.send_message(msg)
                 # Report the recipient. Mail delivered somewhere the operator
                 # did not intend is the failure this line exists to make loud.

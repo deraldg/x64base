@@ -17,7 +17,7 @@
 // mutates: table-data
 // usage-access: SQLERASE USAGE
 // summary:
-//   Mark records deleted using SQL-like ERASE FROM <table> WHERE <expr> syntax.
+//   Mark matching records deleted in the open table with SQLERASE FROM <table> WHERE <expr>.
 //
 // usage:
 //   SQLERASE USAGE
@@ -30,6 +30,8 @@
 // notes:
 //   SQLERASE USAGE prints usage before open-table checks.
 //   WHERE is required to reduce accidental destructive operations.
+//   FROM must match the open table name (case-insensitive, optional .dbf).
+//   Paths and aliases are not resolved. A mismatch is refused before scanning.
 //   SQLERASE mutates table data by marking matching records deleted.
 //
 // risk:
@@ -49,7 +51,7 @@
 #include "expr/sql_normalize.hpp"
 #include <cctype>
 #include <cmath>
-#include <iostream>
+#include "cli/command_output.hpp"
 #include <sstream>
 #include <string>
 #include <vector>
@@ -185,16 +187,7 @@ static inline std::string up(std::string s){ for(char& c: s) c=(char)std::touppe
 
 static void print_sqlerase_usage_contract()
 {
-    std::cout
-        << "Usage:\n"
-        << "  SQLERASE USAGE\n"
-        << "  SQLERASE FROM <table> WHERE <expr>\n"
-        << "Examples:\n"
-        << "  SQLERASE FROM STUDENTS WHERE SID = 1001\n"
-        << "  SQLERASE FROM STUDENTS WHERE GPA < 1.0\n"
-        << "Notes:\n"
-        << "  - SQLERASE USAGE does not require an open table.\n"
-        << "  - SQLERASE requires WHERE and marks matching records deleted.\n";
+    cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseUsageText);
 }
 
 static bool sqlerase_usage_contract(std::string tok)
@@ -226,10 +219,16 @@ void cmd_SQL_ERASE(xbase::DbArea& A, std::istringstream& iss){
         }
     }
 
-    if(!A.isOpen()){ std::cout<<"No file open\n"; return; }
+    if(!A.isOpen()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlDmlNoFile);
+        return;
+    }
 
     std::string rest; std::getline(iss, rest); rest = dt_trim(rest);
-    if(up(rest).rfind("FROM ", 0)!=0){ std::cout<<"ERASE syntax: ERASE FROM <table> WHERE <expr>\n"; return; }
+    if(up(rest).rfind("FROM ", 0)!=0) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseSyntax);
+        return;
+    }
     std::string tail = dt_trim(rest.substr(5));
 
     std::string table = tail;
@@ -241,19 +240,39 @@ void cmd_SQL_ERASE(xbase::DbArea& A, std::istringstream& iss){
         wherePart = dt_trim(tail.substr(wpos+7));
     }
 
-    if(wherePart.empty()){ std::cout<<"ERASE requires WHERE\n"; return; }
+    if(wherePart.empty()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseWhere);
+        return;
+    }
 
-    long long touched=0, scanned=0;
+    // Compare the entire FROM operand. Reducing a supplied path to its
+    // basename could authorize a different table with the same name.
+    const auto& path = A.filename();
+    const auto separator = path.find_last_of("/\\");
+    const std::string file = separator == std::string::npos ? path : path.substr(separator + 1);
+    const std::string open = up(file);
+    const bool dbf = open.size() > 4 && open.compare(open.size() - 4, 4, ".DBF") == 0;
+    const std::string target = up(table);
+    if (target.empty() || target.find_first_of("/\\:") != std::string::npos ||
+        (target != open && !(dbf && target == open.substr(0, open.size() - 4)))) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseTargetMismatch,
+            {{"target", table}, {"open", file}});
+        return;
+    }
+
+    long long touched=0, failed=0, scanned=0;
     if(A.top() && A.readCurrent()){
         do{
             ++scanned;
             if(A.isDeleted()) continue;
             if(!sqlmini::where_match(A, wherePart)) continue;
-            A.deleteCurrent();
-            ++touched;
+            if (A.deleteCurrent()) ++touched;
+            else ++failed;
         }while(A.skip(+1) && A.readCurrent());
     }
-    std::cout<<touched<<" row(s) erased (scanned "<<scanned<<")\n";
+    cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseCount,
+        {{"count", std::to_string(touched)}, {"failed", std::to_string(failed)},
+         {"scanned", std::to_string(scanned)}});
 }
 
 

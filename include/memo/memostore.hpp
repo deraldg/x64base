@@ -53,6 +53,8 @@ public:
     MemoOpResult open_read_only(const std::string& sidecar_path);
     MemoOpResult flush() override;
     void close() noexcept override;
+    // For a private output sidecar after successful flush(). No more header writes.
+    [[nodiscard]] bool close_after_flush() noexcept;
 
     MemoPutResult put_text(std::string_view text) override;
     MemoGetResult get_text(const MemoRef& ref) override;

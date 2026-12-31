@@ -10,6 +10,8 @@ import struct
 import sys
 from dataclasses import dataclass, field
 
+from generated_gui_text import WORKSPACE_SCAN_MARKERS
+
 
 FIELD_TYPE_NAMES = {
     "C": "Character",
@@ -738,10 +740,9 @@ class PythonAreaSession:
             opened = self.mirror_workspace_load_schema(schema)
             if opened:
                 notes.append(f"GUI mirror: WORKSPACE LOAD created {opened} GUI area(s) from {schema}")
-        directory = workspace_open_directory_from_cli_output(output)
+        directory, mode = _workspace_open_scan(output)
         if directory is not None:
             opened = self.mirror_workspace_open_directory(directory)
-            mode = workspace_open_index_mode_from_output(output)
             attached = self.attach_default_indexes(mode, directory) if mode else 0
             notes.append(f"GUI mirror: WORKSPACE OPEN created {opened} GUI area(s) from {directory}")
             if attached:
@@ -754,25 +755,40 @@ class PythonAreaSession:
         return notes
 
 
+# These are CLI mode tokens, not translated labels. Only consume trailing
+# options so a directory like "Orders [2026]" survives intact.
+_SCAN_OPTION = re.compile(
+    r" \[(AUTO INDEX|NOINDEX|CDX(?:\(LMDB\))?|CNX|INX(?:/IDX)?|IDX|LMDB|FALLBACK|TABLE)\]$",
+    re.IGNORECASE,
+)
+
+
+def _workspace_open_scan(output: str) -> tuple[pathlib.Path | None, str]:
+    """Return directory and mode from the same last scan, including mixed-language scripts."""
+    for line in reversed(output.splitlines()):
+        for prefix, recursive in WORKSPACE_SCAN_MARKERS.values():
+            _, marker, value = line.partition(prefix)
+            if not marker:
+                continue
+            value = value.strip()
+            mode = ""
+            while option := _SCAN_OPTION.search(value):
+                token = option.group(1).upper()
+                if token not in {"FALLBACK", "TABLE", "AUTO INDEX", "NOINDEX"}:
+                    mode = token.split("(")[0].split("/")[0]
+                value = value[:option.start()].rstrip()
+            value = value.removesuffix(recursive).strip()
+            if value:
+                return pathlib.Path(value), mode
+    return None, ""
+
+
 def workspace_open_directory_from_cli_output(output: str) -> pathlib.Path | None:
-    marker = "WORKSPACE OPEN: scanning directory:"
-    found: pathlib.Path | None = None
-    for line in output.splitlines():
-        pos = line.find(marker)
-        if pos == -1:
-            continue
-        text = line[pos + len(marker):].strip()
-        option_pos = text.find(" [")
-        if option_pos != -1:
-            text = text[:option_pos].strip()
-        if text:
-            found = pathlib.Path(text)
-    return found
+    return _workspace_open_scan(output)[0]
 
 
 def workspace_open_index_mode_from_output(output: str) -> str:
-    match = re.search(r"WORKSPACE OPEN: scanning directory:.*\[(CDX|CNX|INX|IDX|LMDB)", output, re.IGNORECASE)
-    return match.group(1).upper() if match else ""
+    return _workspace_open_scan(output)[1]
 
 
 def workspace_load_schema_from_cli_output(command_text: str, output: str) -> pathlib.Path | None:

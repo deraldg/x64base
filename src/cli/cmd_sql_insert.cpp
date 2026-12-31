@@ -96,7 +96,7 @@
 #include "textio.hpp"
 #include <algorithm>
 #include <cctype>
-#include <iostream>
+#include "cli/command_output.hpp"
 #include <sstream>
 #include <string>
 #include <vector>
@@ -168,17 +168,7 @@ static bool parse_values_tuple(const std::string& src, size_t& i, std::vector<st
 
 static void print_insert_usage_contract()
 {
-    std::cout
-        << "Usage:\n"
-        << "  INSERT USAGE\n"
-        << "  INSERT (<field-list>) VALUES (<value-list>)\n"
-        << "  INSERT <field>=<value> [, <field>=<value> ...]\n"
-        << "Examples:\n"
-        << "  INSERT (SID,LNAME,FNAME) VALUES (999,\"SMITH\",\"JANE\")\n"
-        << "  INSERT SID=999, LNAME=\"SMITH\", FNAME=\"JANE\"\n"
-        << "Notes:\n"
-        << "  - INSERT USAGE does not require an open table.\n"
-        << "  - INSERT appends a new record.\n";
+    cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlInsertUsageText);
 }
 
 static bool insert_usage_contract(std::string tok)
@@ -259,7 +249,8 @@ static bool insert_one_row(xbase::DbArea& A,
         dottalk::keys::KeyRefusal refusal;
         std::string kerr;
         if (!dottalk::keys::check_writes(A, {w}, key_changes, refusal, kerr)) {
-            err = kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr);
+            err = kerr.empty() ? refusal.message()
+                               : cli::cmdout::message_text(dottalk::helpdata::MessageId::SqlDmlKeyCheck, {{"detail", kerr}});
             return false;
         }
     }
@@ -267,15 +258,21 @@ static bool insert_one_row(xbase::DbArea& A,
     // TABLE OFF. One fence, one append, one write, immediately.
     std::string fence_err;
     if (!cli::fence::append_fenced(A, &fence_err)) {
-        err = "table locked (" + (fence_err.empty() ? std::string("lock exists") : fence_err) + ")";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::SqlInsertLocked, {{"detail", fence_err.empty() ? cli::cmdout::message_text(dottalk::helpdata::MessageId::SqlInsertLockExists) : fence_err}});
         return false;
     }
-    if (!A.readCurrent()) { err = "APPEND failed"; return false; }
+    if (!A.readCurrent()) {
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::SqlInsertAppend);
+        return false;
+    }
     for (const auto& w : row_writes) {
         if (A.fieldIsNullable(w.first)) (void)A.setFieldNull(w.first, false);
         A.set(w.first, w.second);
     }
-    if (!A.writeCurrent()) { err = "write failed"; return false; }
+    if (!A.writeCurrent()) {
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::SqlInsertWrite);
+        return false;
+    }
     dottalk::keys::index_after_write(A, key_changes);
     return true;
 }
@@ -303,11 +300,17 @@ void cmd_SQL_INSERT(xbase::DbArea& A, std::istringstream& iss){
         }
     }
 
-    if(!A.isOpen()){ std::cout<<"No file open\n"; return; }
+    if(!A.isOpen()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlDmlNoFile);
+        return;
+    }
 
     std::string rest; std::getline(iss, rest);
     rest = dt_trim(rest);
-    if(rest.empty()){ std::cout<<"INSERT syntax\n"; return; }
+    if(rest.empty()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlInsertSyntax);
+        return;
+    }
 
     auto defs = A.fields();
     auto idx_of = [&](const std::string& upname)->int{
@@ -324,14 +327,26 @@ void cmd_SQL_INSERT(xbase::DbArea& A, std::istringstream& iss){
     if(!rest.empty() && rest[0]=='('){
         size_t i=0;
         std::vector<std::string> fields;
-        if(!parse_ident_list(rest, i, fields)){ std::cout<<"INSERT: bad field list\n"; return; }
+        if(!parse_ident_list(rest, i, fields)) {
+            cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlInsertFields);
+            return;
+        }
         while(i<rest.size() && std::isspace((unsigned char)rest[i])) ++i;
-        if(up(rest.substr(i,6))!="VALUES"){ std::cout<<"INSERT: expected VALUES\n"; return; }
+        if(up(rest.substr(i,6))!="VALUES") {
+            cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlInsertValues);
+            return;
+        }
         i+=6;
         for(;;){
             std::vector<std::string> vals;
-            if(!parse_values_tuple(rest, i, vals)){ std::cout<<"INSERT: bad VALUES tuple\n"; return; }
-            if(vals.size()!=fields.size()){ std::cout<<"INSERT: field/value count mismatch\n"; return; }
+            if(!parse_values_tuple(rest, i, vals)) {
+                cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlInsertTuple);
+                return;
+            }
+            if(vals.size()!=fields.size()) {
+                cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlInsertMismatch);
+                return;
+            }
             // RESOLVE AND GATE BEFORE APPEND, NOT AFTER. Appending first and
             // discovering the refusal second leaves a blank row behind for a
             // write that was never allowed -- and on a table with a generated
@@ -340,19 +355,28 @@ void cmd_SQL_INSERT(xbase::DbArea& A, std::istringstream& iss){
             writes.reserve(fields.size());
             for(size_t k=0;k<fields.size();++k){
                 int idx = idx_of(fields[k]);
-                if(idx<0){ std::cout<<"INSERT: unknown field "<<fields[k]<<"\n"; return; }
+                if(idx<0) {
+                    cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlDmlUnknownField,
+                        {{"field", fields[k]}});
+                    return;
+                }
                 writes.emplace_back(idx, vals[k]);
             }
             {
                 std::string gate_err;
                 if(!xbase::cli::gateFieldWrites(A, writes, &gate_err, nullptr)){
-                    std::cout<<"INSERT: "<<gate_err<<"\n"; return;
+                    cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlDmlDetail,
+                        {{"detail", gate_err}});
+                    return;
                 }
             }
             {
                 std::string row_err;
                 if(!insert_one_row(A, writes, row_err)){
-                    std::cout<<"INSERT: "<<row_err<<"\n"; return; }
+                    cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlDmlDetail,
+                        {{"detail", row_err}});
+                    return;
+                }
             }
             ++inserted;
             while(i<rest.size() && std::isspace((unsigned char)rest[i])) ++i;
@@ -365,7 +389,10 @@ void cmd_SQL_INSERT(xbase::DbArea& A, std::istringstream& iss){
         std::vector<std::pair<int,std::string>> assigns;
         while(std::getline(ss, pair, ',')){
             auto eq = pair.find('=');
-            if(eq==std::string::npos){ std::cout<<"INSERT: expected name=value\n"; return; }
+            if(eq==std::string::npos) {
+                cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlInsertAssignment);
+                return;
+            }
             auto trim=[](std::string s){
                 while(!s.empty() && (s.front()==' '||s.front()=='\t')) s.erase(s.begin());
                 while(!s.empty() && (s.back()==' '||s.back()=='\t')) s.pop_back();
@@ -377,25 +404,35 @@ void cmd_SQL_INSERT(xbase::DbArea& A, std::istringstream& iss){
                 if(val.size()>=2 && (val.back()=='\''||val.back()=='"')) val = val.substr(1, val.size()-2);
             }
             int idx = idx_of(name);
-            if(idx<0){ std::cout<<"INSERT: unknown field "<<name<<"\n"; return; }
+            if(idx<0) {
+                cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlDmlUnknownField,
+                    {{"field", name}});
+                return;
+            }
             assigns.push_back({idx, val});
         }
         // Gate before APPEND here too -- same reason as the tuple form above.
         {
             std::string gate_err;
             if(!xbase::cli::gateFieldWrites(A, assigns, &gate_err, nullptr)){
-                std::cout<<"INSERT: "<<gate_err<<"\n"; return;
+                cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlDmlDetail,
+                    {{"detail", gate_err}});
+                return;
             }
         }
         {
             std::string row_err;
             if(!insert_one_row(A, assigns, row_err)){
-                std::cout<<"INSERT: "<<row_err<<"\n"; return; }
+                cli::cmdout::print_prefixed_message("INSERT", dottalk::helpdata::MessageId::SqlDmlDetail,
+                    {{"detail", row_err}});
+                return;
+            }
         }
         ++inserted;
     }
 
-    std::cout<<inserted<<" row(s) inserted\n";
+    cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlInsertCount,
+        {{"count", std::to_string(inserted)}});
 }
 
 

@@ -103,8 +103,8 @@ void cmd_SET_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
         const auto print_keys = [&]() {
             if (!A.isOpen()) return;
             for (const auto& k : dottalk::keys::table_keys(A)) {
-                std::cout << "  " << k.kind << " KEY " << k.name << ": " << dottalk::keys::join_fields(k)
-                          << " (repeats refused on write)\n";
+                std::cout << cli::cmdout::message_text(dottalk::helpdata::MessageId::SetUniqueKeyLine,
+                    {{"kind", k.kind}, {"name", k.name}, {"fields", dottalk::keys::join_fields(k)}}) << '\n';
             }
         };
         auto fields = unique_reg::list_unique_fields(A);
@@ -159,17 +159,16 @@ void cmd_SET_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
         const int field1 = xfg::resolve_field_index_std(A, fname);
         if (field1 < 0) {
             cli::cmdout::print_prefixed_message(
-                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueFieldStatusText,
-                {{"state", "no such field"}, {"field", upcopy(fname)}});
+                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueMissingField,
+                {{"field", upcopy(fname)}});
             return;
         }
 
         std::string stamp_err;
         if (!A.setFieldPrimaryDurable(field1 + 1, true, &stamp_err)) {
             cli::cmdout::print_prefixed_message(
-                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueFieldStatusText,
-                {{"state", "REFUSED -- " + stamp_err},
-                 {"field", upcopy(fname)}});
+                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueRefused,
+                {{"detail", stamp_err}, {"field", upcopy(fname)}});
             return;
         }
 
@@ -198,8 +197,8 @@ void cmd_SET_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
         const int field1 = xfg::resolve_field_index_std(A, fname);
         if (field1 < 0) {
             cli::cmdout::print_prefixed_message(
-                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueFieldStatusText,
-                {{"state", "no such field"}, {"field", upcopy(fname)}});
+                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueMissingField,
+                {{"field", upcopy(fname)}});
             return;
         }
         const std::string dir = dottalk::constraints::rules::own_schemas_dir_for_area(A);
@@ -208,8 +207,8 @@ void cmd_SET_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
         if (!dottalk::constraints::rules::write::set_unique(
                 dir, dottalk::constraints::rules::table_name_for_area(A), fname, Uon == "ON", changed, err)) {
             cli::cmdout::print_prefixed_message(
-                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueFieldStatusText,
-                {{"state", "REFUSED -- " + err}, {"field", upcopy(fname)}});
+                "SET UNIQUE", dottalk::helpdata::MessageId::SetUniqueRefused,
+                {{"detail", err}, {"field", upcopy(fname)}});
             return;
         }
         stored_in = dir;
@@ -226,7 +225,10 @@ void cmd_SET_UNIQUE(xbase::DbArea& A, std::istringstream& in) {
             {"state", Uon == "ON" ? "ON" : "OFF"},
             {"field", upcopy(fname)}
         });
-    if (!stored_in.empty()) std::cout << "  stored in " << stored_in << "\n";
+    if (!stored_in.empty()) {
+        std::cout << cli::cmdout::message_text(dottalk::helpdata::MessageId::SetUniqueStored,
+            {{"path", stored_in}}) << '\n';
+    }
 }
 
 

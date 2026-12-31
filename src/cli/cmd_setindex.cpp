@@ -207,6 +207,8 @@ static bool is_setindex_usage_request(const std::string& raw)
     std::string t = up_copy(textio::trim(raw));
     if (t.rfind("SET INDEX ", 0) == 0) {
         t = up_copy(textio::trim(t.substr(10)));
+    } else if (t.rfind("SETINDEX ", 0) == 0 || t.rfind("SETINDEX\t", 0) == 0) {
+        t = up_copy(textio::trim(t.substr(9)));
     }
     return t.empty() || t == "USAGE" || t == "HELP" || t == "?";
 }
@@ -282,9 +284,7 @@ static bool validate_explicit_ext_for_flavor(const xbase::DbArea& A,
             // .cnx request is honored with an advisory; LMDB-backed CDX remains
             // the preferred and default index for non-RAM x64 use. Bare tokens
             // (no extension) still resolve to .cdx -- the default is unchanged.
-            cli::cmdout::print_line(
-                "SET INDEX: advisory -- LMDB-backed CDX is the preferred index for x64 tables;"
-                " attaching CNX as explicitly requested.");
+            cli::cmdout::print_prefixed_message("SET INDEX", MessageId::SetIndexCnxNotice);
             return true;
         }
         if (ext != ".cdx") {
@@ -617,7 +617,7 @@ void cmd_SETINDEX(xbase::DbArea& A, std::istringstream& args)
     std::string parse_err;
 
     if (!parse_setindex_args(args, tok, tag, parse_err)) {
-        cli::cmdout::print_line("SET INDEX: " + parse_err);
+        cli::cmdout::print_info("SET INDEX", parse_err);
         print_setindex_usage();
         return;
     }
@@ -625,7 +625,7 @@ void cmd_SETINDEX(xbase::DbArea& A, std::istringstream& args)
     if (tok.empty()) {
         tok = default_index_token_for_area(A);
         if (tok.empty()) {
-            cli::cmdout::print_line("SET INDEX: " + msg(MessageId::SetIndexMissingFilenameText));
+            cli::cmdout::print_info("SET INDEX", msg(MessageId::SetIndexMissingFilenameText));
             print_setindex_usage();
             return;
         }
@@ -636,7 +636,7 @@ void cmd_SETINDEX(xbase::DbArea& A, std::istringstream& args)
 
     if (!choose_container_path_for_flavor(A, tok, p, err)) {
         clear_index_state(A);
-        cli::cmdout::print_line("SET INDEX: " + err);
+        cli::cmdout::print_info("SET INDEX", err);
         return;
     }
 
@@ -662,16 +662,16 @@ void cmd_SETINDEX(xbase::DbArea& A, std::istringstream& args)
         if (dottalk::inxnull::check_inx_file(A, p.string(), &nullField) ==
             dottalk::inxnull::Check::OldFormat) {
             clear_index_state(A);
-            cli::cmdout::print_line("SET INDEX: refused -- " + p.filename().string() +
-                                    " indexes nullable field " + nullField +
-                                    " in the format before NULL keys; rebuild it with REINDEX or INDEX ON.");
+            cli::cmdout::print_prefixed_message("SET INDEX", MessageId::SetIndexNullableRefusal,
+                {{"file", p.filename().string()}, {"field", nullField}});
             return;
         }
         // DQ-0250 step 2: a T key without the time orders one day's rows wrong.
-        const std::string old_t = dottalk::inxnull::old_datetime_inx(A, p.string());
+        const auto old_t = dottalk::inxnull::old_datetime_field(A, p.string());
         if (!old_t.empty()) {
             clear_index_state(A);
-            cli::cmdout::print_line("SET INDEX: refused -- " + old_t);
+            cli::cmdout::print_prefixed_message("SET INDEX", MessageId::SetIndexDatetimeRefusal,
+                {{"file", p.filename().string()}, {"field", old_t}});
             return;
         }
     }
@@ -777,7 +777,7 @@ void cmd_SETINDEX(xbase::DbArea& A, std::istringstream& args)
         if (err2.empty()) {
             cli::cmdout::print_prefixed_message("SET INDEX", MessageId::SetIndexUnableActivateTagText);
         } else {
-            cli::cmdout::print_line("SET INDEX: " + err2);
+            cli::cmdout::print_info("SET INDEX", err2);
         }
         return;
     }

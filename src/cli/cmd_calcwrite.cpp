@@ -109,6 +109,25 @@ extern "C" xbase::XBaseEngine* shell_engine(void);
 using cli::Settings;
 
 namespace {
+using dottalk::helpdata::MessageId;
+
+// Both validation passes use the same field types and wording as MULTIREP.
+// Keep a custom field's own diagnostic when there is no built-in translation.
+static std::string calcwrite_field_error(char type, const std::string& detail)
+{
+    switch (type) {
+    case 'D': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidDateForFieldText);
+    case 'L': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidLogicalForFieldText);
+    case 'N': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidNumericForFieldText);
+    case 'F': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidFloatForFieldText);
+    case 'I': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidInt32ForFieldText);
+    case 'B': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidDoubleForFieldText);
+    case 'Y': return cli::cmdout::message_text(MessageId::ReplaceMultiInvalidCurrencyForFieldText);
+    case 'T': return cli::cmdout::message_text(MessageId::CalcWriteInvalidDateTime);
+    default: return detail + ".";
+    }
+}
+
 
 static inline std::string ltrim(std::string s) {
     size_t i = 0;
@@ -249,7 +268,7 @@ static bool build_x64_memo_stored_value(xbase::DbArea& A,
 
     auto* store = memo_store_for_area(A);
     if (!store) {
-        err_out = "memo backend not attached";
+        err_out = cli::cmdout::message_text(MessageId::ReplaceMultiMemoBackendNotAttachedText);
         return false;
     }
 
@@ -271,7 +290,7 @@ static bool build_x64_memo_stored_value(xbase::DbArea& A,
                                new_object_id,
                                nullptr))
     {
-        err_out = "memo store update failed";
+        err_out = cli::cmdout::message_text(MessageId::CalcWriteMemoUpdateFailed);
         return false;
     }
 
@@ -422,7 +441,7 @@ struct RecordLockGuard {
         if (!acquire) return;
         std::string err;
         locked = xbase::locks::try_lock_record(A, rn, &err);
-        if (!locked) throw std::runtime_error(err.empty() ? "lock failed" : err);
+        if (!locked) throw std::runtime_error(err.empty() ? cli::cmdout::message_text(MessageId::ReplaceLockFailed) : err);
     }
 
     ~RecordLockGuard() {
@@ -499,12 +518,15 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
         std::string null_err;
         const bool stored = xbase::cli::replaceFieldNull(area, field1, true, &null_err);
         if (!stored || !null_err.empty()) {
-            const std::string detail = !stored
-                ? lhs + ": " + (null_err.empty() ? std::string("write failed") : null_err) + "."
-                : "NULL written, but the index was not maintained: " + null_err +
-                      ". Treat the index as stale for this field.";
-            cli::cmdout::print_prefixed_message(
-                "CALCWRITE", dottalk::helpdata::MessageId::CalcWriteDetailText, {{"detail", detail}});
+            if (!stored) {
+                cli::cmdout::print_prefixed_message(
+                    "CALCWRITE", MessageId::CalcWriteNullFailed,
+                    {{"field", lhs}, {"detail", null_err.empty()
+                        ? cli::cmdout::message_text(MessageId::ReplaceWriteReason) : null_err}});
+            } else {
+                cli::cmdout::print_prefixed_message(
+                    "CALCWRITE", MessageId::ReplaceNullWarning, {{"detail", null_err}});
+            }
         }
         return;
     }
@@ -557,13 +579,14 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
 
     std::string user_value = candidate_value;
     std::string normalize_err;
+    dottalk::fieldstore::StoreRefusal refusal;
     // WM-3e-2 (AIF-177): the shared type gate, REPLACE's rule (owner ruling
     // 2026-12-04), in place of this file's own D/L/N/F copy.
-    if (!dottalk::fieldstore::validate_and_normalize(area, field1, user_value, normalize_err)) {
+    if (!dottalk::fieldstore::validate_and_normalize(area, field1, user_value, normalize_err, &refusal)) {
         cli::cmdout::print_prefixed_message(
             "CALCWRITE",
             dottalk::helpdata::MessageId::CalcWriteDetailText,
-            {{"detail", normalize_err + "."}});
+            {{"detail", calcwrite_field_error(refusal.type, normalize_err)}});
         return;
     }
 
@@ -591,16 +614,16 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
         cli::cmdout::print_prefixed_message(
             "CALCWRITE",
             dottalk::helpdata::MessageId::CalcWriteDetailText,
-            {{"detail", memo_err + "."}});
+            {{"detail", memo_err}});
         return;
     }
 
     std::string validate_err;
-    if (!dottalk::fieldstore::validate_and_normalize(area, field1, to_store, validate_err)) {
+    if (!dottalk::fieldstore::validate_and_normalize(area, field1, to_store, validate_err, &refusal)) {
         cli::cmdout::print_prefixed_message(
             "CALCWRITE",
             dottalk::helpdata::MessageId::CalcWriteDetailText,
-            {{"detail", validate_err + "."}});
+            {{"detail", calcwrite_field_error(refusal.type, validate_err)}});
         return;
     }
 
@@ -628,7 +651,8 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
         cli::cmdout::print_prefixed_message(
             "CALCWRITE",
             dottalk::helpdata::MessageId::CalcWriteDetailText,
-            {{"detail", (write_err.empty() ? std::string("write failed") : write_err) + "."}});
+            {{"detail", (write_err.empty() ? cli::cmdout::message_text(MessageId::ReplaceWriteReason) :
+                         area.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : write_err) + "."}});
         return;
     }
 
@@ -656,16 +680,11 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
     // A true return with a non-empty write_err means the record was written but
     // index maintenance afterwards failed. Warn and mark the field stale; the
     // write itself stands. Mirrors the same check in cmd_REPLACE.
-    // Same message-id caveat as cmd_REPLACE: CalcWriteDetailText is also the
-    // hard-failure id, so the text is prefixed to distinguish them. A dedicated
-    // warning id is a message-catalog change, kept out of this slice.
     if (!write_err.empty()) {
         dottalk::table::mark_stale_field(area0, field1);
         cli::cmdout::print_prefixed_message(
             "CALCWRITE",
-            dottalk::helpdata::MessageId::CalcWriteDetailText,
-            {{"detail", "record written, but " + write_err +
-                        "; REINDEX/REBUILD needed."}});
+            MessageId::ReplaceOneIndexWarning, {{"detail", write_err}});
     }
 
     cli::cmdout::print_prefixed_message(

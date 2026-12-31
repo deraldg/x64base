@@ -356,7 +356,7 @@ void cmd_RECALL(xbase::DbArea& area, std::istringstream& iss)
 
     // A dBASE II table (AIF-212): name the reason instead of counting zero.
     if (area.isReadOnly()) {
-        cli::cmdout::print_line("RECALL: table is read-only.");
+        cli::cmdout::print_prefixed_message("RECALL", dottalk::helpdata::MessageId::DeleteReadOnly);
         return;
     }
 
@@ -396,9 +396,8 @@ void cmd_RECALL(xbase::DbArea& area, std::istringstream& iss)
         // 2026-12-15 PT (owner ruling): refuse before any row is recalled when
         // the FOR could not be evaluated on some row (see DELETE FOR).
         if (sel.eval_error_rows > 0) {
-            cli::cmdout::print_line("RECALL FOR error: " + sel.eval_error + " (" +
-                std::to_string(sel.eval_error_rows) +
-                " row(s) could not be evaluated) - refusing; nothing was recalled.");
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::RecallForFailure,
+                {{"detail", sel.eval_error}, {"count", std::to_string(sel.eval_error_rows)}});
             return;
         }
         cli::cmdout::print_message(

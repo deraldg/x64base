@@ -767,6 +767,9 @@ if (BUILD_TESTING AND TARGET xbase)
     # AIF-177 WM-11: journal replay mints a SQL-inserted row's keys
     # (row_key_plan.cpp, which reads the unique registry).
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/row_key_plan.cpp
+    # Shared APPEND key diagnostics use the shell-free catalog router.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/table_core_output.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/help/helpdata_messages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/unique_registry.cpp
     # AIF-184 P4: unique_registry.cpp asks the table's database for its
     # UNIQUE fields (rules::unique_fields_for_area, rule_catalog.cpp).
@@ -782,6 +785,13 @@ endif()
 # query string kept, loopback test, credential redaction). No network unless
 # DOTTALK_HTTP_TEST_URL is set.
 if (BUILD_TESTING)
+  add_executable(dottalkpp_finish_temp_table_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_finish_temp_table.cpp)
+  target_compile_features(dottalkpp_finish_temp_table_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_finish_temp_table_test
+    COMMAND dottalkpp_finish_temp_table_test
+      "${CMAKE_CURRENT_BINARY_DIR}/finish_temp_table_$<CONFIG>")
+
   add_executable(dottalkpp_http_client_test
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_http_client.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/net/http_client.cpp)

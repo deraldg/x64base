@@ -451,9 +451,8 @@ static bool multirep_validate_and_normalize(xbase::DbArea& A,
         if (r.isNull) {
             if (A.fieldIsNullable(r.field1)) continue;
             local_error = cli::cmdout::message_text(
-                dottalk::helpdata::MessageId::ReplaceMultiDetailText,
-                {{"detail", A.fields()[static_cast<std::size_t>(r.field1 - 1)].name +
-                            ": the value is NULL and the field does not allow NULL. Nothing was written."}});
+                dottalk::helpdata::MessageId::ReplaceMultiNullDeniedText,
+                {{"field", A.fields()[static_cast<std::size_t>(r.field1 - 1)].name}});
             return false;
         }
 
@@ -716,7 +715,8 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
         if (error) {
             *error = cli::cmdout::message_text(
                 dottalk::helpdata::MessageId::ReplaceMultiRecordLockedText,
-                {{"detail", lock_err}});
+                {{"detail", A.isReadOnly() ? cli::cmdout::message_text(
+                    dottalk::helpdata::MessageId::TableReadOnlyReason) : lock_err}});
         }
         return false;
     }
@@ -759,7 +759,9 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
             std::string kerr;
             if (!dottalk::keys::check_writes(A, {w}, key_changes, refusal, kerr)) {
                 local_error = kerr.empty() ? refusal.message()
-                                           : ("the key check could not run: " + kerr);
+                                           : cli::cmdout::message_text(
+                                                 dottalk::helpdata::MessageId::ReplaceMultiKeyCheckText,
+                                                 {{"detail", kerr}});
                 ok = false;
             }
         }
