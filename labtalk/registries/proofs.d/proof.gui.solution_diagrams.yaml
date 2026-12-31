@@ -1,0 +1,13 @@
+id: proof.gui.solution_diagrams
+label: The diagrams of a solution are drawn from its file, in two views under one lasting anchor
+state: runtime_observed
+source: labtalk/proofs/runs/20261231_solution_diagrams_cloud.txt
+item_id: dottalkpp/data/systems/solutions/solution_diagrams.py
+return_code: 0
+related:
+- dottalkpp/data/systems/solutions/book_shelf/diagrams.md
+- dottalkpp/data/systems/solutions/test_solution.py
+notes: 'Linux cloud container, 2026-12-31 UTC. All five examples: every drawing is made by Mermaid 10.6.1 in Chromium, without
+  a syntax error. A form taken out leaves its anchor under Retired, and gets it back when it returns. It would be false if a
+  kept diagrams.md differed from what its solution.yaml gives. NOT covered: Windows, and whether a customer understands the
+  drawings (one person has to be asked).'

@@ -15,9 +15,10 @@ cd D:\code\ccode
 | `.\solution.run.ps1 book_shelf` | checks, makes, tries, and opens the app when every case went as expected |
 | `.\solution.run.ps1 book_shelf -Check` | the same without opening it; ends with 0 when all went as expected |
 | `.\solution.run.ps1 book_shelf -Reset` | opens it on the rows it started with; the old copy is moved aside |
+| `.\solution.run.ps1 book_shelf -Draw` | draws its diagrams and opens them in the browser; needs no build |
 | `.\solution.run.ps1 -Look C:\old\books.csv` | shows what a customer's old file holds, and writes nothing |
 
-On Linux: `./solution.run.sh book_shelf`, with `--check` or `--reset`, and `--look <file>`. It needs `dottalkpp`,
+On Linux: `./solution.run.sh book_shelf`, with `--check`, `--reset` or `--draw`, and `--look <file>`. It needs `dottalkpp`,
 `house_app` and `house_app_check` built, as for every house app (`dottalkpp/data/apps/README.md`).
 
 The first example is [`book_shelf/solution.yaml`](book_shelf/solution.yaml). The lesson about it is
@@ -188,6 +189,27 @@ for the wrong reason would look right.
 Outputs and choices are SQL of our own engine. A SELECT can read an output by its name, like a table.
 YAML needs quotes around a sentence that starts with `{`, or has `: ` in it. Inside `{ }`, also when it has a comma.
 
+## Show it before it is built
+
+Every run draws the solution from its file, so the diagrams cannot fall behind the app. `-Draw` does only that, and opens them:
+
+| Diagram | Ask the customer |
+| --- | --- |
+| What is kept: the tables | Is everything we must remember here? |
+| How the work goes: what goes in, what is kept, what comes out | Is this how the work goes? |
+| What you see: the lists, reports and buttons | Can you find what you need? |
+| Each form: its rules, and where it says no | Would you refuse this too? |
+
+Each has two views. "In plain words" has the captions a customer knows, "For developers" has table and column names and the SQL. Start with the first.
+
+**Anchors.** Each diagram has a name that does not change, such as `DIAG-BOOKSHELF-LEND`: the folder, then the name of the form, or `DATA`, `FLOW` or
+`SCREENS`. A remark such as "in DIAG-BOOKSHELF-LEND, a teacher may have four" still points at the right place when the diagram has been drawn again.
+A form that is taken out leaves its anchor under "Retired", so keep the names of folders and forms.
+
+`<name>/diagrams.md` holds them as Mermaid text, for GitHub and for documents; commit it with `solution.yaml`. The page for the browser is
+`<name>/app/diagrams.html`, made again each time. It fetches the Mermaid program from cdnjs.cloudflare.com and sends nothing there; without
+a connection it shows the text. The drawings hold names and rules, none of the kept rows.
+
 ## Start with a customer's own data
 
 A kept table can take its rows from an old file, with `import` in place of `rows`. Working out what the old file
@@ -294,6 +316,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - `solution_words.py`: the words, checked against the tables and turned into steps
 - `solution_import.py`: shows a customer's old file, and writes the map file by which the engine reads it
 - `solution_export.py`: writes the map file by which the engine writes a file for somebody else
+- `solution_diagrams.py`: draws the diagrams, in both views
 - `solution_work.py`: carries out the steps when a button is pressed
 - `test_solution.py`: mistakes that must be named, and rules that must go wrong when broken.
   `python test_solution.py`, or with `--engine <dottalkpp>` for the ones that run the engine
