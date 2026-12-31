@@ -6,18 +6,23 @@
 # lane: AIF-215
 # owner: member.derald
 # status: experimental
-# entry: pwsh -NoProfile -File Update-PublicPage.ps1 [-Bundle <x64base-public-page-*.tar.gz>] [-Name try.x64base.ai] [-HomeName x64base.ai] [-Key <ssh key>] [-Check]
+# entry: pwsh -NoProfile -File Update-PublicPage.ps1 [-Bundle <x64base-public-page-*.tar.gz>] [-Name try.x64base.ai] [-HomeName x64base.ai] [-Key <ssh key>] [-Branch site/x64base.ai] [-Check]
 # invoked_by: manual, by whoever holds the server's key
 #
 # It copies the bundle bundle.sh made to the server and runs the setup.sh inside it. The
 # page is away for some seconds. The login stays, and the last programs are kept on the
 # server in /opt/x64base.old. -Check only looks at the page and changes nothing.
+# When the page passed, the branch site/x64base.ai on GitHub is moved to the bundle's commit,
+# so it always shows what is online. That uses the gh program, signed in; without it the
+# update is still good, and the script says that the branch stayed.
 [CmdletBinding()]
 param(
     [string]$Bundle = '',
     [string]$Name = 'try.x64base.ai',
     [string]$HomeName = 'x64base.ai',   # '' for none
     [string]$Key = (Join-Path $HOME '.ssh' 'x64base_server'),
+    [string]$Branch = 'site/x64base.ai',   # '' for none; it follows only the page below
+    [string]$Repo = 'deraldg/x64base',
     [switch]$Check
 )
 $ErrorActionPreference = 'Stop'
@@ -62,6 +67,31 @@ function Test-Page {
         return $front -and $look -and $shows -and [bool]$asked.rows
     } catch { Write-Host "The page does not answer yet: $($_.Exception.Message)"; return $false }
 }
+# The branch is a marker, not a place to work. It may go back (an older bundle), but never
+# over a commit that is only there. Says what it did; a branch that stays is no failed update.
+function Move-SiteBranch {
+    if (-not $Branch -or $Name -ne 'try.x64base.ai') { return }   # somebody else's page has no branch here
+    try {
+        $commit = "$(& tar -xzOf $Bundle x64base-public-page/COMMIT)".Trim()
+        if ($commit -notmatch '^[0-9a-f]{40}$') { throw 'the bundle does not name its commit.' }
+        $new = $commit.Substring(0, 9)
+        if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'the gh program is not on this computer.' }
+        $heads = @(& gh api "repos/$Repo/git/matching-refs/heads/$Branch" --jq '.[] | .ref + " " + .object.sha' 2>$null)
+        if ($LASTEXITCODE -ne 0) { throw 'GitHub did not answer. Is gh signed in?' }
+        $old = $heads | Where-Object { $_.StartsWith("refs/heads/$Branch ") } | ForEach-Object { $_.Split(' ')[1] }
+        if ($old -eq $commit) { Write-Host "The branch $Branch is at $new already."; return }
+        if (-not $old) { & gh api -X POST "repos/$Repo/git/refs" -f "ref=refs/heads/$Branch" -f "sha=$commit" *> $null }
+        else {
+            $kept = & gh api "repos/$Repo/compare/$old...development" --jq .status 2>$null
+            if ($LASTEXITCODE -ne 0) { throw "GitHub could not compare what is there now, $($old.Substring(0, 9)), with development." }
+            $force = if ($kept -in 'ahead', 'identical') { 'true' } else { 'false' }   # false: only straight ahead
+            & gh api -X PATCH "repos/$Repo/git/refs/heads/$Branch" -f "sha=$commit" -F "force=$force" *> $null
+            if ($LASTEXITCODE -ne 0 -and $force -eq 'false') { throw "GitHub refused. It holds $($old.Substring(0, 9)), which is not in development, or $new is not pushed." }
+        }
+        if ($LASTEXITCODE -ne 0) { throw "GitHub refused. Is commit $new pushed?" }
+        Write-Host "The branch $Branch is now at $new, the version online."
+    } catch { Write-Host "The page is updated, but the branch $Branch was not moved: $($_.Exception.Message)" }
+}
 if ($Check) { if (Test-Page) { exit 0 } else { exit 1 } }
 
 if (-not $Bundle) {
@@ -85,7 +115,7 @@ if ($LASTEXITCODE -ne 0) { throw 'setup.sh stopped; the reason is above. The pro
 & ssh -i $Key "root@$Name" "rm -rf $dir"
 
 for ($try = 1; $try -le 10; ++$try) {
-    if (Test-Page) { Write-Host "DONE. Open https://$(if ($withHome) { $HomeName } else { $Name })"; exit 0 }
+    if (Test-Page) { Move-SiteBranch; Write-Host "DONE. Open https://$(if ($withHome) { $HomeName } else { $Name })"; exit 0 }
     Start-Sleep -Seconds 3
 }
 Write-Host 'The new version is installed, but the page did not pass the look above. Send this text to Claude.'

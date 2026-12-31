@@ -150,6 +150,10 @@ installs its security updates by itself, but a new kernel still waits for a rest
   in `/opt/x64base.old`. `Update-PublicPage.ps1` does it from the computer that holds the
   server's key: it copies the newest `x64base-public-page-*.tar.gz` in Downloads, runs
   `setup.sh`, then looks at the page and runs a query. With `-Check` it only looks.
+- **What is online:** the branch `site/x64base.ai` on GitHub is at the commit of the bundle
+  that runs. `Update-PublicPage.ps1` moves it when the page has passed, with the `gh` program,
+  signed in; if that fails, the update is still good and it says why the branch stayed. Do not
+  work on that branch: changes go to `development`.
 - **Keep it on GitHub:** `Release-PublicPage.ps1 -Bundle <file>` says what a release of the
   bundle would hold, and with `-Draft` makes a draft that only the owner sees. He publishes
   it with the button there, or not. The nightly backup then keeps the file too. The commit
@@ -231,6 +235,11 @@ links between screens and database worked both ways, and an address that tried t
 `/show/` got no file. The 153 other pages still opened. The numbers of orders, runs and people
 on the screens were the ones the live databases gave. The boats are 1.4 MB to load, the
 creamery 0.2 MB. The look `Update-PublicPage.ps1` takes at them has not run on Windows.
+
+The step that moves the branch, 2026-12-31 PT, in a cloud container with PowerShell 7.4: made, moved
+ahead, moved back, left alone when it was right, when it held a commit of its own, when the
+commit was unknown and when `gh` was missing. GitHub answered the questions; the moves went to
+a stand-in, so the first real update is the first real move.
 
 Not tested: a flood of traffic, more than a few visitors at once. Nobody from outside has
 tried to break in. On that server `apt-get update` and the firewall were typed by hand;
