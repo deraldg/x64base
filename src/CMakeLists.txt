@@ -763,6 +763,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vfp_autoinc_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_vfp_autoinc_test PROPERTIES TIMEOUT 180)
+    # TURBOPACK writes the end-of-file mark at the end, not over the first record's delete flag.
+    add_test(NAME dottalkpp_turbopack_eof_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_turbopack_eof_cli.py"
+              "$<TARGET_FILE:dottalkpp>")
+    set_tests_properties(dottalkpp_turbopack_eof_test PROPERTIES TIMEOUT 180)
     # AIF-219 E15: unclosed blocks through --script and DOTSCRIPT.
     add_test(NAME dottalkpp_unclosed_blocks_cli_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_unclosed_blocks_cli.py"
