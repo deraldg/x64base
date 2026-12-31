@@ -17,8 +17,8 @@
 ; decided -- which is the owner's refuse-on-contention contract working exactly
 ; as ruled, and the wrong moment for this measurement.
 ;
-; The window this arm needs is AFTER staging and BEFORE apply, so the fence is
-; planted between these two scripts.
+; The window this arm needs is AFTER staging and BEFORE apply, so the fault is
+; armed between these two scripts.
 ; ============================================================================
 
 SET ECHO OFF

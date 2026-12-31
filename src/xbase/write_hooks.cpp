@@ -9,6 +9,8 @@
 
 #include "xbase/write_hooks.hpp"
 
+#include <utility>
+
 namespace xbase::write_hooks {
 namespace {
 
@@ -20,9 +22,9 @@ Hooks& active_hooks() noexcept
 
 } // namespace
 
-void install(Hooks hooks) noexcept
+Hooks install(Hooks hooks) noexcept
 {
-    active_hooks() = hooks;
+    return std::exchange(active_hooks(), hooks);
 }
 
 void session_start(DbArea& area, std::uint64_t generation)
