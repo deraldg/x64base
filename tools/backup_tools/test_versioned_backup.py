@@ -178,6 +178,27 @@ class Versioned(unittest.TestCase):
         self.assertIn("papers/a.txt", vb.restic(c["store"], "ls", "latest").stdout)
         self.assertEqual(self.mail, [])
 
+    def test_only_the_files_directly_in_a_folder(self):
+        more = self.b / "code"
+        (more / "below").mkdir(parents=True)
+        for name in ("start.ps1", "BBS_smoke.ps1", "my.token", "below/big.txt"):
+            (more / name).write_text(name)
+        self.quiet(vb.main, ["add", "--files-only", str(more)])
+        self.quiet(vb.main, ["add", "--files-only", str(more)])
+        c = vb.config()
+        self.assertEqual((c["folders"], c["loose"]), ([str(self.b / "live")], [str(more)]))
+        self.quiet(vb.hourly, c)
+        (more / "new.vbs").write_text("made later")
+        said = self.quiet(vb.hourly, c)
+        self.assertIn(" 1 new, 0 changed", said, "one more file must not make restic read everything as new")
+        listing = vb.restic(c["store"], "ls", "latest").stdout
+        self.assertIn("code/start.ps1", listing)
+        self.assertIn("code/new.vbs", listing)
+        self.assertNotIn("below", listing)
+        for never in ("smoke", "my.token"):
+            self.assertNotIn(never, listing)
+        self.assertEqual(self.mail, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -191,6 +191,15 @@ type it here. Never put it in chat, in a file in this tree or on the BBS.
         $folder = 'D:\some\folder'
         & $py12 tools\backup_tools\versioned_backup.py add $folder
 
+   For the files directly in a folder, without the folders below it:
+
+        cd D:\code\ccode
+        $py12 = '.\.venv312\Scripts\python.exe'
+        & $py12 tools\backup_tools\versioned_backup.py add --files-only D:\code
+
+   A new file there is copied from the next hour on. Look first for scripts with a password
+   or token written into them, and name those in `versioned_excludes.txt`.
+
 4. Make the first copy and see how long it takes. It copies everything, so it is the long
    one. Use a PowerShell 7 opened as administrator, or files that are in use may be left out:
 
