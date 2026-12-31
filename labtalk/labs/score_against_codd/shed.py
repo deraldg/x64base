@@ -27,7 +27,9 @@ def back_door(shed=SHED):
     try:
         import pydottalk
     except ImportError:
-        sys.exit("pydottalk is not here for this Python. Build it (docs/manuals/user/pydottalk.md), or read the lesson's proof instead.")
+        sys.exit(f"Python {sys.version_info.major}.{sys.version_info.minor} finds no pydottalk. The module works only with the Python it was built for.\n"
+                 "On Windows, use the project's own: ..\\..\\..\\.venv312\\Scripts\\python.exe shed.py back_door\n"
+                 "Not built yet? See docs/manuals/user/pydottalk.md, or read the lesson's saved run instead.")
     loans = pydottalk.Dbf()
     loans.open(str(shed / "LOANS.dbf"))
     before = loans.rec_count()

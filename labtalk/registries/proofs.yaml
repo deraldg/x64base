@@ -1816,19 +1816,22 @@ proofs:
   item_id: labtalk/labs/score_against_codd/make_shed.dts
   return_code: 0
   related:
+  - labtalk/proofs/runs/20261231_score_against_codd_windows.txt
   - labtalk/labs/score_against_codd/shed.py
   - labtalk/labs/score_against_codd/test_score.py
   - labtalk/lessons/student/score_against_codd_v0.md
   - docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md
   notes: 'Linux cloud container, 2026-12-30 UTC, engine and pydottalk built from development 27f9f9a235:
     every command in the lesson, and 11 of 11 tests, which type the commands out of the lesson itself.
-    Two results that reading the source did not give: a record written by pydottalk is missing from the
-    index, so the same loan is in the full list and not in the answer to WHERE MEMBER = ''M99''; and an
-    SQL UPDATE of the ENFORCE field in SYSFKEY switches a foreign key off. Checked red: with DOTTALK_FKEY_CHECK=0
-    three tests about the foreign key fail. It would be false if a rule scored as kept let its bad case
-    through, or a rule scored as broken refused it. NOT covered: rule 11, permissions, several users,
-    Windows, and whether anyone learns from the lesson. One or two cases per rule do not prove that a
-    rule is always kept. Lab, lesson, tests and run by Claude (Anthropic).'
+    Windows 11, 2026-12-31 PT, development afbe038fd5: 11 of 11 tests, and steps 1 to 10 followed as printed
+    by a script; only an excerpt is kept. Two results that reading the source did not give: a record written
+    by pydottalk is missing from the index, so the same loan is in the full list and not in the answer
+    to WHERE MEMBER = ''M99''; and an SQL UPDATE of the ENFORCE field in SYSFKEY switches a foreign key
+    off. Checked red: with DOTTALK_FKEY_CHECK=0 three tests about the foreign key fail. It would be false
+    if a rule scored as kept let its bad case through, or a rule scored as broken refused it. NOT covered:
+    rule 11, permissions, several users, a person following it on Windows, and whether anyone learns from
+    the lesson. One or two cases per rule do not prove that a rule is always kept. Lab, lesson, tests
+    and run by Claude (Anthropic).'
 - id: proof.lesson.the_card_that_came_back
   label: A made-up pay batch goes from punched cards through COBOL into dBASE tables, and only when it
     balances
