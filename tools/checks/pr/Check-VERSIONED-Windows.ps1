@@ -1,7 +1,8 @@
 # Windows check for the versioned backup (restic).
 # Runs its unit tests with the real restic on made-up folders with a password of their
-# own (the warning for a nearly full drive and loose files too), then prints the plan of the two scheduled tasks. It sets up no store, registers no
-# task, asks for no password and reads none.
+# own (the warning for a nearly full drive and loose files too), and those of the project's
+# files with a made-up repository and key. Then it prints the plan of the two scheduled
+# tasks. It sets up no store, registers no task, asks for no password and reads none.
 # Without restic (winget install restic.restic) the verdict is REVIEW, not PASS.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
@@ -29,6 +30,8 @@ try {
         $verdicts['Unit tests, with the real restic'] = if ($LASTEXITCODE -eq 0) { 'PASS' } else { "FAIL (exit $LASTEXITCODE)" }
     }
     else { $verdicts['Unit tests, with the real restic'] = 'REVIEW (restic is not installed on this machine yet)' }
+    & $py12 tools\backup_tools\test_project_files.py
+    $verdicts['Unit tests of the project files'] = if ($LASTEXITCODE -eq 0) { 'PASS' } else { "FAIL (exit $LASTEXITCODE)" }
     & pwsh -NoProfile -File tools\backup_tools\register_versioned_tasks.ps1 -Plan
     $verdicts['Scheduled tasks: plan only'] = if ($LASTEXITCODE -eq 0) { 'PASS' } else { "FAIL (exit $LASTEXITCODE)" }
 }
