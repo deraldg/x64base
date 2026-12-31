@@ -430,8 +430,8 @@ ERASE TABLE PKIMP CONFIRM
 ; appended and wrote its non-key field correctly in the same process, which
 ; eliminated the generator, the magic name and APPEND itself. They were wrong
 ; about WHICH remaining difference mattered, not about what they observed.
-; P1 still doubles as the magic-name control described above, and that reading
-; is unaffected.
+; P1 was also the magic-name control described above. Since AUTOINC step A4
+; (2026-12-30) no field is numbered for its name, and P1 reads a blank SID.
 ERASE TABLE PKPPROBE CONFIRM
 CREATE X64 PKPPROBE (SID N(6,0), LNAME C(12))
 CLOSE

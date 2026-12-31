@@ -36,7 +36,10 @@ std::mutex& managers_mutex()
 xbase::index_hooks::Snapshot capture_hook(xbase::DbArea& area)
 {
     auto* manager = manager_if_attached(area);
-    if (!manager) return {};
+    // A manager without a backend has no index to keep: one APPEND or a
+    // SET ORDER TO 0 leaves such a manager on the area. Answering "indexed" for it sent every
+    // later APPEND n and IMPORT down the row-by-row path (2026-12-30).
+    if (!manager || !manager->hasBackend()) return {};
 
     auto snapshot = std::make_shared<IndexManager::DeleteSnapshot>(
         manager->capture_delete_snapshot_for_current_record());
@@ -49,9 +52,15 @@ bool apply_replace_hook(xbase::DbArea& area,
                         std::uint64_t recno)
 {
     auto* manager = manager_if_attached(area);
-    if (!manager || (!before && !after)) return true;
+    if (!manager) return true;
 
     static const IndexManager::DeleteSnapshot empty;
+    if (!before && !after) {
+        // No index to keep, but the edit still moves orderGeneration(), which the
+        // SKIP and GO caches of an .inx order watch.
+        return manager->hasBackend() ||
+               manager->apply_replace_snapshot(empty, empty, static_cast<RecNo>(recno));
+    }
     const auto before_snapshot = before
         ? std::static_pointer_cast<const IndexManager::DeleteSnapshot>(before.payload)
         : std::shared_ptr<const IndexManager::DeleteSnapshot>{};
