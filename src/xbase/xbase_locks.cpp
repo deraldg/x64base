@@ -187,11 +187,28 @@ struct LockBook {
     // (release_user_locks) must not drop them.
     std::unordered_map<std::uint64_t, Owner> staged;
     std::vector<ReaderLease> writers;   // "<table>.lock.w<hash>" sidecars
+    // Waiting changes of this area stand on the table lock (table_lock_waits).
+    bool table_waits{false};
+    // Its holder let the table lock go meanwhile: drop it once nothing waits.
+    bool table_drop_after{false};
 };
 
 static std::unordered_map<const DbArea*, LockBook>& book() {
     static std::unordered_map<const DbArea*, LockBook> g;
     return g;
+}
+
+// ONE LOCK FILE SERVES EVERY WORK AREA OF THIS PROGRAM ON A TABLE (USE ... AGAIN),
+// so the area that lets go first must leave it to the others (2026-12-31 PT, a
+// change lost at COMMIT; found by Codex). Does another area still need the
+// record, for a waiting change or by the user's own LOCK?
+static bool record_needed_elsewhere(const DbArea& a, std::uint64_t recno, const Owner& me) {
+    for (const auto& [area, held] : book()) {
+        if (area == &a || area->filename() != a.filename()) continue;
+        const auto f = held.staged.find(recno);
+        if ((f != held.staged.end() && f->second == me) || held.recs.count(recno)) return true;
+    }
+    return false;
 }
 
 // ---------------- paths -------------------------------------------------------
@@ -1046,6 +1063,18 @@ bool unlock_table(DbArea& a, const Owner& me, std::string* err) {
         (void)remove_if_owned(table_pending_path(a), me, &ignored);
     }
     const std::string lp = table_lock_path(a);
+    if (me == current_owner()) {
+        bool needed = false;
+        for (auto& [area, held] : book()) {
+            if (area == &a || !held.table_waits || area->filename() != a.filename()) continue;
+            held.table_drop_after = needed = true;
+        }
+        if (needed) {
+            const auto mine = book().find(&a);
+            if (mine != book().end()) mine->second.table = false;
+            return true;   // stays until the other area's changes are gone
+        }
+    }
     const bool ok = remove_if_owned(lp, me, err);
     if (ok) {
         // One file for every work area of this program on this table.
@@ -1053,6 +1082,20 @@ bool unlock_table(DbArea& a, const Owner& me, std::string* err) {
             if (held.table && area->filename() == a.filename()) held.table = false;
     }
     return ok;
+}
+
+void table_lock_waits(DbArea& a, bool waits) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    const auto it = book().find(&a);
+    if (it == book().end() && !waits) return;
+    LockBook& held = it == book().end() ? book()[&a] : it->second;
+    const bool drop = !waits && held.table_drop_after;
+    held.table_waits = waits;
+    held.table_drop_after = false;
+    if (drop) {
+        std::string ignored;
+        (void)unlock_table(a, current_owner(), &ignored);
+    }
 }
 
 bool holds_table_lock(const DbArea& a) {
@@ -1285,7 +1328,8 @@ bool unlock_record_staged(DbArea& a, std::uint64_t recno, const Owner& me, std::
         it->second.staged.erase(recno);
         return true;
     }
-    const bool ok = remove_if_owned(record_lock_path(a, recno), me, err);
+    const bool ok = record_needed_elsewhere(a, recno, me) ||
+                    remove_if_owned(record_lock_path(a, recno), me, err);
     if (ok && it != book().end()) it->second.staged.erase(recno);
     return ok;
 }
@@ -1432,9 +1476,7 @@ bool unlock_record(DbArea& a, std::uint64_t recno, const Owner& me, std::string*
 
     // The other half of unlock_record_staged: a waiting change still needs it,
     // here or in another work area of this program on the same table.
-    for (const auto& [area, held] : book()) {
-        const auto f = held.staged.find(recno);
-        if (f == held.staged.end() || f->second != me || area->filename() != a.filename()) continue;
+    if (holds_record_staged(a, recno, me) || record_needed_elsewhere(a, recno, me)) {
         book()[&a].recs.erase(recno);
         return true;
     }
@@ -1625,7 +1667,7 @@ UserLockRelease release_user_locks(DbArea& a, bool keep_table) {
             out.kept_intent = true;
         } else {
             std::string ignored;
-            if (unlock_table(a, me, &ignored)) out.table = true;
+            if (unlock_table(a, me, &ignored)) out.table = !(table_lock_holder(a, &h) && h.owner_id == me.id);
         }
     }
     return out;
@@ -1668,7 +1710,8 @@ void release_held(DbArea& a) {
     const auto staged = it->second.staged;
     for (const auto& [rn, owner] : staged) {
         std::string ignored;
-        (void)remove_if_owned(record_lock_path(a, rn), owner, &ignored);
+        if (!record_needed_elsewhere(a, rn, owner))
+            (void)remove_if_owned(record_lock_path(a, rn), owner, &ignored);
     }
     it->second.staged.clear();
     const auto writers = it->second.writers;
@@ -1678,7 +1721,7 @@ void release_held(DbArea& a) {
     }
     it->second.writers.clear();
 
-    if (it->second.table) {
+    if (it->second.table || it->second.table_drop_after) {
         std::string ignored;
         (void)unlock_table(a, me, &ignored);
         it->second.table = false;

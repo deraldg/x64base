@@ -52,6 +52,15 @@ void settle_row_locks(int area0);
 // Are all buffered changes to existing records covered by a lock held here?
 bool waiting_rows_are_locked(int area0);
 
+// COMMIT, before that check: does no other program hold a record that was locked
+// here? The lock files are asked, not this program's memory, because a lock can
+// be removed from outside. Without a table lock (`table_is_ours`) one that went
+// missing is taken again, so nothing can write the record between the check and
+// COMMIT's own write. `beside_others`: ours is the commit fence, beside which
+// others may hold records. False: `recno` and `err` say which record and who.
+bool hold_waiting_rows(xbase::DbArea& area, int area0, bool table_is_ours, bool beside_others,
+                       std::uint64_t& recno, std::string* err);
+
 // The check at COMMIT. False when a record no longer holds what it held when it
 // was locked: something wrote it without asking for the lock. Moves the cursor.
 bool waiting_rows_unchanged(xbase::DbArea& area, int area0, std::uint64_t& recno);

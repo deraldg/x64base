@@ -62,6 +62,7 @@ struct TableFence {
     std::string error;
 
     bool  pending_here    = false;
+    bool  beside_others   = false;   // the commit fence: others may hold rows of their own
 
     // beside_waiting_rows (2026-12-28 PT): the caller writes no row another
     // program has waiting for its COMMIT (it appends, or it holds every row it
@@ -84,6 +85,7 @@ struct TableFence {
                 return;
             }
             error.clear();
+            beside_others = true;
         } else if (borrowed && holder.intent && !holder.pending) {
             // A table lock kept for waiting changes admits readers. Shut them
             // out while the table is written.

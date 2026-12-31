@@ -983,6 +983,19 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
     // lock can still have written one, and this commit would wipe that out.
     {
         std::uint64_t changed = 0;
+        // The locks first, then the contents: a record locked by nobody could
+        // be written between this check and our write (2026-12-31 PT).
+        xbase::locks::LockHolder h;
+        const bool ours = xbase::locks::table_lock_holder(A, &h) &&
+                          h.owner_id == xbase::locks::current_owner().id;
+        std::string why;
+        if (!dottalk::table::hold_waiting_rows(A, area0, ours, ctx.insert_lock->beside_others,
+                                               changed, &why)) {
+            dottalk::table::set_dirty(area0, true);
+            commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitRecLockedText,
+                {{"rn", std::to_string(changed)}, {"detail", why}});
+            return {CommitStatus::RefusedByConflict, 0, 0};
+        }
         if (!dottalk::table::waiting_rows_unchanged(A, area0, changed)) {
             dottalk::table::set_dirty(area0, true);
             commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitRecordChanged,

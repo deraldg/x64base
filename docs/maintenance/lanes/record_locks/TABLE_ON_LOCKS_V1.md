@@ -49,6 +49,26 @@ A waiting new row (`APPEND`, `INSERT` under TABLE ON) locks nothing: it has no r
 `TABLE BUFFER HISTORY ON` keeps every version of a value until COMMIT, but only inside one program, so it does not
 settle a collision between two. It works as before.
 
+## One table in two work areas (repaired 2026-12-31 PT)
+
+`USE <table> AGAIN` gives one program two work areas on a table, and one lock file serves both. Codex read in the source
+that `ROLLBACK` in one area removed the lock although a change still waited in the other (board.worklog thread 1187), and
+it was so. Another program could then change the record, and when both COMMITs met, both said "complete" and one change
+was gone: 81 of 9,637 rounds with the COMMITs started within 4 ms (cloud Linux, df135a78c3). COMMIT in the second area, a
+SQLSEL statement there, and the table lock of a big job had the same fault.
+
+- **The last area lets go.** A record lock stays while another area of the program has a change waiting on it, or the
+  user's `LOCK`. A table lock stays while changes wait on it (`xbase::locks::table_lock_waits`), also after
+  `UNLOCK TABLE` in the other area, and goes with the last of them.
+- **COMMIT asks the lock files, not its memory** (`hold_waiting_rows`), then compares the records. A record another
+  program holds by now refuses the whole COMMIT ("rec 1 locked"); nothing is written and the buffer is kept. A single
+  record whose lock file went missing is locked again before it is compared, so no write fits in between.
+
+The SQL server and the ODBC driver open a table once for each connection and cannot reach this through two areas.
+
+COMMIT, cloud Linux, unoptimized build, 1,000 records, medians, before -> after: one record 0.57 -> 0.55 ms; 90 records
+3.47 -> 4.13 ms; 90 beside another program's change 3.83 -> 4.43 ms; `REPLACE ALL` 16.0 -> 15.8 ms. Windows is owed.
+
 ## What stays open
 
 - Editors that `set()` a field and call `writeCurrent()` themselves do not wait for these locks. The check at COMMIT
@@ -93,4 +113,5 @@ running; differences under about 10% are noise. The two-program test passes ther
 ## Proof
 
 `src/tests/test_two_program_writes_cli.py` (ctest `dottalkpp_two_program_writes_test`): 33 cases, 16 of them for
-TABLE ON. All hold; the program before this change fails 10.
+TABLE ON. All hold; the program before this change fails 10. Since 2026-12-31 PT 43 cases: the 10 new ones are for two
+work areas and lost lock files, and the program before that repair fails all 10.

@@ -48,6 +48,7 @@ bool table_lock_covers(xbase::DbArea& area, RowLocks& s) {
     if (s.table == RowLocks::Table::None) {
         if (h.intent) return false;   // a SQL transaction's, not ours to lean on
         s.table = RowLocks::Table::User;
+        xbase::locks::table_lock_waits(area, true);
     }
     return true;
 }
@@ -65,6 +66,7 @@ bool escalate(xbase::DbArea& area, RowLocks& s, std::size_t wanted) {
     }
     (void)xbase::locks::release_staged_records(area, me);
     s.table = RowLocks::Table::Changes;
+    xbase::locks::table_lock_waits(area, true);
     return true;
 }
 
@@ -92,6 +94,7 @@ RowLocks& open_locks(xbase::DbArea& area, int area0) {
 // The table lock goes when nothing leans on it any more.
 void drop_if_empty(RowLocks& s) {
     if (!s.rows.empty()) return;
+    if (s.table != RowLocks::Table::None) xbase::locks::table_lock_waits(*s.area, false);
     if (s.table == RowLocks::Table::Changes)
         (void)xbase::locks::unlock_table(*s.area, xbase::locks::current_owner());
     s = RowLocks{};
@@ -187,6 +190,28 @@ bool waiting_rows_are_locked(int area0) {
     return true;
 }
 
+bool hold_waiting_rows(xbase::DbArea& area, int area0, bool table_is_ours, bool beside_others,
+                       std::uint64_t& recno, std::string* err) {
+    const RowLocks* s = live_locks(area0);
+    if (!s || (s->table != RowLocks::Table::None && table_is_ours && !beside_others)) return true;
+    const auto& me = xbase::locks::current_owner();
+    const auto& changes = get_tb_const(area0).changes;
+    for (auto it = changes.begin(); it != changes.end(); it = changes.upper_bound(it->first)) {
+        if (!s->rows.count(it->first)) continue;
+        if (table_is_ours) {
+            // Nobody can take a record now, so one look at its file is enough.
+            xbase::locks::LockHolder h;
+            if (!xbase::locks::record_lock_holder(area, it->first, &h) || h.owner_id == me.id) continue;
+            if (err) *err = "held by " + (h.has_member ? h.member + ", " : std::string()) + h.owner_id;
+        } else if (xbase::locks::wait_lock_record_staged(area, it->first, me, err)) {
+            continue;
+        }
+        recno = it->first;
+        return false;
+    }
+    return true;
+}
+
 bool waiting_rows_unchanged(xbase::DbArea& area, int area0, std::uint64_t& recno) {
     const RowLocks* s = live_locks(area0);
     if (!s || !s->compare) return true;
@@ -225,6 +250,7 @@ bool note_user_table_lock(int area0) {
     xbase::locks::LockHolder h;
     if (xbase::locks::table_lock_holder(*s->area, &h) && h.intent) return false;
     s->table = RowLocks::Table::User;
+    xbase::locks::table_lock_waits(*s->area, true);   // no longer owed a release
     return true;
 }
 
