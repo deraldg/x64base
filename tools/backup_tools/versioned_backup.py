@@ -66,6 +66,7 @@ EXCLUDES = HERE / "versioned_excludes.txt"
 KEEP = ["--keep-hourly", "24", "--keep-daily", "14", "--keep-weekly", "8", "--keep-monthly", "12"]
 OFFLINE_DAYS = 6
 VANISHED = 1000
+LOW_SPACE = 15e9                 # bytes; a nightly run takes about 4 GB, and is written before an old one goes
 MIN_PASSWORD = 14
 
 
@@ -241,7 +242,16 @@ def vanished(store: str, old: str, new: str, c: dict) -> int:
     return n
 
 
+def low_space(c: dict) -> None:
+    """Nothing else on the machine watches this, and a full drive stops both kinds of backup."""
+    free = {Path(s).anchor: shutil.disk_usage(s).free for s in [c["store"], *c["copies"]] if Path(s).is_dir()}
+    low = [f"{drive} has {n / 1e9:.1f} GB free" for drive, n in free.items() if n < LOW_SPACE]
+    if low:
+        alert("A drive that holds backups is nearly full", "; ".join(low) + ". Make room before the 9 PM backup.")
+
+
 def hourly(c: dict) -> None:
+    low_space(c)
     store, missing = c["store"], [f for f in c["folders"] if not Path(f).is_dir()]
     if missing:
         alert("A backed-up folder is missing", "Not found: " + ", ".join(missing))
