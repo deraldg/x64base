@@ -51,10 +51,9 @@ with its DLL at `%ProgramData%\x64base\odbc\x64base_odbc.dll`.
   193). On the development machine the default `pwsh` is the 32-bit one; use
   `%ProgramFiles%\PowerShell\7\pwsh.exe`.
 - A development build can be registered beside the installed one, under its
-  own name, without touching it. On the development machine
-  `x64base ODBC (dev)` names the clone's
-  `build\odbc-check\Release\x64base_odbc.dll` (registered 2026-12-05,
-  elevated).
+  own name, without touching it. Remove that name when you are done: it stays at
+  the version it was built from. On the development machine `x64base ODBC (dev)`
+  was one, left at 0.3.8 and retired 2026-12-30.
 
 ### Linux (unixODBC, since 0.3.8)
 
@@ -95,10 +94,10 @@ no administrator; its `Driver` value is the DLL's full path:
 ```powershell
 $k = 'HKCU:\Software\ODBC\ODBC.INI\x64dev'
 if (-not (Test-Path $k)) { New-Item $k | Out-Null }
-Set-ItemProperty $k -Name Driver -Value 'D:\code\ccode\build\odbc-check\Release\x64base_odbc.dll'
+Set-ItemProperty $k -Name Driver -Value 'C:\ProgramData\x64base\odbc\x64base_odbc.dll'
 Set-ItemProperty $k -Name DATABASE -Value 'D:\code\ccode\dottalkpp\data\DBF'
 Set-ItemProperty $k -Name ACCESS -Value 'READWRITE'
-Set-ItemProperty 'HKCU:\Software\ODBC\ODBC.INI\ODBC Data Sources' -Name x64dev -Value 'x64base ODBC (dev)'
+Set-ItemProperty 'HKCU:\Software\ODBC\ODBC.INI\ODBC Data Sources' -Name x64dev -Value 'x64base ODBC (experimental)'
 ```
 
 **Trap: never `New-Item -Force` the `ODBC Data Sources` key.** It recreates
@@ -124,7 +123,7 @@ string wins over the DSN's, and `DATABASE` may come from one or the other, not
 both. `SQLConnect` takes a DSN name. Empty `UID` and `PWD` are accepted (clients
 send them); a non-empty one is refused, never ignored.
 
-### Clients measured (WM-11, 2026-12-05; DBeaver Enterprise and SQL Server 2026-12-07)
+### Clients measured (WM-11, 2026-12-05; DBeaver Enterprise and SQL Server 2026-12-07; Power BI 2026-12-30)
 
 | Client | How it connects | What works | Limits |
 | --- | --- | --- | --- |
@@ -133,6 +132,7 @@ send them); a non-empty one is refused, never ignored.
 | LibreOffice Base | ODBC, DSN `x64dev` | connect, list tables, read, UPDATE, INSERT (key minted) | measured headless, and in the Base table view: edit a cell, add a row (ID shown as AutoField, minted on save) |
 | DBeaver Community | none | | no ODBC in the Community edition (paid editions, or a commercial JDBC-ODBC bridge); recorded as a gap |
 | DBeaver Enterprise 26.3.0 | its own JDBC-ODBC bridge, User DSN `x64base_cascade` written to the registry (section 3, "A named data source"; there is no ConfigDSN, so `Add-OdbcDsn` fails with installer error 6) | nolmdb: lists all 60 tables of the sample folder with their indexes, COUNT(*) per table, GL_Journal debit and credit totals 14,794.75 each. lmdb (DSN `x64base_cascade_lmdb`): lists all 60 tables with their indexes (PRIMARY on `t_primary.ID`, Index Type "Other"); counts and totals not re-run | needs `SQLFetchScroll`, added after 0.3.3 (candidate 0.3.4): the bridge reads every row with it, and 0.3.3 fails IM001 "Driver does not support this function" on every row read. Leave the user name and password empty: non-empty credentials are refused. Up to 0.3.11, a connection marked read-only does not connect (section 3, `READONLY`) |
+| Power BI Desktop 2.161 (Store, 64-bit) | Get Data, ODBC, DSN `x64base_cascade_lmdb`. For credentials choose "Default or Custom" and leave it blank; the "Database" tab insists on a user name | lists all 60 tables of the sample folder and previews rows: `CASCADE_Purchase_Orders` (6 rows, 0.3.15), `CASCADE_Inventory_Movements` (16 rows, 0.3.16). Load works: `CASCADE_PO_Lines` (12 rows, 8 columns, 0.3.16), every value equal to the table. Seen by Derald Grimwood, 2026-12-30 | Refresh not tried yet. Columns take the type the table declares. In the Cascade sample every number is N(20), too wide for a whole-number type, so IDs show as decimal; dates are C(10) text, so they show as text. Change the type in Power Query. An N field of up to 18 digits with no decimals is reported as a whole number, and a D field as a date |
 | SQL Server 2022 | linked server `CASCADE_X64` over MSDASQL, in process, DSN-less provider string (see "SQL Server linked server" below) | OPENQUERY counts on all 43 Cascade tables, joins and aggregates; with 0.3.3: four-part counts, TOP 3, a four-part join and WHERE | `sp_columns_ex` returns no rows (an MSDASQL limit, below); out of process (`AllowInProcess` 0) fails "Access denied" (7399/7301) and OPENQUERY 7350 |
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
@@ -250,6 +250,15 @@ removed last row's number was used again.
 earlier answers `HY000` "Native table open failed", and an older CLI says "x64
 table_flags contain unknown bits". An INSERT starts the counter; reading, UPDATE
 and DELETE do not. Update every program that opens the table before you add rows.
+
+**A field is no longer numbered because it is named `SID` (0.3.16 and later).** An
+INSERT that leaves out an undeclared `SID` stores a blank. To keep the numbers,
+declare it in the CLI: `SET UNIQUE FIELD SID PRIMARY`.
+
+**A foreign key declared HARD is checked (0.3.16 and later).** An INSERT or UPDATE
+that names no parent row is refused `23000`, and so is a DELETE of a parent row that
+still has children. `FKEY LIST` in the CLI shows a database's foreign keys. Driver
+0.3.15 and earlier checks none.
 
 **A new row is completed before it is stored (0.3.10 and later).** A field left
 out gets its DEFAULT, and an INSERT that leaves a REQUIRED field empty is refused
