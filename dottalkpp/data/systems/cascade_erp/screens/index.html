@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow a Cascade order</title>
+<meta name="claude:search" content="Follow a sales order of a fictional manufacturer through time: work order, shipment, invoice, payment and ledger entries on one line, on green-bar paper. A day dial and a play button move every page, and each step opens its record. Also known as order tracking, order-to-cash or document flow in an ERP.">
+<link rel="stylesheet" href="screens.css">
+</head>
+<body>
+<header id="top"><a class="brand" href="#orders">Cascade Precision Mfg</a><nav id="nav" aria-label="Orders"></nav></header>
+<main id="main" tabindex="-1"></main>
+<footer id="dial">
+  <button id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button>
+  <div id="when"><strong id="date"></strong><span id="said"></span></div>
+  <div id="days"><svg id="curve" aria-hidden="true"></svg><input id="day" type="range" min="0" step="1" aria-label="Day"></div>
+</footer>
+<p id="fine">Cascade Precision Mfg is made up. <span id="read"></span></p>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
