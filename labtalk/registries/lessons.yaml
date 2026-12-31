@@ -1468,6 +1468,7 @@ lessons:
   - labs/where_the_counter_lives/make.dts
   - labs/where_the_counter_lives/ticket.dts
   - labs/where_the_counter_lives/ticket_locked.dts
+  - labs/where_the_counter_lives/ticket_careful.dts
   - labs/where_the_counter_lives/test_counter_lab.py
   - lessons/student/two_clerks_one_soldier_v0.md
   credit: 'The question that started it, the comparison and the lesson as an idea: Derald. Review of the

@@ -36,6 +36,7 @@
 // src/cli/shell_commands.cpp
 // DotTalk++: Extracted command registry (was previously embedded in shell.cpp)
 
+#include "xbase_error_context.hpp"
 #include "shell_commands.hpp"
 
 #include <algorithm>
@@ -107,6 +108,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     registry().add("USE",   [](DbArea& A, std::istringstream& S){
         if (!dottalk::dirty::maybe_prompt_area(A, "USE")) {
             std::cout << "USE canceled.\n";
+            xbase::error::set_last_error(xbase::error::e_table_not_opened());
             return;
         }
         cmd_USE(A,S);

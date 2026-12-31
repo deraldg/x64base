@@ -136,6 +136,9 @@ Now try it with a lock. Ann types `LOCK TABLE` right after `USE COUNTERS`, and `
 `CLOSE`. While Ann is on the telephone, Ben runs `ticket_locked.dts`, which asks for the same lock. Did it
 help? Read every line that Ben's window prints.
 
+Do it once more, and let Ben run `ticket_careful.dts`. It is the same script with one line added at the
+top: `STOP_ON_ERROR ERROR`. What does Ben get now, and what must Ben do next?
+
 Last, let both open BUILTIN and type `APPEND` as fast as they can.
 
 ## Expected Observations
@@ -150,6 +153,7 @@ Do not read this before you have your own numbers. `-` is a ticket without a num
 | 4. Put an old copy back | 1 2 3 6 | 1 2 3 **4**, and 4 had been given out before |
 | 5. Two clerks | 1 2 3 4 **4** | all different |
 | 5. With a lock | 1 2 3 4 **4** | |
+| 5. With a lock, and a script that stops | 1 2 3 4, and no ticket for Ben yet | |
 
 ## How it works
 
@@ -163,8 +167,9 @@ its table, or not at all. Nobody tells you when you forget.
 update of [Two Clerks, One Soldier](two_clerks_one_soldier_v0.md), in another coat.
 
 **The lock did its work, and Ben did not listen.** Ben's window said `LOCK: failed`, and the script went on. A lock
-is a question. It protects nothing if the program does not wait for the answer. Repeat it with a person as Ben,
-who waits until the lock is granted, and the numbers come out right.
+is a question. It protects nothing if the program does not listen to the answer. `ticket_careful.dts` does: it
+stops, Ben has no ticket, and tries again when Ann is done. This lesson found that a script could not do so: a
+refused lock was only a line on the screen, even with `STOP_ON_ERROR ERROR`. It has been an error since 2026-12-30.
 
 **The built-in counter** makes all three moves while it holds the table, and it makes no ticket if it cannot
 get the table.
