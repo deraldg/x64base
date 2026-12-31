@@ -22,15 +22,41 @@ sys.path.insert(0, str(HERE))
 import solution  # noqa: E402
 
 SHELF = (HERE / "book_shelf" / "solution.yaml").read_text(encoding="utf-8")
+ART = (HERE / "art_room" / "solution.yaml").read_text(encoding="utf-8")
+# the same rules as SQL, which a file may hold too
+IN_SQL = SHELF[:SHELF.index("process:")] + """process:
+  LEND:
+    find:
+      title: SELECT TITLE FROM BOOKS WHERE BOOK = {BOOK}
+      name:  SELECT NAME FROM READERS WHERE READER = {READER}
+    refuse:
+      - when: SELECT LOAN FROM LOANS WHERE BOOK = {BOOK} AND BACK IS NULL
+        say: "{title} is already out"
+      - when: SELECT READER FROM LOANS WHERE READER = {READER} AND BACK IS NULL GROUP BY READER HAVING COUNT(*) >= {MOST}
+        say: "{name} already has {MOST} books, and that is the most"
+    do:
+      - INSERT INTO LOANS (LOAN, BOOK, READER, LENT) VALUES ({new LOANS.LOAN}, {BOOK}, {READER}, {DAY})
+    say: "{name} has {title} for {DAYS} days"
+  RETURN:
+    refuse:
+      - when: SELECT LOAN FROM LOANS WHERE LOAN = {LOAN} AND BACK IS NOT NULL
+        say: That loan is already back
+      - when: SELECT LOAN FROM LOANS WHERE LOAN = {LOAN} AND LENT > {DAY}
+        say: It cannot come back before it was lent
+    do:
+      - UPDATE LOANS SET BACK = {DAY} WHERE LOAN = {LOAN}
+    say: Loan {LOAN} is back
+
+""" + SHELF[SHELF.index("# ---- OUTPUT"):]
 ENGINE = Path(sys.argv.pop(sys.argv.index("--engine") + 1)).resolve() if "--engine" in sys.argv else None
 if ENGINE:
     sys.argv.remove("--engine")
 TRIAL = HERE / "zz_test_only"
 
 
-def broken(old, new):
-    assert SHELF.count(old) >= 1, f"the book shelf no longer has: {old}"
-    return SHELF.replace(old, new, 1)
+def broken(old, new, text=IN_SQL):
+    assert text.count(old) >= 1, f"the example no longer has: {old}"
+    return text.replace(old, new, 1)
 
 
 class Case(unittest.TestCase):
@@ -46,8 +72,10 @@ class Case(unittest.TestCase):
 class Mistakes(Case):
     """What is wrong in the file is named, in a sentence, before anything is made."""
 
-    def test_the_example_is_right(self):
-        self.assertEqual(self.read(SHELF).problems, [])
+    def test_the_examples_are_right(self):
+        for text in (SHELF, IN_SQL, ART):
+            self.assertEqual(self.read(text).problems, [])
+        self.assertEqual(self.read(SHELF).checks, self.read(IN_SQL).checks)
 
     def test_each_mistake_is_named(self):
         back = "SET BACK = {DAY} WHERE LOAN = {LOAN}"
@@ -65,12 +93,50 @@ class Mistakes(Case):
                 (back, "SET BACK = {DAY}", "needs a WHERE"),
                 (back, back + "; DELETE FROM LOANS", "without ;"),
                 ("UPDATE LOANS", "DROP LOANS", "must be an INSERT"),
-                ("choose: OUT_NOW", "choose: OUTNOW", "no OUTNOW"),
+                ("pick: OUT_NOW", "pick: OUTNOW", "no OUTNOW"),
                 ("because: already out", "becaus: already out", "becaus"),
                 ("{see: OUT, rows: 3}", "{see: OUTT, rows: 3}", "no output OUTT"),
                 ("output:\n", "output:\n  X: hello\n", "X: must hold names")):
             with self.subTest(new):
                 self.assertIn(words, "\n".join(self.read(broken(old, new)).problems))
+
+
+    def test_each_wrong_word_is_named(self):
+        for old, new, words in (
+                ("- find:  {title: BOOKS.TITLE, name", "- fnd:  {title: BOOKS.TITLE, name", "there is no such word"),
+                ("- find:  {title: BOOKS.TITLE, name", "- approve:  {title: BOOKS.TITLE, name", "not built yet"),
+                ("title: BOOKS.TITLE, name", "title: BOOKS.TITEL, name", "BOOKS has no column TITEL"),
+                ("title: BOOKS.TITLE, name", "title: BOKS.TITLE, name", "BOKS is no kept table"),
+                ("title: BOOKS.TITLE, name", "Title: BOOKS.TITLE, name", "small letters"),
+                ("title: BOOKS.TITLE, name", "title: LOANS.BACK, name", "needs where: which row of LOANS"),
+                ('else: "{title} is already out"', 'else: "{titel} is already out"', "{titel} is nothing here"),
+                (', else: "{title} is already out"', "", "needs else"),
+                ("{none in: LOANS, where: {BOOK", "{none in: LOANS, were: {BOOK", "does not know were"),
+                ('{BOOK: "{BOOK}", BACK: empty}, else: "{title}', '{BOOK: "{BOOK}", BCK: empty}, else: "{title}', "no column BCK"),
+                ('fewer than: "{MOST}"', "fewer than: many", "many must be in { }"),
+                ('LENT: "{DAY}"}', 'LENT: "{BOOK}"}', "LENT is date, and {BOOK} is text"),
+                (', LENT: "{DAY}"}', "}", "also needs LENT"),
+                ("LOAN: new", "LOAN: empty", "LOAN may not be empty"),
+                ('BACK: "{DAY}"}', 'BACK: "{DAY} + {LOAN} * {DAY}"}', "with a day you can"),
+                ('BACK: "{DAY}"}', 'BACK: "{DAY}", LOAN: 7}', "a key stays"),
+                ('"{DAY} at least {lent}"', '"{DAY} at least {LOAN}"', "the left side is date and the right side is whole"),
+                ('"{DAY} at least {lent}"', '"{DAY} >= {lent}"', "write two sides"),
+                ('"{DAY} at least {lent}"', '"__import__(1) at least {lent}"', "cannot be worked out"),
+                ("    - say:   Loan {LOAN} is back", "", "has no say"),
+                ("    - say:   Loan {LOAN} is back", "    - say:   Loan {LOAN} is back\n    - remove: {in: LOANS}", "say is the last step"),
+                ("    - save:  {in", "    - store:  {in: LOANS, LOAN: new, BOOK: B001, READER: R001, LENT: today}\n    - find: {x: LOANS.LENT}\n    - save:  {in", "put it above store")):
+            with self.subTest(new):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, SHELF)).problems))
+        for old, new, words in (
+                ("first by: USE_BY,", "", "needs first by or last by"),
+                ("spent: SALES.AMOUNT", "spent: SALES.STATE", "only numbers can be added up"),
+                ('after: "{spent} + {amount}"', 'after: "{spent} + {name}"', "a text cannot be calculated"),
+                ("then: WAITS, else: OK}", "then: WAITS}", "write state as"),
+                ("column: JARS", "column: ROOM", "only an amount can be transferred"),
+                (", else: There are not that many jars", "", "needs else"),
+                ('JARS: "JARS - {QTY}"', 'JARS: "JARS - {price}"', "JARS is whole")):
+            with self.subTest(new):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, ART)).problems))
 
 
 @unittest.skipUnless(ENGINE, "give --engine <dottalkpp> to run these")
@@ -86,9 +152,21 @@ class Cases(Case):
         return n, out.getvalue()
 
     def test_the_example_goes_as_expected(self):
-        n, said = self.wrong(SHELF)
-        self.assertEqual(n, 0, said)
-        self.assertEqual(said.count("ok    case"), 12)
+        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19):
+            n, said = self.wrong(text)
+            self.assertEqual(n, 0, said)
+            self.assertEqual(said.count("ok    case"), cases)
+
+    def test_a_wrong_word_is_caught(self):
+        for text, old, new, words in (
+                (SHELF, "fewer than:", "at most:", "WRONG case 7"),
+                (SHELF, "{DAY} at least {lent}", "{DAY} is not {lent}", "WRONG case 8"),
+                (ART, "first by: USE_BY", "last by: USE_BY", "WRONG case 2"),
+                (ART, 'JARS: "at least {QTY}", ', "", "WRONG case 4"),
+                (ART, "{after} more than {limit}", "{spent} more than {limit}", "WRONG case 8"),
+                (ART, "JARS - {QTY}", "JARS + {QTY}", "WRONG case 2")):
+            with self.subTest(new):
+                self.assertIn(words, self.wrong(broken(old, new, text))[1])
 
     def test_a_rule_one_off_is_caught(self):
         n, said = self.wrong(broken("COUNT(*) >= {MOST}", "COUNT(*) > {MOST}"))
@@ -116,6 +194,18 @@ class Cases(Case):
                  "  - {see: POPULAR, rows: 7}\n"
                  "  - {do: ADD, with: {BOOK: B007, TITLE: Again}, get: refused, because: already one}\n"
                  "  - {do: ADD, with: {BOOK: B00008, TITLE: Long}, get: refused, because: can be 4 letters}\n")
+        n, said = self.wrong(text)
+        self.assertEqual(n, 0, said)
+        # the same with the word store
+        a, b = text.index("    do:\n      - INSERT INTO BOOKS"), text.index("  LEND:\n    find:")
+        words = text[:a] + "    - store: {in: BOOKS, BOOK: \"{BOOK}\", TITLE: \"{TITLE}\", AUTHOR: x; y's}\n    - say: \"{TITLE} is new\"\n" + text[b:]
+        n, said = self.wrong(words)
+        self.assertEqual(n, 0, said)
+
+    def test_a_key_that_is_not_there(self):
+        text = SHELF.replace("READER: {ask: Reader, pick: ALL_READERS}", "READER: {ask: Reader, type: text}").replace(", name: READERS.NAME", "").replace("{name}", "R")
+        text += "  - {do: LEND, with: {BOOK: B001, READER: R077}, get: refused, because: There is no READER R077 in READERS}\n"
+        text = text.replace("because: already out", "because: out").replace("{NAME: Cora Example, ", "{")
         n, said = self.wrong(text)
         self.assertEqual(n, 0, said)
 

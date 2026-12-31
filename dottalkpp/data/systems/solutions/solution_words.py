@@ -1,0 +1,425 @@
+# @dottalk.file v1
+# subsystem: gui
+# layer: tool
+# owns: the plain words of a form's rules (find, check, store, ...), checked and turned into what solution_work.py carries out
+# project: project.x64base.gui
+# lane: AIF-120
+# owner: member.derald
+# status: experimental
+# invoked_by: solution.py, for a form whose rules in solution.yaml are a list
+"""The words. Each step of a form is one word and what it is about:
+
+    - find: {title: BOOKS.TITLE}
+    - check: {none in: LOANS, where: {BOOK: "{BOOK}", BACK: empty}, else: "{title} is already out"}
+    - store: {in: LOANS, LOAN: new, BOOK: "{BOOK}", LENT: "{DAY}"}
+    - say: "{title} is lent"
+
+Evaluations and processing (find, choose, total, calculate, decide, check) come first and write nothing. Then the tasks (store, save, transfer,
+remove, run), all of them or none. Then say. README.md has a table of them.
+
+Every name is looked up in the tables of the solution, and every value must be of its column's kind, so a slip is named before anything runs.
+"""
+from __future__ import annotations
+
+import ast
+import re
+
+from company_kit.steps import literal
+from solution_work import COMPARE, HOLE, day_of, tree_of
+
+FIRST = ("find", "choose", "total", "calculate", "decide", "check")
+TASKS = ("store", "save", "transfer", "remove", "run")
+ELSEWHERE = {"pick": "a person picks in a box: write pick in the box, under input", "sort": "rows are sorted in a choice or an output, with ORDER BY",
+             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("split", "send", "approve", "import", "export", "repeat")}
+NUMBERS = ("whole", "number", "money")
+SIDES = re.compile(r"(.+?) (is not|is|before|after|less than|more than|at least|at most) (.+)")
+BESIDE = re.compile(r"(not|before|after|less than|more than|at least|at most) (.+)")
+SQL_OF = {"is": "=", "is not": "<>", "not": "<>", "before": "<", "less than": "<", "after": ">", "more than": ">", "at least": ">=", "at most": "<="}
+
+
+class Slip(Exception):
+    """One thing to fix, in a sentence."""
+
+
+def kind_of(typ):
+    return {"C": "text", "I": "whole", "D": "date"}.get(typ[0]) or ("money" if typ.endswith(".2") else "number")
+
+
+def fits(have, want):
+    return "any" in (have, want) or have == want or have in NUMBERS and want in NUMBERS and (want != "whole" or have == "whole")
+
+
+class Rules:
+    def __init__(self, solution, form, boxes):
+        self.s, self.where = solution, f"process, {form}"
+        self.boxes, self.kinds = boxes, {b: "text" if v["kind"] == "check" else v["kind"] for b, v in boxes.items()}
+        self.before, self.do, self.said, self.hidden = [], [], None, 0
+
+    def read(self, steps):
+        for n, step in enumerate(steps, 1):
+            at = f"{self.where}, step {n}"
+            if not isinstance(step, dict) or len(step) != 1:
+                self.s.say(at, "write a step as one word and what it is about, such as - find: {title: BOOKS.TITLE}")
+                continue
+            word, about = next(iter(step.items()))
+            try:
+                if word not in (*FIRST, *TASKS, "say"):
+                    raise Slip(ELSEWHERE.get(word) or f"there is no such word. The words are {', '.join((*FIRST, *TASKS, 'say'))}")
+                if self.said is not None:
+                    raise Slip("say is the last step")
+                if word in FIRST and self.do:
+                    raise Slip(f"put it above {', '.join(TASKS)}: nothing is written until every check is passed")
+                if not isinstance(about, str if word == "say" else (dict, str) if word == "run" else dict):
+                    raise Slip("needs a sentence" if word == "say" else "needs names with something after each, in { }")
+                getattr(self, word)(about)
+            except Slip as e:
+                self.s.say(f"{at}, {word}", str(e))
+        if not self.said:
+            self.s.say(self.where, "has no say: what the form tells when it is done")
+        return dict(before=self.before, do=self.do, say=self.said or "", kinds=self.kinds)
+
+    # ------------------------------------------------------------------ what the words are made of
+    def text(self, text):
+        """A sentence. Its {names} must be known here."""
+        if not isinstance(text, str) or not text:
+            raise Slip("a sentence is missing")
+        return self.s.filled(text, [k for k in self.kinds if k[0] != "_"], self.where)
+
+    def names(self, about, needed=(), may=()):
+        """The words of a step apart from the ones it defines or fills. Returns those."""
+        for w in needed:
+            if not about.get(w):
+                raise Slip(f"needs {w}")
+        return {k: v for k, v in about.items() if k not in (*needed, *may)}
+
+    def new_word(self, word, kind, hidden=False, **step):
+        if not hidden:
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", word) or word in ("today", "new", "empty"):
+                raise Slip(f"write {word} in small letters, so that it is not taken for a box" if word.lower() != word else f"{word} cannot be a name here")
+            if word in self.kinds:
+                raise Slip(f"{word} is there already")
+        self.kinds[word] = kind
+        self.before.append(dict(word=word, kind=kind, **step))
+
+    def hide(self, kind, **step):
+        """A value the steps need and nobody named."""
+        self.hidden += 1
+        self.new_word(f"_{self.hidden}", kind, True, **step)
+        return f"{{_{self.hidden}}}"
+
+    def source(self, name, kept=False):
+        """A table or an output: its name for the engine, its columns with their kinds, its key."""
+        if not isinstance(name, str):
+            raise Slip("a table's name is missing")
+        if name in self.s.tables:
+            t = self.s.tables[name]
+            return name, {c[0]: kind_of(c[1]) for c in t["cols"]}, t["pk"][0]
+        if not kept and (r := next((r for r in self.s.lists if r["name"] == f"V_{name}"), None)):
+            return r["name"], {c[0]: kind_of(c[1]) for c in r["cols"]}, None
+        raise Slip(f"{name} is no kept table" + ("" if kept else " or output"))
+
+    def column(self, columns, name, table):
+        if name not in columns:
+            raise Slip(f"{table} has no column {name}. It has {', '.join(columns)}")
+        return columns[name]
+
+    def kind(self, tree, columns=()):
+        """The kind of what a calculation makes. Text and mixed-up days are refused."""
+        if isinstance(tree, ast.Constant):
+            return "whole" if isinstance(tree.value, int) else "number"
+        if isinstance(tree, ast.Name):
+            name = tree.id[2:]
+            if tree.id.startswith("c_"):
+                return self.column(columns, name, "the table") if columns else self.none(f"{name} must be in {{ }}, or it is no value here")
+            return "date" if name == "today" else self.kinds.get(name) or self.none(f"{{{name}}} is nothing here. It can be " + (", ".join(k for k in self.kinds if k[0] != "_") or "one of the numbers"))
+        if isinstance(tree, ast.UnaryOp):
+            kind = self.kind(tree.operand, columns)
+            return kind if kind in (*NUMBERS, "any") else self.none("only a number can have a minus before it")
+        a, b, op = self.kind(tree.left, columns), self.kind(tree.right, columns), type(tree.op)
+        if "text" in (a, b):
+            raise Slip("a text cannot be calculated with")
+        if "any" in (a, b):
+            return "any"
+        if "date" in (a, b):
+            if op is ast.Sub and a == b:
+                return "whole"
+            if (op is ast.Add and "whole" in (a, b)) or (op is ast.Sub and b == "whole"):
+                return "date"
+            raise Slip("with a day you can add or take off whole days, or take one day from another")
+        if op is ast.Div:
+            return "money" if a == "money" != b else "number"
+        return "money" if "money" in (a, b) else "number" if "number" in (a, b) else "whole"
+
+    def none(self, why):
+        raise Slip(why)
+
+    def tree(self, text):
+        try:
+            return tree_of(self.s.with_numbers(text))
+        except (SyntaxError, ValueError):
+            raise Slip(f"{text} cannot be worked out. Use names in {{ }}, numbers, + - * / and ( )") from None
+
+    def value(self, text, kind, what, columns=()):
+        """A value for a column of this kind, as SQL. {NAMES} stay, and solution_work.py fills them in."""
+        if not isinstance(text, str) or text == "":
+            raise Slip(f"{what} has no value. Write empty when it must be empty")
+        if text == "empty":
+            return "NULL"
+        text = self.s.with_numbers(text)
+        if m := HOLE.fullmatch(text):
+            name = m[1]
+            if name.startswith("new "):
+                self.s.filled(text, (), self.where)
+                have = "whole"
+            else:
+                have = "date" if name.startswith("today") and day_of(name) else self.kinds.get(name)
+            if not have:
+                self.kind(self.tree(text))
+            if not fits(have, kind):
+                raise Slip(f"{what} is {kind}, and {text} is {have}")
+            return text
+        if kind == "text":
+            if "{" in text:
+                raise Slip(f"{what}: a text is either one name in {{ }} or plain words")
+            return literal(text)
+        if kind == "date" and (day := day_of(text)):
+            return f"{{{text}}}" if text.startswith("today") else f"'{day:%Y%m%d}'"
+        tree = self.tree(text)
+        have = self.kind(tree, columns)
+        if not fits(have, kind):
+            raise Slip(f"{what} is {kind}, and {text} is {have}")
+        if isinstance(tree, ast.Constant):
+            return repr(tree.value)
+        names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+        if not any(n.startswith("c_") for n in names):
+            return self.hide(kind, work_out=text)
+        if any(self.kind(ast.Name(n), columns) == "date" for n in names if n.startswith("h_")):
+            raise Slip(f"{what}: calculate the day first, in a step of its own")
+        return self.sql(tree)
+
+    def sql(self, tree):
+        if isinstance(tree, ast.Constant):
+            return repr(tree.value)
+        if isinstance(tree, ast.Name):
+            return tree.id[2:] if tree.id.startswith("c_") else f"{{{tree.id[2:]}}}"
+        if isinstance(tree, ast.UnaryOp):
+            return f"(0 - {self.sql(tree.operand)})"
+        return f"({self.sql(tree.left)} {dict(Add='+', Sub='-', Mult='*', Div='/')[type(tree.op).__name__]} {self.sql(tree.right)})"
+
+    def rows(self, about, table, columns, key, needed=False, word="where"):
+        """Which rows: the conditions, or the row whose key was picked in the box of that name. Returns the SQL, and whether it can only be one row."""
+        where = about.get(word)
+        if where is None:
+            if key in self.kinds:
+                return f"{key} = {self.value(f'{{{key}}}', columns[key], key)}", True
+            if needed:
+                raise Slip(f"needs {word}: which row of {table}? No box is called {key or 'like its key'}")
+            return "", False
+        if not isinstance(where, dict) or not where:
+            raise Slip(f"{word} needs columns with a value after each, such as {{BACK: empty}}")
+        parts = []
+        for col, v in where.items():
+            kind = self.column(columns, col, table)
+            if v in ("empty", "not empty"):
+                parts.append(f"{col} IS {'NOT ' if v[:3] == 'not' else ''}NULL")
+                continue
+            m = BESIDE.fullmatch(v) if isinstance(v, str) else None
+            op = SQL_OF[m[1]] if m else "="
+            if kind == "text" and op not in ("=", "<>"):
+                raise Slip(f"{col} is text, so it cannot be {m[1]} something")
+            parts.append(f"{col} {op} {self.value(m[2] if m else v, kind, col)}")
+        return " AND ".join(parts), any(p.startswith(f"{key} = ") for p in parts)
+
+    def select(self, what, table, rows, order=""):
+        return self.s.expanded(f"SELECT {what} FROM {table}" + (f" WHERE {rows}" if rows else "") + order)
+
+    def refuse(self, left, how, right, say):
+        self.before.append(dict(unless=[left, how, right], say=say))
+
+    # ------------------------------------------------------------------ evaluations and processing
+    def looked_up(self, about, may=()):
+        found = self.names(about, (), ("where", "else", *may))
+        if not found:
+            raise Slip("needs a name and what it is, such as title: BOOKS.TITLE")
+        for word, spec in found.items():
+            if isinstance(spec, str) and re.match(r"SELECT\s", spec, re.I):
+                yield word, spec, None, None, None, None
+                continue
+            table, _dot, col = spec.partition(".") if isinstance(spec, str) else ("", "", "")
+            name, columns, key = self.source(table)
+            yield word, None, name, columns, key, col
+
+    def find(self, about, order=None):
+        otherwise = self.text(about["else"]) if "else" in about else None
+        for word, sql, name, columns, key, col in list(self.looked_up(about, ("first by", "last by"))):
+            if sql:
+                if order or "where" in about:
+                    raise Slip("a SELECT says itself which rows, and in which order")
+                sql = self.s.expanded(self.s.select(sql, [k for k in self.kinds if k[0] != "_"], self.where))
+                self.new_word(word, "any", select=sql, none=otherwise)
+                continue
+            kind, table = self.column(columns, col, name.removeprefix("V_")), name.removeprefix("V_")
+            rows, _one = self.rows(about, table, columns, key, order is None)
+            by = ""
+            if order:
+                self.column(columns, about[order], table)
+                rows = " AND ".join(p for p in (rows, f"{about[order]} IS NOT NULL") if p)
+                by = f" ORDER BY {about[order]}{' DESC' if order == 'last by' else ''}" + (f", {key}" if key and key != about[order] else "")
+            self.new_word(word, kind, select=self.select(", ".join(dict.fromkeys([col, *([about[order], key] if order else [])] if key or not order else [col, about[order]])), name, rows, by), none=otherwise)
+
+    def choose(self, about):
+        by = [w for w in ("first by", "last by") if w in about]
+        if len(by) != 1:
+            raise Slip("needs first by or last by, and a column: the one that comes first or last in that order is chosen")
+        self.find({"else": "There is nothing to choose from"} | about, by[0])
+
+    def total(self, about):
+        for word, sql, name, columns, key, col in list(self.looked_up(about, ())) if "else" not in about else self.none("a total is always there, 0 when there are no rows, so it has no else"):
+            if sql:
+                raise Slip("write a table to count its rows, such as LOANS, or a column to add up, such as BILLS.AMOUNT")
+            table = name.removeprefix("V_")
+            if col and self.column(columns, col, table) not in NUMBERS:
+                raise Slip(f"{col} is {columns[col]}, and only numbers can be added up")
+            rows = self.rows(about, table, columns, None)[0]
+            self.new_word(word, columns[col] if col else "whole", select=self.select(f"SUM({col}) AS N" if col else "COUNT(*) AS N", name, rows), total=True)
+
+    def calculate(self, about):
+        for word, text in about.items():
+            if not isinstance(text, str) or not text:
+                raise Slip(f"{word} needs something to work out, such as \"{{DAY}} + 14\"")
+            self.new_word(word, self.kind(self.tree(text)), work_out=self.s.with_numbers(text))
+
+    def compared(self, text):
+        """Two sides and the words between them."""
+        m = SIDES.fullmatch(self.s.with_numbers(text)) if isinstance(text, str) else None
+        if not m:
+            raise Slip('write two sides with is, is not, before, after, less than, more than, at least or at most between them, such as "{owed} at most 500"')
+        left, how, right = m[1], m[2], m[3]
+        kind = self.kind(self.tree(left))
+        if right == "empty":
+            if how not in ("is", "is not"):
+                raise Slip("a value is empty or is not empty")
+            return [left, how, right]
+        if kind == "text" and not HOLE.fullmatch(right):
+            other, right = "text", dict(text=right)
+        else:
+            other = "date" if day_of(right) else self.kind(self.tree(right))
+            right = f"{{{right}}}" if right.startswith("today") else dict(text=f"{day_of(right):%Y%m%d}") if day_of(right) and "-" in right else right
+        if not (fits(kind, other) or fits(other, kind)):
+            raise Slip(f"the left side is {kind} and the right side is {other}")
+        if kind == "text" and how not in ("is", "is not"):
+            raise Slip(f"a text can be the same or not. It cannot be {how} another")
+        return [left, how, right]
+
+    def decide(self, about):
+        for word, way in about.items():
+            if not isinstance(way, dict) or set(way) != {"if", "then", "else"} or not all(isinstance(v, str) and v and "{" not in v for v in (way["then"], way["else"])):
+                raise Slip(f'write {word} as {{if: "{{owed}} more than 500", then: WAITS, else: OK}}. Both answers are plain words')
+            self.new_word(word, "text", decide=self.compared(way["if"]), then=way["then"], otherwise=way["else"])
+
+    def check(self, about):
+        kinds = [k for k in ("none in", "some in", "that", "no rows", *COMPARE) if k in about and k not in ("is", "is not")]
+        if len(kinds) != 1:
+            raise Slip(f"needs one of: none in, some in, that, no rows, or {', '.join(('at most', 'at least', 'fewer than', 'more than'))} with in")
+        how = kinds[0]
+        if extra := self.names(about, ("else",), (how, *(() if how in ("that", "no rows") else ("where",)), *(("in",) if how in COMPARE else ()))):
+            raise Slip(f"does not know {', '.join(extra)} beside {how}")
+        say = self.text(about["else"])
+        if how == "that":
+            self.refuse(*self.compared(about["that"]), say)
+        elif how == "no rows":
+            self.before.append(dict(when=self.s.expanded(self.s.select(about[how], [k for k in self.kinds if k[0] != "_"], self.where)), say=say))
+        else:
+            table = about.get("in") if how in COMPARE else about[how]
+            name, columns, key = self.source(table)
+            rows = self.rows(about, table, columns, None)[0]
+            n = self.hide("whole", select=self.select("COUNT(*) AS N", name, rows), total=True)
+            limit = self.s.with_numbers(about[how]) if how in COMPARE else "0" if how == "none in" else "1"
+            if how in COMPARE and self.kind(self.tree(limit)) not in (*NUMBERS, "any"):
+                raise Slip(f"{how} needs a number")
+            self.refuse(n, "is" if how == "none in" else "at least" if how == "some in" else how, limit, say)
+
+    # ------------------------------------------------------------------ tasks
+    def filled(self, about, table, columns, own=()):
+        out = {}
+        for col, v in about.items():
+            kind = self.column(columns, col, table)
+            out[col] = self.value(f"{{new {table}.{col}}}" if v == "new" else v, kind, col, own)
+            box = self.boxes.get(v[1:-1]) if isinstance(v, str) else None
+            if not next(c[2] for c in self.s.tables[table]["cols"] if c[0] == col) and (out[col] == "NULL" or box and not box["needed"] and box["kind"] != "check"):
+                raise Slip(f"{col} may not be empty")
+        return out
+
+    def there(self, table, rows, one, missing):
+        """A change must meet its one row, and say so when it is not there."""
+        n = self.hide("whole", select=self.select("COUNT(*) AS N", table, rows), total=True)
+        self.refuse(n, "at least", "1", missing)
+        if not one:
+            self.refuse(n, "at most", "1", f"More than one row of {table} fits, and only one may change")
+
+    def store(self, about):
+        table, columns, _key = self.source(about.get("in"), True)
+        values = self.filled(self.names(about, ("in",)), table, columns)
+        if left := [c[0] for c in self.s.tables[table]["cols"] if not c[2] and c[0] not in values]:
+            raise Slip(f"{table} also needs {', '.join(left)}")
+        for (col,), parent, (key,) in self.s.tables[table]["fks"]:
+            if col in values and values[col] != "NULL":
+                self.known_there(col, values[col], parent, key)
+        self.do.append(dict(run=f"INSERT INTO {table} ({', '.join(values)}) VALUES ({', '.join(values.values())})", rows=1))
+
+    def known_there(self, col, value, parent, key):
+        """A value that points at another table must be a key there. A box that was picked from a list is, as a rule; what was typed may not be."""
+        n = self.hide("whole", select=self.select("COUNT(*) AS N", parent, f"{key} = {value}"), total=True)
+        may = [HOLE.fullmatch(value)[1]] if HOLE.fullmatch(value) else []
+        self.before.append(dict(unless=[n, "at least", "1"], say=f"There is no {col} {value if may else value.strip(chr(39))} in {parent}", empty_is_fine=may))
+
+    def save(self, about):
+        table, columns, key = self.source(about.get("in"), True)
+        rows, one = self.rows(about, table, columns, key, True)
+        values = self.filled(self.names(about, ("in",), ("where",)), table, columns, columns)
+        if not values:
+            raise Slip("needs a column to change and its new value")
+        if key in values:
+            raise Slip(f"{key} is the key of {table}, and a key stays as it is")
+        self.there(table, rows, one, f"There is no such row in {table}")
+        for (col,), parent, (parent_key,) in self.s.tables[table]["fks"]:
+            if col in values and values[col] != "NULL":
+                self.known_there(col, values[col], parent, parent_key)
+        self.do.append(dict(run=f"UPDATE {table} SET {', '.join(f'{c} = {v}' for c, v in values.items())} WHERE {rows}", rows=1))
+
+    def transfer(self, about):
+        if extra := self.names(about, ("in", "column", "amount", "from", "to", "else")):
+            raise Slip(f"does not know {', '.join(extra)}")
+        table, columns, key = self.source(about["in"], True)
+        col, say = about["column"], self.text(about["else"])
+        if (kind := self.column(columns, col, table)) not in NUMBERS:
+            raise Slip(f"{col} is {kind}, and only an amount can be transferred")
+        amount = self.value(about["amount"], kind, "amount")
+        (take, one), (give, other) = (self.rows(about, table, columns, key, True, side) for side in ("from", "to"))
+        self.refuse(amount, "more than", "0", "The amount must be more than 0")
+        self.there(table, take, one, f"There is no such row in {table} to take from")
+        self.there(table, give, other, f"There is no such row in {table} to give to")
+        self.refuse(self.hide("whole", select=self.select("COUNT(*) AS N", table, f"({take}) OR ({give})"), total=True), "is", "2", "It is there already: from and to are the same")
+        self.refuse(self.hide(kind, select=self.select(f"SUM({col}) AS N", table, take), total=True), "at least", amount, say)
+        self.do += [dict(run=f"UPDATE {table} SET {col} = {col} - {amount} WHERE {take}", rows=1), dict(run=f"UPDATE {table} SET {col} = {col} + {amount} WHERE {give}", rows=1)]
+
+    def remove(self, about):
+        if extra := self.names(about, ("in",), ("where",)):
+            raise Slip(f"does not know {', '.join(extra)}")
+        table, columns, key = self.source(about["in"], True)
+        rows, one = self.rows(about, table, columns, key, True)
+        self.there(table, rows, one, f"There is no such row in {table}")
+        gone = self.hide(columns[key], select=self.select(key, table, rows), none=None)
+        for child, t in self.s.tables.items():
+            for (col,), parent, _key in t["fks"]:
+                if parent == table:
+                    self.before.append(dict(when=self.select(t["pk"][0], child, f"{col} = {gone}"), say=f"It is still used in {child}, so it stays"))
+        self.do.append(dict(run=f"DELETE FROM {table} WHERE {rows}", rows=1))
+
+    def run(self, about):
+        """A statement of SQL, for what the words cannot say."""
+        if step := self.s.statement(about, [k for k in self.kinds if k[0] != "_"], self.where):
+            self.do.append(step)
+
+    def say(self, text):
+        self.said = self.text(text)

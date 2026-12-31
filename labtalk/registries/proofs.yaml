@@ -1209,6 +1209,23 @@ proofs:
     was opened and used by hand on the same day: a refused loan and a made one; the transcript does not
     hold that. It would be false if a broken rule left every case green. NOT covered: Windows. solution.run.ps1
     was run with PowerShell 7.4.6 on Linux, with stand-ins for the Windows programs.'
+- id: proof.gui.solution_words
+  label: A form's rules written as plain words do what the same rules in SQL do, and a changed word turns
+    a case red
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_words_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_words.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/book_shelf/solution.yaml
+  - dottalkpp/data/systems/solutions/art_room/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  - labtalk/lessons/student/from_a_problem_to_an_app_v0.md
+  notes: 'Linux cloud container, 2026-12-31 UTC. The book shelf passes the same 12 cases with its rules
+    as words and as SQL; the art room (19 cases) uses every word; six changed words each turn a named
+    case red; the lesson''s steps 3 to 5 were run with the lines copied from the lesson. It would be false
+    if a changed word left every case green. NOT covered: Windows, and pressing the buttons in the window
+    (the cases press them the way the window does).'
 - id: proof.gui.uidef_workbench_browse
   label: Generated Workbench live table and memo views
   state: source_defined

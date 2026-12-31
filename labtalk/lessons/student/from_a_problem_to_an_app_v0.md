@@ -75,12 +75,11 @@ the same book twice. Add this as the last line of the file, and run `-Check`. It
   - {do: LEND, with: {BOOK: B001, READER: R001}, get: refused, because: had it before}
 ```
 
-**5. Now the rule.** Add it under `process`, `LEND`, `refuse`, below the other two, with the same
-indent. Run `-Check` again.
+**5. Now the rule.** Read the steps under `process`, `LEND`, aloud. Add this one below the two other checks,
+with the same indent. Run `-Check` again.
 
 ```yaml
-      - when: SELECT LOAN FROM LOANS WHERE BOOK = {BOOK} AND READER = {READER}
-        say: "{name} had it before. Let someone else read it"
+    - check: {none in: LOANS, where: {BOOK: "{BOOK}", READER: "{READER}"}, else: "{name} had it before. Let someone else read it"}
 ```
 
 ## Expected Observations
@@ -107,7 +106,8 @@ The same program draws the boat company's and the creamery's apps. The drawing i
 3. An AI can write the whole file, the cases too. If it misunderstood the teacher, what will the cases say?
    Who can notice?
 4. Which rule in step 5 is checked first when Ana already has two books? Does it matter?
-5. Write the four lists for another problem: a sign-up sheet, a tool shed, a pet's medicine.
+5. Which steps of LEND only ask, and which one writes? Why must the asking come first?
+6. Write the four lists for another problem: a sign-up sheet, a tool shed, a pet's medicine.
 
 ## Where the comparison stops
 
@@ -117,7 +117,8 @@ The same program draws the boat company's and the creamery's apps. The drawing i
 
 ## Proof Links
 
-- `proof.gui.solution_file_book_shelf`: the example and the steps above, run on Linux
+- `proof.gui.solution_words`: the example and the steps above, with the rules as words, run on Linux
+- `proof.gui.solution_file_book_shelf`: the same with the rules as SQL, as the lesson first had them
 - `dottalkpp/data/systems/solutions/README.md`: what a solution file can hold
 
 ## Instructor Notes
@@ -133,5 +134,5 @@ A student who did not write the lesson follows it on Windows. The steps were run
 
 ## Credits
 
-The problem idea, "describe the problem", and input, process, output as its shape: Derald, the owner of this project.
+The problem idea, "describe the problem", input, process, output as its shape, and the task words that start with store, save, transfer and choose: Derald, the owner of this project.
 The solution file, its programs and this draft: Claude (Anthropic).

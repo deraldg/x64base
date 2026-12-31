@@ -60,15 +60,15 @@ input:
     button: Lend it
     about: The book goes out for {DAYS} days. Nobody may have more than {MOST} at once.
     boxes:
-      BOOK:   {ask: Book, choose: ON_SHELF, help: Only books that are on the shelf}
-      READER: {ask: Reader, choose: ALL_READERS}
+      BOOK:   {ask: Book, pick: ON_SHELF, help: Only books that are on the shelf}
+      READER: {ask: Reader, pick: ALL_READERS}
       DAY:    {ask: Day, type: date, if_empty: today}
   RETURN:
     title: Book came back
     button: It is back
     about: Puts the day on the loan. Then the book can be lent again.
     boxes:
-      LOAN: {ask: Loan, choose: OUT_NOW}
+      LOAN: {ask: Loan, pick: OUT_NOW}
       DAY:  {ask: Day, type: date, if_empty: today}
 
 choices:
@@ -79,29 +79,20 @@ choices:
   ALL_READERS: SELECT READER, NAME FROM READERS ORDER BY NAME
   OUT_NOW: SELECT LOAN, TITLE, NAME FROM OUT ORDER BY TITLE
 
-# ---- PROCESS: the rules. A form is refused when a `when` finds a row; else its `do` is done, all or nothing
+# ---- PROCESS: the rules, one word for each step. When a `check` fails, the form is refused with the sentence after `else`
 process:
   LEND:
-    find:
-      title: SELECT TITLE FROM BOOKS WHERE BOOK = {BOOK}
-      name:  SELECT NAME FROM READERS WHERE READER = {READER}
-    refuse:
-      - when: SELECT LOAN FROM LOANS WHERE BOOK = {BOOK} AND BACK IS NULL
-        say: "{title} is already out"
-      - when: SELECT READER FROM LOANS WHERE READER = {READER} AND BACK IS NULL GROUP BY READER HAVING COUNT(*) >= {MOST}
-        say: "{name} already has {MOST} books, and that is the most"
-    do:
-      - INSERT INTO LOANS (LOAN, BOOK, READER, LENT) VALUES ({new LOANS.LOAN}, {BOOK}, {READER}, {DAY})
-    say: "{name} has {title} for {DAYS} days"
+    - find:  {title: BOOKS.TITLE, name: READERS.NAME}
+    - check: {none in: LOANS, where: {BOOK: "{BOOK}", BACK: empty}, else: "{title} is already out"}
+    - check: {fewer than: "{MOST}", in: LOANS, where: {READER: "{READER}", BACK: empty}, else: "{name} already has {MOST} books, and that is the most"}
+    - store: {in: LOANS, LOAN: new, BOOK: "{BOOK}", READER: "{READER}", LENT: "{DAY}"}
+    - say:   "{name} has {title} for {DAYS} days"
   RETURN:
-    refuse:
-      - when: SELECT LOAN FROM LOANS WHERE LOAN = {LOAN} AND BACK IS NOT NULL
-        say: That loan is already back
-      - when: SELECT LOAN FROM LOANS WHERE LOAN = {LOAN} AND LENT > {DAY}
-        say: It cannot come back before it was lent
-    do:
-      - UPDATE LOANS SET BACK = {DAY} WHERE LOAN = {LOAN}
-    say: Loan {LOAN} is back
+    - find:  {back: LOANS.BACK, lent: LOANS.LENT}
+    - check: {that: "{back} is empty", else: That loan is already back}
+    - check: {that: "{DAY} at least {lent}", else: It cannot come back before it was lent}
+    - save:  {in: LOANS, BACK: "{DAY}"}
+    - say:   Loan {LOAN} is back
 
 # ---- OUTPUT: what we want to know. The first one is what the app opens on
 output:

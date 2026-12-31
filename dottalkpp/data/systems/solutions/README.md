@@ -20,7 +20,8 @@ On Linux: `./solution.run.sh book_shelf`, with `--check` or `--reset`. It needs 
 `house_app` and `house_app_check` built, as for every house app (`dottalkpp/data/apps/README.md`).
 
 The first example is [`book_shelf/solution.yaml`](book_shelf/solution.yaml). The lesson about it is
-`labtalk/lessons/student/from_a_problem_to_an_app_v0.md`.
+`labtalk/lessons/student/from_a_problem_to_an_app_v0.md`. The second, [`art_room/solution.yaml`](art_room/solution.yaml),
+uses every word a rule can have: two paint cupboards, teams with a limit, and jars that must be used first.
 
 ## Start your own
 
@@ -37,7 +38,7 @@ until it is right.
 | `kept` | the tables: columns, and the made-up rows the app starts with |
 | `input` | the forms: a title, a button, and boxes |
 | `choices` | what a box offers, each a SELECT: first the value it takes, then the words shown |
-| `process` | for each form, the rules: `find`, `refuse`, `do`, `say` |
+| `process` | for each form, the rules, one plain word for each step |
 | `output` | the lists and reports, each a SELECT with a caption for every column. The app opens on the first |
 | `try` | cases, each with the answer you expect |
 
@@ -46,20 +47,57 @@ until it is right.
 `from BOOKS` when it must be a key of that table. The first column of a kept table is its key. Put
 a table below the ones it points at. A day in a row can be `today` or `today-24`, so an example does not grow old.
 
-**A box** has `ask` and either `choose` (one of the choices) or `type` (`text`, `whole`, `number`,
+**A box** has `ask` and either `pick` (one of the choices) or `type` (`text`, `whole`, `number`,
 `money`, `date`, `check`). It can have `if_empty: today`, `optional: yes` and `help`. Give a box the
 name of the column it fills: that is how a choice knows its kind, and a text how long it can be.
 
-**The rules** are done in this order:
+**The rules** of a form are steps, done from top to bottom. Each is one word and what it is about:
 
-1. `find` looks a word up, to use in what is said: `title: SELECT TITLE FROM BOOKS WHERE BOOK = {BOOK}`.
-2. `refuse`: when the SELECT finds a row, the form is refused with that sentence. The first one that fits counts.
-3. `do`: INSERT, UPDATE or DELETE statements, all of them or none. Each must change one row, unless
-   it says how many: `{run: UPDATE ..., rows: 3}`. `{new LOANS.LOAN}` is the next free number.
-4. `say` tells what was done.
+```yaml
+process:
+  LEND:
+    - find:  {title: BOOKS.TITLE, name: READERS.NAME}
+    - check: {none in: LOANS, where: {BOOK: "{BOOK}", BACK: empty}, else: "{title} is already out"}
+    - store: {in: LOANS, LOAN: new, BOOK: "{BOOK}", READER: "{READER}", LENT: "{DAY}"}
+    - say:   "{name} has {title} for {DAYS} days"
+```
 
-`{BOOK}` in a statement is what was typed, written as a value of its own kind. Do not put quotes
-around it. Nothing typed can become part of the statement.
+| Word | What it does | Written as |
+| --- | --- | --- |
+| `find` | looks a value up | `{title: BOOKS.TITLE}` |
+| `choose` | takes the best row by a rule | `{batch: BATCHES.BATCH, first by: USE_BY, where: {LITERS: "at least {QTY}"}, else: ...}`, or `last by` |
+| `total` | counts rows, or adds up a column | `{loans: LOANS, where: {...}}`, `{owed: BILLS.AMOUNT}` |
+| `calculate` | works a value out | `{due: "{DAY} + 14", amount: "{QTY} * {price}"}` |
+| `decide` | gives one of two words | `{state: {if: "{owed} more than {limit}", then: WAITS, else: OK}}` |
+| `check` | refuses the form with the sentence after `else` | see below |
+| `store` | keeps a new row | `{in: LOANS, LOAN: new, BOOK: "{BOOK}"}` |
+| `save` | changes one row | `{in: LOANS, BACK: "{DAY}"}`, `{in: STOCK, where: {...}, JARS: "JARS - {QTY}"}` |
+| `transfer` | less in one row, more in another, both or neither | `{in: STOCK, column: JARS, amount: "{QTY}", from: {SHELF: 1}, to: {SHELF: 2}, else: ...}` |
+| `remove` | takes one row away | `{in: TEAMS}` |
+| `say` | tells what was done; always the last step | `"{title} is lent"` |
+
+Two more words live elsewhere: a person **picks** in a box, and rows are **sorted** in a choice or an output.
+
+- **Order.** The words down to `check` come first and write nothing. Then come `store`, `save`, `transfer` and
+  `remove`: all of them are done, or none.
+- **`{BOOK}`** is what was typed in that box, `{title}` what a step above found, `{DAYS}` one of the numbers.
+  `{today}` and `{today-7}` are days. Put quotes around a value that starts with `{`. Nothing typed can become part of a statement.
+- **`where`** says which rows, such as `{BOOK: "{BOOK}", BACK: empty}`. All of it must be true. A value can have
+  `not`, `before`, `after`, `less than`, `more than`, `at least` or `at most` before it, or be `empty` or `not empty`.
+  Without a `where`, `find`, `save` and `remove` take the row whose key is in the box of the same name.
+- **`check`** is one of these, with an `else`:
+  `{none in: LOANS, where: ...}`, `{some in: LOANS, where: ...}`,
+  `{fewer than: 2, in: LOANS, where: ...}` (also `more than`, `at least`, `at most`), or
+  `{that: "{DAY} at least {lent}"}` (also `is`, `is not`, `before`, `after`, `less than`, `more than`, `at most`).
+- **Checked for you.** A changed or removed row must be there, and be one row. A stored or saved key of
+  another table must be there. A transfer needs an amount above 0, two different rows, and enough to take. A row that
+  another table points at with `from` is not removed.
+
+**SQL, for what the words cannot say.** A step can be `run: UPDATE ...`, or `run: {run: UPDATE ..., rows: 3}` when it must change
+3 rows. `find` can take a whole SELECT, and `check: {no rows: SELECT ..., else: ...}` refuses when the SELECT finds a row. A form can also
+have all its rules as SQL, in four parts: `find`, `refuse` (each a `when` and a `say`), `do` and `say`.
+`test_solution.py` holds the book shelf that way, and both ways must pass the same cases. In SQL, `{new LOANS.LOAN}` is the next free
+number, and `{BOOK}` needs no quotes around it.
 
 **A case** either does a form or sees an output. They run in order, on a copy that is thrown away,
 so a case can count on the ones above it.
@@ -74,8 +112,8 @@ try:
 A case of a refusal needs `because`, words of the sentence you expect. Without it, a form refused
 for the wrong reason would look right.
 
-Statements are the SQL of our own engine. A SELECT can read an output by its name, like a table.
-YAML needs quotes around a sentence that starts with `{`, or has `: ` in it.
+Outputs and choices are SQL of our own engine. A SELECT can read an output by its name, like a table.
+YAML needs quotes around a sentence that starts with `{`, or has `: ` in it. Inside `{ }`, also when it has a comma.
 
 ## Ask an AI to write one
 
@@ -105,14 +143,17 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 
 - One column is the key of a table, not two together.
 - A page shows one list. The layout is always pages, buttons and a list.
-- A `do` cannot repeat a step for each row it finds, as an order with many lines needs. The sample
+- No step can be repeated for each row it finds, as an order with many lines needs. The sample
   companies do that with Python steps.
+- `decide` gives a word. It cannot choose between different steps.
+- `split`, `send`, `approve`, `import` and `export` are not words yet.
 - Nobody logs in. Anyone who opens the app can change any kept row in its table, past the
   rules of the forms.
 
 ## Files
 
 - `solution.py`: reads the file, makes the app, tries the cases
-- `solution_work.py`: carries out the rules when a button is pressed
+- `solution_words.py`: the words, checked against the tables and turned into steps
+- `solution_work.py`: carries out the steps when a button is pressed
 - `test_solution.py`: mistakes that must be named, and rules that must go wrong when broken.
   `python test_solution.py`, or with `--engine <dottalkpp>` for the ones that run the engine
