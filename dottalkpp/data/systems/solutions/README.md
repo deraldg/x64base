@@ -15,14 +15,16 @@ cd D:\code\ccode
 | `.\solution.run.ps1 book_shelf` | checks, makes, tries, and opens the app when every case went as expected |
 | `.\solution.run.ps1 book_shelf -Check` | the same without opening it; ends with 0 when all went as expected |
 | `.\solution.run.ps1 book_shelf -Reset` | opens it on the rows it started with; the old copy is moved aside |
+| `.\solution.run.ps1 -Look C:\old\books.csv` | shows what a customer's old file holds, and writes nothing |
 
-On Linux: `./solution.run.sh book_shelf`, with `--check` or `--reset`. It needs `dottalkpp`,
+On Linux: `./solution.run.sh book_shelf`, with `--check` or `--reset`, and `--look <file>`. It needs `dottalkpp`,
 `house_app` and `house_app_check` built, as for every house app (`dottalkpp/data/apps/README.md`).
 
 The first example is [`book_shelf/solution.yaml`](book_shelf/solution.yaml). The lesson about it is
 `labtalk/lessons/student/from_a_problem_to_an_app_v0.md`. The second, [`art_room/solution.yaml`](art_room/solution.yaml),
 has two paint cupboards, teams with a limit, and jars that must be used first. The third, [`seed_club/solution.yaml`](seed_club/solution.yaml),
-has orders with many lines, each filled from one or more bags.
+has orders with many lines, each filled from one or more bags. The fourth, [`old_library/solution.yaml`](old_library/solution.yaml),
+starts with the files of three old programs.
 
 ## Start your own
 
@@ -36,7 +38,7 @@ until it is right.
 | --- | --- |
 | `name`, `problem` | the title of the app, and the problem in the words of the person who has it |
 | `numbers` | numbers of the problem, such as `DAYS: 14`. `{DAYS}` stands for it everywhere below |
-| `kept` | the tables: columns, and the made-up rows the app starts with |
+| `kept` | the tables: columns, and the made-up rows the app starts with, or the old file they come from |
 | `input` | the forms: a title, a button, and boxes |
 | `choices` | what a box offers, each a SELECT: first the value it takes, then the words shown |
 | `process` | for each form, the rules, one plain word for each step |
@@ -146,6 +148,65 @@ for the wrong reason would look right.
 Outputs and choices are SQL of our own engine. A SELECT can read an output by its name, like a table.
 YAML needs quotes around a sentence that starts with `{`, or has `: ` in it. Inside `{ }`, also when it has a comma.
 
+## Start with a customer's own data
+
+A kept table can take its rows from an old file, with `import` in place of `rows`. Working out what the old file
+holds is the real work. Do it in four steps, and let the program check each one.
+
+1. **Look.** `.\solution.run.ps1 -Look C:\old\members.csv` shows each column: what it looks like, the longest value, how many are empty,
+   and examples. For a file without separators it shows the first lines under a ruler, and the places that are always empty.
+2. **Name.** Ask the customer what each column means. Ask for two things they know by heart: how many rows there are, and a total.
+3. **Map.** Say which old column fills which of ours. What nobody needs is named too, so that nothing is lost in silence.
+4. **Prove.** The program counts and adds up, loads the rows, and reads every value back from the engine to compare it. Then put a few rows
+   the customer knows under `try`.
+
+```yaml
+kept:
+  MEMBERS:
+    columns:
+      MEMBER: [whole, Number]
+      NAME:   [text 30, Name]
+      JOINED: [date, Joined]
+      OWES:   [money, Owes, may be empty]
+      KIND:   [text 8, Kind]
+    import:
+      file: old/members.csv
+      separator: semicolon
+      rows: 5
+      totals: {OWES: 1254.25}
+      columns: {MEMBER: Nr, NAME: Full name, JOINED: Joined, OWES: Owes, KIND: Kind}
+      left out: [Remarks]
+      dates: MM/DD/YYYY
+      empty: [n/a]
+      change: {KIND: {A: adult, C: child, S: senior}}
+```
+
+| Part | Holds |
+| --- | --- |
+| `file` | the old file, inside the folder of the solution. It is only read |
+| `rows` | how many rows the customer says there are. Always needed |
+| `columns` | our column, then theirs |
+| `left out` | their columns that nobody needs. One that is in neither place is an error |
+| `totals` | sums the customer knows, for columns of numbers |
+| `separator` | `comma`, `semicolon`, `tab` or `pipe`. Without it, `.csv` has commas, `.tsv` tabs and `.psv` pipes |
+| `fixed` | for lines of fixed lengths: `{number: 1-6, title: 7-36}`, a name for each column and its first and last place |
+| `table` | which table of a SQLite file (`.db`, `.sqlite`) |
+| `encoding` | `utf-8` when left out; `windows-1252`, or `cp437` and `cp850` for DOS files |
+| `dates` | how their days are written, such as `MM/DD/YYYY` or `YYYYMMDD`. A year of two digits is refused: it does not say its century |
+| `decimal` | `comma` when they write 1.234,50 |
+| `cents` | columns without a point, where 0001299 is 12.99 |
+| `empty` | words that mean nothing was filled in |
+| `change` | their codes, and ours |
+| `number` | our key, when they had none. The rows are numbered from 1 |
+
+It reads `.csv`, other separated text, lines of fixed lengths, `.json` (a list of rows, or one row on each line) and SQLite.
+From Access, Excel or a database server, save the table as CSV first.
+A problem is named with its line in the old file, and nothing is loaded until every one is solved.
+
+**Real customers' files** hold real people. Put them in a folder `private` inside your solution (`file: private/members.csv`): git ignores it.
+What the app makes from them, in `app`, is ignored too. Do not put such rows under `try`, and do not give the file to an AI
+unless the customer agreed.
+
 ## Ask an AI to write one
 
 Any AI will do, and none is needed. Give it this file, `book_shelf/solution.yaml`, and this request:
@@ -176,7 +237,8 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - A page shows one list. The layout is always pages, buttons and a list.
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
 - `decide` gives a word. It cannot choose between different steps.
-- `send`, `approve`, `import` and `export` are not words yet.
+- `send`, `approve` and `export` are not words yet.
+- `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.
 - Nobody logs in. Anyone who opens the app can change any kept row in its table, past the
   rules of the forms.
 
@@ -184,6 +246,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 
 - `solution.py`: reads the file, makes the app, tries the cases
 - `solution_words.py`: the words, checked against the tables and turned into steps
+- `solution_import.py`: reads a customer's old file, and maps it to our columns
 - `solution_work.py`: carries out the steps when a button is pressed
 - `test_solution.py`: mistakes that must be named, and rules that must go wrong when broken.
   `python test_solution.py`, or with `--engine <dottalkpp>` for the ones that run the engine

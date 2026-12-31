@@ -6,13 +6,15 @@
 # lane: AIF-120
 # owner: member.derald
 # status: experimental
-# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset]
+# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset] | -Look <file>
 # invoked_by: manual
 #
 #   .\solution.run.ps1                      lists the solutions
 #   .\solution.run.ps1 book_shelf           checks solution.yaml, makes the app, tries every case, and opens the app
 #   .\solution.run.ps1 book_shelf -Check    the same without opening it; ends with 0 when all went as expected
 #   .\solution.run.ps1 book_shelf -Reset    opens it on the rows it started with; the old copy is moved aside
+#   .\solution.run.ps1 -Look C:\old\books.csv    shows what a customer's old file holds, and writes nothing
+#                                           (-Separator semicolon, -Encoding windows-1252, -Table Books for SQLite)
 #
 # A thin wrapper: dottalkpp\data\systems\solutions\solution.py does the work, and
 # house_app.run.ps1 opens the app. The app is not opened when a case went wrong.
@@ -21,7 +23,11 @@ param(
     [Parameter(Position = 0)]
     [string]$Name = '',
     [switch]$Check,
-    [switch]$Reset
+    [switch]$Reset,
+    [string]$Look = '',
+    [string]$Table = '',
+    [string]$Separator = '',
+    [string]$Encoding = ''
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false   # solution.py answers with its exit code
@@ -30,6 +36,14 @@ $python = Join-Path $PSScriptRoot '.venv312\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $python)) { throw "This needs the house Python, which is not at $python. Make it: .\make_venv.ps1" }
 $maker = Join-Path $solutions 'solution.py'
 
+if ($Look) {
+    $more = @()
+    if ($Table) { $more += '--table', $Table }
+    if ($Separator) { $more += '--separator', $Separator }
+    if ($Encoding) { $more += '--encoding', $Encoding }
+    & $python -I $maker --look $Look @more
+    exit $LASTEXITCODE
+}
 if (-not $Name) {
     & $python -I $maker
     Write-Host 'Start one with: .\solution.run.ps1 <its name>'

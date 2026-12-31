@@ -1,0 +1,14 @@
+id: proof.gui.solution_import
+label: An app starts with the files of three old programs, and every value is read back and compared
+state: runtime_observed
+source: labtalk/proofs/runs/20261231_solution_import_cloud.txt
+item_id: dottalkpp/data/systems/solutions/solution_import.py
+return_code: 0
+related:
+- dottalkpp/data/systems/solutions/old_library/solution.yaml
+- dottalkpp/data/systems/solutions/test_solution.py
+notes: 'Linux cloud container, 2026-12-31 UTC. A small made-up library, 15 rows from separated text, lines of fixed
+  lengths and JSON. The rows are counted and added up against what the customer says, and after the engine loaded them
+  every value is read back and compared. It would be false if a value changed on the way: the tests change one by a
+  cent and one by a letter, and both are caught. A SQLite file is read in the tests only, without the engine. NOT covered:
+  Windows, a real customer''s file, and pressing the buttons in the window.'

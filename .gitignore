@@ -100,6 +100,8 @@ DartConfiguration.tcl
 /dottalkpp/data/systems/s4style_erp/app/data.old-*/
 # everything solution.py makes from solution.yaml
 /dottalkpp/data/systems/solutions/*/app/
+# a real customer's old files stay on the machine they were given to
+/dottalkpp/data/systems/solutions/*/private/
 /dottalkpp/data/lms/
 /dottalkpp/data/m365/
 /dottalkpp/data/logfile.txt
