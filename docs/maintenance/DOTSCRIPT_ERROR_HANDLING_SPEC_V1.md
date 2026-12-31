@@ -34,7 +34,7 @@ rule taken from an authority, **[new]** for an implementation choice.
 | --- | --- |
 | E15 Report an unclosed block | Specified in sec. 2 and built in source |
 | E4a Error probe (build plan M5) | Not specified here. M5 waits until AIF-218 has completed M3 |
-| E4b Wider error recording | Planned v2. E15 is the one owner-approved exception and covers unclosed blocks only |
+| E4b Wider error recording | Planned v2. Two owner-approved exceptions: E15, unclosed blocks only; and a refused LOCK or failed USE (2026-12-30, `DOTSCRIPT_STOP_ON_ERROR_LANE_V1.md`) |
 | TRY/CATCH, ON ERROR | Deferred (D5) |
 
 ## 2. Unclosed blocks (E15)

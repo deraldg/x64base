@@ -39,6 +39,8 @@
 //   LOCK WHO <n> reports the owner of record n when a lock is recorded.
 //   TABLE ON locks each changed record by itself; LOCK is not needed for that.
 //   A LOCK the user takes stays after COMMIT and ROLLBACK, until UNLOCK.
+//   A lock that is not granted is recorded as an error: STOP_ON_ERROR ERROR stops
+//   the script there, and ERROR_STATE() reads ERROR.
 //   LOCK mutates lock state but does not mutate table data.
 //
 // risk:
@@ -176,7 +178,7 @@ void cmd_LOCK(xbase::DbArea& a, std::istringstream& iss) {
     if (rest == "STATUS") { show_status(a); return; }
 
     if (!a.isOpen()) {
-        cli::cmdout::print_message(dottalk::helpdata::MessageId::LockNoTableOpenText);
+        cli::cmdout::emit_error(dottalk::helpdata::MessageId::LockNoTableOpenText, xbase::error::e_no_table_open());
         return;
     }
     const auto& me = xbase::locks::current_owner();
@@ -184,7 +186,7 @@ void cmd_LOCK(xbase::DbArea& a, std::istringstream& iss) {
     if (rest.empty()) {
         const std::uint64_t rn = a.recno64();
         if (rn == 0) {
-            cli::cmdout::print_message(dottalk::helpdata::MessageId::LockNoCurrentRecordText);
+            cli::cmdout::emit_error(dottalk::helpdata::MessageId::LockNoCurrentRecordText, xbase::error::e_invalid_current_record());
             return;
         }
         std::string err;
@@ -193,8 +195,9 @@ void cmd_LOCK(xbase::DbArea& a, std::istringstream& iss) {
                 dottalk::helpdata::MessageId::LockRecordLockedText,
                 {{"recno", std::to_string(rn)}});
         } else {
-            cli::cmdout::print_message(
+            cli::cmdout::emit_error(
                 dottalk::helpdata::MessageId::LockFailedText,
+                xbase::error::e_lock_refused(),
                 {{"detail", err}});
         }
         return;
@@ -210,8 +213,9 @@ void cmd_LOCK(xbase::DbArea& a, std::istringstream& iss) {
             }
             cli::cmdout::print_message(dottalk::helpdata::MessageId::LockTableLockedText);
         } else {
-            cli::cmdout::print_message(
+            cli::cmdout::emit_error(
                 dottalk::helpdata::MessageId::LockFailedText,
+                xbase::error::e_lock_refused(),
                 {{"detail", err}});
         }
         return;
@@ -246,8 +250,9 @@ void cmd_LOCK(xbase::DbArea& a, std::istringstream& iss) {
                 dottalk::helpdata::MessageId::LockRecordLockedText,
                 {{"recno", std::to_string(n)}});
         } else {
-            cli::cmdout::print_message(
+            cli::cmdout::emit_error(
                 dottalk::helpdata::MessageId::LockFailedText,
+                xbase::error::e_lock_refused(),
                 {{"detail", err}});
         }
     } catch (...) {
