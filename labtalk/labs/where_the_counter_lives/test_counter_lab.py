@@ -106,6 +106,18 @@ class TheCounter(unittest.TestCase):
         self.assertNotIn("failed", ben.say(LOCKED))
         self.assertEqual(self.ids("BYHAND"), "1 2 3 4 4 5")
 
+    def test_a_script_that_stops_without_its_lock(self):
+        ben = self.clerk()
+        careful = f"DOTSCRIPT {(HERE / 'ticket_careful.dts').as_posix()}"
+        self.me.say("SELECT 2", "USE COUNTERS", "LOCK TABLE", "VAR mine = NEXT_NO")
+        said = ben.say(careful)
+        self.assertIn("LOCK: failed", said)
+        self.assertIn("stopped (STOP_ON_ERROR", said)
+        self.me.say(*FINISH, "UNLOCK TABLE", "CLOSE")
+        self.assertEqual(self.ids("BYHAND"), "1 2 3 4")
+        self.assertNotIn("stopped", ben.say(careful))
+        self.assertEqual(self.ids("BYHAND"), "1 2 3 4 5")
+
 
 if __name__ == "__main__":
     unittest.main()

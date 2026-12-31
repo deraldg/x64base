@@ -210,9 +210,13 @@ Source: `src/cli/expr/fn_error.cpp`, catalog text in
   is recorded. `ERROR_CLEAR` resets `ERROR_STATE()` to `OK` but does not reset
   `ERROR_GEN()`.
 - Only failures recorded through the canonical error path appear. E4a does
-  not widen which failures are recorded.
+  not widen which failures are recorded. Since 2026-12-30 a LOCK that is not
+  granted and a USE that opens nothing are recorded as errors, and a USE of a
+  table that is open in another area as a warning.
 
-The documented pattern, the scripted poor-man's TRY (build plan M5 item 2):
+The documented pattern, the scripted poor-man's TRY (build plan M5 item 2).
+It needs STOP_ON_ERROR OFF, the default; otherwise the script stops before the
+IF:
 
 ```text
 ERROR_CLEAR

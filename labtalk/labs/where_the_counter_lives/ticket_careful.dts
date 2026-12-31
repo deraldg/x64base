@@ -1,0 +1,19 @@
+* ticket_careful.dts -- ticket_locked.dts, and it stops when it does not get
+* the lock. Then there is no ticket, and no wrong number.
+STOP_ON_ERROR ERROR
+SELECT 2
+USE COUNTERS
+LOCK TABLE
+VAR mine = NEXT_NO
+SELECT 1
+USE BYHAND
+APPEND
+REPLACE ID WITH $mine
+CLOSE
+SELECT 2
+REPLACE NEXT_NO WITH $mine + 1
+UNLOCK TABLE
+CLOSE
+SELECT 1
+? "BYHAND GAVE " + LTRIM(STR($mine))
+STOP_ON_ERROR OFF
