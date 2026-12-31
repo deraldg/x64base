@@ -1,0 +1,97 @@
+The rules of a solution as plain words: both examples, the lesson's steps, and the tests
+Date (UTC): 2026-12-31T17:34:57Z
+Platform: cloud container, Linux 6.18.44-fc-v5796, Python 3.13.18
+Tree: deraldg/x64base development @ df135a78c with solution_words.py added. The engine was built earlier the same day, before the last merges; no engine source is changed here.
+
+== solution.py book_shelf
+Classroom book shelf: 3 tables kept, 2 input forms, 4 reasons to refuse, 2 outputs, 12 cases
+  ok    BOOKS starts with 6 rows
+  ok    READERS starts with 4 rows
+  ok    LOANS starts with 5 rows
+  ok    output OUT can be asked: 3 rows
+  ok    output POPULAR can be asked: 6 rows
+  ok    choices ON_SHELF can be asked: 3 rows
+  ok    choices ALL_READERS can be asked: 4 rows
+  ok    choices OUT_NOW can be asked: 3 rows
+  ok    case 1: OUT shows 3 rows
+  ok    case 2: OUT shows TITLE Holes, STATE is LATE, DUE is today-10
+  ok    case 3: OUT shows TITLE Hatchet, STATE is ok
+  ok    case 4: LEND B004, R003: done. Cora Example has A Wrinkle in Time for 14 days
+  ok    case 5: OUT shows TITLE A Wrinkle in Time, NAME is Cora Example, DUE is today+14
+  ok    case 6: LEND B004, R004: refused. A Wrinkle in Time is already out
+  ok    case 7: LEND B006, R002: refused. Ben Example already has 2 books, and that is the most
+  ok    case 8: RETURN 2, today-40: refused. It cannot come back before it was lent
+  ok    case 9: RETURN 2: done. Loan 2 is back
+  ok    case 10: RETURN 2: refused. That loan is already back
+  ok    case 11: LEND B006, R002: done. Ben Example has Number the Stars for 14 days
+  ok    case 12: POPULAR shows BOOK B001, TIMES is 2
+All went as expected
+return code 0
+
+== solution.py art_room
+Art room paint: 3 tables kept, 4 input forms, 4 reasons to refuse, 2 outputs, 19 cases
+  ok    TEAMS starts with 3 rows
+  ok    SHELVES starts with 4 rows
+  ok    SALES starts with 1 rows
+  ok    output STOCK can be asked: 4 rows
+  ok    output TAKEN can be asked: 1 rows
+  ok    choices TEAMS_NOW can be asked: 3 rows
+  ok    choices COLORS can be asked: 2 rows
+  ok    choices WAITING can be asked: 0 rows
+  ok    case 1: TAKE T1, Red, 2: done. Mural team: 2 Red from North, 4.70. OK
+  ok    case 2: STOCK shows SHELF 2, JARS is 0
+  ok    case 3: TAKE T1, Red, 3: done. Mural team: 3 Red from North, 7.05. OK
+  ok    case 4: STOCK shows SHELF 1, JARS is 3
+  ok    case 5: TAKEN shows SALE 3, AMOUNT is 7.05, PAY_BY is today+14, STATE is OK
+  ok    case 6: TAKE T1, Red, 9: refused. No shelf has 9 jars of Red
+  ok    case 7: TAKE T1, Red, 0: refused. Take at least one jar
+  ok    case 8: TAKE T2, Blue, 3: done. Poster team: 3 Blue from North, 9.30. WAITS
+  ok    case 9: AGREE 4: done. Sale 4 is agreed
+  ok    case 10: AGREE 4: refused. That sale does not wait
+  ok    case 11: CARRY 3, 4, 2: done. 2 Blue carried
+  ok    case 12: STOCK shows SHELF 3, JARS is 0
+  ok    case 13: STOCK shows SHELF 4, JARS is 3
+  ok    case 14: CARRY 3, 4, 1: refused. There are not that many jars
+  ok    case 15: CARRY 4, 4, 1: refused. It is there already: from and to are the same
+  ok    case 16: CARRY 4, 1, 1: refused. That shelf holds Red, not Blue
+  ok    case 17: CARRY 4, 3, -1: refused. The amount must be more than 0
+  ok    case 18: LEAVE T1: refused. It is still used in SALES, so it stays
+  ok    case 19: LEAVE T3: done. New team is off the list
+All went as expected
+return code 0
+
+== the lesson's steps 3 to 5, with the lines copied from the lesson (lines that went well are left out)
+== step 3
+Classroom book shelf: 3 tables kept, 2 input forms, 4 reasons to refuse, 2 outputs, 12 cases
+  WRONG case 7: LEND B006, R002: done. Ben Example has Number the Stars for 14 days
+         you expected refused, because: already has 2 books
+  WRONG case 11: LEND B006, R002: refused. Number the Stars is already out
+         you expected done
+2 went wrong
+== step 4
+Classroom book shelf: 3 tables kept, 2 input forms, 4 reasons to refuse, 2 outputs, 13 cases
+  WRONG case 13: LEND B001, R001: done. Ana Example has Charlotte's Web for 14 days
+         you expected refused, because: had it before
+1 went wrong
+== step 5
+Classroom book shelf: 3 tables kept, 2 input forms, 5 reasons to refuse, 2 outputs, 13 cases
+All went as expected
+
+== test_solution.py --engine
+test_a_key_that_is_not_there (__main__.Cases.test_a_key_that_is_not_there) ... ok
+test_a_rule_one_off_is_caught (__main__.Cases.test_a_rule_one_off_is_caught) ... ok
+test_a_rule_taken_out_is_caught (__main__.Cases.test_a_rule_taken_out_is_caught) ... ok
+test_a_wrong_list_is_caught (__main__.Cases.test_a_wrong_list_is_caught) ... ok
+test_a_wrong_word_is_caught (__main__.Cases.test_a_wrong_word_is_caught) ... ok
+test_the_engines_reason_is_shown (__main__.Cases.test_the_engines_reason_is_shown) ... ok
+test_the_example_goes_as_expected (__main__.Cases.test_the_example_goes_as_expected) ... ok
+test_what_is_typed_stays_a_value (__main__.Cases.test_what_is_typed_stays_a_value) ... ok
+test_each_mistake_is_named (__main__.Mistakes.test_each_mistake_is_named) ... ok
+test_each_wrong_word_is_named (__main__.Mistakes.test_each_wrong_word_is_named) ... ok
+test_the_examples_are_right (__main__.Mistakes.test_the_examples_are_right) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 13.654s
+
+OK
+return code 0

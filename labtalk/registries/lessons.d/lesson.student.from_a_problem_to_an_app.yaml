@@ -13,6 +13,7 @@ concepts:
 - concept.program.input_process_output
 proofs:
 - proof.gui.solution_file_book_shelf
+- proof.gui.solution_words
 related:
 - ../dottalkpp/data/systems/solutions/README.md
 - ../dottalkpp/data/systems/solutions/book_shelf/solution.yaml

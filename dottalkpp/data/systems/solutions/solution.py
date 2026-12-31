@@ -39,6 +39,7 @@ import yaml  # noqa: E402
 import uidef  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.app_maker import App, as_json, table_csv  # noqa: E402
+from solution_words import Rules  # noqa: E402
 from solution_work import HOLE, day_of  # noqa: E402
 
 NAME = re.compile(r"[A-Z][A-Z0-9_]{0,9}")
@@ -145,6 +146,8 @@ class Solution:
         def put(m):
             if m[1] in self.numbers:
                 return self.numbers[m[1]]
+            if m[1].startswith("today") and day_of(m[1]):
+                return m[0]
             if m[1].startswith("new "):
                 table, column = m[1][4:].split(".")
                 if column not in {c[0] for c in self.tables.get(table, {}).get("cols", ()) if c[1] == "I"}:
@@ -153,6 +156,24 @@ class Solution:
                 self.say(where, f"{{{m[1]}}} is nothing here. It can be " + (", ".join(known) or "one of the numbers"))
             return m[0]
         return " ".join(HOLE.sub(put, text).split())
+
+    def with_numbers(self, text):
+        return HOLE.sub(lambda m: self.numbers.get(m[1], m[0]), text) if isinstance(text, str) else ""
+
+    def statement(self, step, known, where):
+        """One INSERT, UPDATE or DELETE, and how many rows it must change."""
+        step = step if isinstance(step, dict) else {"run": step}
+        if not all(isinstance(v, str) for v in step.values()) or not set(step) <= {"run", "rows"}:
+            self.say(where, "write a step as one statement, or as {run: a statement, rows: 3}")
+            return None
+        sql, rows = self.filled(step.get("run", ""), known, where), step.get("rows", "1")
+        target = re.match(r"(?:INSERT INTO|UPDATE|DELETE FROM) (\w+)\b", sql, re.I)
+        if not target or target[1] not in self.tables or ";" in sql or "&&" in sql or not re.fullmatch(r"[1-9]\d*", rows):
+            self.say(where, "must be an INSERT INTO, UPDATE or DELETE FROM one of the kept tables, without ; or &&")
+            return None
+        if not sql.upper().startswith("INSERT") and not re.search(r"\bWHERE\b", sql, re.I):
+            self.say(where, "an UPDATE or DELETE needs a WHERE, or it changes every row")
+        return dict(run=sql, rows=int(rows))
 
     def select(self, text, known, where):
         text = self.filled(text, known, where)
@@ -165,6 +186,8 @@ class Solution:
         before = len(self.problems)
         for part, inner in (("kept", "columns"), ("output", "columns"), ("input", "boxes"), ("process", "find")):
             for name, thing in self.part(self.doc, part, part).items():
+                if part == "process" and isinstance(thing, list):
+                    continue                # the rules as plain words: solution_words.py
                 if not isinstance(thing, dict):
                     self.say(f"{part}, {name}", f"must hold names with something after each, such as {inner}")
                 elif thing.get(inner) and not isinstance(thing[inner], dict):
@@ -247,6 +270,7 @@ class Solution:
             self.pages.append((name, o.get("title") or name.capitalize(), "V_" + name, buttons))
         self.choices = {"C_" + n: self.select(s, (), f"choices, {n}") for n, s in self.part(doc, "choices", "choices").items()}
         # ---- input and process
+        self.checks = 0         # how many reasons to refuse the file gives
         self.forms, self.plan, process = {}, {}, self.part(doc, "process", "process")
         for name in process:
             if name not in forms:
@@ -292,14 +316,14 @@ class Solution:
             if box in self.numbers:
                 self.say(here, "one of the numbers has that name already")
             if not isinstance(spec, dict):
-                self.say(here, "write it as {ask: Book, choose: ON_SHELF} or {ask: Day, type: date}")
+                self.say(here, "write it as {ask: Book, pick: ON_SHELF} or {ask: Day, type: date}")
                 continue
-            self.only(spec, ("ask", "choose", "type", "if_empty", "optional", "help"), here)
-            choose, kind = spec.get("choose"), spec.get("type")
+            self.only(spec, ("ask", "pick", "choose", "type", "if_empty", "optional", "help"), here)
+            choose, kind = spec.get("pick") or spec.get("choose"), spec.get("type")        # choose is the older spelling
             if choose and "C_" + choose not in self.choices:
-                self.say(here, f"choose: choices has no {choose}")
+                self.say(here, f"pick: choices has no {choose}")
             if bool(choose) == bool(kind):
-                self.say(here, "needs either choose or type")
+                self.say(here, "needs either pick or type")
             if kind and kind not in BOX_TYPES:
                 self.say(here, f"{kind} is no type. The types are {', '.join(BOX_TYPES)}")
             column, wide = self.kinds.get(box, ("text", 0))      # the column with that name says the kind of a choice, and how long a text can be
@@ -316,37 +340,32 @@ class Solution:
         self.forms[name] = (title, f.get("button") or title, title, about, fields)
         # its rules
         where = f"process, {name}"
+        if isinstance(rules, list):
+            self.checks += sum(isinstance(x, dict) and ("check" in x or "transfer" in x) for x in rules)
+            self.plan[name] = dict(boxes=boxes, rules=Rules(self, name, boxes).read(rules))
+            return
         if not isinstance(rules, dict):
             self.say(where, "is missing: every form needs what it does")
             return
         self.only(rules, ("find", "refuse", "do", "say"), where)
-        known, find, refuse, do = list(boxes), {}, [], []
+        known, before, do = list(boxes), [], []
         for word, sql in self.part(rules, "find", where).items():
             if not re.fullmatch(r"[a-z][a-z0-9_]*", word):
                 self.say(where, f"find: write {word} in small letters, so that it is not taken for a box")
-            find[word] = self.expanded(self.select(sql, known, f"{where}, find {word}"))
+            before.append(dict(word=word, kind="any", select=self.expanded(self.select(sql, known, f"{where}, find {word}"))))
             known.append(word)
         for rule in self.part(rules, "refuse", where, list):
             if not isinstance(rule, dict) or set(rule) != {"when", "say"}:
                 self.say(where, "each refuse needs a when and a say")
                 continue
-            refuse.append(dict(when=self.expanded(self.select(rule["when"], known, f"{where}, refuse")), say=self.filled(rule["say"], known, f"{where}, refuse")))
+            self.checks += 1
+            before.append(dict(when=self.expanded(self.select(rule["when"], known, f"{where}, refuse")), say=self.filled(rule["say"], known, f"{where}, refuse")))
         for step in self.part(rules, "do", where, list):
-            step = step if isinstance(step, dict) else {"run": step}
-            if not all(isinstance(v, str) for v in step.values()) or not set(step) <= {"run", "rows"}:
-                self.say(f"{where}, do", "write a step as one statement, or as {run: a statement, rows: 3}")
-                continue
-            sql, rows = self.filled(step.get("run", ""), known, f"{where}, do"), step.get("rows", "1")
-            target = re.match(r"(?:INSERT INTO|UPDATE|DELETE FROM) (\w+)\b", sql, re.I)
-            if not target or target[1] not in self.tables or ";" in sql or "&&" in sql or not re.fullmatch(r"[1-9]\d*", rows):
-                self.say(f"{where}, do", "must be an INSERT INTO, UPDATE or DELETE FROM one of the kept tables, without ; or &&")
-                continue
-            if not sql.upper().startswith("INSERT") and not re.search(r"\bWHERE\b", sql, re.I):
-                self.say(f"{where}, do", "an UPDATE or DELETE needs a WHERE, or it changes every row")
-            do.append(dict(run=sql, rows=int(rows)))
+            if done := self.statement(step, known, f"{where}, do"):
+                do.append(done)
         if not rules.get("say"):
             self.say(where, "has no say: what the form tells when it is done")
-        self.plan[name] = dict(boxes=boxes, rules=dict(find=find, refuse=refuse, do=do, say=self.filled(rules.get("say") or "", known, f"{where}, say")))
+        self.plan[name] = dict(boxes=boxes, rules=dict(before=before, do=do, say=self.filled(rules.get("say") or "", known, f"{where}, say"), kinds={}))
 
     def expanded(self, sql):
         """A rule can read an output. The engine knows tables only, so the output's SELECT goes in its place, as uidef.py does for a screen."""
@@ -573,7 +592,7 @@ def main() -> int:
         for p in s.problems:
             print("  " + p)
         return 1
-    print(f"{s.name}: {len(s.tables)} tables kept, {len(s.forms)} input forms, {sum(len(p['rules']['refuse']) for p in s.plan.values())} reasons to refuse, {len(s.lists)} outputs, {len(s.cases)} cases")
+    print(f"{s.name}: {len(s.tables)} tables kept, {len(s.forms)} input forms, {s.checks} reasons to refuse, {len(s.lists)} outputs, {len(s.cases)} cases")
     if a.read:
         return 0
     if not a.engine or not a.engine.is_file():

@@ -1,0 +1,159 @@
+# The second example. It uses every word a rule can have. The book shelf is the easier one to read first.
+#   .\solution.run.ps1 art_room
+
+name: Art room paint
+
+problem: >
+  Teams buy paint from two cupboards. The jar that must be used first should go first. Each team
+  has a limit: over it, the teacher has to agree before the team gets the paint. Sometimes we carry jars from
+  one cupboard to the other, and the numbers never match afterwards.
+
+kept:
+  TEAMS:
+    about: The teams (made up)
+    columns:
+      TEAM:   [text 4, Team]
+      NAME:   [text 30, Name]
+      LIMIT:  [money, May spend]
+    rows:
+      - [T1, Mural team, 20.00]
+      - [T2, Poster team, 9.00]
+      - [T3, New team, 5.00]
+  SHELVES:
+    about: Jars in each cupboard, by color and the day they must be used
+    columns:
+      SHELF:  [whole, Shelf]
+      ROOM:   [text 10, Cupboard]
+      COLOR:  [text 12, Color]
+      USE_BY: [date, Use by]
+      JARS:   [whole, Jars]
+      PRICE:  [money, Price]
+    rows:
+      - [1, North, Red, today+90, 6, 2.35]
+      - [2, North, Red, today+20, 2, 2.35]
+      - [3, North, Blue, today+60, 5, 3.10]
+      - [4, South, Blue, today+60, 1, 3.10]
+  SALES:
+    about: What each team took
+    columns:
+      SALE:   [whole, Sale]
+      TEAM:   [text 4, Team, from TEAMS]
+      SHELF:  [whole, Shelf, from SHELVES]
+      QTY:    [whole, Jars]
+      AMOUNT: [money, Amount]
+      PAY_BY: [date, Pay by]
+      STATE:  [text 6, State]
+    rows:
+      - [1, T1, 3, 1, 3.10, today+5, OK]
+
+input:
+  TAKE:
+    title: Take paint
+    button: Take it
+    boxes:
+      TEAM:  {ask: Team, pick: TEAMS_NOW}
+      COLOR: {ask: Color, pick: COLORS}
+      QTY:   {ask: Jars, type: whole}
+  CARRY:
+    title: Carry jars
+    button: Carried
+    boxes:
+      FROM_SHELF: {ask: From shelf, type: whole}
+      TO_SHELF:   {ask: To shelf, type: whole}
+      QTY:        {ask: Jars, type: whole}
+  AGREE:
+    title: Teacher agrees
+    button: Agreed
+    boxes:
+      SALE: {ask: Sale, pick: WAITING}
+  LEAVE:
+    title: Team leaves
+    button: Take it off the list
+    boxes:
+      TEAM: {ask: Team, pick: TEAMS_NOW}
+
+choices:
+  TEAMS_NOW: SELECT TEAM, NAME FROM TEAMS ORDER BY NAME
+  COLORS: SELECT COLOR, SUM(JARS) AS JARS FROM SHELVES GROUP BY COLOR ORDER BY COLOR
+  WAITING: SELECT SALE, NAME, AMOUNT FROM TAKEN WHERE STATE = 'WAITS' ORDER BY SALE
+
+process:
+  TAKE:
+    - check:     {that: "{QTY} more than 0", else: Take at least one jar}
+    - find:      {name: TEAMS.NAME, limit: TEAMS.LIMIT}
+    # the shelf with enough jars, whose jars must be used first
+    - choose:    {shelf: SHELVES.SHELF, price: SHELVES.PRICE, room: SHELVES.ROOM, first by: USE_BY,
+                  where: {COLOR: "{COLOR}", JARS: "at least {QTY}", USE_BY: "at least today"}, else: "No shelf has {QTY} jars of {COLOR}"}
+    - total:     {spent: SALES.AMOUNT, where: {TEAM: "{TEAM}"}}
+    - calculate: {amount: "{QTY} * {price}", after: "{spent} + {amount}", pay_by: "{today} + 14"}
+    - decide:    {state: {if: "{after} more than {limit}", then: WAITS, else: OK}}
+    - store:     {in: SALES, SALE: new, TEAM: "{TEAM}", SHELF: "{shelf}", QTY: "{QTY}", AMOUNT: "{amount}", PAY_BY: "{pay_by}", STATE: "{state}"}
+    - save:      {in: SHELVES, where: {SHELF: "{shelf}"}, JARS: "JARS - {QTY}"}
+    - say:       "{name}: {QTY} {COLOR} from {room}, {amount}. {state}"
+  CARRY:
+    - find:     {color: SHELVES.COLOR, where: {SHELF: "{FROM_SHELF}"}}
+    - find:     {other: SHELVES.COLOR, where: {SHELF: "{TO_SHELF}"}}
+    - check:    {that: "{color} is {other}", else: "That shelf holds {other}, not {color}"}
+    - transfer: {in: SHELVES, column: JARS, amount: "{QTY}", from: {SHELF: "{FROM_SHELF}"}, to: {SHELF: "{TO_SHELF}"}, else: There are not that many jars}
+    - say:      "{QTY} {color} carried"
+  AGREE:
+    - check: {some in: SALES, where: {SALE: "{SALE}", STATE: WAITS}, else: That sale does not wait}
+    - save:  {in: SALES, STATE: OK}
+    - say:   Sale {SALE} is agreed
+  LEAVE:
+    - find:   {name: TEAMS.NAME}
+    - remove: {in: TEAMS}
+    - say:    "{name} is off the list"
+
+output:
+  STOCK:
+    title: Paint now
+    about: Jars in the cupboards, the ones to use first at the top
+    buttons: [TAKE, CARRY]
+    columns:
+      SHELF:  [whole, Shelf]
+      ROOM:   [text 10, Cupboard]
+      COLOR:  [text 12, Color]
+      USE_BY: [date, Use by]
+      JARS:   [whole, Jars]
+    select: SELECT SHELF, ROOM, COLOR, USE_BY, JARS FROM SHELVES ORDER BY USE_BY, SHELF
+  TAKEN:
+    title: Taken
+    about: What each team took
+    buttons: [AGREE]
+    columns:
+      SALE:   [whole, Sale]
+      NAME:   [text 30, Team]
+      COLOR:  [text 12, Color]
+      QTY:    [whole, Jars]
+      AMOUNT: [money, Amount]
+      PAY_BY: [date, Pay by]
+      STATE:  [text 6, State]
+    select: >
+      SELECT s.SALE AS SALE, t.NAME AS NAME, h.COLOR AS COLOR, s.QTY AS QTY, s.AMOUNT AS AMOUNT, s.PAY_BY AS PAY_BY, s.STATE AS STATE
+      FROM SALES s JOIN TEAMS t ON t.TEAM = s.TEAM JOIN SHELVES h ON h.SHELF = s.SHELF ORDER BY SALE
+
+try:
+  # choose: shelf 2 must be used first, but it has only 2 jars, so 3 jars come from shelf 1
+  - {do: TAKE, with: {TEAM: T1, COLOR: Red, QTY: 2}, get: done, because: "4.70. OK"}
+  - {see: STOCK, where: {SHELF: 2}, shows: {JARS: 0}}
+  - {do: TAKE, with: {TEAM: T1, COLOR: Red, QTY: 3}, get: done, because: "7.05. OK"}
+  - {see: STOCK, where: {SHELF: 1}, shows: {JARS: 3}}
+  - {see: TAKEN, where: {SALE: 3}, shows: {AMOUNT: 7.05, PAY_BY: today+14, STATE: OK}}
+  - {do: TAKE, with: {TEAM: T1, COLOR: Red, QTY: 9}, get: refused, because: No shelf has 9 jars of Red}
+  - {do: TAKE, with: {TEAM: T1, COLOR: Red, QTY: 0}, get: refused, because: at least one}
+  # decide: 3 blue cost 9.30, and the poster team may spend 9.00
+  - {do: TAKE, with: {TEAM: T2, COLOR: Blue, QTY: 3}, get: done, because: WAITS}
+  - {do: AGREE, with: {SALE: 4}, get: done}
+  - {do: AGREE, with: {SALE: 4}, get: refused, because: does not wait}
+  # transfer: both shelves change, or neither
+  - {do: CARRY, with: {FROM_SHELF: 3, TO_SHELF: 4, QTY: 2}, get: done}
+  - {see: STOCK, where: {SHELF: 3}, shows: {JARS: 0}}
+  - {see: STOCK, where: {SHELF: 4}, shows: {JARS: 3}}
+  - {do: CARRY, with: {FROM_SHELF: 3, TO_SHELF: 4, QTY: 1}, get: refused, because: not that many}
+  - {do: CARRY, with: {FROM_SHELF: 4, TO_SHELF: 4, QTY: 1}, get: refused, because: the same}
+  - {do: CARRY, with: {FROM_SHELF: 4, TO_SHELF: 1, QTY: 1}, get: refused, because: "holds Red, not Blue"}
+  - {do: CARRY, with: {FROM_SHELF: 4, TO_SHELF: 3, QTY: -1}, get: refused, because: more than 0}
+  # remove: a team that took paint stays
+  - {do: LEAVE, with: {TEAM: T1}, get: refused, because: still used in SALES}
+  - {do: LEAVE, with: {TEAM: T3}, get: done}
