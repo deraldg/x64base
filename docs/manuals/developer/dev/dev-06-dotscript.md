@@ -242,6 +242,25 @@ TRY/CATCH stays deferred (D5).
   error state. Spec: `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`
   sec. 2. Proof: `REGRESSION RUN DOTSCRIPT_UNCLOSED_BLOCKS`.
 
+## Curated regression suite
+
+Since 2026-12-30, `REGRESSION CURATED SUITE` runs six DotScript 1.0 specs
+after `DEF_FAMILY` and before `SQLMODE_SMOKE`:
+`DOTSCRIPT_ARRAY_ASSIGN`, `DOTSCRIPT_FUNC`, `DOTSCRIPT_NEST`,
+`DOTSCRIPT_ARRAY_CALLS`, `DEFPROMO` and `DOTSCRIPT_UNCLOSED_BLOCKS` (`src/cli/cmd_regression.cpp`).
+The curated suite runs 45 entries: 43 registered specs plus the `FIXTUREDET` and `GRPMINT` arms.
+`DOTSCRIPT_ERRPROBE` remains explicit-run (`REGRESSION RUN DOTSCRIPT_ERRPROBE`), because its Phase 2
+deliberately leaves `STOP_ON_ERROR` on.
+
+FUNCTION definitions remain registered for the rest of the session (F29);
+there is no command that removes a FUNCTION, and `UNDEFFN` does not remove one.
+The promoted specs use distinct `DSF_`, `DSN_`, `DSC_` and `DP_` prefixes for them.
+`DEFPROMO` checks its listing blocks for its own entries, and `DEF_FAMILY`, the
+only other curated spec that grades a definition listing, lists DEFFN and DEFCMD
+definitions rather than FUNCTION definitions. The graders compare English text:
+REGRESSION runs every spec in English and restores the console's message language
+afterwards (`RunLanguageGuard` in `src/cli/cmd_regression.cpp`).
+
 ## Message ids
 
 The function messages are catalogued and localizable in

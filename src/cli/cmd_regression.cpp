@@ -1024,6 +1024,60 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true                       // "Unknown command:" is cmdout, not cout
     },
     {
+        "DOTSCRIPT_ARRAY_ASSIGN",
+        "dotscript_array_assign_regression.dts",
+        "DOTSCRIPT INDEXED ASSIGNMENT (AIF-038, 2026-12-29 PT; arrays spec sec. 8, 9, 11, 13, 29). VAR name[i] = expr, or the bare $name[i] = expr, replaces one element of an existing array. DotscriptArrayAssignV1 grades 32 markers and 17 message blocks. A_T1 one element replaced, neighbours kept, any type; A_T2 computed, whole-decimal and function indexes; A_T3 nested [i][j] and [i,j]; A_T4 a write is seen through every holder of the shared array, rebinding is separate; A_T5 inside LOOP and IF; A_T6 ARRAY_EXPECTED, ARRAY_INDEX_RANGE (no growth), ARRAY_INDEX_TYPE, ARRAY_INTERMEDIATE_TYPE and ARRAY_CYCLE (direct and indirect) refuse and change nothing; A_T7 the bare form in the same shapes, with the same refusals, and $name = expr without a subscript still assigns nothing (its Unknown command line is expected). NOT CLAIMED: --script and STOP_ON_ERROR, which src/tests/test_array_assign_cli.py runs; array parameters of functions (F_T6 of AIF-218); array functions and the comma form on reads. Fixture-free; mints no catalog row. Explicit-run until soaked. PROMOTED TO THE DEFAULT SUITE 2026-12-30 (owner approval, 2026-12-30 PT), after two PASS runs of DotscriptArrayAssignV1 on one unchanged Linux wsl-lean build, banner 'dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42)' (32 markers and 17 message blocks; coordination/SOAK_EVIDENCE.md). The earlier sentence 'Explicit-run until soaked.' records the condition before promotion. SESSION STATE: sets ECHO OFF and does not restore it, the state DEF_FAMILY also leaves. STOP_ON_ERROR remains OFF, the same state DEF_FAMILY leaves; each of the six promoted specs sets it OFF at its own start, and SQLMODE_SMOKE does too. Opens and closes no table and changes no path. Its session variables carry the DSA prefix and remain for the session. Mints no catalog row (mints_catalog is false). ORDER: follows DEF_FAMILY and hands off to DOTSCRIPT_FUNC; the curated suite went from 39 entries to 45.",
+        true,    // PROMOTED 2026-12-30 -- two PASS on one build, coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::DotscriptArrayAssignV1,
+        true    // ARRAY_* messages print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_FUNC",
+        "dotscript_functions_regression.dts",
+        "DOTSCRIPT FUNCTIONS, FRAMES, LOCAL AND RETURN (AIF-218, pointing at AIF-109; build plan M3, 2026-12-29 PT). A FUNCTION is defined inline with its parameters on the signature line (D1, D3); a LOCAL is declared and is visible to callees, and an inner declaration shadows it (D2); the call depth stops at 1000 (D4). DotscriptFuncV1 grades 44 markers and 11 message blocks. F_T1 a result used in an expression; F_T2 positional binding; F_T3 FUNC_PARAM_COUNT, body not run, no value stored; F_T4 LOCAL shadows a global; F_T5 callees read the caller's local and an inner shadow wins; F_T6 an array parameter is shared with the caller and rebinding it stays local (C1, F11; uses AIF-038 indexed assignment); F_T7 factorial recursion; F_T8 frame 1000 runs, frame 1001 is FUNC_DEPTH, the session is healthy after; F_T9 FUNC_REDEFINE_BUILTIN; F_T10 calls inside SCAN and LOOP bodies; F_T11-F_T15 and F_T17 from functions spec sec. 14. NOT CLAIMED: --script (F_T16), which src/tests/test_dotscript_functions_cli.py runs beside DOTSCRIPT; loops inside bodies (M4; DOTSCRIPT_NEST proves them since 2026-12-29); that a refusal is recorded for STOP_ON_ERROR. Disposable SANDBOX DSFREGR erased at the end; mints no catalog row. Explicit-run until soaked. PROMOTED TO THE DEFAULT SUITE 2026-12-30 (owner approval, 2026-12-30 PT), after two PASS runs of DotscriptFuncV1 on one unchanged Linux wsl-lean build, banner 'dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42)' (44 markers and 11 message blocks; coordination/SOAK_EVIDENCE.md). The earlier sentence 'Explicit-run until soaked.' records the condition before promotion. SESSION STATE: sets ECHO OFF and does not restore it, the state DEF_FAMILY also leaves. STOP_ON_ERROR remains OFF, the same state DEF_FAMILY leaves; each of the six promoted specs sets it OFF at its own start, and SQLMODE_SMOKE does too. Closes any open tables at the start and at the end; its throwaway SANDBOX table DSFREGR is erased. REGRESSION restores the DBF, INDEXES and LMDB path slots afterwards. Prefixed DSF_ functions and dsf_ variables remain for the session. Mints no catalog row (mints_catalog is false). ORDER: follows DOTSCRIPT_ARRAY_ASSIGN and hands off to DOTSCRIPT_NEST; the curated suite went from 39 entries to 45.",
+        true,    // PROMOTED 2026-12-30 -- two PASS on one build, coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::DotscriptFuncV1,
+        true    // FUNC_* messages print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_NEST",
+        "dotscript_nesting_regression.dts",
+        "DOTSCRIPT NESTED SUBSCRIPTS AND NESTED BLOCKS (AIF-218, pointing at AIF-109; build plan M4, 2026-12-29 PT). THE SUBJECT MOVED: until M4 a script could run one subscript and no deeper, a nested SCAN was refused, and a loop inside a loop ran wrongly with no error. Script depth is now capped by kDotScriptMaxScriptDepth and each running loop owns its state. DotscriptNestV1 grades 24 markers and 3 message blocks. N_T1 subscripts three deep, a self-call still refused; N_T2 LOOP 3 inside LOOP 2 gives 6 cells (LabTalk review #1886 measured 2); N_T3 SCAN and LOOP inside each other; N_T4 SCAN inside SCAN keeps the outer record; N_T5 WHILE and UNTIL nest and still advance one record (C4); N_T6 a nested block in a false branch is skipped; N_T7 loops inside function bodies (FQ7), RETURN out of them, recursion through a loop to depth 1000; N_T8 an unbalanced loop in a body is refused. NOT CLAIMED: the script depth cap itself, --script and STOP_ON_ERROR, which src/tests/test_dotscript_functions_cli.py runs. Disposable SANDBOX DSNREGR erased at the end; mints no catalog row. Explicit-run until soaked. PROMOTED TO THE DEFAULT SUITE 2026-12-30 (owner approval, 2026-12-30 PT), after two PASS runs of DotscriptNestV1 on one unchanged Linux wsl-lean build, banner 'dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42)' (24 markers and 3 message blocks; coordination/SOAK_EVIDENCE.md). The earlier sentence 'Explicit-run until soaked.' records the condition before promotion. SESSION STATE: sets ECHO OFF and does not restore it, the state DEF_FAMILY also leaves. STOP_ON_ERROR remains OFF, the same state DEF_FAMILY leaves; each of the six promoted specs sets it OFF at its own start, and SQLMODE_SMOKE does too. Closes any open tables at the start and at the end; its throwaway SANDBOX table DSNREGR is erased. REGRESSION restores the DBF, INDEXES and LMDB path slots afterwards. Prefixed DSN_ functions and dsn_ variables remain for the session. Mints no catalog row (mints_catalog is false). ORDER: follows DOTSCRIPT_FUNC and hands off to DOTSCRIPT_ARRAY_CALLS; the curated suite went from 39 entries to 45.",
+        true,    // PROMOTED 2026-12-30 -- two PASS on one build, coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::DotscriptNestV1,
+        true    // FUNC_* messages print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_ARRAY_CALLS",
+        "dotscript_array_calls_regression.dts",
+        "DOTSCRIPT USER FUNCTIONS IN INDEXED ASSIGNMENT (AIF-218 with AIF-038, 2026-12-29 PT; owner ruling that day). Before this a user call in the index or value of VAR a[i] = expr or $a[i] = expr was refused with FUNC_CALL_CONTEXT. DotscriptArrayCallsV1 grades 18 markers and 4 message blocks. C_T1 a call in the value, both forms; C_T2 a call in the index, also nested indexes; C_T3 inside a frame each call runs once through the resume journal, and recursion reaches 999 frames; C_T4 the target and element are fixed before the value runs (arrays spec sec. 9); C_T5 failures write nothing and a call still runs once; C_T6 macro expansion stays once across resume (review #2014/#2020, GROW/DOIT and BUMP + &macro). NOT CLAIMED: --script, which src/tests/test_dotscript_functions_cli.py runs. Fixture-free; mints no catalog row. Explicit-run until soaked. PROMOTED TO THE DEFAULT SUITE 2026-12-30 (owner approval, 2026-12-30 PT), after two PASS runs of DotscriptArrayCallsV1 on one unchanged Linux wsl-lean build, banner 'dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42)' (18 markers and 4 message blocks; coordination/SOAK_EVIDENCE.md). The earlier sentence 'Explicit-run until soaked.' records the condition before promotion. SESSION STATE: sets ECHO OFF and does not restore it, the state DEF_FAMILY also leaves. STOP_ON_ERROR remains OFF, the same state DEF_FAMILY leaves; each of the six promoted specs sets it OFF at its own start, and SQLMODE_SMOKE does too. Opens and closes no table and changes no path. Prefixed DSC_ functions and dsc_ variables remain for the session. Mints no catalog row (mints_catalog is false). ORDER: follows DOTSCRIPT_NEST and hands off to DEFPROMO; the curated suite went from 39 entries to 45.",
+        true,    // PROMOTED 2026-12-30 -- two PASS on one build, coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::DotscriptArrayCallsV1,
+        true    // FUNC_* messages print through cli::cmdout
+    },
+    {
+        "DEFPROMO",
+        "def_promo_regression.dts",
+        "DOTSCRIPT M6 DEFFN/DEFCMD PROMOTION (AIF-218, E8, build plan M6, 2026-12-29 PT). Opt-in DEFFN <NAME>([$p1[, ...]]) = <expression> evaluates in a frame like FUNCTION (F46); opt-in DEFCMD <NAME>([$p1[, ...]]) = <command line> runs in a frame with comma-separated argument expressions (F47); legacy forms without '(' directly after <NAME> keep their exact behavior (F44-F45). DefPromoV1 grades 29 markers and 18 message/list blocks: P_T1 usage examples for both DEFFN and DEFCMD; P_T2 0-arg, multi-arg, composition; P_T3 array pass-by-reference (C1); P_T4 arity, builtin guard, FUNCTION/DEFFN conflicts (F50); P_T5 DEFFN LIST, FUNCTION LIST, FUNCTION INFO (F49, F57, F58); P_T6 UNDEFFN keeps FUNCTION (F48) and redefine within DEFFN; P_T7 DEFCMD 0-arg/multi-arg expressions; P_T8 DEFCMD array by reference, local rebind, shadowing; P_T9 DEFCMD sees caller LOCAL (D2); P_T10 DEFCMD arity, protected guard, DEFCMD LIST; P_T11 space-before-'(' stays legacy and legacy DEFCMD without '='. After merging development (2026-12-30 PT): P_T12 opt-in DEFFN refuses reserved SQL aggregate names like FUNCTION; P_T13 a macro in an opt-in DEFCMD body expands once across a nested call, and a macro argument; P_T14 a function that returns inside an IF, called from an opt-in DEFCMD or DEFFN, leaves no false E15 unclosed report and no stop. Review #2218 (2026-12-30 PT): P_T15 nested opt-in DEFCMD recursion, direct and through a FUNCTION, refuses at DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH (default 64) and the script continues; P_T16 opt-in DEFCMD refuses LOOP, SCAN, WHILE and UNTIL openers in its body, and the refused name opens no loop. Fixture-free; cleans up session DEFFN/DEFCMD; mints no catalog row. Explicit-run until soaked. PROMOTED TO THE DEFAULT SUITE 2026-12-30 (owner approval, 2026-12-30 PT), after two PASS runs of DefPromoV1 on one unchanged Linux wsl-lean build, banner 'dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42)' (29 markers and 18 message/list blocks; coordination/SOAK_EVIDENCE.md). The earlier sentence 'Explicit-run until soaked.' records the condition before promotion. SESSION STATE: sets ECHO OFF and does not restore it, the state DEF_FAMILY also leaves. STOP_ON_ERROR remains OFF, the same state DEF_FAMILY leaves; each of the six promoted specs sets it OFF at its own start, and SQLMODE_SMOKE does too. Opens and closes no table and changes no path. Removes every DEFFN and DEFCMD it defines at the end; prefixed DP_ functions and DP_ variables remain for the session. Mints no catalog row (mints_catalog is false). ORDER: follows DOTSCRIPT_ARRAY_CALLS and hands off to DOTSCRIPT_UNCLOSED_BLOCKS; the curated suite went from 39 entries to 45.",
+        true,    // PROMOTED 2026-12-30 -- two PASS on one build, coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::DefPromoV1,
+        true    // FUNC_* messages print through cli::cmdout
+    },
+    {
+        "DOTSCRIPT_UNCLOSED_BLOCKS",
+        "unclosed_blocks\\dotscript_unclosed_blocks_regression.dts",
+        "AN UNCLOSED BLOCK IS REPORTED (AIF-219, DotScript 1.0 E15, 2026-12-29 PT; error-handling spec sec. 2). A script that ended inside an open IF, SCAN, LOOP, WHILE or UNTIL used to say nothing. Now the end of the script prints SCRIPT_UNCLOSED_BLOCK_WARNING with the file and the line of the opener, and execution is unchanged. DotscriptUnclosedBlocksV1 grades 9 markers, 8 message blocks and one stop. UB_T1 closed blocks report nothing; UB_T2 IF, false, true and nested, with ERROR_STATUS still OK; UB_T3-UB_T6 SCAN, LOOP, WHILE and UNTIL, whose body is still held until the caller closes it; UB_T7 with STOP_ON_ERROR ERROR the report is SCRIPT_UNCLOSED_BLOCK_ERROR and stops the called script and its caller, so the stop lines at the end are expected. REGRESSION restores STOP_ON_ERROR and the IF stack afterwards. NOT CLAIMED: --script, the WARNING threshold and the environment default, which src/tests/test_unclosed_blocks_cli.py runs. Throwaway SANDBOX table; mints no catalog row. Explicit-run until soaked. PROMOTED TO THE DEFAULT SUITE 2026-12-30 (owner approval, 2026-12-30 PT), after two PASS runs of DotscriptUnclosedBlocksV1 on one unchanged Linux wsl-lean build, banner 'dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42)' (9 markers, 8 message blocks and the stop; coordination/SOAK_EVIDENCE.md). The earlier sentence 'Explicit-run until soaked.' records the condition before promotion. SESSION STATE: sets ECHO OFF and does not restore it, the state DEF_FAMILY also leaves. STOP_ON_ERROR returns to the value it had before this spec, through the runner. Closes any open tables at the start and closes them again before its final case; its throwaway SANDBOX table DSUBREGR is erased. REGRESSION restores the DBF, INDEXES and LMDB path slots afterwards. The final case stops with STOP_ON_ERROR ERROR and an open IF; UnclosedBlocksBracket in run_regression_script restores STOP_ON_ERROR and the IF stack and clears loop blocks. ub_n remains for the session. Mints no catalog row (mints_catalog is false). ORDER: follows DEFPROMO and hands off to SQLMODE_SMOKE; the curated suite went from 39 entries to 45.",
+        true,    // PROMOTED 2026-12-30 -- two PASS on one build, coordination/SOAK_EVIDENCE.md
+        false,
+        RegressionValidator::DotscriptUnclosedBlocksV1,
+        true    // the reports print through cli::cmdout
+    },
+    {
         "MEM",
         "mem_proof.dts",
         "AIF-043 in-memory indexed table end-to-end proof: DO mem mounts the in-process RAM VFS (xbase::ramfs), then an x64 table AND its native CDX-V64 index are built, indexed, and traversed entirely in RAM (RUN8, no LMDB, zero files on disk). Self-contained (leads with DO mem, clean-slate remount) and self-asserting: ordered read-back must yield ADAMS/MILLER/ZEBRA (MEM_T1/T2/T3 = .T.); teardown unmounts and restores the x64 disk env. Mutates the RAM VFS only (no disk table), but kept out of the default suite (explicit run) until soaked. (AIF-043)",
@@ -1760,15 +1814,6 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::ScopeNavV1,
         true    // INDEX refusals and INDEX: written are cli::cmdout lines
-    },
-    {
-        "DOTSCRIPT_UNCLOSED_BLOCKS",
-        "unclosed_blocks\\dotscript_unclosed_blocks_regression.dts",
-        "AN UNCLOSED BLOCK IS REPORTED (AIF-219, DotScript 1.0 E15, 2026-12-29 PT; error-handling spec sec. 2). A script that ended inside an open IF, SCAN, LOOP, WHILE or UNTIL used to say nothing. Now the end of the script prints SCRIPT_UNCLOSED_BLOCK_WARNING with the file and the line of the opener, and execution is unchanged. DotscriptUnclosedBlocksV1 grades 9 markers, 8 message blocks and one stop. UB_T1 closed blocks report nothing; UB_T2 IF, false, true and nested, with ERROR_STATUS still OK; UB_T3-UB_T6 SCAN, LOOP, WHILE and UNTIL, whose body is still held until the caller closes it; UB_T7 with STOP_ON_ERROR ERROR the report is SCRIPT_UNCLOSED_BLOCK_ERROR and stops the called script and its caller, so the stop lines at the end are expected. REGRESSION restores STOP_ON_ERROR and the IF stack afterwards. NOT CLAIMED: --script, the WARNING threshold and the environment default, which src/tests/test_unclosed_blocks_cli.py runs. Throwaway SANDBOX table; mints no catalog row. Explicit-run until soaked.",
-        false,
-        false,
-        RegressionValidator::DotscriptUnclosedBlocksV1,
-        true    // the reports print through cli::cmdout
     },
     {
         "DOTSCRIPT_OUT",
@@ -2913,15 +2958,6 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true    // VIEW and SQLSEL print through cli::cmdout
     },
     {
-        "DOTSCRIPT_ARRAY_ASSIGN",
-        "dotscript_array_assign_regression.dts",
-        "DOTSCRIPT INDEXED ASSIGNMENT (AIF-038, 2026-12-29 PT; arrays spec sec. 8, 9, 11, 13, 29). VAR name[i] = expr, or the bare $name[i] = expr, replaces one element of an existing array. DotscriptArrayAssignV1 grades 32 markers and 17 message blocks. A_T1 one element replaced, neighbours kept, any type; A_T2 computed, whole-decimal and function indexes; A_T3 nested [i][j] and [i,j]; A_T4 a write is seen through every holder of the shared array, rebinding is separate; A_T5 inside LOOP and IF; A_T6 ARRAY_EXPECTED, ARRAY_INDEX_RANGE (no growth), ARRAY_INDEX_TYPE, ARRAY_INTERMEDIATE_TYPE and ARRAY_CYCLE (direct and indirect) refuse and change nothing; A_T7 the bare form in the same shapes, with the same refusals, and $name = expr without a subscript still assigns nothing (its Unknown command line is expected). NOT CLAIMED: --script and STOP_ON_ERROR, which src/tests/test_array_assign_cli.py runs; array parameters of functions (F_T6 of AIF-218); array functions and the comma form on reads. Fixture-free; mints no catalog row. Explicit-run until soaked.",
-        false,
-        false,
-        RegressionValidator::DotscriptArrayAssignV1,
-        true    // ARRAY_* messages print through cli::cmdout
-    },
-    {
         "CASCADE_VIEWS",
         "cascade_views_regression.dts",
         "CASCADE ERP'S VIEWS, LIVE (2026-12-22 PT, DQ-0263 step 3). systems/cascade_erp/scripts/cascade_erp_views.dts adds six of the nine SQLite views as VIEWs over the Cascade tables; each is compared with the CASCADE_v_* table of rows copied from SQLite, by EXCEPT both ways. CV-V1..CV-V5 (27, 14, 14, 5 and 12 rows) do not differ. CV-V6 v_Work_Order_Status differs in two rows, on purpose: two work orders have no sales order, the live view gives NULL as SQLite does, and the stored C field holds a blank; with NULL read as '' none of the 6 rows differs. That arm also shows the comparison can fail. CV-V7 groups a view over a view and its stored copy alike. READ-ONLY. NOT covered: v_AP_Aging and v_AR_Aging (julianday) and v_Three_Way_Match (a column its GROUP BY lacks). Explicit-run.",
@@ -2938,42 +2974,6 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         true,
         RegressionValidator::DescribeViewV1,
         true    // DESCRIBE prints through cli::cmdout
-    },
-    {
-        "DOTSCRIPT_FUNC",
-        "dotscript_functions_regression.dts",
-        "DOTSCRIPT FUNCTIONS, FRAMES, LOCAL AND RETURN (AIF-218, pointing at AIF-109; build plan M3, 2026-12-29 PT). A FUNCTION is defined inline with its parameters on the signature line (D1, D3); a LOCAL is declared and is visible to callees, and an inner declaration shadows it (D2); the call depth stops at 1000 (D4). DotscriptFuncV1 grades 44 markers and 11 message blocks. F_T1 a result used in an expression; F_T2 positional binding; F_T3 FUNC_PARAM_COUNT, body not run, no value stored; F_T4 LOCAL shadows a global; F_T5 callees read the caller's local and an inner shadow wins; F_T6 an array parameter is shared with the caller and rebinding it stays local (C1, F11; uses AIF-038 indexed assignment); F_T7 factorial recursion; F_T8 frame 1000 runs, frame 1001 is FUNC_DEPTH, the session is healthy after; F_T9 FUNC_REDEFINE_BUILTIN; F_T10 calls inside SCAN and LOOP bodies; F_T11-F_T15 and F_T17 from functions spec sec. 14. NOT CLAIMED: --script (F_T16), which src/tests/test_dotscript_functions_cli.py runs beside DOTSCRIPT; loops inside bodies (M4; DOTSCRIPT_NEST proves them since 2026-12-29); that a refusal is recorded for STOP_ON_ERROR. Disposable SANDBOX DSFREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
-        false,
-        false,
-        RegressionValidator::DotscriptFuncV1,
-        true    // FUNC_* messages print through cli::cmdout
-    },
-    {
-        "DOTSCRIPT_NEST",
-        "dotscript_nesting_regression.dts",
-        "DOTSCRIPT NESTED SUBSCRIPTS AND NESTED BLOCKS (AIF-218, pointing at AIF-109; build plan M4, 2026-12-29 PT). THE SUBJECT MOVED: until M4 a script could run one subscript and no deeper, a nested SCAN was refused, and a loop inside a loop ran wrongly with no error. Script depth is now capped by kDotScriptMaxScriptDepth and each running loop owns its state. DotscriptNestV1 grades 24 markers and 3 message blocks. N_T1 subscripts three deep, a self-call still refused; N_T2 LOOP 3 inside LOOP 2 gives 6 cells (LabTalk review #1886 measured 2); N_T3 SCAN and LOOP inside each other; N_T4 SCAN inside SCAN keeps the outer record; N_T5 WHILE and UNTIL nest and still advance one record (C4); N_T6 a nested block in a false branch is skipped; N_T7 loops inside function bodies (FQ7), RETURN out of them, recursion through a loop to depth 1000; N_T8 an unbalanced loop in a body is refused. NOT CLAIMED: the script depth cap itself, --script and STOP_ON_ERROR, which src/tests/test_dotscript_functions_cli.py runs. Disposable SANDBOX DSNREGR erased at the end; mints no catalog row. Explicit-run until soaked.",
-        false,
-        false,
-        RegressionValidator::DotscriptNestV1,
-        true    // FUNC_* messages print through cli::cmdout
-    },
-    {
-        "DOTSCRIPT_ARRAY_CALLS",
-        "dotscript_array_calls_regression.dts",
-        "DOTSCRIPT USER FUNCTIONS IN INDEXED ASSIGNMENT (AIF-218 with AIF-038, 2026-12-29 PT; owner ruling that day). Before this a user call in the index or value of VAR a[i] = expr or $a[i] = expr was refused with FUNC_CALL_CONTEXT. DotscriptArrayCallsV1 grades 18 markers and 4 message blocks. C_T1 a call in the value, both forms; C_T2 a call in the index, also nested indexes; C_T3 inside a frame each call runs once through the resume journal, and recursion reaches 999 frames; C_T4 the target and element are fixed before the value runs (arrays spec sec. 9); C_T5 failures write nothing and a call still runs once; C_T6 macro expansion stays once across resume (review #2014/#2020, GROW/DOIT and BUMP + &macro). NOT CLAIMED: --script, which src/tests/test_dotscript_functions_cli.py runs. Fixture-free; mints no catalog row. Explicit-run until soaked.",
-        false,
-        false,
-        RegressionValidator::DotscriptArrayCallsV1,
-        true    // FUNC_* messages print through cli::cmdout
-    },
-    {
-        "DEFPROMO",
-        "def_promo_regression.dts",
-        "DOTSCRIPT M6 DEFFN/DEFCMD PROMOTION (AIF-218, E8, build plan M6, 2026-12-29 PT). Opt-in DEFFN <NAME>([$p1[, ...]]) = <expression> evaluates in a frame like FUNCTION (F46); opt-in DEFCMD <NAME>([$p1[, ...]]) = <command line> runs in a frame with comma-separated argument expressions (F47); legacy forms without '(' directly after <NAME> keep their exact behavior (F44-F45). DefPromoV1 grades 29 markers and 18 message/list blocks: P_T1 usage examples for both DEFFN and DEFCMD; P_T2 0-arg, multi-arg, composition; P_T3 array pass-by-reference (C1); P_T4 arity, builtin guard, FUNCTION/DEFFN conflicts (F50); P_T5 DEFFN LIST, FUNCTION LIST, FUNCTION INFO (F49, F57, F58); P_T6 UNDEFFN keeps FUNCTION (F48) and redefine within DEFFN; P_T7 DEFCMD 0-arg/multi-arg expressions; P_T8 DEFCMD array by reference, local rebind, shadowing; P_T9 DEFCMD sees caller LOCAL (D2); P_T10 DEFCMD arity, protected guard, DEFCMD LIST; P_T11 space-before-'(' stays legacy and legacy DEFCMD without '='. After merging development (2026-12-30 PT): P_T12 opt-in DEFFN refuses reserved SQL aggregate names like FUNCTION; P_T13 a macro in an opt-in DEFCMD body expands once across a nested call, and a macro argument; P_T14 a function that returns inside an IF, called from an opt-in DEFCMD or DEFFN, leaves no false E15 unclosed report and no stop. Review #2218 (2026-12-30 PT): P_T15 nested opt-in DEFCMD recursion, direct and through a FUNCTION, refuses at DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH (default 64) and the script continues; P_T16 opt-in DEFCMD refuses LOOP, SCAN, WHILE and UNTIL openers in its body, and the refused name opens no loop. Fixture-free; cleans up session DEFFN/DEFCMD; mints no catalog row. Explicit-run until soaked.",
-        false,
-        false,
-        RegressionValidator::DefPromoV1,
-        true    // FUNC_* messages print through cli::cmdout
     },
     {
         "DOTSCRIPT_ERRPROBE",

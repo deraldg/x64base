@@ -131,3 +131,24 @@ and x2_nla.txt, run back to back on build 0c098c845 with nothing changed;
 the curated suite had run 38/38 on the same build just before. The L3
 isolation arm read 6/6 before and after both runs. Owner said "yes" to
 the soak and promotion, 2026-11-30.
+
+| DOTSCRIPT_ARRAY_ASSIGN | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 32 markers and 17 message blocks | 2026-12-30 |
+| DOTSCRIPT_ARRAY_ASSIGN | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 32 markers and 17 message blocks | 2026-12-30 |
+| DOTSCRIPT_FUNC | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 44 markers and 11 message blocks | 2026-12-30 |
+| DOTSCRIPT_FUNC | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 44 markers and 11 message blocks | 2026-12-30 |
+| DOTSCRIPT_NEST | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 24 markers and 3 message blocks | 2026-12-30 |
+| DOTSCRIPT_NEST | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 24 markers and 3 message blocks | 2026-12-30 |
+| DOTSCRIPT_ARRAY_CALLS | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 18 markers and 4 message blocks | 2026-12-30 |
+| DOTSCRIPT_ARRAY_CALLS | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 18 markers and 4 message blocks | 2026-12-30 |
+| DEFPROMO | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 29 markers and 18 message/list blocks | 2026-12-30 |
+| DEFPROMO | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 29 markers and 18 message/list blocks | 2026-12-30 |
+| DOTSCRIPT_UNCLOSED_BLOCKS | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 9 markers, 8 message blocks and the stop | 2026-12-30 |
+| DOTSCRIPT_UNCLOSED_BLOCKS | dottalk++ beta 1.e, 00c18304  (Dec 30 2026 19:07:42) | PASS 9 markers, 8 message blocks and the stop | 2026-12-30 |
+
+The twelve DotScript 1.0 rows above were read from the console captures of two explicit
+REGRESSION RUN passes on Linux, each spec in its own process, with VERSION printed by the
+same process first. The wsl-lean build of clean development 00c18304c2 did not change between
+the runs. The L3 catalog isolation arm read 6/6 before and after every run. Owner approved
+the promotion on 2026-12-30; merging still waits for the owner's Windows green runs of these
+six specs. DOTSCRIPT_ERRPROBE stays explicit-run because its Phase 2 deliberately leaves
+STOP_ON_ERROR on.
