@@ -12,6 +12,7 @@
 """Works in a temporary folder with a password of its own. Touches no real store, no
 Credential Manager entry, sends no email and no heartbeat."""
 import contextlib
+import datetime as dt
 import io
 import os
 import shutil
@@ -128,6 +129,18 @@ class Versioned(unittest.TestCase):
         self.assertEqual(self.beats, ["versioned_utc"])
         for i, s in enumerate(self.c["copies"]):
             self.assertEqual(self.back("SYSPOST.dbf", f"o{i}", store=s)["SYSPOST.dbf"], "one")
+
+    def test_the_projects_files_are_fetched_and_trouble_there_stops_nothing(self):
+        old = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=11)
+        c = {**self.c, "copies": []}
+        with mock.patch.object(vb.project_files, "load", lambda: {"to": "x"}):
+            with mock.patch.object(vb.project_files, "fetch", lambda: (1, old)):
+                self.assertIn("1 new packs", self.quiet(vb.nightly, c))
+            with mock.patch.object(vb.project_files, "fetch", side_effect=vb.project_files.PackError("no net")):
+                self.quiet(vb.nightly, c)
+        self.assertEqual([s for s, _ in self.mail], ["The project has stopped sending its files",
+                                                     "The project's files could not be fetched"])
+        self.assertEqual(self.beats, ["versioned_utc"] * 2)
 
     def test_a_missing_place_does_not_stop_the_others_and_is_not_called_done(self):
         shutil.rmtree(self.c["copies"][0])

@@ -138,6 +138,8 @@ in the private backup repository.
 | Many files vanished from the live data | 1,000 or more files went between two hourly copies | **Do not run a cleaner or a sync.** Restore from the copy before (section 1). No old copy is dropped until you run `release` |
 | A backed-up folder is missing | A folder in the list is not there. The others were copied | Bring it back, or take it off the list (section 5) |
 | A drive that holds backups is nearly full | D:, E: or the drive with the Dropbox folder has under 15 GB free | Make room before 9 PM. A nightly run needs about 4 GB, and is written before an old one is dropped. The backups go on until the drive is full |
+| The project's files could not be fetched | GitHub could not be reached, a pack is damaged, or the key is gone | It tries again the next night. For a lost key, run the setup of the project's files again (section 5) |
+| The project has stopped sending its files | Nothing has come for 10 days | Look at the weekly task in the Claude project |
 | The hourly backup copy failed | The reason is in the email | It tries again in an hour. The same trouble is emailed at most once in 20 hours |
 | The nightly backup copy failed | A place could not be reached, a store failed its check, or the hourly copies have stopped | Read which. For a damaged store see below |
 | The thumb drive copy is done | Good news: finished and checked | Eject the drive and unplug it |
@@ -199,6 +201,17 @@ type it here. Never put it in chat, in a file in this tree or on the BBS.
 
    A new file there is copied from the next hour on. Look first for scripts with a password
    or token written into them, and name those in `versioned_excludes.txt`.
+
+   For the files of the Claude project, which only the project can reach:
+
+        cd D:\code\ccode
+        $py12 = '.\.venv312\Scripts\python.exe'
+        & $py12 tools\backup_tools\project_files.py setup --to D:\backups\project_files
+        & $py12 tools\backup_tools\versioned_backup.py add D:\backups\project_files
+
+   This makes a key that never leaves the machine. The project locks its files for that key
+   and puts them on the `project-files` branch of the private backup repository, once a week.
+   The nightly copy fetches and unlocks them. To fetch at once, use `project_files.py fetch`.
 
 4. Make the first copy and see how long it takes. It copies everything, so it is the long
    one. Use a PowerShell 7 opened as administrator, or files that are in use may be left out:

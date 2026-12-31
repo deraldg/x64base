@@ -112,6 +112,12 @@ encrypts it. The script adds what restic does not decide by itself:
 | Group copies by machine, not by folder list | `forget --group-by host`, so adding a folder does not start a second history. `backup --group-by host` for the same reason: unchanged files are not read again |
 | Read every store completely over 30 nights | `check --read-data-subset=n/30` |
 
+`project_files.py` brings the files of the Claude project to the machine. The project cannot
+reach the machine, so a weekly run there locks what is new (`openssl cms`, AES-256-GCM, for a
+key that only the machine has) and pushes it to the private backup repository. `nightly`
+fetches it. Nothing is deleted on the machine when it goes in the project. The branch shows
+hashes, never file names.
+
 A file that another program holds open can fail to copy. restic then ends with 3 and the
 rest is saved. The script logs how many and goes on.
 
@@ -121,6 +127,7 @@ Files in `%LOCALAPPDATA%\x64base\backup`. None of them belongs in the repository
 | --- | --- |
 | `versioned.json` | `store`, `copies`, `offline`, `folders`, `loose`, `watched`, `watched_not` |
 | `hold.json` | exists while old copies are being kept |
+| `project_files.json`, `project_files_key.pem` | where the project's files go and which packs have come; the key that opens them, which no backup holds |
 | `alerts.json` | when each email subject was last sent, for the 20-hour limit |
 | `versioned_<year-month>.log` | the log |
 
@@ -161,6 +168,7 @@ is then tried again with that step's time kept. Failing to send never fails a ba
 
     python tools/backup_tools/test_restore_backup.py
     python tools/backup_tools/test_versioned_backup.py
+    python tools/backup_tools/test_project_files.py
     python tools/backup_tools/test_github_export.py
     pwsh -NoProfile -File tools/backup_tools/test_backup_runs.ps1
 

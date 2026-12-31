@@ -45,4 +45,5 @@ secret.json
 bbs_smoke.ps1
 gmail_app_password.txt
 *.token
+project_files_key.pem
 .env

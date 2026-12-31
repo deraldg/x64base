@@ -53,6 +53,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import time
 from pathlib import Path
 
@@ -61,6 +62,7 @@ REPO = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(REPO / "tools" / "passes"), str(REPO / "tools" / "reports")]
 import backup_heartbeat  # noqa: E402
 import live_links  # noqa: E402
+import project_files  # noqa: E402
 import report_notify  # noqa: E402
 import restore_backup  # noqa: E402
 
@@ -69,6 +71,7 @@ EXCLUDES = HERE / "versioned_excludes.txt"
 KEEP = ["--keep-hourly", "24", "--keep-daily", "14", "--keep-weekly", "8", "--keep-monthly", "12"]
 OFFLINE_DAYS = 6
 VANISHED = 1000
+PROJECT_DAYS = 10                # the project sends its files once a week
 LOW_SPACE = 15e9                 # bytes; a nightly run takes about 4 GB, and is written before an old one goes
 MIN_PASSWORD = 14
 
@@ -336,7 +339,22 @@ def offline(c: dict, first: bool = False) -> None:
         alert("The thumb drive copy is done", "The weekly copy is finished and checked. Eject the drive and unplug it.")
 
 
+def from_the_project() -> None:
+    """The Claude project's own files, for the next hourly copy. Trouble here never stops the backup."""
+    if not project_files.load():
+        return
+    try:
+        n, last = project_files.fetch()
+    except (project_files.PackError, OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as e:
+        alert("The project's files could not be fetched", str(e))
+        return
+    log(f"project files: {n} new packs")
+    if last and dt.datetime.now(dt.timezone.utc) - last > dt.timedelta(days=PROJECT_DAYS):
+        alert("The project has stopped sending its files", f"The last time was {last.astimezone():%b %d}. It should be weekly.")
+
+
 def nightly(c: dict) -> None:
+    from_the_project()
     have = snapshots(c["store"])
     if not have:
         raise BackupError("the store is empty: the hourly copy has never run")
