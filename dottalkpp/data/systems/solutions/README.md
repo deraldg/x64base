@@ -23,7 +23,8 @@ On Linux: `./solution.run.sh book_shelf`, with `--check` or `--reset`, and `--lo
 The first example is [`book_shelf/solution.yaml`](book_shelf/solution.yaml). The lesson about it is
 `labtalk/lessons/student/from_a_problem_to_an_app_v0.md`. The second, [`art_room/solution.yaml`](art_room/solution.yaml),
 has two paint cupboards, teams with a limit, and jars that must be used first. The third, [`seed_club/solution.yaml`](seed_club/solution.yaml),
-has orders with many lines, each filled from one or more bags. The fourth, [`old_library/solution.yaml`](old_library/solution.yaml),
+has orders with many lines, each filled from one or more bags. The fourth, [`tool_shed/solution.yaml`](tool_shed/solution.yaml),
+has a waiting list, so its forms go one way or the other. The fifth, [`old_library/solution.yaml`](old_library/solution.yaml),
 starts with the files of three old programs, and hands its books back in the form the old one had.
 
 ## Start your own
@@ -71,7 +72,7 @@ process:
 | `choose` | takes the best row by a rule | `{batch: BATCHES.BATCH, first by: USE_BY, where: {LITERS: "at least {QTY}"}, else: ...}`, or `last by` |
 | `total` | counts rows, or adds up a column | `{loans: LOANS, where: {...}}`, `{owed: BILLS.AMOUNT}` |
 | `calculate` | works a value out | `{due: "{DAY} + 14", amount: "{QTY} * {price}"}` |
-| `decide` | gives one of two words | `{state: {if: "{owed} more than {limit}", then: WAITS, else: OK}}` |
+| `decide` | gives one of two words, or does one of two lists of steps | `{state: {if: "{owed} more than {limit}", then: WAITS, else: OK}}`, and see below |
 | `check` | refuses the form with the sentence after `else` | see below |
 | `store` | keeps a new row | `{in: LOANS, LOAN: new, BOOK: "{BOOK}"}` |
 | `save` | changes one row | `{in: LOANS, BACK: "{DAY}"}`, `{in: STOCK, where: {...}, JARS: "JARS - {QTY}"}` |
@@ -99,6 +100,23 @@ Two more words live elsewhere: a person **picks** in a box, and rows are **sorte
 - **Checked for you.** A changed or removed row must be there, and be one row. A stored or saved key of
   another table must be there. A transfer needs an amount above 0, two different rows, and enough to take. A row that
   another table points at with `from` is not removed.
+
+**One way or the other.** `decide` with `if` on top does the steps under `then`, or the ones under `else`:
+
+```yaml
+    - decide:
+        if: "{line} more than 0"
+        then:
+          - choose: {next: WAITING.WAIT, first by: WAIT, where: {TOOL: "{which}"}}
+          - save:   {in: WAITING, where: {WAIT: "{next}"}, HELD: "{today}"}
+          - say:    The {tool} is set aside.
+        else:
+          - say:    The {tool} goes in the shed.
+```
+
+`if` takes the same comparisons as `check: {that: ...}`. Without an `else`, nothing is done when it is not so. Any step can stand under `then` and `else`, also
+another `decide`. A name that both ways give, such as `{n}` in each, is known after them; a name that only one gives is not. `say` stands either at the end of
+both ways, and then `decide` is the last step, or once after them.
 
 **For each row.** `repeat` does the steps under `do` once for each row it finds. `words` names the values of the row at hand:
 
@@ -263,7 +281,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - One column is the key of a table, not two together.
 - A page shows one list. The layout is always pages, buttons and a list.
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
-- `decide` gives a word. It cannot choose between different steps.
+- `decide` looks at one comparison. For more than one, put a `decide` inside the other, or `total` the rows for which all of it is true.
 - `send` and `approve` are not words yet. `export` makes a file, and a person takes it from there.
 - `export` makes no Excel or SQLite file, and does not write into another database.
 - `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.

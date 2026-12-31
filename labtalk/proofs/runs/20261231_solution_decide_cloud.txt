@@ -1,0 +1,38 @@
+decide between steps in a solution: a tool that is out goes to the next in line
+Date (UTC): 2026-12-31
+Platform: cloud container, Linux, Python 3.13.18
+Tree: deraldg/x64base claude/solution-export-map @ bebc5392d with this change added; engine built from it
+
+== solution.py tool_shed
+Tool shed: 4 tables kept, 2 input forms, 3 reasons to refuse, 2 outputs, 15 cases
+  ok    TOOLS starts with 3 rows
+  ok    NEIGHBORS starts with 3 rows
+  ok    LOANS starts with 1 rows
+  ok    WAITING starts with 0 rows
+  ok    output OUT can be asked: 1 rows
+  ok    output LIST can be asked: 0 rows
+  ok    choices ALL_TOOLS can be asked: 3 rows
+  ok    choices ALL_NEIGHBORS can be asked: 3 rows
+  ok    choices OUT_NOW can be asked: 1 rows
+  ok    case 1: BORROW T2, N3: done. Cora Example has the Drill for 7 days.
+  ok    case 2: BORROW T1, N2: done. The Ladder is not free. Ben Example is on the list.
+  ok    case 3: BORROW T1, N3: done. The Ladder is not free. Cora Example is on the list.
+  ok    case 4: BORROW T1, N2: refused. Ben Example is on the list for the Ladder already
+  ok    case 5: BORROW T1, N1: refused. Ana Example has the Ladder already
+  ok    case 6: OUT shows 2 rows
+  ok    case 7: RETURN 1: done. Keep the Ladder for Ben Example. 1 more on the list.
+  ok    case 8: LIST shows WAIT 1, NAME is Ben Example, HELD is today
+  ok    case 9: LIST shows WAIT 2, HELD is empty
+  ok    case 10: BORROW T1, N1: done. The Ladder is not free. Ana Example is on the list.
+  ok    case 11: BORROW T1, N2: done. Ben Example has the Ladder for 7 days.
+  ok    case 12: LIST shows 2 rows
+  ok    case 13: RETURN 2: done. The Drill goes in the shed.
+  ok    case 14: RETURN 2: refused. That loan is already back
+  ok    case 15: OUT shows 1 rows
+All went as expected
+
+== one word changed at a time (test_solution.py)
+  first by: WAIT -> last by: WAIT                      case 7 goes wrong: the tool is kept for the last in line
+  if: {out} + {held} more than 0 -> {out} more than 0  case 10 goes wrong: a passer-by takes the tool that was set aside
+  if: {line} more than 0 -> {line} is 0                case 7 goes wrong
+  if: {listed} is 1 -> {listed} is 5                   case 12 goes wrong: who has the tool stays on the list

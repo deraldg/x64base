@@ -27,6 +27,7 @@ import solution_export  # noqa: E402
 SHELF = (HERE / "book_shelf" / "solution.yaml").read_text(encoding="utf-8")
 ART = (HERE / "art_room" / "solution.yaml").read_text(encoding="utf-8")
 SEEDS = (HERE / "seed_club" / "solution.yaml").read_text(encoding="utf-8")
+SHED = (HERE / "tool_shed" / "solution.yaml").read_text(encoding="utf-8")
 OLD = (HERE / "old_library" / "solution.yaml").read_text(encoding="utf-8")
 # the same rules as SQL, which a file may hold too
 IN_SQL = SHELF[:SHELF.index("process:")] + """process:
@@ -193,7 +194,7 @@ class Mistakes(Case):
     """What is wrong in the file is named, in a sentence, before anything is made."""
 
     def test_the_examples_are_right(self):
-        for text in (SHELF, IN_SQL, ART, SEEDS, OLD):
+        for text in (SHELF, IN_SQL, ART, SEEDS, SHED, OLD):
             self.assertEqual(self.read(text).problems, [])
         self.assertEqual(self.read(SHELF).checks, self.read(IN_SQL).checks)
 
@@ -269,6 +270,23 @@ class Mistakes(Case):
                 ("    where: {ORDER_NO: \"{ORDER_NO}\"}\n        words", "    were: {ORDER_NO: \"{ORDER_NO}\"}\n        words", "does not know were")):
             with self.subTest(new):
                 self.assertIn(words, "\n".join(self.read(broken(old, new, SEEDS)).problems))
+        for old, new, words in (
+                ('if: "{line} more than 0"', 'if: "{lines} more than 0"', "{lines} is nothing here"),
+                ('if: "{line} more than 0"', 'if: "{line} more than 0"\n        do: []', "does not know do beside if, then and else"),
+                ('          - say:    "Keep the {tool} for {name}. {rest} more on the list."\n', "", "must both end with say, or neither. then has none"),
+                ('        else:\n          - say:    The {tool} goes in the shed.\n', "", "must both end with say, or neither. else has none"),
+                ('        else:\n          - say:    The {tool} goes in the shed.\n', "        else: SHED\n", "write under else a list of steps"),
+                ("The {tool} goes in the shed.\n", "The {tool} goes in the shed.\n    - say: done\n", "say is the last step"),
+                ("The {tool} goes in the shed.", "The {tool} goes to {name}", "RETURN: {name} is nothing here"),
+                ('- save:   {in: WAITING, where: {WAIT: "{next}"}', '- save:   {in: WAITING, where: {WAIT: "{nxt}"}', "RETURN, step 6, decide, then, step 4, save")):
+            with self.subTest(new):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, SHED)).problems))
+        # a word that both ways give, of one kind, is known after them. One that only one way gives is not
+        a = SHED.index('    - total: {line: WAITING'); b = SHED.index("\noutput:")
+        rest = ('    - decide:\n        if: "{which} is T1"\n        then:\n          - calculate: {n: "1 + 1", m: "2"}\n        else:\n          - calculate: {n: "5"}\n    - say: "%s"\n')
+        self.assertEqual(self.read(SHED[:a] + rest % "{n}" + SHED[b:]).problems, [])
+        self.assertIn("{m} is nothing here", "\n".join(self.read(SHED[:a] + rest % "{m}" + SHED[b:]).problems))
+        self.assertIn("Give it another name", "\n".join(self.read(SHED[:a] + (rest % "{n}").replace('"5"', '"1 / 2"') + SHED[b:]).problems))
 
 
 @unittest.skipUnless(ENGINE, "give --engine <dottalkpp> to run these")
@@ -284,7 +302,7 @@ class Cases(Case):
         return n, out.getvalue()
 
     def test_the_example_goes_as_expected(self):
-        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (OLD, 12):
+        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (SHED, 15), (OLD, 12):
             n, said = self.wrong(text)
             self.assertEqual(n, 0, said)
             self.assertEqual(said.count("ok    case"), cases)
@@ -298,6 +316,10 @@ class Cases(Case):
                 (ART, "{after} more than {limit}", "{spent} more than {limit}", "WRONG case 8"),
                 (ART, "JARS - {QTY}", "JARS + {QTY}", "WRONG case 2"),
                 (SEEDS, "first by: USE_BY", "last by: USE_BY", "WRONG case 2"),
+                (SHED, "first by: WAIT", "last by: WAIT", "WRONG case 7"),
+                (SHED, '"{out} + {held} more than 0"', '"{out} more than 0"', "WRONG case 10"),
+                (SHED, '"{line} more than 0"', '"{line} is 0"', "WRONG case 7"),
+                (SHED, '"{listed} is 1"', '"{listed} is 5"', "WRONG case 12"),
                 (SEEDS, "PACKETS - {part}", "PACKETS - {part} + {part}", "WRONG case 8"),
                 (SEEDS, ', USE_BY: "at least today"', "", "WRONG case 13")):
             with self.subTest(new):

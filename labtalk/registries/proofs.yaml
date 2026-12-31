@@ -1212,6 +1212,19 @@ proofs:
     Same doctrine as proof.golden_rule_verify_before_assert, now applied across the ai<->ai seam: trust
     the measurement (the schema header), not the proposal. Evidence: the schema enumeration at bbs_schema.hpp
     lines 71-72; the paste-back correction issued the same day.'
+- id: proof.gui.solution_decide
+  label: One form goes one way or the other, and a tool that comes back is kept for the first in line
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_decide_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_words.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/tool_shed/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  notes: 'Linux cloud container, 2026-12-31 UTC. Tool shed, 15 cases: both forms go both ways, one of
+    them through a decide inside a decide. Four changed words each turn a named case red. It would be
+    false if a tool set aside for one neighbor could be borrowed by another. NOT covered: Windows, and
+    pressing the buttons in the window (the cases press them the way the window does).'
 - id: proof.gui.solution_export
   label: An app hands its rows over in a file, line for line what the old program had
   state: runtime_observed
