@@ -11,4 +11,6 @@ related:
 notes: 'Linux cloud container, 2026-12-31 UTC. REGRESSION RUN IMPORT_MAP: 13 markers and the reason of every refusal,
   over fixed places in code page 437, semicolons, tabs, NDJSON and SQLite. 100,000 made-up rows read by it and by the
   solution files'' Python reader agree in every value. It would be false if a value differed or a file with a wrong total
-  loaded; letting one total agree on purpose turned it red. NOT covered: Windows, and a real customer''s file.'
+  loaded; letting one total agree on purpose turned it red. NOT covered: a real customer''s file.
+  Windows, added the same day: Derald''s run on Grimwood at 312d85f66e passed, curated suite 45 of 45
+  (labtalk/proofs/runs/20261231_import_map_windows.txt).'

@@ -11,4 +11,6 @@ related:
 notes: 'Linux cloud container, 2026-12-31 UTC, REGRESSION RUN SDF_IMPORT: 13 markers and the exported bytes. It would
   be false if EXPORT cut a value or IMPORTSQL loaded text into the wrong column: narrowing the integer field on purpose
   turned it red. Before this change EXPORT ... SDF wrote 1234567 from an integer field as 1234 and reported success.
-  NOT covered: Windows, a real customer''s file, and TUPTALK PUSH ROW, which still uses the old widths.'
+  NOT covered: a real customer''s file, and TUPTALK PUSH ROW, which still uses the old widths.
+  Windows, added the same day: Derald''s run on Grimwood at 312d85f66e passed, curated suite 45 of 45
+  (labtalk/proofs/runs/20261231_import_map_windows.txt).'
