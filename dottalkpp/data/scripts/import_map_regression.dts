@@ -1,0 +1,105 @@
+; ============================================================
+; IMPORT_MAP -- somebody else's file, by a map file (2026-12-31 PT, DQ-0413)
+;
+; WHY THIS EXISTS. IMPORTSQL MAP printed its words, said "installed
+; successfully" and did nothing (OI-075). An old program's file has its own
+; names, days, amounts and codes; IMPORTSQL FILE needs them to be ours already.
+;
+; THE RULES. The map file says how each of their columns becomes a field.
+; Whatever it does not account for refuses the file: a column, a value, the
+; number of rows, a total. MAP CHECK does all of it and writes nothing.
+;
+;   IM_T1..T5   fixed places: CHECK writes nothing; then code page, cents, codes
+;   IM_T6..T8   semicolons, decimal comma, two-digit years
+;   IM_T9..T11  tabs without names, NDJSON, SQLite
+;   IM_T12..T13 refusals (the grader looks for each reason), and the key
+;
+; Fixture systems/importmap_fixture; tables erased at both ends. Mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/importmap_fixture/dbf
+SET PATH INDEXES systems/importmap_fixture/dbf
+SET PATH LMDB systems/importmap_fixture/dbf
+ERASE IMB CONFIRM
+ERASE IMM CONFIRM
+ERASE IML CONFIRM
+ERASE IMK CONFIRM
+
+FORMULA "IMPORTMAP-BEGIN"
+CREATE X64 IMB (BOOK C(6), TITLE C(18), BOUGHT D NULL, PRICE N(7,2), KIND C(8), SHELF C(8), NOTE C(5))
+CLOSE
+CREATE X64 IMM (MEMBER I, NAME C(20), JOINED D, OWES N(8,2) NULL)
+CLOSE
+CREATE X64 IML (BOOK C(6), MEMBER N(6,0), LENT D NULL, FINE N(6,2), TOWN C(12))
+CLOSE
+CREATE X64 IMK (MEMBER N(6,0), BOOK C(6), LENT D)
+CLOSE
+SELECT 1
+USE IMB
+IMPORTSQL MAP CHECK systems/importmap_fixture/books.map systems/importmap_fixture/BOOKS.DAT TO IMB
+? "IM_T1_check_writes_nothing:" + (RECCOUNT() = 0)
+IMPORTSQL MAP LOAD systems/importmap_fixture/books.map systems/importmap_fixture/BOOKS.DAT TO IMB
+GO TOP
+? "IM_T2_places_days_and_cents:" + (RECCOUNT() = 3 .AND. BOOK = "B00001" .AND. DTOS(BOUGHT) = "19990412" .AND. PRICE = 12.99)
+? "IM_T3_code_page_437_became_utf8:" + (LEFT(TITLE, 3) = "Caf" .AND. LEN(ALLTRIM(TITLE)) = 10 .AND. RIGHT(ALLTRIM(TITLE), 5) = " Days")
+? "IM_T4_code_changed_and_fixed_word:" + (ALLTRIM(KIND) = "adult" .AND. ALLTRIM(SHELF) = "main")
+GO 2
+? "IM_T5_no_day_is_null:" + (ISNULL(BOUGHT) .AND. PRICE = 5.05 .AND. ALLTRIM(KIND) = "child")
+CLOSE
+USE IMM
+IMPORTSQL MAP LOAD systems/importmap_fixture/members.map systems/importmap_fixture/members.csv TO IMM
+GO TOP
+? "IM_T6_quotes_comma_and_century:" + (ALLTRIM(NAME) = "Example; Ana" .AND. DTOS(JOINED) = "19850304" .AND. OWES = 1250.5)
+GO 2
+? "IM_T7_empty_word_and_next_century:" + (ISNULL(OWES) .AND. DTOS(JOINED) = "20041231")
+GO 3
+? "IM_T8_minus_at_the_end:" + (OWES = -7.25 .AND. RECCOUNT() = 3)
+CLOSE
+USE IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/loans_tab.map systems/importmap_fixture/loans.csv TO IML
+GO 1
+? "IM_T9_no_line_of_names:" + (RECCOUNT() = 2 .AND. BOOK = "B00001" .AND. MEMBER = 1001)
+IMPORTSQL MAP LOAD systems/importmap_fixture/loans_json.map systems/importmap_fixture/loans.ndjson TO IML
+GO BOTTOM
+? "IM_T10_ndjson_with_a_null:" + (RECCOUNT() = 4 .AND. MEMBER = 1002 .AND. ISNULL(LENT))
+CLOSE
+USE IMK
+IMPORTSQL MAP LOAD systems/importmap_fixture/loans_tab.map systems/importmap_fixture/loans.csv TO IMK
+EXPORT TO tmp/import_map.sqlite SQLITE TABLE old_loans REPLACE
+CLOSE
+USE IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/loans_sqlite.map tmp/import_map.sqlite TO IML
+GO BOTTOM
+? "IM_T11_sqlite_table:" + (RECCOUNT() = 6 .AND. BOOK = "B00002" .AND. DTOS(LENT) = "20260301")
+IMPORTSQL MAP LOAD systems/importmap_fixture/bad_column.map systems/importmap_fixture/odd.csv TO IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/bad_day.map systems/importmap_fixture/odd.csv TO IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/bad_cents.map systems/importmap_fixture/odd.csv TO IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/bad_bytes.map systems/importmap_fixture/odd.csv TO IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/bad_rows.map systems/importmap_fixture/ok.csv TO IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/bad_total.map systems/importmap_fixture/ok.csv TO IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/bad_century.map systems/importmap_fixture/ok.csv TO IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/bad_word.map systems/importmap_fixture/ok.csv TO IML
+IMPORTSQL MAP LOAD systems/importmap_fixture/none.map systems/importmap_fixture/ok.csv TO IML
+IMPORTSQL MAP foo bar
+? "IM_T12_nothing_refused_came_in:" + (RECCOUNT() = 6)
+CLOSE
+USE IMK
+ZAP CONFIRM
+USE IMK
+SET UNIQUE FIELD MEMBER PRIMARY
+IMPORTSQL MAP LOAD systems/importmap_fixture/loans_tab.map systems/importmap_fixture/loans.csv TO IMK
+? "IM_T13_primary_key_refused:" + (RECCOUNT() = 0)
+CLOSE
+FORMULA "IMPORTMAP-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/importmap_fixture/dbf
+SET PATH INDEXES systems/importmap_fixture/dbf
+SET PATH LMDB systems/importmap_fixture/dbf
+ERASE IMB CONFIRM
+ERASE IMM CONFIRM
+ERASE IML CONFIRM
+ERASE IMK CONFIRM

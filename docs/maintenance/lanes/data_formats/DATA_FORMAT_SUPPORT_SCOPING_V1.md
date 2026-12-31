@@ -75,7 +75,7 @@ F-l  NEW. Phase 0 gates (must pass on a live build before M1 starts):
 | EXPORT CSV / PIPE / SDF | existing; memo fields write the stored value (x64: object id) | src/cli/cmd_export.cpp |
 | EXPORT ... MEMO TEXT (CSV, PIPE) | LANDED PR 286; spec EXPORTMEMO; Windows check PASS (curated 39/39) | src/cli/cmd_export.cpp, src/cli/memo_display.cpp (read_memo_text_strict) |
 | IMPORT (CSV, memo text, two-pass gate) | existing; CRLF inside a quoted cell comes back as LF | src/cli/csv.cpp read_record; src/cli/cmd_import.cpp |
-| IMPORTSQL (comma/pipe/tab), MAP | existing; MAP is a stub (OI-075). Until 2026-12-15 PT COMMA ignored quotes and FILE stored memo cells in the id slot (memos read back empty); fixed with spec IMPORTSQL_CSV (lane branch claude/importsql-quoted-csv) | src/cli/cmd_importsql.cpp |
+| IMPORTSQL (comma/pipe/tab), MAP | existing; MAP was a stub (OI-075) until 2026-12-31 PT; it now reads a file by a map file (include/cli/import_map.hpp, spec IMPORT_MAP), and FORMAT SDF reads fixed widths (spec SDF_IMPORT). Until 2026-12-15 PT COMMA ignored quotes and FILE stored memo cells in the id slot (memos read back empty); fixed with spec IMPORTSQL_CSV (lane branch claude/importsql-quoted-csv) | src/cli/cmd_importsql.cpp |
 | EXPORTSQL | stub | src/cli/cmd_importsql.cpp |
 | DDL schema_json_v1 (types C N F D L M I B Y T) | existing; the converters' write path (F-b) | src/cli/cmd_ddl.cpp |
 | pydottalk memo read | get_memo_text returns "" on failure; strict read = F-j, not built | bindings/pydottalk/src/module.cpp |

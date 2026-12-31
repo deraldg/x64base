@@ -11620,7 +11620,8 @@ const std::vector<MessageDef>& all_messages()
           "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
           "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
           "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+          "  IMPORTSQL MAP CHECK <mapfile> <file> TO <table>\n"
+          "  IMPORTSQL MAP LOAD <mapfile> <file> TO <table>\n"
           "Examples:\n"
           "  IMPORTSQL PREVIEW data\\students.psv\n"
           "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
@@ -11642,6 +11643,10 @@ const std::vector<MessageDef>& all_messages()
           "    places come from the open table, or from (BOOK 1-6, TITLE 7-36), counted\n"
           "    from 1. - 37-40 reads past places; text at a place nobody named refuses\n"
           "    the file. PREVIEW, VALIDATE and SCHEMA need the places.\n"
+          "  - MAP reads somebody else's file by a map file: [FILE] with FORMAT, DATES,\n"
+          "    ENCODING, DECIMAL, CENTS, EMPTY, LEFT OUT and ROWS; [COLUMNS] FIELD=column;\n"
+          "    [CHANGE FIELD] old=new; [TOTALS] FIELD=sum. A column, value, count or total\n"
+          "    the map does not account for refuses the file. CHECK writes nothing.\n"
           "  - FORMAT SQLITE TABLE <t> reads one SQLite table read-only; columns map to\n"
           "    fields by name as JSON keys do; BLOB refused; NULL into a field not\n"
           "    declared NULL is stored blank and counted.\n"
@@ -11693,7 +11698,7 @@ const std::vector<MessageDef>& all_messages()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+          "  IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
         { MessageId::ImportSqlPreviewMode, "IMPORTSQL_PREVIEW_MODE", "COMMAND:IMPORTSQL", "STATUS", "INFO",
           "Mode: PREVIEW\n" },
         { MessageId::ImportSqlFile, "IMPORTSQL_FILE", "COMMAND:IMPORTSQL", "STATUS", "INFO",
@@ -11732,8 +11737,12 @@ const std::vector<MessageDef>& all_messages()
           "Map subcommand: {arg1}\n" },
         { MessageId::ImportSqlMapFile, "IMPORTSQL_MAP_FILE", "COMMAND:IMPORTSQL", "STATUS", "INFO",
           "Map file: {arg1}\n" },
-        { MessageId::ImportSqlMapPending, "IMPORTSQL_MAP_PENDING", "COMMAND:IMPORTSQL", "STATUS", "INFO",
-          "MAP hook installed successfully (implementation pending)\n" },
+        { MessageId::ImportSqlMapSyntax, "IMPORTSQL_MAP_SYNTAX", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
+          "  Expected syntax: IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
+        { MessageId::ImportSqlMapUnfilled, "IMPORTSQL_MAP_UNFILLED", "COMMAND:IMPORTSQL", "STATUS", "INFO",
+          "  Not filled by the map: {arg1}\n" },
+        { MessageId::ImportSqlMapChecked, "IMPORTSQL_MAP_CHECKED", "COMMAND:IMPORTSQL", "STATUS", "INFO",
+          "\nMAP CHECK: OK\n  Rows that would be imported: {arg1}. Nothing was imported.\n" },
         { MessageId::ImportSqlUnknownCommand, "IMPORTSQL_UNKNOWN_COMMAND", "COMMAND:IMPORTSQL", "ERROR", "ERROR",
           "Unknown IMPORTSQL subcommand: {arg1}\n" },
         { MessageId::ExportSqlInvoked, "EXPORTSQL_INVOKED", "COMMAND:EXPORTSQL", "STATUS", "INFO",
@@ -26548,7 +26557,8 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
           "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
           "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+          "  IMPORTSQL MAP CHECK <mapfile> <file> TO <table>\n"
+          "  IMPORTSQL MAP LOAD <mapfile> <file> TO <table>\n"
           "Examples:\n"
           "  IMPORTSQL PREVIEW data\\students.psv\n"
           "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
@@ -26570,6 +26580,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    places come from the open table, or from (BOOK 1-6, TITLE 7-36), counted\n"
           "    from 1. - 37-40 reads past places; text at a place nobody named refuses\n"
           "    the file. PREVIEW, VALIDATE and SCHEMA need the places.\n"
+          "  - MAP reads somebody else's file by a map file: [FILE] with FORMAT, DATES,\n"
+          "    ENCODING, DECIMAL, CENTS, EMPTY, LEFT OUT and ROWS; [COLUMNS] FIELD=column;\n"
+          "    [CHANGE FIELD] old=new; [TOTALS] FIELD=sum. A column, value, count or total\n"
+          "    the map does not account for refuses the file. CHECK writes nothing.\n"
           "  - FORMAT SQLITE TABLE <t> reads one SQLite table read-only; columns map to\n"
           "    fields by name as JSON keys do; BLOB refused; NULL into a field not\n"
           "    declared NULL is stored blank and counted.\n"
@@ -26619,7 +26633,8 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
           "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
           "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+          "  IMPORTSQL MAP CHECK <mapfile> <file> TO <table>\n"
+          "  IMPORTSQL MAP LOAD <mapfile> <file> TO <table>\n"
           "Ejemplos:\n"
           "  IMPORTSQL PREVIEW data\\students.psv\n"
           "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
@@ -26642,6 +26657,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    posiciones salen de la tabla abierta o de (BOOK 1-6, TITLE 7-36), contadas\n"
           "    desde 1. - 37-40 omite posiciones; un texto en una posición no indicada hace\n"
           "    que se rechace el archivo. PREVIEW, VALIDATE y SCHEMA necesitan las posiciones.\n"
+          "  - MAP lee un archivo ajeno según un archivo de asignación: [FILE] con FORMAT, DATES,\n"
+          "    ENCODING, DECIMAL, CENTS, EMPTY, LEFT OUT y ROWS; [COLUMNS] FIELD=columna;\n"
+          "    [CHANGE FIELD] viejo=nuevo; [TOTALS] FIELD=suma. Una columna, un valor, un número de\n"
+          "    filas o un total no previstos hacen que se rechace el archivo. CHECK no escribe nada.\n"
           "  - FORMAT SQLITE TABLE <t> lee una tabla SQLite en modo de solo lectura. Asigna las\n"
           "    columnas por nombre como las claves JSON. Rechaza BLOB. Los valores NULL de campos\n"
           "    no declarados NULL se guardan en blanco y se cuentan.\n"
@@ -26688,7 +26707,8 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
           "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
           "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+          "  IMPORTSQL MAP CHECK <mapfile> <file> TO <table>\n"
+          "  IMPORTSQL MAP LOAD <mapfile> <file> TO <table>\n"
           "Exemples :\n"
           "  IMPORTSQL PREVIEW data\\students.psv\n"
           "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
@@ -26711,6 +26731,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    positions viennent de la table ouverte ou de (BOOK 1-6, TITLE 7-36), comptées\n"
           "    à partir de 1. - 37-40 saute des positions ; un texte à une position non\n"
           "    indiquée fait refuser le fichier. PREVIEW, VALIDATE et SCHEMA exigent les positions.\n"
+          "  - MAP lit le fichier d'un tiers selon un fichier de correspondance : [FILE] avec FORMAT,\n"
+          "    DATES, ENCODING, DECIMAL, CENTS, EMPTY, LEFT OUT et ROWS ; [COLUMNS] FIELD=colonne ;\n"
+          "    [CHANGE FIELD] ancien=nouveau ; [TOTALS] FIELD=somme. Une colonne, une valeur, un nombre de\n"
+          "    lignes ou un total non prévus font refuser le fichier. CHECK n'écrit rien.\n"
           "  - FORMAT SQLITE TABLE <t> lit une table SQLite en lecture seule. Les colonnes sont\n"
           "    associées par nom comme les clés JSON. Les BLOB sont refusés. Les valeurs NULL des\n"
           "    champs non déclarés NULL sont stockées à blanc et comptées.\n"
@@ -26759,7 +26783,8 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
           "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
           "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+          "  IMPORTSQL MAP CHECK <mapfile> <file> TO <table>\n"
+          "  IMPORTSQL MAP LOAD <mapfile> <file> TO <table>\n"
           "Beispiele:\n"
           "  IMPORTSQL PREVIEW data\\students.psv\n"
           "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
@@ -26782,6 +26807,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    Stellen kommen aus der offenen Tabelle oder aus (BOOK 1-6, TITLE 7-36), ab 1\n"
           "    gezählt. - 37-40 übergeht Stellen; Text an einer nicht angegebenen Stelle\n"
           "    führt zur Ablehnung der Datei. PREVIEW, VALIDATE und SCHEMA brauchen die Stellen.\n"
+          "  - MAP liest eine fremde Datei nach einer Zuordnungsdatei: [FILE] mit FORMAT, DATES,\n"
+          "    ENCODING, DECIMAL, CENTS, EMPTY, LEFT OUT und ROWS; [COLUMNS] FIELD=Spalte;\n"
+          "    [CHANGE FIELD] alt=neu; [TOTALS] FIELD=Summe. Eine Spalte, ein Wert, eine Zeilenzahl oder\n"
+          "    eine Summe, die nicht dazu passt, führt zur Ablehnung. CHECK schreibt nichts.\n"
           "  - FORMAT SQLITE TABLE <t> liest eine SQLite-Tabelle schreibgeschützt. Spalten werden\n"
           "    wie JSON-Schlüssel nach Namen zugeordnet. BLOB wird abgelehnt. NULL in Feldern ohne\n"
           "    NULL-Deklaration wird als Leerwert gespeichert und gezählt.\n"
@@ -26830,7 +26859,8 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
           "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
           "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+          "  IMPORTSQL MAP CHECK <mapfile> <file> TO <table>\n"
+          "  IMPORTSQL MAP LOAD <mapfile> <file> TO <table>\n"
           "Esempi:\n"
           "  IMPORTSQL PREVIEW data\\students.psv\n"
           "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
@@ -26853,6 +26883,10 @@ const std::vector<MessageTextDef>& all_message_texts()
           "    posizioni vengono dalla tabella aperta o da (BOOK 1-6, TITLE 7-36), contate\n"
           "    da 1. - 37-40 salta delle posizioni; un testo in una posizione non indicata\n"
           "    fa rifiutare il file. PREVIEW, VALIDATE e SCHEMA richiedono le posizioni.\n"
+          "  - MAP legge un file altrui secondo un file di mappatura: [FILE] con FORMAT, DATES,\n"
+          "    ENCODING, DECIMAL, CENTS, EMPTY, LEFT OUT e ROWS; [COLUMNS] FIELD=colonna;\n"
+          "    [CHANGE FIELD] vecchio=nuovo; [TOTALS] FIELD=somma. Una colonna, un valore, un numero di\n"
+          "    righe o un totale non previsti fanno rifiutare il file. CHECK non scrive nulla.\n"
           "  - FORMAT SQLITE TABLE <t> legge una tabella SQLite in sola lettura. Le colonne sono\n"
           "    associate per nome come le chiavi JSON. I BLOB vengono rifiutati. I valori NULL nei\n"
           "    campi non dichiarati NULL vengono salvati come campi vuoti e contati.\n"
@@ -26948,7 +26982,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+          "  IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
         { MessageId::ImportSqlShortUsage, "es",
           "Uso:\n"
           "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
@@ -26956,7 +26990,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+          "  IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
         { MessageId::ImportSqlShortUsage, "fr",
           "Utilisation :\n"
           "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
@@ -26964,7 +26998,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+          "  IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
         { MessageId::ImportSqlShortUsage, "de",
           "Verwendung:\n"
           "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
@@ -26972,7 +27006,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+          "  IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
         { MessageId::ImportSqlShortUsage, "it",
           "Uso:\n"
           "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
@@ -26980,7 +27014,7 @@ const std::vector<MessageTextDef>& all_message_texts()
           "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
           "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-          "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+          "  IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
         { MessageId::ImportSqlPreviewMode, "en-US",
           "Mode: PREVIEW\n" },
         { MessageId::ImportSqlPreviewMode, "es",
@@ -27171,16 +27205,36 @@ const std::vector<MessageTextDef>& all_message_texts()
           "Zuordnungsdatei: {arg1}\n" },
         { MessageId::ImportSqlMapFile, "it",
           "File di mappatura: {arg1}\n" },
-        { MessageId::ImportSqlMapPending, "en-US",
-          "MAP hook installed successfully (implementation pending)\n" },
-        { MessageId::ImportSqlMapPending, "es",
-          "Se instaló el enlace de MAP (implementación pendiente)\n" },
-        { MessageId::ImportSqlMapPending, "fr",
-          "Point d’entrée MAP installé (implémentation en attente)\n" },
-        { MessageId::ImportSqlMapPending, "de",
-          "Einstiegspunkt für MAP eingerichtet (Implementierung ausstehend)\n" },
-        { MessageId::ImportSqlMapPending, "it",
-          "Punto di ingresso MAP installato (implementazione in sospeso)\n" },
+        { MessageId::ImportSqlMapSyntax, "en-US",
+          "  Expected syntax: IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
+        { MessageId::ImportSqlMapSyntax, "es",
+          "  Sintaxis esperada: IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
+        { MessageId::ImportSqlMapSyntax, "fr",
+          "  Syntaxe attendue : IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
+        { MessageId::ImportSqlMapSyntax, "de",
+          "  Erwartete Syntax: IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
+        { MessageId::ImportSqlMapSyntax, "it",
+          "  Sintassi prevista: IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
+        { MessageId::ImportSqlMapUnfilled, "en-US",
+          "  Not filled by the map: {arg1}\n" },
+        { MessageId::ImportSqlMapUnfilled, "es",
+          "  Sin rellenar por la asignación: {arg1}\n" },
+        { MessageId::ImportSqlMapUnfilled, "fr",
+          "  Non remplis par la correspondance : {arg1}\n" },
+        { MessageId::ImportSqlMapUnfilled, "de",
+          "  Von der Zuordnung nicht gefüllt: {arg1}\n" },
+        { MessageId::ImportSqlMapUnfilled, "it",
+          "  Non compilati dalla mappatura: {arg1}\n" },
+        { MessageId::ImportSqlMapChecked, "en-US",
+          "\nMAP CHECK: OK\n  Rows that would be imported: {arg1}. Nothing was imported.\n" },
+        { MessageId::ImportSqlMapChecked, "es",
+          "\nMAP CHECK: OK\n  Filas que se importarían: {arg1}. No se importó nada.\n" },
+        { MessageId::ImportSqlMapChecked, "fr",
+          "\nMAP CHECK: OK\n  Lignes qui seraient importées : {arg1}. Aucune donnée importée.\n" },
+        { MessageId::ImportSqlMapChecked, "de",
+          "\nMAP CHECK: OK\n  Zeilen, die importiert würden: {arg1}. Nichts importiert.\n" },
+        { MessageId::ImportSqlMapChecked, "it",
+          "\nMAP CHECK: OK\n  Righe che verrebbero importate: {arg1}. Nessun dato importato.\n" },
         { MessageId::ImportSqlUnknownCommand, "en-US",
           "Unknown IMPORTSQL subcommand: {arg1}\n" },
         { MessageId::ImportSqlUnknownCommand, "es",
@@ -42634,7 +42688,8 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
             "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
             "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-            "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+            "  IMPORTSQL MAP CHECK <mapfile> <file> TO <table>\n"
+            "  IMPORTSQL MAP LOAD <mapfile> <file> TO <table>\n"
             "Exemplos:\n"
             "  IMPORTSQL PREVIEW data\\students.psv\n"
             "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
@@ -42656,6 +42711,10 @@ const std::vector<MessageTextDef>& all_message_texts()
             "    posições vêm da tabela aberta ou de (BOOK 1-6, TITLE 7-36), contadas a\n"
             "    partir de 1. - 37-40 pula posições; texto em uma posição não informada faz\n"
             "    o arquivo ser recusado. PREVIEW, VALIDATE e SCHEMA precisam das posições.\n"
+            "  - MAP lê um arquivo alheio segundo um arquivo de mapa: [FILE] com FORMAT, DATES,\n"
+            "    ENCODING, DECIMAL, CENTS, EMPTY, LEFT OUT e ROWS; [COLUMNS] FIELD=coluna;\n"
+            "    [CHANGE FIELD] antigo=novo; [TOTALS] FIELD=soma. Uma coluna, um valor, um número de\n"
+            "    linhas ou um total não previstos fazem o arquivo ser recusado. CHECK não grava nada.\n"
             "  - FORMAT SQLITE TABLE <t> lê uma tabela SQLite somente para leitura; as colunas\n"
             "    se associam aos campos pelo nome, como as chaves JSON; BLOB é recusado; NULL em\n"
             "    um campo não declarado NULL fica em branco e é contado.\n"
@@ -42705,7 +42764,8 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
             "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
             "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-            "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+            "  IMPORTSQL MAP CHECK <mapfile> <file> TO <table>\n"
+            "  IMPORTSQL MAP LOAD <mapfile> <file> TO <table>\n"
             "Voorbeelden:\n"
             "  IMPORTSQL PREVIEW data\\students.psv\n"
             "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
@@ -42727,6 +42787,10 @@ const std::vector<MessageTextDef>& all_message_texts()
             "    plaatsen komen uit de open tabel of uit (BOOK 1-6, TITLE 7-36), geteld vanaf\n"
             "    1. - 37-40 slaat plaatsen over; tekst op een plaats die niet is opgegeven\n"
             "    laat het bestand weigeren. PREVIEW, VALIDATE en SCHEMA hebben de plaatsen nodig.\n"
+            "  - MAP leest andermans bestand volgens een toewijzingsbestand: [FILE] met FORMAT, DATES,\n"
+            "    ENCODING, DECIMAL, CENTS, EMPTY, LEFT OUT en ROWS; [COLUMNS] FIELD=kolom;\n"
+            "    [CHANGE FIELD] oud=nieuw; [TOTALS] FIELD=som. Een kolom, waarde, aantal rijen of\n"
+            "    totaal waarin niet is voorzien, laat het bestand weigeren. CHECK schrijft niets.\n"
             "  - FORMAT SQLITE TABLE <t> leest één SQLite-tabel alleen-lezen; kolommen koppelen\n"
             "    op naam aan velden zoals JSON-sleutels; BLOB geweigerd; NULL in een veld zonder\n"
             "    NULL wordt leeg opgeslagen en geteld.\n"
@@ -42788,7 +42852,7 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
             "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
             "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-            "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+            "  IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
         { MessageId::ImportSqlShortUsage, "nl",
             "Gebruik:\n"
             "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
@@ -42796,7 +42860,7 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
             "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
             "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-            "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+            "  IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
         { MessageId::ImportSqlPreviewMode, "pt-BR", "Modo: PREVIEW\n" },
         { MessageId::ImportSqlPreviewMode, "nl", "Modus: PREVIEW\n" },
         { MessageId::ImportSqlFile, "pt-BR", "Arquivo: {arg1}\n" },
@@ -42847,8 +42911,12 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ImportSqlMapCommand, "nl", "MAP-subcommando: {arg1}\n" },
         { MessageId::ImportSqlMapFile, "pt-BR", "Arquivo MAP: {arg1}\n" },
         { MessageId::ImportSqlMapFile, "nl", "MAP-bestand: {arg1}\n" },
-        { MessageId::ImportSqlMapPending, "pt-BR", "O ponto de entrada de MAP está instalado (implementação pendente)\n" },
-        { MessageId::ImportSqlMapPending, "nl", "Het MAP-aansluitpunt is geïnstalleerd (implementatie volgt nog)\n" },
+        { MessageId::ImportSqlMapSyntax, "pt-BR", "  Sintaxe esperada: IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
+        { MessageId::ImportSqlMapSyntax, "nl", "  Verwachte syntaxis: IMPORTSQL MAP CHECK|LOAD <mapfile> <file> TO <table>\n" },
+        { MessageId::ImportSqlMapUnfilled, "pt-BR", "  Não preenchidos pelo mapa: {arg1}\n" },
+        { MessageId::ImportSqlMapUnfilled, "nl", "  Niet gevuld door de toewijzing: {arg1}\n" },
+        { MessageId::ImportSqlMapChecked, "pt-BR", "\nMAP CHECK: OK\n  Linhas que seriam importadas: {arg1}. Nada foi importado.\n" },
+        { MessageId::ImportSqlMapChecked, "nl", "\nMAP CHECK: OK\n  Rijen die geïmporteerd zouden worden: {arg1}. Er is niets geïmporteerd.\n" },
         { MessageId::ImportSqlUnknownCommand, "pt-BR", "Subcomando IMPORTSQL desconhecido: {arg1}\n" },
         { MessageId::ImportSqlUnknownCommand, "nl", "Onbekend IMPORTSQL-subcommando: {arg1}\n" },
         { MessageId::ExportSqlInvoked, "pt-BR", "Comando EXPORTSQL chamado\n" },

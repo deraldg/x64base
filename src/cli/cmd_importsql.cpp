@@ -34,7 +34,8 @@
 //   IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD
 //   IMPORTSQL FILE <alias> TO <table> FORMAT ODBC TABLE <source-table>
 //   IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>
-//   IMPORTSQL MAP <subcommand> <mapfile>
+//   IMPORTSQL MAP CHECK <mapfile> <file> TO <table>
+//   IMPORTSQL MAP LOAD <mapfile> <file> TO <table>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
 //   2026-09-19), and refuses with "IMPORTSQL: table locked (<reason>)" when
@@ -114,6 +115,18 @@
 //   PREVIEW, VALIDATE and SCHEMA take SDF too, and there the places are needed.
 //   Graded by REGRESSION SDF_IMPORT.
 //
+//   MAP READS SOMEBODY ELSE'S FILE BY A MAP FILE (2026-12-31 PT, DQ-0413; OI-075:
+//   until then MAP printed its words and reported success). The map file names
+//   the format, which of their columns feeds which field, how days and amounts
+//   are written, codes to change, columns left out, and the rows and totals the
+//   file must have; include/cli/import_map.hpp lists it all. Nothing is guessed
+//   or dropped in silence: a column, value, count or total the map does not
+//   account for refuses the file. An empty cell is NULL in a field declared NULL
+//   and blank elsewhere. CHECK goes through every step of LOAD but the writing,
+//   and shows each field with its column and first value. LOAD then keeps every
+//   rule of IMPORTSQL FILE: all or nothing, the key, the fence.
+//   Graded by REGRESSION IMPORT_MAP.
+//
 //   DELIM COMMA IS QUOTED CSV; MEMO CELLS ARE STORED AS MEMO TEXT
 //   (2026-12-15 PT, AIF-206). COMMA reads RFC 4180 records through the
 //   reader IMPORT uses: quotes, doubled quotes, embedded commas, and line
@@ -133,6 +146,7 @@
 //   IMPORTSQL CREATE data\students.psv TO students
 //   IMPORTSQL FILE data\students.psv TO students
 //   IMPORTSQL FILE old\BOOKS.DAT TO BOOKS FORMAT SDF (BOOK 1-6, TITLE 7-36)
+//   IMPORTSQL MAP CHECK old\books.map old\BOOKS.DAT TO BOOKS
 //
 // notes:
 //   IMPORTSQL USAGE returns before file/table work.
@@ -184,6 +198,7 @@
 #include "xbase.hpp"
 #include "xbase_cli.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/import_map.hpp"        // MAP CHECK|LOAD: the map file
 #include "cli/fixed_width_row.hpp"   // FORMAT SDF: the places EXPORT ... SDF uses
 #include "cli/rule_catalog.hpp"
 #include "cli/append_support.hpp"
@@ -267,6 +282,8 @@ namespace
     };
     std::vector<SdfColumn> g_sdf_columns;
 
+    cli::import_map::Map* g_map = nullptr;   // MAP: set while its file is read
+
     struct JsonTable;   // FORMAT JSON / NDJSON rows (defined with the reader below)
 
     struct HeaderIssue
@@ -343,6 +360,7 @@ namespace
         case '|':  return "PIPE";
         case '\t': return "TAB";
         case ',':  return "COMMA";
+        case ';':  return "SEMICOLON";
         case 'J':  return "JSON";
         case 'N':  return "NDJSON";
         case 'Q':  return "SQLITE";
@@ -436,7 +454,7 @@ namespace
         {
             if (delim == 'D')
                 return next_sdf(record, startLine);
-            if (delim == ',')
+            if (delim == ',' || delim == ';')   // a quoted cell may hold a line break
             {
                 if (!csv::read_record(in, record))
                     return false;
@@ -468,6 +486,8 @@ namespace
                 }
                 return cells;
             }
+            if (delim == ';')
+                return cli::import_map::split_quoted(record, delim);
             if (delim != ',')
                 return split_simple(record, delim);
             std::vector<std::string> cols = csv::split_line(record);
@@ -1576,8 +1596,47 @@ namespace
         DelimitedReader* delimited = nullptr;
         const JsonTable* json = nullptr;
         std::size_t next_row = 0;
+        std::string mapError;               // why the map refused; next() is false then
+        std::vector<std::string> held;      // a first line that is a row (HEADER=NO)
+        std::size_t heldLine = 0;
 
+        // With a map the columns are our fields, and each row is turned here.
         bool header(std::vector<std::string>& cells, std::size_t& line)
+        {
+            const bool there = source_header(cells, line);
+            if (g_map == nullptr || !there)
+                return there;
+            if (!cells.empty() && cells[0].compare(0, 3, "\xEF\xBB\xBF") == 0)
+                cells[0].erase(0, 3);
+            if (!g_map->header)
+            {
+                held = cells;
+                heldLine = line;
+                for (std::size_t i = 0; i < cells.size(); ++i) cells[i] = std::to_string(i + 1);
+            }
+            const bool bound = g_map->bind(cells, mapError);
+            cells = g_map->names();
+            return bound || !mapError.empty();
+        }
+
+        bool next(std::vector<std::string>& cells, std::size_t& line)
+        {
+            if (g_map == nullptr)
+                return source_next(cells, line);
+            if (!mapError.empty())
+                return false;
+            std::vector<std::string> theirs;
+            if (!held.empty())
+            {
+                theirs.swap(held);
+                line = heldLine;
+            }
+            else if (!source_next(theirs, line))
+                return false;
+            return g_map->row(theirs, line, kJsonNull, cells, mapError);
+        }
+
+        bool source_header(std::vector<std::string>& cells, std::size_t& line)
         {
             if (json != nullptr)
             {
@@ -1602,7 +1661,7 @@ namespace
             return true;
         }
 
-        bool next(std::vector<std::string>& cells, std::size_t& line)
+        bool source_next(std::vector<std::string>& cells, std::size_t& line)
         {
             if (json != nullptr)
             {
@@ -1903,6 +1962,9 @@ namespace
                                     const std::vector<xbase::FieldDef>* target = nullptr)
     {
         ValidateResult result;
+        const bool told = target != nullptr;   // FILE and MAP print their own IMPORT: REFUSED
+        if (g_map != nullptr)
+            target = nullptr;                  // the map, not the loader, knows our fields
 
         if (filePath.empty())
         {
@@ -1940,7 +2002,7 @@ namespace
                 : load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError);
             if (!loaded)
             {
-                if (target == nullptr)   // IMPORTSQL FILE prints its own IMPORT: REFUSED
+                if (!told)   // IMPORTSQL FILE prints its own IMPORT: REFUSED
                     std::cout << delimiter_label(delim) << message_text(MessageId::ImportSqlRefused,
                         {{"arg1", display_value(result.jsonError)}});
                 result.ok = false;
@@ -1957,7 +2019,7 @@ namespace
         auto refuse_sdf = [&](const std::string& why) {
             result.jsonError = why;
             result.ok = false;
-            if (target == nullptr)
+            if (!told)
                 std::cout << delimiter_label(delim) << message_text(MessageId::ImportSqlRefused,
                     {{"arg1", display_value(why)}});
         };
@@ -1969,6 +2031,8 @@ namespace
                 refuse_sdf(why);
                 return result;
             }
+            if (g_map != nullptr)   // the map trims what is no text
+                for (SdfColumn& c : g_sdf_columns) c.text = true;
         }
 
         std::size_t headerLineNumber = 0;
@@ -2024,6 +2088,10 @@ namespace
         }
         if (!reader.sdfError.empty())
             refuse_sdf(reader.sdfError);
+        else if (!feed.mapError.empty())
+            refuse_sdf(feed.mapError);
+        else if (std::string why; g_map != nullptr && result.firstBadLine == 0 && !g_map->finish(why))
+            refuse_sdf(why);
 
         // GeoJSON (ruling G-a): the geometry is a memo however short it is
         // (a Point is ~40 bytes), so the profile proposes M for GEOMETRY.
@@ -2373,7 +2441,7 @@ namespace
         const std::size_t nc = scan.expectedColumns;
         target_of.assign(std::min(nc, nf), 0);
         for (std::size_t i = 0; i < target_of.size(); ++i) target_of[i] = i;
-        if (scan.json || nc > nf || scan.normalizedHeaders.size() != nc)
+        if ((scan.json && g_map == nullptr) || nc > nf || scan.normalizedHeaders.size() != nc)
             return true;   // mapped already, or refused by the caller's column count
 
         std::unordered_map<std::string, std::size_t> field_of;
@@ -2423,7 +2491,8 @@ namespace
                          const std::string& filePath,
                          const std::string& tableName,
                          char delim,
-                         const std::string* nullToken = nullptr)
+                         const std::string* nullToken = nullptr,
+                         bool check_only = false)
     {
         if (filePath.empty())
         {
@@ -2446,7 +2515,9 @@ namespace
 
         // FORMAT JSON / NDJSON (AIF-206): JSON has its own null, so the NULL AS
         // option is for delimited text only; keys map to the open table.
-        if (is_json_format(delim))
+        if (g_map != nullptr)
+            nullToken = &kJsonNull;   // the map says which cells are NULL
+        else if (is_json_format(delim))
         {
             if (nullToken != nullptr)
             {
@@ -2459,7 +2530,7 @@ namespace
         }
 
         ValidateResult scan = run_profile_scan(filePath, delim, nullToken,
-                                               is_json_format(delim) || delim == 'D' ? &area.fields() : nullptr);
+                                               is_json_format(delim) || delim == 'D' || g_map != nullptr ? &area.fields() : nullptr);
 
         if (!scan.jsonError.empty())
         {
@@ -2473,7 +2544,7 @@ namespace
         // and counted -- not refused as a JSON null is. SQLite has NULL in
         // every column by default; refusing would make most real databases
         // unloadable into a classic table.
-        if ((delim == 'Q' || delim == 'X') && scan.json)
+        if ((delim == 'Q' || delim == 'X') && scan.json && g_map == nullptr)
         {
             std::uint64_t blanked = 0;
             const std::size_t nf = area.fields().size();
@@ -3011,6 +3082,22 @@ namespace
             }
         }
 
+        if (g_map != nullptr)
+        {
+            std::cout << "\n";
+            for (const std::string& l : g_map->report(kJsonNull))
+                std::cout << "  " << l << "\n";
+            std::vector<std::string> minted;
+            try { minted = dottalk::rowkeys::minted_field_names(area); } catch (...) {}
+            if (const std::string blank = g_map->unfilled(minted); !blank.empty())
+                std::cout << message_text(MessageId::ImportSqlMapUnfilled, {{"arg1", display_value(blank)}});
+        }
+        if (check_only)   // MAP CHECK: every gate passed, and nothing is written
+        {
+            std::cout << message_text(MessageId::ImportSqlMapChecked, {{"arg1", display_value(plan.size())}});
+            return;
+        }
+
         if (!plan.empty())
         {
             const std::uint64_t before = area.recCount64();
@@ -3348,10 +3435,9 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
     }
     else if (mode == "MAP")
     {
-        std::string sub;
-        std::string mapfile;
-
-        iss >> sub >> mapfile;
+        std::string sub, mapfile, file, toKw, table, more;
+        iss >> sub >> mapfile >> file >> toKw >> table >> more;
+        const std::string verb = normalize_field_name(sub);
 
         std::cout << message_text(MessageId::ImportSqlMapMode);
         if (!sub.empty())
@@ -3359,7 +3445,40 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         if (!mapfile.empty())
             std::cout << message_text(MessageId::ImportSqlMapFile, {{"arg1", display_value(mapfile)}});
 
-        std::cout << message_text(MessageId::ImportSqlMapPending);
+        if ((verb != "CHECK" && verb != "LOAD") || normalize_field_name(toKw) != "TO" || table.empty() || !more.empty())
+        {
+            std::cout << message_text(MessageId::ImportSqlMapSyntax);
+            return;
+        }
+        std::cout << message_text(MessageId::ImportSqlFile, {{"arg1", display_value(file)}});
+        std::cout << message_text(MessageId::ImportSqlTarget, {{"arg1", display_value(table)}});
+        if (!current_area_matches_target(area, table))
+        {
+            run_file_import(area, file, table, ',');   // says which table to open
+            return;
+        }
+
+        std::vector<cli::import_map::Field> fields;
+        for (std::size_t i = 0; i < area.fields().size(); ++i)
+        {
+            const auto& f = area.fields()[i];
+            fields.push_back({textio::up(textio::trim(f.name)), static_cast<char>(std::toupper(static_cast<unsigned char>(f.type))),
+                              static_cast<int>(f.decimals), area.fieldIsNullable(static_cast<int>(i + 1))});
+        }
+        cli::import_map::Map map;
+        std::string why;
+        if (!map.load(mapfile, std::move(fields), why))
+        {
+            std::cout << message_text(MessageId::ImportSqlImportRefused);
+            std::cout << message_text(MessageId::ImportSqlSourceError, {{"arg1", display_value(why)}});
+            return;
+        }
+        g_sdf_spec = map.places;
+        g_sqlite_table = map.sqlite_table;
+        std::cout << message_text(MessageId::ImportSqlDelimiter, {{"arg1", display_value(delimiter_label(map.delim))}});
+        struct MapScope { ~MapScope() { g_map = nullptr; } } scope;
+        g_map = &map;
+        run_file_import(area, file, table, map.delim, nullptr, verb == "CHECK");
     }
     else
     {
