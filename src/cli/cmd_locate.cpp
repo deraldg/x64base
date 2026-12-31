@@ -63,6 +63,8 @@
 //   SET FILTER
 //
 
+#include <algorithm>
+#include <cstdint>
 #include <cctype>
 #include <cstdlib>
 #include <memory>
@@ -292,7 +294,7 @@ static bool selector_match_expr_current(xbase::DbArea& A,
 
 static bool try_locate_cdx_simple(xbase::DbArea& A,
                                   const std::string& where_text,
-                                  int& found_recno)
+                                  std::uint64_t& found_recno)
 {
 #if !DOTTALK_HAS_XINDEX
     (void)A; (void)where_text;
@@ -322,10 +324,10 @@ static bool try_locate_cdx_simple(xbase::DbArea& A,
                                          : cur->last(k, r);
 
     while (ok) {
-        int32_t rn = static_cast<int32_t>(r);
+        const std::uint64_t rn = r;
 
-        if (rn > 0 && rn <= A.recCount()) {
-            if (A.gotoRec(rn) && A.readCurrent()) {
+        if (rn > 0 && rn <= A.recCount64()) {
+            if (A.gotoRec64(rn) && A.readCurrent()) {
                 if (selector_match_expr_current(A, "") &&
                     eval_simple_cmp_on_current(A, sc))
                 {
@@ -396,7 +398,7 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
 
     // --- CDX fast path
     if (!use_dottalk) {
-        int found_recno = 0;
+        std::uint64_t found_recno = 0;
 
         if (try_locate_cdx_simple(A, where_text, found_recno)) {
             plan_line = cli::scan::PlanLineAtExit(
@@ -408,7 +410,7 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
             if (found_recno > 0) {
                 A.setFound(true);
                 cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateFoundText);
-                locate_state::set_after_match(where_text, A.recno(), false);
+                locate_state::set_after_match(where_text, A.recno64(), false);
                 locate_continue_bridge::set(where_text, false);
             } else {
                 // A miss parks on the end-of-file position (dBASE/VFP).
@@ -429,7 +431,6 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
     // proof run 2026-12-06: recno 5 instead of 137). It now collects the order
     // the same way CONTINUE does (cmd_continue.cpp continue_ordered_shared), so
     // LOCATE and CONTINUE walk one sequence.
-    const int32_t start_rec = A.recno();
     // Step 4a (DQ-0213, 2026-12-22 PT): under SET OPTIMIZE ON, in physical
     // order, a tag may propose the candidate rows (the rules of
     // collect_selected_recnos). They come in ascending record order and each
@@ -443,35 +444,29 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
                                   : "row-at-a-time in physical order, stops at the first match",
         [] { return std::string("condition checked per row as text (LOCATE and CONTINUE are not on the compiled path yet)"); });
     plan_line.set_narrow(ic.narrow);
-    std::vector<int32_t> sequence;
+    // Natural order lists nothing: it is 1..RECCOUNT(), and a list of every row
+    // number costs 8 bytes a row before the first row is read.
+    std::vector<std::uint64_t> sequence;
     if (ic.used) {
-        sequence.reserve(ic.recnos.size());
-        for (uint64_t rn : ic.recnos) sequence.push_back(static_cast<int32_t>(rn));
-    } else if (orderstate::hasOrder(A)) {
-        std::vector<uint64_t> recnos;
+        sequence = ic.recnos;
+    } else if (!orderstate::isNaturalOrder(A)) {
         cli::OrderIterSpec ospec{};
         std::string err;
-        if (cli::order_collect_recnos_asc(A, recnos, &ospec, &err) && !recnos.empty()) {
-            sequence.reserve(recnos.size());
-            if (ospec.ascending) {
-                for (uint64_t rn : recnos) sequence.push_back(static_cast<int32_t>(rn));
-            } else {
-                for (auto it = recnos.rbegin(); it != recnos.rend(); ++it)
-                    sequence.push_back(static_cast<int32_t>(*it));
-            }
-        }
+        if (!cli::order_collect_recnos_asc(A, sequence, &ospec, &err)) sequence.clear();
+        if (!ospec.ascending) std::reverse(sequence.begin(), sequence.end());
     }
-    if (sequence.empty() && !ic.used) {
-        for (int32_t rn = 1; rn <= A.recCount(); ++rn) sequence.push_back(rn);
-    }
+    const bool listed = ic.used || !sequence.empty();
+    const std::uint64_t total = A.recCount64();
+    const std::uint64_t steps = listed ? sequence.size() : total;
 
-    for (int32_t rn : sequence) {
-        if (rn <= 0 || rn > A.recCount()) continue;
-        if (!A.gotoRec(rn)) continue;
+    for (std::uint64_t i = 0; i < steps; ++i) {
+        const std::uint64_t rn = listed ? sequence[static_cast<std::size_t>(i)] : i + 1;
+        if (rn == 0 || rn > total) continue;
+        if (!A.gotoRec64(rn)) continue;
         if (selector_match_expr_current(A, where_text)) {
             A.setFound(true);
             cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateFoundText);
-            locate_state::set_after_match(where_text, A.recno(), use_dottalk);
+            locate_state::set_after_match(where_text, A.recno64(), use_dottalk);
             locate_continue_bridge::set(where_text, use_dottalk);
             return;
         }
@@ -481,7 +476,6 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
     // FOUND() .F., RECNO() is RECCOUNT()+1. It used to restore the start
     // record, so a DO WHILE FOUND() / .NOT. EOF() loop could not end and a
     // following REPLACE wrote the record the search started on (2026-12-09).
-    (void)start_rec;
     (void)A.gotoEof();
     A.setFound(false);
     cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateNotFoundText);

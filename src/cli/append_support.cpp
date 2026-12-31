@@ -110,11 +110,11 @@ namespace
         return os.str();
     }
 
-    static void append_trace_field_values(xbase::DbArea& A, std::uint32_t rn)
+    static void append_trace_field_values(xbase::DbArea& A, std::uint64_t rn)
     {
         if (!append_trace_enabled()) return;
 
-        std::cout << "[APPEND TRACE] recno=" << rn << " current=" << A.recno() << " values";
+        std::cout << "[APPEND TRACE] recno=" << rn << " current=" << A.recno64() << " values";
         const auto defs = A.fields();
         const int limit = static_cast<int>(std::min<std::size_t>(defs.size(), 6));
         for (int f1 = 1; f1 <= limit; ++f1) {
@@ -263,7 +263,7 @@ namespace
     // Shared post-append record initialization.
     // This keeps autokey generation in APPEND, not in rebuild.
     // `fills` are the DEFAULT values of the row's fields (complete_blank_row).
-    static bool finalize_appended_record(xbase::DbArea& A, bool update_index_inline, std::uint32_t rn,
+    static bool finalize_appended_record(xbase::DbArea& A, bool update_index_inline, std::uint64_t rn,
                                          const Fills& fills = {})
     {
         bool wrote = false;
@@ -300,7 +300,7 @@ namespace
 
 #if DOTTALK_HAS_XINDEX
             if (update_index_inline) {
-                if (!A.gotoRec(static_cast<std::int32_t>(rn)))
+                if (!A.gotoRec64(rn))
                     return false;
                 if (!A.readCurrent())
                     return false;
@@ -395,7 +395,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
 
     bool ok = true;
     std::size_t done = 0;
-    std::uint32_t rn = 0;
+    std::uint64_t rn = 0;
 
     // BULK PATH (bulk-write lane PR 4, ruling B-d, 2026-12-14).
     //
@@ -436,7 +436,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
             }
             else
             {
-                rn = static_cast<std::uint32_t>(A.recno());
+                rn = A.recno64();
                 const auto plan = dottalk::rowkeys::plan_new_row_keys(A, false);
                 for (const auto& p : plan)
                     if (std::none_of(fills.begin(), fills.end(),
@@ -504,7 +504,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
                 break;
             }
 
-            rn = static_cast<std::uint32_t>(A.recno());
+            rn = A.recno64();
 
             if (!finalize_appended_record(A, /*update_index_inline=*/true, rn, fills))
             {
@@ -538,7 +538,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
     return true;
 }
 
-static bool append_raw_locked(xbase::DbArea& A, std::uint32_t& rn, const Fills& fills)
+static bool append_raw_locked(xbase::DbArea& A, std::uint64_t& rn, const Fills& fills)
 {
     rn = 0;
 
@@ -547,7 +547,7 @@ static bool append_raw_locked(xbase::DbArea& A, std::uint32_t& rn, const Fills& 
         if (!A.appendBlank())
             return false;
 
-        rn = static_cast<std::uint32_t>(A.recno());
+        rn = A.recno64();
 
         // RAW append still initializes autokey / unique fields.
         // It simply skips inline index maintenance.
@@ -562,12 +562,12 @@ static bool append_raw_locked(xbase::DbArea& A, std::uint32_t& rn, const Fills& 
 
 // For a caller that completes the row itself (IMPORTSQL): no defaults and no
 // REQUIRED check here.
-bool dottalk_append_blank_raw_locked(xbase::DbArea& A, std::uint32_t& rn)
+bool dottalk_append_blank_raw_locked(xbase::DbArea& A, std::uint64_t& rn)
 {
     return append_raw_locked(A, rn, {});
 }
 
-bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint32_t& rn)
+bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint64_t& rn)
 {
     rn = 0;
 
@@ -638,7 +638,7 @@ bool dottalk_append_many_raw(xbase::DbArea& A, std::size_t count)
     if (!counter_is_ready(A)) return false;
 
     bool ok = true;
-    std::uint32_t rn = 0;
+    std::uint64_t rn = 0;
     std::size_t done = 0;
 
     for (; done < count; ++done)
@@ -696,13 +696,13 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
     if (!counter_is_ready(A)) return false;
 
     bool ok = false;
-    std::uint32_t rn = 0;
+    std::uint64_t rn = 0;
 
     try
     {
         if (A.appendBlank())
         {
-            rn = static_cast<std::uint32_t>(A.recno());
+            rn = A.recno64();
             ok = finalize_appended_record(A, /*update_index_inline=*/true, rn, fills);
         }
     }
@@ -722,7 +722,7 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
     if (Settings::instance().talk_on.load())
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::AppendBlankSuccess,
-            {{"recno", std::to_string(A.recno())}});
+            {{"recno", std::to_string(A.recno64())}});
 
     return true;
 }

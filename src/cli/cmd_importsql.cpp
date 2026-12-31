@@ -2699,7 +2699,7 @@ namespace
             }
         }
         sink_opts.per_row_append = [](xbase::DbArea& a) {
-            std::uint32_t rn = 0;
+            std::uint64_t rn = 0;
             return dottalk_append_blank_raw_locked(a, rn);
         };
         // The raw append and writeCurrent() run no index hooks; put each row's

@@ -114,18 +114,18 @@ namespace {
 
 struct CursorRestore {
     xbase::DbArea* area{nullptr};
-    int32_t saved{0};
+    std::uint64_t saved{0};
     bool active{false};
 
     explicit CursorRestore(xbase::DbArea& a) : area(&a) {
-        saved = a.recno();
-        active = saved >= 1 && a.hasRecno(static_cast<std::uint64_t>(saved));
+        saved = a.recno64();
+        active = saved >= 1 && a.hasRecno(saved);
     }
 
     ~CursorRestore() {
         if (!active || !area) return;
         try {
-            (void)area->gotoRec(saved);
+            (void)area->gotoRec64(saved);
             (void)area->readCurrent();
         } catch (...) {
         }
@@ -288,10 +288,10 @@ static bool delete_current_buffered_or_through(xbase::DbArea& area) {
     return delete_current_with_lock(area);
 }
 
-static int32_t delete_targets_by_recno(xbase::DbArea& area,
+static std::uint64_t delete_targets_by_recno(xbase::DbArea& area,
                                        const std::vector<uint64_t>& targets)
 {
-    int32_t cnt = 0;
+    std::uint64_t cnt = 0;
 
     // Buffered mode: stage each delete + journal it; defer to COMMIT/ROLLBACK.
     {
@@ -321,7 +321,7 @@ static int32_t delete_targets_by_recno(xbase::DbArea& area,
 
     // D1: DELETE writes no index keys, so there is no index batch to open.
     for (uint64_t rn : targets) {
-        if (!area.gotoRec((int32_t)rn)) continue;
+        if (!area.gotoRec64(rn)) continue;
         if (!area.readCurrent()) continue;
         if (delete_current_with_lock(area)) ++cnt;
     }
@@ -391,7 +391,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
                 " row(s) could not be evaluated) - refusing; nothing was deleted.");
             return;
         }
-        const int32_t cnt = delete_targets_by_recno(area, sel.recnos);
+        const std::uint64_t cnt = delete_targets_by_recno(area, sel.recnos);
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::DeleteCountText,
             {{"count", std::to_string(cnt)}});
@@ -409,7 +409,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
 
         spec.report_as = "DELETE";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
-        const int32_t cnt = delete_targets_by_recno(area, sel.recnos);
+        const std::uint64_t cnt = delete_targets_by_recno(area, sel.recnos);
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::DeleteCountText,
             {{"count", std::to_string(cnt)}});
@@ -422,7 +422,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
 
         spec.report_as = "DELETE";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
-        const int32_t cnt = delete_targets_by_recno(area, sel.recnos);
+        const std::uint64_t cnt = delete_targets_by_recno(area, sel.recnos);
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::DeleteCountText,
             {{"count", std::to_string(cnt)}});
@@ -442,7 +442,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
 
         spec.report_as = "DELETE";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
-        const int32_t cnt = delete_targets_by_recno(area, sel.recnos);
+        const std::uint64_t cnt = delete_targets_by_recno(area, sel.recnos);
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::DeleteCountText,
             {{"count", std::to_string(cnt)}});

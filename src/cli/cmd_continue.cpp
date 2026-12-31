@@ -55,6 +55,8 @@
 //   SEEK
 //
 
+#include <algorithm>
+#include <cstdint>
 #include <cctype>
 #include <sstream>
 #include <string>
@@ -159,10 +161,10 @@ static bool eval_continue_match_current(xbase::DbArea& A,
 }
 
 static bool continue_ordered_shared(xbase::DbArea& A,
-                                    int32_t start_rec,
+                                    std::uint64_t start_rec,
                                     const std::string& where_text,
                                     bool use_expr,
-                                    int32_t& found_recno)
+                                    std::uint64_t& found_recno)
 {
     found_recno = 0;
 
@@ -178,35 +180,28 @@ static bool continue_ordered_shared(xbase::DbArea& A,
         return false;
     }
 
-    auto find_pos = [&](int32_t rec) -> int {
-        for (size_t i = 0; i < recnos.size(); ++i) {
-            if (static_cast<int32_t>(recnos[i]) == rec) {
-                return static_cast<int>(i);
-            }
-        }
-        return -1;
-    };
-
-    const int pos = find_pos(start_rec);
+    const auto at = std::find(recnos.begin(), recnos.end(), start_rec);
+    const bool found_pos = at != recnos.end();
+    const std::size_t pos = static_cast<std::size_t>(at - recnos.begin());
 
     if (spec.ascending) {
-        const size_t begin = (pos >= 0) ? static_cast<size_t>(pos + 1) : 0;
+        const size_t begin = found_pos ? pos + 1 : 0;
 
         for (size_t i = begin; i < recnos.size(); ++i) {
-            const int32_t rn = static_cast<int32_t>(recnos[i]);
-            if (rn <= 0 || rn > A.recCount()) continue;
-            if (!A.gotoRec(rn)) continue;
+            const std::uint64_t rn = recnos[i];
+            if (rn == 0 || rn > A.recCount64()) continue;
+            if (!A.gotoRec64(rn)) continue;
             if (eval_continue_match_current(A, where_text, use_expr)) {
                 found_recno = rn;
                 return true;
             }
         }
     } else {
-        if (pos >= 0) {
-            for (size_t i = static_cast<size_t>(pos); i-- > 0;) {
-                const int32_t rn = static_cast<int32_t>(recnos[i]);
-                if (rn <= 0 || rn > A.recCount()) continue;
-                if (!A.gotoRec(rn)) continue;
+        if (found_pos) {
+            for (size_t i = pos; i-- > 0;) {
+                const std::uint64_t rn = recnos[i];
+                if (rn == 0 || rn > A.recCount64()) continue;
+                if (!A.gotoRec64(rn)) continue;
                 if (eval_continue_match_current(A, where_text, use_expr)) {
                     found_recno = rn;
                     return true;
@@ -219,15 +214,15 @@ static bool continue_ordered_shared(xbase::DbArea& A,
 }
 
 static bool continue_physical_shared(xbase::DbArea& A,
-                                     int32_t start_rec,
+                                     std::uint64_t start_rec,
                                      const std::string& where_text,
                                      bool use_expr,
-                                     int32_t& found_recno)
+                                     std::uint64_t& found_recno)
 {
     found_recno = 0;
 
-    for (int32_t rn = start_rec + 1; rn <= A.recCount(); ++rn) {
-        if (!A.gotoRec(rn)) continue;
+    for (std::uint64_t rn = start_rec + 1; rn <= A.recCount64(); ++rn) {
+        if (!A.gotoRec64(rn)) continue;
         if (eval_continue_match_current(A, where_text, use_expr)) {
             found_recno = rn;
             return true;
@@ -252,7 +247,7 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
         return;
     }
 
-    if (A.recno() <= 0 || A.recCount() <= 0) {
+    if (A.recno64() == 0 || A.recCount64() == 0) {
         cli::cmdout::print_prefixed_message("CONTINUE",
             dottalk::helpdata::MessageId::NavFailedText);
         return;
@@ -281,8 +276,8 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
         }
     }
 
-    const int32_t start_rec = A.recno();
-    int32_t found_recno = 0;
+    const std::uint64_t start_rec = A.recno64();
+    std::uint64_t found_recno = 0;
     bool found = false;
 
     // SET OPTIMIZE REPORT (DQ-0212): one line after CONTINUE's own output.
@@ -297,13 +292,16 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
     // next match.
     plan_line.set_narrow("no index narrowing (CONTINUE walks on from the last match)");
 
-    if (orderstate::hasOrder(A)) {
+    if (!orderstate::isNaturalOrder(A)) {
         found = continue_ordered_shared(A, start_rec, where_text, use_expr, found_recno);
     } else {
-        found = continue_physical_shared(A, start_rec, where_text, use_expr, found_recno);
+        // An index file attached with no tag chosen is record order too: no list
+        // of every row number. From end of file it starts over, as an order does.
+        const bool wrap = orderstate::hasOrder(A) && start_rec > A.recCount64();
+        found = continue_physical_shared(A, wrap ? 0 : start_rec, where_text, use_expr, found_recno);
     }
 
-    if (!found || found_recno <= 0) {
+    if (!found || found_recno == 0) {
         // A miss parks on the end-of-file position (see cmd_LOCATE).
         (void)A.gotoEof();
         A.setFound(false);
@@ -312,7 +310,7 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
         return;
     }
 
-    if (!A.gotoRec(found_recno) || !A.readCurrent()) {
+    if (!A.gotoRec64(found_recno) || !A.readCurrent()) {
         cli::cmdout::print_prefixed_message("CONTINUE",
             dottalk::helpdata::MessageId::NavFailedText);
         return;
@@ -325,6 +323,6 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
     if (cli::Settings::instance().talk_on.load()) {
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::ContinueFoundAtText,
-            {{"recno", std::to_string(A.recno())}});
+            {{"recno", std::to_string(A.recno64())}});
     }
 }

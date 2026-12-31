@@ -1267,7 +1267,7 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
                 cli::cmdout::print_prefixed_message(
                     "REPLACE",
                     dottalk::helpdata::MessageId::ReplaceReplacedFieldRecordText,
-                    {{"field", std::to_string(field1)}, {"recno", std::to_string(A.recno())}});
+                    {{"field", std::to_string(field1)}, {"recno", std::to_string(A.recno64())}});
             }
         }
     } catch (const std::exception& e) {

@@ -92,13 +92,13 @@ namespace {
 
 struct CursorRestore {
     xbase::DbArea* a{nullptr};
-    int32_t saved{0};
+    std::uint64_t saved{0};
     bool active{false};
 
     explicit CursorRestore(xbase::DbArea& area) : a(&area) {
         try {
-            saved = area.recno();
-            active = saved >= 1 && area.hasRecno(static_cast<std::uint64_t>(saved));
+            saved = area.recno64();
+            active = saved >= 1 && area.hasRecno(saved);
         } catch (...) {
             active = false;
         }
@@ -107,7 +107,7 @@ struct CursorRestore {
     ~CursorRestore() {
         if (!active || !a) return;
         try {
-            if (a->gotoRec(saved)) {
+            if (a->gotoRec64(saved)) {
                 (void)a->readCurrent();
             }
         } catch (...) {
@@ -269,7 +269,7 @@ static bool match_find_current(xbase::DbArea& A,
 static bool run_find_cdx_active_order(xbase::DbArea& A,
                                       const std::string& field,
                                       const std::string& needle,
-                                      int& found_recno)
+                                      std::uint64_t& found_recno)
 {
 #if !DOTTALK_HAS_XINDEX
     (void)A; (void)field; (void)needle;
@@ -318,10 +318,10 @@ static bool run_find_cdx_active_order(xbase::DbArea& A,
     bool ok = asc ? cur->first(k, r) : cur->last(k, r);
 
     while (ok) {
-        const int32_t rn = static_cast<int32_t>(r);
-        if (rn > 0 && rn <= A.recCount()) {
+        const std::uint64_t rn = r;
+        if (rn > 0 && rn <= A.recCount64()) {
             try {
-                if (A.gotoRec(rn) && match_find_current(A, fld, needle)) {
+                if (A.gotoRec64(rn) && match_find_current(A, fld, needle)) {
                     found_recno = rn;
                     return true;
                 }
@@ -340,7 +340,7 @@ static bool run_find_cdx_active_order(xbase::DbArea& A,
 static bool run_find_ordered_shared(xbase::DbArea& A,
                                     const std::string& field,
                                     const std::string& needle,
-                                    int& found_recno)
+                                    std::uint64_t& found_recno)
 {
     found_recno = 0;
 
@@ -362,10 +362,9 @@ static bool run_find_ordered_shared(xbase::DbArea& A,
     }
 
     if (spec.ascending) {
-        for (uint64_t rn64 : recnos) {
-            const int32_t rn = static_cast<int32_t>(rn64);
-            if (rn < 1 || rn > A.recCount()) continue;
-            if (!A.gotoRec(rn)) continue;
+        for (const std::uint64_t rn : recnos) {
+            if (rn < 1 || rn > A.recCount64()) continue;
+            if (!A.gotoRec64(rn)) continue;
             if (match_find_current(A, fld, needle)) {
                 found_recno = rn;
                 return true;
@@ -373,9 +372,9 @@ static bool run_find_ordered_shared(xbase::DbArea& A,
         }
     } else {
         for (size_t i = recnos.size(); i-- > 0;) {
-            const int32_t rn = static_cast<int32_t>(recnos[i]);
-            if (rn < 1 || rn > A.recCount()) continue;
-            if (!A.gotoRec(rn)) continue;
+            const std::uint64_t rn = recnos[i];
+            if (rn < 1 || rn > A.recCount64()) continue;
+            if (!A.gotoRec64(rn)) continue;
             if (match_find_current(A, fld, needle)) {
                 found_recno = rn;
                 return true;
@@ -390,7 +389,7 @@ static bool run_find_ordered_shared(xbase::DbArea& A,
 static bool run_find_physical(xbase::DbArea& A,
                               const std::string& field,
                               const std::string& needle,
-                              int& found_recno)
+                              std::uint64_t& found_recno)
 {
     found_recno = 0;
 
@@ -403,7 +402,7 @@ static bool run_find_physical(xbase::DbArea& A,
 
     do {
         if (match_find_current(A, fld, needle)) {
-            found_recno = A.recno();
+            found_recno = A.recno64();
             return true;
         }
     } while (A.skip(1));
@@ -476,7 +475,7 @@ void cmd_FIND(xbase::DbArea& A, std::istringstream& args) {
 
     // Preferred fast path: active CDX tag search.
     {
-        int found_recno = 0;
+        std::uint64_t found_recno = 0;
         const bool routed = run_find_cdx_active_order(A, fa.field, fa.needle, found_recno);
         if (routed) {
             if (found_recno > 0) {
@@ -491,7 +490,7 @@ void cmd_FIND(xbase::DbArea& A, std::istringstream& args) {
 
     // Ordered fallback whenever any active order exists.
     if (orderstate::hasOrder(A)) {
-        int found_recno = 0;
+        std::uint64_t found_recno = 0;
         const bool routed = run_find_ordered_shared(A, fa.field, fa.needle, found_recno);
         if (routed) {
             if (found_recno > 0) {
@@ -506,7 +505,7 @@ void cmd_FIND(xbase::DbArea& A, std::istringstream& args) {
 
     // Physical fallback.
     {
-        int found_recno = 0;
+        std::uint64_t found_recno = 0;
         (void)run_find_physical(A, fa.field, fa.needle, found_recno);
         if (found_recno > 0) {
             restore.dismiss();
