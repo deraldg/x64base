@@ -41,6 +41,11 @@
 //   CSV is the default format; PIPE uses a pipe delimiter; SDF writes fixed-width rows.
 //   A missing extension is added automatically (.csv for CSV, .txt for PIPE, .sdf for SDF).
 //   EXPORT writes a header row for CSV and PIPE; SDF writes data records only.
+//   SDF WIDTHS (2026-12-31 PT): C, N, F, D and L get the width of the field; I 11,
+//   Y 21, B 24 and T 18 places, because their text is longer than the 4 or 8 bytes
+//   they take in the record (before that date the rest was cut off). A value that
+//   still does not fit refuses the whole export; nothing is cut. IMPORTSQL FILE
+//   ... FORMAT SDF reads the file back. Graded by REGRESSION SDF_IMPORT.
 //   TEXT IS WRITTEN AS UTF-8 (DQ-0243, 2026-12-22 PT), read in the table's own
 //   code page (see CODEPAGE); text that is already UTF-8 is unchanged. SDF keeps
 //   the stored bytes, because its columns are counted in bytes.
@@ -97,6 +102,7 @@
 //
 // related:
 //   DUMP
+//   IMPORTSQL
 //   LIST
 //   COPY TO
 //   DDL
@@ -704,7 +710,7 @@ static bool export_area_to_file(xbase::DbArea& area,
         return false;
     }
     cli_blob::BlobTally blobTally;
-    const bool side_file = memo_text || has_blob;
+    const bool side_file = memo_text || has_blob || format == ExportFormat::Sdf;
 
     // MEMO TEXT writes to a side file and renames it into place only when every
     // memo was read, so a refusal leaves no partial file (and leaves an existing
@@ -808,7 +814,15 @@ static bool export_area_to_file(xbase::DbArea& area,
         if (!filter::visible(&area, nullptr)) continue;
 
         if (format == ExportFormat::Sdf) {
-            out << cli::fixed_width::build_schema_aligned_row(area) << "\n";
+            std::string line;
+            int over = 0;
+            if (!cli::fixed_width::build_sdf_row(area, line, over)) {
+                refusal = "the value needs more places than SDF gives this field";
+                refusal_row = recno;
+                refusal_field = fields[static_cast<std::size_t>(over - 1)].name;
+                break;
+            }
+            out << line << "\n";
         } else {
             std::vector<std::string> row;
             row.reserve(fields.size());
@@ -866,7 +880,7 @@ static bool export_area_to_file(xbase::DbArea& area,
                 (void)restore_guard->restore(restore_error);
             }
             const std::string detail = !refusal.empty()
-                ? std::string(memo_text ? json_format_label(format) : "BLOB") +
+                ? std::string(memo_text ? json_format_label(format) : format == ExportFormat::Sdf ? "SDF" : "BLOB") +
                   " refused at row " + std::to_string(refusal_row) +
                   ", field " + textio::trim(refusal_field) + ": " + refusal +
                   ". Nothing was exported."

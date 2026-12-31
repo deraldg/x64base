@@ -165,6 +165,7 @@
 #include <fstream>
 #include "security/token_crypto.hpp"   // sha256_hex_file
 #include "xbase_locks.hpp"   // AIF-160: the GRPFAIL arm forges a live foreign owner
+#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -2355,6 +2356,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::RulesDbV1,
         false   // IH_ markers are ? lines on std::cout
+    },
+    {
+        "SDF_IMPORT",
+        "sdf_import_regression.dts",
+        "FIXED-WIDTH FILES OUT AND IN (2026-12-31 PT, AIF-206). EXPORT ... SDF gave an I, B or Y field the 4 or 8 bytes it takes in the record and cut the rest: 1234567 left as 1234 and 123456.78 as 23456.78, reported as exported. Now each type gets the room its text needs, and IMPORTSQL FILE ... FORMAT SDF reads the file back; with (BOOK 1-6, TITLE 7-24) it reads anybody's. SI_ markers for the round trip, named places, blank cells as NULL, a DOS end mark, empty lines, a row of blanks, and the refusals (text at a place nobody named, overlap, unknown name, bad value on a later line, memo without places, PRIMARY key), plus the exported bytes compared with the expected ones. Not covered: the export refusal for a value that does not fit, because no field type reaches it (seen once, 2026-12-31, by narrowing I on purpose). Self-contained (dottalkpp/data/systems/sdfimport_fixture); mints no catalog row.",
+        false,
+        false,
+        RegressionValidator::RulesDbV1,
+        false   // SI_ markers are ? lines on std::cout
     },
     {
         "RULES_CATALOG",
@@ -13255,6 +13265,59 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
             return false;
         }
         return validate_true_marker_contract(transcript, "IMPORTSQL_HEADER", "IH_", kExpected);
+    }
+    if (name == "SDF_IMPORT") {
+        static constexpr std::array<const char*, 13> kExpected = {{
+            "SI_T1_wide_values_come_back",
+            "SI_T2_row_of_blanks_comes_back",
+            "SI_T3_other_types_come_back",
+            "SI_T4_named_places_load",
+            "SI_T5_leading_spaces_of_text_kept",
+            "SI_T6_short_line_and_blank_cell_null",
+            "SI_T7_text_nobody_named_refused",
+            "SI_T8_bad_value_on_line_2_imports_nothing",
+            "SI_T9_overlap_refused",
+            "SI_T10_unknown_name_refused",
+            "SI_T11_unreadable_places_refused",
+            "SI_T12_memo_without_places_refused",
+            "SI_T13_primary_key_refused"
+        }};
+        bool ok = true;
+        // The bytes EXPORT wrote, then the same from the table IMPORTSQL filled.
+        // A blank I, B or Y cell is stored as 0 by IMPORTSQL, from CSV as well.
+        const auto row = [](const char* a, const char* i, const char* mid, const char* b, const char* y, const char* t) {
+            std::ostringstream o;
+            o << std::left << std::setw(4) << a << std::right << std::setw(11) << i
+              << std::setw(17) << mid << std::setw(24) << b << std::left << std::setw(21) << y
+              << std::setw(18) << t << "  \n";
+            return o.str();
+        };
+        const std::string row1 = row(" ab", "-2147483648", "  -12.5020261231T", "-1234.5678", "-922337203685477.5807", "20261231131415");
+        const std::string row3 = row("zz", "1234567", "", "1234.5678", "            123456.78", "");
+        for (const auto& [file, text] : {
+                 std::pair<std::string, std::string>{"sdfi_out.sdf", row1 + row("", "", "", "", "", "") + row3},
+                 std::pair<std::string, std::string>{"sdfi_back.sdf", row1 + row("", "0", "", "0", "                    0", "") + row3}}) {
+            const std::filesystem::path p = std::filesystem::path("tmp") / file;
+            std::ostringstream body;
+            {
+                std::ifstream in(p, std::ios::binary);
+                if (in) body << in.rdbuf();
+            }
+            std::error_code ec;
+            std::filesystem::remove(p, ec);
+            if (body.str() == text) continue;
+            std::cout << "SDF_IMPORT: FAIL -- tmp/" << file << " differs from the expected bytes\n";
+            ok = false;
+        }
+        // Each refusal for its own reason, not only a table left as it was.
+        for (const char* why : {"line 2 holds something at place 19", "Line 2, column 3 (PRICE",
+                                "the places of BOOK and TITLE overlap", "column 'TITEL' matches no field",
+                                "BOOK 0-6: name a column", "NOTE is a memo", "without a table SDF needs the places"}) {
+            if (transcript.find(why) != std::string::npos) continue;
+            std::cout << "SDF_IMPORT: FAIL -- missing refusal: " << why << "\n";
+            ok = false;
+        }
+        return validate_true_marker_contract(transcript, "SDF_IMPORT", "SI_", kExpected) && ok;
     }
     if (name == "RULES_CATALOG") {
         static constexpr std::array<const char*, 12> kExpected = {{
