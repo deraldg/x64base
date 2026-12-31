@@ -365,6 +365,8 @@ class Cases(Case):
                 ("members.csv", b"1002;Ben", b"1001;Ben", "repeat unique key UK_MEMBERS (MEMBER) = 1001"),
                 ("members.csv", b"Ben", b"B\xe9n", "line 3, Full name: this is not UTF-8"),
                 ("members.csv", b"$3.50", b"3,50", "line 3, Owes: '3,50' is no number"),
+                ("members.csv", b"1002;Ben", b"1002;B|n", "a text has a | or a line break in it. The rows start with: 1002"),
+                ("members.csv", b"1002;Ben Example", b'1002;"Ben\nExample"', "a text has a | or a line break in it"),
                 ("BOOKS.DAT", b"20010220", b"20010230", "line 2, bought: '20010230' is no day"),
                 ("BOOKS.DAT", b"0000899", b"0000899 X", "place 73"),
                 ("loans.json", b'"book": "000013"', b'"book": "000014"', "BOOK = 000014 names no record of BOOKS"),
@@ -386,7 +388,7 @@ class Cases(Case):
     def test_sqlite_and_old_letters(self):
         conn = sqlite3.connect(TRIAL / "old" / "old one.db")
         conn.execute("CREATE TABLE Leden (nr INTEGER, naam TEXT, sinds TEXT, open REAL)")
-        conn.executemany("INSERT INTO Leden VALUES (?, ?, ?, ?)", [(1, "Jos\u00e9 | 1", "2020-01-02 00:00:00", 0.1 + 0.2), (2, "Zo\u00eb", "2021-03-04", None)])
+        conn.executemany("INSERT INTO Leden VALUES (?, ?, ?, ?)", [(1, "Jos\u00e9 = 1", "2020-01-02 00:00:00", 0.1 + 0.2), (2, "Zo\u00eb", "2021-03-04", None)])
         conn.commit()
         conn.close()
         a, b = OLD.index("    import:\n      file: old/members.csv"), OLD.index("  BOOKS:\n    about")
@@ -398,7 +400,7 @@ class Cases(Case):
             f = TRIAL / "old" / "loans.json"
             f.write_bytes(f.read_bytes().replace(n, m))
         _s, (members,) = self.kept(ours, "MEMBERS")
-        self.assertEqual([[v or None for v in r.values()] for r in members], [[1, "Jos\u00e9 | 1", "2020-01-02", 0.3, "adult"], [2, "Zo\u00eb", "2021-03-04", None, "child"]])
+        self.assertEqual([[v or None for v in r.values()] for r in members], [[1, "Jos\u00e9 = 1", "2020-01-02", 0.3, "adult"], [2, "Zo\u00eb", "2021-03-04", None, "child"]])
         self.assertIn("needs table: which one. It holds Leden", "\n".join(self.read(ours.replace("table: Leden, ", "")).problems))
 
     def test_a_windows_file(self):

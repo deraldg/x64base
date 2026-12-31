@@ -258,6 +258,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 
 ## What it cannot do yet
 
+- A text cannot hold a `|` or a line break, because the forms read rows with a `|` between the values. An old file that has one is named.
 - One column is the key of a table, not two together.
 - A page shows one list. The layout is always pages, buttons and a list.
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.

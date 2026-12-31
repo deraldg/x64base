@@ -1256,7 +1256,7 @@ proofs:
   notes: 'Linux cloud container, 2026-12-31 UTC. The same made-up library, 15 rows from separated text,
     lines of fixed lengths and JSON, and in the tests a SQLite file. IMPORTSQL MAP LOAD reads each old
     file straight into the table of the app. The tests compare what the tables hold with rows written
-    out by hand, and break the solution or an old file in 18 ways: each is refused and its reason reaches
+    out by hand, and break the solution or an old file in 20 ways: each is refused and its reason reaches
     the person. It would be false if a value differed or a broken file loaded. NOT covered: Windows, a
     real customer''s file, and pressing the buttons in the window.'
 - id: proof.gui.solution_repeat
