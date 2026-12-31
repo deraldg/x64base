@@ -390,6 +390,10 @@ back on with a transaction open commits it.
   `HY000` means something else stopped it.
 - `SQLDisconnect` with a transaction open is refused `25000`; end the
   transaction first.
+- A program that ends with a transaction open leaves it undone. Its lock files
+  stay until the next program on that computer writes to the table. For a table
+  on a network share, end the transaction before the program ends: another
+  computer cannot clear those locks (below).
 - Isolation is READ COMMITTED. `SQL_TXN_READ_UNCOMMITTED` is raised to it
   (`01S02`); REPEATABLE READ and SERIALIZABLE are `HYC00`.
 
