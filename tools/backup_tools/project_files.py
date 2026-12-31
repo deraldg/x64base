@@ -180,6 +180,16 @@ def save(value: dict) -> None:
     os.replace(part, home() / "project_files.json")
 
 
+def only_owner(path: Path) -> None:
+    """On Windows a file is open to whoever may read its folder. There that includes other programs' accounts."""
+    if os.name != "nt":
+        return                                            # made with mode 600
+    system32 = Path(os.environ["SystemRoot"], "System32")      # PATH can hold another whoami
+    me = run([system32 / "whoami.exe", "/user", "/fo", "csv", "/nh"]).decode("utf-8", "replace").strip().rsplit(",", 1)[1].strip('"')
+    system, admins = "S-1-5-18", "S-1-5-32-544"
+    run([system32 / "icacls.exe", path, "/inheritance:r", "/grant:r", *(f"*{sid}:(F)" for sid in (me, system, admins))])
+
+
 def setup(to: Path, url: str = URL) -> None:
     key = home() / "project_files_key.pem"
     home().mkdir(parents=True, exist_ok=True)
@@ -195,6 +205,7 @@ def setup(to: Path, url: str = URL) -> None:
                  "-keyout", part, "-out", cert])
             part.write_bytes(part.read_bytes() + cert.read_bytes())
             os.replace(part, key)
+        only_owner(key)
         text = key.read_bytes()
         Branch(t, url).push({CERT: text[text.index(b"-----BEGIN CERTIFICATE"):]}, "public key")
     to.mkdir(parents=True, exist_ok=True)
