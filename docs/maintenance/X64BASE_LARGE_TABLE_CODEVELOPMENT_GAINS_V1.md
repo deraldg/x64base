@@ -32,6 +32,15 @@ Derald, on the result: "very important ---- glad we are testing".
 | A4 | APPEND into an indexed table failed. USE and SKIP named the row "-1" | test: the sparse table |
 | A5 | DELETE and RECALL cut each selected row number to 32 bits. Past 4,294,967,296 rows, DELETE FOR could have marked row n - 4,294,967,296 instead of row n | code: reading, not a run at that size |
 
+Fixed in the second pull request (LIST, COPY, SORT, REINDEX):
+
+| Id | What was wrong past 2,147,483,647 rows | Found by |
+|---|---|---|
+| A6 | COPY TO ... AS wrote a table with no rows and reported "Copied table". The worst of this set: a backup made this way held nothing | code, then the sparse table |
+| A7 | REINDEX INX replaced a good index with an empty one | code, then the sparse table |
+| A8 | LIST said the table was empty, and its "Cursor:" line named row -1 | code; the line was found by the test |
+| A9 | SORT and REINDEX CNX failed, without saying that the size was the reason | code, then the sparse table |
+
 ## B. Structural
 
 | Id | What | Where |
@@ -44,7 +53,7 @@ Derald, on the result: "very important ---- glad we are testing".
 
 | Id | Finding |
 |---|---|
-| C1 | LIST, COPY, SORT, REINDEX, ordered SKIP over an INX, the walks inside SUM/AVG/MIN/MAX, relations and the browse screens still use 32-bit row numbers. Next pull request |
+| C1 | Ordered SKIP over an INX, the walks inside SUM/AVG/MIN/MAX, relations, SMARTLIST and the browse screens still use 32-bit row numbers |
 | C2 | REPLACE ALL took about 10 ms a row on a 3,000 row x64 table, the same before and after the fix. Not looked into |
 | C3 | KEYS, REQUIRED_DEFAULT and FOREIGN_KEYS fail when they run after certain other specs in one session, and pass alone, before and after the fix. Not looked into |
 
@@ -67,3 +76,7 @@ document showed why nobody had looked: it said the work was done.
 **D4. Test at the real size once, then keep a cheap stand-in.** Run 2 took real
 disk and minutes a query. The sparse test keeps the same boundary under test in
 about 15 seconds.
+
+**D5. "Next pull request" is where the silent ones hide.** The first pull request
+listed LIST, COPY, SORT and REINDEX as "still 32-bit", which reads like a missing
+feature. Two of the four destroyed or lost data without a warning.

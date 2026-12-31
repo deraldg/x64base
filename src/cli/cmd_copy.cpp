@@ -161,6 +161,7 @@
 //   PACK
 //
 #include "cli/bulk_rows.hpp"
+#include "cli/bulk_source.hpp"
 #include <filesystem>
 #include <sstream>
 #include <string>
@@ -169,6 +170,7 @@
 #include <cctype>
 #include <system_error>
 #include <cstdint>
+#include <limits>
 #include <fstream>
 #include <memory>
 
@@ -518,6 +520,16 @@ static bool logical_copy_to_as(const DbArea& src,
             dottalk::helpdata::MessageId::CopyWarningDetailText, {{"detail", w}});
     }
 
+    // A FoxPro, VFP or dBASE header counts rows in 32 bits. Refused here, before
+    // any scan and before the target exists.
+    if (flavor != Flavor::X64 &&
+        src.recCount64() > static_cast<std::uint64_t>(std::numeric_limits<std::int32_t>::max())) {
+        err = "COPY TO AS " + flavor_name_local(flavor) + ": refused -- the table has " +
+              std::to_string(src.recCount64()) + " records and a " + flavor_name_local(flavor) +
+              " table cannot count more than 2147483647. Nothing was written. Copy AS X64.";
+        return false;
+    }
+
     // AIF-169 P2 (owner card 2026-11-29): a NULL that the target cannot store
     // REFUSES the copy, naming field and count, before the target exists --
     // the same rule SQLSEL DML follows. Only the x32 flavors have nowhere to
@@ -565,12 +577,12 @@ static bool logical_copy_to_as(const DbArea& src,
         }
         if (!memo_fields.empty()) {
             DbArea& scan = const_cast<DbArea&>(src); // navigation APIs are non-const
-            const int32_t keep = scan.recno();
-            const int32_t n = scan.recCount();
-            for (int32_t rn = 1; rn <= n; ++rn) {
-                if (!scan.gotoRec(rn) || !scan.readCurrent()) break;
+            const std::uint64_t keep = scan.recno64();
+            ::cli::bulk::RowSource rows(scan);
+            while (rows.next()) {
+                const std::uint64_t rn = rows.recno();
                 for (int f1 : memo_fields) {
-                    const std::string v = scan.get(f1);
+                    const std::string v = scan.decodeFieldFromBuffer(f1);
                     // An empty slot is "" (x64), zeros (VFP) or blanks (dBASE).
                     const bool has_value = std::any_of(v.begin(), v.end(), [&](char c) {
                         return src_x64 ? (c != ' ') : (c != ' ' && c != '\0');
@@ -582,7 +594,8 @@ static bool logical_copy_to_as(const DbArea& src,
                           ", and copying memo text into or out of a FoxPro/VFP/dBASE memo "
                           "file is not built yet; the copy would keep the pointer and lose "
                           "the text. Nothing was written.";
-                    if (keep > 0 && scan.gotoRec(keep)) (void)scan.readCurrent();
+                    rows.finish();
+                    if (keep > 0 && scan.gotoRec64(keep)) (void)scan.readCurrent();
                     return false;
                 }
             }
@@ -602,14 +615,14 @@ static bool logical_copy_to_as(const DbArea& src,
             if (t == 'N' || t == 'F') num_fields.push_back(i);
         }
         if (!num_fields.empty()) {
-            const int32_t keep = scan.recno();
-            const int32_t n = scan.recCount();
-            for (int32_t rn = 1; rn <= n; ++rn) {
-                if (!scan.gotoRec(rn) || !scan.readCurrent()) break;
+            const std::uint64_t keep = scan.recno64();
+            ::cli::bulk::RowSource rows(scan);
+            while (rows.next()) {
+                const std::uint64_t rn = rows.recno();
                 for (int f1 : num_fields) {
                     if (xbase::null_carry::source_cell_is_null(scan, f1)) continue;
                     const auto& fd = src.fields()[static_cast<std::size_t>(f1 - 1)];
-                    const std::string v = scan.get(f1);
+                    const std::string v = scan.decodeFieldFromBuffer(f1);
                     std::string why;
                     if (dottalk::fieldstore::numeric_cell_copyable(
                             v, static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type))),
@@ -618,11 +631,13 @@ static bool logical_copy_to_as(const DbArea& src,
                     err = "COPY TO AS " + flavor_name_local(flavor) + ": refused -- record " +
                           std::to_string(rn) + ", field " + textio::trim(fd.name) + ": " + why +
                           ": \"" + v + "\". Nothing was written.";
-                    if (keep > 0 && scan.gotoRec(keep)) (void)scan.readCurrent();
+                    rows.finish();
+                    if (keep > 0 && scan.gotoRec64(keep)) (void)scan.readCurrent();
                     return false;
                 }
             }
-            if (keep > 0 && scan.gotoRec(keep)) (void)scan.readCurrent();
+            rows.finish();
+            if (keep > 0 && scan.gotoRec64(keep)) (void)scan.readCurrent();
         }
     }
 
@@ -662,7 +677,8 @@ static bool logical_copy_to_as(const DbArea& src,
         return false;
     }
 
-    const int32_t total = src.recCount();
+    DbArea& s = const_cast<DbArea&>(src); // source navigation/read APIs are non-const
+    const std::uint64_t total = src.recCount64();
 
     // BULK-WRITE LANE PR 3 (owner rulings B-a..B-g, 2026-12-14 PT). The rows go
     // through the one row writer (cli/bulk_rows.hpp): bulk 4 MiB chunks instead
@@ -677,9 +693,11 @@ static bool logical_copy_to_as(const DbArea& src,
             err = "COPY TO AS: could not start writing the target";
             return false;
         }
-        for (int32_t rn = 1; rn <= total; ++rn) {
-            DbArea& s = const_cast<DbArea&>(src); // source navigation/read APIs are non-const
-            if (!s.gotoRec(rn) || !s.readCurrent()) {
+        // The one block reader (cli/bulk_source.hpp), as EXPORT and COUNT use.
+        // The source stays RAW on each row: read cells with decodeFieldFromBuffer.
+        ::cli::bulk::RowSource rows(s);
+        for (std::uint64_t rn = 1; rn <= total; ++rn) {
+            if (!rows.next()) {
                 (void)sink.finish();
                 err = "COPY TO AS: failed reading source record " + std::to_string(rn);
                 return false;
@@ -705,7 +723,7 @@ static bool logical_copy_to_as(const DbArea& src,
                     }
                     continue;
                 }
-                if (!sink.set(i, s.get(i))) {
+                if (!sink.set(i, s.decodeFieldFromBuffer(i))) {
                     (void)sink.finish();
                     err = "COPY TO AS: failed setting field " + std::to_string(i) +
                           " at source record " + std::to_string(rn);

@@ -25,7 +25,7 @@ namespace dottalk::table {
 // This is what makes overlay deterministic for single-area rows and joined tuples.
 struct FieldRef {
     int area0  = -1;
-    int recno  = -1;
+    std::int64_t recno = -1;
     int field1 =  0;  // 1-based field index
 };
 
@@ -35,7 +35,7 @@ struct FieldRef {
 // - flags : row intent flags (CHANGE_UPDATE/DELETE/INSERT) aggregated from buffer
 struct Row {
     int area0 = -1;
-    int recno = -1;
+    std::int64_t recno = -1;
 
     std::uint64_t flags = 0;
 
@@ -79,7 +79,7 @@ public:
 
     // Overlay one scalar value if a buffered change exists for (area0, recno, field1).
     // Returns true if it overrode the value.
-    bool overlay_value(int recno, int field1, std::string& inout) const;
+    bool overlay_value(std::int64_t recno, int field1, std::string& inout) const;
 
     // Applies overlay to a Row using per-cell provenance (Row.refs).
     // If Row.refs is empty, this will treat it as a single-area row in this Table:
@@ -88,8 +88,8 @@ public:
 
     // Snapshot helpers for the common single-area case
     // (all fields from this table/area).
-    Row snapshot_physical(int recno) const;
-    Row snapshot_view(int recno) const; // physical + overlay if TABLE ON
+    Row snapshot_physical(std::int64_t recno) const;
+    Row snapshot_view(std::int64_t recno) const; // physical + overlay if TABLE ON
 
 private:
     xbase::XBaseEngine& _eng;
@@ -97,7 +97,7 @@ private:
 
     // Reads all field values at the given recno without permanently moving the cursor.
     // Throws on open/recno failures (caller decides how to report).
-    std::vector<std::string> read_record_values_no_side_effect(int recno) const;
+    std::vector<std::string> read_record_values_no_side_effect(std::int64_t recno) const;
 
     // Merge overlay entries for a specific recno from the TableBuffer.
     Overlay merge_overlay_from_tb(std::uint64_t recno, const TableBuffer& tb) const;

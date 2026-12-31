@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace xbase {
@@ -22,7 +23,7 @@ struct CursorSnapshot {
     int area_first      = 0;
     int area_last       = 255;
 
-    int physical_recno  = 0;
+    std::int64_t physical_recno = 0;
     long long logical_row = -1;   // -1 = unknown / not available
 
     bool has_order      = false;

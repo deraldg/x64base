@@ -174,12 +174,38 @@ reading the first one, and SQLSEL kept every match past a LIMIT to count it.
 Proof: `src/tests/test_cli_rows_past_int32.cpp` runs the real CLI on a sparse
 table of 2^31+50 rows. `--full` adds the scans of every row, which take minutes.
 
-Not done yet, still narrow: LIST, COPY, SORT, REINDEX, the ordered SKIP over an
-INX, SUM/AVG/MIN/MAX's own walks, relations and the browse screens. An INX file
-holds 32-bit row numbers by format.
+Not done yet, still narrow: the ordered SKIP over an INX, SUM/AVG/MIN/MAX's own
+walks, relations, SMARTLIST and the browse screens. LIST, COPY, SORT and REINDEX
+are M7.
 
 What the test found and why nothing had found it before:
 `X64BASE_LARGE_TABLE_CODEVELOPMENT_GAINS_V1.md`.
+
+## M7: LIST, COPY, SORT and REINDEX (2026-12-30 PT)
+
+Before this, past 2^31-1 rows: LIST said the table was empty, COPY TO ... AS wrote
+a table with no rows and reported success, SORT failed before its first row,
+REINDEX INX replaced the index with an empty one, and REINDEX CNX failed with
+"vector too long". REINDEX CDX (BUILDLMDB) already counted in 64 bits.
+
+- LIST, COPY TO ... AS and SORT use the 64-bit row numbers. So do the row view
+  LIST shares with SMARTLIST (`dottalk::table::Table`) and the "Cursor:" line.
+- COPY TO ... AS reads through `cli::bulk::RowSource`, the block reader EXPORT and
+  COUNT use, instead of one seek and one read a row.
+- COPY to a FoxPro, VFP or dBASE target refuses before it scans or writes: those
+  headers count rows in 32 bits.
+- SORT keeps one key set a row in memory. When memory runs out it says so and
+  writes nothing.
+- REINDEX INX and REBUILD (REINDEX CNX) refuse before the index file is opened
+  for writing. An INX holds 32-bit row numbers by format. A CNX could hold up to
+  2^32-1, but its builder in `src/xindex` walks 32-bit row numbers; that is a
+  change to the index engine and was left for an owner decision.
+
+LIST and SORT still visit rows one at a time, so a FOR that has to pass over
+every row of a table this size takes hours. Give LIST a start row, or SORT a WHILE.
+
+Proof: the same sparse-table test, plus one real COPY of 2,147,483,700 rows,
+whose first and last rows, delete mark and row count were read back.
 
 ## Proof strategy (no billions of rows needed)
 

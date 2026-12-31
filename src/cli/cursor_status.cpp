@@ -19,7 +19,7 @@ namespace {
 
 template <class T>
 concept HasRecno = requires(T& t) {
-    { t.recno() } -> std::convertible_to<int>;
+    { t.recno64() } -> std::convertible_to<std::uint64_t>;
 };
 
 template <class T>
@@ -43,9 +43,9 @@ concept HasDeletedOn = requires(T& t) {
 };
 
 template <class T>
-int probe_physical_recno(T& area) noexcept {
+std::int64_t probe_physical_recno(T& area) noexcept {
     if constexpr (HasRecno<T>) {
-        return static_cast<int>(area.recno());
+        return static_cast<std::int64_t>(area.recno64());
     } else {
         return 0;
     }
@@ -82,7 +82,7 @@ template <class T>
 long long probe_logical_row(T& area,
                             bool has_order,
                             bool has_filter,
-                            int physical_recno) noexcept {
+                            std::int64_t physical_recno) noexcept {
     if constexpr (HasLogicalRow<T>) {
         return static_cast<long long>(area.logicalRow());
     } else {

@@ -136,12 +136,12 @@ namespace {
 
 struct CursorRestore {
     xbase::DbArea* a{nullptr};
-    int32_t saved{0};
+    std::uint64_t saved{0};
     bool active{false};
 
     explicit CursorRestore(xbase::DbArea& area) : a(&area) {
-        saved = area.recno();
-        active = saved >= 1 && area.hasRecno(static_cast<std::uint64_t>(saved));
+        saved = area.recno64();
+        active = saved >= 1 && area.hasRecno(saved);
     }
 
     void cancel() noexcept { active = false; }
@@ -149,7 +149,7 @@ struct CursorRestore {
     ~CursorRestore() {
         if (!active || !a) return;
         try {
-            a->gotoRec(saved);
+            a->gotoRec64(saved);
             a->readCurrent();
         } catch (...) {
             // best-effort
@@ -217,20 +217,20 @@ static int resolve_area_index(xbase::DbArea& a) {
 
 static void print_list_row(xbase::DbArea& area,
                            dottalk::table::Table* table_view,
-                           int32_t rn,
+                           std::uint64_t rn,
                            int recw,
                            const std::vector<int>* cols)
 {
     if (table_view) {
         try {
             const bool physical_deleted = area.isDeleted();
-            dottalk::table::Row row = table_view->snapshot_view(static_cast<int>(rn));
+            dottalk::table::Row row = table_view->snapshot_view(static_cast<std::int64_t>(rn));
             // The overlay is passed through so the row printer can tell a
             // PENDING buffered value from a physical NULL. Without it the
             // printer would paint `.NULL.` over an edit that is about to
             // replace it -- reporting the opposite of what COMMIT will do.
             const dottalk::table::Overlay ov =
-                table_view->overlay_for(static_cast<int>(rn));
+                table_view->overlay_for(rn);
             cli::smartlist::print_row(area, row, recw, physical_deleted, &ov, cols);
             return;
         } catch (...) {
@@ -479,7 +479,7 @@ static void print_cursor_line(xbase::DbArea& a, const char* reason) {
 }
 
 static void print_summary(xbase::DbArea& a,
-                          int printed,
+                          std::uint64_t printed,
                           const Options& opt,
                           const cli::OrderIterSpec& spec,
                           const cli::smartlist::QuerySpec& qspec)
@@ -523,43 +523,43 @@ static bool list_from_recnos(xbase::DbArea& a,
                              const Options& opt,
                              const cli::smartlist::QuerySpec& qspec,
                              int recw,
-                             int32_t start_rn,
+                             std::uint64_t start_rn,
                              dottalk::table::Table* table_view)
 {
     xbase::cursor_hook::Guard suppress_cursor;
 
-    int printed = 0;
+    std::uint64_t printed = 0;
     bool started = (start_rn == 0);
     NextScope scope(opt, qspec);
 
     if (spec.ascending) {
         for (uint64_t rn : recnos_asc) {
             if (!started) {
-                if (static_cast<int32_t>(rn) != start_rn) continue;
+                if (rn != start_rn) continue;
                 started = true;
             }
-            if (!a.gotoRec(static_cast<int32_t>(rn)) || !a.readCurrent()) continue;
+            if (!a.gotoRec64(rn) || !a.readCurrent()) continue;
             if (!scope.admit(a)) break;
             if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
-            print_list_row(a, table_view, static_cast<int32_t>(rn), recw,
+            print_list_row(a, table_view, rn, recw,
                            opt.field_cols.empty() ? nullptr : &opt.field_cols);
             ++printed;
-            if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= opt.limit) break;
+            if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= static_cast<std::uint64_t>(opt.limit)) break;
         }
     } else {
         for (auto it = recnos_asc.rbegin(); it != recnos_asc.rend(); ++it) {
             const uint64_t rn = *it;
             if (!started) {
-                if (static_cast<int32_t>(rn) != start_rn) continue;
+                if (rn != start_rn) continue;
                 started = true;
             }
-            if (!a.gotoRec(static_cast<int32_t>(rn)) || !a.readCurrent()) continue;
+            if (!a.gotoRec64(rn) || !a.readCurrent()) continue;
             if (!scope.admit(a)) break;
             if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
-            print_list_row(a, table_view, static_cast<int32_t>(rn), recw,
+            print_list_row(a, table_view, rn, recw,
                            opt.field_cols.empty() ? nullptr : &opt.field_cols);
             ++printed;
-            if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= opt.limit) break;
+            if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= static_cast<std::uint64_t>(opt.limit)) break;
         }
     }
 
@@ -705,8 +705,8 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
             [&matcher] { return matcher->plan_text(); });
     }
 
-    const int32_t total = a.recCount();
-    if (total <= 0) {
+    const std::uint64_t total = a.recCount64();
+    if (total == 0) {
         std::cout << "(empty)\n";
         return;
     }
@@ -722,7 +722,7 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
         case StartPos::Here:
         default:
             if (opt.all) nav_ok = a.top();
-            else if (a.recno() <= 0) nav_ok = a.top();
+            else if (a.recno64() == 0) nav_ok = a.top();
             break;
     }
     if (!nav_ok) return;
@@ -742,34 +742,42 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
         }
     }
 
-    // Explicit LIST DELETED must use physical traversal.
-    // Active order/index streams generally exclude deleted records, so an
-    // ordered pass cannot be the source of truth for deleted-only inspection.
-    if (orderstate::hasOrder(a) && opt.del != DelFilter::OnlyDeleted) {
-        cli::OrderIterSpec spec{};
-        std::vector<uint64_t> recnos_asc;
-        std::string err;
-
-        const bool ok = cli::order_collect_recnos_asc(a, recnos_asc, &spec, &err);
-
-        int32_t start_rn = 0;
-        if (!opt.all && a.recno() >= 1 && a.recno() <= a.recCount()) {
+    // Where a listing starts while an index file is attached; 0 is the top.
+    const auto order_start = [&]() -> std::uint64_t {
+        std::uint64_t start_rn = 0;
+        if (!opt.all && a.recno64() >= 1 && a.recno64() <= total) {
             // LIST without ALL is cursor-relative. However, when an active
             // SET FILTER or LIST FOR predicate is present, starting from a
             // current record that does not pass the predicate can produce a
             // false empty result under ordered traversal. In that case, start
             // from the top of the ordered stream and let pass_all_filters()
             // decide row visibility.
-            const int32_t cur = a.recno();
+            const std::uint64_t cur = a.recno64();
             xbase::cursor_hook::Guard suppress_cursor_for_probe;
             // NEXT and REST are scopes that BEGIN at the current record,
             // whether or not it passes FOR, so they never restart at the top.
             if (opt.next_n >= 0 || opt.rest) {
                 start_rn = cur;
-            } else if (a.gotoRec(cur) && a.readCurrent() && cli::smartlist::pass_all_filters(a, qspec)) {
+            } else if (a.gotoRec64(cur) && a.readCurrent() && cli::smartlist::pass_all_filters(a, qspec)) {
                 start_rn = cur;
             }
         }
+        return start_rn;
+    };
+
+    // Explicit LIST DELETED must use physical traversal.
+    // Active order/index streams generally exclude deleted records, so an
+    // ordered pass cannot be the source of truth for deleted-only inspection.
+    // An index file attached with no tag chosen is record order: walking it
+    // needs no list of every row number.
+    if (!orderstate::isNaturalOrder(a) && opt.del != DelFilter::OnlyDeleted) {
+        cli::OrderIterSpec spec{};
+        std::vector<uint64_t> recnos_asc;
+        std::string err;
+
+        const bool ok = cli::order_collect_recnos_asc(a, recnos_asc, &spec, &err);
+
+        const std::uint64_t start_rn = order_start();
 
         if (ok && !recnos_asc.empty()) {
             print_order_banner(spec);
@@ -787,17 +795,19 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
     {
         xbase::cursor_hook::Guard suppress_cursor;
 
-        int printed = 0;
-        const int32_t start = opt.all ? 1 : a.recno();
+        std::uint64_t printed = 0;
+        std::uint64_t start = opt.all ? 1 : a.recno64();
+        if (orderstate::hasOrder(a) && orderstate::isNaturalOrder(a) && opt.del != DelFilter::OnlyDeleted)
+            start = std::max<std::uint64_t>(1, order_start());
         NextScope scope(opt, qspec);
 
-        for (int32_t rn = start; rn <= total; ++rn) {
-            if (!a.gotoRec(rn) || !a.readCurrent()) continue;
+        for (std::uint64_t rn = start; rn <= total; ++rn) {
+            if (!a.gotoRec64(rn) || !a.readCurrent()) continue;
             if (!scope.admit(a)) break;
             if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
             print_list_row(a, table_view.get(), rn, recw, cols);
             ++printed;
-            if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= opt.limit) break;
+            if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= static_cast<std::uint64_t>(opt.limit)) break;
         }
 
         cli::OrderIterSpec natural_spec{};

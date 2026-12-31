@@ -93,7 +93,7 @@ static std::vector<int> columns_to_print(const xbase::DbArea& a,
 } // namespace
 
 int recno_width(const xbase::DbArea& a) {
-    int n = std::max(1, a.recCount());
+    std::uint64_t n = std::max<std::uint64_t>(1, a.recCount64());
     int w = 0;
     while (n) {
         n /= 10;
@@ -128,7 +128,7 @@ void print_header(const xbase::DbArea& a, int recw, const std::vector<int>* cols
 
 void print_row(const xbase::DbArea& a, int recw, const std::vector<int>* cols) {
     std::cout << ' ' << (a.isDeleted() ? '*' : ' ')
-              << ' ' << std::setw(recw) << a.recno() << " ";
+              << ' ' << std::setw(recw) << a.recno64() << " ";
 
     for (const int i : columns_to_print(a, cols)) {
         std::string s = a.get(i);
@@ -158,7 +158,7 @@ void print_row(const xbase::DbArea& schema_area,
     // null painted from the wrong row is the kind of wrong answer that looks
     // like data. When they disagree, print no markers at all.
     const bool null_flags_trustworthy =
-        (static_cast<int>(schema_area.recno()) == row.recno);
+        (row.recno >= 0 && schema_area.recno64() == static_cast<std::uint64_t>(row.recno));
 
     const bool buffered_delete =
         (row.flags & dottalk::table::CHANGE_DELETE) != 0;

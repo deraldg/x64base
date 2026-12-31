@@ -104,6 +104,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <new>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -643,7 +644,7 @@ static KeyValue eval_key(xbase::DbArea& A, [[maybe_unused]] const std::vector<xb
 }
 
 struct RowKey {
-    int32_t recno{0};
+    std::uint64_t recno{0};
     bool    deleted{false};
     std::vector<KeyValue> keys;
 };
@@ -899,19 +900,20 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
     }
 
     // Scan + build keys (before the output exists: AIF-169 P2 may refuse)
+    const std::uint64_t total = A.recCount64();
     std::vector<RowKey> rows;
-    rows.reserve(static_cast<size_t>(A.recCount()));
+    // A guess, not a need: FOR and WHILE may keep a few rows of a huge table.
+    rows.reserve(static_cast<size_t>(std::min<std::uint64_t>(total, 1u << 20)));
 
-    const int32_t total = A.recCount();
-    int32_t scanned = 0;
-    int32_t kept    = 0;
+    std::uint64_t scanned = 0;
+    std::uint64_t kept    = 0;
     std::vector<std::uint64_t> null_cells(in_idx0_for_out.size(), 0);
     // 2026-12-08: the first kept N/F cell the output field cannot hold.
     // Output widths equal input widths, so only a foreign bad cell trips it.
     std::string bad_numeric;
 
-    for (int32_t rec = 1; rec <= total; ++rec) {
-        if (!A.gotoRec(rec)) continue;
+    for (std::uint64_t rec = 1; rec <= total; ++rec) {
+        if (!A.gotoRec64(rec)) continue;
         (void)A.readCurrent();
         ++scanned;
 
@@ -945,14 +947,25 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
             if (!fb) continue;
         }
 
-        RowKey rk{};
-        rk.recno   = rec;
-        rk.deleted = del;
-        rk.keys.reserve(keys.size());
+        // The keys of every kept row stay in memory until the sort.
+        try {
+            RowKey rk{};
+            rk.recno   = rec;
+            rk.deleted = del;
+            rk.keys.reserve(keys.size());
 
-        for (auto& ks : keys) rk.keys.push_back(eval_key(A, F, ks));
+            for (auto& ks : keys) rk.keys.push_back(eval_key(A, F, ks));
 
-        rows.push_back(std::move(rk));
+            rows.push_back(std::move(rk));
+        } catch (const std::bad_alloc&) {
+            const std::uint64_t held = rows.size();
+            std::vector<RowKey>().swap(rows);
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::SortErrorDetailText,
+                {{"detail", "SORT refused -- not enough memory for the sort keys; it ran out after " +
+                            std::to_string(held) + " rows. Nothing was written. Choose fewer rows with FOR."}});
+            return;
+        }
         ++kept;
 
         // AIF-169 P2: count the NULL cells this row would carry into the
@@ -1074,7 +1087,7 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         dottalk::constraints::rules::declare::CopyCheck check(A, out_path.parent_path().string(), kept1);
         if (check.any())
             for (const auto& rk : rows)
-                if (A.gotoRec(rk.recno) && A.readCurrent()) check.row(A, static_cast<std::uint64_t>(rk.recno));
+                if (A.gotoRec64(rk.recno) && A.readCurrent()) check.row(A, rk.recno);
         if (const std::string why = check.refusal(); !why.empty()) {
             ::cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::SortErrorDetailText,
@@ -1139,8 +1152,8 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         bool have_last = false;
         std::vector<KeyValue> last_keys;
 
-        int32_t written = 0;
-        int32_t skipped_dupes = 0;
+        std::uint64_t written = 0;
+        std::uint64_t skipped_dupes = 0;
 
         // BULK-WRITE LANE PR 3 (owner rulings B-a..B-g, 2026-12-14 PT): the
         // sorted rows go through the one row writer (cli/bulk_rows.hpp), bulk
@@ -1163,7 +1176,7 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
                 have_last = true;
             }
 
-            if (!A.gotoRec(rk.recno)) continue;
+            if (!A.gotoRec64(rk.recno)) continue;
             (void)A.readCurrent();
 
             if (!sink.stage()) {

@@ -77,6 +77,8 @@
 #include "cli/command_output.hpp"
 #include "cli/path_resolver.hpp"
 #include "cli/order_state.hpp"
+#include <cstdint>
+#include <limits>
 #include "cli/table_state.hpp"
 
 #include "workarea_util.hpp"
@@ -227,6 +229,15 @@ void cmd_REBUILD(xbase::DbArea& A, std::istringstream& in)
     if (!cnx_container_exists(cnx_path)) {
         cli::cmdout::print_prefixed_message("REBUILD", dottalk::helpdata::MessageId::RebuildCnxNotFoundText,
             {{"path", cnx_path.string()}});
+        return;
+    }
+
+    // The CNX builder walks 32-bit row numbers. Refused before the container is
+    // opened, so the index that is there stays as it is.
+    if (A.recCount64() > static_cast<std::uint64_t>(std::numeric_limits<std::int32_t>::max())) {
+        cli::cmdout::print_line("REBUILD: refused -- the table has " + std::to_string(A.recCount64()) +
+                                " records and a CNX index cannot be built past 2147483647. "
+                                "Nothing was written. Use a CDX index.");
         return;
     }
 
