@@ -580,11 +580,11 @@ def try_cases(s, maker, program):
         for t, n in zip(s.tables, counted):
             want = int(s.brought[t]["rows"]) if t in s.brought else len(s.rows[t])
             tell(int(float(n[0][0])) == want, f"{t} starts with {want} rows" + (f", from {s.brought[t]['file']}" if t in s.brought else ""), f"it has {n[0][0]}. The engine said:\n{said[-800:]}")
-        for t in s.brought:                             # the forms read a row as one line with a | between its values
+        for t in s.brought:                             # the forms read a row as one line with " | " between its values
             cols = [c[0] for c in s.tables[t]["cols"]]
             rows = ask(f"SELECT {', '.join(cols)} FROM {t}")[0]
             if odd := [r[0] for r in rows if len(r) != len(cols)]:
-                tell(False, f"{t}: the forms can read every row", f"a text has a | or a line break in it. The rows start with: {', '.join(str(k) for k in odd[:8])}")
+                tell(False, f"{t}: the forms can read every row", f"a text has a | between spaces, or a line break, in it. The rows start with: {', '.join(str(k) for k in odd[:8])}")
                 return wrong
         for t, b in s.brought.items():                  # the engine checked the totals in the file. This asks the table
             for col, total in b["totals"].items():
