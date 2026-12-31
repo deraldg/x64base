@@ -69,8 +69,8 @@ _ap.add_argument('--source', choices=['yaml', 'fragments', 'dbf'], default='yaml
                       '(SYSLANE/SYSRUN/SYSRUNLANE/SYSPROOF). dbf dogfoods the tracking layer: '
                       'a landed lane IS a row, so it cannot be missing from the view.')
 _ap.add_argument('--public', action='store_true',
-                 help='emit only publishable reports for x64base.com: skip any report marked '
-                      'sensitivity: private in portal.yaml, and apply the documented public omissions '
+                 help='emit only publishable reports for x64base.com: skip any report not marked '
+                      'sensitivity: public or internal in portal.yaml, and apply the documented public omissions '
                       '(no auth-surface map, no connection recipe, no internal absolute paths/banner).')
 _ap.add_argument('--skip-weekly', action='store_true',
                  help='skip the delegated reports that run_daily_reports.py runs on a weekly '
@@ -88,26 +88,12 @@ if not MD.is_dir():
 NOW  = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')
 PUBLIC = bool(_args.public)
 
-def _report_sensitivity():
-    """basename -> sensitivity ('public'/'internal'/'private') from portal.yaml (portal.reports).
-    Governs the public build: a report marked 'private' is never emitted with --public."""
-    sens = {}
-    try:
-        data = yaml.safe_load((ROOT/'labtalk'/'registries'/'portal.yaml').read_text(encoding='utf-8', errors='replace'))
-    except Exception:
-        return sens
-    def walk(o):
-        if isinstance(o, dict):
-            p, s = o.get('path'), o.get('sensitivity')
-            if isinstance(p, str) and isinstance(s, str) and p.lower().endswith('.html'):
-                sens[Path(p).name] = s.strip().lower()
-            for v in o.values(): walk(v)
-        elif isinstance(o, list):
-            for v in o: walk(v)
-    walk(data)
-    return sens
-SENS = _report_sensitivity()
-def is_private(fname): return SENS.get(fname, '') == 'private'
+# What a --public build may write: only reports marked public or internal in portal.yaml.
+# The rule and its fail-closed cases live in report_sensitivity.py (shared with stage_public.py).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from report_sensitivity import is_publishable, load_marks, why_withheld
+MARKS = load_marks(ROOT)
+def is_withheld(fname): return PUBLIC and not is_publishable(MARKS, fname)
 
 def _redacted_boards():
     """Boards to omit from a --public build, read from portal.yaml:
@@ -130,12 +116,11 @@ def _redacted_boards():
     return []
 # The public-render path redaction (owner card 2026-12-14 UTC); imported here, not with
 # the other imports, so this change shares no lines with PR 18.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from public_redact import public_text
 
 def emit(fname, htmltext):
-    if PUBLIC and is_private(fname):
-        print(f"SKIPPED (private per portal.yaml): {fname}"); return False
+    if is_withheld(fname):
+        print(f"SKIPPED ({why_withheld(MARKS, fname)}): {fname}"); return False
     # Public render only: local drive paths in report text (lane rows, BBS posts) are
     # rewritten with the manual's --public rules; the sources stay as written.
     htmltext, _red = public_text(htmltext, PUBLIC)
@@ -299,7 +284,7 @@ def page(title, sub, body, sensitivity='internal'):
 # REPORT 1 -- BBS BOARDS (the rooms and what is in them)
 # =====================================================================
 # PUBLIC mode: content-level redaction, complementing the file-level skip that
-# emit()/is_private() already do from portal.yaml.
+# emit()/is_withheld() already do from portal.yaml.
 #
 # DEFAULT IS EMPTY -- nothing is redacted, including board.worklog.
 #
@@ -873,10 +858,10 @@ def _build_rulings():
     # The rulings view is PRIVATE (portal.yaml: report.aif_rulings) -- unratified
     # decisions, steward recommendations, declared biases, the open error ledger.
     # It does not route through emit(), so the private-skip there cannot protect
-    # it; refuse at the source instead. Gate on PUBLIC alone, NOT on is_private():
+    # it; refuse at the source instead. Gate on PUBLIC alone, NOT on the mark:
     # `private` means never PUBLISH, not never GENERATE -- BBS_ACCESS_REPORT is
     # private and still builds for internal use. An earlier revision checked
-    # `PUBLIC or is_private(...)`, which blocked the leak AND suppressed the
+    # `PUBLIC or is_private(...)` (now is_withheld), which blocked the leak AND suppressed the
     # internal copy, i.e. the report's only reason to exist. Gating on the flag
     # also fails closed if the registry entry is ever removed.
     if PUBLIC:
@@ -994,7 +979,7 @@ _contracts = _build_private_daily('build_contract_inventory_report.py',
 def _kpi_tile(n, label, href):
     # A count tile links to its detail page, unless that page is not emitted (a private
     # report in a --public build): then the tile stays plain rather than a dead link.
-    if PUBLIC and is_private(href.split('#')[0]):
+    if is_withheld(href.split('#')[0]):
         return f'<div class="kpi"><div class="n">{n}</div><div class="l">{label}</div></div>'
     return f'<a class="kpi" href="{href}"><div class="n">{n}</div><div class="l">{label}</div></a>'
 

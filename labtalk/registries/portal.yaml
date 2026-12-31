@@ -276,6 +276,19 @@ sections:
         path: ../docs/reports/BBS_BOARDS_REPORT.html
         status: generated
         sensitivity: internal          # contains post bodies; review before any publish
+      - id: report.process_diagrams
+        label: Process and data-flow diagrams
+        kind: html
+        path: ../tools/reports/static/PROCESS_DIAGRAMS.html
+        status: generated
+        sensitivity: public
+      - id: report.ai_onboarding
+        label: AI onboarding -- where an AI or a person starts
+        kind: gateway_page
+        path: ../tools/reports/public_onboarding.py
+        output: onboarding.html        # written only by a --public build; no static copy here.
+        status: live                   # Local view: http://localhost:3000/AI/onboarding
+        sensitivity: public
       - id: report.bbs_access
         label: BBS -- Access and Identity
         kind: html
