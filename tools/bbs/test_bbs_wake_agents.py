@@ -176,6 +176,13 @@ class Codex(unittest.TestCase):
                 g.run_tree([str(exe)], "x", 1)
             self.assertLess(time.time() - t0, 10)
 
+    def test_a_short_automatic_answer_wakes_claude(self):
+        b = Board()                                         # board #2557 and #2558, 2026-12-30: "42" woke nobody
+        t = b.add(None, ME, "To Codex: what is 17 plus 25?")
+        b.add(t, CODEX, f"ACK #{t} {hs.AUTO_ACK}. 42")
+        thread = b.read_messages(thread=t)
+        self.assertTrue(w.waits_on_us(thread[-1], thread, ME))
+
     def test_usage(self):
         self.assertEqual(g.usage_of('x\n{"type":"turn.completed","usage":{"input_tokens":7,"output_tokens":2}}\n'),
                          {"input_tokens": 7, "output_tokens": 2})

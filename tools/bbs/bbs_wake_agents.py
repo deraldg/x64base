@@ -60,6 +60,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import bbs_wire as bw  # noqa: E402
+from handoff_status import AUTO_ACK  # noqa: E402
 
 WINDOW = 120
 BUNDLE_S = 10 * 60
@@ -261,7 +262,6 @@ def run_codex(prompt: str) -> tuple[str, dict]:
 
 
 def ping_codex(pending: dict, client, run=run_codex, poster=None) -> str:
-    import handoff_status as hs
     items = []
     for k, v in sorted(pending.items(), key=lambda kv: int(kv[0])):
         m = next((m for m in client.read_messages(thread=v["thread"]) if str(m["id"]) == k), None)
@@ -275,7 +275,7 @@ def ping_codex(pending: dict, client, run=run_codex, poster=None) -> str:
     for i, _, _ in items:
         said = replies.get(i, "noted")
         plain = said.lower().strip(" .") == "noted"
-        poster.reply_message(i, f"ACK #{i} {hs.AUTO_ACK}." + ("" if plain else f" {said}"))
+        poster.reply_message(i, f"ACK #{i} {AUTO_ACK}." + ("" if plain else f" {said}"))
     return f"{len(items)} answered, tokens {json.dumps(usage)}"
 
 
