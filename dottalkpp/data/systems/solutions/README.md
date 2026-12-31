@@ -21,7 +21,8 @@ On Linux: `./solution.run.sh book_shelf`, with `--check` or `--reset`. It needs 
 
 The first example is [`book_shelf/solution.yaml`](book_shelf/solution.yaml). The lesson about it is
 `labtalk/lessons/student/from_a_problem_to_an_app_v0.md`. The second, [`art_room/solution.yaml`](art_room/solution.yaml),
-uses every word a rule can have: two paint cupboards, teams with a limit, and jars that must be used first.
+has two paint cupboards, teams with a limit, and jars that must be used first. The third, [`seed_club/solution.yaml`](seed_club/solution.yaml),
+has orders with many lines, each filled from one or more bags.
 
 ## Start your own
 
@@ -74,12 +75,15 @@ process:
 | `save` | changes one row | `{in: LOANS, BACK: "{DAY}"}`, `{in: STOCK, where: {...}, JARS: "JARS - {QTY}"}` |
 | `transfer` | less in one row, more in another, both or neither | `{in: STOCK, column: JARS, amount: "{QTY}", from: {SHELF: 1}, to: {SHELF: 2}, else: ...}` |
 | `remove` | takes one row away | `{in: TEAMS}` |
+| `repeat` | does steps for each row of a table | see below |
+| `split` | spreads an amount over rows, one after another | see below |
 | `say` | tells what was done; always the last step | `"{title} is lent"` |
 
 Two more words live elsewhere: a person **picks** in a box, and rows are **sorted** in a choice or an output.
 
-- **Order.** The words down to `check` come first and write nothing. Then come `store`, `save`, `transfer` and
-  `remove`: all of them are done, or none.
+- **All or nothing.** What `store`, `save`, `transfer` and `remove` do is seen by every step below them, but it is written
+  only at the end. When a check refuses, nothing is written, also when the check is the last step.
+- **`new`** gives a new row the next free number. After that, `{new ORDERS.ORDER_NO}` is the number it was given, for the rows that point at it.
 - **`{BOOK}`** is what was typed in that box, `{title}` what a step above found, `{DAYS}` one of the numbers.
   `{today}` and `{today-7}` are days. Put quotes around a value that starts with `{`. Nothing typed can become part of a statement.
 - **`where`** says which rows, such as `{BOOK: "{BOOK}", BACK: empty}`. All of it must be true. A value can have
@@ -92,6 +96,33 @@ Two more words live elsewhere: a person **picks** in a box, and rows are **sorte
 - **Checked for you.** A changed or removed row must be there, and be one row. A stored or saved key of
   another table must be there. A transfer needs an amount above 0, two different rows, and enough to take. A row that
   another table points at with `from` is not removed.
+
+**For each row.** `repeat` does the steps under `do` once for each row it finds. `words` names the values of the row at hand:
+
+```yaml
+    - repeat:
+        for each: LINES
+        where: {ORDER_NO: "{ORDER_NO}"}
+        words: {line: LINE, seed: SEED, qty: QTY}
+        else: This order has no lines
+        do:
+          - split:
+              amount: "{qty}"
+              over: BAGS
+              column: PACKETS
+              where: {SEED: "{seed}", PACKETS: more than 0}
+              first by: USE_BY
+              words: {bag: BAG}
+              else: "There are fewer than {qty} packets left"
+              do:
+                - save:  {in: BAGS, where: {BAG: "{bag}"}, PACKETS: "PACKETS - {part}"}
+                - store: {in: PARCELS, PARCEL: new, LINE: "{line}", BAG: "{bag}", QTY: "{part}"}
+```
+
+`split` takes from the first row what it has, then from the next, until the amount is used up. `{part}` is what comes from
+the row at hand. When all the rows together have too little, the form is refused with `else`. The steps under `do` write down what
+was taken; `split` itself changes nothing. The second line of an order sees what the first line took. Words named inside are not
+known after the last step of `do`. A form can go through 500 rows. Both take `first by` or `last by`; without one, the key gives the order.
 
 **SQL, for what the words cannot say.** A step can be `run: UPDATE ...`, or `run: {run: UPDATE ..., rows: 3}` when it must change
 3 rows. `find` can take a whole SELECT, and `check: {no rows: SELECT ..., else: ...}` refuses when the SELECT finds a row. A form can also
@@ -143,10 +174,9 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 
 - One column is the key of a table, not two together.
 - A page shows one list. The layout is always pages, buttons and a list.
-- No step can be repeated for each row it finds, as an order with many lines needs. The sample
-  companies do that with Python steps.
+- A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
 - `decide` gives a word. It cannot choose between different steps.
-- `split`, `send`, `approve`, `import` and `export` are not words yet.
+- `send`, `approve`, `import` and `export` are not words yet.
 - Nobody logs in. Anyone who opens the app can change any kept row in its table, past the
   rules of the forms.
 

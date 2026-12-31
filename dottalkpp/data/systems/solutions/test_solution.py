@@ -23,6 +23,7 @@ import solution  # noqa: E402
 
 SHELF = (HERE / "book_shelf" / "solution.yaml").read_text(encoding="utf-8")
 ART = (HERE / "art_room" / "solution.yaml").read_text(encoding="utf-8")
+SEEDS = (HERE / "seed_club" / "solution.yaml").read_text(encoding="utf-8")
 # the same rules as SQL, which a file may hold too
 IN_SQL = SHELF[:SHELF.index("process:")] + """process:
   LEND:
@@ -73,7 +74,7 @@ class Mistakes(Case):
     """What is wrong in the file is named, in a sentence, before anything is made."""
 
     def test_the_examples_are_right(self):
-        for text in (SHELF, IN_SQL, ART):
+        for text in (SHELF, IN_SQL, ART, SEEDS):
             self.assertEqual(self.read(text).problems, [])
         self.assertEqual(self.read(SHELF).checks, self.read(IN_SQL).checks)
 
@@ -123,8 +124,7 @@ class Mistakes(Case):
                 ('"{DAY} at least {lent}"', '"{DAY} >= {lent}"', "write two sides"),
                 ('"{DAY} at least {lent}"', '"__import__(1) at least {lent}"', "cannot be worked out"),
                 ("    - say:   Loan {LOAN} is back", "", "has no say"),
-                ("    - say:   Loan {LOAN} is back", "    - say:   Loan {LOAN} is back\n    - remove: {in: LOANS}", "say is the last step"),
-                ("    - save:  {in", "    - store:  {in: LOANS, LOAN: new, BOOK: B001, READER: R001, LENT: today}\n    - find: {x: LOANS.LENT}\n    - save:  {in", "put it above store")):
+                ("    - say:   Loan {LOAN} is back", "    - say:   Loan {LOAN} is back\n    - remove: {in: LOANS}", "say is the last step")):
             with self.subTest(new):
                 self.assertIn(words, "\n".join(self.read(broken(old, new, SHELF)).problems))
         for old, new, words in (
@@ -137,6 +137,19 @@ class Mistakes(Case):
                 ('JARS: "JARS - {QTY}"', 'JARS: "JARS - {price}"', "JARS is whole")):
             with self.subTest(new):
                 self.assertIn(words, "\n".join(self.read(broken(old, new, ART)).problems))
+        for old, new, words in (
+                ("for each: LINES", "for each: LINE", "LINE is no kept table"),
+                ("words: {line: LINE, seed: SEED, qty: QTY}", "words: {line: LINE, seed: SEED}", "{qty} is nothing here"),
+                ("qty: QTY}", "qty: QTY, more: QTY}", "two words have the same column"),
+                ("column: PACKETS", "column: USE_BY", "only an amount can be split"),
+                ("words: {bag: BAG}", "words: {bag: BAG, name: SEED}", "name is there already"),
+                ("words: {bag: BAG}", "words: {bag: BAG, left: PACKETS}", "PACKETS needs no word"),
+                ("- find:  {amount: ORDERS.AMOUNT}", "- calculate: {amount: \"{qty} + 1\"}", "{qty} is nothing here"),
+                ("BAG: \"{bag}\", QTY", "BAG: \"{bags}\", QTY", "SEND, step 4, repeat, step 2, split, step 2, store: {bags} is nothing here"),
+                ("          - save: {in: ORDERS, AMOUNT", "          - say: done\n          - save: {in: ORDERS, AMOUNT", "say is the last step"),
+                ("    where: {ORDER_NO: \"{ORDER_NO}\"}\n        words", "    were: {ORDER_NO: \"{ORDER_NO}\"}\n        words", "does not know were")):
+            with self.subTest(new):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, SEEDS)).problems))
 
 
 @unittest.skipUnless(ENGINE, "give --engine <dottalkpp> to run these")
@@ -152,7 +165,7 @@ class Cases(Case):
         return n, out.getvalue()
 
     def test_the_example_goes_as_expected(self):
-        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19):
+        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17):
             n, said = self.wrong(text)
             self.assertEqual(n, 0, said)
             self.assertEqual(said.count("ok    case"), cases)
@@ -164,7 +177,10 @@ class Cases(Case):
                 (ART, "first by: USE_BY", "last by: USE_BY", "WRONG case 2"),
                 (ART, 'JARS: "at least {QTY}", ', "", "WRONG case 4"),
                 (ART, "{after} more than {limit}", "{spent} more than {limit}", "WRONG case 8"),
-                (ART, "JARS - {QTY}", "JARS + {QTY}", "WRONG case 2")):
+                (ART, "JARS - {QTY}", "JARS + {QTY}", "WRONG case 2"),
+                (SEEDS, "first by: USE_BY", "last by: USE_BY", "WRONG case 2"),
+                (SEEDS, "PACKETS - {part}", "PACKETS - {part} + {part}", "WRONG case 8"),
+                (SEEDS, ', USE_BY: "at least today"', "", "WRONG case 13")):
             with self.subTest(new):
                 self.assertIn(words, self.wrong(broken(old, new, text))[1])
 
@@ -201,6 +217,11 @@ class Cases(Case):
         words = text[:a] + "    - store: {in: BOOKS, BOOK: \"{BOOK}\", TITLE: \"{TITLE}\", AUTHOR: x; y's}\n    - say: \"{TITLE} is new\"\n" + text[b:]
         n, said = self.wrong(words)
         self.assertEqual(n, 0, said)
+
+    def test_a_form_can_go_through_only_so_many_rows(self):
+        rows = "".join(f"      - [{n}, 3, PEAS, 1]\n" for n in range(5, 506))
+        text = SEEDS.replace("      - [4, 2, PEAS, 2]\n", "      - [4, 2, PEAS, 2]\n" + rows).replace("because: has no lines", "because: can go through 500")
+        self.assertIn("ok    case 11", self.wrong(text)[1])
 
     def test_a_key_that_is_not_there(self):
         text = SHELF.replace("READER: {ask: Reader, pick: ALL_READERS}", "READER: {ask: Reader, type: text}").replace(", name: READERS.NAME", "").replace("{name}", "R")

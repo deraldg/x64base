@@ -1,4 +1,5 @@
-# The second example. It uses every word a rule can have. The book shelf is the easier one to read first.
+# The second example. It uses every word a rule can have, but repeat and split, which are in seed_club.
+# The book shelf is the easier one to read first.
 #   .\solution.run.ps1 art_room
 
 name: Art room paint

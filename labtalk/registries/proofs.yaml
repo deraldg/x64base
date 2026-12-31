@@ -1209,6 +1209,20 @@ proofs:
     was opened and used by hand on the same day: a refused loan and a made one; the transcript does not
     hold that. It would be false if a broken rule left every case green. NOT covered: Windows. solution.run.ps1
     was run with PowerShell 7.4.6 on Linux, with stand-ins for the Windows programs.'
+- id: proof.gui.solution_repeat
+  label: One form sends an order with many lines, each filled from one or more bags, whole or not at all
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_repeat_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_words.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/seed_club/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  notes: 'Linux cloud container, 2026-12-31 UTC. Seed club, 17 cases: 8 packets come from two bags; two
+    lines that each fit alone but not together are refused, and nothing is written, so a later line sees
+    what an earlier line took. Three changed words each turn a named case red. It would be false if the
+    second line of order 2 were filled. NOT covered: Windows, and pressing the buttons in the window (the
+    cases press them the way the window does).'
 - id: proof.gui.solution_words
   label: A form's rules written as plain words do what the same rules in SQL do, and a changed word turns
     a case red

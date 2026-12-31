@@ -14,8 +14,9 @@
     - store: {in: LOANS, LOAN: new, BOOK: "{BOOK}", LENT: "{DAY}"}
     - say: "{title} is lent"
 
-Evaluations and processing (find, choose, total, calculate, decide, check) come first and write nothing. Then the tasks (store, save, transfer,
-remove, run), all of them or none. Then say. README.md has a table of them.
+Evaluations and processing (find, choose, total, calculate, decide, check) write nothing. The tasks (store, save, transfer, remove, run) are
+noted, seen by every step after them, and written at the end, all of them or none. repeat does steps for each row of a table, and split
+spreads an amount over rows. say comes last. README.md has a table of them.
 
 Every name is looked up in the tables of the solution, and every value must be of its column's kind, so a slip is named before anything runs.
 """
@@ -29,8 +30,10 @@ from solution_work import COMPARE, HOLE, day_of, tree_of
 
 FIRST = ("find", "choose", "total", "calculate", "decide", "check")
 TASKS = ("store", "save", "transfer", "remove", "run")
+AGAIN = ("repeat", "split")
+WORDS = (*FIRST, *TASKS, *AGAIN, "say")
 ELSEWHERE = {"pick": "a person picks in a box: write pick in the box, under input", "sort": "rows are sorted in a choice or an output, with ORDER BY",
-             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("split", "send", "approve", "import", "export", "repeat")}
+             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("send", "approve", "import", "export")}
 NUMBERS = ("whole", "number", "money")
 SIDES = re.compile(r"(.+?) (is not|is|before|after|less than|more than|at least|at most) (.+)")
 BESIDE = re.compile(r"(not|before|after|less than|more than|at least|at most) (.+)")
@@ -53,30 +56,35 @@ class Rules:
     def __init__(self, solution, form, boxes):
         self.s, self.where = solution, f"process, {form}"
         self.boxes, self.kinds = boxes, {b: "text" if v["kind"] == "check" else v["kind"] for b, v in boxes.items()}
-        self.before, self.do, self.said, self.hidden = [], [], None, 0
+        self.every, self.steps, self.said, self.hidden, self.checks = dict(self.kinds), [], None, 0, 0      # every: also the words of a repeat that is over
 
     def read(self, steps):
+        self.each(steps, f"{self.where}, step ")
+        if not self.said:
+            self.s.say(self.where, "has no say: what the form tells when it is done")
+        return dict(steps=self.steps, say=self.said or "", kinds=self.every)
+
+    def each(self, steps, where):
         for n, step in enumerate(steps, 1):
-            at = f"{self.where}, step {n}"
+            at = f"{where}{n}"
             if not isinstance(step, dict) or len(step) != 1:
                 self.s.say(at, "write a step as one word and what it is about, such as - find: {title: BOOKS.TITLE}")
                 continue
             word, about = next(iter(step.items()))
             try:
-                if word not in (*FIRST, *TASKS, "say"):
-                    raise Slip(ELSEWHERE.get(word) or f"there is no such word. The words are {', '.join((*FIRST, *TASKS, 'say'))}")
+                if word not in WORDS:
+                    raise Slip(ELSEWHERE.get(word) or f"there is no such word. The words are {', '.join(WORDS)}")
                 if self.said is not None:
                     raise Slip("say is the last step")
-                if word in FIRST and self.do:
-                    raise Slip(f"put it above {', '.join(TASKS)}: nothing is written until every check is passed")
                 if not isinstance(about, str if word == "say" else (dict, str) if word == "run" else dict):
                     raise Slip("needs a sentence" if word == "say" else "needs names with something after each, in { }")
-                getattr(self, word)(about)
+                self.checks += word in ("check", "transfer", "split")
+                if word in AGAIN:
+                    getattr(self, word)(about, f"{at}, {word}, step ")
+                else:
+                    getattr(self, word)(about)
             except Slip as e:
                 self.s.say(f"{at}, {word}", str(e))
-        if not self.said:
-            self.s.say(self.where, "has no say: what the form tells when it is done")
-        return dict(before=self.before, do=self.do, say=self.said or "", kinds=self.kinds)
 
     # ------------------------------------------------------------------ what the words are made of
     def text(self, text):
@@ -98,8 +106,11 @@ class Rules:
                 raise Slip(f"write {word} in small letters, so that it is not taken for a box" if word.lower() != word else f"{word} cannot be a name here")
             if word in self.kinds:
                 raise Slip(f"{word} is there already")
-        self.kinds[word] = kind
-        self.before.append(dict(word=word, kind=kind, **step))
+            if self.every.get(word, kind) != kind:
+                raise Slip(f"{word} is a {self.every[word]} in a repeat above, and here it is a {kind}. Give it another name")
+        self.kinds[word] = self.every[word] = kind
+        if step:
+            self.steps.append(dict(word=word, kind=kind, **step))
 
     def hide(self, kind, **step):
         """A value the steps need and nobody named."""
@@ -234,7 +245,7 @@ class Rules:
         return self.s.expanded(f"SELECT {what} FROM {table}" + (f" WHERE {rows}" if rows else "") + order)
 
     def refuse(self, left, how, right, say):
-        self.before.append(dict(unless=[left, how, right], say=say))
+        self.steps.append(dict(unless=[left, how, right], say=say))
 
     # ------------------------------------------------------------------ evaluations and processing
     def looked_up(self, about, may=()):
@@ -328,7 +339,7 @@ class Rules:
         if how == "that":
             self.refuse(*self.compared(about["that"]), say)
         elif how == "no rows":
-            self.before.append(dict(when=self.s.expanded(self.s.select(about[how], [k for k in self.kinds if k[0] != "_"], self.where)), say=say))
+            self.steps.append(dict(when=self.s.expanded(self.s.select(about[how], [k for k in self.kinds if k[0] != "_"], self.where)), say=say))
         else:
             table = about.get("in") if how in COMPARE else about[how]
             name, columns, key = self.source(table)
@@ -338,6 +349,64 @@ class Rules:
             if how in COMPARE and self.kind(self.tree(limit)) not in (*NUMBERS, "any"):
                 raise Slip(f"{how} needs a number")
             self.refuse(n, "is" if how == "none in" else "at least" if how == "some in" else how, limit, say)
+
+    # ------------------------------------------------------------------ for each row
+    def again(self, about, word, where, needed, first=()):
+        """What repeat and split share: the rows, a word for each value of a row, and the steps to do with them. first: words that split adds."""
+        if extra := self.names(about, (*needed, "words", "do"), ("where", "first by", "last by", "else")):
+            raise Slip(f"does not know {', '.join(extra)}")
+        table = about[needed[0]]
+        name, columns, key = self.source(table)
+        rows = self.rows(about, table, columns, None)[0]
+        by = [w for w in ("first by", "last by") if w in about]
+        if len(by) > 1:
+            raise Slip("takes first by or last by, not both")
+        order = about[by[0]] if by else key
+        if order:
+            self.column(columns, order, table)
+        if not isinstance(about["words"], dict) or not isinstance(about["do"], list):
+            raise Slip("write words as {item: ITEM, qty: QTY}, and under do a list of steps")
+        none = self.text(about["else"]) if "else" in about else f"There are no rows of {table} to go through"
+        outside, steps = dict(self.kinds), self.steps
+        picked = {**dict(first), **about["words"]}
+        for w, col in picked.items():
+            kind = self.column(columns, col, table) if isinstance(col, str) else self.none(f"{w} needs a column of {table}")
+            self.new_word(w, kind, w.startswith("_"))
+        if word == "split":
+            self.new_word("part", columns[about["column"]])
+        shown = list(dict.fromkeys([*picked.values(), *([order] if order else []), *([key] if key else [])]))
+        by = f" ORDER BY {order}{' DESC' if by == ['last by'] else ''}" + (f", {key}" if key and key != order else "") if order else ""
+        # a column can have two words, and the engine shows it once
+        words = list(picked) if len(set(picked.values())) == len(picked) else self.none("two words have the same column")
+        found = dict(select=self.select(", ".join(shown), name, rows, by), words=words, none=none)
+        self.steps = []
+        self.each(about["do"], where)
+        inside, self.steps, self.kinds = self.steps, steps, outside
+        if self.said is not None:
+            raise Slip("say is the last step of the form, not of the steps that are repeated")
+        if not any(w in WORDS for step in about["do"] if isinstance(step, dict) for w in step):
+            raise Slip("has no steps to do")
+        self.steps.append({word: inside, **found})
+        return self.steps[-1]
+
+    def repeat(self, about, where):
+        """The steps under do, once for each row."""
+        self.again(about, "repeat", where, ("for each",))
+
+    def split(self, about, where):
+        """An amount spread over rows, one after another, until it is used up. {part} is what comes from the row at hand."""
+        self.names(about, ("over", "column", "amount", "else"))
+        _name, columns, _key = self.source(about["over"])
+        kind = self.column(columns, about["column"], about["over"])
+        if kind not in NUMBERS:
+            raise Slip(f"{about['column']} is {kind}, and only an amount can be split")
+        amount = self.s.with_numbers(about["amount"])
+        if not fits(have := self.kind(self.tree(amount)), kind):
+            raise Slip(f"{about['column']} is {kind}, and the amount is {have}")
+        if about["column"] in (about.get("words") or {}).values():
+            raise Slip(f"{about['column']} needs no word: {{part}} is what is taken from a row")
+        self.hidden += 1
+        self.again(about, "split", where, ("over", "column", "amount"), {f"_{self.hidden}": about["column"]})["amount"] = amount
 
     # ------------------------------------------------------------------ tasks
     def filled(self, about, table, columns, own=()):
@@ -365,13 +434,14 @@ class Rules:
         for (col,), parent, (key,) in self.s.tables[table]["fks"]:
             if col in values and values[col] != "NULL":
                 self.known_there(col, values[col], parent, key)
-        self.do.append(dict(run=f"INSERT INTO {table} ({', '.join(values)}) VALUES ({', '.join(values.values())})", rows=1))
+        fresh = next((f"{table}.{c}" for c, v in values.items() if v == f"{{new {table}.{c}}}"), None)
+        self.steps.append(dict(run=f"INSERT INTO {table} ({', '.join(values)}) VALUES ({', '.join(values.values())})", rows=1, fresh=fresh))
 
     def known_there(self, col, value, parent, key):
         """A value that points at another table must be a key there. A box that was picked from a list is, as a rule; what was typed may not be."""
         n = self.hide("whole", select=self.select("COUNT(*) AS N", parent, f"{key} = {value}"), total=True)
         may = [HOLE.fullmatch(value)[1]] if HOLE.fullmatch(value) else []
-        self.before.append(dict(unless=[n, "at least", "1"], say=f"There is no {col} {value if may else value.strip(chr(39))} in {parent}", empty_is_fine=may))
+        self.steps.append(dict(unless=[n, "at least", "1"], say=f"There is no {col} {value if may else value.strip(chr(39))} in {parent}", empty_is_fine=may))
 
     def save(self, about):
         table, columns, key = self.source(about.get("in"), True)
@@ -385,7 +455,7 @@ class Rules:
         for (col,), parent, (parent_key,) in self.s.tables[table]["fks"]:
             if col in values and values[col] != "NULL":
                 self.known_there(col, values[col], parent, parent_key)
-        self.do.append(dict(run=f"UPDATE {table} SET {', '.join(f'{c} = {v}' for c, v in values.items())} WHERE {rows}", rows=1))
+        self.steps.append(dict(run=f"UPDATE {table} SET {', '.join(f'{c} = {v}' for c, v in values.items())} WHERE {rows}", rows=1))
 
     def transfer(self, about):
         if extra := self.names(about, ("in", "column", "amount", "from", "to", "else")):
@@ -401,7 +471,7 @@ class Rules:
         self.there(table, give, other, f"There is no such row in {table} to give to")
         self.refuse(self.hide("whole", select=self.select("COUNT(*) AS N", table, f"({take}) OR ({give})"), total=True), "is", "2", "It is there already: from and to are the same")
         self.refuse(self.hide(kind, select=self.select(f"SUM({col}) AS N", table, take), total=True), "at least", amount, say)
-        self.do += [dict(run=f"UPDATE {table} SET {col} = {col} - {amount} WHERE {take}", rows=1), dict(run=f"UPDATE {table} SET {col} = {col} + {amount} WHERE {give}", rows=1)]
+        self.steps += [dict(run=f"UPDATE {table} SET {col} = {col} - {amount} WHERE {take}", rows=1), dict(run=f"UPDATE {table} SET {col} = {col} + {amount} WHERE {give}", rows=1)]
 
     def remove(self, about):
         if extra := self.names(about, ("in",), ("where",)):
@@ -413,13 +483,14 @@ class Rules:
         for child, t in self.s.tables.items():
             for (col,), parent, _key in t["fks"]:
                 if parent == table:
-                    self.before.append(dict(when=self.select(t["pk"][0], child, f"{col} = {gone}"), say=f"It is still used in {child}, so it stays"))
-        self.do.append(dict(run=f"DELETE FROM {table} WHERE {rows}", rows=1))
+                    self.steps.append(dict(when=self.select(t["pk"][0], child, f"{col} = {gone}"), say=f"It is still used in {child}, so it stays"))
+        self.steps.append(dict(run=f"DELETE FROM {table} WHERE {rows}", rows=1))
 
     def run(self, about):
         """A statement of SQL, for what the words cannot say."""
         if step := self.s.statement(about, [k for k in self.kinds if k[0] != "_"], self.where):
-            self.do.append(step)
+            m = re.match(r"INSERT INTO (\w+)\b.*?\{new (\1\.\w+)\}", step["run"], re.I)
+            self.steps.append(step | dict(fresh=m and m[2]))
 
     def say(self, text):
         self.said = self.text(text)
