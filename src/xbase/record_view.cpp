@@ -386,13 +386,15 @@ bool DbArea::writeCurrent()
 
     io().seekp(pos, std::ios::beg);
     io().write(_recbuf.data(), _recbuf.size());
-    io().flush();
+    if (!finishWrite_()) {
+        // The caller is told no, so the row in memory is the file's again.
+        (void)readCurrent();
+        io().clear();
+        return false;
+    }
 
-    bool ok = static_cast<bool>(io());
-
-    if (ok) _fd_snapshot = _fd;
-
-    return ok;
+    _fd_snapshot = _fd;
+    return true;
 }
 
 std::string DbArea::get(int idx) const
