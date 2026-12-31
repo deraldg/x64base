@@ -422,6 +422,16 @@ public:
     // program appended since this area read it. Never shrinks, never moves the
     // cursor. True when the count grew.
     bool adoptGrownRecordCount();
+    // Rows in the file by its LENGTH, the rule appendBlank() uses to number a new
+    // row; the header count can lag behind it. A torn last row is not counted.
+    std::uint64_t fileRowCount64();
+    // Recovery only, under the table fence: make the header count and the file
+    // agree after a program died while appending behind `base` rows. A torn last
+    // row becomes a blank one. False when the file cannot be written.
+    bool settleAppendedRows(std::uint64_t base);
+    // The current record becomes a blank new row, in memory only: the bytes
+    // appendBlank() writes. set(), stagedToBytes() and writeCurrent() follow.
+    bool stageBlankRow();
 
     // Decode a single field (1-based) directly from the current record buffer,
     // using the exact same codec + x64-memo object-id handling as the full

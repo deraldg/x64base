@@ -593,6 +593,48 @@ std::streamoff DbArea::findAppendPos_() {
     return recPos;
 }
 
+std::uint64_t DbArea::fileRowCount64() {
+    io().clear();
+    const std::streamoff end = findAppendPos_();
+    io().clear();
+    if (_record_length64 == 0 || end < 0 || static_cast<std::uint64_t>(end) <= _data_start64) return 0;
+    return (static_cast<std::uint64_t>(end) - _data_start64) / _record_length64;
+}
+
+bool DbArea::settleAppendedRows(std::uint64_t base) {
+    if (_read_only || _record_length64 == 0) return false;
+    io().clear();
+    const std::streamoff end = findAppendPos_();
+    if (!io() || end < 0) { io().clear(); return false; }
+    std::uint64_t rows = fileRowCount64();
+    if (rows < base) return true;   // rows older than the commit are missing: not ours to judge
+    const std::uint64_t whole = _data_start64 + rows * _record_length64;
+    if (static_cast<std::uint64_t>(end) > whole) {
+        // The append died inside the row, so nobody ever filled it: a blank row.
+        std::vector<char> row = makeBlankRecord_();
+        row.push_back(static_cast<char>(0x1A));
+        bumpWriteGeneration_();
+        io().clear();
+        io().seekp(static_cast<std::streamoff>(whole), std::ios::beg);
+        io().write(row.data(), static_cast<std::streamsize>(row.size()));
+        ++rows;
+    }
+    if (rows != _rec_count64) {
+        _rec_count64 = rows;
+        patchRecordCount_();
+    }
+    io().flush();
+    const bool ok = static_cast<bool>(io());
+    io().clear();
+    return ok;
+}
+
+bool DbArea::stageBlankRow() {
+    _recbuf = makeBlankRecord_();
+    _del = _recbuf[0];
+    return loadFieldsFromBuffer();
+}
+
 // Patch the record count into the header (offset 4) and, for x64, the
 // extension block, from _rec_count64. Does not flush.
 void DbArea::patchRecordCount_() {

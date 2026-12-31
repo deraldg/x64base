@@ -22,6 +22,7 @@
 #include "cli/key_index.hpp"
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <thread>
 #include <utility>
 #include <iostream>
@@ -1228,6 +1229,28 @@ static bool commit_chunk_checkpoint(AreaCommitContext& ctx, bool maintain_index,
     return true;
 }
 
+// The new rows an area has staged: distinct buffer keys, one row each.
+static std::uint64_t staged_insert_count(int area0) {
+    const auto& changes = dottalk::table::get_tb(area0).changes;
+    std::uint64_t n = 0, last = 0;
+    for (const auto& [key, entry] : changes) {
+        if ((entry.dirty_flags & dottalk::table::CHANGE_INSERT) == 0 || (n != 0 && key == last)) continue;
+        ++n;
+        last = key;
+    }
+    return n;
+}
+
+// Before the C or P marker of a commit with new rows: tell the log where they
+// will go (TBJ5, table_state.hpp), so that recovery writes each of them once.
+// `ahead`: new rows of other members of this group that reach the same file first.
+static bool note_insert_base(const AreaCommitContext& ctx, std::uint64_t ahead = 0) {
+    if (staged_insert_count(ctx.area0) == 0) return true;
+    // The rule appendBlank() numbers a new row by: the longer of the two counts.
+    const std::uint64_t rows = std::max(ctx.A->recCount64(), ctx.A->fileRowCount64());
+    return dottalk::table::journal_note_insert_base(ctx.area0, rows + ahead);
+}
+
 static CommitResult commit_apply_area(AreaCommitContext& ctx)
 {
     xbase::DbArea& A     = *ctx.A;
@@ -1310,6 +1333,8 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
 
         if (ok) {
             ++applied_ok;
+            if ((agg.flags & dottalk::table::CHANGE_INSERT) != 0)
+                dottalk::table::journal_note_landed(area0, recno, A.recno64());
             if (recno == A.newRowKey()) {
                 if (ctx.restore && ctx.restore->on_new_row) ctx.restore->landed = A.recno64();
                 A.forgetNewRow();
@@ -1750,7 +1775,7 @@ static CommitResult commit_one_area(xbase::DbArea& A,
     // Write-ahead: durably fsync the redo log + COMMIT marker BEFORE applying the
     // buffered changes to the DBF. If the durable sync fails, abort the commit and
     // keep the buffer intact (RamOnly mode returns true and is unaffected).
-    if (!dottalk::table::journal_begin_commit(area0)) {
+    if (!note_insert_base(ctx) || !dottalk::table::journal_begin_commit(area0)) {
         dottalk::table::set_dirty(area0, true);
         commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitJournalFinalizeFailedText);
@@ -1871,7 +1896,7 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     if (live.size() == 1) {
         const std::size_t i = live.front();
         test_crash_point("prepare");
-        if (!dottalk::table::journal_begin_commit(ctxs[i].area0)) {
+        if (!note_insert_base(ctxs[i]) || !dottalk::table::journal_begin_commit(ctxs[i].area0)) {
             dottalk::table::journal_note_rollback(ctxs[i].area0);
             dottalk::table::set_dirty(ctxs[i].area0, true);
             out.error = cli::coreout::message_text(dottalk::helpdata::MessageId::GroupCommitMarker);
@@ -1911,7 +1936,15 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     std::size_t prepared_through = 0;
     bool all_prepared = true;
     for (const std::size_t i : live) {
-        if (!dottalk::table::journal_begin_prepare(
+        // Two areas on one file: this one's new rows follow the earlier one's.
+        std::uint64_t ahead = 0;
+        for (const std::size_t before : live) {
+            if (before == i) break;
+            std::error_code ec;
+            if (std::filesystem::equivalent(ctxs[before].A->filename(), ctxs[i].A->filename(), ec) && !ec)
+                ahead += staged_insert_count(ctxs[before].area0);
+        }
+        if (!note_insert_base(ctxs[i], ahead) || !dottalk::table::journal_begin_prepare(
                 ctxs[i].area0, key, static_cast<int>(live.size()))) {
             all_prepared = false;
             break;
