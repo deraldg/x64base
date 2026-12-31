@@ -30,6 +30,7 @@
 //   AUTODBF <table> FROM <csvfile> AUTO
 //   AUTODBF <table> FROM <csvfile> TEXTONLY
 //   AUTODBF <table> FROM <csvfile> INFER
+//   AUTODBF <table> FROM <csvfile> MAXCHAR <n>
 //   AUTODBF <table> FROM <csvfile> OVERWRITE
 //
 // notes:
@@ -100,6 +101,7 @@
 #include <vector>
 
 namespace {
+using dottalk::helpdata::MessageId;
 
 using xbase::DbArea;
 using FieldSpec = xbase::dbf_create::FieldSpec;
@@ -129,6 +131,7 @@ struct CsvScan {
     std::size_t dataRows = 0;
     std::size_t firstBadLine = 0;
     std::size_t actualColumns = 0;
+    bool columnMismatch = false;
     std::string error;
     std::vector<std::string> firstRow;
     std::vector<ColumnProfile> profiles;
@@ -166,7 +169,7 @@ static bool is_usage_request(std::string raw)
 static void print_usage()
 {
     cli::cmdout::print_message(dottalk::helpdata::MessageId::GlobalUsageTitle);
-    cli::cmdout::print_line("  AUTODBF USAGE");
+    cli::cmdout::print_message(MessageId::AutoDbfUsageRequest);
     cli::cmdout::print_line("  " + cli::cmdout::message_text(dottalk::helpdata::MessageId::AutoDbfUsageLine));
     cli::cmdout::print_line("  " + cli::cmdout::message_text(dottalk::helpdata::MessageId::AutoDbfUsageX64Line));
     cli::cmdout::print_message(dottalk::helpdata::MessageId::GlobalDefaultsTitle);
@@ -323,7 +326,7 @@ static bool read_csv_record(std::istream& in, std::size_t& lineNumber, CsvRecord
 
     while (csv_record_needs_more_data(record.text)) {
         if (!std::getline(in, line)) {
-            record.error = "unterminated quoted CSV field";
+            record.error = cli::cmdout::message_text(MessageId::AutoDbfUnterminatedQuote);
             return true;
         }
         ++lineNumber;
@@ -374,7 +377,7 @@ static bool parse_csv_record(const std::string& record,
                 atFieldStart = true;
                 continue;
             }
-            err = "malformed CSV: characters after closing quote";
+            err = cli::cmdout::message_text(MessageId::AutoDbfAfterQuote);
             return false;
         }
 
@@ -392,7 +395,7 @@ static bool parse_csv_record(const std::string& record,
         }
 
         if (c == '"') {
-            err = "malformed CSV: quote in unquoted field";
+            err = cli::cmdout::message_text(MessageId::AutoDbfUnexpectedQuote);
             return false;
         }
 
@@ -401,7 +404,7 @@ static bool parse_csv_record(const std::string& record,
     }
 
     if (inQuotes) {
-        err = "malformed CSV: unterminated quoted field";
+        err = cli::cmdout::message_text(MessageId::AutoDbfUnclosedField);
         return false;
     }
 
@@ -415,7 +418,7 @@ static bool split_csv_record(const CsvRecord& record,
                              bool stripFirstColumnBom = false)
 {
     if (!record.ok) {
-        err = record.error.empty() ? "malformed CSV record" : record.error;
+        err = record.error.empty() ? cli::cmdout::message_text(MessageId::AutoDbfMalformedRecord) : record.error;
         return false;
     }
     if (!parse_csv_record(record.text, cols, err)) {
@@ -547,6 +550,7 @@ static CsvScan scan_csv_file(const AutoDbfOptions& opt)
         }
         if (cols.size() != scan.expectedColumns) {
             scan.firstBadLine = record.startLine;
+            scan.columnMismatch = true;
             scan.actualColumns = cols.size();
             scan.error = cli::cmdout::message_text(dottalk::helpdata::MessageId::AutoDbfColumnCountMismatch);
             return scan;
@@ -591,6 +595,7 @@ static CsvScan scan_csv_file(const AutoDbfOptions& opt)
         }
         if (cols.size() != scan.expectedColumns) {
             scan.firstBadLine = record.startLine;
+            scan.columnMismatch = true;
             scan.actualColumns = cols.size();
             scan.error = cli::cmdout::message_text(dottalk::helpdata::MessageId::AutoDbfColumnCountMismatch);
             return scan;
@@ -896,7 +901,8 @@ static bool for_each_data_row(const AutoDbfOptions& opt,
 
         std::vector<std::string> cols;
         if (!split_csv_record(record, cols, parseErr)) {
-            err = "line " + std::to_string(record.startLine) + ": " + parseErr;
+            err = cli::cmdout::message_text(MessageId::AutoDbfLineDetail,
+                {{"line", std::to_string(record.startLine)}, {"detail", parseErr}});
             return false;
         }
         if (cols.size() != expectedColumns) {
@@ -1097,10 +1103,11 @@ void cmd_AUTODBF(DbArea& area, std::istringstream& iss)
     const std::filesystem::path outPath =
         resolve_dbf_slot_path(std::filesystem::path(xbase::dbNameWithExt(opt.table)));
     const std::string dbfPath = path_to_string(outPath);
+    const auto failure = cli::cmdout::message_text(MessageId::AutoDbfFailedTitle);
 
     if (std::filesystem::exists(outPath) && !opt.overwrite) {
         cli::cmdout::print_prefixed_message(
-            "AUTODBF failed",
+            failure.c_str(),
             dottalk::helpdata::MessageId::AutoDbfTargetExists,
             {{"path", dbfPath}});
         cli::cmdout::print_line(
@@ -1110,33 +1117,37 @@ void cmd_AUTODBF(DbArea& area, std::istringstream& iss)
 
     CsvScan scan = scan_csv_file(opt);
     if (!scan.ok) {
-        if (scan.firstBadLine != 0) {
+        if (scan.columnMismatch) {
             cli::cmdout::print_prefixed_message(
-                "AUTODBF failed",
+                failure.c_str(),
                 dottalk::helpdata::MessageId::AutoDbfScanFailedAtLine,
                 {{"detail", scan.error},
                  {"line", std::to_string(scan.firstBadLine)},
                  {"expected", std::to_string(scan.expectedColumns)},
                  {"found", std::to_string(scan.actualColumns)}});
+        } else if (scan.firstBadLine != 0) {
+            cli::cmdout::print_prefixed_message(
+                failure.c_str(), MessageId::AutoDbfLineDetail,
+                {{"line", std::to_string(scan.firstBadLine)}, {"detail", scan.error}});
         } else {
-            cli::cmdout::print_info("AUTODBF failed", scan.error);
+            cli::cmdout::print_info(failure.c_str(), scan.error);
         }
         return;
     }
 
     if (scan.dataRows == 0) {
-        cli::cmdout::print_prefixed_message("AUTODBF failed", dottalk::helpdata::MessageId::AutoDbfNoDataRows);
+        cli::cmdout::print_prefixed_message(failure.c_str(), dottalk::helpdata::MessageId::AutoDbfNoDataRows);
         return;
     }
 
     std::vector<AutoDbfColumn> columns;
     if (!build_columns(opt, scan, columns, err)) {
-        cli::cmdout::print_info("AUTODBF failed", err);
+        cli::cmdout::print_info(failure.c_str(), err);
         return;
     }
 
     if (!validate_all_rows(opt, scan, columns, err)) {
-        cli::cmdout::print_info("AUTODBF failed", err);
+        cli::cmdout::print_info(failure.c_str(), err);
         return;
     }
 
@@ -1153,7 +1164,7 @@ void cmd_AUTODBF(DbArea& area, std::istringstream& iss)
 
     if (!xbase::dbf_create::create_dbf(dbfPath, fields, xbase::dbf_create::Flavor::X64, err)) {
         cli::cmdout::print_prefixed_message(
-            "AUTODBF failed",
+            failure.c_str(),
             dottalk::helpdata::MessageId::AutoDbfCreateFailed,
             {{"detail", err}});
         return;
@@ -1163,13 +1174,13 @@ void cmd_AUTODBF(DbArea& area, std::istringstream& iss)
         area.open(dbfPath);
     } catch (const std::exception& ex) {
         cli::cmdout::print_prefixed_message(
-            "AUTODBF failed",
+            failure.c_str(),
             dottalk::helpdata::MessageId::AutoDbfReopenFailedDetail,
             {{"detail", ex.what()}});
         return;
     } catch (...) {
         cli::cmdout::print_prefixed_message(
-            "AUTODBF failed",
+            failure.c_str(),
             dottalk::helpdata::MessageId::AutoDbfReopenFailedGeneric);
         return;
     }
@@ -1177,7 +1188,7 @@ void cmd_AUTODBF(DbArea& area, std::istringstream& iss)
     std::size_t imported = 0;
     if (!import_rows(area, opt, scan, columns, imported, err)) {
         cli::cmdout::print_prefixed_message(
-            "AUTODBF failed",
+            failure.c_str(),
             dottalk::helpdata::MessageId::AutoDbfImportFailed,
             {{"detail", err}});
         cli::cmdout::print_message(

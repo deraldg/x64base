@@ -167,9 +167,9 @@ inline Check check_inx_file(const xbase::DbArea& A, const std::string& path,
 
 // DQ-0250 step 2: a 2INX over a datetime field written before version 4 holds
 // the date without the time (cli/inx_key.hpp), so its order is wrong within a
-// day. Returns the refusal text ("<file> indexes datetime field <F> ...") for
+// day. Returns the affected field name for
 // such a file, "" for any other. A 1INX keeps the whole text and is fine.
-inline std::string old_datetime_inx(const xbase::DbArea& A, const std::string& path)
+inline std::string old_datetime_field(const xbase::DbArea& A, const std::string& path)
 {
     std::ifstream in(path, std::ios::binary);
     char magic[4]{};
@@ -183,9 +183,17 @@ inline std::string old_datetime_inx(const xbase::DbArea& A, const std::string& p
     const auto& fd = A.fields()[static_cast<std::size_t>(fld - 1)];
     if (!dottalk::inxkey::is_datetime(fd.type) ||
         dottalk::inxkey::version_keys_comparable(fd, ver)) return {};
+    return fd.name;
+}
+
+// USE and WORKSPACE still consume the original complete diagnostic.
+inline std::string old_datetime_inx(const xbase::DbArea& A, const std::string& path)
+{
+    const auto field = old_datetime_field(A, path);
+    if (field.empty()) return {};
     const std::size_t slash = path.find_last_of("/\\");
     return (slash == std::string::npos ? path : path.substr(slash + 1)) +
-           " indexes datetime field " + fd.name +
+           " indexes datetime field " + field +
            " by date only (written before version 4); rebuild it with REINDEX or INDEX ON.";
 }
 

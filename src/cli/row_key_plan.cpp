@@ -15,6 +15,7 @@
 // does, without linking APPEND's console output into the ODBC driver.
 
 #include "cli/row_key_plan.hpp"
+#include "cli/table_core_output.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -33,6 +34,9 @@
 
 namespace
 {
+    using dottalk::helpdata::MessageId;
+    using cli::coreout::message_text;
+
     static std::string up_copy(std::string s)
     {
         for (char& ch : s)
@@ -143,12 +147,9 @@ namespace
         }
 
         if (unreadable > 0) {
-            std::cout << "APPEND: WARNING -- " << unreadable
-                      << " value(s) in the key field could not be read as a number "
-                      << "and were skipped when computing the next key (first at "
-                      << "record " << first_unreadable_rec << ": \""
-                      << first_unreadable_val << "\"). The generated key may "
-                      << "collide with one of them.\n";
+            cli::coreout::prefixed_message(nullptr, "APPEND", MessageId::AppendKeyWarning,
+                {{"count", std::to_string(unreadable)}, {"recno", std::to_string(first_unreadable_rec)},
+                 {"value", first_unreadable_val}});
         }
 
         if (mx == std::numeric_limits<long long>::min())
@@ -297,14 +298,14 @@ namespace
     {
         Counter c;
         long long next = 0;
-        const char* from = "table scan";
+        MessageId from = MessageId::AppendTraceScan;
         if (read_counter(A, field1, c) && c.live) {
             next = c.next;
-            from = "header counter";
+            from = MessageId::AppendTraceCounter;
             const long long last = last_other_row_value(A, field1);
             if (last != std::numeric_limits<long long>::min() && last >= next) {
                 next = last + c.step;
-                from = "header counter, raised above the rows";
+                from = MessageId::AppendTraceRaised;
             }
         } else {
             next = compute_next_numeric(A, field1);
@@ -312,8 +313,8 @@ namespace
         if (next < std::numeric_limits<long long>::max() - c.step)
             (void)store_counter(A, field1, next + c.step);
         if (trace)
-            std::cout << "[APPEND TRACE] numbered field #" << field1 << " next=" << next
-                      << " (" << from << ")\n";
+            std::cout << message_text(MessageId::AppendTracePrimary,
+                {{"field", std::to_string(field1)}, {"next", std::to_string(next)}, {"source", message_text(from)}}) << '\n';
         return next;
     }
 
@@ -354,8 +355,8 @@ namespace
             }
             const long long next = compute_next_numeric(A, idx);
             if (trace) {
-                std::cout << "[APPEND TRACE] unique field " << f
-                          << " (#" << idx << ") next=" << next << "\n";
+                std::cout << message_text(MessageId::AppendTraceUnique,
+                    {{"name", f}, {"field", std::to_string(idx)}, {"next", std::to_string(next)}}) << '\n';
             }
             plan.push_back(PlannedKey{idx, std::to_string(next)});
         }

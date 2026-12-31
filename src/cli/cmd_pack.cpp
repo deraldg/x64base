@@ -102,6 +102,7 @@
 #include "xbase/x64_memo_slot.hpp"
 #include "textio.hpp"
 #include "cli/command_output.hpp"
+#include "cli/finish_temp_table.hpp"
 #include "cli/order_state.hpp"
 #include "cli/row_key_plan.hpp"   // identity_secure: the key counter outlives PACK
 #include "memo/memostore.hpp"
@@ -578,12 +579,12 @@ static bool compute_safe_record_count(const fs::path& origPath,
     std::error_code ec;
     const auto fileSize = fs::file_size(origPath, ec);
     if (ec) {
-        err = "failed to get file size: " + ec.message();
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFileSizeError, {{"detail", ec.message()}});
         return false;
     }
 
     if (fileSize < headerLen) {
-        err = "file is smaller than header length";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackShortFile);
         return false;
     }
 
@@ -624,20 +625,20 @@ static bool pack_x64_memo_table(const fs::path& origPath,
     const fs::path bakDtx  = make_bak_path(origDtx, "pack");
 
     if (!fs::exists(origDtx)) {
-        err = "x64 memo sidecar not found: " + s8(origDtx);
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackMissingSidecar, {{"path", s8(origDtx)}});
         return false;
     }
 
     std::ifstream src(origPath, std::ios::binary);
     if (!src) {
-        err = "cannot open original DBF for reading";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackCannotOpenReadText);
         return false;
     }
 
     std::uint8_t hdr32[32]{};
     src.read(reinterpret_cast<char*>(hdr32), 32);
     if (!src) {
-        err = "failed to read first 32 bytes of DBF header";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFailedRead32Text);
         return false;
     }
 
@@ -646,7 +647,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
     const std::uint16_t recordLen    = read_le16(hdr32 + 10);
 
     if (headerLen < 33 || recordLen < 1 || headerLen > 4096) {
-        err = "invalid DBF header";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackInvalidHeaderText, {{"hl", std::to_string(headerLen)}, {"rl", std::to_string(recordLen)}});
         return false;
     }
 
@@ -661,13 +662,13 @@ static bool pack_x64_memo_table(const fs::path& origPath,
     src.seekg(0, std::ios::beg);
     src.read(reinterpret_cast<char*>(headerBlock.data()), headerLen);
     if (!src) {
-        err = "failed to read full DBF header block";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFailedReadHeaderBlockText);
         return false;
     }
     src.close();
 
     if (!header_block_has_terminator(headerBlock)) {
-        cli::cmdout::print_prefixed_message("Warning", dottalk::helpdata::MessageId::PackHeaderNoTerminatorText);
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::PackHeaderNoTerminatorText);
     }
 
     if (origRecCount != actualRecCount) {
@@ -680,9 +681,9 @@ static bool pack_x64_memo_table(const fs::path& origPath,
 
     dottalk::memo::MemoStore oldStore;
     {
-        const auto r = oldStore.open(origDtx.string(), dottalk::memo::OpenMode::OpenExisting);
+        const auto r = oldStore.open_read_only(origDtx.string());
         if (!r.ok) {
-            err = r.error.empty() ? "failed to open original DTX sidecar" : r.error;
+            err = r.error.empty() ? cli::cmdout::message_text(dottalk::helpdata::MessageId::PackOpenDtxError) : r.error;
             return false;
         }
     }
@@ -691,14 +692,14 @@ static bool pack_x64_memo_table(const fs::path& origPath,
     {
         const auto r = newStore.open(tmpDtx.string(), dottalk::memo::OpenMode::TruncateAndCreate);
         if (!r.ok) {
-            err = r.error.empty() ? "failed to create temporary DTX sidecar" : r.error;
+            err = r.error.empty() ? cli::cmdout::message_text(dottalk::helpdata::MessageId::PackCreateDtxError) : r.error;
             return false;
         }
     }
 
     std::ofstream out(tmpPath, std::ios::binary | std::ios::trunc);
     if (!out) {
-        err = "cannot create temporary DBF";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackCannotCreateTempText, {{"path", s8(tmpPath)}});
         newStore.close();
         fs::remove(tmpDtx);
         return false;
@@ -710,7 +711,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
     out.write(reinterpret_cast<const char*>(headerBlock.data()),
               static_cast<std::streamsize>(headerBlock.size()));
     if (!out) {
-        err = "failed to write initial DBF header";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFailedWriteInitialHeaderText);
         out.close();
         fs::remove(tmpPath);
         newStore.close();
@@ -720,7 +721,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
 
     src.open(origPath, std::ios::binary);
     if (!src) {
-        err = "cannot reopen original DBF for record copy";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackCannotReopenText);
         out.close();
         fs::remove(tmpPath);
         newStore.close();
@@ -735,7 +736,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
     for (std::uint32_t i = 0; i < safeRecCount; ++i) {
         src.read(reinterpret_cast<char*>(recbuf.data()), recordLen);
         if (!src) {
-            err = "failed while reading source records";
+            err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFailedReadRecordsText);
             src.close();
             out.close();
             fs::remove(tmpPath);
@@ -751,7 +752,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
 
         for (const auto& mf : memoFields) {
             if (mf.row_offset + 8 > recbuf.size()) {
-                err = "memo field offset exceeds record length";
+                err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackMemoOffsetError);
                 src.close();
                 out.close();
                 fs::remove(tmpPath);
@@ -791,7 +792,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
             }
             if (new_id == 0) {
                 err = memo_err.empty()
-                    ? ("failed to create new memo object for old id " + std::to_string(old_id))
+                    ? cli::cmdout::message_text(dottalk::helpdata::MessageId::PackMemoCreateError, {{"id", std::to_string(old_id)}})
                     : memo_err;
                 src.close();
                 out.close();
@@ -806,7 +807,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
 
         out.write(reinterpret_cast<const char*>(recbuf.data()), recordLen);
         if (!out) {
-            err = "failed while writing packed DBF record";
+            err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFailedWriteRecordsText);
             src.close();
             out.close();
             fs::remove(tmpPath);
@@ -821,7 +822,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
     const char eof_marker = static_cast<char>(0x1A);
     out.write(&eof_marker, 1);
     if (!out) {
-        err = "failed writing EOF marker to packed DBF";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFailedWriteEofText);
         src.close();
         out.close();
         fs::remove(tmpPath);
@@ -839,7 +840,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
     out.write(reinterpret_cast<const char*>(headerBlock.data()),
               static_cast<std::streamsize>(headerBlock.size()));
     if (!out) {
-        err = "failed to rewrite final DBF header";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFailedRewriteHeaderText);
         src.close();
         out.close();
         fs::remove(tmpPath);
@@ -850,7 +851,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
 
     out.flush();
     if (!out) {
-        err = "failed to flush packed DBF";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFlushError, {{"file", "DBF"}});
         src.close();
         out.close();
         fs::remove(tmpPath);
@@ -861,7 +862,7 @@ static bool pack_x64_memo_table(const fs::path& origPath,
 
     const auto fr = newStore.flush();
     if (!fr.ok) {
-        err = fr.error.empty() ? "failed to flush packed DTX" : fr.error;
+        err = fr.error.empty() ? cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFlushError, {{"file", "DTX"}}) : fr.error;
         src.close();
         out.close();
         fs::remove(tmpPath);
@@ -871,12 +872,20 @@ static bool pack_x64_memo_table(const fs::path& origPath,
     }
 
     src.close();
-    out.close();
-    newStore.close();
+    const auto result = cli::close_flushed_pair(out, newStore, tmpPath, tmpDtx);
     oldStore.close();
+    if (result != cli::PairCloseResult::Ok) {
+        const auto failure = [](const fs::path& file) {
+            return cli::cmdout::message_text(dottalk::helpdata::MessageId::TableTempFinalizeFailed,
+                                             {{"path", s8(file)}});
+        };
+        err = failure(result == cli::PairCloseResult::DtxFailed ? tmpDtx : tmpPath);
+        if (result == cli::PairCloseResult::BothFailed) err += " " + failure(tmpDtx);
+        return false;
+    }
 
     if (!replace_two_files_with_backup(origPath, tmpPath, bakPath, origDtx, tmpDtx, bakDtx)) {
-        err = "failed replacing original DBF/DTX with packed pair";
+        err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackPairError);
 
         // A FAILED REPLACE MUST NOT LEAVE ITS TEMPS. Every other error path in
         // this function removes them; this one did not, so the aborted pack of
@@ -961,14 +970,9 @@ void cmd_PACK(xbase::DbArea& A, std::istringstream& in)
                 if (i) names += ", ";
                 names += blind[i];
             }
-            cli::cmdout::print_info("PACK",
-                "refused -- this table holds memo field(s) PACK cannot decode: "
-                + names
-                + ". These are M(n) with n != 8, so the memo-aware path does not"
-                  " see them and the plain path would rewrite the DBF while"
-                  " leaving the sidecar untouched -- stranding every payload the"
-                  " removed rows named: unreachable, still on disk, and not"
-                  " collectable by MEMO GC. Nothing was changed.");
+            cli::cmdout::print_prefixed_message(
+                "PACK", dottalk::helpdata::MessageId::PackUnsupportedMemo,
+                {{"fields", names}});
             return;
         }
     }
@@ -985,7 +989,9 @@ void cmd_PACK(xbase::DbArea& A, std::istringstream& in)
         if (!exclusive.acquire(A, &lock_err)) {
             cli::cmdout::print_prefixed_message(
                 "PACK", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
-                {{"detail", lock_err}});
+                {{"detail", A.isReadOnly()
+                    ? cli::cmdout::message_text(dottalk::helpdata::MessageId::TableReadOnlyReason)
+                    : lock_err}});
             return;
         }
     }
@@ -1099,7 +1105,7 @@ void cmd_PACK(xbase::DbArea& A, std::istringstream& in)
         }
 
         if (!header_block_has_terminator(headerBlock)) {
-            cli::cmdout::print_prefixed_message("Warning", dottalk::helpdata::MessageId::PackHeaderNoTerminatorText);
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::PackHeaderNoTerminatorText);
         }
 
         if (origRecCount != actualRecCount) {
@@ -1194,9 +1200,13 @@ void cmd_PACK(xbase::DbArea& A, std::istringstream& in)
             return;
         }
 
-        out.flush();
         src.close();
-        out.close();
+        if (!cli::finish_temp_table(out, tmpPath)) {
+            cli::cmdout::print_prefixed_message(
+                "PACK", dottalk::helpdata::MessageId::TableTempFinalizeFailed,
+                {{"path", s8(tmpPath)}});
+            return;
+        }
 
         if (!replace_file_with_backup(origPath, tmpPath, bakPath)) {
             return;

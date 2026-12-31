@@ -52,6 +52,8 @@
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 
+using dottalk::helpdata::MessageId;
+
 extern "C" xbase::XBaseEngine* shell_engine(void);
 
 using cli::Settings;
@@ -94,7 +96,7 @@ namespace
     static std::string key_preview(const xindex::Key& key)
     {
         std::ostringstream os;
-        os << "len=" << key.size() << " text=\"";
+
         for (std::uint8_t b : key) {
             const unsigned char c = static_cast<unsigned char>(b);
             if (c >= 32 && c <= 126) {
@@ -106,35 +108,39 @@ namespace
                    << std::dec << std::nouppercase << std::setfill(' ');
             }
         }
-        os << "\"";
-        return os.str();
+        return cli::cmdout::message_text(MessageId::AppendTraceKey,
+            {{"length", std::to_string(key.size())}, {"text", os.str()}});
     }
 
     static void append_trace_field_values(xbase::DbArea& A, std::uint64_t rn)
     {
         if (!append_trace_enabled()) return;
 
-        std::cout << "[APPEND TRACE] recno=" << rn << " current=" << A.recno64() << " values";
+        std::ostringstream fields;
         const auto defs = A.fields();
         const int limit = static_cast<int>(std::min<std::size_t>(defs.size(), 6));
         for (int f1 = 1; f1 <= limit; ++f1) {
             std::string name;
             try { name = defs[static_cast<std::size_t>(f1 - 1)].name; } catch (...) { name = "?"; }
             std::string val;
-            try { val = A.get(f1); } catch (...) { val = "<get-error>"; }
-            std::cout << " #" << f1 << "(" << name << ")=\"" << val << "\"";
+            try { val = A.get(f1); } catch (...) {
+                val = cli::cmdout::message_text(MessageId::AppendTraceReadError);
+            }
+            fields << " #" << f1 << "(" << name << ")=\"" << val << "\"";
         }
-        std::cout << "\n";
+        cli::cmdout::print_message(MessageId::AppendTraceFields,
+            {{"recno", std::to_string(rn)}, {"current", std::to_string(A.recno64())}, {"fields", fields.str()}});
     }
 
     static void append_trace_snapshot(const xindex::IndexManager::DeleteSnapshot& snap)
     {
         if (!append_trace_enabled()) return;
 
-        std::cout << "[APPEND TRACE] snapshot entries=" << snap.size() << "\n";
+        cli::cmdout::print_message(MessageId::AppendTraceSnapshot,
+            {{"count", std::to_string(snap.size())}});
         for (const auto& e : snap) {
-            std::cout << "[APPEND TRACE]   tag=" << e.tag_upper
-                      << " key " << key_preview(e.key) << "\n";
+            cli::cmdout::print_message(MessageId::AppendTraceTag,
+                {{"tag", e.tag_upper}, {"key", key_preview(e.key)}});
         }
     }
 
@@ -181,8 +187,9 @@ namespace
         std::vector<int> filled;
         std::string why;
         if (!rules.complete(row, filled, why)) {
-            cli::cmdout::print_line("APPEND: refused -- " + why + ". Nothing was added.");
-            cli::cmdout::print_line("  Use TABLE ON, APPEND, REPLACE, COMMIT, or SQLSEL INSERT with a value.");
+            cli::cmdout::print_prefixed_message("APPEND", MessageId::AppendRuleRefusal,
+                {{"detail", why}});
+            cli::cmdout::print_message(MessageId::AppendRuleHint);
             return false;
         }
         for (const int f1 : filled) fills.emplace_back(f1, row.values[f1]);
@@ -213,10 +220,10 @@ namespace
         dottalk::keys::KeyRefusal refusal;
         std::string err;
         if (dottalk::keys::check_writes(A, rows, checks, refusal, err)) return true;
-        cli::cmdout::print_line("APPEND: refused -- " +
-                                (err.empty() ? refusal.message() : "the key check could not run: " + err + "; nothing was added") +
-                                ".");
-        cli::cmdout::print_line("  Use TABLE ON, APPEND, REPLACE the key fields, COMMIT, or SQLSEL INSERT with the values.");
+        cli::cmdout::print_prefixed_message("APPEND",
+            err.empty() ? MessageId::AppendKeyRefusal : MessageId::AppendKeyFailure,
+            {{"detail", err.empty() ? refusal.message() : err}});
+        cli::cmdout::print_message(MessageId::AppendKeyHint);
         return false;
     }
 
@@ -236,27 +243,23 @@ namespace
         const std::size_t held = dottalk::table::get_tb(area0).record_count();
         if (count > dottalk::table::TableBuffer::kMaxChanges ||
             held + count > dottalk::table::TableBuffer::kMaxChanges) {
-            cli::cmdout::print_line(
-                "APPEND: refused -- " + std::to_string(count) +
-                " row(s) would not fit in the table buffer (" + std::to_string(held) + " of " +
-                std::to_string(dottalk::table::TableBuffer::kMaxChanges) +
-                " records held); COMMIT first or append fewer. Nothing was added.");
+            cli::cmdout::print_prefixed_message("APPEND", MessageId::AppendBufferCapacity,
+                {{"count", std::to_string(count)}, {"held", std::to_string(held)}, {"limit", std::to_string(dottalk::table::TableBuffer::kMaxChanges)}});
             return false;
         }
         std::uint64_t key = dottalk::table::next_insert_key(area0, A.recCount64());
         for (std::size_t i = 0; i < count; ++i, ++key) {
             std::string err;
             if (!dottalk::table::stage_new_row(area0, key, {}, err)) {
-                cli::cmdout::print_line("APPEND: stopped after " + std::to_string(i) +
-                                        " row(s) -- " + err + ". ROLLBACK removes them.");
+                cli::cmdout::print_prefixed_message("APPEND", MessageId::AppendBufferedStop,
+                    {{"count", std::to_string(i)}, {"detail", err}});
                 return false;
             }
         }
         (void)dottalk::table::goto_new_row(A, area0, key - 1);
         if (Settings::instance().talk_on.load())
-            cli::cmdout::print_line(
-                "APPEND: " + std::to_string(count) + " new row(s) waiting for COMMIT (buffered); at row " +
-                std::to_string(key - 1));
+            cli::cmdout::print_prefixed_message("APPEND", MessageId::AppendBuffered,
+                {{"count", std::to_string(count)}, {"row", std::to_string(key - 1)}});
         return true;
     }
 
@@ -311,11 +314,10 @@ namespace
                     auto& im = xindex::ensure_manager(A);
 
                     if (append_trace_enabled()) {
-                        std::cout << "[APPEND TRACE] index backend="
-                                  << (im.hasBackend() ? "yes" : "no")
-                                  << " type=" << (im.isCdx() ? "CDX" : (im.isCnx() ? "CNX" : "OTHER"))
-                                  << " container=\"" << im.containerPath() << "\""
-                                  << " activeTag=\"" << im.activeTag() << "\"\n";
+                        cli::cmdout::print_message(MessageId::AppendTraceBackend,
+                            {{"backend", cli::cmdout::message_text(im.hasBackend() ? MessageId::AppendTraceYes : MessageId::AppendTraceNo)},
+                             {"type", im.isCdx() ? "CDX" : (im.isCnx() ? "CNX" : cli::cmdout::message_text(MessageId::AppendTraceOther))},
+                             {"container", im.containerPath()}, {"tag", im.activeTag()}});
                     }
 
                     // Snapshot the completed current row across all relevant tags,
@@ -332,18 +334,20 @@ namespace
                     }
 
                     if (append_trace_enabled()) {
-                        std::cout << "[APPEND TRACE] apply_insert_snapshot result="
-                                  << (insert_ok ? "true" : "false") << "\n";
+                        cli::cmdout::print_message(MessageId::AppendTraceResult,
+                            {{"result", insert_ok ? "true" : "false"}});
                     }
                 } catch (const std::exception& e) {
                     if (append_trace_enabled()) {
-                        std::cout << "[APPEND TRACE] index insert exception: " << e.what() << "\n";
+                        cli::cmdout::print_message(MessageId::AppendTraceException,
+                            {{"detail", e.what()}});
                     }
                     // Best effort only. Data append succeeds even if inline
                     // index maintenance does not complete.
                 } catch (...) {
                     if (append_trace_enabled()) {
-                        std::cout << "[APPEND TRACE] index insert exception: unknown\n";
+                        cli::cmdout::print_message(MessageId::AppendTraceException,
+                            {{"detail", cli::cmdout::message_text(MessageId::AppendTraceUnknown)}});
                     }
                     // Best effort only. Data append succeeds even if inline
                     // index maintenance does not complete.
@@ -388,7 +392,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", fence->error}});
+            {{"detail", A.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
         return false;
     }
     if (!counter_is_ready(A)) return false;
@@ -590,7 +594,7 @@ bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint64_t& rn)
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", fence->error}});
+            {{"detail", A.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
         return false;
     }
     if (!counter_is_ready(A)) return false;
@@ -632,7 +636,7 @@ bool dottalk_append_many_raw(xbase::DbArea& A, std::size_t count)
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", fence->error}});
+            {{"detail", A.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
         return false;
     }
     if (!counter_is_ready(A)) return false;
@@ -690,7 +694,7 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", fence->error}});
+            {{"detail", A.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
         return false;
     }
     if (!counter_is_ready(A)) return false;

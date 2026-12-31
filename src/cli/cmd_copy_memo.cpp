@@ -73,10 +73,20 @@ void say(const std::string& detail) {
                                  {{"detail", "COPY MEMO: " + detail}});
 }
 
-// APPEND MEMO has no message-catalog rows yet; its lines are plain, like
-// SET REPROCESS (cmd_set.cpp). One prefix, so a transcript grep finds them.
-void say_append(const std::string& detail) {
-    ::cli::cmdout::print_line("APPEND MEMO: " + detail);
+using dottalk::helpdata::MessageId;
+
+void say_append(MessageId id, const std::unordered_map<std::string, std::string>& vars = {}) {
+    ::cli::cmdout::print_prefixed_message("APPEND MEMO", id, vars);
+}
+
+std::string append_size(std::uint64_t n) {
+    return ::cli::cmdout::message_text(n == 1 ? MessageId::AppendMemoByte : MessageId::AppendMemoBytes,
+        {{"count", std::to_string(n)}});
+}
+
+std::string blob_limit_text(std::uint64_t size, std::uint64_t limit) {
+    return ::cli::cmdout::message_text(MessageId::AppendMemoLimit,
+        {{"size", append_size(size)}, {"limit", append_size(limit)}});
 }
 
 std::string bytes_word(std::uint64_t n) {
@@ -218,8 +228,7 @@ bool blob_object_for_bytes(xbase::DbArea& a, int field1, const std::string& byte
     err_out.clear();
     const std::uint64_t limit = xbase::x64_blob_max_bytes();
     if (static_cast<std::uint64_t>(bytes.size()) > limit) {
-        err_out = "the value would be " + bytes_word(bytes.size()) + ", over the BLOB limit of " +
-                  bytes_word(limit) + " (SET BLOBMAX)";
+        err_out = blob_limit_text(bytes.size(), limit);
         return false;
     }
     std::uint64_t old_id = xbase::parse_u64_or_zero(a.get(field1));
@@ -231,7 +240,7 @@ bool blob_object_for_bytes(xbase::DbArea& a, int field1, const std::string& byte
         case dottalk::memo::BlobStoreAnswer::NoStore:
         case dottalk::memo::BlobStoreAnswer::WriteFailed: err_out = why; return false;
     }
-    err_out = "the BLOB store write failed";
+    err_out = ::cli::cmdout::message_text(MessageId::AppendMemoStoreFailed);
     return false;
 }
 
@@ -245,44 +254,56 @@ void append_memo(xbase::DbArea& a, const std::vector<std::string>& tok)
         else t.push_back(s);
     }
     if (t.size() != 4 || up(t[2]) != "FROM") {
-        say_append("usage: APPEND MEMO <field> FROM <file> [OVERWRITE]");
+        say_append(MessageId::AppendMemoUsage);
         return;
     }
-    if (!a.isOpen()) { say_append("no table is open"); return; }
+    if (!a.isOpen()) {
+        say_append(MessageId::AppendMemoNoTable);
+        return;
+    }
     if (a.recno64() == 0 || a.recno64() > a.recCount64()) {
-        say_append("no current record");
+        say_append(MessageId::AppendMemoNoRecord);
         return;
     }
     const int idx0 = xfg::resolve_field_index_std(a, t[1]);
-    if (idx0 < 0) { say_append("unknown field '" + t[1] + "'"); return; }
+    if (idx0 < 0) {
+        say_append(MessageId::AppendMemoUnknownField, {{"field", t[1]}});
+        return;
+    }
     const int field1 = idx0 + 1;
     const std::string name = a.fields().at(static_cast<std::size_t>(idx0)).name;
 
     if (a.versionByte() != xbase::DBF_VERSION_64) {
-        say_append("FoxPro/VFP memo writes are not supported (lane AIF-180); APPEND MEMO writes x64 BLOB (W) fields");
+        say_append(MessageId::AppendMemoUnsupported);
         return;
     }
     if (!xbase::is_x64_blob_field(a, field1)) {
-        say_append("field '" + name + "' is not a BLOB; APPEND MEMO writes x64 BLOB (W) fields (an x64 text memo takes REPLACE)");
+        say_append(MessageId::AppendMemoWrongField, {{"field", name}});
         return;
     }
     auto* store = blob_store(a);
-    if (!store) { say_append("refused: memo backend not attached"); return; }
+    if (!store) {
+        say_append(MessageId::AppendMemoNoStore);
+        return;
+    }
 
     const std::filesystem::path src = t[3];
     std::error_code ec;
     if (!std::filesystem::is_regular_file(src, ec)) {
-        say_append("source file not found: " + src.string());
+        say_append(MessageId::AppendMemoMissing, {{"path", src.string()}});
         return;
     }
     const std::uintmax_t file_bytes = std::filesystem::file_size(src, ec);
-    if (ec) { say_append("could not read the size of " + src.string()); return; }
+    if (ec) {
+        say_append(MessageId::AppendMemoSize, {{"path", src.string()}});
+        return;
+    }
 
     std::string bytes;
     if (!overwrite) {
         std::string why;
         if (!current_blob_bytes(a, field1, bytes, nullptr, why)) {
-            say_append("refused: " + why + "; nothing written");
+            say_append(MessageId::AppendMemoRefused, {{"detail", why}});
             return;
         }
     }
@@ -290,21 +311,22 @@ void append_memo(xbase::DbArea& a, const std::vector<std::string>& tok)
     const std::uint64_t total = static_cast<std::uint64_t>(bytes.size()) +
                                 static_cast<std::uint64_t>(file_bytes);
     if (total > limit) {
-        say_append("refused: the value would be " + bytes_word(total) +
-                   ", over the BLOB limit of " + bytes_word(limit) +
-                   " (SET BLOBMAX); nothing written");
+        say_append(MessageId::AppendMemoRefused, {{"detail", blob_limit_text(total, limit)}});
         return;
     }
 
     {
         std::ifstream in(src, std::ios::binary);
-        if (!in) { say_append("could not open " + src.string()); return; }
+        if (!in) {
+            say_append(MessageId::AppendMemoOpen, {{"path", src.string()}});
+            return;
+        }
         const std::size_t base = bytes.size();
         bytes.resize(base + static_cast<std::size_t>(file_bytes));
         if (file_bytes > 0)
             in.read(bytes.data() + base, static_cast<std::streamsize>(file_bytes));
         if (static_cast<std::uintmax_t>(in.gcount()) != file_bytes && file_bytes > 0) {
-            say_append("could not read all of " + src.string() + "; nothing written");
+            say_append(MessageId::AppendMemoRead, {{"path", src.string()}});
             return;
         }
     }
@@ -313,7 +335,7 @@ void append_memo(xbase::DbArea& a, const std::vector<std::string>& tok)
     {
         std::string err;
         if (!blob_object_for_bytes(a, field1, bytes, stored, err)) {
-            say_append("refused: " + err + "; nothing written");
+            say_append(MessageId::AppendMemoRefused, {{"detail", err}});
             return;
         }
     }
@@ -327,13 +349,13 @@ void append_memo(xbase::DbArea& a, const std::vector<std::string>& tok)
         ok = false;
     }
     if (!ok) {
-        say_append("refused: " + (werr.empty() ? std::string("write failed") : werr));
+        say_append(MessageId::AppendMemoWrite,
+            {{"detail", werr.empty() ? ::cli::cmdout::message_text(MessageId::AppendMemoWriteFailed) : werr}});
         return;
     }
-    say_append("stored " + bytes_word(bytes.size()) + " in BLOB " + name + ", record " +
-               std::to_string(a.recno64()) + " (sha256 " +
-               dottalk::security::sha256_hex(bytes) + ")" +
-               (werr.empty() ? std::string() : "; " + werr));
+    say_append(MessageId::AppendMemoStored,
+        {{"size", append_size(bytes.size())}, {"field", name}, {"recno", std::to_string(a.recno64())},
+         {"hash", dottalk::security::sha256_hex(bytes)}, {"detail", werr.empty() ? "" : "; " + werr}});
 }
 
 } // namespace cli

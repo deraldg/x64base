@@ -189,18 +189,6 @@ static void print_setpath_usage()
     cli::cmdout::print_message(dottalk::helpdata::MessageId::SetPathUsageText);
 }
 
-static bool is_setpath_usage_request(const std::string& raw)
-{
-    std::string t = up(raw);
-    while (!t.empty() && (t.front() == ' ' || t.front() == '\t')) t.erase(t.begin());
-    while (!t.empty() && (t.back() == ' ' || t.back() == '\t' || t.back() == '\r' || t.back() == '\n')) t.pop_back();
-    if (t.rfind("SET PATH ", 0) == 0) {
-        t = t.substr(9);
-        while (!t.empty() && (t.front() == ' ' || t.front() == '\t')) t.erase(t.begin());
-    }
-    return t == "USAGE" || t == "HELP" || t == "?";
-}
-
 static void skip_optional_tokens(std::istringstream& iss)
 {
     while (true) {
@@ -347,23 +335,22 @@ static void validate_slot_path(dottalk::paths::Slot /*slot*/, const fs::path& p)
 
 void cmd_SETPATH(xbase::DbArea&, std::istringstream& iss)
 {
-    const std::string raw_args = iss.str();
-
-    std::string a1 = read_word(iss);
-    // Test the complete argument string, not the first token alone. HELP is
-    // both a usage alias and a writable path-slot name: `SETPATH HELP` asks
-    // for usage, while `SETPATH HELP <path>` must assign the HELP slot.
-    if (is_setpath_usage_request(raw_args)) {
-        print_setpath_usage();
-        return;
-    }
-
+    const std::string a1 = read_word(iss);
     if (a1.empty()) {
         cli::cmdout::print_line(dottalk::paths::dump());
         return;
     }
 
+    // The dispatcher may have consumed SETPATH or SET PATH from the stream.
+    // HELP with an argument assigns the HELP slot, just like any other slot.
     const std::string u1 = up(a1);
+    if (u1 == "USAGE" || u1 == "HELP" || u1 == "?") {
+        iss >> std::ws;
+        if (iss.eof()) {
+            print_setpath_usage();
+            return;
+        }
+    }
 
     if (u1 == "RESET") {
         if (dottalk::paths::state().data_root.empty()) {
@@ -408,9 +395,8 @@ void cmd_SETPATH(xbase::DbArea&, std::istringstream& iss)
     if (has_in) {
         target_ws = resolve_ws_token(ws_token);
         if (target_ws == 0) {
-            std::cout << "SETPATH: no such workspace: " << ws_token << "\n"
-                      << "  Nothing was assigned. IN takes a workspace name or "
-                         "handle, as WORKSPACE SWITCH does.\n";
+            std::cout << cli::cmdout::message_text(dottalk::helpdata::MessageId::SetPathMissingWorkspace,
+                {{"workspace", ws_token}}) << '\n';
             return;
         }
     }
@@ -468,11 +454,10 @@ void cmd_SETPATH(xbase::DbArea&, std::istringstream& iss)
         });
 
     if (has_in) {
-        std::cout << "  bound to workspace " << target_ws << " ("
-                  << xbase::workspace::name_of(target_ws) << ")";
-        if (!touches_session)
-            std::cout << "; the session's own slots are unchanged";
-        std::cout << ".\n";
+        using dottalk::helpdata::MessageId;
+        std::cout << cli::cmdout::message_text(
+            touches_session ? MessageId::SetPathBound : MessageId::SetPathBoundSeparate,
+            {{"id", std::to_string(target_ws)}, {"name", xbase::workspace::name_of(target_ws)}}) << '\n';
     }
 
     if (touches_session) validate_slot_path(slot, resolved);

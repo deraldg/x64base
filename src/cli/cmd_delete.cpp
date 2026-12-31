@@ -253,7 +253,8 @@ static bool buffer_delete_recno(int area0, std::uint64_t recno) {
     auto& tb = dottalk::table::get_tb(area0);
     const auto prio = tb.add_change(recno, dottalk::table::CHANGE_DELETE);
     if (prio == 0) {
-        cli::cmdout::print_line("DELETE: " + dottalk::table::TableBuffer::full_message());
+        cli::cmdout::print_prefixed_message("DELETE", dottalk::helpdata::MessageId::DeleteBufferFull,
+            {{"limit", std::to_string(dottalk::table::TableBuffer::kMaxChanges)}});
         return false;
     }
     if (dottalk::table::is_persistent_enabled(area0)) {
@@ -273,7 +274,7 @@ static bool delete_current_buffered_or_through(xbase::DbArea& area) {
     if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
         std::string why;
         if (!dottalk::table::may_stage_current(area, area0, &why)) {
-            cli::cmdout::print_line("DELETE: " + why + ".");
+            cli::cmdout::print_info("DELETE", why + ".");
             return false;
         }
         dottalk::table::RowChange change(area, area0);
@@ -345,7 +346,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
 
     // A dBASE II table (AIF-212): name the reason instead of counting zero.
     if (area.isReadOnly()) {
-        cli::cmdout::print_line("DELETE: table is read-only.");
+        cli::cmdout::print_prefixed_message("DELETE", dottalk::helpdata::MessageId::DeleteReadOnly);
         return;
     }
 
@@ -386,9 +387,8 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
         // exactly as it was. It used to read those rows as non-matches and
         // print "0 deleted" for a predicate nobody could evaluate.
         if (sel.eval_error_rows > 0) {
-            cli::cmdout::print_line("DELETE FOR error: " + sel.eval_error + " (" +
-                std::to_string(sel.eval_error_rows) +
-                " row(s) could not be evaluated) - refusing; nothing was deleted.");
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::DeleteForFailure,
+                {{"detail", sel.eval_error}, {"count", std::to_string(sel.eval_error_rows)}});
             return;
         }
         const std::uint64_t cnt = delete_targets_by_recno(area, sel.recnos);

@@ -49,6 +49,7 @@
 //   BUILDLMDB AUTO
 //   BUILDLMDB NOPROMPT
 //   BUILDLMDB CLEAN YES
+//   BUILDLMDB CLEAN ARCHIVE YES
 //   BUILDLMDB FORCE YES
 //   BUILDLMDB QUIET
 //   BUILDLMDB SILENT
@@ -66,7 +67,9 @@
 // notes:
 //   BUILDLMDB requires an open table except for usage/help requests.
 //   The public CDX container resolves under INDEXES and the LMDB backend environment resolves under LMDB.
-//   If an existing LMDB environment would be destructively rebuilt, explicit YES, AUTO, NOPROMPT, QUIET, or SILENT is required.
+//   For an existing environment with data, YES, Y, AUTO, NOPROMPT, QUIET or
+//   SILENT confirms the rebuild. CLEAN and FORCE also bypass confirmation.
+//   ARCHIVE and KEEP only take effect with CLEAN or FORCE.
 //   CLEAN and FORCE DISCARD the superseded environment before rebuild. It is a
 //     DERIVED artifact, regenerated here from the .cdx container and the table;
 //     the container is ~3 KB against a multi-hundred-megabyte environment, so
@@ -191,7 +194,8 @@ static std::string format_mapsize_bytes(std::uint64_t bytes)
 {
     std::ostringstream o;
     const double mib = static_cast<double>(bytes) / (1024.0 * 1024.0);
-    o << bytes << " bytes"
+    o << cli::cmdout::message_text(bytes == 1 ? MessageId::AppendMemoByte : MessageId::AppendMemoBytes,
+                                   {{"count", std::to_string(bytes)}})
       << " (" << std::fixed << std::setprecision((mib < 10.0) ? 1 : 0)
       << mib << " MiB)";
     return o.str();
@@ -339,14 +343,12 @@ static bool discard_envdir(const fs::path& envdir, bool quiet)
     if (ec) {
         cli::cmdout::print_prefixed_message(
             "BUILDLMDB CLEAN",
-            MessageId::BuildLmdbRemoveAllFailed,
+            MessageId::BuildLmdbDiscardFailed,
             {{"detail", ec.message()}});
         return false;
     }
     if (!quiet) {
-        cli::cmdout::print_line(
-            "BUILDLMDB CLEAN: discarded superseded environment (regenerable from "
-            "the .cdx container; use ARCHIVE to retain it)");
+        cli::cmdout::print_prefixed_message("BUILDLMDB CLEAN", MessageId::BuildLmdbDiscarded);
     }
     return true;
 }
@@ -543,7 +545,7 @@ static TagBuild build_tag_lmdb_from_field(xbase::DbArea& area,
     const auto& Fs = area.fields();
     const int idx0 = xfg::resolve_field_index_std(area, tag_name_uc);
     if (idx0 < 0) {
-        if (why_unbuildable) *why_unbuildable = "not a field of this table";
+        if (why_unbuildable) *why_unbuildable = cli::cmdout::message_text(MessageId::BuildLmdbUnknownField);
         return TagBuild::Unbuildable;
     }
     const int fld = idx0 + 1;
@@ -642,7 +644,7 @@ static TagBuild build_tag_lmdb_from_field(xbase::DbArea& area,
                  {"detail", lmdb_err(rc)}});
             mdb_txn_abort(txn);
             if (rc == MDB_BAD_VALSIZE) {
-                if (why_unbuildable) *why_unbuildable = "its key is longer than LMDB allows";
+                if (why_unbuildable) *why_unbuildable = cli::cmdout::message_text(MessageId::BuildLmdbKeyTooLong);
                 return TagBuild::Unbuildable;
             }
             return TagBuild::Failed;
@@ -838,7 +840,7 @@ static TagBuild write_sorted_tag(MDB_env* env, const BulkTag& t, std::uint64_t& 
         const int rc = write_sorted_once(env, t, &bad_recno, &step);
         if (rc == MDB_SUCCESS) return TagBuild::Built;
         if (rc == MDB_BAD_VALSIZE) {
-            if (why_unbuildable) *why_unbuildable = "its key is longer than LMDB allows";
+            if (why_unbuildable) *why_unbuildable = cli::cmdout::message_text(MessageId::BuildLmdbKeyTooLong);
             return TagBuild::Unbuildable;
         }
         if (rc == MDB_MAP_FULL && doublings < kMaxMapDoublings) {
@@ -885,15 +887,13 @@ static void record_tag_result(MDB_env* env, const std::string& tag_uc, TagBuild 
     } else if (r == TagBuild::Unbuildable) {
         // Named, never silent (AIF-157). The tag's LMDB data goes, so it
         // cannot be read in an older key format after the stamp.
-        if (drop_tag_dbi(env, tag_uc)) {
-            ++out.unbuildable;
-            std::cout << "BUILDLMDB: tag " << tag_uc << " cannot be built in LMDB (" << why
-                      << "); its LMDB data was removed, so SET ORDER to it is refused.\n";
-        } else {
-            out.failed.push_back(tag_uc);
-            std::cout << "BUILDLMDB: tag " << tag_uc << " cannot be built in LMDB (" << why
-                      << ") and its old LMDB data could not be removed.\n";
-        }
+        const bool removed = drop_tag_dbi(env, tag_uc);
+        if (removed) ++out.unbuildable;
+        else out.failed.push_back(tag_uc);
+        cli::cmdout::print_prefixed_message("BUILDLMDB", MessageId::BuildLmdbUnbuildable,
+            {{"tag", tag_uc}, {"why", why},
+             {"outcome", cli::cmdout::message_text(removed ? MessageId::BuildLmdbTagRemoved
+                                                         : MessageId::BuildLmdbTagRetained)}});
     } else {
         out.failed.push_back(tag_uc);
     }
@@ -920,7 +920,7 @@ static void build_tags_bulk(xbase::DbArea& area, MDB_env* env, const std::vector
         const int idx0 = xfg::resolve_field_index_std(area, t.name);
         if (idx0 < 0) {
             result[i] = TagBuild::Unbuildable;
-            why[i] = "not a field of this table";
+            why[i] = cli::cmdout::message_text(MessageId::BuildLmdbUnknownField);
             continue;
         }
         t.fld = idx0 + 1;
@@ -1350,7 +1350,8 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
         const bool ok = do_archive ? archive_envdir_to_backups(envdir, quiet)
                                    : discard_envdir(envdir, quiet);
         if (!ok) {
-            cli::cmdout::print_prefixed_message("BUILDLMDB", MessageId::BuildLmdbArchiveFailedAborting);
+            if (do_archive)
+                cli::cmdout::print_prefixed_message("BUILDLMDB", MessageId::BuildLmdbArchiveFailedAborting);
             return;
         }
     }
@@ -1358,7 +1359,7 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
     if (!bulk && !quiet) {
         cli::cmdout::print_prefixed_message(
             "BUILDLMDB", MessageId::BuildLmdbBuilderRowwiseLine,
-            {{"why", rowwise ? "ROWWISE" : "DOTTALK_BULK=0 or DOTTALK_BUILDLMDB_BULK=0"}});
+            {{"why", rowwise ? "ROWWISE" : cli::cmdout::message_text(MessageId::BuildLmdbBulkDisabled)}});
     }
 
     const EnvBuildOutcome r =
@@ -1388,20 +1389,24 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
             // so record the current layout, or openCdx refuses the index for
             // good. Before the mark is cleared: a crash in between leaves it on.
             if (!xindex::cdxmeta::set_table_identity(area, cdx_container.string(), &merr) && !quiet) {
-                std::cout << "BUILDLMDB: could not record the table layout: " << merr << "\n";
+                cli::cmdout::print_prefixed_message("BUILDLMDB", MessageId::BuildLmdbLayoutFailed,
+                    {{"detail", merr}});
             }
             if (!xindex::cdxmeta::set_needs_rebuild(area, cdx_container.string(), false, &merr) && !quiet) {
-                std::cout << "BUILDLMDB: could not clear the needs-rebuild mark: " << merr << "\n";
+                cli::cmdout::print_prefixed_message("BUILDLMDB", MessageId::BuildLmdbClearMarkFailed,
+                    {{"detail", merr}});
             }
             if (!xindex::cdxmeta::set_key_format(area, cdx_container.string(), xindex::cdxmeta::key_format_for(area), &merr) &&
                 !quiet) {
-                std::cout << "BUILDLMDB: could not record the key format: " << merr << "\n";
+                cli::cmdout::print_prefixed_message("BUILDLMDB", MessageId::BuildLmdbKeyFormatFailed,
+                    {{"detail", merr}});
             }
             // Step 4c: both builders key deleted rows (ruling D1), so the env
             // now holds every row; narrowing may use it under SET DELETED OFF.
             if (!xindex::cdxmeta::set_deleted_rows_keyed(area, cdx_container.string(), true, &merr) &&
                 !quiet) {
-                std::cout << "BUILDLMDB: could not record that deleted rows are keyed: " << merr << "\n";
+                cli::cmdout::print_prefixed_message("BUILDLMDB", MessageId::BuildLmdbDeletedKeysFailed,
+                    {{"detail", merr}});
             }
         }
         if (!quiet || !all_built) {
@@ -1428,7 +1433,7 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
                 MessageId::BuildLmdbIncompleteLine,
                 {{"count", std::to_string(r.built.size())},
                  {"total", std::to_string(r.tried)},
-                 {"tags", failed.empty() ? std::string("(none)") : failed}});
+                 {"tags", failed.empty() ? cli::cmdout::message_text(MessageId::AboutNone) : failed}});
         }
         if (!quiet) {
             cli::cmdout::print_message(
