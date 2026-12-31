@@ -61,6 +61,10 @@ struct SelectionSpec {
     // raw contract opt in.
     bool block_walk_without_expr{false};
 
+    // False: count the selected rows (SelectionResult::selected) without
+    // listing them. The list costs 8 bytes a row, 16 GB past 2^31 rows.
+    bool keep_recnos{true};
+
     // Plan report (DQ-0212, 2026-12-21 PT, ruling R-e): the command's name as
     // the report line shows it ("COUNT", "DELETE", ...). Under SET OPTIMIZE
     // REPORT ON the selector prints one "OPTIMIZE: <name> ..." line after the
@@ -70,7 +74,8 @@ struct SelectionSpec {
 };
 
 struct SelectionResult {
-    std::vector<uint64_t> recnos;
+    std::vector<uint64_t> recnos;   // empty when keep_recnos is false
+    uint64_t selected = 0;          // how many rows were selected, listed or not
     std::string warning;
 
     // 2026-12-15 PT: rows whose predicate could NOT BE EVALUATED (an unknown

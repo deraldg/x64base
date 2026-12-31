@@ -151,6 +151,31 @@ tables. Sanity-run on x64+x32.
 Stray-cleanup note: `src/cli/nav_select.cpp` is a `#pragma once` header-duplicate
 of `include/cli/nav_select.hpp` (the compiled one); recommend deleting the stray.
 
+## M5: the search and count commands (2026-12-30 PT)
+
+A table of 2,200,000,000 real rows was built and queried on Grimwood. Rows and
+plain COUNT were right; SEEK, LOCATE and SQLSEL found nothing, not even row 2.
+`recCount()` answers -1 past 2^31-1 by design (M4-5), so `rn <= recCount()` was
+never true. The "unreachable path" note above no longer held.
+
+Widened to `recno64()` / `recCount64()` / `gotoRec64()`: SEEK, FIND, LOCATE,
+CONTINUE, COUNT, SQLSEL (the ODBC driver shares it), APPEND into an indexed
+table, and the row numbers that USE, REPLACE, SKIP and APPEND print. DELETE and
+RECALL cast each selected row to `int32_t`: past 2^32 rows, DELETE FOR would have
+marked row n - 2^32. `DbArea`, the file formats and the index formats did not
+change.
+
+Two lists of row numbers are gone, because they do not fit in memory at this
+size: `cli::scan` and LOCATE listed every row of a table in record order before
+reading the first one, and SQLSEL kept every match past a LIMIT to count it.
+
+Proof: `src/tests/test_cli_rows_past_int32.cpp` runs the real CLI on a sparse
+table of 2^31+50 rows. `--full` adds the scans of every row, which take minutes.
+
+Not done yet, still narrow: LIST, COPY, SORT, REINDEX, the ordered SKIP over an
+INX, SUM/AVG/MIN/MAX's own walks, relations and the browse screens. An INX file
+holds 32-bit row numbers by format.
+
 ## Proof strategy (no billions of rows needed)
 
 - **Unit tests** at boundaries: `INT32_MAX-1`, `INT32_MAX`, `INT32_MAX+1`,

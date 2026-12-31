@@ -353,7 +353,7 @@ static std::string render_row(xbase::DbArea& area,
                               bool verdict)
 {
     std::ostringstream fv;
-    fv << "[rec " << area.recno() << "]";
+    fv << "[rec " << area.recno64() << "]";
     for (size_t i = 0; i < fields.size(); ++i) {
         fv << (i ? ", " : " ");
         const std::string& fld = fields[i];
@@ -386,7 +386,7 @@ static void emit_selected_rows(xbase::DbArea& area,
     }
 
     const auto show = [&](uint64_t rec, bool with_verdict, bool verdict) {
-        if (!area.gotoRec(static_cast<int32_t>(rec))) return;
+        if (!area.gotoRec64(rec)) return;
         if (!area.readCurrent()) return;
         print_line(render_row(area, fields, with_verdict, verdict));
     };
@@ -472,7 +472,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
     const bool will_scan = count_requires_scan(spec, has_persistent_filter) || spec.mode == CountMode::ALLRECS;
 
     // Bookmark current cursor state.
-    const uint64_t saved_recno = static_cast<uint64_t>(area.recno());
+    const uint64_t saved_recno = area.recno64();
 
     if (will_scan) {
         shell_rel_refresh_push();
@@ -503,7 +503,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
     if (!wants_rows && spec.mode == CountMode::ALLRECS && !has_persistent_filter && !hides_deleted) {
         // True fast-path: no persistent SET FILTER and SET DELETED OFF, so the
         // logical rowset really is every physical record.
-        result = static_cast<uint64_t>(area.recCount());
+        result = area.recCount64();
     } else if (!wants_rows && spec.mode == CountMode::ALLRECS && !has_persistent_filter &&
                hides_deleted && (orderstate::isNaturalOrder(area) || !count_ordered_forced())) {
         // Comparison-readiness round 3 (2026-12-15 PT): a plain COUNT under
@@ -526,6 +526,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
         // this selector on 1M rows. One selection path, one meaning of `=`.
         {
             cli::scan::SelectionSpec sel_spec = to_selection_spec(spec);
+            sel_spec.keep_recnos = wants_rows;   // a plain count needs no list of rows
             sel_spec.report_as = "COUNT";   // SET OPTIMIZE REPORT line (DQ-0212)
             const cli::scan::SelectionResult sel = cli::scan::collect_selected_recnos(area, sel_spec);
 
@@ -538,7 +539,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
                 if (will_scan) {
                     shell_rel_refresh_pop();
                     if (area.hasRecno(saved_recno)) {
-                        (void)area.gotoRec((int32_t)saved_recno);
+                        (void)area.gotoRec64(saved_recno);
                         (void)area.readCurrent();
                     }
                 }
@@ -548,7 +549,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
                 return;
             }
 
-            result = static_cast<uint64_t>(sel.recnos.size());
+            result = sel.selected;
 
             if (wants_rows) {
                 emit_selected_rows(area, spec, sel_spec, sel);
@@ -560,7 +561,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
         shell_rel_refresh_pop();
 
         if (area.hasRecno(saved_recno)) {
-            (void)area.gotoRec((int32_t)saved_recno);
+            (void)area.gotoRec64(saved_recno);
             (void)area.readCurrent();
         }
     }

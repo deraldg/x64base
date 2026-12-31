@@ -75,6 +75,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -101,18 +102,18 @@ namespace {
 
 struct CursorRestore {
     xbase::DbArea* area{nullptr};
-    int32_t saved{0};
+    std::uint64_t saved{0};
     bool active{false};
 
     explicit CursorRestore(xbase::DbArea& a) : area(&a) {
-        saved = a.recno();
-        active = saved >= 1 && a.hasRecno(static_cast<std::uint64_t>(saved));
+        saved = a.recno64();
+        active = saved >= 1 && a.hasRecno(saved);
     }
 
     ~CursorRestore() {
         if (!active || !area) return;
         try {
-            (void)area->gotoRec(saved);
+            (void)area->gotoRec64(saved);
             (void)area->readCurrent();
         } catch (...) {}
     }
@@ -271,10 +272,10 @@ static bool recall_current_with_lock(xbase::DbArea& area)
     return ok;
 }
 
-static int32_t recall_targets(xbase::DbArea& area,
+static std::uint64_t recall_targets(xbase::DbArea& area,
                               const std::vector<uint64_t>& recnos)
 {
-    int32_t cnt = 0;
+    std::uint64_t cnt = 0;
     dottalk::fkeys::HoldsPtr holds;
     if (!foreign_keys_allow(area, recnos, holds)) return 0;
 
@@ -295,7 +296,7 @@ static int32_t recall_targets(xbase::DbArea& area,
 
     try {
         for (uint64_t rn : recnos) {
-            if (!area.gotoRec((int32_t)rn)) continue;
+            if (!area.gotoRec64(rn)) continue;
             if (!area.readCurrent()) continue;
             if (recall_current_with_lock(area)) {
                 ++cnt;
@@ -326,7 +327,7 @@ static int32_t recall_targets(xbase::DbArea& area,
     return cnt;
 #else
     for (uint64_t rn : recnos) {
-        if (!area.gotoRec((int32_t)rn)) continue;
+        if (!area.gotoRec64(rn)) continue;
         if (!area.readCurrent()) continue;
         if (recall_current_with_lock(area)) ++cnt;
     }

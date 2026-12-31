@@ -122,13 +122,13 @@ static bool g_seek_trace = false;
 
 struct CursorRestore {
     xbase::DbArea* a{nullptr};
-    int32_t saved{0};
+    std::uint64_t saved{0};
     bool active{false};
 
     explicit CursorRestore(xbase::DbArea& area) : a(&area) {
         try {
-            saved = area.recno();
-            active = saved >= 1 && area.hasRecno(static_cast<std::uint64_t>(saved));
+            saved = area.recno64();
+            active = saved >= 1 && area.hasRecno(saved);
         } catch (...) {
             active = false;
         }
@@ -137,7 +137,7 @@ struct CursorRestore {
     ~CursorRestore() {
         if (!active || !a) return;
         try {
-            if (a->gotoRec(saved)) {
+            if (a->gotoRec64(saved)) {
                 (void)a->readCurrent();
             }
         } catch (...) {
@@ -258,7 +258,7 @@ static void emit_seek_trace_line(xbase::DbArea& a,
     }
 
     cli::cmdout::print_line(
-        "; SEEK TRACE: recno=" + std::to_string(a.recno()) +
+        "; SEEK TRACE: recno=" + std::to_string(a.recno64()) +
         " val='" + curU +
         "' needle='" + needleU + "'");
 }
@@ -359,8 +359,8 @@ static bool seek_via_active_order(xbase::DbArea& a,
                                   const std::string& fieldU,
                                   const std::string& needleU,
                                   bool allow_near,
-                                  int& found_recno,
-                                  int& near_recno) {
+                                  std::uint64_t& found_recno,
+                                  std::uint64_t& near_recno) {
     found_recno = 0;
     near_recno = 0;
 
@@ -409,10 +409,10 @@ static bool seek_via_active_order(xbase::DbArea& a,
         enum class Fwd { Miss, Hit, Bail };
         Fwd fwd = Fwd::Miss;
         const VW w = be->walkValue(needleU, false, [&](xindex::RecNo r) {
-            const int rn = static_cast<int>(r);
-            if (rn <= 0 || rn > a.recCount()) { fwd = Fwd::Bail; return false; }
+            const std::uint64_t rn = r;
+            if (rn == 0 || rn > a.recCount64()) { fwd = Fwd::Bail; return false; }
             try {
-                if (!a.gotoRec(rn) || !a.readCurrent()) { fwd = Fwd::Bail; return false; }
+                if (!a.gotoRec64(rn) || !a.readCurrent()) { fwd = Fwd::Bail; return false; }
                 if (seek_hides(a)) return true;
                 const int cmp = compare_field_value(a, fld, needleU);
                 if (cmp == 0) { found_recno = rn; fwd = Fwd::Hit; return false; }
@@ -431,12 +431,12 @@ static bool seek_via_active_order(xbase::DbArea& a,
             if (asc || !allow_near) return true;   // keyed answer: no exact match
             // Descending SET NEAR: the last value below the needle, which is
             // the next record a descending walk meets after the needle's place.
-            int below = 0;
+            std::uint64_t below = 0;
             const VW wb = be->walkValue(needleU, true, [&](xindex::RecNo r) {
-                const int rn = static_cast<int>(r);
-                if (rn <= 0 || rn > a.recCount()) return false;
+                const std::uint64_t rn = r;
+                if (rn == 0 || rn > a.recCount64()) return false;
                 try {
-                    if (!a.gotoRec(rn) || !a.readCurrent()) return false;
+                    if (!a.gotoRec64(rn) || !a.readCurrent()) return false;
                     if (seek_hides(a)) return true;
                     below = rn;
                     return false;
@@ -472,10 +472,10 @@ static bool seek_via_active_order(xbase::DbArea& a,
     bool ok = asc ? cur->first(k, r) : cur->last(k, r);
 
     while (ok) {
-        const int32_t rn = static_cast<int32_t>(r);
-        if (rn > 0 && rn <= a.recCount()) {
+        const std::uint64_t rn = r;
+        if (rn > 0 && rn <= a.recCount64()) {
             try {
-                if (a.gotoRec(rn) && a.readCurrent() && !seek_hides(a)) {
+                if (a.gotoRec64(rn) && a.readCurrent() && !seek_hides(a)) {
                     const int cmp = compare_field_value(a, fld, needleU);
 
                     if (cmp == 0) {
@@ -508,17 +508,17 @@ static bool seek_via_active_order(xbase::DbArea& a,
 static bool seek_via_sequential_scan(xbase::DbArea& a,
                                      int fld,
                                      const std::string& needleU,
-                                     int& found_recno) {
+                                     std::uint64_t& found_recno) {
     found_recno = 0;
 
-    const int32_t total = a.recCount();
+    const std::uint64_t total = a.recCount64();
 
     {
         xbase::cursor_hook::Guard suppress_cursor;
 
-        for (int32_t rn = 1; rn <= total; ++rn) {
+        for (std::uint64_t rn = 1; rn <= total; ++rn) {
             try {
-                if (!a.gotoRec(rn) || !a.readCurrent()) continue;
+                if (!a.gotoRec64(rn) || !a.readCurrent()) continue;
                 if (seek_hides(a)) continue;
             } catch (...) {
                 continue;
@@ -684,8 +684,8 @@ void cmd_SEEK(xbase::DbArea& a, std::istringstream& iss)
     const std::string fieldU  = upper_copy(field);
     const std::string needleU = norm_seek_text(strip_outer_quotes(value));
 
-    int found_recno = 0;
-    int near_recno = 0;
+    std::uint64_t found_recno = 0;
+    std::uint64_t near_recno = 0;
     bool routed = false;
     const bool allow_near = dottalk::near::get_near();
 
@@ -699,7 +699,7 @@ void cmd_SEEK(xbase::DbArea& a, std::istringstream& iss)
 
     if (found_recno > 0) {
         try {
-            if (a.gotoRec(found_recno) && a.readCurrent()) {
+            if (a.gotoRec64(found_recno) && a.readCurrent()) {
                 restore.dismiss(); // keep cursor on found record
                 a.setFound(true);
                 cli::cmdout::print_message(
@@ -714,7 +714,7 @@ void cmd_SEEK(xbase::DbArea& a, std::istringstream& iss)
 
     if (allow_near && near_recno > 0) {
         try {
-            if (a.gotoRec(near_recno) && a.readCurrent()) {
+            if (a.gotoRec64(near_recno) && a.readCurrent()) {
                 restore.dismiss(); // keep cursor on near record
                 a.setFound(false);   // SET NEAR: positioned, but not FOUND() (VFP)
                 cli::cmdout::print_message(

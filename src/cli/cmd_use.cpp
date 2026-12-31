@@ -1292,7 +1292,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
         dottalk::helpdata::MessageId::UseOpenedSummaryText,
         {{"name", open_display_name(a, dbf_path)},
          {"version", xbase::dbf_version_token(a.versionByte())},
-         {"count", std::to_string(a.recCount())}});
+         {"count", std::to_string(a.recCount64())}});
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::UseValidIndexesLineText,
         {{"types", valid_index_types_for(a)}});

@@ -1812,7 +1812,7 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
                              std::string& error,
                              DmlRowFilter* filter = nullptr) {
     (void)error;
-    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount64());
     // READ-PATH: one focus for the whole scan (nothing else runs inside it),
     // one raw read per row, a block of rows per disk read.
     const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
@@ -2468,7 +2468,7 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
     }
     if (wants.empty() && probes.empty() && or_terms.empty()) return false;
 
-    const std::uint64_t rec_count = static_cast<std::uint64_t>(table.area->recCount());
+    const std::uint64_t rec_count = static_cast<std::uint64_t>(table.area->recCount64());
     const std::uint64_t range_limit = std::max<std::uint64_t>(1000, rec_count / 4);
     const std::string saved = im->activeTag();
     bool any = false;
@@ -2706,7 +2706,7 @@ bool materialize_where_source(QueryExecution& execution, const TableRef& table,
     recnos.insert(recnos.end(), staged.begin(), staged.end());
     std::sort(recnos.begin(), recnos.end());
     recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
-    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount64());
     const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
     SourceRowReader reader(execution, *table.area);
     for (const std::uint64_t recno : recnos) {
@@ -3183,10 +3183,11 @@ bool materialize_lean_source(QueryExecution& execution, const TableRef& table,
         }
         return true;
     }
-    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount64());
     const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
     SourceRowReader reader(execution, *table.area);
-    out.rows.reserve(static_cast<std::size_t>(count));
+    // Past 16 million rows the vector grows as it fills: a filter may keep few of them.
+    out.rows.reserve(static_cast<std::size_t>(std::min<std::uint64_t>(count, 16'000'000)));
     std::vector<std::string> values;
     std::vector<bool> nulls;
     for (std::uint64_t recno = 1; recno <= count; ++recno) {
@@ -3218,7 +3219,7 @@ void read_source_recnos(QueryExecution& execution, const TableRef& table,
     out.columns.clear();
     out.rows.clear();
     for (const std::size_t k : keep) out.columns.push_back(full_columns[k]);
-    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount64());
     const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
     SourceRowReader reader(execution, *table.area);
     out.rows.reserve(recnos.size());
@@ -3264,7 +3265,7 @@ bool read_source_by_keys(QueryExecution& execution, const TableRef& table,
     if (table.relation || !table.area || keys.empty()) return false;
     if (execution.cli && !cli::Settings::indexTxnOn()) return false;
     if (table_has_staged_changes(table.area)) return false;
-    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount64());
     std::vector<std::string> tags;
     xindex::IndexManager* im = cli::index_assist::self_maintaining_cdx(*table.area, &tags);
     if (!im) return false;
@@ -3525,13 +3526,13 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
         // the single-table WHERE seek over just those terms. Pushdown would
         // drop every row the seek leaves unread, and still runs on the rest.
         if (tables[t].area && !tables[t].relation && !optional_side[t] && !per_source[t].empty() &&
-            tables[t].area->recCount() >= 2000 && !table_has_staged_changes(tables[t].area)) {
+            tables[t].area->recCount64() >= 2000 && !table_has_staged_changes(tables[t].area)) {
             std::vector<const dottalk::expr::Expr*> own_terms;
             for (const auto& filter : per_source[t])
                 if (filter.branches.size() == 1)
                     own_terms.insert(own_terms.end(), filter.branches[0].begin(), filter.branches[0].end());
             WhereSeek own;
-            const std::uint64_t rows_total = static_cast<std::uint64_t>(tables[t].area->recCount());
+            const std::uint64_t rows_total = static_cast<std::uint64_t>(tables[t].area->recCount64());
             if (!own_terms.empty() && plan_where_seek_terms(execution, tables[t], own_terms, own) &&
                 own.recnos.size() <= rows_total / 2) {
                 read_source_recnos(execution, tables[t], full_columns_of[t], keep_of[t], own.recnos, sources[t]);
@@ -3542,7 +3543,7 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
             }
         }
         if (!read && !key_links.empty() && tables[t].area && !tables[t].relation &&
-            tables[t].area->recCount() >= 2000) {
+            tables[t].area->recCount64() >= 2000) {
             const KeyLink* best = nullptr;
             std::vector<std::string> best_keys;
             for (const auto& link : key_links) {
@@ -3560,7 +3561,7 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                 if (too_many) continue;
                 if (!best || keys.size() < best_keys.size()) { best = &link; best_keys = std::move(keys); }
             }
-            const std::uint64_t rows_total = static_cast<std::uint64_t>(tables[t].area->recCount());
+            const std::uint64_t rows_total = static_cast<std::uint64_t>(tables[t].area->recCount64());
             if (best && best_keys.size() * 4 <= rows_total) {
                 const auto field0 = field_index_ci(*tables[t].area, source_columns[t][best->x_pos].field);
                 std::string tag;
@@ -4377,8 +4378,8 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
               << read_transaction.first_name << " -> "
               << read_transaction.second_name << ").\n";
 
-    const std::uint64_t left_count = static_cast<std::uint64_t>(left.area->recCount());
-    const std::uint64_t right_count = static_cast<std::uint64_t>(right.area->recCount());
+    const std::uint64_t left_count = static_cast<std::uint64_t>(left.area->recCount64());
+    const std::uint64_t right_count = static_cast<std::uint64_t>(right.area->recCount64());
     std::vector<bool> right_matched(static_cast<std::size_t>(right_count) + 1, false);
 #if DOTTALK_HAS_XINDEX
     xindex::IndexManager* inner_index = (execution.cli ? xindex::manager_if_attached(*right.area) : nullptr);
@@ -7372,7 +7373,7 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     MultiJoinReadTransaction read_lease({table}, execution.context.lock_owner);
     if (!read_lease.ready) { why = "read lease refused"; return false; }
 
-    const int64_t saved_recno = static_cast<int64_t>(area->recno());
+    const int64_t saved_recno = static_cast<int64_t>(area->recno64());
     bool cursor_moved = false;
     // Blank test on the record itself: the row path skips a cell whose text
     // is all spaces; anything else the copy holds as status 2 is not ours.
@@ -7842,11 +7843,11 @@ bool try_index_aggregate(QueryExecution& execution, const std::string& from_clau
     if (!read_lease.ready) { why = "read lease refused"; return false; }
 
     // Live rows: one pass over the deleted flags.
-    const std::uint64_t total = static_cast<std::uint64_t>(area->recCount());
+    const std::uint64_t total = static_cast<std::uint64_t>(area->recCount64());
     const std::size_t reclen = static_cast<std::size_t>(area->recLength64());
     std::vector<bool> live(static_cast<std::size_t>(total) + 1, false);
     std::uint64_t live_rows = 0;
-    const int64_t saved_recno = static_cast<int64_t>(area->recno());
+    const int64_t saved_recno = static_cast<int64_t>(area->recno64());
     const std::string saved_tag = [&] { try { return im->activeTag(); } catch (...) { return std::string(); } }();
     bool ok = true;
     std::vector<char> raw;
@@ -11877,7 +11878,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     // --- scan, projecting each surviving row ---------------------------------
     // Cursor neutrality (R16b): remember where every cursor was and put it back.
     const auto keep_current_area = execution.cli ? execution.cli->keep_current_area() : nullptr;
-    const int64_t saved_recno = static_cast<int64_t>(area->recno());
+    const int64_t saved_recno = static_cast<int64_t>(area->recno64());
 
     dottalk::TupleBuildOptions opts;
     opts.refresh_relations = false;   // a statement must not touch relation state
@@ -11892,6 +11893,10 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     // key_null: the ORDER BY field's STORED null bit for this row (AIF-169 P3a).
     struct MatchRow { int64_t recno; std::string key; bool key_null = false; };
     std::vector<MatchRow> matches;
+    // Matches past LIMIT that the serial walk counted and did not keep: without
+    // ORDER BY or DISTINCT they are only a number in the closing line, and a
+    // list of them outgrows memory on a table of two billion rows.
+    std::size_t matches_past_limit = 0;
     // The index ride's report (set only by the file-scan branch below).
     bool ride_on = false;
     bool ride_stopped_early = false;
@@ -12162,7 +12167,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         if (scan_error.empty() && !seek_on) {
             const int requested = execution.parallel_workers;
             if (requested >= 2) {
-                const int64_t rec_count = static_cast<int64_t>(area->recCount());
+                const int64_t rec_count = static_cast<int64_t>(area->recCount64());
                 std::string decline;
                 bool memo_col = false;
                 if (pred || subquery_where) {
@@ -12447,9 +12452,9 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         std::optional<RawBlockCursor> raw_cursor;
         bool ok = false;
         if (ride_on) {
-            ok = area->recCount() > 0;
+            ok = area->recCount64() > 0;
         } else if (seek_on) {
-            ok = scan_error.empty() && area->recCount() > 0;
+            ok = scan_error.empty() && area->recCount64() > 0;
         } else if (!parallel_done && scan_error.empty()) {
             if (raw_walk) {
                 raw_cursor.emplace(*area);
@@ -12457,14 +12462,14 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                 std::uint64_t first = 1;
                 xcol_used = xcol_blocks > 0;
                 for (const auto& r : xcol_skip) if (r.first <= first && first < r.second) first = r.second;
-                ok = area->recCount() > 0 && first <= static_cast<std::uint64_t>(area->recCount()) &&
+                ok = area->recCount64() > 0 && first <= static_cast<std::uint64_t>(area->recCount64()) &&
                      raw_cursor->sequential(first);
             } else {
                 try { ok = area->top(); } catch (...) { ok = false; }
             }
         }
         if (ok) {
-            const int64_t rec_count = static_cast<int64_t>(area->recCount());
+            const int64_t rec_count = static_cast<int64_t>(area->recCount64());
             // PERF-4: one predicate row for the whole serial scan, refilled
             // in place per row (see tuple_builder.hpp for the contract).
             dottalk::TupleBuildResult serial_row_holder;
@@ -12520,7 +12525,10 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
 
                 if (keep) {
                     ++matched_total;
-                    if (!count_star) {
+                    if (!count_star && !ride_on && order_field.empty() && !select_distinct && limit_n >= 0 &&
+                        matches.size() >= static_cast<std::size_t>(limit_n)) {
+                        ++matches_past_limit;
+                    } else if (!count_star) {
                         MatchRow m;
                         m.recno = cur;
                         if (!order_field.empty()) {
@@ -12610,11 +12618,11 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             }
             std::size_t xcol_next = 0;   // C2b-1: next skip range at or after the walk
             for (;ok;) {
-                const int64_t cur = static_cast<int64_t>(area->recno());
+                const int64_t cur = static_cast<int64_t>(area->recno64());
                 if (cur <= 0 || cur > rec_count) break;
                 if (!visit_current(cur)) break;
 
-                const int64_t prev = static_cast<int64_t>(area->recno());
+                const int64_t prev = static_cast<int64_t>(area->recno64());
                 bool moved = false;
                 if (raw_cursor) {
                     std::uint64_t target = static_cast<std::uint64_t>(prev + 1);
@@ -12628,7 +12636,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                     try { moved = area->skip(1); } catch (...) { moved = false; }
                 }
                 if (!moved) break;
-                const int64_t next = static_cast<int64_t>(area->recno());
+                const int64_t next = static_cast<int64_t>(area->recno64());
                 if (next <= prev || next > rec_count) break;
             }
         }
@@ -12676,7 +12684,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             // matches keep one raw read each, as before.
             std::optional<RawBlockCursor> projection_cursor;
             if (order_field.empty() &&
-                matches.size() * 8 >= static_cast<std::size_t>(area->recCount())) {
+                (matches.size() + matches_past_limit) * 8 >= static_cast<std::size_t>(area->recCount64())) {
                 projection_cursor.emplace(*area);
             }
             for (const auto& m : matches) {
@@ -12735,7 +12743,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         result.rows.push_back(std::move(count_row));
     }
 
-    std::size_t pre_limit_count = count_star ? result.rows.size() : matches.size();
+    std::size_t pre_limit_count = count_star ? result.rows.size() : matches.size() + matches_past_limit;
     if (select_distinct && !count_star) {
         const std::size_t input_rows = result.rows.size();
         distinct_rows(result.rows);
@@ -14577,7 +14585,7 @@ bool reread_locked_rows(const TableRef& table, std::vector<dottalk::TupleRow>& r
     };
     const auto columns = join_source_columns(table);
     auto execution = dml_execution();
-    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
+    const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount64());
     std::unordered_set<std::uint64_t> wanted;
     std::vector<dottalk::TupleRow> now;
     now.reserve(rows.size());

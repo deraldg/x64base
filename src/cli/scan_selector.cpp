@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <exception>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -113,76 +114,75 @@ static bool row_visible(xbase::DbArea& area,
 }
 
 // --------------------------------------------------
-// collect base recnos (ordered or physical)
+// the rows in scope
 // --------------------------------------------------
-static std::vector<uint64_t> collect_base_recnos(xbase::DbArea& area,
-                                                 bool ordered)
+// Record order is the range first..last and is never listed: a list of every
+// row number costs 8 bytes a row before the first row is read. Only an index
+// order needs its rows listed.
+struct ScopedRows {
+    bool listed = false;
+    std::vector<uint64_t> rows;        // listed: in walk order
+    uint64_t first = 1, last = 0;      // not listed: first..last, empty when first > last
+
+    uint64_t size() const { return listed ? rows.size() : (last >= first ? last - first + 1 : 0); }
+    uint64_t at(uint64_t i) const { return listed ? rows[static_cast<std::size_t>(i)] : first + i; }
+};
+
+static ScopedRows rows_in_scope(xbase::DbArea& area, bool ordered, const SelectionSpec& spec)
 {
-    std::vector<uint64_t> recnos;
-
-    if (ordered && orderstate::hasOrder(area)) {
-        cli::OrderIterSpec spec{};
-        std::string err;
-
-        if (cli::order_collect_recnos_asc(area, recnos, &spec, &err))
-            return recnos;
-    }
-
-    const int total = area.recCount();
-    for (int i = 1; i <= total; ++i)
-        recnos.push_back((uint64_t)i);
-
-    return recnos;
-}
-
-// --------------------------------------------------
-// apply scan mode
-// --------------------------------------------------
-static std::vector<uint64_t> apply_scope(xbase::DbArea& area,
-                                         const std::vector<uint64_t>& base,
-                                         const SelectionSpec& spec)
-{
-    std::vector<uint64_t> out;
-
-    if (spec.scan_mode == ScanMode::All)
-        return base;
+    ScopedRows out;
+    const uint64_t start = area.recno64();
+    const uint64_t total = area.recCount64();
 
     if (spec.scan_mode == ScanMode::Current) {
-        const int rn = area.recno();
-        if (rn >= 1) out.push_back((uint64_t)rn);
+        if (start >= 1) { out.first = start; out.last = start; }
         return out;
     }
 
     // REST / NEXT n start AT THE CURRENT RECORD'S POSITION IN THE WALK ORDER
-    // (DQ-0220, 2026-12-21 PT). Under an index order `base` is in key order, so
-    // "from here on" means the rows after this one in that order, not the rows
-    // with a higher record number: REST from B in order A,B,C,D (B = rec 4)
+    // (DQ-0220, 2026-12-21 PT). Under an index order the rows are in key order,
+    // so "from here on" means the rows after this one in that order, not the
+    // rows with a higher record number: REST from B in order A,B,C,D (B = rec 4)
     // used to take only the rows numbered 4 and up. In physical order the two
     // readings are the same. The current record may be outside the order (a
     // row an order vector leaves out, such as a deleted one); then the old
     // record-number reading is kept, so nothing that worked before changes.
     // At EOF (recno past the last row) neither reading selects anything.
-    if (spec.scan_mode == ScanMode::Rest || spec.scan_mode == ScanMode::NextN) {
-        const int start = area.recno();
-        auto from = std::find(base.begin(), base.end(), (uint64_t)(start < 0 ? 0 : start));
-        const bool by_position = start >= 1 && from != base.end();
-        const std::size_t limit = spec.scan_mode == ScanMode::NextN
-            ? (spec.next_n > 0 ? (std::size_t)spec.next_n : 0)
-            : base.size();
-        if (by_position) {
-            for (auto it = from; it != base.end() && out.size() < limit; ++it)
-                out.push_back(*it);
-            return out;
-        }
-        for (uint64_t rn : base) {
-            if ((int)rn < start) continue;
-            if (out.size() >= limit) break;
-            out.push_back(rn);
-        }
+    const bool from_here = spec.scan_mode == ScanMode::Rest || spec.scan_mode == ScanMode::NextN;
+    const uint64_t limit = spec.scan_mode == ScanMode::NextN
+        ? (spec.next_n > 0 ? static_cast<uint64_t>(spec.next_n) : 0)
+        : UINT64_MAX;
+
+    std::vector<uint64_t> base;
+    if (ordered && !orderstate::isNaturalOrder(area)) {
+        cli::OrderIterSpec ospec{};
+        std::string err;
+        out.listed = cli::order_collect_recnos_asc(area, base, &ospec, &err);
+    }
+
+    if (!out.listed) {
+        out.first = from_here ? std::max<uint64_t>(start, 1) : 1;
+        out.last = total;
+        if (out.size() > limit) out.last = out.first + limit - 1;   // limit 0: first..first-1, empty
         return out;
     }
 
-    return base;
+    if (!from_here) {
+        out.rows = std::move(base);
+        return out;
+    }
+    const auto from = std::find(base.begin(), base.end(), start);
+    if (start >= 1 && from != base.end()) {
+        for (auto it = from; it != base.end() && out.rows.size() < limit; ++it)
+            out.rows.push_back(*it);
+        return out;
+    }
+    for (uint64_t rn : base) {
+        if (rn < start) continue;
+        if (out.rows.size() >= limit) break;
+        out.rows.push_back(rn);
+    }
+    return out;
 }
 
 // Unknown-name fix C (2026-12-12): LOCATE and CONTINUE test one row per call,
@@ -395,7 +395,7 @@ static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
         return t.substr(b);
     };
     const auto& fields = area.fields();
-    const std::uint64_t rec_count = static_cast<std::uint64_t>(area.recCount());
+    const std::uint64_t rec_count = area.recCount64();
     const std::uint64_t range_limit = std::max<std::uint64_t>(1000, rec_count / 4);
     const auto d8 = [](double v) {
         char buf[16];
@@ -651,8 +651,12 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
     const bool use_ordered_snapshot =
         spec.ordered_snapshot && (spec.deleted_mode != DeletedMode::OnlyDeleted);
 
-    auto base = collect_base_recnos(area, use_ordered_snapshot);
-    auto scoped = apply_scope(area, base, spec);
+    const ScopedRows scoped = rows_in_scope(area, use_ordered_snapshot, spec);
+    const auto select_row = [&](uint64_t rn, bool raw) {
+        ++res.selected;
+        if (spec.keep_recnos) res.recnos.push_back(rn);
+        if (spec.on_selected) spec.on_selected(area, raw);
+    };
 
     // Scan-evaluator lane M1: compile the FOR/WHERE predicate ONCE for the whole
     // scan instead of re-parsing/re-compiling it per row (the dominant scan
@@ -715,8 +719,8 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
                 line += "; condition checked per row (" + why + ")";
             }
         }
-        line += "; " + std::to_string(res.recnos.size()) + " row" +
-                (res.recnos.size() == 1 ? "" : "s") + " selected";
+        line += "; " + std::to_string(res.selected) + " row" +
+                (res.selected == 1 ? "" : "s") + " selected";
         cli::cmdout::print_line("OPTIMIZE: " + line);
     };
 
@@ -748,15 +752,12 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
             for (uint64_t rn : nw.recnos) {
                 if (use_raw) { if (!area.gotoRec64Raw(rn)) continue; }
                 else         { if (!area.gotoRec64(rn)) continue; }
-                if (row_selected()) {
-                    res.recnos.push_back(rn);
-                    if (spec.on_selected) spec.on_selected(area, use_raw);
-                }
+                if (row_selected()) select_row(rn, use_raw);
             }
             // Leave the cursor where the full walk leaves it: on the last row,
             // fully decoded.
-            const int total = area.recCount();
-            if (total > 0) (void)area.gotoRec(total);
+            const std::uint64_t total = area.recCount64();
+            if (total > 0) (void)area.gotoRec64(total);
             else if (use_raw) (void)area.readCurrent();
             plan_line("reads only the candidates");
             return res;
@@ -819,10 +820,7 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
             const std::uint64_t to = at_block_start(want);
             if (to != want) rows.skip_to(to);
             if (!rows.next()) break;
-            if (row_selected()) {
-                res.recnos.push_back(rows.recno());
-                if (spec.on_selected) spec.on_selected(area, true);
-            }
+            if (row_selected()) select_row(rows.recno(), true);
             want = rows.recno() + 1;
         }
         if (cli::xcol::report_line(zones)) {
@@ -854,7 +852,9 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
         cli::cmdout::print_line("XCOL: no skipping (row-at-a-time scan)");
     }
 
-    for (uint64_t rn : scoped) {
+    const uint64_t scoped_rows = scoped.size();
+    for (uint64_t i = 0; i < scoped_rows; ++i) {
+        const uint64_t rn = scoped.at(i);
         // C0a: position and read ONCE. gotoRec() already does a full read +
         // decode, so the old loop read every row twice (and fully decoded it
         // even on the selective-decode path).
@@ -863,10 +863,7 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
         } else {
             if (!area.gotoRec64(rn)) continue;
         }
-        if (row_selected()) {
-            res.recnos.push_back(rn);
-            if (spec.on_selected) spec.on_selected(area, use_raw);
-        }
+        if (row_selected()) select_row(rn, use_raw);
     }
 
     // The raw fast path leaves the area's decoded-field cache (_fd) stale at the

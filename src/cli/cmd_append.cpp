@@ -209,7 +209,7 @@ void cmd_APPEND(xbase::DbArea& A, std::istringstream& iss)
         std::string tok2;
         if (!(iss >> tok2))
         {
-            std::uint32_t rn = 0;
+            std::uint64_t rn = 0;
             (void)dottalk_append_blank_raw(A, rn);
             return;
         }

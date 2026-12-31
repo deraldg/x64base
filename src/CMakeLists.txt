@@ -662,6 +662,17 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"
             "-DWORK=${CMAKE_BINARY_DIR}/test-work/sqlsel_statement_result_seam"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/sqlsel_statement_result_seam_test.cmake")
+  # RECNO64 (AIF-027): SEEK, LOCATE, SQLSEL, COUNT and APPEND past 2^31-1 rows, on a
+  # sparse table that takes a few KB of disk. Needs the LMDB tags.
+  if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE")
+    add_executable(dottalkpp_cli_rows_past_int32_test
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli_rows_past_int32.cpp")
+    target_compile_features(dottalkpp_cli_rows_past_int32_test PRIVATE cxx_std_20)
+    add_test(NAME dottalkpp_cli_rows_past_int32_test
+      COMMAND dottalkpp_cli_rows_past_int32_test "$<TARGET_FILE:dottalkpp>"
+              "${CMAKE_BINARY_DIR}/test-work/cli_rows_past_int32")
+    set_tests_properties(dottalkpp_cli_rows_past_int32_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+  endif()
   # AIF-186 ruling M-a: the golden bytes of every table and memo format.
   add_test(NAME dottalkpp_format_golden_bytes_tables_test
     COMMAND "${CMAKE_COMMAND}"

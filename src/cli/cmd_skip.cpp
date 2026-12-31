@@ -153,7 +153,7 @@ void cmd_SKIP(xbase::DbArea& A, std::istringstream& in)
                 if (talk) {
                     cli::cmdout::print_message(
                         dottalk::helpdata::MessageId::NavRecnoLine,
-                        {{"recno", std::to_string(A.recno())}});
+                        {{"recno", std::to_string(A.recno64())}});
                 }
                 return;
             }
@@ -168,7 +168,7 @@ void cmd_SKIP(xbase::DbArea& A, std::istringstream& in)
         if (talk) {
             cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::NavRecnoLine,
-                {{"recno", std::to_string(A.recno())}});
+                {{"recno", std::to_string(A.recno64())}});
         }
         return;
     }
@@ -204,7 +204,7 @@ void cmd_SKIP(xbase::DbArea& A, std::istringstream& in)
             if (talk) {
                 cli::cmdout::print_message(
                     dottalk::helpdata::MessageId::NavRecnoLine,
-                    {{"recno", std::to_string(A.recno())}});
+                    {{"recno", std::to_string(A.recno64())}});
             }
             return;
         }
@@ -253,6 +253,6 @@ void cmd_SKIP(xbase::DbArea& A, std::istringstream& in)
     if (talk) {
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::NavRecnoLine,
-            {{"recno", std::to_string(A.recno())}});
+            {{"recno", std::to_string(A.recno64())}});
     }
 }
