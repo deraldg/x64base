@@ -1,0 +1,45 @@
+table Warehouses
+	lineageTag: 1b6095ab-2b1f-5624-b96e-b58204671a50
+
+	column 'Warehouse ID'
+		dataType: int64
+		formatString: 0
+		isKey
+		isHidden
+		lineageTag: e580fb4a-bed9-583c-925b-f799d14d6566
+		sourceColumn: Warehouse_ID
+		summarizeBy: none
+
+	column 'Warehouse code'
+		dataType: string
+		lineageTag: 6770fb11-a6b7-58de-8563-f014a82e4d9d
+		sourceColumn: Warehouse_Code
+		summarizeBy: none
+
+	column 'Warehouse name'
+		dataType: string
+		lineageTag: 455e6d47-f9c1-5647-8dbc-6d1c40cdbb80
+		sourceColumn: Warehouse_Name
+		summarizeBy: none
+
+	column Location
+		dataType: string
+		lineageTag: d63c9f94-9dbf-5171-919a-3c61c1aea9c5
+		sourceColumn: Location
+		summarizeBy: none
+
+	column 'Manager ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: d6702639-a5cd-51bf-be59-00a6d8f84310
+		sourceColumn: Manager_ID
+		summarizeBy: none
+
+	partition Warehouses = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_Warehouses", {{"Warehouse_ID", "int"}, {"Warehouse_Code", "text"}, {"Warehouse_Name", "text"}, {"Location", "text"}, {"Manager_ID", "int"}})
+				in
+				    Rows

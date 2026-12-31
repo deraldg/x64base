@@ -1,0 +1,107 @@
+table 'Purchase Orders'
+	lineageTag: ad00f68c-9a52-57f5-a5db-d01385dbba30
+
+	measure Ordered = SUM('Purchase Orders'[Total amount])
+		formatString: #,0.00
+		lineageTag: bbc87358-b8d3-5375-858e-2bf96ed8ab91
+
+	measure Received = SUM('Purchase Orders'[Received value])
+		formatString: #,0.00
+		lineageTag: 35317622-42a7-5759-8998-b8d4a5027c59
+
+	measure Invoiced = SUM('Purchase Orders'[Invoice total])
+		formatString: #,0.00
+		lineageTag: e2f6eccc-b4b7-5e74-9d50-3f456a7baa35
+
+	measure 'Orders not matching' = CALCULATE(COUNTROWS('Purchase Orders'), KEEPFILTERS('Purchase Orders'[Match] = "MISMATCH")) + 0
+		formatString: #,0
+		lineageTag: b7d8ca1c-8e52-56a6-b74b-23b7c41e1dce
+
+	column 'PO ID'
+		dataType: int64
+		formatString: 0
+		isKey
+		isHidden
+		lineageTag: c2684b4e-1101-5ba0-91af-a25a7436a4e7
+		sourceColumn: PO_ID
+		summarizeBy: none
+
+	column 'PO number'
+		dataType: string
+		lineageTag: 251f34b7-c17a-547f-8117-f626a96146b6
+		sourceColumn: PO_Number
+		summarizeBy: none
+
+	column 'Vendor ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 0e6e21ac-c057-57f6-8f06-67a874fd92ef
+		sourceColumn: Vendor_ID
+		summarizeBy: none
+
+	column 'Order date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: ca0cdfd1-8bf2-5921-b041-379d443e9be6
+		sourceColumn: Order_Date
+		summarizeBy: none
+
+	column 'Expected date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: b797c225-feea-559a-8f6b-6fb0d6eb5bd4
+		sourceColumn: Expected_Date
+		summarizeBy: none
+
+	column Status
+		dataType: string
+		lineageTag: dc61b6ce-a7d8-5378-bdb2-2cde849d978c
+		sourceColumn: Status
+		summarizeBy: none
+
+	column 'Total amount'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 6c7d568c-3a00-52fa-85b7-ebc7f17e1b6f
+		sourceColumn: Total_Amount
+		summarizeBy: none
+
+	column 'Approved by'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 95d73149-2695-5363-8bb2-ed0696815218
+		sourceColumn: Approved_By
+		summarizeBy: none
+
+	column Notes
+		dataType: string
+		lineageTag: bdfebb16-3c35-5756-b074-fc1a02d0c73d
+		sourceColumn: Notes
+		summarizeBy: none
+
+	column 'Received value' = VAR po = 'Purchase Orders'[PO ID] RETURN COALESCE(SUMX(FILTER(Receiving, RELATED('PO Lines'[PO ID]) = po), Receiving[Qty accepted] * RELATED('PO Lines'[Unit price])), 0)
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 9ee88833-d19d-5970-93a8-897d89d51550
+		summarizeBy: none
+
+	column 'Invoice total' = VAR po = 'Purchase Orders'[PO ID] RETURN COALESCE(SUMX(FILTER('AP Invoices', 'AP Invoices'[PO ID] = po), 'AP Invoices'[Total amount]), 0)
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: c4d13a64-669b-5b31-9d74-8cf692f31667
+		summarizeBy: none
+
+	column Match = IF(ROUND('Purchase Orders'[Total amount], 2) = ROUND('Purchase Orders'[Received value], 2) && ROUND('Purchase Orders'[Total amount], 2) = ROUND('Purchase Orders'[Invoice total], 2), "MATCHED", "MISMATCH")
+		dataType: string
+		lineageTag: 236338ff-68e9-5ea2-b060-e11e50d666d1
+		summarizeBy: none
+
+	partition 'Purchase Orders' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_Purchase_Orders", {{"PO_ID", "int"}, {"PO_Number", "text"}, {"Vendor_ID", "int"}, {"Order_Date", "date"}, {"Expected_Date", "date"}, {"Status", "text"}, {"Total_Amount", "number"}, {"Approved_By", "int"}, {"Notes", "text"}})
+				in
+				    Rows

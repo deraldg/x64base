@@ -1,0 +1,85 @@
+table Receiving
+	lineageTag: 24c0fee9-c78e-5b01-9c60-ea10db1b308a
+
+	column 'Receipt ID'
+		dataType: int64
+		formatString: 0
+		isKey
+		isHidden
+		lineageTag: dcceb641-ef52-5118-bc66-2a7669197f80
+		sourceColumn: Receipt_ID
+		summarizeBy: none
+
+	column 'PO ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 1f195044-70ab-5afd-86c8-08113c4f7422
+		sourceColumn: PO_ID
+		summarizeBy: none
+
+	column 'PO line ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 9e24f08f-a363-50d6-8d43-d499212815ee
+		sourceColumn: POLine_ID
+		summarizeBy: none
+
+	column 'Receipt date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: df87e57d-4e77-5e71-8158-eb5e144e1a96
+		sourceColumn: Receipt_Date
+		summarizeBy: none
+
+	column 'Qty received'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 54679356-0dac-5bf1-a4bb-20da16b89193
+		sourceColumn: Qty_Received
+		summarizeBy: none
+
+	column 'Qty accepted'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: e9570af5-24e9-5720-9998-a1dd62ded680
+		sourceColumn: Qty_Accepted
+		summarizeBy: none
+
+	column 'Qty rejected'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 6a7f12db-4479-5ea3-8a80-8103d7a84041
+		sourceColumn: Qty_Rejected
+		summarizeBy: none
+
+	column 'Inspector ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 28eaa0fa-3fcf-5246-9880-d377df58136c
+		sourceColumn: Inspector_ID
+		summarizeBy: none
+
+	column 'Warehouse ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: a86dc614-e651-5e2f-b1e1-b22a379ca87f
+		sourceColumn: Warehouse_ID
+		summarizeBy: none
+
+	column Status
+		dataType: string
+		lineageTag: be73ee50-0b0b-58be-ba4a-29dbc93529b6
+		sourceColumn: Status
+		summarizeBy: none
+
+	partition Receiving = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_Receiving", {{"Receipt_ID", "int"}, {"PO_ID", "int"}, {"POLine_ID", "int"}, {"Receipt_Date", "date"}, {"Qty_Received", "number"}, {"Qty_Accepted", "number"}, {"Qty_Rejected", "number"}, {"Inspector_ID", "int"}, {"Warehouse_ID", "int"}, {"Status", "text"}})
+				in
+				    Rows

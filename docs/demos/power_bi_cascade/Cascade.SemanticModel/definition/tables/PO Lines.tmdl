@@ -1,0 +1,70 @@
+table 'PO Lines'
+	lineageTag: b524a823-949e-5bb9-8a5a-f2b5a4f107ad
+
+	column 'PO line ID'
+		dataType: int64
+		formatString: 0
+		isKey
+		isHidden
+		lineageTag: a57de499-712e-5b22-b58b-0d2131fa9d4f
+		sourceColumn: POLine_ID
+		summarizeBy: none
+
+	column 'PO ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: bb807818-f065-5edd-9ca5-89f60b6faedc
+		sourceColumn: PO_ID
+		summarizeBy: none
+
+	column 'Item ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 890fcc48-1953-5dd2-b89d-b21f124edd8a
+		sourceColumn: Item_ID
+		summarizeBy: none
+
+	column Line
+		dataType: int64
+		formatString: 0
+		lineageTag: b11dcbc3-fa41-5f68-b90c-0536a09cca69
+		sourceColumn: Line_Number
+		summarizeBy: none
+
+	column 'Qty ordered'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: d0436836-24db-58d5-8c2c-ccdf4b852457
+		sourceColumn: Qty_Ordered
+		summarizeBy: none
+
+	column 'Qty received'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 788a10d5-3425-51cf-a911-ef2d3790d169
+		sourceColumn: Qty_Received
+		summarizeBy: none
+
+	column 'Unit price'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: a9926641-38f6-5651-b43c-e7d8efd06a77
+		sourceColumn: Unit_Price
+		summarizeBy: none
+
+	column 'Line total'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: fcf08579-ae55-592b-98c9-4586aa915ba8
+		sourceColumn: Line_Total
+		summarizeBy: none
+
+	partition 'PO Lines' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_PO_Lines", {{"POLine_ID", "int"}, {"PO_ID", "int"}, {"Item_ID", "int"}, {"Line_Number", "int"}, {"Qty_Ordered", "number"}, {"Qty_Received", "number"}, {"Unit_Price", "number"}, {"Line_Total", "number"}})
+				in
+				    Rows

@@ -1,0 +1,74 @@
+table Checks
+	lineageTag: 60236a3e-b96c-5f22-8beb-eea90234142e
+
+	column Report
+		dataType: string
+		lineageTag: 6e5e172f-241a-561d-940b-fb7db0da47c6
+		isNameInferred
+		sourceColumn: [Report]
+		summarizeBy: none
+
+	column Compared
+		dataType: string
+		lineageTag: d9c6a374-0e7d-5e91-a94c-daddccc85512
+		isNameInferred
+		sourceColumn: [Compared]
+		summarizeBy: none
+
+	column 'Rows here'
+		dataType: int64
+		formatString: 0
+		lineageTag: 2623cd49-2d11-5f6d-b119-a688e19bf3b9
+		isNameInferred
+		sourceColumn: [Rows here]
+		summarizeBy: none
+
+	column 'Rows saved'
+		dataType: int64
+		formatString: 0
+		lineageTag: 08cf58d4-325d-5b59-8bc5-49fb3deed355
+		isNameInferred
+		sourceColumn: [Rows saved]
+		summarizeBy: none
+
+	column 'Total here'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 54934b60-f01d-597e-a94e-18532ede7b95
+		isNameInferred
+		sourceColumn: [Total here]
+		summarizeBy: none
+
+	column 'Total saved'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 029a372d-28fb-56a5-8072-9ff8df14255c
+		isNameInferred
+		sourceColumn: [Total saved]
+		summarizeBy: none
+
+	column Result
+		dataType: string
+		lineageTag: 73b7bee8-587a-5ca4-a790-895a05b0a219
+		isNameInferred
+		sourceColumn: [Result]
+		summarizeBy: none
+
+	partition Checks = calculated
+		mode: import
+		source =
+				ADDCOLUMNS(
+				    UNION(
+				        ROW("Report", "Open sales orders", "Compared", "Total amount", "Rows here", [Open orders], "Rows saved", COUNTROWS('Saved Open Sales Orders'), "Total here", CURRENCY([Open order value]), "Total saved", CURRENCY(SUM('Saved Open Sales Orders'[Total amount]))),
+				        ROW("Report", "AR aging", "Compared", "Balance", "Rows here", [Open customer invoices], "Rows saved", COUNTROWS('Saved AR Aging'), "Total here", CURRENCY([Customers owe]), "Total saved", CURRENCY(SUM('Saved AR Aging'[Balance]))),
+				        ROW("Report", "AP aging", "Compared", "Balance", "Rows here", [Open vendor invoices], "Rows saved", COUNTROWS('Saved AP Aging'), "Total here", CURRENCY([We owe vendors]), "Total saved", CURRENCY(SUM('Saved AP Aging'[Balance]))),
+				        ROW("Report", "Available stock", "Compared", "Available", "Rows here", COUNTROWS('Stock Levels'), "Rows saved", COUNTROWS('Saved Available Stock'), "Total here", CURRENCY([Available]), "Total saved", CURRENCY(SUM('Saved Available Stock'[Available]))),
+				        ROW("Report", "Reorder alert", "Compared", "Available", "Rows here", [Stock lines to reorder], "Rows saved", COUNTROWS('Saved Reorder Alert'), "Total here", CURRENCY([Available, reorder due]), "Total saved", CURRENCY(SUM('Saved Reorder Alert'[Available]))),
+				        ROW("Report", "Three-way match", "Compared", "Received value", "Rows here", COUNTROWS('Purchase Orders'), "Rows saved", COUNTROWS('Saved Three Way Match'), "Total here", CURRENCY([Received]), "Total saved", CURRENCY(SUM('Saved Three Way Match'[Received value]))),
+				        ROW("Report", "Trial balance", "Compared", "Debits", "Rows here", COUNTROWS('GL Accounts'), "Rows saved", COUNTROWS('Saved Trial Balance'), "Total here", CURRENCY([Total debit]), "Total saved", CURRENCY(SUM('Saved Trial Balance'[Total debit]))),
+				        ROW("Report", "Trial balance", "Compared", "Credits", "Rows here", COUNTROWS('GL Accounts'), "Rows saved", COUNTROWS('Saved Trial Balance'), "Total here", CURRENCY([Total credit]), "Total saved", CURRENCY(SUM('Saved Trial Balance'[Total credit]))),
+				        ROW("Report", "Work order status", "Compared", "Qty ordered", "Rows here", COUNTROWS('Work Orders'), "Rows saved", COUNTROWS('Saved Work Order Status'), "Total here", CURRENCY([Units ordered]), "Total saved", CURRENCY(SUM('Saved Work Order Status'[Qty ordered]))),
+				        ROW("Report", "BOM explosion", "Compared", "Qty per", "Rows here", COUNTROWS('BOM Details'), "Rows saved", COUNTROWS('Saved BOM Explosion'), "Total here", CURRENCY([Quantity per]), "Total saved", CURRENCY(SUM('Saved BOM Explosion'[Qty per])))
+				    ),
+				    "Result", IF([Rows here] = [Rows saved] && [Total here] = [Total saved], "Same", "DIFFERENT")
+				)

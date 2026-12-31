@@ -1,0 +1,108 @@
+table Employees
+	lineageTag: 8b32fe9e-bddc-5de9-b195-c443837184e0
+
+	column 'Employee ID'
+		dataType: int64
+		formatString: 0
+		isKey
+		isHidden
+		lineageTag: e01003b5-6834-51f2-b7e2-9e6e38d0da03
+		sourceColumn: Employee_ID
+		summarizeBy: none
+
+	column 'Employee code'
+		dataType: string
+		lineageTag: 4fad4eb2-a309-5a96-abbd-ef7619ca91ca
+		sourceColumn: Employee_Code
+		summarizeBy: none
+
+	column 'First name'
+		dataType: string
+		lineageTag: 8b23f289-3619-54cf-a20d-8146da378668
+		sourceColumn: First_Name
+		summarizeBy: none
+
+	column 'Last name'
+		dataType: string
+		lineageTag: 263072e7-ef31-5a83-a46d-dd0897b18e33
+		sourceColumn: Last_Name
+		summarizeBy: none
+
+	column 'Dept ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 8683e57d-cf08-5813-b214-dfb3a12dd1c1
+		sourceColumn: Dept_ID
+		summarizeBy: none
+
+	column Position
+		dataType: string
+		lineageTag: 7b644d2f-b00d-52f4-a013-98e169968e5a
+		sourceColumn: Position
+		summarizeBy: none
+
+	column 'Hire date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 66d849a4-4fb9-5c0e-b226-d0637b59d56f
+		sourceColumn: Hire_Date
+		summarizeBy: none
+
+	column 'Hourly rate'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 54cf3a08-8e6e-50b7-a071-da827e1bf6e4
+		sourceColumn: Hourly_Rate
+		summarizeBy: none
+
+	column 'Annual salary'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 6d424c54-fa66-5384-ba90-fc88cd98a2ea
+		sourceColumn: Annual_Salary
+		summarizeBy: none
+
+	column 'Pay type'
+		dataType: string
+		lineageTag: 925357fa-11c3-5066-b41f-e0c2525cfb78
+		sourceColumn: Pay_Type
+		summarizeBy: none
+
+	column Status
+		dataType: string
+		lineageTag: 58233cf9-6f2a-54ef-92f5-398b4ba0f8dc
+		sourceColumn: Status
+		summarizeBy: none
+
+	column 'Reports to'
+		dataType: int64
+		formatString: 0
+		lineageTag: fe4773b3-5386-5f00-944c-6e2cbbd14d3e
+		sourceColumn: Reports_To
+		summarizeBy: none
+
+	column Email
+		dataType: string
+		lineageTag: a003d1b2-fc6e-5eed-abe2-3d2527dfbb14
+		sourceColumn: Email
+		summarizeBy: none
+
+	column Phone
+		dataType: string
+		lineageTag: 993be33e-132b-5c91-84aa-0e3a521aeb06
+		sourceColumn: Phone
+		summarizeBy: none
+
+	column 'Employee name' = Employees[First name] & " " & Employees[Last name]
+		dataType: string
+		lineageTag: 2dbe85c6-3c58-580f-abd3-0151e876ece3
+		summarizeBy: none
+
+	partition Employees = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_Employees", {{"Employee_ID", "int"}, {"Employee_Code", "text"}, {"First_Name", "text"}, {"Last_Name", "text"}, {"Dept_ID", "int"}, {"Position", "text"}, {"Hire_Date", "date"}, {"Hourly_Rate", "number"}, {"Annual_Salary", "number"}, {"Pay_Type", "text"}, {"Status", "text"}, {"Reports_To", "int"}, {"Email", "text"}, {"Phone", "text"}})
+				in
+				    Rows

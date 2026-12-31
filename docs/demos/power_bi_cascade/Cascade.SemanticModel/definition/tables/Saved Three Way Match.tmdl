@@ -1,0 +1,64 @@
+table 'Saved Three Way Match'
+	isHidden
+	lineageTag: 0695f8e2-ea06-5215-b49b-3c203b8f176d
+
+	column 'PO ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: d594f2e3-148e-5fc5-9046-05a60d1bf584
+		sourceColumn: PO_ID
+		summarizeBy: none
+
+	column 'PO number'
+		dataType: string
+		lineageTag: f8b709b9-3c34-5a72-a852-79fa0393c1d5
+		sourceColumn: PO_Number
+		summarizeBy: none
+
+	column 'Vendor code'
+		dataType: string
+		lineageTag: 24738932-2098-5f10-bb5f-07ed8e47ac04
+		sourceColumn: Vendor_Code
+		summarizeBy: none
+
+	column Vendor
+		dataType: string
+		lineageTag: bbe62028-1e06-50c2-8784-2fcec806c28a
+		sourceColumn: Vendor_Name
+		summarizeBy: none
+
+	column 'PO total'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 572a3250-7575-5193-a722-6a2471cd0625
+		sourceColumn: PO_Total
+		summarizeBy: none
+
+	column 'Received value'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: f8e6d357-efb2-5319-a513-9d1e6cb5999b
+		sourceColumn: Received_Value
+		summarizeBy: none
+
+	column 'Invoice total'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 6559e6b2-1114-5e9c-8cf2-c6122c30608c
+		sourceColumn: Invoice_Total
+		summarizeBy: none
+
+	column 'Match status'
+		dataType: string
+		lineageTag: 03ce9829-81dc-5b2f-8a9d-7862246f2b96
+		sourceColumn: Match_Status
+		summarizeBy: none
+
+	partition 'Saved Three Way Match' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_v_Three_Way_Match", {{"PO_ID", "int"}, {"PO_Number", "text"}, {"Vendor_Code", "text"}, {"Vendor_Name", "text"}, {"PO_Total", "number"}, {"Received_Value", "number"}, {"Invoice_Total", "number"}, {"Match_Status", "text"}})
+				in
+				    Rows

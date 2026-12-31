@@ -1,0 +1,176 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.8.0/schema.json",
+  "name": "trial",
+  "position": {
+    "x": 24,
+    "y": 218,
+    "z": 5000,
+    "height": 480,
+    "width": 800,
+    "tabOrder": 5000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "GL Accounts"
+                    }
+                  },
+                  "Property": "Account code"
+                }
+              },
+              "queryRef": "GL Accounts.Account code",
+              "nativeQueryRef": "Account code"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "GL Accounts"
+                    }
+                  },
+                  "Property": "Account name"
+                }
+              },
+              "queryRef": "GL Accounts.Account name",
+              "nativeQueryRef": "Account name"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "GL Accounts"
+                    }
+                  },
+                  "Property": "Account type"
+                }
+              },
+              "queryRef": "GL Accounts.Account type",
+              "nativeQueryRef": "Account type"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "GL Accounts"
+                    }
+                  },
+                  "Property": "Normal balance"
+                }
+              },
+              "queryRef": "GL Accounts.Normal balance",
+              "nativeQueryRef": "Normal balance"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "GL Accounts"
+                    }
+                  },
+                  "Property": "Total debit"
+                }
+              },
+              "queryRef": "GL Accounts.Total debit",
+              "nativeQueryRef": "Total debit"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "GL Accounts"
+                    }
+                  },
+                  "Property": "Total credit"
+                }
+              },
+              "queryRef": "GL Accounts.Total credit",
+              "nativeQueryRef": "Total credit"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "GL Accounts"
+                    }
+                  },
+                  "Property": "Net"
+                }
+              },
+              "queryRef": "GL Accounts.Net",
+              "nativeQueryRef": "Net"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "GL Accounts"
+                  }
+                },
+                "Property": "Account code"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Trial balance'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

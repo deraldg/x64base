@@ -35,7 +35,7 @@
       "kind": "driver",
       "state": "runtime_observed",
       "title": "Power BI Desktop reads x64base tables over ODBC",
-      "summary": "Microsoft Power BI Desktop can read x64base tables through the ODBC driver. On 2026-12-30 Power BI Desktop 2.161 connected to the Cascade ERP sample through the LMDB flavor of driver 0.3.16. It listed all 60 tables of the sample folder, previewed rows, and loaded the purchase order lines table: 12 rows and 8 columns, every value equal to the table. Refresh and finished reports have not been tried yet. Power BI is a Microsoft product, used here as a client and not shipped.",
+      "summary": "Microsoft Power BI Desktop can read x64base tables through the ODBC driver. On 2026-12-30 Power BI Desktop 2.161 connected to the Cascade ERP sample through the LMDB flavor of driver 0.3.16. It listed all 60 tables of the sample folder, previewed rows, and loaded the purchase order lines table: 12 rows and 8 columns, every value equal to the table. A seven-page report project over 26 of the tables then refreshed through the driver, and ten totals worked out in Power BI equal the sample's own saved report tables. One of the seven pages was looked at on screen. Power BI is a Microsoft product, used here as a client and not shipped.",
       "views": [
         "log"
       ],

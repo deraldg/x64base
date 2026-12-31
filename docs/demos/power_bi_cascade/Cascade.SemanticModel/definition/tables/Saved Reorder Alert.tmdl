@@ -1,0 +1,97 @@
+table 'Saved Reorder Alert'
+	isHidden
+	lineageTag: 2477b7aa-6f48-5331-8c99-a84032c3ba26
+
+	column 'Item ID'
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 6b4376d5-b524-562f-86df-8d57c7e356e2
+		sourceColumn: Item_ID
+		summarizeBy: none
+
+	column SKU
+		dataType: string
+		lineageTag: 9c0cb35a-5d71-5222-a947-2d9b80c9dd73
+		sourceColumn: SKU
+		summarizeBy: none
+
+	column Description
+		dataType: string
+		lineageTag: b4779b90-d200-5cf6-8f57-09d3b8688293
+		sourceColumn: Description
+		summarizeBy: none
+
+	column 'Item type'
+		dataType: string
+		lineageTag: ee6f6903-abab-5409-bef8-0fb4b58b2c67
+		sourceColumn: Item_Type
+		summarizeBy: none
+
+	column 'Warehouse code'
+		dataType: string
+		lineageTag: 5592fa66-74f0-5827-ad5f-fae56a27d228
+		sourceColumn: Warehouse_Code
+		summarizeBy: none
+
+	column 'Warehouse name'
+		dataType: string
+		lineageTag: 0965785e-ef14-5f57-a9c2-889841bc9aa5
+		sourceColumn: Warehouse_Name
+		summarizeBy: none
+
+	column 'Bin location'
+		dataType: string
+		lineageTag: d09f1e1f-2e3f-5823-9005-632db2eacbf6
+		sourceColumn: Bin_Location
+		summarizeBy: none
+
+	column 'Qty on hand'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 060104e3-e6d4-5996-9059-c51b8e645b1c
+		sourceColumn: Qty_OnHand
+		summarizeBy: none
+
+	column 'Qty committed'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 2e812f04-e0ca-5ed2-998b-e1ae57cc17c3
+		sourceColumn: Qty_Committed
+		summarizeBy: none
+
+	column 'Qty on order'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 39bcf787-cb87-581e-9e55-e8c5cae3c672
+		sourceColumn: Qty_OnOrder
+		summarizeBy: none
+
+	column Available
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 550b3901-ec72-543c-8d78-65a71239fb4c
+		sourceColumn: Available
+		summarizeBy: none
+
+	column 'Reorder point'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: a313e5d9-a19f-5a99-a5e5-9555a0f102fd
+		sourceColumn: Reorder_Point
+		summarizeBy: none
+
+	column 'Reorder qty'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: d242ba88-d8f2-5766-bfa7-ca932ad33ba2
+		sourceColumn: Reorder_Qty
+		summarizeBy: none
+
+	partition 'Saved Reorder Alert' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_v_Reorder_Alert", {{"Item_ID", "int"}, {"SKU", "text"}, {"Description", "text"}, {"Item_Type", "text"}, {"Warehouse_Code", "text"}, {"Warehouse_Name", "text"}, {"Bin_Location", "text"}, {"Qty_OnHand", "number"}, {"Qty_Committed", "number"}, {"Qty_OnOrder", "number"}, {"Available", "number"}, {"Reorder_Point", "number"}, {"Reorder_Qty", "number"}})
+				in
+				    Rows

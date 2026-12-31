@@ -1,0 +1,191 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.8.0/schema.json",
+  "name": "aging",
+  "position": {
+    "x": 24,
+    "y": 484,
+    "z": 6000,
+    "height": 214,
+    "width": 1232,
+    "tabOrder": 6000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AP Invoices"
+                    }
+                  },
+                  "Property": "Invoice number"
+                }
+              },
+              "queryRef": "AP Invoices.Invoice number",
+              "nativeQueryRef": "Invoice number"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Vendors"
+                    }
+                  },
+                  "Property": "Vendor code"
+                }
+              },
+              "queryRef": "Vendors.Vendor code",
+              "nativeQueryRef": "Vendor code"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Vendors"
+                    }
+                  },
+                  "Property": "Vendor"
+                }
+              },
+              "queryRef": "Vendors.Vendor",
+              "nativeQueryRef": "Vendor"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AP Invoices"
+                    }
+                  },
+                  "Property": "Invoice date"
+                }
+              },
+              "queryRef": "AP Invoices.Invoice date",
+              "nativeQueryRef": "Invoice date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AP Invoices"
+                    }
+                  },
+                  "Property": "Due date"
+                }
+              },
+              "queryRef": "AP Invoices.Due date",
+              "nativeQueryRef": "Due date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AP Invoices"
+                    }
+                  },
+                  "Property": "Days past due"
+                }
+              },
+              "queryRef": "AP Invoices.Days past due",
+              "nativeQueryRef": "Days past due"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AP Invoices"
+                    }
+                  },
+                  "Property": "Status"
+                }
+              },
+              "queryRef": "AP Invoices.Status",
+              "nativeQueryRef": "Status"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AP Invoices"
+                    }
+                  },
+                  "Property": "We owe vendors"
+                }
+              },
+              "queryRef": "AP Invoices.We owe vendors",
+              "nativeQueryRef": "Balance",
+              "displayName": "Balance"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "AP Invoices"
+                  }
+                },
+                "Property": "Invoice number"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'AP aging: unpaid vendor invoices'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
