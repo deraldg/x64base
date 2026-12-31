@@ -26,7 +26,7 @@ import ast
 import re
 
 from company_kit.steps import literal
-from solution_export import SHAPE, shape_of
+from solution_export import SHAPE, map_file, shape_of
 from solution_work import COMPARE, HOLE, day_of, tree_of
 
 FIRST = ("find", "choose", "total", "calculate", "decide", "check")
@@ -512,9 +512,8 @@ class Rules:
             order = f" ORDER BY {order}{' DESC' if by == ['last by'] else ''}" + (f", {key}" if key and key != order else "") if order else ""
             select = self.select(", ".join(shown), name, rows, order)
         else:                                   # an output keeps the order it has
-            shown, select = list(columns), self.s.expanded(next(r["sql"] for r in self.s.lists if r["name"] == name))
-        self.steps.append(dict(export=file, select=select, columns=[[c, t, columns[c]] for c, t in theirs.items()], shown=shown,
-                               shape={k: about[k] for k in SHAPE if k in about}, none=self.text(about["else"]) if "else" in about else None))
+            select = self.s.expanded(next(r["sql"] for r in self.s.lists if r["name"] == name))
+        self.steps.append(dict(export=file, select=select, map=map_file(about, [(c, t, columns[c]) for c, t in theirs.items()], about["file"]), none=self.text(about["else"]) if "else" in about else None))
 
     def run(self, about):
         """A statement of SQL, for what the words cannot say."""
