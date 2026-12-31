@@ -678,6 +678,14 @@ Home of all of them: `labtalk/registries/portal_recall_graph.yaml`. Entry added 
   scheduled tasks and nightly backup (named for the owner, Derald Grimwood). Entry added
   2026-12-13. Home: `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md`
   (the host's scheduled-task inventory).
+- **DotTalking** -- programming in Dot, the planned object-oriented database language for
+  `.prg` files. The language is named Dot; DotTalking is only the phrase for writing it, and it
+  is not DotTalk++, the program. Dot is in design and does not run yet. Owner wording
+  2026-12-31. Home: `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_PARADIGM_RFC_V1.md`
+  (the design's starting point).
+- **DotScripting** -- writing DotScript, the `.dts` script language that runs today; the
+  companion phrase to DotTalking. Owner wording 2026-12-31. Home:
+  `docs/manuals/developer/dev/dev-06-dotscript.md`.
 
 ## Reached by
 
