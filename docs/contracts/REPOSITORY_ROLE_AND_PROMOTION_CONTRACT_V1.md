@@ -22,6 +22,7 @@ snapshot from being mistaken for interchangeable Git worktrees or branches.
 | `D:\code\ccode` | `development` | Sole development and authoring authority | `development` only |
 | `C:\x64base` | `main` | Sterilized publication staging | `main` only |
 | `D:\dev\x64base-site` | `claude/project-thread-s6mew5` | Website source tree (the dev folder) | `claude/project-thread-s6mew5`; site lane branches by pull request |
+| `D:\dev\x64base-site-sandbox` | `sandbox/site-streamline` | Website redesign (AIF-214): all new web work until it is live (owner, 2026-12-30); never published from here | `sandbox/site-streamline`; lane branches by pull request |
 | `github.com/deraldg/x64base` | `main` | Public snapshot | not an authoring authority |
 
 `D:\code\ccode` defines active development truth. `C:\x64base` is a controlled
