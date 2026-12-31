@@ -52,6 +52,10 @@
 //     evidence it existed. Previously one sentence covered all three, and the
 //     log was removed regardless.
 //   USE with an argument it cannot use still shows usage.
+//   A USE that opens nothing records an error (2026-12-30): STOP_ON_ERROR ERROR
+//   stops the script there, ERROR_STATE() reads ERROR, and a script's SQL
+//   transaction cannot be committed after it. A table that is open in another
+//   area records a warning; one that is open in this area records nothing.
 //   USE REFUSES arguments it does not recognize, by name (AIF-121). It used to
 //   ignore them and open into the current area anyway, which destroyed that
 //   area's occupant silently -- the reason IN <n> exists here at all.
@@ -110,6 +114,7 @@
 #include <sstream>
 #include <string>
 #include <filesystem>
+#include "xbase_error_context.hpp"
 #include <system_error>   // std::error_code -- used by the USE existence guard
 #include <algorithm>
 #include <cctype>
@@ -865,16 +870,19 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
         cli::cmdout::print_line(
             "  Nothing was opened. USE used to ignore what it did not understand "
             "and open into the current area anyway (AIF-121).");
+        xbase::error::set_last_error(xbase::error::e_table_not_opened());
         return;
     }
     if (!tail.in_problem.empty()) {
         cli::cmdout::print_line("USE: refused -- " + tail.in_problem + ". Nothing was opened.");
+        xbase::error::set_last_error(xbase::error::e_table_not_opened());
         return;
     }
 
     const std::string alias_requested = tail.alias;
     if (tail.alias_malformed) {
         cli::cmdout::print_line("USE: ALIAS requires a name (USE <table> [AGAIN] ALIAS <name>).");
+        xbase::error::set_last_error(xbase::error::e_table_not_opened());
         return;
     }
     if (!alias_requested.empty() && !alias_is_addressable(alias_requested)) {
@@ -882,6 +890,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
             "USE: refused -- alias '" + alias_requested +
             "' is all digits, and SELECT would read it as an area number. "
             "Nothing was opened.");
+        xbase::error::set_last_error(xbase::error::e_table_not_opened());
         return;
     }
 
@@ -895,6 +904,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
         auto* eng = shell_engine();
         if (!eng) {
             cli::cmdout::print_line("USE: refused -- engine unavailable. Nothing was opened.");
+            xbase::error::set_last_error(xbase::error::e_table_not_opened());
             return;
         }
         long long want = tail.in_area;
@@ -909,6 +919,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
                 cli::cmdout::print_line(
                     "USE: refused -- IN FREE found no unoccupied area (all " +
                     std::to_string(xbase::MAX_AREA) + " are in use). Nothing was opened.");
+                xbase::error::set_last_error(xbase::error::e_table_not_opened());
                 return;
             }
             want = free_slot;
@@ -923,6 +934,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
             cli::cmdout::print_line(
                 "USE: refused -- area " + std::to_string(want) + " is out of range (0.." +
                 std::to_string(xbase::MAX_AREA - 1) + "). Nothing was opened.");
+            xbase::error::set_last_error(xbase::error::e_table_not_opened());
             return;
         }
         try {
@@ -931,6 +943,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
             cli::cmdout::print_line(
                 "USE: refused -- area " + std::to_string(want) +
                 " is unreachable. Nothing was opened.");
+            xbase::error::set_last_error(xbase::error::e_table_not_opened());
             return;
         }
     }
@@ -996,6 +1009,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
             cli::cmdout::print_line(
                 "USE: add AGAIN to open a second work area on the same file "
                 "(physical order).");
+            xbase::error::set_last_error(xbase::error::w_table_open_elsewhere());
             return; // no-op by design
         }
         // MEMO REFUSAL, HOISTED (corrected 2026-08-12, found by its own spec).
@@ -1026,6 +1040,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
                     " carries memo fields, and a second sidecar writer would "
                     "interleave appends. Nothing was opened, and area " +
                     std::to_string(cur_slot) + " is untouched.");
+                xbase::error::set_last_error(xbase::error::e_table_not_opened());
                 return;
             }
         }
@@ -1062,6 +1077,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
                 std::to_string(holder) + " in this workspace (" +
                 xbase::workspace::name_of(scope) + "). Choose another, or close "
                 "that area. Nothing was opened.");
+            xbase::error::set_last_error(xbase::error::e_table_not_opened());
             return;
         }
 
@@ -1083,6 +1099,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
                 cli::cmdout::print_line(
                     "USE: refused -- cannot derive a free alias from '" + stem +
                     "'. Give one explicitly with ALIAS. Nothing was opened.");
+                xbase::error::set_last_error(xbase::error::e_table_not_opened());
                 return;
             }
             cli::cmdout::print_line(
@@ -1141,6 +1158,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
             cli::cmdout::print_line(
                 "USE: nothing was opened, and area " + std::to_string(cur_slot) +
                 " is untouched.");
+            xbase::error::set_last_error(xbase::error::e_table_not_opened());
             return;
         }
     }
@@ -1159,9 +1177,11 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::UseOpenFailedWithReasonText,
             {{"reason", ex.what()}});
+        xbase::error::set_last_error(xbase::error::e_table_not_opened());
         return;
     } catch (...) {
         cli::cmdout::print_message(dottalk::helpdata::MessageId::UseOpenFailedText);
+        xbase::error::set_last_error(xbase::error::e_table_not_opened());
         return;
     }
 

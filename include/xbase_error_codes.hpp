@@ -209,6 +209,24 @@ constexpr code e_sql_statement_refused() noexcept
     return make_code(severity::error, facility::cli, 0x000B);
 }
 
+// LOCK did not get the lock it asked for.
+constexpr code e_lock_refused() noexcept
+{
+    return make_code(severity::error, facility::cli, 0x000C);
+}
+
+// USE did not open the table it was given.
+constexpr code e_table_not_opened() noexcept
+{
+    return make_code(severity::error, facility::cli, 0x000D);
+}
+
+// USE opened nothing, because the table is open in another work area.
+constexpr code w_table_open_elsewhere() noexcept
+{
+    return make_code(severity::warning, facility::cli, 0x000E);
+}
+
 // IO
 constexpr code e_io_write_failed() noexcept
 {
@@ -305,6 +323,15 @@ inline std::string to_string(code c)
         case w_order_fallback_physical().value:
             return "Falling back to physical order.";
 
+        case e_lock_refused().value:
+            return "Lock not granted.";
+
+        case e_table_not_opened().value:
+            return "Table not opened.";
+
+        case w_table_open_elsewhere().value:
+            return "Table is already open in another work area.";
+
         case e_io_write_failed().value:
             return "I/O write failed.";
 
@@ -345,6 +372,9 @@ inline const char* symbol(code c) noexcept
         case e_order_unavailable().value:                 return "E_ORDER_UNAVAILABLE";
         case w_for_clause_ignored().value:                return "W_FOR_CLAUSE_IGNORED";
         case w_order_fallback_physical().value:           return "W_ORDER_FALLBACK_PHYSICAL";
+        case e_lock_refused().value:                      return "E_LOCK_REFUSED";
+        case e_table_not_opened().value:                  return "E_TABLE_NOT_OPENED";
+        case w_table_open_elsewhere().value:              return "W_TABLE_OPEN_ELSEWHERE";
         case e_io_write_failed().value:                   return "E_IO_WRITE_FAILED";
         default:                                          return "E_UNRECOGNIZED";
     }

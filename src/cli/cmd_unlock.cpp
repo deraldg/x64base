@@ -41,6 +41,7 @@
 //   reader lease, and the table lock of an open SQLSEL/ODBC write transaction
 //   (its COMMIT or ROLLBACK releases it).
 //   UNLOCK <recno> releases one record lock; UNLOCK TABLE only the table lock.
+//   A lock another session holds stays, and UNLOCK says who holds it.
 //   A lock that protects a change waiting under TABLE ON stays until COMMIT or
 //   ROLLBACK, and UNLOCK says so.
 //
@@ -75,6 +76,16 @@ static std::string read_rest(std::istringstream& iss) {
     std::string s; std::getline(iss >> std::ws, s); return textio::trim(s);
 }
 static std::string up(std::string s) { for (auto& c: s) c = (char)std::toupper((unsigned char)c); return s; }
+
+// True, and said so, when what UNLOCK was asked to release belongs to another
+// session: its lock stays, so "unlocked" would be false (2026-12-30).
+static bool held_by_another(const std::string& what, const xbase::locks::LockHolder& h)
+{
+    if (h.owner_id.empty() || h.owner_id == xbase::locks::current_owner().id) return false;
+    cli::cmdout::print_line("UNLOCK: nothing released. " + what + " is locked by " +
+                            (h.has_member ? h.member + " (" + h.owner_id + ")" : h.owner_id) + ".");
+    return true;
+}
 
 static void print_unlock_usage_contract()
 {
@@ -133,6 +144,8 @@ void cmd_UNLOCK(xbase::DbArea& a, std::istringstream& iss) {
             return;
         }
         xbase::locks::unlock_table(a);
+        xbase::locks::LockHolder h;
+        if (xbase::locks::table_lock_holder(a, &h) && held_by_another("The table", h)) return;
         cli::cmdout::print_message(dottalk::helpdata::MessageId::UnlockTableUnlockedText);
         return;
     }
@@ -141,6 +154,9 @@ void cmd_UNLOCK(xbase::DbArea& a, std::istringstream& iss) {
     try {
         std::uint64_t n = std::stoull(rest);
         xbase::locks::unlock_record(a, n);
+        xbase::locks::LockHolder h;
+        if (xbase::locks::record_lock_holder(a, n, &h) &&
+            held_by_another("Record " + std::to_string(n), h)) return;
         if (xbase::locks::holds_record_staged(a, n, xbase::locks::current_owner())) {
             cli::cmdout::print_line("UNLOCK: record " + std::to_string(n) +
                 " has a waiting change and stays locked until COMMIT or ROLLBACK.");

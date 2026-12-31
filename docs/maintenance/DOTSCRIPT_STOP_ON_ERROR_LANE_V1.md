@@ -109,6 +109,26 @@ statement used to run on; it now stops. Default OFF is unchanged.
 
 Tests: spec `TXN_ABORT`; `src/tests/test_half_saved_transaction_cli.py`.
 
+## Added 2026-12-30 PT: a refused LOCK and a failed USE
+
+Both only printed a message, so a script went on without its lock or its table
+(found while writing the lesson "Where Does the Counter Live?"; owner "fix",
+2026-12-30). One slice of E4b (AIF-219); the rest of E4b stays planned for v2.
+
+- LOCK not granted, or with no table or record: error (`e_lock_refused`,
+  `e_no_table_open`, `e_invalid_current_record`).
+- USE that opens nothing, also when waiting changes made it "canceled": error
+  (`e_table_not_opened`).
+- USE of a table open in another area: warning (`w_table_open_elsewhere`), because
+  the script would go on in the table that is current. In the same area: nothing.
+- UNLOCK says who holds a lock it did not release. It records nothing.
+
+**Behavior change:** a script that sets STOP_ON_ERROR stops there, and a SQL
+transaction of a script with such an error is not saved (SET TXNABORT). Default
+OFF is otherwise unchanged; ERROR_STATE() and ERROR_GEN() see all of them.
+
+Test: `src/tests/test_refused_lock_and_use_cli.py`.
+
 ## Provenance pointers
 
 - Error/severity: `include/xbase_error_codes.hpp`, `include/xbase_error_context.hpp`.
