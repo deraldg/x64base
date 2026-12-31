@@ -67,7 +67,9 @@ SQLSEL statement there, and the table lock of a big job had the same fault.
 The SQL server and the ODBC driver open a table once for each connection and cannot reach this through two areas.
 
 COMMIT, cloud Linux, unoptimized build, 1,000 records, medians, before -> after: one record 0.57 -> 0.55 ms; 90 records
-3.47 -> 4.13 ms; 90 beside another program's change 3.83 -> 4.43 ms; `REPLACE ALL` 16.0 -> 15.8 ms. Windows is owed.
+3.47 -> 4.13 ms; 90 beside another program's change 3.83 -> 4.43 ms; `REPLACE ALL` 16.0 -> 15.8 ms.
+Grimwood, medians of six: 6.6 -> 9.6 ms, 85 -> 105 ms, 100 -> 122 ms, 56 -> 56 ms. The machine was not idle, and an
+earlier run had the first two faster after the repair, so the sizes are approximate. The test passes there, 43 of 43.
 
 ## What stays open
 
