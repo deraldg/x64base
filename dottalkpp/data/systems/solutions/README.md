@@ -178,8 +178,8 @@ holds is the real work. Do it in four steps, and let the program check each one.
    and examples. For a file without separators it shows the first lines under a ruler, and the places that are always empty.
 2. **Name.** Ask the customer what each column means. Ask for two things they know by heart: how many rows there are, and a total.
 3. **Map.** Say which old column fills which of ours. What nobody needs is named too, so that nothing is lost in silence.
-4. **Prove.** The program counts and adds up, loads the rows, and reads every value back from the engine to compare it. Then put a few rows
-   the customer knows under `try`.
+4. **Prove.** DotTalk++ reads the old file, and compares the rows and the totals with what the customer said before it loads anything. Then the
+   table itself is asked for both again. Put a few rows the customer knows under `try`.
 
 ```yaml
 kept:
@@ -214,7 +214,7 @@ kept:
 | `table` | which table of a SQLite file (`.db`, `.sqlite`) |
 | `encoding` | `utf-8` when left out; `windows-1252`, or `cp437` and `cp850` for DOS files |
 | `dates` | how their days are written, such as `MM/DD/YYYY` or `YYYYMMDD`. A year of two digits is refused: it does not say its century |
-| `decimal` | `comma` when they write 1.234,50 |
+| `decimal` | `comma` when they write 1.234,50. In JSON and SQLite, numbers are plain unless you say `point` or `comma` |
 | `cents` | columns without a point, where 0001299 is 12.99 |
 | `empty` | words that mean nothing was filled in |
 | `change` | their codes, and ours |
@@ -222,7 +222,11 @@ kept:
 
 Spaces before and after a value are dropped. It reads `.csv`, other separated text, lines of fixed lengths, `.json` (a list of rows, or one row on each line) and SQLite.
 From Access, Excel or a database server, save the table as CSV first.
-A problem is named with its line in the old file, and nothing is loaded until every one is solved.
+A yes or no in JSON arrives as `true` or `false`; `change` turns it into your word.
+A problem is named with its line in the old file, the first eight at once, and that file is not loaded until every one is solved.
+
+What you write under `import` becomes a map file, `app/tables/<table>.map`, and the engine's own `IMPORTSQL MAP` reads the old file by it.
+No other program changes the data on the way. The same map works by hand in DotTalk++: `IMPORTSQL MAP CHECK` shows what would come in and writes nothing.
 
 **Real customers' files** hold real people. Put them in a folder `private` inside your solution (`file: private/members.csv`): git ignores it.
 What the app makes from them, in `app`, is ignored too. Do not put such rows under `try`, and do not give the file to an AI
@@ -258,8 +262,8 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - A page shows one list. The layout is always pages, buttons and a list.
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
 - `decide` gives a word. It cannot choose between different steps.
-- `import` and `export` read and shape files in Python. The engine's `IMPORTSQL FILE` loads the rows and its SQL gives them back. Its own `EXPORT` writes a
-  whole table under our names, and `IMPORTSQL` reads no fixed lengths and maps no names yet. As the engine learns these, the work moves there.
+- `export` shapes its files in Python, because the engine's own `EXPORT` writes a whole table under our names. As the engine learns more, the work moves there.
+  `import` has moved.
 - `send` and `approve` are not words yet. `export` makes a file, and a person takes it from there.
 - `export` makes no Excel or SQLite file, and does not write into another database.
 - `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.
@@ -270,7 +274,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 
 - `solution.py`: reads the file, makes the app, tries the cases
 - `solution_words.py`: the words, checked against the tables and turned into steps
-- `solution_import.py`: reads a customer's old file, and maps it to our columns
+- `solution_import.py`: shows a customer's old file, and writes the map file by which the engine reads it
 - `solution_export.py`: makes a file for somebody else, and proves it
 - `solution_work.py`: carries out the steps when a button is pressed
 - `test_solution.py`: mistakes that must be named, and rules that must go wrong when broken.

@@ -11,6 +11,8 @@ They are byte exact (`.gitattributes` keeps git off them).
 | `loans.csv`, `loans_tab.map` | tabs, and no line of names |
 | `loans.ndjson`, `loans_json.map` | one JSON object a line, with a null |
 | `loans_sqlite.map` | a table in a SQLite file that the spec itself writes with `EXPORT` |
+| `no key.csv`, `numbered.map` | a name with a space, and rows without a key that get 1, 2, 3 |
+| `many.csv`, `bad_many.map` | ten wrong lines: eight are named, two are counted |
 | `odd.csv`, `ok.csv`, `bad_*.map` | one thing wrong each; every one is refused, by name |
 
 The spec builds IMB, IMM and IML under `dbf/` and erases them at both ends.

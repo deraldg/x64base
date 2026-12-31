@@ -72,7 +72,7 @@ class Solution:
     """solution.yaml, read and checked. problems: a sentence for each thing to fix."""
 
     def __init__(self, path):
-        self.problems, self.folder, self.brought = [], path.parent, {}
+        self.problems, self.folder, self.brought = [], path.parent, {}      # brought: the tables that come from an old file
         try:
             self.doc = yaml.load(path.read_text(encoding="utf-8"), Words)
         except yaml.MarkedYAMLError as e:
@@ -248,16 +248,22 @@ class Solution:
             self.tables[name] = dict(desc=t.get("about") or name.capitalize(), pk=[cols[0][0]], fks=fks,
                                      cols=[(c, typ, "may be empty" in more, cap) for c, _k, typ, cap, more in cols])
             if t.get("import"):
-                self.rows[name] = self.old_rows(name, cols, t, where)
+                if t.get("rows"):
+                    self.say(where, "has rows and import. Its rows come from one place")
+                spec = self.part(t, "import", where)
+                self.brought[name] = dict(file=spec.get("file"), rows=spec.get("rows"), totals=self.part(spec, "totals", where),
+                                          map=solution_import.map_file(self, name, cols, spec, f"{where}, import", self.folder))
+                self.rows[name] = []
             else:
                 self.rows[name] = self.start_rows(name, cols, self.part(t, "rows", where, list), where)
         for name, t in self.tables.items():
             for (col,), parent, _key in t["fks"]:
-                at, there, first = [c[0] for c in t["cols"]].index(col), {r[0] for r in self.rows.get(parent, ())}, len(self.problems)
+                if parent in self.brought:              # the engine has those keys, and refuses a row without one
+                    continue
+                at, there = [c[0] for c in t["cols"]].index(col), {r[0] for r in self.rows.get(parent, ())}
                 for r in self.rows[name]:
-                    if r[at] and r[at] not in there and (there or parent not in self.brought):       # an old file that did not come in has been named
+                    if r[at] and r[at] not in there:
                         self.say(f"kept, {name}", f"the row {r[0]} has {col} {r[at]}, which is not in {parent}")
-                self.few(first, f"kept, {name}")
         # ---- output, and what a box offers
         self.lists, self.pages = [], []
         for name in self.outputs:
@@ -290,26 +296,10 @@ class Solution:
         for n, case in enumerate(self.cases, 1):
             self.case(f"try, case {n}", case)
 
-    def few(self, first, where):
-        """A file with one wrong habit has it on every line: name some, count the rest."""
-        if (more := len(self.problems) - first - solution_import.SAID) > 1:
-            self.problems[first + solution_import.SAID:] = [f"{where}: and {more} more like these"]
-
-    def old_rows(self, name, cols, t, where):
-        """The rows from a customer's old file: solution_import.py."""
-        if t.get("rows"):
-            self.say(where, "has rows and import. Its rows come from one place")
-        spec, first = self.part(t, "import", where), len(self.problems)
-        rows, lines = solution_import.bring_in(self, name, cols, spec, f"{where}, import", self.folder)
-        rows = self.start_rows(name, cols, rows, where, lines)
-        self.few(first, where)
-        self.brought[name] = spec.get("file")
-        return rows
-
-    def start_rows(self, name, cols, rows, where, lines=()):
+    def start_rows(self, name, cols, rows, where):
         out = []
         for n, row in enumerate(rows, 1):
-            here = f"{where}, {lines[n - 1]}" if lines else f"{where}, row {n}"
+            here = f"{where}, row {n}"
             if not isinstance(row, list) or len(row) != len(cols) or not all(isinstance(v, str) for v in row):
                 self.say(here, f"needs {len(cols)} values: {', '.join(c[0] for c in cols)}")
                 continue
@@ -448,12 +438,19 @@ class SolutionApp(App):
 
     def files(self):
         out, s, app = super().files(), self.s, self.folder
-        plan = dict(solution=s.name, numbers=s.numbers, tables={t: dict(pk=v["pk"]) for t, v in s.tables.items()}, rows=s.rows,
+        old = {t: f"systems/{self.bundle}/{b['file']}" for t, b in s.brought.items()}
+        script = app / "tables" / f"{self.low}_app_tables.dts"
+        for t, path in old.items():                     # the engine reads the old file itself, by the map
+            feed = f"IMPORTSQL FILE {self.rel}/feed/{t}.psv TO {t} DELIM PIPE NULL AS \\N"
+            assert feed in out[script], feed
+            out[script] = out[script].replace(feed, f'IMPORTSQL MAP LOAD {self.rel}/tables/{t}.map "{path}" TO {t}')
+            out[app / "tables" / f"{t}.map"] = s.brought[t]["map"]
+        plan = dict(solution=s.name, numbers=s.numbers, tables={t: dict(pk=v["pk"]) for t, v in s.tables.items()}, rows={t: r for t, r in s.rows.items() if t not in old},
                     dates={t: [i for i, c in enumerate(v["cols"]) if c[1] == "D"] for t, v in s.tables.items()}, heads={t: [c[0] for c in v["cols"]] for t, v in s.tables.items()},
                     forms=s.plan)
         out[app / "plan.json"] = as_json(plan)
-        # the launcher makes a new data copy when tables/ changes, so make.py carries a mark of the rows and the captions too
-        mark = hashlib.sha256(json.dumps([s.rows, sorted((p.name, t) for p, t in out.items() if p.parent.name == "display")]).encode()).hexdigest()[:16]
+        # the launcher makes a new data copy when tables/ changes, so make.py carries a mark of the rows, the old files and the captions too
+        mark = hashlib.sha256(json.dumps([s.rows, [hashlib.sha256((s.folder / b["file"]).read_bytes()).hexdigest() for b in s.brought.values()], sorted((p.name, t) for p, t in out.items() if p.parent.name == "display")]).encode()).hexdigest()[:16]
         kit = 'sys.path[:0] = [str(APP.parents[1]), str(APP.parents[2])]\n'
         out[app / "tables" / "make.py"] = (f'"""{self.made}\nThe rows the app starts with. The launcher runs it. Rows and captions: {mark}"""\nimport sys\nfrom pathlib import Path\n\n'
                                            f"APP = Path(__file__).resolve().parents[1]\n{kit}from solution import write_rows  # noqa: E402\n\nwrite_rows(APP)\n")
@@ -496,7 +493,7 @@ def make(s, app, program):
     want = maker.files()
     for d in ("tables", "display", "screens", "menu", "work", "feed"):     # what an older solution.yaml made and this one does not
         for p in (app / d).glob("*"):
-            if p.is_file() and p not in want and p.suffix in (".json", ".psv", ".csv"):
+            if p.is_file() and p not in want and p.suffix in (".json", ".psv", ".csv", ".map"):
                 p.unlink()
     for p, text in want.items():
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -539,10 +536,10 @@ def lines_of(path):
     return path.read_bytes().rstrip(b"\x1a").replace(b"\r\n", b"\n").rstrip(b"\n").split(b"\n")
 
 
-def exact(v, typ):
-    """A value as it is kept, to compare with an old file. Unlike shown, this rounds nothing."""
-    v = "" if v is None else str(v).strip()
-    return Decimal(v) if v and typ[0] in "IN" else f"{day_of(v):%Y%m%d}" if v and typ == "D" else v
+def refusal(said, table):
+    """Why the engine did not take an old file, in its own words, or None."""
+    part = said.partition(f"Target: {table}\n")[2].partition("IMPORTSQL command invoked")[0].partition("IMPORT: REFUSED\n")[2]
+    return "\n         ".join(re.match(r"((?:  .*\n)*)", part)[1].replace("\n  ", "\n").strip().split("\n")) or None
 
 
 def try_cases(s, maker, program):
@@ -573,14 +570,20 @@ def try_cases(s, maker, program):
             finally:
                 data.close()
 
+        no = {t: why for t in s.tables if (why := refusal(said, t))}
+        for t, why in no.items():                       # a table that needs one of these was refused for that alone
+            if not any(f"names no record of {other} " in why for other in no):
+                tell(False, f"{t} from {s.brought[t]['file'] if t in s.brought else 'its rows in solution.yaml'}", why)
+        if no:
+            return wrong
         counted = ask(*(f"SELECT COUNT(*) FROM {t}" for t in s.tables))
         for t, n in zip(s.tables, counted):
-            tell(int(float(n[0][0])) == len(s.rows[t]), f"{t} starts with {len(s.rows[t])} rows", f"it has {n[0][0]}. The engine said:\n{said[-800:]}")
-        for t, old in s.brought.items():                # read back what the engine keeps, and compare it with the old file, value by value
-            kinds = [c[1] for c in s.tables[t]["cols"]]
-            there = {r[0]: r for r in ([exact(v, k) for v, k in zip(r, kinds)] for r in ask(f"SELECT {', '.join(c[0] for c in s.tables[t]['cols'])} FROM {t}")[0])}
-            off = [r[0] for r in s.rows[t] if there.get(exact(r[0], kinds[0])) != [exact(v, k) for v, k in zip(r, kinds)]]
-            tell(not off, f"{t} came in from {old}: {len(s.rows[t])} rows, every value the same", f"these differ: {', '.join(off[:8])}")
+            want = int(s.brought[t]["rows"]) if t in s.brought else len(s.rows[t])
+            tell(int(float(n[0][0])) == want, f"{t} starts with {want} rows" + (f", from {s.brought[t]['file']}" if t in s.brought else ""), f"it has {n[0][0]}. The engine said:\n{said[-800:]}")
+        for t, b in s.brought.items():                  # the engine checked the totals in the file. This asks the table
+            for col, total in b["totals"].items():
+                has = ask(f"SELECT SUM({col}) FROM {t}")[0][0][0]
+                tell(Decimal(str(has or 0)) == Decimal(total), f"{t}: {col} adds up to {total}", f"the table has {has}")
         for name, sql in views.values():
             label = ("output " if name.startswith("V_") else "choices ") + name[2:]
             try:

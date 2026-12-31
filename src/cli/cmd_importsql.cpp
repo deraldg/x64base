@@ -121,7 +121,8 @@
 //   are written, codes to change, columns left out, and the rows and totals the
 //   file must have; include/cli/import_map.hpp lists it all. Nothing is guessed
 //   or dropped in silence: a column, value, count or total the map does not
-//   account for refuses the file. An empty cell is NULL in a field declared NULL
+//   account for refuses the file, and the first eight lines that are wrong are
+//   named at once. A file name with a space goes in double quotes. An empty cell is NULL in a field declared NULL
 //   and blank elsewhere. CHECK goes through every step of LOAD but the writing,
 //   and shows each field with its column and first value. LOAD then keeps every
 //   rule of IMPORTSQL FILE: all or nothing, the key, the fence.
@@ -173,6 +174,7 @@
 #include "cmd_importsql.hpp"
 
 #include <algorithm>
+#include <iomanip>
 #include "csv.hpp"
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -1625,15 +1627,30 @@ namespace
                 return source_next(cells, line);
             if (!mapError.empty())
                 return false;
-            std::vector<std::string> theirs;
-            if (!held.empty())
+            // A row that is wrong is passed over to look at the ones after it.
+            constexpr std::size_t kNamed = 8;
+            std::size_t wrong = 0;
+            for (;;)
             {
-                theirs.swap(held);
-                line = heldLine;
+                std::vector<std::string> theirs;
+                std::string why;
+                if (!held.empty())
+                {
+                    theirs.swap(held);
+                    line = heldLine;
+                }
+                else if (!source_next(theirs, line))
+                    break;
+                if (g_map->row(theirs, line, kJsonNull, cells, why))
+                {
+                    if (wrong == 0) return true;
+                }
+                else if (++wrong <= kNamed)
+                    mapError += (mapError.empty() ? "" : "\n  ") + why;
             }
-            else if (!source_next(theirs, line))
-                return false;
-            return g_map->row(theirs, line, kJsonNull, cells, mapError);
+            if (wrong > kNamed)
+                mapError += "\n  and " + std::to_string(wrong - kNamed) + " more lines that are wrong";
+            return false;
         }
 
         bool source_header(std::vector<std::string>& cells, std::size_t& line)
@@ -3436,7 +3453,12 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
     else if (mode == "MAP")
     {
         std::string sub, mapfile, file, toKw, table, more;
-        iss >> sub >> mapfile >> file >> toKw >> table >> more;
+        // A name with a space in it goes in double quotes.
+        auto name = [&](std::string& s) { iss >> std::quoted(s, '"', '\0'); };
+        iss >> sub;
+        name(mapfile);
+        name(file);
+        iss >> toKw >> table >> more;
         const std::string verb = normalize_field_name(sub);
 
         std::cout << message_text(MessageId::ImportSqlMapMode);

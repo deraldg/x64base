@@ -2370,7 +2370,7 @@ constexpr RegressionSpec kRegressionSpecs[] = {
     {
         "IMPORT_MAP",
         "import_map_regression.dts",
-        "SOMEBODY ELSE'S FILE, BY A MAP FILE (2026-12-31 PT, DQ-0413, AIF-206). IMPORTSQL MAP printed its words and reported success without doing anything (OI-075). Now a map file says which of their columns feeds which field, how days and amounts are written, which codes change, what is left out, and the rows and totals the file must have; MAP CHECK goes through it all and writes nothing, MAP LOAD writes. IM_ markers for fixed places in code page 437, a semicolon file with decimal commas and two-digit years, tabs without a line of names, NDJSON and SQLite, and the refusals, each graded by its reason: a column nobody named, a day that is no day, more decimals than the field, bytes that are not UTF-8, another number of rows, another total, a two-digit year without its century, a word the map file does not have, no map file, the PRIMARY key. Self-contained (dottalkpp/data/systems/importmap_fixture); mints no catalog row.",
+        "SOMEBODY ELSE'S FILE, BY A MAP FILE (2026-12-31 PT, DQ-0413, AIF-206). IMPORTSQL MAP printed its words and reported success without doing anything (OI-075). Now a map file says which of their columns feeds which field, how days and amounts are written, which codes change, what is left out, and the rows and totals the file must have; MAP CHECK goes through it all and writes nothing, MAP LOAD writes. IM_ markers for fixed places in code page 437, a semicolon file with decimal commas and two-digit years, tabs without a line of names, NDJSON and SQLite, and the refusals, each graded by its reason: a column nobody named, a day that is no day, more decimals than the field, bytes that are not UTF-8, another number of rows, another total, a two-digit year without its century, a word the map file does not have, no map file, the PRIMARY key, and ten wrong lines in one file, of which eight are named. Rows without a key are numbered. Self-contained (dottalkpp/data/systems/importmap_fixture); mints no catalog row.",
         false,
         false,
         RegressionValidator::RulesDbV1,
@@ -13277,7 +13277,7 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
         return validate_true_marker_contract(transcript, "IMPORTSQL_HEADER", "IH_", kExpected);
     }
     if (name == "IMPORT_MAP") {
-        static constexpr std::array<const char*, 13> kExpected = {{
+        static constexpr std::array<const char*, 15> kExpected = {{
             "IM_T1_check_writes_nothing",
             "IM_T2_places_days_and_cents",
             "IM_T3_code_page_437_became_utf8",
@@ -13290,7 +13290,9 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
             "IM_T10_ndjson_with_a_null",
             "IM_T11_sqlite_table",
             "IM_T12_nothing_refused_came_in",
-            "IM_T13_primary_key_refused"
+            "IM_T13_primary_key_refused",
+            "IM_T14_rows_are_numbered",
+            "IM_T15_wrong_lines_refused"
         }};
         bool ok = true;
         std::error_code ec;
@@ -13306,6 +13308,8 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
                                 "CENTURY says which hundred years",
                                 "map file, line 3: [FILE] has no DATE",
                                 "there is no map file",
+                                "line 10, town: 'day 9' is no day",
+                                "and 2 more lines that are wrong",
                                 "Expected syntax: IMPORTSQL MAP CHECK|LOAD"}) {
             if (transcript.find(why) != std::string::npos) continue;
             std::cout << "IMPORT_MAP: FAIL -- missing words: " << why << "\n";

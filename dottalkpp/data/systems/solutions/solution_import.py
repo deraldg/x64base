@@ -1,7 +1,7 @@
 # @dottalk.file v1
 # subsystem: gui
 # layer: tool
-# owns: reading a customer's old file for a solution: look at it, map it to our columns, prove that all of it came in
+# owns: a customer's old file for a solution: look at it, and write the map file by which the engine reads it
 # project: project.x64base.gui
 # lane: AIF-120
 # owner: member.derald
@@ -9,10 +9,11 @@
 # invoked_by: solution.py, for a kept table with an import part, and for --look
 """The rows of a kept table can come from an old file: delimited text, fixed-width text, JSON or SQLite. The old file is only read.
 
-Working out what such a file holds is the real work, so nothing is guessed and nothing is dropped in silence. A column nobody mapped, a line of
-another length, a day that is no day, a file with more rows than the customer said: each is named, with its line.
+The engine reads it: map_file turns the import part of solution.yaml into a map file, and the script of the app's tables has
+IMPORTSQL MAP LOAD <map file> <old file> TO <table>. The readers here serve the first look, and solution_export.py, which proves a new file with them.
 
-This only reads and maps. The engine makes and loads the tables, as for every other solution, and solution.py reads them back and compares every value.
+Working out what such a file holds is the real work, so nothing is guessed and nothing is dropped in silence. A column nobody mapped, a line of
+another length, a day that is no day, a file with more rows than the customer said: the engine names each, with its line, and loads nothing.
 """
 from __future__ import annotations
 
@@ -29,7 +30,6 @@ ENCODINGS = ("utf-8", "windows-1252", "cp437", "cp850")
 PARTS = ("file", "rows", "columns", "left out", "table", "fixed", "separator", "encoding", "dates", "decimal", "empty", "change", "cents", "number", "totals")
 KINDS = {".csv": "delimited", ".tsv": "delimited", ".psv": "delimited", ".json": "json", ".ndjson": "json", ".jsonl": "json", ".db": "sqlite", ".sqlite": "sqlite", ".sqlite3": "sqlite"}
 LINE_END = re.compile(r"\r\n|\r|\n")
-SAID = 8                # how many problems of one file are named; the others are counted
 
 
 class Bad(Exception):
@@ -129,22 +129,25 @@ def from_sqlite(path, table):
         conn.close()
 
 
-def read(path, spec):
+def kind_of(path, spec):
+    """delimited, fixed, json or sqlite, and for a delimited file its separator."""
     if not path.is_file():
         raise Bad(f"there is no file {path.name} there")
-    kind = "fixed" if spec.get("fixed") else KINDS.get(path.suffix.lower())
-    if spec.get("separator") and kind != "fixed":
-        kind = "delimited"
-    if kind == "sqlite":
-        return from_sqlite(path, spec.get("table") or "")
+    kind = "fixed" if spec.get("fixed") else "delimited" if spec.get("separator") else KINDS.get(path.suffix.lower())
     if not kind:
         raise Bad(f"{path.suffix or path.name} says nothing about its kind. Write separator: comma, semicolon, tab or pipe, or fixed: with the places of each column")
+    return kind, spec.get("separator") or {".tsv": "tab", ".psv": "pipe"}.get(path.suffix.lower(), "comma")
+
+
+def read(path, spec):
+    kind, sep = kind_of(path, spec)
+    if kind == "sqlite":
+        return from_sqlite(path, spec.get("table") or "")
     text = text_of(path, spec.get("encoding") or "utf-8")
     if kind == "json":
         return from_json(text)
     if kind == "fixed":
         return fixed_width(text, spec["fixed"])
-    sep = spec.get("separator") or {".tsv": "tab", ".psv": "pipe"}.get(path.suffix.lower(), "comma")
     return delimited(text, SEPARATORS[sep])
 
 
@@ -180,74 +183,69 @@ def turned(v, kind, dates, comma):
 
 
 # ---------------------------------------------------------------- a kept table
-def bring_in(s, table, cols, spec, where, folder):
-    """The rows of the old file in the order of our columns, and where each came from. Every problem goes to s."""
+def map_file(s, table, cols, spec, where, folder):
+    """The map file for IMPORTSQL MAP, as text, or None. What is wrong in the import part goes to s; what is wrong in the old file, the engine says."""
     say = lambda what: s.say(where, what)  # noqa: E731
     s.only(spec, PARTS, where)
-    ours, name = {c[0]: c for c in cols}, spec.get("file")
-    if not isinstance(name, str) or re.match(r"[/\\]|[A-Za-z]:", name) or ".." in Path(name).parts:
+    ours, name, before = {c[0]: c for c in cols}, spec.get("file"), len(s.problems)
+    if not isinstance(name, str) or re.match(r"[/\\]|[A-Za-z]:", name) or ".." in Path(name).parts or '"' in name:
         say("file must name a file in the folder of the solution, such as old/books.csv")
-        return [], []
+        return None
     for part, allowed in (("encoding", ENCODINGS), ("separator", tuple(SEPARATORS)), ("decimal", ("point", "comma"))):
         if spec.get(part) and spec[part] not in allowed:
             say(f"{part} can be {', '.join(allowed)}")
-            return [], []
-    columns, change, totals = (s.part(spec, part, where) for part in ("columns", "change", "totals"))
-    s.part(spec, "fixed", where)
+    columns, change, totals, fixed = (s.part(spec, part, where) for part in ("columns", "change", "totals", "fixed"))
     leave, empty, cents = (s.part(spec, part, where, list) for part in ("left out", "empty", "cents"))
+    number = spec.get("number")
+    if len(s.problems) > before:
+        return None
     try:
-        dates = day_pattern(spec.get("dates") or "YYYY-MM-DD")
-        heads, rows = read(folder / name, spec)
+        day_pattern(spec.get("dates") or "YYYY-MM-DD")
+        kind, sep = kind_of(folder / name, spec)
+        fixed_width("", fixed)
+        if kind == "sqlite" and not spec.get("table"):
+            from_sqlite(folder / name, "")              # says which tables it holds
     except Bad as e:
         say(f"{name}: {e}")
-        return [], []
-    before, number = len(s.problems), spec.get("number")
+        return None
     for col in (*columns, *change, *totals, *cents, *([number] if number else [])):
         if col not in ours:
             say(f"{table} has no column {col}")
-    for theirs in (*columns.values(), *leave):
-        if theirs not in heads:
-            say(f"{name} has no column {theirs}. It has {', '.join(heads)}")
     if number and (number in columns or number != cols[0][0] or cols[0][1] != "whole"):
         say(f"number gives each row the next number, so it must be the key {cols[0][0]}, a whole number that columns does not name")
-    if lost := [h for h in heads if h not in columns.values() and h not in leave]:
-        say(f"{name} also has {', '.join(lost)}. Give each a column, or name it under left out")
     if missing := [c[0] for c in cols if c[0] not in columns and c[0] != number and "may be empty" not in c[4]]:
         say(f"nothing fills {', '.join(missing)}. Name their column, or let ours be empty")
-    if not str(spec.get("rows", "")).isdigit():
-        say(f"needs rows: how many the customer says there are. {name} has {len(rows)}")
-    elif int(spec["rows"]) != len(rows):
-        say(f"the customer says {spec['rows']} rows, and {name} has {len(rows)}")
+    if not re.fullmatch(r"\d{1,9}", str(spec.get("rows", ""))):
+        say("needs rows: how many the customer says there are")
+    if bad := next((n for n in fixed if re.search(r"[\s,]", n)), None):
+        say(f"fixed, {bad}: a name here is one word")
     for col, codes in change.items():
-        if not isinstance(codes, dict) or not all(isinstance(v, str) for v in codes.values()):
-            say(f"change, {col}: write the old value and the new one, such as {{A: active}}")
+        if not isinstance(codes, dict) or not all(isinstance(v, str) for v in codes.values()) or any("=" in k for k in codes):
+            say(f"change, {col}: write the old value and the new one, such as {{A: active}}, without the sign =")
+    words = [*columns.values(), *leave, *empty, *totals.values(), *(w for codes in change.values() if isinstance(codes, dict) for w in codes.items())]
+    if any(not isinstance(w, (str, tuple)) or "\n" in "".join(w) for w in words):
+        say("columns, left out, empty, change and totals hold plain words, each on one line")
     if len(s.problems) > before:
-        return [], []
-    out, lines, at = [], [], {h: i for i, h in enumerate(heads)}
-    for n, (line, values) in enumerate(rows, 1):
-        row = []
-        for col, kind, _typ, _cap, _more in cols:
-            v = values[at[columns[col]]] if col in columns else str(n) if col == number else ""
-            v = change.get(col, {}).get(v, v)
-            v = "" if v in empty else v
-            if col in cents and v:                      # 0001299 is 12.99: old files leave the point out
-                v = f"{v[:-2] or 0}.{v[-2:]}" if re.fullmatch(r"\d{2,}", v) else f"{v} (cents)"
-            if v and (new := turned(v, kind, dates, spec.get("decimal") == "comma")) is None:
-                say(f"{line}: {columns.get(col, col)} is {v}, and that is no {'day as ' + (spec.get('dates') or 'YYYY-MM-DD') if kind == 'date' else kind + (' amount' if kind == 'money' else '' if kind == 'number' else ' number')}")
-                row.append(None)
-                continue
-            row.append(new if v else "")
-        if None not in row:
-            out.append(row)
-            lines.append(line)
-    for col, want in totals.items():
-        i = list(ours).index(col)
-        want_n = turned(want, "money", dates, False) if ours[col][1] in ("whole", "number", "money") else None
-        if want_n is None:
-            say(f"totals, {col}: write the sum the customer has for a column of numbers, such as 4310.50")
-        elif len(out) == len(rows) and abs(sum(float(r[i] or 0) for r in out) - float(want_n)) > 0.004:
-            say(f"the customer's total of {col} is {want_n}, and {name} adds up to {sum(float(r[i] or 0) for r in out):.2f}")
-    return out, lines
+        return None
+    if kind == "json":                                  # one list, or a row on each line
+        with (folder / name).open("rb") as f:
+            sep = "json" if f.read(200).lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"[") else "ndjson"
+    q = lambda v: '"' + v.replace('"', '""') + '"'  # noqa: E731
+    form = {"fixed": "sdf", "sqlite": "sqlite"}.get(kind, "csv" if sep == "comma" else sep)
+    lines = [f"# How {name} fits {table}. Try it by hand in DotTalk++: IMPORTSQL MAP CHECK <this file> <the old file> TO {table}", "[FILE]", f"FORMAT={form.upper()}"]
+    # text may hold $1,234.50. A number in JSON or SQLite is plain, unless the solution says how it is written
+    decimal = spec.get("decimal") or ("point" if kind in ("delimited", "fixed") else "")
+    for key, value in (("PLACES", ", ".join(f"{n} {at}" for n, at in fixed.items())), ("TABLE", spec.get("table")), ("ENCODING", spec.get("encoding", "utf-8").replace("utf-8", "")),
+                       ("DATES", spec.get("dates")), ("DECIMAL", decimal.upper()), ("CENTS", ", ".join(cents)), ("EMPTY", ", ".join(map(q, empty))),
+                       ("NUMBER", number), ("LEFT OUT", ", ".join(map(q, leave))), ("ROWS", spec["rows"])):
+        if value:
+            lines.append(f"{key}={value}")
+    lines += ["", "[COLUMNS]", *(f"{ours_}={q(theirs)}" for ours_, theirs in columns.items())]
+    for col, codes in change.items():
+        lines += ["", f"[CHANGE {col}]", *(f"{q(a)}={q(b)}" for a, b in codes.items())]
+    if totals:
+        lines += ["", "[TOTALS]", *(f"{col}={v}" for col, v in totals.items())]
+    return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------- the first look

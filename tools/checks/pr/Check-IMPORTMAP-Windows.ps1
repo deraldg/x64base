@@ -1,6 +1,7 @@
 # Windows check for the IMPORTSQL MAP PR: the new spec IMPORT_MAP, the import
 # specs that must not move (SDF_IMPORT, IMPORTSQL_HEADER,
-# IMPORTSQL_CSV, IMPORTSQL_ISO, IMPORT_INDEX), then the curated suite. Builds
+# IMPORTSQL_CSV, IMPORTSQL_ISO, IMPORT_INDEX), the solution files, which load
+# their old files with MAP, then the curated suite. Builds
 # dottalkpp in the existing D:\code\ccode build (Release).
 # Fallback: revert the PR.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
@@ -73,6 +74,14 @@ try {
             elseif (Select-String -Path $log -Pattern "${s}: not graded" -Quiet) { 'NOT GRADED (ran; no validator)' }
             else { "FAIL (see $log)" }
     }
+
+    # The solution files give their old files to MAP (dottalkpp\data\systems\solutions).
+    $python = Join-Path (Get-Location) '.venv312\Scripts\python.exe'
+    $tests = Join-Path $data 'systems\solutions\test_solution.py'
+    $PSNativeCommandUseErrorActionPreference = $false
+    & $python $tests --engine $rt *>&1 | Out-File -Append -FilePath $runLog
+    $verdicts['Solution files'] = if ($LASTEXITCODE -eq 0) { 'PASS' } else { "FAIL (see $runLog)" }
+    $PSNativeCommandUseErrorActionPreference = $true
 
     # The spec's fixture folder must be left empty (the spec erases its tables).
     $left = @(Get-ChildItem -LiteralPath (Join-Path $data 'systems\importmap_fixture\dbf') -File | Where-Object { $_.Name -ne '.gitkeep' })
