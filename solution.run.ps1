@@ -1,0 +1,46 @@
+# @dottalk.file v1
+# subsystem: gui
+# layer: launcher
+# owns: root entry point for a solution: one file in, checked, tried, and its app opened
+# project: project.x64base.gui
+# lane: AIF-120
+# owner: member.derald
+# status: experimental
+# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset]
+# invoked_by: manual
+#
+#   .\solution.run.ps1                      lists the solutions
+#   .\solution.run.ps1 book_shelf           checks solution.yaml, makes the app, tries every case, and opens the app
+#   .\solution.run.ps1 book_shelf -Check    the same without opening it; ends with 0 when all went as expected
+#   .\solution.run.ps1 book_shelf -Reset    opens it on the rows it started with; the old copy is moved aside
+#
+# A thin wrapper: dottalkpp\data\systems\solutions\solution.py does the work, and
+# house_app.run.ps1 opens the app. The app is not opened when a case went wrong.
+[CmdletBinding()]
+param(
+    [Parameter(Position = 0)]
+    [string]$Name = '',
+    [switch]$Check,
+    [switch]$Reset
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false   # solution.py answers with its exit code
+$solutions = Join-Path $PSScriptRoot 'dottalkpp\data\systems\solutions'
+$python = Join-Path $PSScriptRoot '.venv312\Scripts\python.exe'
+if (-not (Test-Path -LiteralPath $python)) { throw "This needs the house Python, which is not at $python. Make it: .\make_venv.ps1" }
+$maker = Join-Path $solutions 'solution.py'
+
+if (-not $Name) {
+    & $python -I $maker
+    Write-Host 'Start one with: .\solution.run.ps1 <its name>'
+    return
+}
+& $python -I $maker $Name --engine (Join-Path $PSScriptRoot 'dottalkpp\bin\dottalkpp.exe')
+$code = $LASTEXITCODE
+if ($Check) { exit $code }
+if ($code -ne 0) { Write-Host 'The app is not opened until this is right.'; exit $code }
+
+$before = $env:HOUSE_APPS_TABLE
+$env:HOUSE_APPS_TABLE = Join-Path (Join-Path (Join-Path $solutions $Name) 'app') 'HOUSE_Apps.dbf'
+try { & (Join-Path $PSScriptRoot 'house_app.run.ps1') $Name -Reset:$Reset }
+finally { $env:HOUSE_APPS_TABLE = $before }

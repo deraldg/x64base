@@ -115,7 +115,8 @@ class App:
                 "fields": [x64_field(n, ty, True) for n, ty, _c, _h in r["cols"]]}
 
     def tables_script(self):
-        year = json.loads((self.folder.parent / "recorded" / "s4style_contract.json").read_text(encoding="utf-8"))["feeds_sha256"]
+        recorded = self.folder.parent / "recorded" / "s4style_contract.json"     # a small app has rows of its own, and no recorded year
+        year = json.loads(recorded.read_text(encoding="utf-8"))["feeds_sha256"] if recorded.is_file() else "none"
         out = ["* " + self.made,
                f"* Builds the {self.who} app's own tables. The launcher runs it from the data root when it makes a new copy,",
                "* with the DBF, INDEXES, LMDB and TMP paths set to the copy. The rows are the year make.py wrote to feed/.",
@@ -211,11 +212,11 @@ class App:
             ("&File", [("&Print this list", "Ctrl+P", "file.print_list", "", "Opens the list on screen in your browser, to print"), line,
                        ("&Commit edits", "Ctrl+S", "row.commit", "", "Write the changes you made in this list"),
                        ("&Roll back edits", "", "row.rollback", "", "Drop the changes you made in this list"), line,
-                       ("&Open table...", "Ctrl+O", "file.open_table", "", "Open any table of the company"), line, ("E&xit", "Alt+F4", "file.exit", "", "Close the app")]),
+                       ("&Open table...", "Ctrl+O", "file.open_table", "", f"Open any table of the {getattr(self.design, 'PLACE', 'company')}"), line, ("E&xit", "Alt+F4", "file.exit", "", "Close the app")]),
             ("&Edit", [("&Copy row", "Ctrl+C", "edit.copy", "", "Copy the selected row to the clipboard"), ("&Edit value...", "", "row.edit", "", "Change one value in the selected row (F2)")]),
             *self.design.menus(do, line),
             ("&Go to", [go(self.design.TODAY, "Ctrl+1")] + [go((s[0], s[1]), f"Ctrl+{i}") for i, s in enumerate(sections, 2)]),
-            ("&Reports", [go(p) for p in sections[-1][2]]),
+            (getattr(self.design, "LAST_MENU", "&Reports"), [go(p) for p in sections[-1][2]]),
             ("&View", [("&Larger text", "Ctrl+=", "view.text_larger", "", "Make the letters larger"), ("&Smaller text", "Ctrl+-", "view.text_smaller", "", "Make the letters smaller"),
                        ("&Normal text size", "Ctrl+0", "view.text_normal", "", "Back to the computer's own size")]),
             ("He&lp", [("About this &menu", "", "help.menu", "", "Where this menu is kept and how to change it"), ("&About this app", "", "help.about", "", "What this app is, and the version of the engine")]),

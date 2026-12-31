@@ -78,7 +78,8 @@ $PSNativeCommandUseErrorActionPreference = $false   # the checker answers with i
 
 $dataRoot = Split-Path -Parent $PSScriptRoot                # dottalkpp\data
 $repo     = (Resolve-Path (Join-Path $dataRoot '..\..')).Path
-$apps     = Join-Path $PSScriptRoot 'HOUSE_Apps.dbf'
+# A solution (systems\solutions) has a table of its own, which solution.run.ps1 names.
+$apps     = if ($env:HOUSE_APPS_TABLE) { $env:HOUSE_APPS_TABLE } else { Join-Path $PSScriptRoot 'HOUSE_Apps.dbf' }
 $themesShipped = Join-Path $PSScriptRoot 'HOUSE_Themes.dbf'
 
 # The newest build of a program, or $null. It looks where a build puts its

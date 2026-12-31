@@ -125,6 +125,12 @@ concepts:
     label: Detecting and Repairing Loss
     edref: TESTING
 
+  # --- Programs. Taught on a solution file: one readable file that becomes an app. See
+  # lessons/student/from_a_problem_to_an_app_v0.md
+  - id: concept.program.input_process_output
+    label: Input, Process, Output, and What Is Kept
+    edref: MODEL
+
   # --- Coordination. Taught on the house queues, the conch and the outbox. See
   # lessons/student/what_goes_next_v0.md, whose_turn_is_it_v0.md and did_it_arrive_v0.md
   - id: concept.coordination.dependency_order
