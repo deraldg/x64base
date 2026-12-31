@@ -1,9 +1,9 @@
 ; ============================================================================
 ; GROUP APPLY FAILURE -- COMMIT AND READ (AIF-160)
 ;
-; Continues the transaction the stage script left open. On the armed pass a
-; live foreign record lock now sits on GRPFAIL1 row 1, planted between the two
-; scripts -- both members are already enlisted and staged, so the group DECIDES
+; Continues the transaction the stage script left open. On the armed pass the
+; first write of a GRPFAIL1 row fails, as on a full disk. It is armed between the
+; two scripts -- both members are already enlisted and staged, so the group DECIDES
 ; and then GRPFAIL1's apply is the thing that fails.
 ;
 ;   CONTROL   both members apply, both journals deleted.
@@ -11,9 +11,8 @@
 ;             SURVIVES the teardown because the group decided it -- then
 ;             replays on reopen.
 ;
-; THE REOPEN NEEDS NO DISARM: recover_table_buffer_journal takes NO record
-; locks. It is the crash path, and a crash path blockable by a stale fence
-; would be worse than useless.
+; THE REOPEN NEEDS NO DISARM: only the first write fails, and the replay is a
+; later one.
 ; ============================================================================
 
 SET ECHO OFF
@@ -29,8 +28,10 @@ SET MODE NATIVE
 SELECT 2
 ? "GF_G1_member_two_applied:" + (ALLTRIM(MARK) = "AFTER")
 
-; The failing member. .T. on control, .F. on armed.
+; The failing member. .T. on control, .F. on armed. GO reads the row from the
+; file: a write that failed leaves the new value in memory.
 SELECT 1
+GO 1
 ? "GF_T1_member_one_applied:" + (ALLTRIM(MARK) = "AFTER")
 
 ; THE ARM. .F. on control -- nothing marked that journal decided, so the

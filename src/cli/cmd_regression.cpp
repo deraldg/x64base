@@ -187,6 +187,7 @@
 #include "loop_state.hpp"
 #include "textio.hpp"
 #include "xbase_error_context.hpp"
+#include "xbase/write_hooks.hpp"     // the GRPFAIL arm fails one row write
 #include "xbase/trigger_hooks.hpp"   // AIF-087 M2c: the veto arm registers a BEFORE callback
 #include "cli/output_router.hpp"     // AIF-087 M2c: catalog messages bypass std::cout
 #include "cli/group_log.hpp"         // AIF-160: GRPMINT reads the SYS group catalog
@@ -23225,6 +23226,49 @@ struct ForeignRecordFence {
     ForeignRecordFence& operator=(const ForeignRecordFence&) = delete;
 };
 
+// GRPFAIL's fault: the first row written to GRPFAIL1 fails as on a full disk.
+// The stream is failed at the last moment, so nothing reaches the file.
+//
+// It used to be ForeignRecordFence. Since the SQLSEL row locks (DQ-0194,
+// DQ-0225, 2026-12-20/21) a commit trusts the row locks its transaction holds
+// and does not read those files again, so a lock file overwritten behind its
+// back stopped nothing and the armed pass went red.
+//
+// ONCE: the reopen in the same script replays the journal through the same
+// write, and that one has to work. The stream is made good again when the next
+// table is written, because the engine leaves it failed and the script reads
+// the row back.
+struct RowWriteFault {
+    static inline xbase::write_hooks::Hooks previous{};
+    static inline int fired = 0;
+    static inline xbase::DbArea* failed = nullptr;
+
+    static void row_write(xbase::DbArea& a, std::uint64_t recno)
+    {
+        if (failed && failed != &a) { failed->io().clear(); failed = nullptr; }
+        if (previous.row_write) previous.row_write(a, recno);
+        if (fired == 0 && std::filesystem::path(a.filename()).stem() == "GRPFAIL1") {
+            ++fired;
+            failed = &a;
+            a.io().setstate(std::ios::badbit);
+        }
+    }
+
+    RowWriteFault()
+    {
+        fired = 0;
+        failed = nullptr;
+        previous = xbase::write_hooks::install({});
+        auto hooks = previous;
+        hooks.row_write = row_write;
+        (void)xbase::write_hooks::install(hooks);
+    }
+    ~RowWriteFault() { (void)xbase::write_hooks::install(previous); }
+
+    RowWriteFault(const RowWriteFault&)            = delete;
+    RowWriteFault& operator=(const RowWriteFault&) = delete;
+};
+
 // One pass. `armed` selects the EXPECTED VALUES, not the script -- the script
 // is byte for byte the same on both, which is the whole reason the control is
 // evidence rather than decoration.
@@ -23384,10 +23428,10 @@ static bool run_group_fail_pass(DbArea& area, bool armed)
     std::cout << "\nREGRESSION: AIF-160 GROUP APPLY FAILURE -- PASS "
               << (armed ? "2, ARMED" : "1, CONTROL") << "\n"
               << (armed
-                    ? "  A live foreign record lock on GRPFAIL1 row 1. The group\n"
+                    ? "  The write of GRPFAIL1 row 1 fails, as on a full disk. The group\n"
                       "  decides, GRPFAIL2 applies, GRPFAIL1 does not, and its\n"
                       "  journal must SURVIVE the teardown and replay on reopen.\n"
-                    : "  No lock. Both members apply and BOTH journals are deleted.\n"
+                    : "  No fault. Both members apply and BOTH journals are deleted.\n"
                       "  Without this pass, 'the file is still there' is equally\n"
                       "  consistent with a transaction that never happened.\n");
 
@@ -23415,21 +23459,16 @@ static bool run_group_fail_pass(DbArea& area, bool armed)
     std::string work_out;
     bool ran = false;
     {
-        // THE FENCE GOES HERE, in the window between staged and applied. Both
-        // tables are already enlisted, so the group will decide and only the
-        // APPLY can fail.
-        std::optional<ForeignRecordFence> fence;
-        if (armed) {
-            fence.emplace(group_fail_lock_path());
-            if (!fence->armed) {
-                std::cout << "GROUP APPLY FAILURE: FAIL -- could not write the foreign\n"
-                             "  record lock at " << group_fail_lock_path().string() << "\n"
-                             "  The armed pass CANNOT be distinguished from the control\n"
-                             "  without it, so this is an unrun measurement, not a pass.\n";
-                return false;
-            }
-        }
+        // Armed only now: both tables are enlisted and staged, so the group will
+        // decide and only the APPLY can fail.
+        std::optional<RowWriteFault> fault;
+        if (armed) fault.emplace();
         ran = trigger_veto_run_script(area, kGroupFailCommitScript, work_out);
+    }
+    if (armed && RowWriteFault::fired != 1) {
+        std::cout << "GROUP APPLY FAILURE: FAIL -- the row write was never made to fail,\n"
+                     "  so this is an unrun measurement, not a pass.\n";
+        return false;
     }
     if (!ran) return false;
 
@@ -23467,17 +23506,6 @@ static bool run_group_apply_failure_arm(DbArea& area)
 
     std::string teardown_out;
     (void)trigger_veto_run_script(area, kGroupFailTeardownScript, teardown_out);
-
-    // The fence is removed by ~ForeignRecordFence, but a leftover from a run
-    // that died before the destructor ran would arm the NEXT control pass and
-    // turn it red for the wrong reason. Asking the filesystem costs nothing and
-    // the answer is reported either way.
-    std::error_code ec;
-    if (std::filesystem::exists(group_fail_lock_path(), ec)) {
-        std::filesystem::remove(group_fail_lock_path(), ec);
-        std::cout << "GROUP APPLY FAILURE: warning -- a foreign lock survived the\n"
-                     "  arm and was removed here. Some path skipped the guard.\n";
-    }
 
     if (!control || !armed) {
         std::cout << "GROUP APPLY FAILURE: FAIL\n";
