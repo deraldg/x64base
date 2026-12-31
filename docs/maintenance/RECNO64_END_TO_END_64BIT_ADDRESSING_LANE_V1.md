@@ -1,6 +1,8 @@
 # RECNO64 -- End-to-end 64-bit record addressing (lane v1)
 
 Status: **M1-M5 implemented and proven END-TO-END (dev)** -- full runtime widening done, and the record-number path is proven **past 2^31 on disk**: the engine positions to and reads distinct records at recno 2^31+1 and 2^31+2 from a real (sparse) x64 table. Not promoted. (Only non-goal remaining: materializing a *fully populated* multi-billion-row table, which is a data-volume/performance question -- Pinocchio territory -- not an addressing-correctness one.)
+Corrected 2026-12-30 PT: that proof covers `DbArea`. The search and count commands
+were still 32-bit; see M6 below, which also lists what is still narrow.
 Owning lifecycle: DotTalk++ SDLC.
 Truth state: source-defined + runtime-proven (verified against `D:\code\ccode`, 2026-07-19/20).
 Proof state: M1-M2 sanity-run; M3a nav regression-green (CURSOR x32/CNX + INDEX_X64 x64/CDX); M3b buffer proven on x64 (table_buffer.dts); M3c index width verified; M4-1/2/3 build-green + regression-clean; **M4-5 boundary unit test green** (`dottalkpp_recno64_boundary_test`) **+ sparse-file end-to-end test green** (`dottalkpp_recno64_sparse_e2e_test` -- distinct records read at recno 2^31+1/+2 off a real ~18 GiB-offset sparse table).
@@ -151,7 +153,7 @@ tables. Sanity-run on x64+x32.
 Stray-cleanup note: `src/cli/nav_select.cpp` is a `#pragma once` header-duplicate
 of `include/cli/nav_select.hpp` (the compiled one); recommend deleting the stray.
 
-## M5: the search and count commands (2026-12-30 PT)
+## M6: the search and count commands (2026-12-30 PT)
 
 A table of 2,200,000,000 real rows was built and queried on Grimwood. Rows and
 plain COUNT were right; SEEK, LOCATE and SQLSEL found nothing, not even row 2.
@@ -175,6 +177,9 @@ table of 2^31+50 rows. `--full` adds the scans of every row, which take minutes.
 Not done yet, still narrow: LIST, COPY, SORT, REINDEX, the ordered SKIP over an
 INX, SUM/AVG/MIN/MAX's own walks, relations and the browse screens. An INX file
 holds 32-bit row numbers by format.
+
+What the test found and why nothing had found it before:
+`X64BASE_LARGE_TABLE_CODEVELOPMENT_GAINS_V1.md`.
 
 ## Proof strategy (no billions of rows needed)
 
