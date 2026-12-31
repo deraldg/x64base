@@ -1,0 +1,149 @@
+# A whole solution in one file. README.md, one folder up, says what each part may hold.
+#   .\solution.run.ps1 book_shelf      checks it, tries its cases, and opens the app
+
+name: Classroom book shelf
+
+problem: >
+  We lend books from a shelf in our classroom. I keep the loans in a notebook and lose track.
+  I want to see who has which book and what is late. A book goes out for 14 days, and nobody
+  may have more than two at once.
+
+# ---- the numbers in the problem. {DAYS} and {MOST} stand for them everywhere below
+numbers:
+  DAYS: 14
+  MOST: 2
+
+# ---- KEPT: what must be remembered. The first column of a table is its key
+kept:
+  BOOKS:
+    about: Books on the classroom shelf
+    columns:
+      BOOK:   [text 4, Number]
+      TITLE:  [text 40, Title]
+      AUTHOR: [text 30, Author]
+    rows:
+      - [B001, Charlotte's Web, E. B. White]
+      - [B002, Hatchet, Gary Paulsen]
+      - [B003, The Phantom Tollbooth, Norton Juster]
+      - [B004, A Wrinkle in Time, Madeleine L'Engle]
+      - [B005, Holes, Louis Sachar]
+      - [B006, Number the Stars, Lois Lowry]
+  READERS:
+    about: Who may borrow (made-up people)
+    columns:
+      READER: [text 4, Number]
+      NAME:   [text 30, Name]
+    rows:
+      - [R001, Ana Example]
+      - [R002, Ben Example]
+      - [R003, Cora Example]
+      - [R004, Dev Example]
+  LOANS:
+    about: Every loan, with the day it went out and the day it came back
+    columns:
+      LOAN:   [whole, Loan]
+      BOOK:   [text 4, Book, from BOOKS]
+      READER: [text 4, Reader, from READERS]
+      LENT:   [date, Lent]
+      BACK:   [date, Back, may be empty]
+    rows:
+      - [1, B001, R001, today-30, today-20]
+      - [2, B005, R002, today-24, ""]
+      - [3, B002, R001, today-9, ""]
+      - [4, B001, R003, today-17, today-10]
+      - [5, B003, R002, today-3, ""]
+
+# ---- INPUT: a form for each thing that happens, and what its boxes offer
+input:
+  LEND:
+    title: Lend a book
+    button: Lend it
+    about: The book goes out for {DAYS} days. Nobody may have more than {MOST} at once.
+    boxes:
+      BOOK:   {ask: Book, choose: ON_SHELF, help: Only books that are on the shelf}
+      READER: {ask: Reader, choose: ALL_READERS}
+      DAY:    {ask: Day, type: date, if_empty: today}
+  RETURN:
+    title: Book came back
+    button: It is back
+    about: Puts the day on the loan. Then the book can be lent again.
+    boxes:
+      LOAN: {ask: Loan, choose: OUT_NOW}
+      DAY:  {ask: Day, type: date, if_empty: today}
+
+choices:
+  ON_SHELF: >
+    SELECT b.BOOK AS BOOK, b.TITLE AS TITLE FROM BOOKS b
+    LEFT JOIN (SELECT BOOK, LOAN FROM LOANS WHERE BACK IS NULL) o ON o.BOOK = b.BOOK
+    WHERE o.LOAN IS NULL ORDER BY TITLE
+  ALL_READERS: SELECT READER, NAME FROM READERS ORDER BY NAME
+  OUT_NOW: SELECT LOAN, TITLE, NAME FROM OUT ORDER BY TITLE
+
+# ---- PROCESS: the rules. A form is refused when a `when` finds a row; else its `do` is done, all or nothing
+process:
+  LEND:
+    find:
+      title: SELECT TITLE FROM BOOKS WHERE BOOK = {BOOK}
+      name:  SELECT NAME FROM READERS WHERE READER = {READER}
+    refuse:
+      - when: SELECT LOAN FROM LOANS WHERE BOOK = {BOOK} AND BACK IS NULL
+        say: "{title} is already out"
+      - when: SELECT READER FROM LOANS WHERE READER = {READER} AND BACK IS NULL GROUP BY READER HAVING COUNT(*) >= {MOST}
+        say: "{name} already has {MOST} books, and that is the most"
+    do:
+      - INSERT INTO LOANS (LOAN, BOOK, READER, LENT) VALUES ({new LOANS.LOAN}, {BOOK}, {READER}, {DAY})
+    say: "{name} has {title} for {DAYS} days"
+  RETURN:
+    refuse:
+      - when: SELECT LOAN FROM LOANS WHERE LOAN = {LOAN} AND BACK IS NOT NULL
+        say: That loan is already back
+      - when: SELECT LOAN FROM LOANS WHERE LOAN = {LOAN} AND LENT > {DAY}
+        say: It cannot come back before it was lent
+    do:
+      - UPDATE LOANS SET BACK = {DAY} WHERE LOAN = {LOAN}
+    say: Loan {LOAN} is back
+
+# ---- OUTPUT: what we want to know. The first one is what the app opens on
+output:
+  OUT:
+    title: Out now
+    about: Books that are out now, the one due first at the top
+    buttons: [LEND, RETURN]
+    columns:
+      LOAN:  [whole, Loan]
+      TITLE: [text 40, Book]
+      NAME:  [text 30, Who has it]
+      LENT:  [date, Lent]
+      DUE:   [date, Due]
+      STATE: [text 6, State]
+    select: >
+      SELECT l.LOAN AS LOAN, b.TITLE AS TITLE, r.NAME AS NAME, l.LENT AS LENT, l.LENT + {DAYS} AS DUE,
+      CASE WHEN l.LENT + {DAYS} < CURRENT_DATE THEN 'LATE' ELSE 'ok' END AS STATE
+      FROM LOANS l JOIN BOOKS b ON b.BOOK = l.BOOK JOIN READERS r ON r.READER = l.READER
+      WHERE l.BACK IS NULL ORDER BY DUE, LOAN
+  POPULAR:
+    title: Most borrowed
+    about: How often each book was borrowed, the favorite at the top
+    columns:
+      BOOK:  [text 4, Number]
+      TITLE: [text 40, Book]
+      TIMES: [whole, Times borrowed]
+    select: >
+      SELECT b.BOOK AS BOOK, b.TITLE AS TITLE, COUNT(l.LOAN) AS TIMES
+      FROM BOOKS b LEFT JOIN LOANS l ON l.BOOK = b.BOOK
+      GROUP BY b.BOOK, b.TITLE ORDER BY TIMES DESC, TITLE
+
+# ---- TRY: cases with the answer you expect. Write them before the rules. They run in order, on a copy
+try:
+  - {see: OUT, rows: 3}
+  - {see: OUT, where: {TITLE: Holes}, shows: {STATE: LATE, DUE: today-10}}
+  - {see: OUT, where: {TITLE: Hatchet}, shows: {STATE: ok}}
+  - {do: LEND, with: {BOOK: B004, READER: R003}, get: done}
+  - {see: OUT, where: {TITLE: A Wrinkle in Time}, shows: {NAME: Cora Example, DUE: today+14}}
+  - {do: LEND, with: {BOOK: B004, READER: R004}, get: refused, because: already out}
+  - {do: LEND, with: {BOOK: B006, READER: R002}, get: refused, because: already has 2 books}
+  - {do: RETURN, with: {LOAN: 2, DAY: today-40}, get: refused, because: before it was lent}
+  - {do: RETURN, with: {LOAN: 2}, get: done}
+  - {do: RETURN, with: {LOAN: 2}, get: refused, because: already back}
+  - {do: LEND, with: {BOOK: B006, READER: R002}, get: done}
+  - {see: POPULAR, where: {BOOK: B001}, shows: {TIMES: 2}}

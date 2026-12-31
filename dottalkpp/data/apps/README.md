@@ -49,6 +49,9 @@ screens like Cascade's, and tables built from `tables/` like the student app's. 
 
 ## Add an app without writing a program
 
+The short way is a solution: one file with the tables, forms, rules, lists and cases, from which
+one command makes everything below. See `systems/solutions/README.md`. By hand:
+
 1. Make a folder for it, such as `systems/library_app`, with a menu table in
    `menu/`. Copy the student app's three menu files and change the rows. The
    actions a row can use are listed in `gui/uidef/uidef_menu_rules.cpp`.

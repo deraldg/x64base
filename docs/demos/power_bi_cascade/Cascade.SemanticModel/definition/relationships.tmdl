@@ -1,0 +1,56 @@
+relationship 24eab0b5-35ab-5ad4-ac99-40c2dbe72704
+	fromColumn: 'Sales Orders'.'Customer ID'
+	toColumn: Customers.'Customer ID'
+
+relationship 8caaad89-83dd-5091-b4af-b843bf5f746e
+	fromColumn: 'Sales Orders'.'Sales rep ID'
+	toColumn: Employees.'Employee ID'
+
+relationship b1dcbf18-08d0-5cde-b77f-9d1e455bad9c
+	fromColumn: 'AR Invoices'.'Customer ID'
+	toColumn: Customers.'Customer ID'
+
+relationship 7375ec94-069c-5e4d-bd20-650b7b2c1458
+	fromColumn: 'AP Invoices'.'Vendor ID'
+	toColumn: Vendors.'Vendor ID'
+
+relationship 9374d319-1313-5fb0-bc8e-94d673290768
+	fromColumn: 'Purchase Orders'.'Vendor ID'
+	toColumn: Vendors.'Vendor ID'
+
+relationship bd81c182-eb76-5f18-9c7f-23c913c8c739
+	fromColumn: 'PO Lines'.'PO ID'
+	toColumn: 'Purchase Orders'.'PO ID'
+
+relationship 2cd570b8-c02f-5f46-8959-601c2a3a4222
+	fromColumn: Receiving.'PO line ID'
+	toColumn: 'PO Lines'.'PO line ID'
+
+relationship 0cf4fc19-ab3e-5b9f-af97-029d6efea99f
+	fromColumn: 'Stock Levels'.'Item ID'
+	toColumn: Items.'Item ID'
+
+relationship 13a09c0d-3a7b-56bb-9228-55170354c080
+	fromColumn: 'Stock Levels'.'Warehouse ID'
+	toColumn: Warehouses.'Warehouse ID'
+
+relationship da0a12cb-63d8-5fae-af8c-853d754dd61c
+	fromColumn: 'Work Orders'.'Item ID'
+	toColumn: Items.'Item ID'
+
+relationship 51fb0fc9-7058-5992-ac40-f89413319254
+	fromColumn: 'Work Orders'.'SO ID'
+	toColumn: 'Sales Orders'.'SO ID'
+
+relationship d6d74c43-4c76-5893-9047-5caa888d1839
+	fromColumn: 'BOM Headers'.'Item ID'
+	toColumn: Items.'Item ID'
+
+relationship 80b87023-475f-5e23-be06-e5151e0c00fd
+	fromColumn: 'BOM Details'.'BOM ID'
+	toColumn: 'BOM Headers'.'BOM ID'
+
+relationship b83102f9-0944-558e-bcc5-267b44e50b75
+	fromColumn: 'GL Journal'.'Account ID'
+	toColumn: 'GL Accounts'.'Account ID'
+

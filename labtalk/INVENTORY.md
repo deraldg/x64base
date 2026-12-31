@@ -119,7 +119,7 @@ What each one's own header says. Retired scripts, and those already shown above,
 
 A script lasts when a check, a scheduled task, a rule book or several other files name it
 ([the rule](../tools/selfdoc/durable_scripts.py)). Its header says what it does and who runs it.
-**Behind:** 305 of 661 have no header yet.
+**Behind:** 307 of 668 have no header yet.
 
 | Folder | Scripts | With a header |
 | --- | --- | --- |
@@ -127,15 +127,15 @@ A script lasts when a check, a scheduled task, a rule book or several other file
 | `tools/ai_plugins` | 1 | 1 |
 | `tools/analysis` | 1 | 0 |
 | `tools/backup_tools` | 8 | 8 |
-| `tools/bbs` | 17 | 10 |
+| `tools/bbs` | 18 | 11 |
 | `tools/bench` | 1 | 1 |
 | `tools/cascade_erp` | 6 | 1 |
 | `tools/checks` | 10 | 6 |
-| `tools/ci` | 2 | 2 |
+| `tools/ci` | 3 | 3 |
 | `tools/comments` | 3 | 0 |
 | `tools/common` | 1 | 0 |
 | `tools/contracts` | 1 | 1 |
-| `tools/coordination` | 14 | 9 |
+| `tools/coordination` | 15 | 9 |
 | `tools/database_ecology` | 2 | 0 |
 | `tools/datadict` | 18 | 13 |
 | `tools/dbf` | 8 | 2 |
@@ -175,7 +175,7 @@ A script lasts when a check, a scheduled task, a rule book or several other file
 | `tools/x64de` | 1 | 1 |
 | `tools/xbase_family` | 1 | 1 |
 | main folder | 37 | 37 |
-| everywhere else | 284 | 129 |
+| everywhere else | 288 | 132 |
 
 ## Manuals
 
@@ -353,7 +353,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 
 ## Lessons
 
-41 lessons: 37 draft, 3 idea, 1 student ready pending.
+43 lessons: 39 draft, 3 idea, 1 student ready pending.
 
 | Lesson | For | State | Proofs |
 | --- | --- | --- | --- |
@@ -377,6 +377,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 | [Did It Arrive?](lessons/student/did_it_arrive_v0.md) | student | draft | 1 |
 | [Every Dollar Twice](lessons/student/every_dollar_twice_v0.md) | student | draft | 1 |
 | [Follow the Ring](lessons/student/follow_the_ring_v0.md) | student | draft | 1 |
+| From a Problem to an App | student | draft | 1 |
 | [How Much Should We Make?](lessons/student/how_much_should_we_make_v0.md) | student | draft | 1 |
 | [Long Messages, Like TCP](lessons/student/long_messages_like_tcp_v0.md) | student | draft | 0 |
 | [Records, Fields, and Tables](lessons/student/records_fields_tables_v0.md) | student | draft | 2 |
@@ -395,6 +396,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 | [What Goes Next?](lessons/student/what_goes_next_v0.md) | student | draft | 1 |
 | [What Should We Charge?](lessons/student/what_should_we_charge_v0.md) | student | draft | 1 |
 | [When the World Changes Your Schema](lessons/student/schema_change_real_world_field_types_v0.md) | student | draft | 0 |
+| [Where Does the Counter Live?](lessons/student/where_does_the_counter_live_v0.md) | student | draft | 1 |
 | [Who Got the Bad Batch?](lessons/student/who_got_the_bad_batch_v0.md) | student | draft | 1 |
 | [Who Holds Up the Boats?](lessons/student/who_holds_up_the_boats_v0.md) | student | draft | 1 |
 | [Whose Turn Is It?](lessons/student/whose_turn_is_it_v0.md) | student | draft | 1 |
@@ -412,7 +414,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 ## Other teaching material
 
 - 10 campus buildings: [campus_buildings.yaml](registries/campus_buildings.yaml)
-- 141 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
+- 143 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
 - 16 case studies: [docs/cases](../docs/cases)
 - Science and maths needs, field by field: [stem](stem)
 - Moodle connection and learning tool: [lms](lms), [lti](lti)

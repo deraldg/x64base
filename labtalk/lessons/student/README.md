@@ -29,6 +29,7 @@ Current seed lessons:
 - `three_things_called_a_set_v0.md`
 - `what_do_we_pay_the_farmers_v0.md`
 - `what_does_whey_cost_v0.md`
+- `from_a_problem_to_an_app_v0.md`: input, process, output on a classroom book shelf, from one file
 - `what_goes_next_v0.md`
 - `what_should_we_charge_v0.md`
 - `who_got_the_bad_batch_v0.md`

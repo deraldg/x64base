@@ -1194,6 +1194,21 @@ proofs:
     Same doctrine as proof.golden_rule_verify_before_assert, now applied across the ai<->ai seam: trust
     the measurement (the schema header), not the proposal. Evidence: the schema enumeration at bbs_schema.hpp
     lines 71-72; the paste-back correction issued the same day.'
+- id: proof.gui.solution_file_book_shelf
+  label: One solution file becomes a working app, and its cases go red when a rule is broken
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_file_book_shelf_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/book_shelf/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  - labtalk/lessons/student/from_a_problem_to_an_app_v0.md
+  notes: 'Linux cloud container, 2026-12-31 UTC, engine and house_app built from the same tree. The example
+    (12 cases), the lesson''s steps 3 to 5 with their red runs, and test_solution.py (8 tests). The window
+    was opened and used by hand on the same day: a refused loan and a made one; the transcript does not
+    hold that. It would be false if a broken rule left every case green. NOT covered: Windows. solution.run.ps1
+    was run with PowerShell 7.4.6 on Linux, with stand-ins for the Windows programs.'
 - id: proof.gui.uidef_workbench_browse
   label: Generated Workbench live table and memo views
   state: source_defined

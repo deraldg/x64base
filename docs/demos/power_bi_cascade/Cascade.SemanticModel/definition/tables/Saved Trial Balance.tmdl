@@ -1,0 +1,57 @@
+table 'Saved Trial Balance'
+	isHidden
+	lineageTag: 8f8ddeb5-64e2-59e5-9221-2dcd53bf724a
+
+	column 'Account code'
+		dataType: string
+		lineageTag: fa569d1c-0570-5ee3-a0e2-22c05b476123
+		summarizeBy: none
+		sourceColumn: Account_Code
+
+	column 'Account name'
+		dataType: string
+		lineageTag: 585cbc1c-02da-51f7-8c8b-bc3e1025d1c9
+		summarizeBy: none
+		sourceColumn: Account_Name
+
+	column 'Account type'
+		dataType: string
+		lineageTag: d90addc7-59f5-5723-bf27-42d1a8a6f6d9
+		summarizeBy: none
+		sourceColumn: Account_Type
+
+	column 'Normal balance'
+		dataType: string
+		lineageTag: 8225be73-e2c6-55bd-8236-faff5d1bdb2a
+		summarizeBy: none
+		sourceColumn: Normal_Balance
+
+	column 'Total debit'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 64fe106b-66e7-5c6c-a3ce-fd9237b51c99
+		summarizeBy: none
+		sourceColumn: Total_Debit
+
+	column 'Total credit'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 8b3824d1-10f3-5613-b32c-e7dd723fe856
+		summarizeBy: none
+		sourceColumn: Total_Credit
+
+	column Net
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 9c40ab86-f751-5843-93ce-6641ed4e6233
+		summarizeBy: none
+		sourceColumn: Net
+
+	partition 'Saved Trial Balance' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_v_Trial_Balance", {{"Account_Code", "text"}, {"Account_Name", "text"}, {"Account_Type", "text"}, {"Normal_Balance", "text"}, {"Total_Debit", "number"}, {"Total_Credit", "number"}, {"Net", "number"}})
+				in
+				    Rows
+
