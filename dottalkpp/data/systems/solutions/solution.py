@@ -12,6 +12,7 @@
 """One file in, one app out.
 
     python solution.py book_shelf --read               reads solution.yaml and says what is wrong with it. Writes nothing
+    python solution.py --look old/books.csv            shows what a customer's old file holds. Writes nothing
     python solution.py book_shelf --engine <program>   also makes the app and tries every case on a copy of its rows
 
 Everything it makes is in <name>/app, which git ignores: solution.yaml is the solution. The app's tables, screens, menu and forms are
@@ -29,6 +30,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -39,6 +42,7 @@ import yaml  # noqa: E402
 import uidef  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.app_maker import App, as_json, table_csv  # noqa: E402
+import solution_import  # noqa: E402
 from solution_words import Rules  # noqa: E402
 from solution_work import HOLE, day_of  # noqa: E402
 
@@ -68,7 +72,7 @@ class Solution:
     """solution.yaml, read and checked. problems: a sentence for each thing to fix."""
 
     def __init__(self, path):
-        self.problems = []
+        self.problems, self.folder, self.brought = [], path.parent, {}
         try:
             self.doc = yaml.load(path.read_text(encoding="utf-8"), Words)
         except yaml.MarkedYAMLError as e:
@@ -219,7 +223,7 @@ class Solution:
         for name, t in kept.items():
             where = f"kept, {name}"
             self.good_name(name, where)
-            self.only(t, ("about", "columns", "rows"), where)
+            self.only(t, ("about", "columns", "rows", "import"), where)
             cols, fks = self.columns(t, where), []
             for col, kind, typ, _cap, more in cols:
                 self.kinds.setdefault(col, (kind.split()[0], int(typ[1:]) if typ[0] == "C" else 0))
@@ -243,13 +247,17 @@ class Solution:
                 self.say(where, f"the key {cols[0][0]} cannot be empty")
             self.tables[name] = dict(desc=t.get("about") or name.capitalize(), pk=[cols[0][0]], fks=fks,
                                      cols=[(c, typ, "may be empty" in more, cap) for c, _k, typ, cap, more in cols])
-            self.rows[name] = self.start_rows(name, cols, self.part(t, "rows", where, list), where)
+            if t.get("import"):
+                self.rows[name] = self.old_rows(name, cols, t, where)
+            else:
+                self.rows[name] = self.start_rows(name, cols, self.part(t, "rows", where, list), where)
         for name, t in self.tables.items():
             for (col,), parent, _key in t["fks"]:
-                at, there = [c[0] for c in t["cols"]].index(col), {r[0] for r in self.rows.get(parent, ())}
+                at, there, first = [c[0] for c in t["cols"]].index(col), {r[0] for r in self.rows.get(parent, ())}, len(self.problems)
                 for r in self.rows[name]:
-                    if r[at] and r[at] not in there:
+                    if r[at] and r[at] not in there and (there or parent not in self.brought):       # an old file that did not come in has been named
                         self.say(f"kept, {name}", f"the row {r[0]} has {col} {r[at]}, which is not in {parent}")
+                self.few(first, f"kept, {name}")
         # ---- output, and what a box offers
         self.lists, self.pages = [], []
         for name in self.outputs:
@@ -282,10 +290,26 @@ class Solution:
         for n, case in enumerate(self.cases, 1):
             self.case(f"try, case {n}", case)
 
-    def start_rows(self, name, cols, rows, where):
+    def few(self, first, where):
+        """A file with one wrong habit has it on every line: name some, count the rest."""
+        if (more := len(self.problems) - first - solution_import.SAID) > 1:
+            self.problems[first + solution_import.SAID:] = [f"{where}: and {more} more like these"]
+
+    def old_rows(self, name, cols, t, where):
+        """The rows from a customer's old file: solution_import.py."""
+        if t.get("rows"):
+            self.say(where, "has rows and import. Its rows come from one place")
+        spec, first = self.part(t, "import", where), len(self.problems)
+        rows, lines = solution_import.bring_in(self, name, cols, spec, f"{where}, import", self.folder)
+        rows = self.start_rows(name, cols, rows, where, lines)
+        self.few(first, where)
+        self.brought[name] = spec.get("file")
+        return rows
+
+    def start_rows(self, name, cols, rows, where, lines=()):
         out = []
         for n, row in enumerate(rows, 1):
-            here = f"{where}, row {n}"
+            here = f"{where}, {lines[n - 1]}" if lines else f"{where}, row {n}"
             if not isinstance(row, list) or len(row) != len(cols) or not all(isinstance(v, str) for v in row):
                 self.say(here, f"needs {len(cols)} values: {', '.join(c[0] for c in cols)}")
                 continue
@@ -297,11 +321,12 @@ class Solution:
                     self.say(here, f"{v} is not a day. Write 2026-01-15, today or today-7")
                 elif kind == "whole" and not re.fullmatch(r"-?\d{1,9}", v) or kind in ("number", "money") and not re.fullmatch(r"-?\d{1,9}(\.\d+)?", v):
                     self.say(here, f"{v} is not a number for {col}")
+                elif v == r"\N":
+                    self.say(here, f"{col} is \\N, which the engine reads as empty")
                 elif typ[0] == "C" and (len(v.encode()) > int(typ[1:]) or "|" in v or "\n" in v):
                     self.say(here, f"{col} holds at most {typ[1:]} letters, without |: {v}")
             out.append(row)
-        keys = [r[0] for r in out]
-        for k in sorted({k for k in keys if keys.count(k) > 1}):
+        for k in sorted(k for k, n in Counter(r[0] for r in out).items() if n > 1):
             self.say(where, f"the key {k} is there twice")
         return out
 
@@ -502,6 +527,12 @@ def shown(v):
     return f"{float(v):g}" if re.fullmatch(r"-?\d{1,15}(\.\d+)?", v) and not re.fullmatch(r"0\d+", v) else v
 
 
+def exact(v, typ):
+    """A value as it is kept, to compare with an old file. Unlike shown, this rounds nothing."""
+    v = "" if v is None else str(v).strip()
+    return Decimal(v) if v and typ[0] in "IN" else f"{day_of(v):%Y%m%d}" if v and typ == "D" else v
+
+
 def try_cases(s, maker, program):
     """Every list, then every case in order, on a copy that is thrown away. Returns how many went wrong."""
     wrong = 0
@@ -533,6 +564,11 @@ def try_cases(s, maker, program):
         counted = ask(*(f"SELECT COUNT(*) FROM {t}" for t in s.tables))
         for t, n in zip(s.tables, counted):
             tell(int(float(n[0][0])) == len(s.rows[t]), f"{t} starts with {len(s.rows[t])} rows", f"it has {n[0][0]}. The engine said:\n{said[-800:]}")
+        for t, old in s.brought.items():                # read back what the engine keeps, and compare it with the old file, value by value
+            kinds = [c[1] for c in s.tables[t]["cols"]]
+            there = {r[0]: r for r in ([exact(v, k) for v, k in zip(r, kinds)] for r in ask(f"SELECT {', '.join(c[0] for c in s.tables[t]['cols'])} FROM {t}")[0])}
+            off = [r[0] for r in s.rows[t] if there.get(exact(r[0], kinds[0])) != [exact(v, k) for v, k in zip(r, kinds)]]
+            tell(not off, f"{t} came in from {old}: {len(s.rows[t])} rows, every value the same", f"these differ: {', '.join(off[:8])}")
         for name, sql in views.values():
             label = ("output " if name.startswith("V_") else "choices ") + name[2:]
             try:
@@ -576,9 +612,22 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Make an app from solution.yaml, and try its cases.")
     ap.add_argument("name", nargs="?", help="a folder in dottalkpp/data/systems/solutions. Without one, the solutions there are listed")
     ap.add_argument("--read", action="store_true", help="only read the file and say what is wrong with it")
+    ap.add_argument("--look", metavar="FILE", help="show what a customer's old file holds. Writes nothing")
+    for word, more in (("table", "of a SQLite file"), ("separator", "comma, semicolon, tab or pipe"), ("encoding", "utf-8, windows-1252, cp437 or cp850")):
+        ap.add_argument(f"--{word}", help=f"with --look: {more}")
     ap.add_argument("--engine", type=Path, help="the dottalkpp program")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # a name may have letters the console cannot show
+    if a.look:
+        if a.separator and a.separator not in solution_import.SEPARATORS or a.encoding and a.encoding not in solution_import.ENCODINGS:
+            print("separator can be comma, semicolon, tab or pipe, and encoding utf-8, windows-1252, cp437 or cp850")
+            return 2
+        try:
+            solution_import.look(a.look, dict(table=a.table, separator=a.separator, encoding=a.encoding))
+        except solution_import.Bad as e:
+            print(f"{a.look}: {e}")
+            return 1
+        return 0
     if not a.name:
         for p in sorted(HERE.glob("*/solution.yaml")):
             print(f"{p.parent.name:<20}{Solution(p).doc.get('name', '')}")

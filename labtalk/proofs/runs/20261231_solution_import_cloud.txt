@@ -1,0 +1,98 @@
+import in a solution: an app that starts with the files of three old programs
+Date (UTC): 2026-12-31T18:38:47Z
+Platform: cloud container, Linux 6.18.44-fc-v5796, Python 3.13.18
+Tree: deraldg/x64base development @ efef4a381 with this change added. The engine was built earlier the same day; no engine source is changed here.
+
+== solution.run.sh --look old/members.csv --separator semicolon
+members.csv: 5 rows, 6 columns
+
+  Column                  Looks like                                 Longest  Empty  Different  For example
+  Nr                      whole                                            4      0          5  1001, 1002, 1003
+  Full name               text                                            18      0          5  Ana Example, Ben Example, Cora Example
+  Joined                  date                                            10      0          5  03/14/2019, 11/02/2021, 01/07/2005
+  Owes                    money or number, but n/a                         9      0          5  $0.00, $3.50, $1,250.00
+  Kind                    text                                             1      0          3  A, C, S
+  Remarks                 text                                            14      3          2  likes trains, lost the atlas
+
+  Looks like is a guess from the values. Ask the customer what each column means, how many rows there should be, and a total they know.
+
+== solution.run.sh --look old/BOOKS.DAT
+BOOKS.DAT: 6 lines, all 71 letters long. The first ones:
+
+          10        20        30        40        50        60        70
+  ....+....|....+....|....+....|....+....|....+....|....+....|....+....|.
+  000012Charlotte's Web               E. B. White         199904120001299
+  000013Hatchet                       Gary Paulsen        200102200000899
+  000040Holes                         Louis Sachar        200811030001050
+  000041The Phantom Tollbooth         Norton Juster               0000995
+  000107Number the Stars              Lois Lowry          201512170000799
+  000230A Wrinkle in Time             Madeleine L'Engle   202001050001175
+
+  Places that are empty in every line: 28, 29, 30, 31, 32, 33, 34, 35, 36, 54, 55, 56
+  If the columns are at fixed places, name them: fixed: {NUMBER: 1-6, NAME: 7-36}. If something separates them: separator: tab
+
+== solution.run.sh --look old/loans.json
+loans.json: 4 rows, 4 columns
+
+  Column                  Looks like                                 Longest  Empty  Different  For example
+  member                  whole                                            4      0          4  1001, 1002, 1007
+  book                    text, digits with a 0 in front                   6      0          3  000012, 000040, 000013
+  out                     date                                            10      0          4  2025-11-03, 2025-12-01, 2025-12-10
+  in                      date                                            10      2          2  2025-11-20, 2025-10-30
+
+  Looks like is a guess from the values. Ask the customer what each column means, how many rows there should be, and a total they know.
+
+== solution.py old_library
+Library from old files: 3 tables kept, 2 input forms, 3 reasons to refuse, 3 outputs, 9 cases
+  ok    MEMBERS starts with 5 rows
+  ok    BOOKS starts with 6 rows
+  ok    LOANS starts with 4 rows
+  ok    MEMBERS came in from old/members.csv: 5 rows, every value the same
+  ok    BOOKS came in from old/BOOKS.DAT: 6 rows, every value the same
+  ok    LOANS came in from old/loans.json: 4 rows, every value the same
+  ok    output OUT can be asked: 2 rows
+  ok    output OWING can be asked: 3 rows
+  ok    output SHELF can be asked: 6 rows
+  ok    choices ON_SHELF can be asked: 4 rows
+  ok    choices ALL_MEMBERS can be asked: 5 rows
+  ok    choices OUT_NOW can be asked: 2 rows
+  ok    case 1: OWING shows MEMBER 1003, NAME is Cora Example, OWES is 1250, KIND is child
+  ok    case 2: OWING shows 3 rows
+  ok    case 3: SHELF shows BOOK 000012, TITLE is Charlotte's Web, PRICE is 12.99, BOUGHT is 1999-04-12
+  ok    case 4: SHELF shows BOOK 000041, BOUGHT is empty
+  ok    case 5: OUT shows 2 rows
+  ok    case 6: OUT shows TITLE Hatchet, NAME is Dev Example, LENT is 2025-12-10
+  ok    case 7: LEND 000013, 1001: refused. Hatchet is already out
+  ok    case 8: RETURN 3: done. Loan 3 is back
+  ok    case 9: LEND 000013, 1001: done. Ana Example has Hatchet for 21 days
+All went as expected
+exit code 0
+
+== changed: MEMBERS totals 1254.25 to 1254.26
+zz_break: 1 to fix in solution.yaml
+  kept, MEMBERS, import: the customer's total of OWES is 1254.26, and old/members.csv adds up to 1254.25
+exit code 1
+
+== changed: the customer says 7 books
+zz_break: 1 to fix in solution.yaml
+  kept, BOOKS, import: the customer says 7 rows, and old/BOOKS.DAT has 6
+exit code 1
+
+== changed: Remarks taken out of left out
+zz_break: 1 to fix in solution.yaml
+  kept, MEMBERS, import: old/members.csv also has Remarks. Give each a column, or name it under left out
+exit code 1
+
+== solution.py book_shelf (last line)
+All went as expected
+
+== solution.py art_room (last line)
+All went as expected
+
+== solution.py seed_club (last line)
+All went as expected
+
+== test_solution.py --engine
+Ran 19 tests in 25.365s
+
+OK

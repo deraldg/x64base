@@ -33,7 +33,8 @@ TASKS = ("store", "save", "transfer", "remove", "run")
 AGAIN = ("repeat", "split")
 WORDS = (*FIRST, *TASKS, *AGAIN, "say")
 ELSEWHERE = {"pick": "a person picks in a box: write pick in the box, under input", "sort": "rows are sorted in a choice or an output, with ORDER BY",
-             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("send", "approve", "import", "export")}
+             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("send", "approve", "export")} | {
+    "import": "a form cannot read a file. Write import under a kept table, in place of its rows"}
 NUMBERS = ("whole", "number", "money")
 SIDES = re.compile(r"(.+?) (is not|is|before|after|less than|more than|at least|at most) (.+)")
 BESIDE = re.compile(r"(not|before|after|less than|more than|at least|at most) (.+)")

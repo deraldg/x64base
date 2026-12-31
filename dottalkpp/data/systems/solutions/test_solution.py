@@ -13,6 +13,7 @@
 import contextlib
 import io
 import shutil
+import sqlite3
 import sys
 import unittest
 from pathlib import Path
@@ -24,6 +25,7 @@ import solution  # noqa: E402
 SHELF = (HERE / "book_shelf" / "solution.yaml").read_text(encoding="utf-8")
 ART = (HERE / "art_room" / "solution.yaml").read_text(encoding="utf-8")
 SEEDS = (HERE / "seed_club" / "solution.yaml").read_text(encoding="utf-8")
+OLD = (HERE / "old_library" / "solution.yaml").read_text(encoding="utf-8")
 # the same rules as SQL, which a file may hold too
 IN_SQL = SHELF[:SHELF.index("process:")] + """process:
   LEND:
@@ -64,17 +66,106 @@ class Case(unittest.TestCase):
     def setUp(self):
         TRIAL.mkdir()               # stops when someone has such a folder: it would be removed below
         self.addCleanup(shutil.rmtree, TRIAL)
+        shutil.copytree(HERE / "old_library" / "old", TRIAL / "old")
 
     def read(self, text):
         (TRIAL / "solution.yaml").write_text(text, encoding="utf-8")
         return solution.Solution(TRIAL / "solution.yaml")
 
 
+class OldFiles(Case):
+    """A customer's old file: what is odd in it is named, with its line, and what comes in is what was there."""
+
+    def change(self, name, old, new):
+        was = (HERE / "old_library" / "old" / name).read_bytes()
+        assert old in was
+        (TRIAL / "old" / name).write_bytes(was.replace(old, new, 1))
+
+    def test_the_rows_that_come_in(self):
+        s = self.read(OLD)
+        self.assertEqual(s.rows["MEMBERS"][2], ["1003", "Cora Example", "2005-01-07", "1250", "child"])
+        self.assertEqual(s.rows["MEMBERS"][3][3], "")
+        self.assertEqual(s.rows["MEMBERS"][4][1], 'Eva "Evie" Example')
+        self.assertEqual(s.rows["BOOKS"][0], ["000012", "Charlotte's Web", "E. B. White", "1999-04-12", "12.99"])
+        self.assertEqual(s.rows["LOANS"][1], ["2", "1002", "000040", "2025-12-01", ""])
+
+    def test_what_is_wrong_in_the_solution_is_named(self):
+        for old, new, words in (
+                ("      left out: [Remarks]           # agreed with the customer: nobody needs them\n", "", "also has Remarks"),
+                ("[Remarks]", "[Remark]", "has no column Remark. It has Nr"),
+                ("rows: 5 ", "rows: 6 ", "the customer says 6 rows, and old/members.csv has 5"),
+                ("      rows: 6\n", "", "needs rows"),
+                ("OWES: 1254.25}", "OWES: 1254.26}", "adds up to 1254.25"),
+                ("dates: MM/DD/YYYY", "dates: DD/MM/YYYY", "line 2: Joined is 03/14/2019, and that is no day as DD/MM/YYYY"),
+                ("dates: MM/DD/YYYY", "dates: MM/DD/YY", "does not say its century"),
+                ("empty: [n/a]", "empty: [none]", "line 5: Owes is n/a, and that is no money amount"),
+                ("separator: semicolon\n", "separator: comma\n", "Write separator: semicolon"),
+                ("NAME:   [text 30, Name]", "NAME:   [text 11, Name]", "line 4: NAME holds at most 11"),
+                ("BOUGHT: [date, Bought, may be empty]", "BOUGHT: [date, Bought]", "line 4: BOUGHT is empty"),
+                ("price: 65-71", "price: 66-71", "line 1 holds something at place 65"),
+                ("title: 7-36", "title: 6-36", "number and title overlap"),
+                ("      number: LOAN  ", "      # number: LOAN  ", "nothing fills LOAN"),
+                ("number: LOAN", "number: BOOK", "number gives each row the next number"),
+                ("file: old/loans.json", "file: ../loans.json", "in the folder of the solution"),
+                ("file: old/loans.json", "file: old/loan.json", "there is no file loan.json"),
+                ("    import:\n      file: old/loans.json", "    rows: [[1, 1001, B, today, today]]\n    import:\n      file: old/loans.json", "has rows and import")):
+            with self.subTest(new):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, OLD)).problems))
+
+    def test_what_is_wrong_in_the_file_is_named(self):
+        for name, old, new, words in (
+                ("members.csv", b"1002;Ben", b"1002;Ben;", "line 3 has 7 values"),
+                ("members.csv", b"1002;Ben", b"1001;Ben", "the key 1001 is there twice"),
+                ("members.csv", b"Ben", b"B\xe9n", "line 3 is not utf-8"),
+                ("members.csv", b"$3.50", b"3,50", "line 3: Owes is 3,50"),
+                ("BOOKS.DAT", b"20010220", b"20010230", "line 2: bought is 20010230"),
+                ("BOOKS.DAT", b"0000899", b"0000899 X", "line 2 holds something at place 73"),
+                ("loans.json", b'"book": "000013"', b'"book": "000014"', "BOOK 000014, which is not in BOOKS"),
+                ("loans.json", b'"in": null}', b'"in": null, "fine": 2}', "also has fine"),
+                ("loans.json", b'"in": null}', b'"in": [1]}', "row 2, in holds a list")):
+            with self.subTest(words):
+                shutil.copytree(HERE / "old_library" / "old", TRIAL / "old", dirs_exist_ok=True)
+                self.change(name, old, new)
+                self.assertIn(words, "\n".join(self.read(OLD).problems))
+
+    def test_a_habit_on_every_line_is_said_a_few_times(self):
+        lines = ["Nr;Full name;Joined;Owes;Kind;Remarks"] + [f"{n};Ana;2020-01-01;1;A;" for n in range(1, 101)]
+        (TRIAL / "old" / "members.csv").write_text("\n".join(lines), encoding="utf-8")
+        found = [p for p in self.read(OLD.replace("rows: 5 ", "rows: 100 ").replace("      totals: {OWES: 1254.25}\n", "")).problems if p.startswith("kept, MEMBERS")]
+        self.assertEqual(len(found), 9)
+        self.assertIn("and 92 more like these", found[-1])
+
+    def test_sqlite_and_old_letters(self):
+        conn = sqlite3.connect(TRIAL / "old" / "old.db")
+        conn.execute("CREATE TABLE Leden (nr INTEGER, naam TEXT, sinds TEXT, open REAL)")
+        conn.executemany("INSERT INTO Leden VALUES (?, ?, ?, ?)", [(1, "Jos\u00e9", "2020-01-02 00:00:00", 0.1 + 0.2), (2, "Zo\u00eb", "2021-03-04", None)])
+        conn.commit()
+        conn.close()
+        a, b = OLD.index("    import:\n      file: old/members.csv"), OLD.index("  BOOKS:\n    about")
+        there = "    import: {file: old/old.db, table: Leden, rows: 2, number: MEMBER, columns: {NAME: naam, JOINED: sinds, OWES: open, KIND: nr}, change: {KIND: {'1': adult, '2': child}}}\n"
+        s = self.read(OLD[:a] + there + OLD[b:])
+        self.assertEqual(s.rows["MEMBERS"], [["1", "Jos\u00e9", "2020-01-02", "0.3", "adult"], ["2", "Zo\u00eb", "2021-03-04", "", "child"]])
+        self.assertIn("It holds Leden", "\n".join(self.read(OLD[:a] + there.replace("table: Leden, ", "") + OLD[b:]).problems))
+        self.change("members.csv", b"Ben", b"B\xe9n")
+        s = self.read(OLD.replace("separator: semicolon", "separator: semicolon\n      encoding: windows-1252"))
+        self.assertEqual((s.problems, s.rows["MEMBERS"][1][1]), ([], "B\u00e9n Example"))
+
+    def test_the_first_look(self):
+        for name, spec, words in (
+                ("members.csv", {"separator": "semicolon"}, ("5 rows, 6 columns", "03/14/2019", "money or number, but n/a")),
+                ("BOOKS.DAT", {}, ("all 71 letters", "empty in every line: 28, 29")),
+                ("loans.json", {}, ("digits with a 0 in front",))):
+            with self.subTest(name), contextlib.redirect_stdout(io.StringIO()) as out:
+                solution.solution_import.look(TRIAL / "old" / name, spec)
+                for w in words:
+                    self.assertIn(w, out.getvalue())
+
+
 class Mistakes(Case):
     """What is wrong in the file is named, in a sentence, before anything is made."""
 
     def test_the_examples_are_right(self):
-        for text in (SHELF, IN_SQL, ART, SEEDS):
+        for text in (SHELF, IN_SQL, ART, SEEDS, OLD):
             self.assertEqual(self.read(text).problems, [])
         self.assertEqual(self.read(SHELF).checks, self.read(IN_SQL).checks)
 
@@ -165,7 +256,7 @@ class Cases(Case):
         return n, out.getvalue()
 
     def test_the_example_goes_as_expected(self):
-        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17):
+        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (OLD, 9):
             n, said = self.wrong(text)
             self.assertEqual(n, 0, said)
             self.assertEqual(said.count("ok    case"), cases)
@@ -217,6 +308,17 @@ class Cases(Case):
         words = text[:a] + "    - store: {in: BOOKS, BOOK: \"{BOOK}\", TITLE: \"{TITLE}\", AUTHOR: x; y's}\n    - say: \"{TITLE} is new\"\n" + text[b:]
         n, said = self.wrong(words)
         self.assertEqual(n, 0, said)
+
+    def test_a_value_that_came_in_wrong_is_caught(self):
+        """The rows are changed between the old file and the engine, by one cent and by one letter."""
+        for t, at, new in ("BOOKS", 4, "12.98"), ("MEMBERS", 1, "Ana Exampel"):
+            s, out = self.read(OLD), io.StringIO()
+            right, s.rows[t][0][at] = s.rows[t][0][at], new
+            maker = solution.make(s, TRIAL / "app", ENGINE)
+            s.rows[t][0][at] = right
+            with contextlib.redirect_stdout(out):
+                self.assertGreater(solution.try_cases(s, maker, ENGINE), 0)
+            self.assertIn(f"WRONG {t} came in", out.getvalue())
 
     def test_a_form_can_go_through_only_so_many_rows(self):
         rows = "".join(f"      - [{n}, 3, PEAS, 1]\n" for n in range(5, 506))
