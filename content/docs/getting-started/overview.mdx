@@ -18,7 +18,7 @@ The system is being built in co-development with its documentation. SelfDoc and 
 ## What the local project contains
 
 - **DotTalk++ command shell** - the canonical runtime surface for commands, scripts, HELP, browsing, validation, and workspace state.
-- **DotScript** - the repeatable script-language product for command files, `IF`, loops, variables, line continuation, comments, scans, one-level subscript nesting, CSV/DBF import-export, and automation.
+- **DotScript** - the repeatable script-language product for command files, `IF`, loops, variables, line continuation, comments, scans, nested scripts up to a build-time depth cap (default 16, provisional), CSV/DBF import-export, and automation.
 - **x64base / DBF runtime** - DBF-style table handling across classic/MS-DOS DBF, VFP DBF, and x64 DBF_64 work, cursor movement, record mutation, work areas, and table inspection.
 - **xindex** - INX, CNX, CDX, and LMDB-backed indexing work.
 - **Workspaces and areas** - workspace wrappers over active `DbArea`-style objects, including table state, cursor state, indexes, relations, memos, and metadata.
