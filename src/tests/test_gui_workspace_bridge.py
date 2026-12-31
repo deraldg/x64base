@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/fullstack_docs"))
 from message_inventory import read_registry
 
-LANGS = ("en-US", "es", "fr", "de", "it")
+LANGS = ("en-US", "es", "fr", "de", "it", "pt-BR", "nl")
 BINARIES = None
 
 
@@ -44,7 +44,7 @@ class WorkspaceBridge(unittest.TestCase):
         for key in ("SessionHelpArea", "SessionHelpSelect", "SessionNoSlot", "StatusAreaSelected"):
             self.assertIn("Bereich", rows[key]["de"])
             self.assertNotIn("Arbeitsbereich", rows[key]["de"])
-        for lang, rule in zip(LANGS, ("must not", "no debe", "ne doit pas", "darf keine", "non deve")):
+        for lang, rule in zip(LANGS, ("must not", "no debe", "ne doit pas", "darf keine", "non deve", "não deve", "mag geen")):
             self.assertIn(rule, rows["SessionWidgets"][lang])
         self.assertIn("des couches basses vers les couches hautes", rows["SessionRuntimeAuthority"]["fr"])
 

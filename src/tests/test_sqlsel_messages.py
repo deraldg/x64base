@@ -21,13 +21,15 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/fullstack_docs"))
 from message_inventory import read_registry
 
-LOCALES = ("en-US", "es", "fr", "de", "it")
+LOCALES = ("en-US", "es", "fr", "de", "it", "pt-BR", "nl")
 NUMERIC_ERROR = {
     "en-US": "invalid numeric for field.",
     "es": "valor numérico no válido para el campo.",
     "fr": "valeur numérique incorrecte pour le champ.",
     "de": "ungültiger Zahlenwert für das Feld.",
     "it": "valore numerico non valido per il campo.",
+    "pt-BR": "número inválido para o campo.",
+    "nl": "ongeldig getal voor het veld.",
 }
 CLI = None
 
@@ -69,6 +71,8 @@ class SqlselMessages(unittest.TestCase):
             ("fr", "réessayer", "l’annuler", "Transaction annulée"),
             ("de", "erneut versuchen", "verwerfen", "Transaktion zurückgesetzt"),
             ("it", "riprovare", "annullarla", "Transazione annullata"),
+            ("pt-BR", "tenta", "ROLLBACK", "transação revertida"),
+            ("nl", "probeert", "ROLLBACK", "transactie teruggedraaid"),
         ):
             with self.subTest(lang=lang):
                 for key in ("HeldAutocommit", "TheFailedAutocommitIsHeldOpenFurther"):
@@ -88,6 +92,8 @@ class SqlselMessages(unittest.TestCase):
             ("fr", "Sous-requête scalaire", "Aucun élément MIN", "ordre de FROM"),
             ("de", "Skalare Unterabfrage", "Kein MIN", "Reihenfolge von FROM"),
             ("it", "Sottoquery scalare", "Nessun elemento MIN", "ordine di FROM"),
+            ("pt-BR", "subconsulta escalar", "nenhum elemento MIN", "ordem de FROM"),
+            ("nl", "scalaire subquery", "geen MIN", "FROM-volgorde"),
         ):
             with self.subTest(lang=lang):
                 self.assertIn("< 2000 ", self.msg("SqlselTableTooSmallToPartition2000Rows", lang))
@@ -116,6 +122,8 @@ class SqlselMessages(unittest.TestCase):
             ("fr", "lignes", "instruction", "index"),
             ("de", "Zeilen", "Anweisung", "Index"),
             ("it", "righe", "istruzione", "indice"),
+            ("pt-BR", "linhas", "instrução", "índice"),
+            ("nl", "rijen", "opdracht", "index"),
         ):
             with self.subTest(lang=lang):
                 for key in ("InSubqueryRunOnceValueSFiltered", "FilteredBeforeTheJoin"):

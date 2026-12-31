@@ -256,6 +256,28 @@ static inline bool normalize_message_locale(std::string value, std::string& out_
         return true;
     }
 
+    if (u == "PT" || u == "PT-BR") {
+        out_locale = "pt-BR";
+        return true;
+    }
+
+    if (u == "NL" || u == "NL-NL") {
+        out_locale = "nl";
+        return true;
+    }
+
+    // Reserved languages: accepted by code, with a notice that English is shown.
+    if (u == "ZH") {
+        out_locale = "zh-CN";
+        return true;
+    }
+    for (const std::string& code : dottalk::helpdata::reserved_locales()) {
+        if (u == up_copy(code)) {
+            out_locale = code;
+            return true;
+        }
+    }
+
     return false;
 }
 
@@ -394,6 +416,14 @@ static void print_language_status(const std::string& current_locale) {
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::SetLanguageStatusText,
         {{"locale", current_locale}});
+}
+
+static void print_reserved_language_notice(const std::string& locale) {
+    if (dottalk::helpdata::is_reserved_locale(locale)) {
+        cli::cmdout::print_message(
+            dottalk::helpdata::MessageId::SetLanguageReservedText,
+            {{"locale", locale}});
+    }
 }
 
 static inline std::string rest(std::istringstream& iss) {
@@ -774,7 +804,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   Bare form reports current locale rather than erroring.
     // usage:
     //   SET LANGUAGE
-    //   SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>
+    //   SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>
     //   SET LANGUAGE CHECK|VALIDATE|CATALOG
     //   SET LANGUAGE REPORT|EXPORT [locale]
     //   SET LANGUAGE STATUS
@@ -866,6 +896,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
                     dottalk::helpdata::MessageId::MessageRoutingProofLine,
                     {{"provider", "active_dbf"}, {"symbol", "MESSAGE_LOCALE_SET"}});
             }
+            print_reserved_language_notice(S.message_locale);
             return;
         }
     }
@@ -875,6 +906,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
                    {{"locale", S.message_locale}},
                    S.message_locale)
             << "\n";
+        print_reserved_language_notice(S.message_locale);
         return;
     }
 

@@ -1,6 +1,6 @@
 # Windows check for the versioned backup (restic).
 # Runs its unit tests with the real restic on made-up folders with a password of their
-# own, then prints the plan of the two scheduled tasks. It sets up no store, registers no
+# own (the warning for a nearly full drive too), then prints the plan of the two scheduled tasks. It sets up no store, registers no
 # task, asks for no password and reads none.
 # Without restic (winget install restic.restic) the verdict is REVIEW, not PASS.
 # Fallback: revert the PR. It changes no engine code and no file format.

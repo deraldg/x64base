@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/fullstack_docs"))
 from message_inventory import read_registry
 
-LOCALES = ("en-US", "es", "fr", "de", "it")
+LOCALES = ("en-US", "es", "fr", "de", "it", "pt-BR", "nl")
 CLI = None
 
 

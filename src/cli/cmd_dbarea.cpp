@@ -27,6 +27,7 @@
 #include "cli/field_display.hpp"
 #include "cli/order_state.hpp"
 #include "cli/order_report.hpp"
+#include "cli/text_cells.hpp"
 
 // engine access: compute area slot without changing DbArea API
 extern "C" xbase::XBaseEngine* shell_engine();
@@ -101,10 +102,10 @@ static inline std::string type_name(char t){
     return info ? std::string(info->display_name) : std::string("Other");
 }
 static inline void kv(const std::string& k, const std::string& v, int w=20){
-    std::cout << std::left << std::setw(w) << k << ": " << v << "\n";
+    std::cout << cli::cells::pad(k, w) << ": " << v << "\n";
 }
 static inline void kv(const std::string& k, int v, int w=20){
-    std::cout << std::left << std::setw(w) << k << ": " << v << "\n";
+    std::cout << cli::cells::pad(k, w) << ": " << v << "\n";
 }
 
 // Compute real area slot by identity compare against engine slots.

@@ -1,7 +1,7 @@
 # Draft message translations (PASS.MSG.SERVICE)
 
-Status: drafts, review-needed. Started 2026-12-21 by the first weekly service
-run of `PASS.MSG.SERVICE` (AIF-193).
+Status: empty since 2026-12-31, when batch 1 was accepted. Started 2026-12-21
+by the first weekly service run of `PASS.MSG.SERVICE` (AIF-193).
 
 ## What this folder is
 
@@ -51,6 +51,6 @@ be left in both places. Regenerating the message store from the registry
 
 ## Batches
 
-| Date | Family | Ids | Rows |
-| --- | --- | --- | --- |
-| 2026-12-21 | navigation: GO, GOTO, SKIP, TOP, BOTTOM, RECNO, SEEK, FIND, LOCATE, CONTINUE, COUNT, shared Nav* | 35 | 105 |
+| Date | Family | Ids | Rows | Accepted |
+| --- | --- | --- | --- | --- |
+| 2026-12-21 | navigation: GO, GOTO, SKIP, TOP, BOTTOM, RECNO, SEEK, FIND, LOCATE, CONTINUE, COUNT, shared Nav* | 35 | 105 | 2026-12-31 |

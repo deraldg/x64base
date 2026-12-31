@@ -24,7 +24,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/fullstack_docs"))
 from message_inventory import read_registry
 
-LANGS = ("en-US", "es", "fr", "de", "it")
+LANGS = ("en-US", "es", "fr", "de", "it", "pt-BR", "nl")
+# The CSV seed of the message tables still holds the first five languages.
+SEED_LANGS = LANGS[:5]
 CLI = None
 REPORTS = {
     "MaintStatusText": ("MAINT", "MAINT STATUS"),
@@ -94,7 +96,7 @@ class MaintMessages(unittest.TestCase):
         for key in sorted(expected):
             default = self.registry["defs"][key]["text"]
             self.assertEqual(default, self.msg(key, "en-US"))
-            self.assertEqual(len({self.msg(key, lang) for lang in LANGS}), 5, key)
+            self.assertEqual(len({self.msg(key, lang) for lang in LANGS}), len(LANGS), key)
             for lang in LANGS:
                 with self.subTest(key=key, lang=lang):
                     text = self.msg(key, lang)
@@ -161,7 +163,7 @@ class MaintMessages(unittest.TestCase):
                 self.assertEqual(row["SYMBOLLOC"], symbol + "|" + lang)
                 self.assertEqual(row["TEXT"], self.msg(key, lang))
                 self.assertEqual(row["TXTHASH"], hashlib.sha256(row["TEXT"].encode()).hexdigest())
-        self.assertEqual(seen, {(key, lang) for key in ids for lang in LANGS})
+        self.assertEqual(seen, {(key, lang) for key in ids for lang in SEED_LANGS})
 
     def test_cli(self):
         if not CLI:

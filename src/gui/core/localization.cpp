@@ -61,6 +61,12 @@ std::string row_text(const generated::GuiMessageSeed& row, std::string_view loca
     if (normalized == "it") {
         return row.it;
     }
+    if (normalized == "pt-BR") {
+        return row.pt_br;
+    }
+    if (normalized == "nl") {
+        return row.nl;
+    }
     return row.en_us;
 }
 
@@ -101,6 +107,12 @@ std::string normalize_locale(std::string_view locale) {
     }
     if (lowered == "it" || lowered == "it-it") {
         return "it";
+    }
+    if (lowered == "pt" || lowered == "pt-br" || lowered == "pt-pt") {
+        return "pt-BR";
+    }
+    if (lowered == "nl" || lowered == "nl-nl" || lowered == "nl-be") {
+        return "nl";
     }
     return "en-US";
 }

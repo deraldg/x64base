@@ -137,6 +137,7 @@ in the private backup repository.
 | The live link check could not run | The check itself failed | Read the message; run `python tools\passes\live_links.py` by hand |
 | Many files vanished from the live data | 1,000 or more files went between two hourly copies | **Do not run a cleaner or a sync.** Restore from the copy before (section 1). No old copy is dropped until you run `release` |
 | A backed-up folder is missing | A folder in the list is not there. The others were copied | Bring it back, or take it off the list (section 5) |
+| A drive that holds backups is nearly full | D:, E: or the drive with the Dropbox folder has under 15 GB free | Make room before 9 PM. A nightly run needs about 4 GB, and is written before an old one is dropped. The backups go on until the drive is full |
 | The hourly backup copy failed | The reason is in the email | It tries again in an hour. The same trouble is emailed at most once in 20 hours |
 | The nightly backup copy failed | A place could not be reached, a store failed its check, or the hourly copies have stopped | Read which. For a damaged store see below |
 | The thumb drive copy is done | Good news: finished and checked | Eject the drive and unplug it |

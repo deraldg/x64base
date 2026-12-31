@@ -52,11 +52,11 @@
 
 #include "cli/cmd_about.hpp"
 #include "cli/command_output.hpp"
+#include "cli/text_cells.hpp"
 #include "xbase/about_info.hpp"
 #include "xbase.hpp"
 
 #include <cctype>
-#include <iomanip>
 #include <sstream>
 #include <string>
 
@@ -143,13 +143,13 @@ namespace
     {
         cli::cmdout::print_line("");
         cli::cmdout::print_line(title);
-        cli::cmdout::print_line(std::string(title.size(), '-'));
+        cli::cmdout::print_line(std::string(cli::cells::width(title), '-'));
     }
 
     void print_kv(const std::string& key, const std::string& value)
     {
         std::ostringstream oss;
-        oss << std::left << std::setw(16) << key << ": " << value;
+        oss << cli::cells::pad(key, 16) << ": " << value;
         cli::cmdout::print_line(oss.str());
     }
 
@@ -248,7 +248,7 @@ namespace
 
         cli::cmdout::print_line("");
         cli::cmdout::print_line(page_title);
-        cli::cmdout::print_line(std::string(page_title.size(), '='));
+        cli::cmdout::print_line(std::string(cli::cells::width(page_title), '='));
 
         print_section(about_text(MessageId::AboutSectionApplication));
         print_kv(MessageId::AboutKeyName, about_info::app_name());

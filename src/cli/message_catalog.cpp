@@ -77,7 +77,27 @@ const std::vector<CodeTextDef>& all_code_texts()
         { Code::InternalError,                "de", "Interner Fehler" },
         { Code::ExpectedPositiveRecordNumber, "de", "eine positive Datensatznummer wurde erwartet" },
         { Code::AreaQualifierNotSupportedYet, "de", "'IN <alias>' wird noch nicht unterstuetzt (waehlen Sie den Bereich mit SELECT aus, dann GO ...)" },
-        { Code::UnrecognizedCommandForm,      "de", "nicht erkannte Form" }
+        { Code::UnrecognizedCommandForm,      "de", "nicht erkannte Form" },
+
+        { Code::UnknownCommand,               "pt-BR", "Comando desconhecido" },
+        { Code::MissingArgument,              "pt-BR", "Falta um argumento obrigatório" },
+        { Code::InvalidSyntax,                "pt-BR", "Sintaxe de comando inválida" },
+        { Code::NotFound,                     "pt-BR", "Não encontrado" },
+        { Code::IndexNotSet,                  "pt-BR", "Nenhum índice ativo" },
+        { Code::InternalError,                "pt-BR", "Erro interno" },
+        { Code::ExpectedPositiveRecordNumber, "pt-BR", "esperava-se um número de registro positivo" },
+        { Code::AreaQualifierNotSupportedYet, "pt-BR", "'IN <alias>' ainda não é suportado (use SELECT para escolher a área, depois GO ...)" },
+        { Code::UnrecognizedCommandForm,      "pt-BR", "forma não reconhecida" },
+
+        { Code::UnknownCommand,               "nl", "Onbekend commando" },
+        { Code::MissingArgument,              "nl", "Verplicht argument ontbreekt" },
+        { Code::InvalidSyntax,                "nl", "Ongeldige commandosyntaxis" },
+        { Code::NotFound,                     "nl", "Niet gevonden" },
+        { Code::IndexNotSet,                  "nl", "Geen actieve index" },
+        { Code::InternalError,                "nl", "Interne fout" },
+        { Code::ExpectedPositiveRecordNumber, "nl", "positief recordnummer verwacht" },
+        { Code::AreaQualifierNotSupportedYet, "nl", "'IN <alias>' wordt nog niet ondersteund (kies het gebied met SELECT, daarna GO ...)" },
+        { Code::UnrecognizedCommandForm,      "nl", "onbekende vorm" }
     };
     return texts;
 }

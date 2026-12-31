@@ -81,7 +81,7 @@ struct Pref {
 };
 
 const Pref kPrefs[] = {
-    {"LANGUAGE", "en-US, es, fr, de, it", message_locale_from_text,
+    {"LANGUAGE", "en-US, es, fr, de, it, pt-BR, nl (or reserved: ru, uk, ja, zh-CN, zh-TW, ko)", message_locale_from_text,
      [] { return Settings::instance().message_locale; },
      [](const std::string& v) { Settings::instance().message_locale = v; }},
     {"COLOR", "DEFAULT, GREEN, AMBER, or another COLOR name", parse_color, current_color,

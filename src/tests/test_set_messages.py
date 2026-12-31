@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/fullstack_docs"))
 from message_inventory import read_registry
 
-LOCALES = ("en-US", "es", "fr", "de", "it")
+LOCALES = ("en-US", "es", "fr", "de", "it", "pt-BR", "nl")
+RESERVED = ("ru", "uk", "ja", "zh-CN", "zh-TW", "ko")
 CLI = None
 INDEX_MODE = None
 
@@ -75,6 +76,40 @@ class SetMessages(unittest.TestCase):
                     self.assertEqual(set(re.findall(r"{\w+}", template)),
                                      set(re.findall(r"{\w+}", expected)), (key, locale))
 
+    def test_language_lists(self):
+        registry = read_registry(ROOT)
+        source = (ROOT / "src/help/helpdata_messages.cpp").read_text(encoding="utf-8")
+        body = source.split("reserved_locales()\n{", 1)[1].split("return", 1)[0]
+        self.assertEqual(tuple(re.findall(r'"([\w-]+)"', body)), RESERVED)
+        prefs = (ROOT / "src/cli/user_prefs.cpp").read_text(encoding="utf-8")
+        self.assertIn(f'"{", ".join(LOCALES)} (or reserved: {", ".join(RESERVED)})"', prefs)
+        finished = {locale for _key, locale in registry["texts"]} - set(RESERVED)
+        self.assertEqual(finished, set(LOCALES))
+        for locale in LOCALES:
+            lines = registry["texts"]["SetLanguageStatusText", locale]["text"].splitlines()
+            self.assertTrue(lines[1].endswith(": " + ", ".join(LOCALES)), lines[1])
+            self.assertTrue(lines[2].endswith(": " + ", ".join(RESERVED)), lines[2])
+            self.assertIn("<" + "|".join(LOCALES) + "|DEFAULT>", lines[3])
+
+    def test_reserved_languages(self):
+        if not CLI:
+            self.skipTest("pass --cli to run the live command checks")
+        texts = read_registry(ROOT)["texts"]
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "reserved.dts"
+            for locale in (*RESERVED, *LOCALES):
+                with self.subTest(locale=locale):
+                    script.write_text(f"SET LANGUAGE TO {locale}\nSET LANGUAGE\nSET INDEX TO x\n",
+                                      encoding="ascii")
+                    output = subprocess.run([self.exe, "--script", str(script)], cwd=directory,
+                                            capture_output=True, timeout=90, check=True).stdout.decode("utf-8")
+                    shown = "en-US" if locale in RESERVED else locale
+                    notice = texts["SetLanguageReservedText", shown]["text"].format(locale=locale)
+                    self.assertEqual(notice in output, locale in RESERVED, output)
+                    status = texts["SetLanguageStatusText", shown]["text"].splitlines()[0]
+                    self.assertIn(status.format(locale=locale), output)
+                    self.assertIn(texts["SetIndexNoTableOpenText", shown]["text"], output)
+
     def test_usage_build_guards(self):
         if not CLI:
             self.skipTest("pass --cli to run the live command checks")
@@ -124,6 +159,8 @@ class SetMessages(unittest.TestCase):
             "fr": ("Utilisation :", "aucune table ouverte", "champ ABSENT introuvable", "espace de travail introuvable"),
             "de": ("Verwendung:", "Keine Tabelle", "Feld ABSENT nicht gefunden", "Arbeitsbereich nicht gefunden"),
             "it": ("Uso:", "nessuna tabella aperta", "campo ABSENT inesistente", "spazio di lavoro inesistente"),
+            "pt-BR": ("Uso:", "nenhuma tabela aberta", "campo ABSENT não existe", "não existe o espaço"),
+            "nl": ("Gebruik:", "geen tabel geopend", "veld ABSENT bestaat niet", "werkruimte bestaat niet"),
         }
         options = ["INDEX", "ORDER", "UNIQUE", "RELATION", "FILTER", "CNX", "CASE", "NEAR"]
         if self.index_mode == "LMDB":
@@ -185,6 +222,8 @@ class SetMessages(unittest.TestCase):
             ("fr", "session en cours uniquement", "niveau de gravité", "à titre indicatif", "Utilisation :"),
             ("de", "nur für diese Sitzung", "Ungültiger Schweregrad", "nur zur Information", "Verwendung:"),
             ("it", "solo per questa sessione", "gravità non valida", "solo informativo", "Uso:"),
+            ("pt-BR", "somente nesta sessão", "gravidade inválida", "somente informativo", "Uso:"),
+            ("nl", "alleen deze sessie", "ongeldige ernst", "alleen ter informatie", "Gebruik:"),
         )
         commands = []
         for locale, *_ in checks:
