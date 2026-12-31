@@ -1145,6 +1145,11 @@ private:
     std::vector<char> makeBlankRecord_() const;
     std::streamoff    findAppendPos_();
     void              patchRecordCount_();
+    // Every write to the table ends here. False: it failed, and nothing of it
+    // is left waiting to reach the file later.
+    bool finishWrite_();
+    void dropUnwritten_();
+    void undoAppend_(std::streamoff pos, std::uint64_t rows, bool counted) noexcept;
     // C1a: add 1 to the on-disk write generation, once per open (x64 only).
     void              bumpWriteGeneration_();
     bool              _gen_bumped{false};

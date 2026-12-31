@@ -33,9 +33,9 @@ DATA = Path(__file__).resolve().parents[2] / "dottalkpp" / "data"
 class Program:
     """One running DotTalk++, fed line by line."""
 
-    def __init__(self, engine, folder, table="LU"):
+    def __init__(self, engine, folder, table="LU", **more):
         self.process = subprocess.Popen([engine], cwd=DATA, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **more)
         self.count = 0
         slots = [f"SET PATH {slot} {Path(folder).as_posix()}/{sub}"
                  for slot, sub in (("DBF", "dbf"), ("INDEXES", "indexes"), ("LMDB", "lmdb"))]

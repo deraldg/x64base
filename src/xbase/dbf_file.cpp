@@ -623,16 +623,68 @@ bool DbArea::settleAppendedRows(std::uint64_t base) {
         _rec_count64 = rows;
         patchRecordCount_();
     }
-    io().flush();
-    const bool ok = static_cast<bool>(io());
-    io().clear();
-    return ok;
+    return finishWrite_();
 }
 
 bool DbArea::stageBlankRow() {
     _recbuf = makeBlankRecord_();
     _del = _recbuf[0];
     return loadFieldsFromBuffer();
+}
+
+// A WRITE THAT FAILED MUST NOT HAPPEN LATER (2026-12-31). The stream buffer of
+// libstdc++ and libc++ keeps the bytes a full disk refused, and the next seek or
+// the close writes them after all: REPLACE said "write failed", and the value
+// reached the file once there was room, with no lock held, over whatever another
+// program had put there meanwhile. The stream also stayed failed, so GO and LIST
+// went on showing the refused value. So: throw the bytes away and clear it.
+bool DbArea::finishWrite_() {
+    io().flush();
+    if (io()) return true;
+    dropUnwritten_();
+    return false;
+}
+
+void DbArea::dropUnwritten_() {
+#ifndef _MSC_VER
+    // The Windows C runtime empties its buffer before it writes, so nothing
+    // stays behind there; elsewhere the put area has to be emptied by hand.
+    struct Buffer : std::filebuf {
+        static void empty(std::filebuf& b) { (b.*(&Buffer::setp))(nullptr, nullptr); }
+    };
+    if (!_in_memory && _fp.is_open()) Buffer::empty(*_fp.rdbuf());
+#endif
+    io().clear();
+}
+
+// Take back an append that failed: the file ends where it did, so the next
+// append does not start behind a piece of a row. `counted`: the header may have
+// the new count already, so put the old one back. That is the number of rows in
+// front of `pos`, not `rows`: another program may have added some that this
+// area has not counted yet.
+void DbArea::undoAppend_(std::streamoff pos, std::uint64_t rows, bool counted) noexcept {
+    try {
+        dropUnwritten_();
+        _rec_count64 = rows;
+        if (!_in_memory && pos > 0) {
+            const auto end = static_cast<std::uintmax_t>(pos);
+            std::error_code ec;
+            const auto size = std::filesystem::file_size(_dbf_abs_path, ec);
+            // Keep the byte the end-of-file mark goes in: a full disk still
+            // takes a write inside the file. Without the mark, end at the rows.
+            const bool longer = !ec && size > end + 1;
+            if (longer) std::filesystem::resize_file(_dbf_abs_path, end + 1, ec);
+            io().seekp(pos, std::ios::beg);
+            io().put(static_cast<char>(0x1A));
+            if (!finishWrite_() && longer) std::filesystem::resize_file(_dbf_abs_path, end, ec);
+        }
+        if (!counted) return;
+        const auto at = static_cast<std::uint64_t>(pos);
+        if (_record_length64 > 0 && at >= _data_start64)
+            _rec_count64 = std::max(rows, (at - _data_start64) / _record_length64);
+        patchRecordCount_();
+        (void)finishWrite_();
+    } catch (...) {}
 }
 
 // Patch the record count into the header (offset 4) and, for x64, the
@@ -731,8 +783,7 @@ void DbArea::bumpWriteGeneration_() {
     le::store_u64(b, le::load_u64(b) + 1);   // AIF-186 M-b: little-endian on every host
     io().seekp(at, std::ios::beg);
     io().write(reinterpret_cast<const char*>(b), sizeof(b));
-    io().flush();
-    if (!io()) { io().clear(); return; }
+    if (!finishWrite_()) return;
     _gen_bumped = true;
     write_hooks::session_start(*this, le::load_u64(b));   // C3a (CS-h)
 }
@@ -794,15 +845,13 @@ bool DbArea::storeAutoQNext64(std::uint64_t next) {
     io().clear();
     io().seekp(base + static_cast<std::streamoff>(offsetof(LargeHeaderExtension, autoq_next)), std::ios::beg);
     io().write(reinterpret_cast<const char*>(q), sizeof(q));
-    io().flush();
-    if (!io()) { io().clear(); return false; }
+    if (!finishWrite_()) return false;
     const std::uint32_t tf = le::load_u32(f);
     if ((tf & DBF64_FLAG_AUTOQ_LIVE) == 0) {
         le::store_u32(f, tf | DBF64_FLAG_AUTOQ_LIVE);
         io().seekp(flags_at, std::ios::beg);
         io().write(reinterpret_cast<const char*>(f), sizeof(f));
-        io().flush();
-        if (!io()) { io().clear(); return false; }
+        if (!finishWrite_()) return false;
     }
     _autoq_next64 = next;
     _table_flags |= DBF64_FLAG_AUTOQ_LIVE;
@@ -827,7 +876,11 @@ bool DbArea::appendBlank() {
     const char eof = static_cast<char>(0x1A);
     io().write(&eof, 1);
 
-    if (!io()) return false;
+    const std::uint64_t rows_before = _rec_count64;
+    if (!finishWrite_()) {
+        undoAppend_(recPos, rows_before, false);
+        return false;
+    }
 
     // Runtime truth first.
     //
@@ -854,9 +907,10 @@ bool DbArea::appendBlank() {
     // The header and (x64) extension counts, patched in place (patchRecordCount_).
     patchRecordCount_();
 
-    io().flush();
-
-    if (!io()) return false;
+    if (!finishWrite_()) {
+        undoAppend_(recPos, rows_before, true);
+        return false;
+    }
 
     io().clear();
 
@@ -940,13 +994,21 @@ bool DbArea::bulkAppendFlushChunk_() {
     io().write(_bulk_buf.data(), static_cast<std::streamsize>(_bulk_buf.size()));
     const char eof = static_cast<char>(0x1A);
     io().write(&eof, 1);
-    if (!io()) return false;
+    const std::streamoff at = _bulk_pos;
+    const std::uint64_t rows_before = _rec_count64;
+    if (!finishWrite_()) {
+        undoAppend_(at, rows_before, false);
+        return false;
+    }
 
     _bulk_pos += static_cast<std::streamoff>(_bulk_buf.size());
     _rec_count64 += _bulk_pending;
     patchRecordCount_();
-    io().flush();
-    if (!io()) return false;
+    if (!finishWrite_()) {
+        undoAppend_(at, rows_before, true);
+        _bulk_pos = at;
+        return false;
+    }
 
     _bulk_buf.clear();
     _bulk_pending = 0;
