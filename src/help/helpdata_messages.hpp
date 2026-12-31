@@ -1428,7 +1428,10 @@ enum class MessageId {
     ArrayCycle,
     // 2026-12-29, AIF-219 E15: a block left open at the end of a script. APPENDED.
     ScriptUnclosedBlockWarning,
-    ScriptUnclosedBlockError
+    ScriptUnclosedBlockError,
+    // 2026-12-30, AIF-220: DO prefers .prg; DOTSCRIPT is .dts only. APPENDED.
+    DoFallbackToDts,
+    DotscriptPrgRefused
 };
 
 struct MessageDef {

@@ -3336,7 +3336,11 @@ CommandResult Session::run_command(const CommandRequest& request) {
             return result;
         }
 
-        RuntimeCliResult cli = impl_->shell_runtime->run(build_cli_request(dispatch_command));
+        // AIF-220: the CLI runs in another process, so an in-process typed-verb
+        // record cannot reach it. Send the typed line; the CLI expands shortcuts
+        // itself and records the word that was typed. GUI routing above still
+        // uses the expanded verb.
+        RuntimeCliResult cli = impl_->shell_runtime->run(build_cli_request(command));
         if (cli.attempted) {
             write_cli_result(out, cli);
             const bool output_workspace_mirrored = mirror_cli_result_to_gui(cli, dispatch_command);

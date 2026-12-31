@@ -70,3 +70,27 @@ struct ScriptResolution {
 };
 ScriptResolution shell_resolve_script(const std::string& token);
 std::filesystem::path shell_resolve_script_path(const std::string& token);
+
+// AIF-220 (owner decision 2026-12-30): DO stays the shortcut DO -> DOTSCRIPT.
+// Shortcut expansion replaces the first token, so the runner cannot see which
+// word was typed. Each entry point that expands a shortcut records that word
+// here before expansion and restores the previous word afterwards (RAII), so a
+// nested script line does not inherit its caller's verb. cmd_DOTSCRIPT reads
+// shell_typed_verb(): "DO" means .prg first, then .dts; anything else,
+// including "DOTSCRIPT" and empty (a direct call), means .dts only. "RUN" uses the DO lookup.
+// caller_expanded is true when this scope's caller expands the shortcut before
+// the dispatcher sees the line. The next dispatch then keeps this word instead
+// of recording the expanded token. The dispatcher consumes that mark, so lines
+// the running command executes afterwards record their own typed word.
+class ShellTypedVerbScope {
+public:
+    explicit ShellTypedVerbScope(std::string typed_verb, bool caller_expanded = false);
+    ~ShellTypedVerbScope();
+    ShellTypedVerbScope(const ShellTypedVerbScope&) = delete;
+    ShellTypedVerbScope& operator=(const ShellTypedVerbScope&) = delete;
+private:
+    std::string previous_;
+    bool previous_provided_ = false;
+};
+std::string shell_typed_verb();
+bool shell_typed_verb_take_provided();

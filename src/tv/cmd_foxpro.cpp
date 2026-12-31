@@ -61,6 +61,7 @@
 #include "tv/tv_console_session.hpp"
 #include "textio.hpp"
 #include "../cli/shell_shortcuts.hpp"
+#include "../cli/shell_api.hpp"
 
 #define Uses_TApplication
 #define Uses_TDialog
@@ -714,6 +715,11 @@ void TDotTalkApp::executeCommandLine(const std::string& line) {
     const std::string trimmed = trim(line);
     if (trimmed.empty() || !dbArea_) return;
 
+    std::string typedVerb;
+    {
+        std::istringstream typed_in(trimmed);
+        typed_in >> typedVerb;
+    }
     const std::string resolved = shell_shortcuts::resolve(trimmed);
 
     lastInput_ = resolved;
@@ -755,6 +761,8 @@ void TDotTalkApp::executeCommandLine(const std::string& line) {
         if (!confirm("Confirm", "ZAP will delete ALL records. Continue?")) return;
     }
 
+    // AIF-220: this front end expands shortcuts before the dispatcher sees the line.
+    ShellTypedVerbScope typed_verb(typedVerb, true);
     if (!shell_execute_line(*dbArea_, resolved)) {
         messageBox(("Unknown or failed command: " + cmdToken).c_str(), mfError | mfOKButton);
     }

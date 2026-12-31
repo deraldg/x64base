@@ -36,6 +36,7 @@
 #include "tv/tv_console_session.hpp"
 #include "textio.hpp"
 #include "../cli/shell_shortcuts.hpp"
+#include "../cli/shell_api.hpp"
 
 // Turbo Vision preprocessor directives
 #define Uses_TApplication
@@ -129,6 +130,11 @@ void TGenericApp::commandDialog(xbase::DbArea& area)
         char* cmd = input->data;
         std::string trimmed = trim(cmd ? cmd : "");
         if (!trimmed.empty()) {
+            std::string typedVerb;
+            {
+                std::istringstream typed_in(trimmed);
+                typed_in >> typedVerb;
+            }
             const std::string resolved = shell_shortcuts::resolve(trimmed);
             std::istringstream tok(resolved);
             std::string cmdToken;
@@ -145,6 +151,8 @@ void TGenericApp::commandDialog(xbase::DbArea& area)
                     destroy(d);
                     return;
                 }
+                // AIF-220: this front end expands shortcuts before the dispatcher sees the line.
+                ShellTypedVerbScope typed_verb(typedVerb, true);
                 if (!shell_execute_line(area, resolved)) {
                     messageBox("Unknown command: " + cmdToken, mfError | mfOKButton);
                 }

@@ -1,0 +1,64 @@
+; DO prefers .prg and falls back to .dts; DOTSCRIPT runs .dts only (AIF-220, 2026-12-30).
+; Read-only fixtures. Mints no catalog row. Explicit run: REGRESSION RUN DO_PRG_LOOKUP.
+SET TALK OFF
+ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH SCRIPTS scripts/do_prg_lookup/alt
+VAR dplwho = ""
+DO dpl_prog
+? "DPL_T1_do_runs_prg:" + ($dplwho = "PROG")
+VAR dplwho = ""
+DO dpl_script
+? "DPL_T2_do_falls_back_to_dts:" + ($dplwho = "SCRIPT")
+VAR dplwho = ""
+DO dpl_both
+? "DPL_T3_do_prefers_prg:" + ($dplwho = "BOTH-PRG")
+VAR dplwho = ""
+DO dpl_both.dts
+? "DPL_T4_do_explicit_dts:" + ($dplwho = "BOTH-DTS")
+VAR dplwho = ""
+DO dpl_both.prg
+? "DPL_T5_do_explicit_prg:" + ($dplwho = "BOTH-PRG")
+VAR dplwho = ""
+DO @dpl_prog.prg
+? "DPL_T6_do_at_file:" + ($dplwho = "PROG")
+VAR dplwho = ""
+DOTSCRIPT dpl_both
+? "DPL_T7_dotscript_bare_dts:" + ($dplwho = "BOTH-DTS")
+VAR dplwho = ""
+DOTSCRIPT dpl_prog
+? "DPL_T8_dotscript_does_not_find_prg:" + ($dplwho = "")
+VAR dplwho = ""
+DOTSCRIPT dpl_both.prg
+? "DPL_T9_dotscript_refuses_prg:" + ($dplwho = "")
+VAR dplwho = ""
+DO dpl_order
+? "DPL_T10_caller_dts_beats_later_prg:" + ($dplwho = "CALLER-DTS")
+VAR dplwho = ""
+DO dpl_slot
+? "DPL_T11_do_finds_prg_in_scripts_slot:" + ($dplwho = "SLOT-ONLY-PRG")
+VAR dplwho = ""
+DO scripts/do_prg_lookup/dpl_both
+? "DPL_T12_qualified_path:" + ($dplwho = "BOTH-PRG")
+VAR dplwho = ""
+DO TRACE dpl_prog
+? "DPL_T13_do_trace:" + ($dplwho = "PROG")
+DO WHICH dpl_both
+DOTSCRIPT WHICH dpl_both
+VAR dplwho = "BEFORE"
+DO WHILE .F.
+? "DPL_T14_do_while_runs_no_file:" + ($dplwho = "BEFORE")
+DO CASE
+? "DPL_T15_do_case_runs_no_file:" + ($dplwho = "BEFORE")
+LOOP 2
+DO dpl_prog
+ENDLOOP
+? "DPL_T16_loop_runs_do:" + ($dplwho = "PROG")
+VAR dplwho = ""
+RUN dpl_both
+? "DPL_T17_run_prefers_prg:" + ($dplwho = "BOTH-PRG")
+VAR dplwho = ""
+RUN dpl_script
+? "DPL_T18_run_falls_back_to_dts:" + ($dplwho = "SCRIPT")
+RUN WHICH dpl_both
+SET PATH SCRIPTS scripts
