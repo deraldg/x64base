@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/fullstack_docs"))
 from message_inventory import read_registry
 
-LANGS = ("en-US", "es", "fr", "de", "it")
+LANGS = ("en-US", "es", "fr", "de", "it", "pt-BR", "nl")
+# The CSV seed of the message tables still holds the first five languages.
+SEED_LANGS = LANGS[:5]
 COMMANDS = ("Pack", "Turbopack", "Zap")
 CLI = None
 
@@ -88,7 +90,7 @@ class PackMessages(unittest.TestCase):
                 self.assertEqual(row["SYMBOL"], self.registry["defs"][key]["symbol"])
                 self.assertEqual(row["TEXT"], self.msg(key, lang), (key, lang))
                 self.assertEqual(row["TXTHASH"], hashlib.sha256(row["TEXT"].encode()).hexdigest())
-        self.assertEqual(seen, {(key, lang) for key in ids for lang in LANGS})
+        self.assertEqual(seen, {(key, lang) for key in ids for lang in SEED_LANGS})
 
     def test_commands(self):
         if not CLI:

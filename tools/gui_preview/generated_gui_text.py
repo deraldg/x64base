@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-SUPPORTED_LOCALES = ('en-US', 'es', 'fr', 'de', 'it')
+SUPPORTED_LOCALES = ('en-US', 'es', 'fr', 'de', 'it', 'pt-BR', 'nl')
 
 # CLI locale -> (directory prefix, recursive suffix)
 WORKSPACE_SCAN_MARKERS = {
@@ -11,6 +11,8 @@ WORKSPACE_SCAN_MARKERS = {
     'fr': ('WORKSPACE OPEN: analyse du dossier : ', ' (recursive=non implémenté)'),
     'de': ('WORKSPACE OPEN: Ordner wird durchsucht: ', ' (recursive=nicht implementiert)'),
     'it': ('WORKSPACE OPEN: analisi cartella: ', ' (recursive=non implementato)'),
+    'pt-BR': ('WORKSPACE OPEN: lendo a pasta: ', ' (recursivo=esboço)'),
+    'nl': ('WORKSPACE OPEN: map wordt doorzocht: ', ' (recursief=stub)'),
 }
 
 TEXT: dict[str, dict[str, str]] = {
@@ -20,6 +22,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'DotTalk++ Workbench',
         'de': 'DotTalk++ Workbench',
         'it': 'DotTalk++ Workbench',
+        'pt-BR': 'DotTalk++ Workbench',
+        'nl': 'DotTalk++ Workbench',
     },
     'gui.status.ready': {
         'en-US': 'Ready',
@@ -27,6 +31,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Pret',
         'de': 'Bereit',
         'it': 'Pronto',
+        'pt-BR': 'Pronto',
+        'nl': 'Gereed',
     },
     'gui.area.none_open': {
         'en-US': 'No open areas',
@@ -34,6 +40,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucune zone ouverte',
         'de': 'Keine offenen Bereiche',
         'it': 'Nessuna area aperta',
+        'pt-BR': 'Nenhuma área aberta',
+        'nl': 'Geen open gebieden',
     },
     'gui.table.none_open': {
         'en-US': 'No table is open',
@@ -41,6 +49,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucune table ouverte',
         'de': 'Keine Tabelle geoeffnet',
         'it': 'Nessuna tabella aperta',
+        'pt-BR': 'Nenhuma tabela aberta',
+        'nl': 'Geen tabel geopend',
     },
     'gui.area.none_selected': {
         'en-US': 'No area is selected',
@@ -48,6 +58,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucune zone selectionnee',
         'de': 'Kein Bereich ausgewaehlt',
         'it': 'Nessuna area selezionata',
+        'pt-BR': 'Nenhuma área selecionada',
+        'nl': 'Geen gebied gekozen',
     },
     'gui.action.open_table': {
         'en-US': 'Open Table',
@@ -55,6 +67,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Ouvrir table',
         'de': 'Tabelle oeffnen',
         'it': 'Apri tabella',
+        'pt-BR': 'Abrir tabela',
+        'nl': 'Tabel openen',
     },
     'gui.action.open_workspace': {
         'en-US': 'Open Workspace',
@@ -62,6 +76,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Ouvrir espace de travail',
         'de': 'Arbeitsbereich oeffnen',
         'it': 'Apri workspace',
+        'pt-BR': 'Abrir espaço de trabalho',
+        'nl': 'Werkruimte openen',
     },
     'gui.action.save_workspace': {
         'en-US': 'Save Workspace',
@@ -69,6 +85,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Enregistrer espace de travail',
         'de': 'Arbeitsbereich speichern',
         'it': 'Salva workspace',
+        'pt-BR': 'Salvar espaço de trabalho',
+        'nl': 'Werkruimte opslaan',
     },
     'gui.action.save_workspace_as': {
         'en-US': 'Save Workspace As',
@@ -76,6 +94,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Enregistrer espace de travail sous',
         'de': 'Arbeitsbereich speichern unter',
         'it': 'Salva workspace con nome',
+        'pt-BR': 'Salvar espaço de trabalho como',
+        'nl': 'Werkruimte opslaan als',
     },
     'gui.label.workspace_graph': {
         'en-US': 'Workspace Graph',
@@ -83,6 +103,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Graphe espace de travail',
         'de': 'Arbeitsbereichsgraph',
         'it': 'Grafo workspace',
+        'pt-BR': 'Grafo do espaço de trabalho',
+        'nl': 'Werkruimtegrafiek',
     },
     'gui.action.refresh': {
         'en-US': 'Refresh',
@@ -90,6 +112,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Actualiser',
         'de': 'Aktualisieren',
         'it': 'Aggiorna',
+        'pt-BR': 'Atualizar',
+        'nl': 'Vernieuwen',
     },
     'gui.action.refresh_snapshot': {
         'en-US': 'Refresh Snapshot',
@@ -97,6 +121,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': "Actualiser l'instantane",
         'de': 'Snapshot aktualisieren',
         'it': 'Aggiorna snapshot',
+        'pt-BR': 'Atualizar visualização',
+        'nl': 'Momentopname vernieuwen',
     },
     'gui.action.close_area': {
         'en-US': 'Close Area',
@@ -104,6 +130,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Fermer zone',
         'de': 'Bereich schliessen',
         'it': 'Chiudi area',
+        'pt-BR': 'Fechar área',
+        'nl': 'Gebied sluiten',
     },
     'gui.label.command': {
         'en-US': 'Command',
@@ -111,6 +139,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Commande',
         'de': 'Befehl',
         'it': 'Comando',
+        'pt-BR': 'Comando',
+        'nl': 'Commando',
     },
     'gui.action.run': {
         'en-US': 'Run',
@@ -118,6 +148,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Executer',
         'de': 'Ausfuehren',
         'it': 'Esegui',
+        'pt-BR': 'Executar',
+        'nl': 'Uitvoeren',
     },
     'gui.label.areas': {
         'en-US': 'Workspace Areas',
@@ -125,6 +157,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zones de travail',
         'de': 'Bereiche',
         'it': 'Aree di lavoro',
+        'pt-BR': 'Áreas de trabalho',
+        'nl': 'Werkgebieden',
     },
     'gui.tab.browse': {
         'en-US': 'Browse',
@@ -132,6 +166,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Parcourir',
         'de': 'Durchsuchen',
         'it': 'Sfoglia',
+        'pt-BR': 'Navegar',
+        'nl': 'Bladeren',
     },
     'gui.tab.structure': {
         'en-US': 'Structure',
@@ -139,6 +175,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Structure',
         'de': 'Struktur',
         'it': 'Struttura',
+        'pt-BR': 'Estrutura',
+        'nl': 'Structuur',
     },
     'gui.menu.file': {
         'en-US': 'File',
@@ -146,6 +184,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Fichier',
         'de': 'Datei',
         'it': 'File',
+        'pt-BR': 'Arquivo',
+        'nl': 'Bestand',
     },
     'gui.menu.workspace': {
         'en-US': 'Workspace',
@@ -153,6 +193,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Espace de travail',
         'de': 'Arbeitsbereich',
         'it': 'Workspace',
+        'pt-BR': 'Espaço de trabalho',
+        'nl': 'Werkruimte',
     },
     'gui.menu.area': {
         'en-US': 'Area',
@@ -160,6 +202,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zone',
         'de': 'Bereich',
         'it': 'Area',
+        'pt-BR': 'Área',
+        'nl': 'Gebied',
     },
     'gui.menu.language': {
         'en-US': 'Language',
@@ -167,6 +211,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Langue',
         'de': 'Sprache',
         'it': 'Lingua',
+        'pt-BR': 'Idioma',
+        'nl': 'Taal',
     },
     'gui.menu.help': {
         'en-US': 'Help',
@@ -174,6 +220,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aide',
         'de': 'Hilfe',
         'it': 'Aiuto',
+        'pt-BR': 'Ajuda',
+        'nl': 'Help',
     },
     'gui.action.exit': {
         'en-US': 'Exit',
@@ -181,6 +229,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Quitter',
         'de': 'Beenden',
         'it': 'Esci',
+        'pt-BR': 'Sair',
+        'nl': 'Afsluiten',
     },
     'gui.action.about': {
         'en-US': 'About',
@@ -188,6 +238,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'A propos',
         'de': 'Info',
         'it': 'Informazioni',
+        'pt-BR': 'Sobre',
+        'nl': 'Info',
     },
     'gui.about.title': {
         'en-US': 'About DotTalk++ Workbench',
@@ -195,6 +247,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'A propos de DotTalk++ Workbench',
         'de': 'Info zu DotTalk++ Workbench',
         'it': 'Informazioni su DotTalk++ Workbench',
+        'pt-BR': 'Sobre o DotTalk++ Workbench',
+        'nl': 'Over DotTalk++ Workbench',
     },
     'gui.about.body': {
         'en-US': 'DotTalk++ Workbench opens workspaces with areas tables indexes relations browsers and command lanes.',
@@ -202,6 +256,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'DotTalk++ Workbench ouvre des espaces de travail avec zones tables index relations navigateurs et commandes.',
         'de': 'DotTalk++ Workbench oeffnet Arbeitsbereiche mit Bereichen Tabellen Indizes Relationen Browsern und Befehlen.',
         'it': 'DotTalk++ Workbench apre workspace con aree tabelle indici relazioni browser e comandi.',
+        'pt-BR': 'O DotTalk++ Workbench abre espaços de trabalho com áreas, tabelas, índices, relações, navegadores e comandos.',
+        'nl': "DotTalk++ Workbench opent werkruimten met gebieden, tabellen, indexen, relaties, bladervensters en commando's.",
     },
     'gui.locale.en_us': {
         'en-US': 'English',
@@ -209,6 +265,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Anglais',
         'de': 'Englisch',
         'it': 'Inglese',
+        'pt-BR': 'Inglês',
+        'nl': 'Engels',
     },
     'gui.locale.es': {
         'en-US': 'Spanish',
@@ -216,6 +274,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Espagnol',
         'de': 'Spanisch',
         'it': 'Spagnolo',
+        'pt-BR': 'Espanhol',
+        'nl': 'Spaans',
     },
     'gui.locale.fr': {
         'en-US': 'French',
@@ -223,6 +283,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Francais',
         'de': 'Franzoesisch',
         'it': 'Francese',
+        'pt-BR': 'Francês',
+        'nl': 'Frans',
     },
     'gui.locale.de': {
         'en-US': 'German',
@@ -230,6 +292,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Allemand',
         'de': 'Deutsch',
         'it': 'Tedesco',
+        'pt-BR': 'Alemão',
+        'nl': 'Duits',
     },
     'gui.locale.it': {
         'en-US': 'Italian',
@@ -237,6 +301,26 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Italien',
         'de': 'Italienisch',
         'it': 'Italiano',
+        'pt-BR': 'Italiano',
+        'nl': 'Italiaans',
+    },
+    'gui.locale.pt_br': {
+        'en-US': 'Brazilian Portuguese',
+        'es': 'Portugués de Brasil',
+        'fr': 'Portugais du Brésil',
+        'de': 'Brasilianisches Portugiesisch',
+        'it': 'Portoghese brasiliano',
+        'pt-BR': 'Português do Brasil',
+        'nl': 'Braziliaans-Portugees',
+    },
+    'gui.locale.nl': {
+        'en-US': 'Dutch',
+        'es': 'Neerlandés',
+        'fr': 'Néerlandais',
+        'de': 'Niederländisch',
+        'it': 'Olandese',
+        'pt-BR': 'Holandês',
+        'nl': 'Nederlands',
     },
     'gui.status.opening_table': {
         'en-US': 'Opening table...',
@@ -244,6 +328,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Ouverture de la table...',
         'de': 'Tabelle wird geoeffnet...',
         'it': 'Apertura tabella...',
+        'pt-BR': 'Abrindo tabela...',
+        'nl': 'Tabel openen...',
     },
     'gui.status.refreshing_snapshot': {
         'en-US': 'Refreshing snapshot...',
@@ -251,6 +337,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': "Actualisation de l'instantane...",
         'de': 'Snapshot wird aktualisiert...',
         'it': 'Aggiornamento snapshot...',
+        'pt-BR': 'Atualizando visualização...',
+        'nl': 'Momentopname vernieuwen...',
     },
     'gui.status.closing_area': {
         'en-US': 'Closing area...',
@@ -258,6 +346,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Fermeture de la zone...',
         'de': 'Bereich wird geschlossen...',
         'it': 'Chiusura area...',
+        'pt-BR': 'Fechando área...',
+        'nl': 'Gebied sluiten...',
     },
     'gui.status.selecting_area': {
         'en-US': 'Selecting area...',
@@ -265,6 +355,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Selection de la zone...',
         'de': 'Bereich wird ausgewaehlt...',
         'it': 'Selezione area...',
+        'pt-BR': 'Selecionando área...',
+        'nl': 'Gebied kiezen...',
     },
     'gui.status.running_command': {
         'en-US': 'Running command...',
@@ -272,6 +364,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Execution de la commande...',
         'de': 'Befehl wird ausgefuehrt...',
         'it': 'Esecuzione comando...',
+        'pt-BR': 'Executando comando...',
+        'nl': 'Commando uitvoeren...',
     },
     'gui.status.rows_shown_of': {
         'en-US': 'rows shown of',
@@ -279,6 +373,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'lignes affichees sur',
         'de': 'Zeilen angezeigt von',
         'it': 'righe mostrate di',
+        'pt-BR': 'linhas mostradas de',
+        'nl': 'rijen getoond van',
     },
     'gui.severity.info': {
         'en-US': 'info',
@@ -286,6 +382,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'info',
         'de': 'info',
         'it': 'info',
+        'pt-BR': 'info',
+        'nl': 'info',
     },
     'gui.severity.warning': {
         'en-US': 'warning',
@@ -293,6 +391,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'avertissement',
         'de': 'warnung',
         'it': 'avviso',
+        'pt-BR': 'aviso',
+        'nl': 'waarschuwing',
     },
     'gui.severity.error': {
         'en-US': 'error',
@@ -300,6 +400,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'erreur',
         'de': 'fehler',
         'it': 'errore',
+        'pt-BR': 'erro',
+        'nl': 'fout',
     },
     'gui.task.queued': {
         'en-US': 'Queued',
@@ -307,6 +409,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'En file',
         'de': 'In Warteschlange',
         'it': 'In coda',
+        'pt-BR': 'Na fila',
+        'nl': 'In de wachtrij',
     },
     'gui.task.cancelled_before_start': {
         'en-US': 'Cancelled before start',
@@ -314,6 +418,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Annule avant demarrage',
         'de': 'Vor dem Start abgebrochen',
         'it': "Annullato prima dell'avvio",
+        'pt-BR': 'Cancelado antes de iniciar',
+        'nl': 'Geannuleerd vóór de start',
     },
     'gui.task.opening_table': {
         'en-US': 'Opening table',
@@ -321,6 +427,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Ouverture de la table',
         'de': 'Tabelle wird geoeffnet',
         'it': 'Apertura tabella',
+        'pt-BR': 'Abrindo tabela',
+        'nl': 'Tabel openen',
     },
     'gui.task.open_table_finished': {
         'en-US': 'Open table finished',
@@ -328,6 +436,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Ouverture de table terminee',
         'de': 'Tabelle oeffnen abgeschlossen',
         'it': 'Apertura tabella completata',
+        'pt-BR': 'Abertura da tabela concluída',
+        'nl': 'Tabel openen voltooid',
     },
     'gui.task.table_opened': {
         'en-US': 'Table opened',
@@ -335,6 +445,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Table ouverte',
         'de': 'Tabelle geoeffnet',
         'it': 'Tabella aperta',
+        'pt-BR': 'Tabela aberta',
+        'nl': 'Tabel geopend',
     },
     'gui.task.open_table_failed': {
         'en-US': 'Open table failed',
@@ -342,6 +454,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Echec ouverture table',
         'de': 'Tabelle oeffnen fehlgeschlagen',
         'it': 'Apertura tabella non riuscita',
+        'pt-BR': 'Falha ao abrir a tabela',
+        'nl': 'Tabel openen mislukt',
     },
     'gui.task.selecting_area': {
         'en-US': 'Selecting work area',
@@ -349,6 +463,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Selection zone de travail',
         'de': 'Bereich wird ausgewählt',
         'it': 'Selezione area di lavoro',
+        'pt-BR': 'Selecionando área de trabalho',
+        'nl': 'Werkgebied kiezen',
     },
     'gui.task.area_selected': {
         'en-US': 'Work area selected',
@@ -356,6 +472,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zone de travail selectionnee',
         'de': 'Bereich ausgewählt',
         'it': 'Area di lavoro selezionata',
+        'pt-BR': 'Área de trabalho selecionada',
+        'nl': 'Werkgebied gekozen',
     },
     'gui.task.select_area_failed': {
         'en-US': 'Select work area failed',
@@ -363,6 +481,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Echec selection zone',
         'de': 'Auswahl des Bereichs fehlgeschlagen',
         'it': 'Selezione area non riuscita',
+        'pt-BR': 'Falha ao selecionar a área de trabalho',
+        'nl': 'Werkgebied kiezen mislukt',
     },
     'gui.task.closing_area': {
         'en-US': 'Closing work area',
@@ -370,6 +490,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Fermeture zone de travail',
         'de': 'Bereich wird geschlossen',
         'it': 'Chiusura area di lavoro',
+        'pt-BR': 'Fechando área de trabalho',
+        'nl': 'Werkgebied sluiten',
     },
     'gui.task.area_closed': {
         'en-US': 'Work area closed',
@@ -377,6 +499,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zone de travail fermee',
         'de': 'Bereich geschlossen',
         'it': 'Area di lavoro chiusa',
+        'pt-BR': 'Área de trabalho fechada',
+        'nl': 'Werkgebied gesloten',
     },
     'gui.task.close_area_failed': {
         'en-US': 'Close work area failed',
@@ -384,6 +508,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Echec fermeture zone',
         'de': 'Schließen des Bereichs fehlgeschlagen',
         'it': 'Chiusura area non riuscita',
+        'pt-BR': 'Falha ao fechar a área de trabalho',
+        'nl': 'Werkgebied sluiten mislukt',
     },
     'gui.task.areas_listed': {
         'en-US': 'Work areas listed',
@@ -391,6 +517,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zones de travail listees',
         'de': 'Bereiche aufgelistet',
         'it': 'Aree di lavoro elencate',
+        'pt-BR': 'Áreas de trabalho listadas',
+        'nl': 'Werkgebieden getoond',
     },
     'gui.task.running_command': {
         'en-US': 'Running command',
@@ -398,6 +526,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Execution commande',
         'de': 'Befehl wird ausgefuehrt',
         'it': 'Esecuzione comando',
+        'pt-BR': 'Executando comando',
+        'nl': 'Commando uitvoeren',
     },
     'gui.task.command_finished': {
         'en-US': 'Command finished',
@@ -405,6 +535,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Commande terminee',
         'de': 'Befehl abgeschlossen',
         'it': 'Comando completato',
+        'pt-BR': 'Comando terminado',
+        'nl': 'Commando klaar',
     },
     'gui.task.command_completed': {
         'en-US': 'Command completed',
@@ -412,6 +544,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Commande executee',
         'de': 'Befehl erledigt',
         'it': 'Comando eseguito',
+        'pt-BR': 'Comando concluído',
+        'nl': 'Commando voltooid',
     },
     'gui.task.command_failed': {
         'en-US': 'Command failed',
@@ -419,6 +553,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Echec commande',
         'de': 'Befehl fehlgeschlagen',
         'it': 'Comando non riuscito',
+        'pt-BR': 'O comando falhou',
+        'nl': 'Commando mislukt',
     },
     'gui.task.building_snapshot': {
         'en-US': 'Building table snapshot',
@@ -426,6 +562,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Creation instantane table',
         'de': 'Tabellen-Snapshot wird erstellt',
         'it': 'Creazione snapshot tabella',
+        'pt-BR': 'Criando visualização da tabela',
+        'nl': 'Momentopname van de tabel maken',
     },
     'gui.task.snapshot_ready': {
         'en-US': 'Table snapshot ready',
@@ -433,6 +571,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Instantane table pret',
         'de': 'Tabellen-Snapshot bereit',
         'it': 'Snapshot tabella pronto',
+        'pt-BR': 'Visualização da tabela pronta',
+        'nl': 'Momentopname van de tabel gereed',
     },
     'gui.task.snapshot_failed': {
         'en-US': 'Table snapshot failed',
@@ -440,6 +580,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Echec instantane table',
         'de': 'Tabellen-Snapshot fehlgeschlagen',
         'it': 'Snapshot tabella non riuscito',
+        'pt-BR': 'Falha na visualização da tabela',
+        'nl': 'Momentopname van de tabel mislukt',
     },
     'gui.open_table.path_missing': {
         'en-US': 'No table path was provided.',
@@ -447,6 +589,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucun chemin de table fourni.',
         'de': 'Kein Tabellenpfad angegeben.',
         'it': 'Nessun percorso di tabella specificato.',
+        'pt-BR': 'Nenhum caminho de tabela foi informado.',
+        'nl': 'Er is geen tabelpad opgegeven.',
     },
     'gui.open_table.opened': {
         'en-US': 'Table opened in a new GUI work area.',
@@ -454,6 +598,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Table ouverte dans une nouvelle zone de travail de l’interface.',
         'de': 'Tabelle in einem neuen GUI-Bereich geöffnet.',
         'it': 'Tabella aperta in una nuova area di lavoro dell’interfaccia.',
+        'pt-BR': 'Tabela aberta em uma nova área de trabalho da interface.',
+        'nl': 'Tabel geopend in een nieuw werkgebied van de interface.',
     },
     'gui.open_table.failed': {
         'en-US': 'Unable to open table.',
@@ -461,6 +607,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Impossible d’ouvrir la table.',
         'de': 'Tabelle konnte nicht geöffnet werden.',
         'it': 'Impossibile aprire la tabella.',
+        'pt-BR': 'Não foi possível abrir a tabela.',
+        'nl': 'De tabel kon niet worden geopend.',
     },
     'gui.area.not_open': {
         'en-US': 'Requested GUI work area is not open.',
@@ -468,6 +616,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'La zone de travail demandée n’est pas ouverte.',
         'de': 'Der angeforderte Bereich ist nicht geöffnet.',
         'it': 'L’area di lavoro richiesta non è aperta.',
+        'pt-BR': 'A área de trabalho solicitada não está aberta.',
+        'nl': 'Het gevraagde werkgebied is niet geopend.',
     },
     'gui.area.selected': {
         'en-US': 'GUI work area selected.',
@@ -475,6 +625,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zone de travail sélectionnée.',
         'de': 'Bereich ausgewählt.',
         'it': 'Area di lavoro selezionata.',
+        'pt-BR': 'Área de trabalho selecionada.',
+        'nl': 'Werkgebied gekozen.',
     },
     'gui.area.closed': {
         'en-US': 'GUI work area closed.',
@@ -482,6 +634,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zone de travail fermée.',
         'de': 'Bereich geschlossen.',
         'it': 'Area di lavoro chiusa.',
+        'pt-BR': 'Área de trabalho fechada.',
+        'nl': 'Werkgebied gesloten.',
     },
     'gui.command.empty': {
         'en-US': 'No command text was provided.',
@@ -489,6 +643,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucune commande fournie.',
         'de': 'Kein Befehl angegeben.',
         'it': 'Nessun comando specificato.',
+        'pt-BR': 'Nenhum comando foi informado.',
+        'nl': 'Er is geen commando opgegeven.',
     },
     'gui.command.skeleton': {
         'en-US': 'Command dispatch skeleton only.',
@@ -496,6 +652,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Seule la structure de base de la commande est disponible.',
         'de': 'Nur das Grundgerüst der Befehlsausführung ist verfügbar.',
         'it': 'È disponibile solo la struttura di base del comando.',
+        'pt-BR': 'Só está disponível a estrutura básica do comando.',
+        'nl': 'Alleen de basisstructuur van het commando is beschikbaar.',
     },
     'gui.snapshot.no_current_table': {
         'en-US': 'No current table is selected.',
@@ -503,6 +661,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucune table sélectionnée.',
         'de': 'Keine Tabelle ausgewählt.',
         'it': 'Nessuna tabella selezionata.',
+        'pt-BR': 'Nenhuma tabela selecionada.',
+        'nl': 'Er is geen tabel gekozen.',
     },
     'gui.snapshot.first_record_past_end': {
         'en-US': 'Requested first record is past the end of the table.',
@@ -510,6 +670,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Le premier enregistrement demande depasse la fin de la table.',
         'de': 'Der angeforderte erste Datensatz liegt hinter dem Tabellenende.',
         'it': 'Il primo record richiesto supera la fine della tabella.',
+        'pt-BR': 'O primeiro registro solicitado fica depois do fim da tabela.',
+        'nl': 'Het gevraagde eerste record ligt voorbij het einde van de tabel.',
     },
     'gui.snapshot.record_read_failed': {
         'en-US': 'Stopped snapshot because a record could not be read.',
@@ -517,6 +679,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': "Instantane arrete car un enregistrement n'a pas pu etre lu.",
         'de': 'Snapshot gestoppt, weil ein Datensatz nicht gelesen werden konnte.',
         'it': 'Snapshot interrotto perche un record non poteva essere letto.',
+        'pt-BR': 'Visualização interrompida porque não foi possível ler um registro.',
+        'nl': 'Momentopname gestopt omdat een record niet kon worden gelezen.',
     },
     'gui.snapshot.failed': {
         'en-US': 'Unable to build table snapshot.',
@@ -524,6 +688,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': "Impossible de creer l'instantane de table.",
         'de': 'Tabellen-Snapshot konnte nicht erstellt werden.',
         'it': 'Impossibile creare lo snapshot tabella.',
+        'pt-BR': 'Não foi possível criar a visualização da tabela.',
+        'nl': 'De momentopname van de tabel kon niet worden gemaakt.',
     },
     'gui.session.no_slot': {
         'en-US': 'no unoccupied work area (all {0} are in use). Nothing was opened.',
@@ -531,6 +697,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucune zone libre (les {0} sont utilisées). Aucune ouverture effectuée.',
         'de': 'Kein freier Bereich (alle {0} sind belegt). Es wurde nichts geöffnet.',
         'it': 'Nessuna area libera (tutte le {0} sono in uso). Non è stato aperto nulla.',
+        'pt-BR': 'nenhuma área de trabalho livre (todas as {0} estão em uso). Nada foi aberto.',
+        'nl': 'geen vrij werkgebied (alle {0} zijn in gebruik). Er is niets geopend.',
     },
     'gui.session.path_slots': {
         'en-US': '{0} path slot(s)',
@@ -538,6 +706,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Chemins : {0}',
         'de': 'Pfade: {0}',
         'it': 'Percorsi: {0}',
+        'pt-BR': 'Caminhos: {0}',
+        'nl': 'Paden: {0}',
     },
     'gui.session.already_open': {
         'en-US': '{0} table(s) already open in {1}',
@@ -545,6 +715,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Tables déjà ouvertes dans {1} : {0}',
         'de': 'In {1} bereits geöffnete Tabellen: {0}',
         'it': 'Tabelle già aperte in {1}: {0}',
+        'pt-BR': 'Tabelas já abertas em {1}: {0}',
+        'nl': 'Tabellen al geopend in {1}: {0}',
     },
     'gui.session.tables': {
         'en-US': '{0} table(s)',
@@ -552,6 +724,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Tables : {0}',
         'de': 'Tabellen: {0}',
         'it': 'Tabelle: {0}',
+        'pt-BR': 'Tabelas: {0}',
+        'nl': 'Tabellen: {0}',
     },
     'gui.session.containers': {
         'en-US': '{0} index container(s)',
@@ -559,6 +733,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Conteneurs d’index : {0}',
         'de': 'Indexcontainer: {0}',
         'it': 'Contenitori di indici: {0}',
+        'pt-BR': 'Contêineres de índices: {0}',
+        'nl': 'Indexcontainers: {0}',
     },
     'gui.session.memo_bytes': {
         'en-US': '{0} file(s), {1} B from the memo',
@@ -566,6 +742,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Fichiers : {0}, {1} octets du mémo',
         'de': 'Dateien: {0}, {1} B aus dem Memo',
         'it': 'File: {0}, {1} B dal memo',
+        'pt-BR': 'Arquivos: {0}, {1} B do memo',
+        'nl': 'Bestanden: {0}, {1} B uit de memo',
     },
     'gui.session.tables_from': {
         'en-US': '{0} table(s) from {1}',
@@ -573,6 +751,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Tables de {1} : {0}',
         'de': 'Tabellen aus {1}: {0}',
         'it': 'Tabelle da {1}: {0}',
+        'pt-BR': 'Tabelas de {1}: {0}',
+        'nl': 'Tabellen uit {1}: {0}',
     },
     'gui.session.missing_ends': {
         'en-US': '{0} relation(s) against 0 open area(s)',
@@ -580,6 +760,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Relations : {0}, zones ouvertes : 0',
         'de': 'Beziehungen: {0}, offene Bereiche: 0',
         'it': 'Relazioni: {0}, aree aperte: 0',
+        'pt-BR': 'Relações: {0}, áreas abertas: 0',
+        'nl': 'Relaties: {0}, open gebieden: 0',
     },
     'gui.session.relations': {
         'en-US': '{0} relation(s)',
@@ -587,6 +769,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Relations : {0}',
         'de': 'Beziehungen: {0}',
         'it': 'Relazioni: {0}',
+        'pt-BR': 'Relações: {0}',
+        'nl': 'Relaties: {0}',
     },
     'gui.session.closed_count': {
         'en-US': '{0} area(s)',
@@ -594,6 +778,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zones : {0}',
         'de': 'Bereiche: {0}',
         'it': 'Aree: {0}',
+        'pt-BR': 'Áreas: {0}',
+        'nl': 'Gebieden: {0}',
     },
     'gui.session.mirror_open': {
         'en-US': 'GUI mirror: WORKSPACE OPEN created {0} GUI area(s) from {1}',
@@ -601,6 +787,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Interface : WORKSPACE OPEN a créé {0} zones à partir de {1}',
         'de': 'Oberfläche: WORKSPACE OPEN hat {0} Bereiche aus {1} erstellt',
         'it': 'Interfaccia: WORKSPACE OPEN ha creato {0} aree da {1}',
+        'pt-BR': 'Interface: WORKSPACE OPEN criou {0} áreas a partir de {1}',
+        'nl': 'Interface: WORKSPACE OPEN maakte {0} gebieden uit {1}',
     },
     'gui.session.mirror_load': {
         'en-US': 'GUI mirror: WORKSPACE LOAD created {0} GUI area(s) from {1}',
@@ -608,6 +796,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Interface : WORKSPACE LOAD a créé {0} zones à partir de {1}',
         'de': 'Oberfläche: WORKSPACE LOAD hat {0} Bereiche aus {1} erstellt',
         'it': 'Interfaccia: WORKSPACE LOAD ha creato {0} aree da {1}',
+        'pt-BR': 'Interface: WORKSPACE LOAD criou {0} áreas a partir de {1}',
+        'nl': 'Interface: WORKSPACE LOAD maakte {0} gebieden uit {1}',
     },
     'gui.session.mirror_add': {
         'en-US': 'GUI mirror: WORKSPACE ADD selected/opened GUI area for {0}',
@@ -615,6 +805,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Interface : WORKSPACE ADD a sélectionné ou ouvert une zone pour {0}',
         'de': 'Oberfläche: WORKSPACE ADD hat einen Bereich für {0} ausgewählt oder geöffnet',
         'it': 'Interfaccia: WORKSPACE ADD ha selezionato o aperto un’area per {0}',
+        'pt-BR': 'Interface: WORKSPACE ADD selecionou ou abriu uma área para {0}',
+        'nl': 'Interface: WORKSPACE ADD koos of opende een gebied voor {0}',
     },
     'gui.session.mirror_add_failed': {
         'en-US': 'GUI mirror: WORKSPACE ADD did not open GUI area for {0}',
@@ -622,6 +814,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Interface : WORKSPACE ADD n’a pas ouvert de zone pour {0}',
         'de': 'Oberfläche: WORKSPACE ADD hat keinen Bereich für {0} geöffnet',
         'it': 'Interfaccia: WORKSPACE ADD non ha aperto un’area per {0}',
+        'pt-BR': 'Interface: WORKSPACE ADD não abriu uma área para {0}',
+        'nl': 'Interface: WORKSPACE ADD opende geen gebied voor {0}',
     },
     'gui.session.force_cli': {
         'en-US': 'Use cli {0} to force the DotTalk++ CLI bridge.',
@@ -629,6 +823,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Utilisez cli {0} pour imposer la passerelle CLI de DotTalk++.',
         'de': 'Mit cli {0} die DotTalk++-CLI-Brücke erzwingen.',
         'it': 'Usare cli {0} per forzare il collegamento alla CLI di DotTalk++.',
+        'pt-BR': 'Use cli {0} para forçar a ponte CLI do DotTalk++.',
+        'nl': 'Gebruik cli {0} om de CLI-brug van DotTalk++ af te dwingen.',
     },
     'gui.session.navigation_failed': {
         'en-US': '{0} failed.',
@@ -636,6 +832,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Échec de {0}.',
         'de': '{0} fehlgeschlagen.',
         'it': '{0} non riuscito.',
+        'pt-BR': '{0} falhou.',
+        'nl': '{0} is mislukt.',
     },
     'gui.paths.synced': {
         'en-US': 'GUI path slots mirrored SETPATH output from DotTalk++ shell.',
@@ -643,6 +841,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’interface a repris les chemins indiqués par SETPATH dans la console DotTalk++.',
         'de': 'Die Oberfläche hat die Pfade aus der SETPATH-Ausgabe der DotTalk++-Konsole übernommen.',
         'it': 'L’interfaccia ha aggiornato i percorsi in base a SETPATH della console DotTalk++.',
+        'pt-BR': 'A interface atualizou os caminhos conforme o SETPATH do console DotTalk++.',
+        'nl': 'De interface heeft de paden bijgewerkt volgens SETPATH in de DotTalk++-shell.',
     },
     'gui.order.index_attach_failed': {
         'en-US': 'DotTalk++ shell index attach succeeded, but GUI index attach failed.',
@@ -650,6 +850,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'La console DotTalk++ a associé l’index, mais l’interface n’a pas pu le faire.',
         'de': 'Die DotTalk++-Konsole hat den Index eingebunden. In der Oberfläche ist dies fehlgeschlagen.',
         'it': 'La console DotTalk++ ha collegato l’indice, ma l’interfaccia non è riuscita a farlo.',
+        'pt-BR': 'O console DotTalk++ associou o índice, mas a interface não conseguiu.',
+        'nl': 'De DotTalk++-shell koppelde de index, maar de interface kon dat niet.',
     },
     'gui.order.index_attached': {
         'en-US': 'GUI attached the same index container used by the DotTalk++ shell.',
@@ -657,6 +859,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’interface a associé le même conteneur d’index que la console DotTalk++.',
         'de': 'Die Oberfläche hat denselben Indexcontainer eingebunden wie die DotTalk++-Konsole.',
         'it': 'L’interfaccia ha collegato lo stesso contenitore di indici della console DotTalk++.',
+        'pt-BR': 'A interface associou o mesmo contêiner de índices que o console DotTalk++.',
+        'nl': 'De interface koppelde dezelfde indexcontainer als de DotTalk++-shell.',
     },
     'gui.order.activated': {
         'en-US': 'GUI activated the same ordered index used by the DotTalk++ shell.',
@@ -664,6 +868,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’interface a activé le même index de tri que la console DotTalk++.',
         'de': 'Die Oberfläche hat denselben Sortierindex aktiviert wie die DotTalk++-Konsole.',
         'it': 'L’interfaccia ha attivato lo stesso indice di ordinamento della console DotTalk++.',
+        'pt-BR': 'A interface ativou o mesmo índice de ordenação que o console DotTalk++.',
+        'nl': 'De interface activeerde dezelfde geordende index als de DotTalk++-shell.',
     },
     'gui.order.activate_failed': {
         'en-US': 'DotTalk++ shell order succeeded, but GUI order activation failed.',
@@ -671,6 +877,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'La console DotTalk++ a défini l’ordre, mais l’interface n’a pas pu l’activer.',
         'de': 'Die DotTalk++-Konsole hat die Reihenfolge festgelegt. Die Oberfläche konnte sie nicht aktivieren.',
         'it': 'La console DotTalk++ ha impostato l’ordine, ma l’interfaccia non ha potuto attivarlo.',
+        'pt-BR': 'O console DotTalk++ definiu a ordem, mas a interface não conseguiu ativá-la.',
+        'nl': 'De DotTalk++-shell stelde de volgorde in, maar de interface kon die niet activeren.',
     },
     'gui.order.cleared': {
         'en-US': 'GUI order returned to physical record order.',
@@ -678,6 +886,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’interface a rétabli l’ordre physique des enregistrements.',
         'de': 'Die Oberfläche zeigt wieder die physische Datensatzreihenfolge an.',
         'it': 'L’interfaccia ha ripristinato l’ordine fisico dei record.',
+        'pt-BR': 'A interface voltou à ordem física dos registros.',
+        'nl': 'De interface is terug bij de fysieke recordvolgorde.',
     },
     'gui.order.position_failed': {
         'en-US': 'GUI order direction changed, but cursor positioning failed.',
@@ -685,6 +895,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Le sens du tri a changé, mais le positionnement du curseur a échoué.',
         'de': 'Sortierrichtung geändert. Cursor konnte nicht positioniert werden.',
         'it': 'Direzione di ordinamento modificata, ma non è stato possibile posizionare il cursore.',
+        'pt-BR': 'O sentido da ordem mudou, mas não foi possível posicionar o cursor.',
+        'nl': 'De sorteerrichting is gewijzigd, maar de cursor kon niet worden geplaatst.',
     },
     'gui.open_table.already_open': {
         'en-US': 'Table already open; selected existing GUI work area.',
@@ -692,6 +904,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'La table était déjà ouverte. Sa zone de travail a été sélectionnée.',
         'de': 'Die Tabelle war bereits geöffnet. Ihr Bereich wurde ausgewählt.',
         'it': 'Tabella già aperta. È stata selezionata l’area di lavoro esistente.',
+        'pt-BR': 'A tabela já estava aberta. Sua área de trabalho foi selecionada.',
+        'nl': 'De tabel was al geopend. Het bestaande werkgebied is gekozen.',
     },
     'gui.workspace.create_failed': {
         'en-US': 'The GUI could not create a workspace for this open.',
@@ -699,6 +913,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’interface n’a pas pu créer d’espace de travail pour cette ouverture.',
         'de': 'Die Oberfläche konnte beim Öffnen keinen Arbeitsbereich erstellen.',
         'it': 'L’interfaccia non ha potuto creare un workspace per questa apertura.',
+        'pt-BR': 'A interface não conseguiu criar um espaço de trabalho para esta abertura.',
+        'nl': 'De interface kon hiervoor geen werkruimte maken.',
     },
     'gui.workspace.enter_failed': {
         'en-US': 'The GUI created a workspace but could not enter it.',
@@ -706,6 +922,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’interface a créé l’espace de travail, mais n’a pas pu y accéder.',
         'de': 'Die Oberfläche hat den Arbeitsbereich erstellt, konnte ihn aber nicht betreten.',
         'it': 'L’interfaccia ha creato il workspace, ma non ha potuto accedervi.',
+        'pt-BR': 'A interface criou um espaço de trabalho, mas não conseguiu entrar nele.',
+        'nl': 'De interface maakte een werkruimte, maar kon die niet openen.',
     },
     'gui.workspace.open_dir_missing': {
         'en-US': 'WORKSPACE OPEN did not mirror into GUI areas because the directory was not found.',
@@ -713,6 +931,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE OPEN n’a pas actualisé l’interface car le dossier est introuvable.',
         'de': 'WORKSPACE OPEN hat die Oberfläche nicht aktualisiert, da das Verzeichnis fehlt.',
         'it': 'WORKSPACE OPEN non ha aggiornato l’interfaccia perché la cartella non è stata trovata.',
+        'pt-BR': 'WORKSPACE OPEN não atualizou a interface porque a pasta não foi encontrada.',
+        'nl': 'WORKSPACE OPEN heeft de interface niet bijgewerkt omdat de map niet is gevonden.',
     },
     'gui.workspace.open_dir_unnameable': {
         'en-US': 'WORKSPACE OPEN did not mirror because the directory implies no usable workspace name.',
@@ -720,6 +940,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE OPEN n’a pas actualisé l’interface. Le dossier ne fournit aucun nom d’espace de travail valide.',
         'de': 'WORKSPACE OPEN hat die Oberfläche nicht aktualisiert. Aus dem Verzeichnis ließ sich kein gültiger Name für den Arbeitsbereich ableiten.',
         'it': 'WORKSPACE OPEN non ha aggiornato l’interfaccia. Dalla cartella non si ricava un nome valido per il workspace.',
+        'pt-BR': 'WORKSPACE OPEN não atualizou a interface porque a pasta não fornece um nome de espaço de trabalho válido.',
+        'nl': 'WORKSPACE OPEN heeft de interface niet bijgewerkt omdat de map geen bruikbare werkruimtenaam oplevert.',
     },
     'gui.workspace.open_table_failed:open': {
         'en-US': 'A WORKSPACE OPEN table could not be mirrored into a GUI area.',
@@ -727,6 +949,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE OPEN n’a pas pu afficher une table dans l’interface.',
         'de': 'WORKSPACE OPEN konnte eine Tabelle nicht in der Oberfläche anzeigen.',
         'it': 'WORKSPACE OPEN non ha potuto mostrare una tabella nell’interfaccia.',
+        'pt-BR': 'WORKSPACE OPEN não conseguiu mostrar uma tabela na interface.',
+        'nl': 'WORKSPACE OPEN kon een tabel niet in de interface tonen.',
     },
     'gui.workspace.open_reentry': {
         'en-US': 'WORKSPACE OPEN re-entered a workspace and left its open tables alone.',
@@ -734,6 +958,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE OPEN a réactivé l’espace de travail sans modifier les tables ouvertes.',
         'de': 'WORKSPACE OPEN hat den Arbeitsbereich erneut aktiviert und die geöffneten Tabellen unverändert gelassen.',
         'it': 'WORKSPACE OPEN ha riattivato il workspace senza modificare le tabelle aperte.',
+        'pt-BR': 'WORKSPACE OPEN voltou a um espaço de trabalho e não mexeu nas tabelas abertas.',
+        'nl': 'WORKSPACE OPEN keerde terug naar een werkruimte en liet de open tabellen ongemoeid.',
     },
     'gui.workspace.index_attach_failed:open': {
         'en-US': 'A WORKSPACE OPEN index could not be mirrored into a GUI area.',
@@ -741,6 +967,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE OPEN n’a pas pu associer un index dans l’interface.',
         'de': 'WORKSPACE OPEN konnte einen Index nicht in die Oberfläche einbinden.',
         'it': 'WORKSPACE OPEN non ha potuto collegare un indice nell’interfaccia.',
+        'pt-BR': 'WORKSPACE OPEN não conseguiu associar um índice na interface.',
+        'nl': 'WORKSPACE OPEN kon een index niet in de interface koppelen.',
     },
     'gui.workspace.open_mirrored': {
         'en-US': 'WORKSPACE OPEN mirrored DBF tables into GUI areas.',
@@ -748,6 +976,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE OPEN a intégré les tables DBF aux zones de l’interface.',
         'de': 'WORKSPACE OPEN hat die DBF-Tabellen in die GUI-Bereiche übernommen.',
         'it': 'WORKSPACE OPEN ha riportato le tabelle DBF nelle aree dell’interfaccia.',
+        'pt-BR': 'WORKSPACE OPEN levou as tabelas DBF para as áreas da interface.',
+        'nl': 'WORKSPACE OPEN heeft de DBF-tabellen in de interface opgenomen.',
     },
     'gui.workspace.indexes_mirrored:open': {
         'en-US': 'WORKSPACE OPEN mirrored attached index containers into GUI areas.',
@@ -755,6 +985,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE OPEN a intégré les conteneurs d’index associés à l’interface.',
         'de': 'WORKSPACE OPEN hat die eingebundenen Indexcontainer in die Oberfläche übernommen.',
         'it': 'WORKSPACE OPEN ha riportato i contenitori di indici collegati nell’interfaccia.',
+        'pt-BR': 'WORKSPACE OPEN levou os contêineres de índices associados para a interface.',
+        'nl': 'WORKSPACE OPEN heeft de gekoppelde indexcontainers in de interface opgenomen.',
     },
     'gui.workspace.schema_missing:mirror': {
         'en-US': 'WORKSPACE LOAD did not mirror into GUI areas because the schema file was not found.',
@@ -762,6 +994,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas actualisé l’interface car le fichier de schéma est introuvable.',
         'de': 'WORKSPACE LOAD hat die Oberfläche nicht aktualisiert, da die Schemadatei fehlt.',
         'it': 'WORKSPACE LOAD non ha aggiornato l’interfaccia perché manca il file dello schema.',
+        'pt-BR': 'WORKSPACE LOAD não atualizou a interface porque o arquivo de esquema não foi encontrado.',
+        'nl': 'WORKSPACE LOAD heeft de interface niet bijgewerkt omdat het schemabestand niet is gevonden.',
     },
     'gui.workspace.catalog_unavailable': {
         'en-US': 'WORKSPACE LOAD could not read the workspace catalog.',
@@ -769,6 +1003,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas pu lire le catalogue des espaces de travail.',
         'de': 'WORKSPACE LOAD konnte den Katalog der Arbeitsbereiche nicht lesen.',
         'it': 'WORKSPACE LOAD non ha potuto leggere il catalogo dei workspace.',
+        'pt-BR': 'WORKSPACE LOAD não conseguiu ler o catálogo de espaços de trabalho.',
+        'nl': 'WORKSPACE LOAD kon de werkruimtecatalogus niet lezen.',
     },
     'gui.workspace.memo_name_missing': {
         'en-US': 'WORKSPACE LOAD found no live memo workspace of that name.',
@@ -776,6 +1012,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a trouvé aucun espace de travail actif de ce nom dans les mémos.',
         'de': 'WORKSPACE LOAD fand in den Memos keinen aktiven Arbeitsbereich dieses Namens.',
         'it': 'WORKSPACE LOAD non ha trovato nei memo un workspace attivo con quel nome.',
+        'pt-BR': 'WORKSPACE LOAD não encontrou nenhum espaço de trabalho ativo com esse nome nos memos.',
+        'nl': "WORKSPACE LOAD vond geen actieve werkruimte met die naam in de memo's.",
     },
     'gui.workspace.memo_read_failed': {
         'en-US': 'WORKSPACE LOAD could not read the memo payload.',
@@ -783,6 +1021,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas pu lire le contenu du mémo.',
         'de': 'WORKSPACE LOAD konnte den Memoinhalt nicht lesen.',
         'it': 'WORKSPACE LOAD non ha potuto leggere il contenuto del memo.',
+        'pt-BR': 'WORKSPACE LOAD não conseguiu ler o conteúdo do memo.',
+        'nl': 'WORKSPACE LOAD kon de memo-inhoud niet lezen.',
     },
     'gui.workspace.ram_slot_missing': {
         'en-US': 'WORKSPACE LOAD cannot hydrate a MINIDB payload: no RAM path slot is configured.',
@@ -790,6 +1030,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD ne peut pas charger les données MINIDB. Aucun chemin RAM n’est configuré.',
         'de': 'WORKSPACE LOAD kann die MINIDB-Daten nicht laden. Es ist kein RAM-Pfad eingerichtet.',
         'it': 'WORKSPACE LOAD non può caricare i dati MINIDB. Nessun percorso RAM configurato.',
+        'pt-BR': 'WORKSPACE LOAD não pode carregar os dados MINIDB: nenhum caminho RAM está configurado.',
+        'nl': 'WORKSPACE LOAD kan de MINIDB-gegevens niet laden: er is geen RAM-pad ingesteld.',
     },
     'gui.workspace.vdisk_mount_failed': {
         'en-US': 'WORKSPACE LOAD could not mount a RAM disk for the hydrated workspace.',
@@ -797,6 +1039,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas pu monter un disque RAM pour l’espace de travail restauré.',
         'de': 'WORKSPACE LOAD konnte für den wiederhergestellten Arbeitsbereich kein RAM-Laufwerk einbinden.',
         'it': 'WORKSPACE LOAD non ha potuto montare un disco RAM per il workspace ripristinato.',
+        'pt-BR': 'WORKSPACE LOAD não conseguiu montar um disco RAM para o espaço de trabalho restaurado.',
+        'nl': 'WORKSPACE LOAD kon geen RAM-schijf koppelen voor de herstelde werkruimte.',
     },
     'gui.workspace.vdisk_mounted': {
         'en-US': "WORKSPACE LOAD mounted this process's RAM disk. A RAM disk is per-process, so the Workbench keeps its own.",
@@ -804,6 +1048,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD a monté le disque RAM de ce processus. Chaque processus a son propre disque RAM, y compris Workbench.',
         'de': 'WORKSPACE LOAD hat das RAM-Laufwerk dieses Prozesses eingebunden. Jeder Prozess, auch die Workbench, hat ein eigenes RAM-Laufwerk.',
         'it': 'WORKSPACE LOAD ha montato il disco RAM di questo processo. Ogni processo ha il proprio disco RAM, compreso Workbench.',
+        'pt-BR': 'WORKSPACE LOAD montou o disco RAM deste processo. Cada processo tem seu próprio disco RAM, inclusive o Workbench.',
+        'nl': 'WORKSPACE LOAD heeft de RAM-schijf van dit proces gekoppeld. Elk proces heeft een eigen RAM-schijf, ook Workbench.',
     },
     'gui.workspace.minidb_unreadable': {
         'en-US': 'WORKSPACE LOAD could not read the MINIDB container.',
@@ -811,6 +1057,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas pu lire le conteneur MINIDB.',
         'de': 'WORKSPACE LOAD konnte den MINIDB-Container nicht lesen.',
         'it': 'WORKSPACE LOAD non ha potuto leggere il contenitore MINIDB.',
+        'pt-BR': 'WORKSPACE LOAD não conseguiu ler o contêiner MINIDB.',
+        'nl': 'WORKSPACE LOAD kon de MINIDB-container niet lezen.',
     },
     'gui.workspace.minidb_hydrate_failed': {
         'en-US': 'WORKSPACE LOAD could not hydrate the MINIDB container.',
@@ -818,6 +1066,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas pu restaurer le contenu du conteneur MINIDB.',
         'de': 'WORKSPACE LOAD konnte den Inhalt des MINIDB-Containers nicht wiederherstellen.',
         'it': 'WORKSPACE LOAD non ha potuto ripristinare il contenuto del contenitore MINIDB.',
+        'pt-BR': 'WORKSPACE LOAD não conseguiu restaurar o contêiner MINIDB.',
+        'nl': 'WORKSPACE LOAD kon de MINIDB-container niet herstellen.',
     },
     'gui.workspace.minidb_hydrated': {
         'en-US': 'WORKSPACE LOAD hydrated a MINIDB container into the RAM disk.',
@@ -825,6 +1075,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD a restauré le contenu du conteneur MINIDB sur le disque RAM.',
         'de': 'WORKSPACE LOAD hat den MINIDB-Inhalt auf dem RAM-Laufwerk wiederhergestellt.',
         'it': 'WORKSPACE LOAD ha ripristinato il contenuto del contenitore MINIDB sul disco RAM.',
+        'pt-BR': 'WORKSPACE LOAD restaurou um contêiner MINIDB no disco RAM.',
+        'nl': 'WORKSPACE LOAD heeft een MINIDB-container op de RAM-schijf hersteld.',
     },
     'gui.workspace.load_unnamed': {
         'en-US': 'WORKSPACE LOAD could not derive a workspace name from this source, so its areas joined the current workspace.',
@@ -832,6 +1084,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas pu déduire de nom de cette source. Les zones ont rejoint l’espace de travail actuel.',
         'de': 'WORKSPACE LOAD konnte aus der Quelle keinen Namen ableiten. Die Bereiche wurden dem aktuellen Arbeitsbereich hinzugefügt.',
         'it': 'WORKSPACE LOAD non ha potuto ricavare un nome da questa origine. Le aree sono state aggiunte al workspace corrente.',
+        'pt-BR': 'WORKSPACE LOAD não conseguiu obter um nome desta origem, então as áreas entraram no espaço de trabalho atual.',
+        'nl': 'WORKSPACE LOAD kon uit deze bron geen naam afleiden, dus de gebieden zijn aan de huidige werkruimte toegevoegd.',
     },
     'gui.workspace.schema_empty': {
         'en-US': 'WORKSPACE LOAD did not mirror into GUI areas because no schema areas were found.',
@@ -839,6 +1093,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas actualisé l’interface car le schéma ne contient aucune zone.',
         'de': 'WORKSPACE LOAD hat die Oberfläche nicht aktualisiert, da das Schema keine Bereiche enthält.',
         'it': 'WORKSPACE LOAD non ha aggiornato l’interfaccia perché lo schema non contiene aree.',
+        'pt-BR': 'WORKSPACE LOAD não atualizou a interface porque o esquema não contém áreas.',
+        'nl': 'WORKSPACE LOAD heeft de interface niet bijgewerkt omdat het schema geen gebieden bevat.',
     },
     'gui.workspace.schema_table_missing': {
         'en-US': 'A WORKSPACE LOAD schema table could not be mirrored into a GUI area.',
@@ -846,6 +1102,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas pu afficher une table du schéma dans l’interface.',
         'de': 'WORKSPACE LOAD konnte eine Schematabelle nicht in der Oberfläche anzeigen.',
         'it': 'WORKSPACE LOAD non ha potuto mostrare una tabella dello schema nell’interfaccia.',
+        'pt-BR': 'WORKSPACE LOAD não conseguiu mostrar uma tabela do esquema na interface.',
+        'nl': 'WORKSPACE LOAD kon een tabel uit het schema niet in de interface tonen.',
     },
     'gui.workspace.index_attach_failed:load': {
         'en-US': 'A WORKSPACE LOAD index could not be mirrored into a GUI area.',
@@ -853,6 +1111,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas pu associer un index dans l’interface.',
         'de': 'WORKSPACE LOAD konnte einen Index nicht in die Oberfläche einbinden.',
         'it': 'WORKSPACE LOAD non ha potuto collegare un indice nell’interfaccia.',
+        'pt-BR': 'WORKSPACE LOAD não conseguiu associar um índice na interface.',
+        'nl': 'WORKSPACE LOAD kon een index niet in de interface koppelen.',
     },
     'gui.workspace.index_missing': {
         'en-US': 'A WORKSPACE LOAD schema index was not found.',
@@ -860,6 +1120,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas trouvé un index du schéma.',
         'de': 'WORKSPACE LOAD konnte einen Schemaindex nicht finden.',
         'it': 'WORKSPACE LOAD non ha trovato un indice dello schema.',
+        'pt-BR': 'WORKSPACE LOAD não encontrou um índice do esquema.',
+        'nl': 'WORKSPACE LOAD heeft een index uit het schema niet gevonden.',
     },
     'gui.workspace.open_table_failed:load': {
         'en-US': 'A WORKSPACE LOAD table could not be mirrored into a GUI area.',
@@ -867,6 +1129,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas pu afficher une table dans l’interface.',
         'de': 'WORKSPACE LOAD konnte eine Tabelle nicht in der Oberfläche anzeigen.',
         'it': 'WORKSPACE LOAD non ha potuto mostrare una tabella nell’interfaccia.',
+        'pt-BR': 'WORKSPACE LOAD não conseguiu mostrar uma tabela na interface.',
+        'nl': 'WORKSPACE LOAD kon een tabel niet in de interface tonen.',
     },
     'gui.workspace.load_mirrored': {
         'en-US': 'WORKSPACE LOAD mirrored schema areas into GUI areas.',
@@ -874,6 +1138,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD a intégré les zones du schéma à l’interface.',
         'de': 'WORKSPACE LOAD hat die Schemabereiche in die Oberfläche übernommen.',
         'it': 'WORKSPACE LOAD ha riportato le aree dello schema nell’interfaccia.',
+        'pt-BR': 'WORKSPACE LOAD levou as áreas do esquema para a interface.',
+        'nl': 'WORKSPACE LOAD heeft de gebieden uit het schema in de interface opgenomen.',
     },
     'gui.workspace.indexes_mirrored:load': {
         'en-US': 'WORKSPACE LOAD mirrored attached index containers into GUI areas.',
@@ -881,6 +1147,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD a intégré les conteneurs d’index associés à l’interface.',
         'de': 'WORKSPACE LOAD hat die eingebundenen Indexcontainer in die Oberfläche übernommen.',
         'it': 'WORKSPACE LOAD ha riportato i contenitori di indici collegati nell’interfaccia.',
+        'pt-BR': 'WORKSPACE LOAD levou os contêineres de índices associados para a interface.',
+        'nl': 'WORKSPACE LOAD heeft de gekoppelde indexcontainers in de interface opgenomen.',
     },
     'gui.workspace.relations_unbacked': {
         'en-US': 'WORKSPACE LOAD mirrored schema relations, but no table opened -- every endpoint is missing.',
@@ -888,6 +1156,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD a repris les relations du schéma, mais aucune table n’a été ouverte. Toutes les extrémités des relations manquent.',
         'de': 'WORKSPACE LOAD hat die Schemabeziehungen übernommen, aber keine Tabelle wurde geöffnet. Alle Endpunkte fehlen.',
         'it': 'WORKSPACE LOAD ha riportato le relazioni dello schema, ma non è stata aperta alcuna tabella. Mancano tutti gli estremi delle relazioni.',
+        'pt-BR': 'WORKSPACE LOAD levou as relações do esquema, mas nenhuma tabela foi aberta -- faltam todas as pontas.',
+        'nl': 'WORKSPACE LOAD heeft de relaties uit het schema opgenomen, maar er is geen tabel geopend -- alle eindpunten ontbreken.',
     },
     'gui.workspace.relations_mirrored': {
         'en-US': 'WORKSPACE LOAD mirrored schema relations into the GUI workspace model.',
@@ -895,6 +1165,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD a intégré les relations du schéma au modèle de l’interface.',
         'de': 'WORKSPACE LOAD hat die Schemabeziehungen in das GUI-Modell übernommen.',
         'it': 'WORKSPACE LOAD ha riportato le relazioni dello schema nel modello dell’interfaccia.',
+        'pt-BR': 'WORKSPACE LOAD levou as relações do esquema para o modelo da interface.',
+        'nl': 'WORKSPACE LOAD heeft de relaties uit het schema in het model van de interface opgenomen.',
     },
     'gui.workspace.schema_name_missing:save': {
         'en-US': 'WORKSPACE SAVE needs a schema file name.',
@@ -902,6 +1174,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE SAVE exige un nom de fichier de schéma.',
         'de': 'WORKSPACE SAVE benötigt einen Namen für die Schemadatei.',
         'it': 'WORKSPACE SAVE richiede un nome per il file dello schema.',
+        'pt-BR': 'WORKSPACE SAVE requer o nome de um arquivo de esquema.',
+        'nl': 'WORKSPACE SAVE heeft de naam van een schemabestand nodig.',
     },
     'gui.workspace.schema_dir_create_failed': {
         'en-US': 'WORKSPACE SAVE could not create the schema directory.',
@@ -909,6 +1183,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE SAVE n’a pas pu créer le dossier du schéma.',
         'de': 'WORKSPACE SAVE konnte das Schemaverzeichnis nicht erstellen.',
         'it': 'WORKSPACE SAVE non ha potuto creare la cartella dello schema.',
+        'pt-BR': 'WORKSPACE SAVE não conseguiu criar a pasta do esquema.',
+        'nl': 'WORKSPACE SAVE kon de schemamap niet maken.',
     },
     'gui.workspace.schema_write_failed:open': {
         'en-US': 'WORKSPACE SAVE could not open the schema file for writing.',
@@ -916,6 +1192,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE SAVE n’a pas pu ouvrir le fichier de schéma en écriture.',
         'de': 'WORKSPACE SAVE konnte die Schemadatei nicht zum Schreiben öffnen.',
         'it': 'WORKSPACE SAVE non ha potuto aprire il file dello schema in scrittura.',
+        'pt-BR': 'WORKSPACE SAVE não conseguiu abrir o arquivo de esquema para gravação.',
+        'nl': 'WORKSPACE SAVE kon het schemabestand niet openen om te schrijven.',
     },
     'gui.workspace.schema_write_failed:finish': {
         'en-US': 'WORKSPACE SAVE could not finish writing the schema file.',
@@ -923,6 +1201,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE SAVE n’a pas pu terminer l’écriture du fichier de schéma.',
         'de': 'WORKSPACE SAVE konnte das Schreiben der Schemadatei nicht abschließen.',
         'it': 'WORKSPACE SAVE non ha potuto completare la scrittura del file dello schema.',
+        'pt-BR': 'WORKSPACE SAVE não conseguiu terminar de gravar o arquivo de esquema.',
+        'nl': 'WORKSPACE SAVE kon het schemabestand niet volledig wegschrijven.',
     },
     'gui.workspace.saved': {
         'en-US': 'WORKSPACE SAVE wrote the current GUI workspace schema.',
@@ -930,6 +1210,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE SAVE a enregistré le schéma de l’espace de travail actuel de l’interface.',
         'de': 'WORKSPACE SAVE hat das Schema des aktuellen GUI-Arbeitsbereichs gespeichert.',
         'it': 'WORKSPACE SAVE ha salvato lo schema del workspace corrente dell’interfaccia.',
+        'pt-BR': 'WORKSPACE SAVE gravou o esquema do espaço de trabalho atual da interface.',
+        'nl': 'WORKSPACE SAVE heeft het schema van de huidige werkruimte opgeslagen.',
     },
     'gui.workspace.add_path_missing': {
         'en-US': 'WORKSPACE ADD did not mirror into GUI areas because the table was not found.',
@@ -937,6 +1219,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE ADD n’a pas actualisé l’interface car la table est introuvable.',
         'de': 'WORKSPACE ADD hat die Oberfläche nicht aktualisiert, da die Tabelle fehlt.',
         'it': 'WORKSPACE ADD non ha aggiornato l’interfaccia perché la tabella non è stata trovata.',
+        'pt-BR': 'WORKSPACE ADD não atualizou a interface porque a tabela não foi encontrada.',
+        'nl': 'WORKSPACE ADD heeft de interface niet bijgewerkt omdat de tabel niet is gevonden.',
     },
     'gui.workspace.add_mirrored': {
         'en-US': 'WORKSPACE ADD mirrored DBF table into GUI areas.',
@@ -944,6 +1228,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE ADD a intégré la table DBF à l’interface.',
         'de': 'WORKSPACE ADD hat die DBF-Tabelle in die Oberfläche übernommen.',
         'it': 'WORKSPACE ADD ha aggiunto la tabella DBF all’interfaccia.',
+        'pt-BR': 'WORKSPACE ADD levou a tabela DBF para a interface.',
+        'nl': 'WORKSPACE ADD heeft de DBF-tabel in de interface opgenomen.',
     },
     'gui.command.bad_recno:range': {
         'en-US': 'Record number is outside the area range.',
@@ -951,6 +1237,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Le numéro d’enregistrement est hors des limites de la zone.',
         'de': 'Datensatznummer außerhalb des Bereichs.',
         'it': 'Numero di record fuori dai limiti dell’area.',
+        'pt-BR': 'O número do registro está fora do intervalo da área.',
+        'nl': 'Het recordnummer valt buiten het bereik van het gebied.',
     },
     'gui.command.nav_failed': {
         'en-US': 'Could not move the active record pointer.',
@@ -958,6 +1246,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Impossible de déplacer le pointeur d’enregistrement actif.',
         'de': 'Aktiver Datensatzzeiger konnte nicht verschoben werden.',
         'it': 'Impossibile spostare il puntatore al record attivo.',
+        'pt-BR': 'Não foi possível mover o ponteiro do registro ativo.',
+        'nl': 'De actieve recordpointer kon niet worden verplaatst.',
     },
     'gui.area.relations_dropped': {
         'en-US': 'Relations naming the closed table were dropped.',
@@ -965,6 +1255,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Les relations qui désignaient la table fermée ont été supprimées.',
         'de': 'Beziehungen zur geschlossenen Tabelle wurden entfernt.',
         'it': 'Rimosse le relazioni che facevano riferimento alla tabella chiusa.',
+        'pt-BR': 'As relações que citavam a tabela fechada foram removidas.',
+        'nl': 'De relaties die de gesloten tabel noemden zijn verwijderd.',
     },
     'gui.area.shell_selected': {
         'en-US': 'GUI selected the work area reported by the DotTalk++ shell.',
@@ -972,6 +1264,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’interface a sélectionné la zone indiquée par la console DotTalk++.',
         'de': 'Die Oberfläche hat den von der DotTalk++-Konsole gemeldeten Bereich ausgewählt.',
         'it': 'L’interfaccia ha selezionato l’area indicata dalla console DotTalk++.',
+        'pt-BR': 'A interface selecionou a área de trabalho indicada pelo console DotTalk++.',
+        'nl': 'De interface koos het werkgebied dat de DotTalk++-shell meldde.',
     },
     'gui.cursor.shell_synced': {
         'en-US': 'GUI cursor mirrored the record reported by the DotTalk++ shell.',
@@ -979,6 +1273,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Le curseur de l’interface s’est placé sur l’enregistrement indiqué par la console DotTalk++.',
         'de': 'Der Cursor steht auf dem von der DotTalk++-Konsole gemeldeten Datensatz.',
         'it': 'Il cursore dell’interfaccia si è posizionato sul record indicato dalla console DotTalk++.',
+        'pt-BR': 'O cursor da interface foi para o registro indicado pelo console DotTalk++.',
+        'nl': 'De cursor van de interface staat op het record dat de DotTalk++-shell meldde.',
     },
     'gui.workspace.open_usage': {
         'en-US': 'WORKSPACE OPEN needs a directory path.',
@@ -986,6 +1282,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE OPEN exige un chemin de dossier.',
         'de': 'WORKSPACE OPEN benötigt einen Verzeichnispfad.',
         'it': 'WORKSPACE OPEN richiede il percorso di una cartella.',
+        'pt-BR': 'WORKSPACE OPEN requer o caminho de uma pasta.',
+        'nl': 'WORKSPACE OPEN heeft een mappad nodig.',
     },
     'gui.workspace.add_usage': {
         'en-US': 'WORKSPACE ADD needs a DBF path.',
@@ -993,6 +1291,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE ADD exige un chemin de fichier DBF.',
         'de': 'WORKSPACE ADD benötigt einen DBF-Dateipfad.',
         'it': 'WORKSPACE ADD richiede il percorso di un file DBF.',
+        'pt-BR': 'WORKSPACE ADD requer o caminho de um DBF.',
+        'nl': 'WORKSPACE ADD heeft een DBF-pad nodig.',
     },
     'gui.workspace.schema_name_missing:load_save': {
         'en-US': 'WORKSPACE LOAD/SAVE needs a schema file name.',
@@ -1000,6 +1300,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD/SAVE exige un nom de fichier de schéma.',
         'de': 'WORKSPACE LOAD/SAVE benötigt einen Namen für die Schemadatei.',
         'it': 'WORKSPACE LOAD/SAVE richiede un nome per il file dello schema.',
+        'pt-BR': 'WORKSPACE LOAD/SAVE requer o nome de um arquivo de esquema.',
+        'nl': 'WORKSPACE LOAD/SAVE heeft de naam van een schemabestand nodig.',
     },
     'gui.workspace.schema_missing:load': {
         'en-US': 'WORKSPACE LOAD could not find the schema file.',
@@ -1007,6 +1309,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'WORKSPACE LOAD n’a pas trouvé le fichier de schéma.',
         'de': 'WORKSPACE LOAD konnte die Schemadatei nicht finden.',
         'it': 'WORKSPACE LOAD non ha trovato il file dello schema.',
+        'pt-BR': 'WORKSPACE LOAD não encontrou o arquivo de esquema.',
+        'nl': 'WORKSPACE LOAD heeft het schemabestand niet gevonden.',
     },
     'gui.workspace.unknown': {
         'en-US': 'Unknown workspace command.',
@@ -1014,6 +1318,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Commande d’espace de travail inconnue.',
         'de': 'Unbekannter Befehl für den Arbeitsbereich.',
         'it': 'Comando del workspace sconosciuto.',
+        'pt-BR': 'Comando de espaço de trabalho desconhecido.',
+        'nl': 'Onbekend werkruimtecommando.',
     },
     'gui.command.bad_recno:recno': {
         'en-US': 'RECNO needs a record number in range.',
@@ -1021,6 +1327,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'RECNO exige un numéro d’enregistrement dans les limites de la zone.',
         'de': 'RECNO benötigt eine gültige Datensatznummer.',
         'it': 'RECNO richiede un numero di record nell’intervallo.',
+        'pt-BR': 'RECNO requer um número de registro dentro do intervalo.',
+        'nl': 'RECNO heeft een recordnummer binnen het bereik nodig.',
     },
     'gui.command.bad_recno:goto': {
         'en-US': 'GOTO needs a positive record number.',
@@ -1028,6 +1336,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'GOTO exige un numéro d’enregistrement positif.',
         'de': 'GOTO benötigt eine positive Datensatznummer.',
         'it': 'GOTO richiede un numero di record positivo.',
+        'pt-BR': 'GOTO requer um número de registro positivo.',
+        'nl': 'GOTO heeft een positief recordnummer nodig.',
     },
     'gui.command.bad_skip': {
         'en-US': 'SKIP needs an integer offset.',
@@ -1035,6 +1345,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'SKIP exige un décalage entier.',
         'de': 'SKIP benötigt eine ganzzahlige Schrittweite.',
         'it': 'SKIP richiede uno spostamento intero.',
+        'pt-BR': 'SKIP requer um deslocamento inteiro.',
+        'nl': 'SKIP heeft een geheel getal nodig.',
     },
     'gui.command.cli_unavailable': {
         'en-US': 'DotTalk++ CLI bridge is not available.',
@@ -1042,6 +1354,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'La passerelle CLI de DotTalk++ est indisponible.',
         'de': 'Die DotTalk++-CLI-Brücke ist nicht verfügbar.',
         'it': 'Il collegamento alla CLI di DotTalk++ non è disponibile.',
+        'pt-BR': 'A ponte CLI do DotTalk++ não está disponível.',
+        'nl': 'De CLI-brug van DotTalk++ is niet beschikbaar.',
     },
     'gui.command.cli_failed': {
         'en-US': 'DotTalk++ CLI command returned a non-zero exit code.',
@@ -1049,6 +1363,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'La commande CLI de DotTalk++ a renvoyé un code de sortie non nul.',
         'de': 'Der DotTalk++-CLI-Befehl lieferte einen Rückgabecode ungleich null.',
         'it': 'Il comando della CLI di DotTalk++ ha restituito un codice di uscita diverso da zero.',
+        'pt-BR': 'O comando da CLI do DotTalk++ devolveu um código de saída diferente de zero.',
+        'nl': 'Het CLI-commando van DotTalk++ gaf een andere afsluitcode dan nul.',
     },
     'gui.command.unknown': {
         'en-US': 'Unknown GUI command; CLI bridge was not started.',
@@ -1056,6 +1372,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Commande d’interface inconnue. La passerelle CLI n’a pas été lancée.',
         'de': 'Unbekannter GUI-Befehl. Die CLI-Brücke wurde nicht gestartet.',
         'it': 'Comando dell’interfaccia sconosciuto. Il collegamento alla CLI non è stato avviato.',
+        'pt-BR': 'Comando de interface desconhecido; a ponte CLI não foi iniciada.',
+        'nl': 'Onbekend interfacecommando; de CLI-brug is niet gestart.',
     },
     'gui.order.direction:ascending': {
         'en-US': 'GUI order direction is ascending.',
@@ -1063,6 +1381,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Tri croissant dans l’interface.',
         'de': 'Aufsteigende Sortierung in der Oberfläche.',
         'it': 'Ordinamento crescente nell’interfaccia.',
+        'pt-BR': 'A ordem na interface é crescente.',
+        'nl': 'De sorteerrichting in de interface is oplopend.',
     },
     'gui.order.direction:descending': {
         'en-US': 'GUI order direction is descending.',
@@ -1070,6 +1390,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Tri décroissant dans l’interface.',
         'de': 'Absteigende Sortierung in der Oberfläche.',
         'it': 'Ordinamento decrescente nell’interfaccia.',
+        'pt-BR': 'A ordem na interface é decrescente.',
+        'nl': 'De sorteerrichting in de interface is aflopend.',
     },
     'gui.workspace.closed:all': {
         'en-US': 'Every GUI work area was closed.',
@@ -1077,6 +1399,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Toutes les zones de travail de l’interface ont été fermées.',
         'de': 'Alle GUI-Bereiche wurden geschlossen.',
         'it': 'Tutte le aree di lavoro dell’interfaccia sono state chiuse.',
+        'pt-BR': 'Todas as áreas de trabalho da interface foram fechadas.',
+        'nl': 'Alle werkgebieden van de interface zijn gesloten.',
     },
     'gui.workspace.closed:current': {
         'en-US': "The current workspace's GUI work areas were closed.",
@@ -1084,6 +1408,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Les zones de l’espace de travail actuel ont été fermées.',
         'de': 'Die Bereiche des aktuellen Arbeitsbereichs wurden geschlossen.',
         'it': 'Sono state chiuse le aree del workspace corrente.',
+        'pt-BR': 'As áreas do espaço de trabalho atual foram fechadas.',
+        'nl': 'De gebieden van de huidige werkruimte zijn gesloten.',
     },
     'gui.session.record_range': {
         'en-US': 'ordered record number is outside GUI range',
@@ -1091,6 +1417,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Le numéro d’enregistrement dans l’index dépasse les limites de l’interface',
         'de': 'Datensatznummer im Index außerhalb des GUI-Bereichs',
         'it': 'Numero di record nell’indice fuori dai limiti dell’interfaccia',
+        'pt-BR': 'o número do registro ordenado está fora do intervalo da interface',
+        'nl': 'het geordende recordnummer valt buiten het bereik van de interface',
     },
     'gui.session.order_missing': {
         'en-US': 'current record is not present in the active order',
@@ -1098,6 +1426,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’enregistrement actuel ne figure pas dans l’ordre actif',
         'de': 'Aktueller Datensatz fehlt in der aktiven Reihenfolge',
         'it': 'Il record corrente non compare nell’ordine attivo',
+        'pt-BR': 'o registro atual não está na ordem ativa',
+        'nl': 'het huidige record staat niet in de actieve volgorde',
     },
     'gui.session.skip_range': {
         'en-US': 'ordered skip is outside the active order range',
@@ -1105,6 +1435,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Le déplacement dépasse les limites de l’ordre actif',
         'de': 'Sprung außerhalb der aktiven Reihenfolge',
         'it': 'Spostamento fuori dai limiti dell’ordine attivo',
+        'pt-BR': 'o deslocamento sai do intervalo da ordem ativa',
+        'nl': 'de sprong valt buiten het bereik van de actieve volgorde',
     },
     'gui.session.order_support': {
         'en-US': 'GUI ordered browse supports CDX/CNX activation in this bridge pass.',
@@ -1112,6 +1444,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Cette version de la passerelle accepte CDX/CNX pour la navigation triée.',
         'de': 'Diese Version der Brücke unterstützt CDX/CNX für die sortierte Ansicht.',
         'it': 'Questa versione del collegamento supporta CDX/CNX per la navigazione ordinata.',
+        'pt-BR': 'Nesta versão da ponte, a navegação ordenada aceita CDX/CNX.',
+        'nl': 'In deze versie van de brug ondersteunt geordend bladeren CDX/CNX.',
     },
     'gui.session.index_support': {
         'en-US': 'GUI workspace index mirror supports CDX/CNX containers.',
@@ -1119,6 +1453,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’interface prend en charge les conteneurs CDX/CNX pour reproduire les index de l’espace de travail.',
         'de': 'Beim Übernehmen der Indizes unterstützt die Oberfläche CDX/CNX-Container.',
         'it': 'L’interfaccia supporta i contenitori CDX/CNX per replicare gli indici del workspace.',
+        'pt-BR': 'O espelho de índices do espaço de trabalho aceita contêineres CDX/CNX.',
+        'nl': 'De interface ondersteunt CDX/CNX-containers voor de indexen van de werkruimte.',
     },
     'gui.session.unknown': {
         'en-US': 'unknown',
@@ -1126,6 +1462,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'inconnu',
         'de': 'unbekannt',
         'it': 'sconosciuto',
+        'pt-BR': 'desconhecido',
+        'nl': 'onbekend',
     },
     'gui.session.version': {
         'en-US': ' (version 0x',
@@ -1133,6 +1471,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': ' (version 0x',
         'de': ' (Version 0x',
         'it': ' (versione 0x',
+        'pt-BR': ' (versão 0x',
+        'nl': ' (versie 0x',
     },
     'gui.session.external_cli': {
         'en-US': 'External DotTalk++ CLI',
@@ -1140,6 +1480,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'CLI externe de DotTalk++',
         'de': 'Externe DotTalk++-CLI',
         'it': 'CLI esterna di DotTalk++',
+        'pt-BR': 'CLI externa do DotTalk++',
+        'nl': 'Externe CLI van DotTalk++',
     },
     'gui.session.exit': {
         'en-US': 'exit=',
@@ -1147,6 +1489,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'sortie=',
         'de': 'Rückgabecode=',
         'it': 'uscita=',
+        'pt-BR': 'saída=',
+        'nl': 'afsluitcode=',
     },
     'gui.session.unknown_error': {
         'en-US': 'unknown error',
@@ -1154,6 +1498,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'erreur inconnue',
         'de': 'unbekannter Fehler',
         'it': 'errore sconosciuto',
+        'pt-BR': 'erro desconhecido',
+        'nl': 'onbekende fout',
     },
     'gui.session.help_title': {
         'en-US': 'DotTalk++ Workbench command lane',
@@ -1161,6 +1507,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Commandes de DotTalk++ Workbench',
         'de': 'Befehle der DotTalk++ Workbench',
         'it': 'Comandi di DotTalk++ Workbench',
+        'pt-BR': 'Comandos do DotTalk++ Workbench',
+        'nl': "Commando's van DotTalk++ Workbench",
     },
     'gui.session.active_commands': {
         'en-US': 'Active GUI commands:',
@@ -1168,6 +1516,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Commandes actives de l’interface :',
         'de': 'Aktive GUI-Befehle:',
         'it': 'Comandi attivi dell’interfaccia:',
+        'pt-BR': 'Comandos ativos da interface:',
+        'nl': "Actieve interfacecommando's:",
     },
     'gui.session.help_summary': {
         'en-US': 'show this command summary',
@@ -1175,6 +1525,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'afficher ce résumé des commandes',
         'de': 'diese Befehlsübersicht anzeigen',
         'it': 'mostrare questo riepilogo dei comandi',
+        'pt-BR': 'mostrar este resumo de comandos',
+        'nl': 'dit commando-overzicht tonen',
     },
     'gui.session.help_about': {
         'en-US': 'show workbench identity',
@@ -1182,6 +1534,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'afficher les informations sur Workbench',
         'de': 'Informationen zur Workbench anzeigen',
         'it': 'mostrare informazioni su Workbench',
+        'pt-BR': 'mostrar informações do Workbench',
+        'nl': 'informatie over Workbench tonen',
     },
     'gui.session.help_area': {
         'en-US': 'summarize the active GUI work area',
@@ -1189,6 +1543,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'résumer la zone de travail active',
         'de': 'aktiven Bereich zusammenfassen',
         'it': 'riepilogare l’area di lavoro attiva',
+        'pt-BR': 'resumir a área de trabalho ativa',
+        'nl': 'het actieve werkgebied samenvatten',
     },
     'gui.session.help_areas': {
         'en-US': 'list open workspace areas',
@@ -1196,6 +1552,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'lister les zones ouvertes dans l’espace de travail',
         'de': 'offene Bereiche des Arbeitsbereichs auflisten',
         'it': 'elencare le aree aperte del workspace',
+        'pt-BR': 'listar as áreas abertas do espaço de trabalho',
+        'nl': 'open gebieden van de werkruimte tonen',
     },
     'gui.session.help_open': {
         'en-US': 'open every DBF in a directory as GUI areas',
@@ -1203,6 +1561,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'ouvrir chaque DBF du dossier dans une zone',
         'de': 'jede DBF-Datei des Verzeichnisses in einem Bereich öffnen',
         'it': 'aprire ogni DBF della cartella in un’area',
+        'pt-BR': 'abrir cada DBF de uma pasta em uma área',
+        'nl': 'elke DBF in een map in een gebied openen',
     },
     'gui.session.help_close': {
         'en-US': 'close all GUI work areas',
@@ -1210,6 +1570,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'fermer toutes les zones de travail de l’interface',
         'de': 'alle GUI-Bereiche schließen',
         'it': 'chiudere tutte le aree di lavoro dell’interfaccia',
+        'pt-BR': 'fechar todas as áreas de trabalho da interface',
+        'nl': 'alle werkgebieden van de interface sluiten',
     },
     'gui.session.help_schema': {
         'en-US': 'load or save the current GUI workspace schema',
@@ -1217,6 +1579,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'charger ou enregistrer le schéma de l’espace de travail actuel',
         'de': 'Schema des aktuellen Arbeitsbereichs laden oder speichern',
         'it': 'caricare o salvare lo schema del workspace corrente',
+        'pt-BR': 'carregar ou salvar o esquema do espaço de trabalho atual',
+        'nl': 'het schema van de huidige werkruimte laden of opslaan',
     },
     'gui.session.help_browse': {
         'en-US': 'summarize the active browse snapshot',
@@ -1224,6 +1588,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'résumer l’instantané de la vue active',
         'de': 'Momentaufnahme der aktiven Ansicht zusammenfassen',
         'it': 'riepilogare l’istantanea della vista attiva',
+        'pt-BR': 'resumir a visualização ativa',
+        'nl': 'de actieve momentopname samenvatten',
     },
     'gui.session.help_status': {
         'en-US': 'summarize GUI session status',
@@ -1231,6 +1597,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'résumer l’état de la session graphique',
         'de': 'Status der GUI-Sitzung zusammenfassen',
         'it': 'riepilogare lo stato della sessione grafica',
+        'pt-BR': 'resumir o estado da sessão gráfica',
+        'nl': 'de status van de grafische sessie samenvatten',
     },
     'gui.session.help_structure': {
         'en-US': 'list fields for the active area',
@@ -1238,6 +1606,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'lister les champs de la zone active',
         'de': 'Felder des aktiven Bereichs auflisten',
         'it': 'elencare i campi dell’area attiva',
+        'pt-BR': 'listar os campos da área ativa',
+        'nl': 'velden van het actieve gebied tonen',
     },
     'gui.session.help_graph': {
         'en-US': 'summarize the current workspace graph',
@@ -1245,6 +1615,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'résumer le graphe de l’espace de travail actuel',
         'de': 'Graph des aktuellen Arbeitsbereichs zusammenfassen',
         'it': 'riepilogare il grafo del workspace corrente',
+        'pt-BR': 'resumir o grafo do espaço de trabalho atual',
+        'nl': 'de grafiek van de huidige werkruimte samenvatten',
     },
     'gui.session.help_paths': {
         'en-US': 'show GUI path roots',
@@ -1252,6 +1624,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'afficher les chemins racines de l’interface',
         'de': 'Stammverzeichnisse der Oberfläche anzeigen',
         'it': 'mostrare i percorsi radice dell’interfaccia',
+        'pt-BR': 'mostrar os caminhos raiz da interface',
+        'nl': 'de hoofdpaden van de interface tonen',
     },
     'gui.session.help_arch': {
         'en-US': 'summarize the GUI open architecture rule',
@@ -1259,6 +1633,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'résumer le principe d’architecture ouverte de l’interface',
         'de': 'Prinzip der offenen GUI-Architektur zusammenfassen',
         'it': 'riepilogare il principio di architettura aperta dell’interfaccia',
+        'pt-BR': 'resumir a regra de arquitetura aberta da interface',
+        'nl': 'de regel voor de open architectuur van de interface samenvatten',
     },
     'gui.session.help_select': {
         'en-US': 'select a persistent GUI work area',
@@ -1266,6 +1642,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'sélectionner une zone de travail persistante',
         'de': 'dauerhaften Bereich auswählen',
         'it': 'selezionare un’area di lavoro persistente',
+        'pt-BR': 'selecionar uma área de trabalho persistente',
+        'nl': 'een blijvend werkgebied kiezen',
     },
     'gui.session.help_dbarea': {
         'en-US': 'summarize persistent runtime area state',
@@ -1273,6 +1651,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'résumer l’état de la zone persistante du moteur',
         'de': 'Zustand des dauerhaften Laufzeitbereichs zusammenfassen',
         'it': 'riepilogare lo stato dell’area persistente del motore',
+        'pt-BR': 'resumir o estado da área persistente do motor',
+        'nl': 'de status van het blijvende gebied in de engine samenvatten',
     },
     'gui.session.help_recno': {
         'en-US': 'show the active area record pointer',
@@ -1280,6 +1660,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'afficher le pointeur d’enregistrement de la zone active',
         'de': 'Datensatzzeiger des aktiven Bereichs anzeigen',
         'it': 'mostrare il puntatore al record dell’area attiva',
+        'pt-BR': 'mostrar o ponteiro de registro da área ativa',
+        'nl': 'de recordpointer van het actieve gebied tonen',
     },
     'gui.session.help_goto': {
         'en-US': 'move the active area record pointer',
@@ -1287,6 +1669,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'déplacer le pointeur d’enregistrement de la zone active',
         'de': 'Datensatzzeiger im aktiven Bereich verschieben',
         'it': 'spostare il puntatore al record nell’area attiva',
+        'pt-BR': 'mover o ponteiro de registro da área ativa',
+        'nl': 'de recordpointer van het actieve gebied verplaatsen',
     },
     'gui.session.help_skip': {
         'en-US': 'move relative in the active area',
@@ -1294,6 +1678,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'se déplacer depuis la position actuelle dans la zone active',
         'de': 'im aktiven Bereich relativ zur aktuellen Position springen',
         'it': 'spostarsi dalla posizione corrente nell’area attiva',
+        'pt-BR': 'mover a partir da posição atual na área ativa',
+        'nl': 'relatief verplaatsen in het actieve gebied',
     },
     'gui.session.help_top': {
         'en-US': 'move to first or last record',
@@ -1301,6 +1687,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'aller au premier ou au dernier enregistrement',
         'de': 'zum ersten oder letzten Datensatz springen',
         'it': 'andare al primo o all’ultimo record',
+        'pt-BR': 'ir para o primeiro ou o último registro',
+        'nl': 'naar het eerste of laatste record gaan',
     },
     'gui.session.help_set': {
         'en-US': 'command skeleton for path/index settings',
@@ -1308,6 +1696,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'commande provisoire de réglage des chemins et index',
         'de': 'Befehlsgerüst für Pfad- und Indexeinstellungen',
         'it': 'comando preliminare per configurare percorsi e indici',
+        'pt-BR': 'comando provisório para caminhos e índices',
+        'nl': 'voorlopig commando voor paden en indexen',
     },
     'gui.session.help_scan': {
         'en-US': 'send multiline SCAN block to the CLI bridge',
@@ -1315,6 +1705,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'envoyer un bloc SCAN multiligne à la passerelle CLI',
         'de': 'mehrzeiligen SCAN-Block an die CLI-Brücke senden',
         'it': 'inviare un blocco SCAN su più righe alla CLI',
+        'pt-BR': 'enviar um bloco SCAN de várias linhas à ponte CLI',
+        'nl': 'een SCAN-blok van meer regels naar de CLI-brug sturen',
     },
     'gui.session.help_script': {
         'en-US': 'run a DotTalk++ script through the CLI bridge',
@@ -1322,6 +1714,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'exécuter un script DotTalk++ via la passerelle CLI',
         'de': 'DotTalk++-Skript über die CLI-Brücke ausführen',
         'it': 'eseguire uno script DotTalk++ tramite la CLI',
+        'pt-BR': 'executar um script DotTalk++ pela ponte CLI',
+        'nl': 'een DotTalk++-script via de CLI-brug uitvoeren',
     },
     'gui.session.help_loop': {
         'en-US': 'CLI control block family; use through the bridge',
@@ -1329,6 +1723,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'utiliser les blocs de contrôle de la CLI via la passerelle',
         'de': 'CLI-Steuerblöcke über die Brücke verwenden',
         'it': 'usare i blocchi di controllo tramite il collegamento alla CLI',
+        'pt-BR': 'blocos de controle da CLI; use pela ponte',
+        'nl': 'besturingsblokken van de CLI; gebruik via de brug',
     },
     'gui.session.help_var': {
         'en-US': 'CLI variable family; use through the bridge',
@@ -1336,6 +1732,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'utiliser les variables de la CLI via la passerelle',
         'de': 'CLI-Variablen über die Brücke verwenden',
         'it': 'usare le variabili tramite il collegamento alla CLI',
+        'pt-BR': 'variáveis da CLI; use pela ponte',
+        'nl': 'variabelen van de CLI; gebruik via de brug',
     },
     'gui.session.help_cli': {
         'en-US': 'force the DotTalk++ CLI bridge',
@@ -1343,6 +1741,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'imposer la passerelle CLI de DotTalk++',
         'de': 'DotTalk++-CLI-Brücke erzwingen',
         'it': 'forzare il collegamento alla CLI di DotTalk++',
+        'pt-BR': 'forçar a ponte CLI do DotTalk++',
+        'nl': 'de CLI-brug van DotTalk++ afdwingen',
     },
     'gui.session.help_unknown': {
         'en-US': 'Unknown commands stay in the GUI so typos do not start a throwaway CLI process.',
@@ -1350,6 +1750,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Les commandes inconnues restent dans l’interface pour éviter qu’une faute de frappe ne lance un processus CLI temporaire.',
         'de': 'Unbekannte Befehle bleiben in der Oberfläche, damit Tippfehler keinen temporären CLI-Prozess starten.',
         'it': 'I comandi sconosciuti restano nell’interfaccia per evitare che un errore di battitura avvii un processo CLI temporaneo.',
+        'pt-BR': 'Comandos desconhecidos ficam na interface, para que um erro de digitação não inicie um processo CLI à toa.',
+        'nl': "Onbekende commando's blijven in de interface, zodat een typefout geen CLI-proces start.",
     },
     'gui.session.runtime': {
         'en-US': 'Runtime lane: ',
@@ -1357,6 +1759,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Moteur : ',
         'de': 'Laufzeitumgebung: ',
         'it': 'Motore: ',
+        'pt-BR': 'Motor: ',
+        'nl': 'Engine: ',
     },
     'gui.session.help_bridge': {
         'en-US': 'Known menu commands may use the compatibility bridge while native GUI services mature.',
@@ -1364,6 +1768,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Les commandes de menu reconnues peuvent utiliser la passerelle de compatibilité en attendant les services natifs de l’interface.',
         'de': 'Bekannte Menübefehle können bis zur Fertigstellung der nativen GUI-Dienste die Kompatibilitätsbrücke nutzen.',
         'it': 'I comandi di menu riconosciuti possono usare il collegamento di compatibilità in attesa dei servizi nativi dell’interfaccia.',
+        'pt-BR': 'Os comandos de menu conhecidos podem usar a ponte de compatibilidade enquanto os serviços nativos da interface são desenvolvidos.',
+        'nl': "Bekende menucommando's kunnen de compatibiliteitsbrug gebruiken zolang de eigen diensten van de interface in ontwikkeling zijn.",
     },
     'gui.session.help_exe': {
         'en-US': 'Set DOTTALKPP_GUI_CLI or DOTTALKPP_EXE to select a dottalkpp executable.',
@@ -1371,6 +1777,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Définissez DOTTALKPP_GUI_CLI ou DOTTALKPP_EXE pour choisir l’exécutable dottalkpp.',
         'de': 'DOTTALKPP_GUI_CLI oder DOTTALKPP_EXE festlegen, um die ausführbare Datei dottalkpp auszuwählen.',
         'it': 'Impostare DOTTALKPP_GUI_CLI o DOTTALKPP_EXE per scegliere l’eseguibile dottalkpp.',
+        'pt-BR': 'Defina DOTTALKPP_GUI_CLI ou DOTTALKPP_EXE para escolher o executável dottalkpp.',
+        'nl': 'Stel DOTTALKPP_GUI_CLI of DOTTALKPP_EXE in om het dottalkpp-programma te kiezen.',
     },
     'gui.session.about': {
         'en-US': 'A windowed workspace for areas, tables, indexes, relations, browsers, and command lanes.',
@@ -1378,6 +1786,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Un espace graphique pour les zones, tables, index, relations, vues et commandes.',
         'de': 'Ein grafischer Arbeitsbereich für Bereiche, Tabellen, Indizes, Beziehungen, Ansichten und Befehle.',
         'it': 'Un ambiente grafico per aree, tabelle, indici, relazioni, viste e comandi.',
+        'pt-BR': 'Um ambiente em janelas para áreas, tabelas, índices, relações, navegadores e comandos.',
+        'nl': "Een werkomgeving in vensters voor gebieden, tabellen, indexen, relaties, bladervensters en commando's.",
     },
     'gui.session.architecture': {
         'en-US': 'GUI grows top-down: workbench, workspace graph, areas, projections, scripts, diagnostics.',
@@ -1385,6 +1795,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'L’interface se construit de haut en bas : Workbench, graphe de l’espace de travail, zones, projections, scripts et diagnostics.',
         'de': 'Die Oberfläche entsteht von oben nach unten: Workbench, Arbeitsbereichsgraph, Bereiche, Projektionen, Skripte und Diagnosen.',
         'it': 'L’interfaccia si sviluppa dall’alto verso il basso: Workbench, grafo del workspace, aree, proiezioni, script e diagnostica.',
+        'pt-BR': 'A interface cresce de cima para baixo: Workbench, grafo do espaço de trabalho, áreas, projeções, scripts e diagnósticos.',
+        'nl': 'De interface groeit van boven naar beneden: Workbench, werkruimtegrafiek, gebieden, projecties, scripts en diagnose.',
     },
     'gui.session.runtime_authority': {
         'en-US': 'Database behavior remains bottom-up and authoritative in DotTalk++ runtime services.',
@@ -1392,6 +1804,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Les services d’exécution de DotTalk++ continuent de définir le comportement de la base de données, des couches basses vers les couches hautes.',
         'de': 'Die Laufzeitdienste von DotTalk++ bestimmen weiterhin das Datenbankverhalten von Grund auf.',
         'it': 'I servizi del motore DotTalk++ continuano a definire il comportamento del database a partire dalle fondamenta.',
+        'pt-BR': 'O comportamento do banco de dados continua sendo definido, de baixo para cima, pelos serviços do motor DotTalk++.',
+        'nl': 'Het databasegedrag blijft van onderaf bepaald door de runtimediensten van DotTalk++.',
     },
     'gui.session.frontends': {
         'en-US': 'wx owns native desktop presentation; Python owns fast scripted inspection.',
@@ -1399,6 +1813,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'wx gère l’affichage natif du bureau et Python permet une inspection rapide par script.',
         'de': 'wx übernimmt die native Desktopdarstellung, Python die schnelle Prüfung per Skript.',
         'it': 'wx gestisce la presentazione desktop nativa e Python consente controlli rapidi tramite script.',
+        'pt-BR': 'O wx cuida da interface nativa; o Python, da inspeção rápida com scripts.',
+        'nl': 'wx verzorgt de systeemeigen vensters; Python verzorgt snelle inspectie met scripts.',
     },
     'gui.session.commands': {
         'en-US': 'Commands and scripts flow through the CLI bridge until native GUI services own them.',
@@ -1406,6 +1822,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Les commandes et scripts passent par la passerelle CLI en attendant leur prise en charge par les services natifs de l’interface.',
         'de': 'Befehle und Skripte laufen über die CLI-Brücke, bis native GUI-Dienste sie übernehmen.',
         'it': 'Comandi e script passano dalla CLI finché non se ne occupano i servizi nativi dell’interfaccia.',
+        'pt-BR': 'Comandos e scripts passam pela ponte CLI até que os serviços nativos da interface os assumam.',
+        'nl': "Commando's en scripts lopen via de CLI-brug tot eigen diensten van de interface ze overnemen.",
     },
     'gui.session.widgets': {
         'en-US': 'Skeleton actions must stay explicit; widget code must not fork database semantics.',
@@ -1413,6 +1831,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Les actions provisoires doivent être clairement identifiées. Le code des widgets ne doit pas définir ses propres règles pour les opérations de base de données.',
         'de': 'Vorläufige Aktionen müssen klar gekennzeichnet sein. Der Widget-Code darf keine eigenen Regeln für Datenbankoperationen festlegen.',
         'it': 'Le azioni provvisorie devono essere indicate chiaramente. Il codice dei widget non deve definire regole proprie per le operazioni sul database.',
+        'pt-BR': 'As ações provisórias devem ficar claramente indicadas; o código dos widgets não deve criar regras próprias de banco de dados.',
+        'nl': 'Voorlopige acties moeten duidelijk herkenbaar blijven; widgetcode mag geen eigen databaseregels maken.',
     },
     'gui.session.no_area': {
         'en-US': 'No current GUI work area is selected.',
@@ -1420,6 +1840,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucune zone de travail sélectionnée.',
         'de': 'Kein Bereich ausgewählt.',
         'it': 'Nessuna area di lavoro selezionata.',
+        'pt-BR': 'Nenhuma área de trabalho selecionada.',
+        'nl': 'Er is geen werkgebied gekozen.',
     },
     'gui.session.active_area_title': {
         'en-US': 'ACTIVE GUI AREA',
@@ -1427,6 +1849,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'ZONE ACTIVE DE L’INTERFACE',
         'de': 'AKTIVER GUI-BEREICH',
         'it': 'AREA ATTIVA DELL’INTERFACCIA',
+        'pt-BR': 'ÁREA ATIVA DA INTERFACE',
+        'nl': 'ACTIEF GEBIED VAN DE INTERFACE',
     },
     'gui.session.area': {
         'en-US': 'Area: ',
@@ -1434,6 +1858,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zone : ',
         'de': 'Bereich: ',
         'it': 'Area: ',
+        'pt-BR': 'Área: ',
+        'nl': 'Gebied: ',
     },
     'gui.session.table': {
         'en-US': 'Table: ',
@@ -1441,6 +1867,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Table : ',
         'de': 'Tabelle: ',
         'it': 'Tabella: ',
+        'pt-BR': 'Tabela: ',
+        'nl': 'Tabel: ',
     },
     'gui.session.records': {
         'en-US': 'Records: ',
@@ -1448,6 +1876,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Enregistrements : ',
         'de': 'Datensätze: ',
         'it': 'Record: ',
+        'pt-BR': 'Registros: ',
+        'nl': 'Records: ',
     },
     'gui.session.fields': {
         'en-US': 'Fields: ',
@@ -1455,6 +1885,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Champs : ',
         'de': 'Felder: ',
         'it': 'Campi: ',
+        'pt-BR': 'Campos: ',
+        'nl': 'Velden: ',
     },
     'gui.session.file_type': {
         'en-US': 'File type: ',
@@ -1462,6 +1894,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Type de fichier : ',
         'de': 'Dateityp: ',
         'it': 'Tipo di file: ',
+        'pt-BR': 'Tipo de arquivo: ',
+        'nl': 'Bestandstype: ',
     },
     'gui.session.path': {
         'en-US': 'Path: ',
@@ -1469,6 +1903,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Chemin : ',
         'de': 'Pfad: ',
         'it': 'Percorso: ',
+        'pt-BR': 'Caminho: ',
+        'nl': 'Pad: ',
     },
     'gui.session.areas': {
         'en-US': 'WORKSPACE AREAS',
@@ -1476,6 +1912,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'ZONES DE L’ESPACE DE TRAVAIL',
         'de': 'BEREICHE DES ARBEITSBEREICHS',
         'it': 'AREE DEL WORKSPACE',
+        'pt-BR': 'ÁREAS DO ESPAÇO DE TRABALHO',
+        'nl': 'GEBIEDEN VAN DE WERKRUIMTE',
     },
     'gui.session.empty': {
         'en-US': '  No open areas.',
@@ -1483,6 +1921,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': '  Aucune zone ouverte.',
         'de': '  Keine offenen Bereiche.',
         'it': '  Nessuna area aperta.',
+        'pt-BR': '  Nenhuma área aberta.',
+        'nl': '  Geen open gebieden.',
     },
     'gui.session.record_count': {
         'en-US': '  records=',
@@ -1490,6 +1930,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': '  enregistrements=',
         'de': '  Datensätze=',
         'it': '  record=',
+        'pt-BR': '  registros=',
+        'nl': '  records=',
     },
     'gui.session.area_path': {
         'en-US': '  path=',
@@ -1497,6 +1939,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': '  chemin=',
         'de': '  Pfad=',
         'it': '  percorso=',
+        'pt-BR': '  caminho=',
+        'nl': '  pad=',
     },
     'gui.session.open_usage': {
         'en-US': 'Usage: workspace open <directory> [CDX]',
@@ -1504,6 +1948,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Syntaxe : workspace open <directory> [CDX]',
         'de': 'Syntax: workspace open <directory> [CDX]',
         'it': 'Uso: workspace open <directory> [CDX]',
+        'pt-BR': 'Uso: workspace open <directory> [CDX]',
+        'nl': 'Gebruik: workspace open <directory> [CDX]',
     },
     'gui.session.directory': {
         'en-US': 'Directory: ',
@@ -1511,6 +1957,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Dossier : ',
         'de': 'Verzeichnis: ',
         'it': 'Cartella: ',
+        'pt-BR': 'Pasta: ',
+        'nl': 'Map: ',
     },
     'gui.session.open_count': {
         'en-US': 'Opened GUI areas: ',
@@ -1518,6 +1966,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zones ouvertes dans l’interface : ',
         'de': 'Geöffnete GUI-Bereiche: ',
         'it': 'Aree aperte nell’interfaccia: ',
+        'pt-BR': 'Áreas abertas na interface: ',
+        'nl': 'Geopende gebieden in de interface: ',
     },
     'gui.session.index_mode': {
         'en-US': 'Index mode: ',
@@ -1525,6 +1975,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Mode d’indexation : ',
         'de': 'Indexmodus: ',
         'it': 'Modalità indice: ',
+        'pt-BR': 'Modo de índice: ',
+        'nl': 'Indexmodus: ',
     },
     'gui.session.active_area': {
         'en-US': 'Active area: ',
@@ -1532,6 +1984,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zone active : ',
         'de': 'Aktiver Bereich: ',
         'it': 'Area attiva: ',
+        'pt-BR': 'Área ativa: ',
+        'nl': 'Actief gebied: ',
     },
     'gui.session.add_usage': {
         'en-US': 'Usage: workspace add <table.dbf>',
@@ -1539,6 +1993,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Syntaxe : workspace add <table.dbf>',
         'de': 'Syntax: workspace add <table.dbf>',
         'it': 'Uso: workspace add <table.dbf>',
+        'pt-BR': 'Uso: workspace add <table.dbf>',
+        'nl': 'Gebruik: workspace add <table.dbf>',
     },
     'gui.session.selected': {
         'en-US': 'GUI area selected/opened.',
@@ -1546,6 +2002,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zone sélectionnée ou ouverte.',
         'de': 'Bereich ausgewählt oder geöffnet.',
         'it': 'Area selezionata o aperta.',
+        'pt-BR': 'Área selecionada ou aberta.',
+        'nl': 'Gebied gekozen of geopend.',
     },
     'gui.session.not_opened': {
         'en-US': 'No GUI area opened.',
@@ -1553,6 +2011,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucune zone ouverte.',
         'de': 'Kein Bereich geöffnet.',
         'it': 'Nessuna area aperta.',
+        'pt-BR': 'Nenhuma área foi aberta.',
+        'nl': 'Er is geen gebied geopend.',
     },
     'gui.session.closed_areas': {
         'en-US': 'Closed GUI areas: ',
@@ -1560,6 +2020,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zones fermées dans l’interface : ',
         'de': 'Geschlossene GUI-Bereiche: ',
         'it': 'Aree chiuse nell’interfaccia: ',
+        'pt-BR': 'Áreas fechadas na interface: ',
+        'nl': 'Gesloten gebieden in de interface: ',
     },
     'gui.session.other_areas': {
         'en-US': 'Left open in other workspaces: ',
@@ -1567,6 +2029,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zones restées ouvertes dans d’autres espaces de travail : ',
         'de': 'In anderen Arbeitsbereichen noch offen: ',
         'it': 'Aree rimaste aperte in altri workspace: ',
+        'pt-BR': 'Ainda abertas em outros espaços de trabalho: ',
+        'nl': 'Nog open in andere werkruimten: ',
     },
     'gui.session.graph': {
         'en-US': 'WORKSPACE GRAPH',
@@ -1574,6 +2038,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'GRAPHE DE L’ESPACE DE TRAVAIL',
         'de': 'GRAPH DES ARBEITSBEREICHS',
         'it': 'GRAFO DEL WORKSPACE',
+        'pt-BR': 'GRAFO DO ESPAÇO DE TRABALHO',
+        'nl': 'WERKRUIMTEGRAFIEK',
     },
     'gui.session.area_count': {
         'en-US': 'Areas: ',
@@ -1581,6 +2047,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zones : ',
         'de': 'Bereiche: ',
         'it': 'Aree: ',
+        'pt-BR': 'Áreas: ',
+        'nl': 'Gebieden: ',
     },
     'gui.session.none': {
         'en-US': 'none',
@@ -1588,6 +2056,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'aucune',
         'de': 'keiner',
         'it': 'nessuna',
+        'pt-BR': 'nenhuma',
+        'nl': 'geen',
     },
     'gui.session.relations_pending': {
         'en-US': 'Relations: workspace graph service pending',
@@ -1595,6 +2065,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Relations : service de graphe en attente',
         'de': 'Beziehungen: Graphdienst noch nicht verfügbar',
         'it': 'Relazioni: servizio del grafo in attesa',
+        'pt-BR': 'Relações: serviço de grafo pendente',
+        'nl': 'Relaties: grafiekdienst volgt nog',
     },
     'gui.session.indexes_pending': {
         'en-US': 'Indexes: workspace graph service pending',
@@ -1602,6 +2074,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Index : service de graphe en attente',
         'de': 'Indizes: Graphdienst noch nicht verfügbar',
         'it': 'Indici: servizio del grafo in attesa',
+        'pt-BR': 'Índices: serviço de grafo pendente',
+        'nl': 'Indexen: grafiekdienst volgt nog',
     },
     'gui.session.browse_pending': {
         'en-US': 'Browsers/lists: workspace graph service pending',
@@ -1609,6 +2083,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Vues et listes : service de graphe en attente',
         'de': 'Ansichten und Listen: Graphdienst noch nicht verfügbar',
         'it': 'Viste ed elenchi: servizio del grafo in attesa',
+        'pt-BR': 'Navegadores e listas: serviço de grafo pendente',
+        'nl': 'Bladervensters en lijsten: grafiekdienst volgt nog',
     },
     'gui.session.presets_pending': {
         'en-US': 'ERSATZ presets: workspace graph service pending',
@@ -1616,6 +2092,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Préréglages ERSATZ : service de graphe en attente',
         'de': 'ERSATZ-Vorgaben: Graphdienst noch nicht verfügbar',
         'it': 'Preimpostazioni ERSATZ: servizio del grafo in attesa',
+        'pt-BR': 'Predefinições de ERSATZ: serviço de grafo pendente',
+        'nl': 'ERSATZ-voorinstellingen: grafiekdienst volgt nog',
     },
     'gui.session.schema_pending': {
         'en-US': 'DTSchema load/save: runtime schema service active; graph service pending',
@@ -1623,6 +2101,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Chargement et enregistrement DTSchema : service de schéma actif, service de graphe en attente',
         'de': 'DTSchema laden und speichern: Schemadienst aktiv, Graphdienst noch nicht verfügbar',
         'it': 'Caricamento e salvataggio DTSchema: servizio schema attivo, servizio del grafo in attesa',
+        'pt-BR': 'Carregar e salvar DTSchema: serviço de esquema ativo; serviço de grafo pendente',
+        'nl': 'DTSchema laden en opslaan: schemadienst actief; grafiekdienst volgt nog',
     },
     'gui.session.usage': {
         'en-US': 'Usage:',
@@ -1630,6 +2110,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Syntaxe :',
         'de': 'Syntax:',
         'it': 'Uso:',
+        'pt-BR': 'Uso:',
+        'nl': 'Gebruik:',
     },
     'gui.session.workspace': {
         'en-US': 'Workspace: ',
@@ -1637,6 +2119,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Espace de travail : ',
         'de': 'Arbeitsbereich: ',
         'it': 'Workspace: ',
+        'pt-BR': 'Espaço de trabalho: ',
+        'nl': 'Werkruimte: ',
     },
     'gui.session.missing_schema': {
         'en-US': 'Schema not found: ',
@@ -1644,6 +2128,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Schéma introuvable : ',
         'de': 'Schema nicht gefunden: ',
         'it': 'Schema non trovato: ',
+        'pt-BR': 'Esquema não encontrado: ',
+        'nl': 'Schema niet gevonden: ',
     },
     'gui.session.schema': {
         'en-US': 'Schema: ',
@@ -1651,6 +2137,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Schéma : ',
         'de': 'Schema: ',
         'it': 'Schema: ',
+        'pt-BR': 'Esquema: ',
+        'nl': 'Schema: ',
     },
     'gui.session.saved': {
         'en-US': 'Workspace schema saved.',
@@ -1658,6 +2146,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Schéma de l’espace de travail enregistré.',
         'de': 'Schema des Arbeitsbereichs gespeichert.',
         'it': 'Schema del workspace salvato.',
+        'pt-BR': 'Esquema do espaço de trabalho salvo.',
+        'nl': 'Schema van de werkruimte opgeslagen.',
     },
     'gui.session.unsaved': {
         'en-US': 'Workspace schema was not saved.',
@@ -1665,6 +2155,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Le schéma de l’espace de travail n’a pas été enregistré.',
         'de': 'Schema des Arbeitsbereichs nicht gespeichert.',
         'it': 'Schema del workspace non salvato.',
+        'pt-BR': 'O esquema do espaço de trabalho não foi salvo.',
+        'nl': 'Het schema van de werkruimte is niet opgeslagen.',
     },
     'gui.session.workspace_commands': {
         'en-US': 'WORKSPACE COMMANDS',
@@ -1672,6 +2164,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'COMMANDES DE L’ESPACE DE TRAVAIL',
         'de': 'BEFEHLE DES ARBEITSBEREICHS',
         'it': 'COMANDI DEL WORKSPACE',
+        'pt-BR': 'COMANDOS DO ESPAÇO DE TRABALHO',
+        'nl': "WERKRUIMTECOMMANDO'S",
     },
     'gui.session.status': {
         'en-US': 'GUI SESSION STATUS',
@@ -1679,6 +2173,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'ÉTAT DE LA SESSION GRAPHIQUE',
         'de': 'STATUS DER GUI-SITZUNG',
         'it': 'STATO DELLA SESSIONE GRAFICA',
+        'pt-BR': 'ESTADO DA SESSÃO GRÁFICA',
+        'nl': 'STATUS VAN DE GRAFISCHE SESSIE',
     },
     'gui.session.open_areas': {
         'en-US': 'Open areas: ',
@@ -1686,6 +2182,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zones ouvertes : ',
         'de': 'Offene Bereiche: ',
         'it': 'Aree aperte: ',
+        'pt-BR': 'Áreas abertas: ',
+        'nl': 'Open gebieden: ',
     },
     'gui.session.active_table': {
         'en-US': 'Active table: ',
@@ -1693,6 +2191,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Table active : ',
         'de': 'Aktive Tabelle: ',
         'it': 'Tabella attiva: ',
+        'pt-BR': 'Tabela ativa: ',
+        'nl': 'Actieve tabel: ',
     },
     'gui.session.persistent': {
         'en-US': ' (persistent)',
@@ -1700,6 +2200,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': ' (persistant)',
         'de': ' (dauerhaft)',
         'it': ' (persistente)',
+        'pt-BR': ' (persistente)',
+        'nl': ' (blijvend)',
     },
     'gui.session.temporary': {
         'en-US': ' (not persistent yet)',
@@ -1707,6 +2209,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': ' (pas encore persistant)',
         'de': ' (noch nicht dauerhaft)',
         'it': ' (non ancora persistente)',
+        'pt-BR': ' (ainda não persistente)',
+        'nl': ' (nog niet blijvend)',
     },
     'gui.session.bridge': {
         'en-US': 'CLI bridge: use cli <command> to force the compatibility bridge.',
@@ -1714,6 +2218,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Passerelle CLI : utilisez cli <command> pour imposer la passerelle de compatibilité.',
         'de': 'CLI-Brücke: Mit cli <command> die Kompatibilitätsbrücke erzwingen.',
         'it': 'Collegamento CLI: usare cli <command> per forzare il collegamento di compatibilità.',
+        'pt-BR': 'Ponte CLI: use cli <command> para forçar a ponte de compatibilidade.',
+        'nl': 'CLI-brug: gebruik cli <command> om de compatibiliteitsbrug af te dwingen.',
     },
     'gui.session.path_roots': {
         'en-US': 'GUI PATH ROOTS',
@@ -1721,6 +2227,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'CHEMINS RACINES DE L’INTERFACE',
         'de': 'STAMMVERZEICHNISSE DER OBERFLÄCHE',
         'it': 'PERCORSI RADICE DELL’INTERFACCIA',
+        'pt-BR': 'CAMINHOS RAIZ DA INTERFACE',
+        'nl': 'HOOFDPADEN VAN DE INTERFACE',
     },
     'gui.session.startup': {
         'en-US': 'Startup scripts searched: init.ini, dottalkpp.ini, dotscript.ini',
@@ -1728,6 +2236,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Scripts de démarrage recherchés : init.ini, dottalkpp.ini, dotscript.ini',
         'de': 'Gesuchte Startskripte: init.ini, dottalkpp.ini, dotscript.ini',
         'it': 'Script di avvio cercati: init.ini, dottalkpp.ini, dotscript.ini',
+        'pt-BR': 'Scripts de início procurados: init.ini, dottalkpp.ini, dotscript.ini',
+        'nl': 'Gezochte startscripts: init.ini, dottalkpp.ini, dotscript.ini',
     },
     'gui.session.shutdown': {
         'en-US': 'Shutdown script searched: shutdown.ini',
@@ -1735,6 +2245,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Script de fermeture recherché : shutdown.ini',
         'de': 'Gesuchtes Abschlussskript: shutdown.ini',
         'it': 'Script di chiusura cercato: shutdown.ini',
+        'pt-BR': 'Script de encerramento procurado: shutdown.ini',
+        'nl': 'Gezocht afsluitscript: shutdown.ini',
     },
     'gui.session.accepted': {
         'en-US': 'Command accepted by the Workbench command lane: ',
@@ -1742,6 +2254,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Commande acceptée par Workbench : ',
         'de': 'Workbench hat den Befehl angenommen: ',
         'it': 'Comando accettato da Workbench: ',
+        'pt-BR': 'O Workbench aceitou o comando: ',
+        'nl': 'Workbench heeft het commando geaccepteerd: ',
     },
     'gui.session.set_provisional': {
         'en-US': 'SET DBF / SET INDEX GUI controls are skeletons for now.',
@@ -1749,6 +2263,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Les commandes graphiques SET DBF et SET INDEX sont encore provisoires.',
         'de': 'Die Bedienelemente für SET DBF und SET INDEX sind noch vorläufig.',
         'it': 'I controlli grafici SET DBF e SET INDEX sono ancora provvisori.',
+        'pt-BR': 'Os controles gráficos de SET DBF e SET INDEX ainda são provisórios.',
+        'nl': 'De grafische bediening van SET DBF en SET INDEX is nog voorlopig.',
     },
     'gui.session.set_paths': {
         'en-US': 'Use SETPATH DBF <path> or SETPATH INDEXES <path> through the CLI bridge while the native GUI controls mature.',
@@ -1756,6 +2272,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'En attendant les commandes natives, utilisez SETPATH DBF <path> ou SETPATH INDEXES <path> via la passerelle CLI.',
         'de': 'Bis die Bedienelemente fertig sind, SETPATH DBF <path> oder SETPATH INDEXES <path> über die CLI-Brücke verwenden.',
         'it': 'In attesa dei controlli nativi, usare SETPATH DBF <path> o SETPATH INDEXES <path> tramite la CLI.',
+        'pt-BR': 'Enquanto os controles nativos são concluídos, use SETPATH DBF <path> ou SETPATH INDEXES <path> pela ponte CLI.',
+        'nl': 'Gebruik SETPATH DBF <path> of SETPATH INDEXES <path> via de CLI-brug tot de eigen bediening klaar is.',
     },
     'gui.session.no_match': {
         'en-US': 'No matching GUI work area is open: ',
@@ -1763,6 +2281,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucune zone ouverte ne correspond à : ',
         'de': 'Kein passender Bereich geöffnet: ',
         'it': 'Nessuna area aperta corrisponde a: ',
+        'pt-BR': 'Nenhuma área aberta corresponde a: ',
+        'nl': 'Geen open gebied komt overeen met: ',
     },
     'gui.session.area_selected': {
         'en-US': 'Selected GUI area ',
@@ -1770,6 +2290,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Zone sélectionnée : ',
         'de': 'Ausgewählter Bereich: ',
         'it': 'Area selezionata: ',
+        'pt-BR': 'Área selecionada: ',
+        'nl': 'Gekozen gebied: ',
     },
     'gui.session.recno': {
         'en-US': 'Recno: ',
@@ -1777,6 +2299,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Numéro d’enregistrement : ',
         'de': 'Datensatznummer: ',
         'it': 'Numero di record: ',
+        'pt-BR': 'Número do registro: ',
+        'nl': 'Recordnummer: ',
     },
     'gui.session.logical_name': {
         'en-US': 'Logical name: ',
@@ -1784,6 +2308,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Nom logique : ',
         'de': 'Logischer Name: ',
         'it': 'Nome logico: ',
+        'pt-BR': 'Nome lógico: ',
+        'nl': 'Logische naam: ',
     },
     'gui.session.open_yes': {
         'en-US': 'Open: yes',
@@ -1791,6 +2317,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Ouverte : oui',
         'de': 'Geöffnet: ja',
         'it': 'Aperta: sì',
+        'pt-BR': 'Aberta: sim',
+        'nl': 'Open: ja',
     },
     'gui.session.yes': {
         'en-US': 'yes',
@@ -1798,6 +2326,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'oui',
         'de': 'ja',
         'it': 'sì',
+        'pt-BR': 'sim',
+        'nl': 'ja',
     },
     'gui.session.no': {
         'en-US': 'no',
@@ -1805,6 +2335,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'non',
         'de': 'nein',
         'it': 'no',
+        'pt-BR': 'não',
+        'nl': 'nee',
     },
     'gui.session.recno_usage': {
         'en-US': 'Usage: recno <record-number>',
@@ -1812,6 +2344,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Syntaxe : recno <record-number>',
         'de': 'Syntax: recno <record-number>',
         'it': 'Uso: recno <record-number>',
+        'pt-BR': 'Uso: recno <record-number>',
+        'nl': 'Gebruik: recno <record-number>',
     },
     'gui.session.recno_failed': {
         'en-US': 'RECNO failed.',
@@ -1819,6 +2353,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Échec de RECNO.',
         'de': 'RECNO fehlgeschlagen.',
         'it': 'RECNO non riuscito.',
+        'pt-BR': 'RECNO falhou.',
+        'nl': 'RECNO is mislukt.',
     },
     'gui.session.goto_usage': {
         'en-US': 'Usage: goto <record-number>',
@@ -1826,6 +2362,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Syntaxe : goto <record-number>',
         'de': 'Syntax: goto <record-number>',
         'it': 'Uso: goto <record-number>',
+        'pt-BR': 'Uso: goto <record-number>',
+        'nl': 'Gebruik: goto <record-number>',
     },
     'gui.session.goto_failed': {
         'en-US': 'GOTO failed.',
@@ -1833,6 +2371,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Échec de GOTO.',
         'de': 'GOTO fehlgeschlagen.',
         'it': 'GOTO non riuscito.',
+        'pt-BR': 'GOTO falhou.',
+        'nl': 'GOTO is mislukt.',
     },
     'gui.session.skip_usage': {
         'en-US': 'Usage: skip [offset]',
@@ -1840,6 +2380,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Syntaxe : skip [offset]',
         'de': 'Syntax: skip [offset]',
         'it': 'Uso: skip [offset]',
+        'pt-BR': 'Uso: skip [offset]',
+        'nl': 'Gebruik: skip [offset]',
     },
     'gui.session.skip_failed': {
         'en-US': 'SKIP failed.',
@@ -1847,6 +2389,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Échec de SKIP.',
         'de': 'SKIP fehlgeschlagen.',
         'it': 'SKIP non riuscito.',
+        'pt-BR': 'SKIP falhou.',
+        'nl': 'SKIP is mislukt.',
     },
     'gui.session.browse': {
         'en-US': 'BROWSE SUMMARY',
@@ -1854,6 +2398,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'RÉSUMÉ DE LA VUE',
         'de': 'ANSICHTSÜBERSICHT',
         'it': 'RIEPILOGO DELLA VISTA',
+        'pt-BR': 'RESUMO DA NAVEGAÇÃO',
+        'nl': 'BLADEROVERZICHT',
     },
     'gui.session.browse_tab': {
         'en-US': 'Use the Browse tab for row data.',
@@ -1861,6 +2407,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Utilisez l’onglet Parcourir pour consulter les lignes.',
         'de': 'Zeilendaten finden Sie auf der Registerkarte Durchsuchen.',
         'it': 'Usare la scheda Sfoglia per vedere i dati delle righe.',
+        'pt-BR': 'Use a aba Navegar para ver os dados das linhas.',
+        'nl': 'Gebruik het tabblad Bladeren om de rijen te bekijken.',
     },
     'gui.session.structure': {
         'en-US': 'STRUCTURE ',
@@ -1868,6 +2416,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'STRUCTURE ',
         'de': 'STRUKTUR ',
         'it': 'STRUTTURA ',
+        'pt-BR': 'ESTRUTURA ',
+        'nl': 'STRUCTUUR ',
     },
     'gui.session.unknown_command': {
         'en-US': 'Unknown GUI command: ',
@@ -1875,6 +2425,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Commande d’interface inconnue : ',
         'de': 'Unbekannter GUI-Befehl: ',
         'it': 'Comando dell’interfaccia sconosciuto: ',
+        'pt-BR': 'Comando de interface desconhecido: ',
+        'nl': 'Onbekend interfacecommando: ',
     },
     'gui.session.suggestion': {
         'en-US': 'Did you mean: ',
@@ -1882,6 +2434,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Vouliez-vous dire : ',
         'de': 'Meinten Sie: ',
         'it': 'Forse si intendeva: ',
+        'pt-BR': 'Você quis dizer: ',
+        'nl': 'Bedoelde u: ',
     },
     'gui.session.no_process': {
         'en-US': 'No external CLI process was started.',
@@ -1889,6 +2443,8 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'Aucun processus CLI externe n’a été lancé.',
         'de': 'Kein externer CLI-Prozess gestartet.',
         'it': 'Nessun processo CLI esterno avviato.',
+        'pt-BR': 'Nenhum processo CLI externo foi iniciado.',
+        'nl': 'Er is geen extern CLI-proces gestart.',
     },
     'gui.session.bridge_pending': {
         'en-US': 'DotTalk++ CLI bridge is not available yet.',
@@ -1896,5 +2452,7 @@ TEXT: dict[str, dict[str, str]] = {
         'fr': 'La passerelle CLI de DotTalk++ n’est pas encore disponible.',
         'de': 'Die DotTalk++-CLI-Brücke ist noch nicht verfügbar.',
         'it': 'Il collegamento alla CLI di DotTalk++ non è ancora disponibile.',
+        'pt-BR': 'A ponte CLI do DotTalk++ ainda não está disponível.',
+        'nl': 'De CLI-brug van DotTalk++ is nog niet beschikbaar.',
     },
 }

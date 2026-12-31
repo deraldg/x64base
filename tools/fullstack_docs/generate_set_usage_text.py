@@ -103,6 +103,8 @@ HEADINGS = {
     "fr": ("Utilisation :", "Options publiques :", "Développement / transition :"),
     "de": ("Verwendung:", "Öffentliche Optionen:", "Entwicklung / Übergang:"),
     "it": ("Uso:", "Opzioni pubbliche:", "Sviluppo / transizione:"),
+    "pt-BR": ("Uso:", "Opções públicas:", "Desenvolvimento / transição:"),
+    "nl": ("Gebruik:", "Openbare opties:", "Ontwikkeling / overgang:"),
 }
 
 # --------------------------------------------------------------------------- #
@@ -205,7 +207,7 @@ def emit_region(contracts: list[dict], indent: str,
            "// Adjacent string literals concatenate after preprocessing, so this stays a",
            "// single compile-time constant.",
            "//",
-           "// The descriptor and all five message locales are",
+           "// The descriptor and all message locales are",
            "// generated from this one body; see the note by BEGIN2 for why that",
            "// matters and how the second copy was missed.",
            ]

@@ -1871,6 +1871,17 @@ std::string format_message_catalog(const std::string& locale,
             return apply_vars(it->second, vars);
         }
 
+        // The DBF catalog may not carry this language yet. Its compiled text
+        // comes before the catalog's English.
+        if (const MessageDef* def = find_message_by_key(symbol)) {
+            const std::string locale_key = normalize_locale(wanted_locale);
+            for (const auto& text : all_message_texts()) {
+                if (text.id == def->id && locale_key == text.locale) {
+                    return apply_vars(text.text, vars);
+                }
+            }
+        }
+
         it = active.text_by_symbol_locale.find(text_key(symbol, fallback_locale()));
         if (it != active.text_by_symbol_locale.end()) {
             return apply_vars(it->second, vars);

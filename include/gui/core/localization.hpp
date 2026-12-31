@@ -57,6 +57,8 @@ enum class GuiTextId {
     LocaleFr,
     LocaleDe,
     LocaleIt,
+    LocalePtBr,
+    LocaleNl,
     OpeningTable,
     RefreshingSnapshot,
     ClosingArea,

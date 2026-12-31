@@ -83,6 +83,8 @@ enum : int {
     IdLanguageFr,
     IdLanguageDe,
     IdLanguageIt,
+    IdLanguagePtBr,
+    IdLanguageNl,
     IdAbout,
     IdCatalogCommandBase = wxID_HIGHEST + 1000
 };
@@ -99,6 +101,8 @@ constexpr LanguageMenuItem kLanguageMenuItems[] = {
     {IdLanguageFr, "fr", GuiTextId::LocaleFr},
     {IdLanguageDe, "de", GuiTextId::LocaleDe},
     {IdLanguageIt, "it", GuiTextId::LocaleIt},
+    {IdLanguagePtBr, "pt-BR", GuiTextId::LocalePtBr},
+    {IdLanguageNl, "nl", GuiTextId::LocaleNl},
 };
 
 // AIF-078: this was the third of three identical copies of the same rung

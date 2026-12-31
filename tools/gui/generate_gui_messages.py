@@ -14,7 +14,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = REPO_ROOT / "dottalkpp" / "data" / "messaging" / "gui_messages.csv"
 CPP_OUT = REPO_ROOT / "include" / "gui" / "core" / "generated_gui_messages.hpp"
 PY_OUT = REPO_ROOT / "tools" / "gui_preview" / "generated_gui_text.py"
-LOCALES = ("en-US", "es", "fr", "de", "it")
+LOCALES = ("en-US", "es", "fr", "de", "it", "pt-BR", "nl")
 
 
 def cpp_escape(value: str) -> str:
@@ -81,6 +81,8 @@ def render_cpp(rows: list[dict[str, str]]) -> str:
         "    const char* fr;",
         "    const char* de;",
         "    const char* it;",
+        "    const char* pt_br;",
+        "    const char* nl;",
         "};",
         "",
         "inline constexpr const char* k_gui_message_locales[] = {",
@@ -94,7 +96,7 @@ def render_cpp(rows: list[dict[str, str]]) -> str:
     ])
     for row in rows:
         lines.append(
-            "    {GuiTextId::%s, \"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\"},"
+            "    {GuiTextId::%s, \"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\"},"
             % (
                 row["enum"],
                 cpp_escape(row["key"]),
@@ -103,6 +105,8 @@ def render_cpp(rows: list[dict[str, str]]) -> str:
                 cpp_escape(row["fr"]),
                 cpp_escape(row["de"]),
                 cpp_escape(row["it"]),
+                cpp_escape(row["pt-BR"]),
+                cpp_escape(row["nl"]),
             )
         )
     lines.extend([

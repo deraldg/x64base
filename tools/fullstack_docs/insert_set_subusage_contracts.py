@@ -49,7 +49,7 @@ CONTRACTS: list[dict] = [
                  "command keywords; it selects message text templates (AIF-066).",
                  "Bare form reports current locale rather than erroring."],
         usage=["SET LANGUAGE",
-               "SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>",
+               "SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>",
                "SET LANGUAGE CHECK|VALIDATE|CATALOG",
                "SET LANGUAGE REPORT|EXPORT [locale]",
                "SET LANGUAGE STATUS"],

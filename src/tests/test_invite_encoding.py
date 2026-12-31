@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/fullstack_docs"))
 from message_inventory import read_registry
 
-LANGS = ("en-US", "es", "fr", "de", "it")
+LANGS = ("en-US", "es", "fr", "de", "it", "pt-BR", "nl")
 DRIVER = None
 
 # This script is also a DOTTALK_SMTP_PROBE stand-in for the native transport
@@ -56,7 +56,7 @@ class InviteEncoding(unittest.TestCase):
         return self.texts["User" + key, lang]["text"]
 
     def test_sender_locale_and_handoff(self):
-        for lang, hint in zip(LANGS, ("sender", "remitente", "expéditeur", "Absenders", "mittente")):
+        for lang, hint in zip(LANGS, ("sender", "remitente", "expéditeur", "Absenders", "mittente", "remetente", "afzender")):
             for key in ("Usage", "InviteUsage"):
                 self.assertIn(hint, self.message(key, lang))
             self.assertNotRegex(self.message("InviteFailed", lang),
