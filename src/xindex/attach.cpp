@@ -36,8 +36,8 @@ std::mutex& managers_mutex()
 xbase::index_hooks::Snapshot capture_hook(xbase::DbArea& area)
 {
     auto* manager = manager_if_attached(area);
-    // A manager without a backend has no index to keep: one APPEND, SEEK or LOCATE
-    // leaves such a manager on the area. Answering "indexed" for it sent every
+    // A manager without a backend has no index to keep: one APPEND or a
+    // SET ORDER TO 0 leaves such a manager on the area. Answering "indexed" for it sent every
     // later APPEND n and IMPORT down the row-by-row path (2026-12-30).
     if (!manager || !manager->hasBackend()) return {};
 

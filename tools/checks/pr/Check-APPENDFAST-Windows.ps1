@@ -1,6 +1,6 @@
 # Windows check for APPEND n after a single APPEND (2026-12-30 PT): an index
 # manager without an index no longer counts as an index, so APPEND n and IMPORT
-# keep their fast path after an APPEND, SEEK or LOCATE. Builds dottalkpp in the
+# keep their fast path after an APPEND or SET ORDER TO 0. Builds dottalkpp in the
 # existing D:\code\ccode build (Release), runs the end-to-end test on its own
 # temporary folder, then INDEX_CONTRACT, INDEX_UPKEEP, INX_SEEK, CNX_SKIPORDER,
 # IMPORT_INDEX, KEYS and AUTOINC, then the curated suite (answers must not change).

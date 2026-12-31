@@ -753,7 +753,7 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_refused_lock_and_use_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_refused_lock_and_use_test PROPERTIES TIMEOUT 180)
-    # APPEND n after a single APPEND, LOCATE or REPLACE stays on the fast path (2026-12-30).
+    # APPEND n after a single APPEND or SET ORDER TO 0 stays on the fast path (2026-12-30).
     add_test(NAME dottalkpp_append_after_append_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_append_after_append_cli.py"
               "$<TARGET_FILE:dottalkpp>")

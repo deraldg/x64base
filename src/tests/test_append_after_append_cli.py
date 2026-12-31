@@ -11,7 +11,7 @@
 # invoked_by: ctest dottalkpp_append_after_append_test
 """APPEND n is as fast after a single APPEND as on a table just opened, and it writes the same rows.
 
-One APPEND, SEEK or LOCATE leaves an index manager without an index on the table. Until 2026-12-30 the next APPEND n
+One APPEND or a SET ORDER TO 0 leaves an index manager without an index on the table. Until 2026-12-30 the next APPEND n
 took that for an index and wrote row by row: 1.9 s for 2000 rows instead of 0.01 s. A table with a real index must
 still get every new row into that index.
 
@@ -31,7 +31,8 @@ from test_two_program_writes_cli import Program  # noqa: E402
 ROWS = 2000
 FORMATS = ("X64", "VFP", "FOX26")
 # What came before APPEND n; each leaves an empty manager.
-BEFORE = {"APPEND": ["APPEND"], "LOCATE": ["APPEND", "LOCATE FOR N = 5"], "REPLACE": ["APPEND", "REPLACE N WITH 7"]}
+BEFORE = {"APPEND": ["APPEND"], "SET ORDER TO 0": ["APPEND", "CLOSE", "USE T", "SET ORDER TO 0"],
+          "APPEND and REPLACE": ["APPEND", "REPLACE N WITH 7"]}
 
 
 def main():
