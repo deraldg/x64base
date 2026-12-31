@@ -165,6 +165,7 @@
 #include <fstream>
 #include "security/token_crypto.hpp"   // sha256_hex_file
 #include "xbase_locks.hpp"   // AIF-160: the GRPFAIL arm forges a live foreign owner
+#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -186,6 +187,7 @@
 #include "loop_state.hpp"
 #include "textio.hpp"
 #include "xbase_error_context.hpp"
+#include "xbase/write_hooks.hpp"     // the GRPFAIL arm fails one row write
 #include "xbase/trigger_hooks.hpp"   // AIF-087 M2c: the veto arm registers a BEFORE callback
 #include "cli/output_router.hpp"     // AIF-087 M2c: catalog messages bypass std::cout
 #include "cli/group_log.hpp"         // AIF-160: GRPMINT reads the SYS group catalog
@@ -404,6 +406,7 @@ enum class RegressionValidator {
     CascadeViewsV1,       // 2026-12-22 Cascade ERP views live against stored rows (DQ-0263 step 3)
     DotscriptFuncV1,       // 2026-12-29 DotScript functions, frames, LOCAL, RETURN (AIF-218 M3)
     DotscriptNestV1, // 2026-12-29 DotScript nested subscripts and blocks (AIF-218 M4)
+    CascadeGlpostV1, // 2026-12-31 Cascade accounting periods and balanced posting (AIF-105)
     DotscriptArrayCallsV1, // 2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)
     DefPromoV1,            // 2026-12-29 DotScript M6 DEFFN/DEFCMD promotion (AIF-218, E8)
     DotscriptErrProbeV1   // 2026-12-29 DotScript error probe ERROR_STATE/ERROR_GEN (AIF-219 M5)
@@ -2356,6 +2359,24 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false   // IH_ markers are ? lines on std::cout
     },
     {
+        "SDF_IMPORT",
+        "sdf_import_regression.dts",
+        "FIXED-WIDTH FILES OUT AND IN (2026-12-31 PT, AIF-206). EXPORT ... SDF gave an I, B or Y field the 4 or 8 bytes it takes in the record and cut the rest: 1234567 left as 1234 and 123456.78 as 23456.78, reported as exported. Now each type gets the room its text needs, and IMPORTSQL FILE ... FORMAT SDF reads the file back; with (BOOK 1-6, TITLE 7-24) it reads anybody's. SI_ markers for the round trip, named places, blank cells as NULL, a DOS end mark, empty lines, a row of blanks, and the refusals (text at a place nobody named, overlap, unknown name, bad value on a later line, memo without places, PRIMARY key), plus the exported bytes compared with the expected ones. Not covered: the export refusal for a value that does not fit, because no field type reaches it (seen once, 2026-12-31, by narrowing I on purpose). Self-contained (dottalkpp/data/systems/sdfimport_fixture); mints no catalog row.",
+        false,
+        false,
+        RegressionValidator::RulesDbV1,
+        false   // SI_ markers are ? lines on std::cout
+    },
+    {
+        "IMPORT_MAP",
+        "import_map_regression.dts",
+        "SOMEBODY ELSE'S FILE, BY A MAP FILE (2026-12-31 PT, DQ-0413, AIF-206). IMPORTSQL MAP printed its words and reported success without doing anything (OI-075). Now a map file says which of their columns feeds which field, how days and amounts are written, which codes change, what is left out, and the rows and totals the file must have; MAP CHECK goes through it all and writes nothing, MAP LOAD writes. IM_ markers for fixed places in code page 437, a semicolon file with decimal commas and two-digit years, tabs without a line of names, NDJSON and SQLite, and the refusals, each graded by its reason: a column nobody named, a day that is no day, more decimals than the field, bytes that are not UTF-8, another number of rows, another total, a two-digit year without its century, a word the map file does not have, no map file, the PRIMARY key. Self-contained (dottalkpp/data/systems/importmap_fixture); mints no catalog row.",
+        false,
+        false,
+        RegressionValidator::RulesDbV1,
+        false   // IM_ markers are ? lines on std::cout
+    },
+    {
         "RULES_CATALOG",
         "rules_catalog_regression.dts",
         "FIELD RULES CATALOG (AIF-184 P1/P2, 2026-12-08). RULE IMPORT turns a database's text rules into <db>/schemas/SYSRULE + SYSRULEBIND; RULE BIND overrides one value (blank inherits, '-' clears); RULE DEFINE adds a rule; RULE UNBIND frees the field (before AIF-184 P5 retired the hidden catalog it handed the field back to the hidden bootstrap rule); the SQL path obeys the same catalog; a nested database inherits definitions from its parent and may shadow one by name; superseded rows are kept with ACTIVE = F; RULE EXPORT writes the table files back. Graded by RC_ markers.",
@@ -2965,6 +2986,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::CascadeViewsV1,
         true    // VIEW and SQLSEL print through cli::cmdout
+    },
+    {
+        "CASCADE_GLPOST",
+        "cascade_glpost_regression.dts",
+        "CASCADE'S ACCOUNTING PERIODS AND BALANCED POSTING (2026-12-31 PT, AIF-105). systems/cascade_erp/scripts/cascade_erp_gl.dts defines GLSETUP, GLOPEN, GLPOST, GLREVERSE, GLCLOSE and GLCHECK; this runs them on a copy of the two ledger tables in dbf/sandbox/glpost. GLP_1 the twelve periods of 2026 and a header for each of the 9 entries; a folder not marked as a copy is refused. GLP_2 sixteen refusals, one of them a value too wide to store, after which row counts and both totals are as before. GLP_3 one header and its lines saved together; 0012 and 12 are different references. GLP_4 a reversal nets to zero on every account it touched and happens once; a closed period refuses a posting, a reversal and a second close. GLP_5 GLCHECK names an entry and a line written around GLPOST. The sealed bundle is only read. NOT covered here: killing the program while it posts, a second session holding the ledger, and index files; src/tests/test_cascade_glpost_cli.py does those. NOT claimed: a direct write to the journal is not prevented. Explicit-run.",
+        false,
+        false,
+        RegressionValidator::CascadeGlpostV1,
+        true    // FUNC_* and COMMIT messages print through cli::cmdout
     },
     {
         "DESCRIBE_VIEW",
@@ -13246,6 +13276,96 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
         }
         return validate_true_marker_contract(transcript, "IMPORTSQL_HEADER", "IH_", kExpected);
     }
+    if (name == "IMPORT_MAP") {
+        static constexpr std::array<const char*, 13> kExpected = {{
+            "IM_T1_check_writes_nothing",
+            "IM_T2_places_days_and_cents",
+            "IM_T3_code_page_437_became_utf8",
+            "IM_T4_code_changed_and_fixed_word",
+            "IM_T5_no_day_is_null",
+            "IM_T6_quotes_comma_and_century",
+            "IM_T7_empty_word_and_next_century",
+            "IM_T8_minus_at_the_end",
+            "IM_T9_no_line_of_names",
+            "IM_T10_ndjson_with_a_null",
+            "IM_T11_sqlite_table",
+            "IM_T12_nothing_refused_came_in",
+            "IM_T13_primary_key_refused"
+        }};
+        bool ok = true;
+        std::error_code ec;
+        std::filesystem::remove(std::filesystem::path("tmp") / "import_map.sqlite", ec);
+        // Each refusal for its own reason, not only a table left as it was.
+        for (const char* why : {"MAP CHECK: OK", "Not filled by the map: NOTE",
+                                "the file also has price, town",
+                                "line 2, day: '02/30/2026' is no day written as MM/DD/YYYY",
+                                "line 2, price: '1.505' has 3 decimals, and FINE holds 2",
+                                "line 2, town: this is not UTF-8",
+                                "the map file says 2 rows, and the file has 1",
+                                "the map file says FINE adds up to 1.51, and the file has 1.5",
+                                "CENTURY says which hundred years",
+                                "map file, line 3: [FILE] has no DATE",
+                                "there is no map file",
+                                "Expected syntax: IMPORTSQL MAP CHECK|LOAD"}) {
+            if (transcript.find(why) != std::string::npos) continue;
+            std::cout << "IMPORT_MAP: FAIL -- missing words: " << why << "\n";
+            ok = false;
+        }
+        return validate_true_marker_contract(transcript, "IMPORT_MAP", "IM_", kExpected) && ok;
+    }
+    if (name == "SDF_IMPORT") {
+        static constexpr std::array<const char*, 13> kExpected = {{
+            "SI_T1_wide_values_come_back",
+            "SI_T2_row_of_blanks_comes_back",
+            "SI_T3_other_types_come_back",
+            "SI_T4_named_places_load",
+            "SI_T5_leading_spaces_of_text_kept",
+            "SI_T6_short_line_and_blank_cell_null",
+            "SI_T7_text_nobody_named_refused",
+            "SI_T8_bad_value_on_line_2_imports_nothing",
+            "SI_T9_overlap_refused",
+            "SI_T10_unknown_name_refused",
+            "SI_T11_unreadable_places_refused",
+            "SI_T12_memo_without_places_refused",
+            "SI_T13_primary_key_refused"
+        }};
+        bool ok = true;
+        // The bytes EXPORT wrote, then the same from the table IMPORTSQL filled.
+        // A blank I, B or Y cell is stored as 0 by IMPORTSQL, from CSV as well.
+        const auto row = [](const char* a, const char* i, const char* mid, const char* b, const char* y, const char* t) {
+            std::ostringstream o;
+            o << std::left << std::setw(4) << a << std::right << std::setw(11) << i
+              << std::setw(17) << mid << std::setw(24) << b << std::left << std::setw(21) << y
+              << std::setw(18) << t << "  \n";
+            return o.str();
+        };
+        const std::string row1 = row(" ab", "-2147483648", "  -12.5020261231T", "-1234.5678", "-922337203685477.5807", "20261231131415");
+        const std::string row3 = row("zz", "1234567", "", "1234.5678", "            123456.78", "");
+        for (const auto& [file, text] : {
+                 std::pair<std::string, std::string>{"sdfi_out.sdf", row1 + row("", "", "", "", "", "") + row3},
+                 std::pair<std::string, std::string>{"sdfi_back.sdf", row1 + row("", "0", "", "0", "                    0", "") + row3}}) {
+            const std::filesystem::path p = std::filesystem::path("tmp") / file;
+            std::ostringstream body;
+            {
+                std::ifstream in(p, std::ios::binary);
+                if (in) body << in.rdbuf();
+            }
+            std::error_code ec;
+            std::filesystem::remove(p, ec);
+            if (body.str() == text) continue;
+            std::cout << "SDF_IMPORT: FAIL -- tmp/" << file << " differs from the expected bytes\n";
+            ok = false;
+        }
+        // Each refusal for its own reason, not only a table left as it was.
+        for (const char* why : {"line 2 holds something at place 19", "Line 2, column 3 (PRICE",
+                                "the places of BOOK and TITLE overlap", "column 'TITEL' matches no field",
+                                "BOOK 0-6: name a column", "NOTE is a memo", "without a table SDF needs the places"}) {
+            if (transcript.find(why) != std::string::npos) continue;
+            std::cout << "SDF_IMPORT: FAIL -- missing refusal: " << why << "\n";
+            ok = false;
+        }
+        return validate_true_marker_contract(transcript, "SDF_IMPORT", "SI_", kExpected) && ok;
+    }
     if (name == "RULES_CATALOG") {
         static constexpr std::array<const char*, 12> kExpected = {{
             "RC_T1_imported_rule_refuses_17",
@@ -19836,6 +19956,85 @@ bool validate_dotscript_nest(const RegressionSpec& spec, const std::string& tran
     return true;
 }
 
+// CASCADE_GLPOST (2026-12-31, AIF-105). Every marker once, in order and true;
+// GLCHECK names exactly the two faults the script plants.
+bool validate_cascade_glpost(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "CASCADE_GLPOST";
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "GLP-CHECK-BEGIN", "GLP-CHECK-END", lines, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 2> kFound = {{
+        "GLCHECK: entry 11 (GL 0012) does not balance: debits 9.00, credits 5.00",
+        "GLCHECK: journal line 32 ( STRAY) has 0 headers"
+    }};
+    for (const char* want : kFound) {
+        bool seen = false;
+        for (const std::string& line : lines) {
+            if (line.find(want) != std::string::npos) { seen = true; break; }
+        }
+        if (!seen) {
+            std::cout << L << ": FAIL -- GLCHECK did not print: " << want << "\n";
+            return false;
+        }
+    }
+    if (transcript.find("GLP-REGRESSION-DONE") == std::string::npos) {
+        std::cout << L << ": FAIL -- the script did not reach its end.\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 43> kMarkers = {{
+        "GLP_1_not_open_refused",
+        "GLP_1_unmarked_folder_refused",
+        "GLP_1_unmarked_folder_untouched",
+        "GLP_1_nine_headers_clean",
+        "GLP_1_twelve_periods",
+        "GLP_1_february",
+        "GLP_1_second_setup_refused",
+        "GLP_2_bad_date",
+        "GLP_2_no_period",
+        "GLP_2_already_posted",
+        "GLP_2_no_reference",
+        "GLP_2_long_reference",
+        "GLP_2_reserved_reference",
+        "GLP_2_one_line",
+        "GLP_2_line_not_given",
+        "GLP_2_no_account",
+        "GLP_2_inactive_account",
+        "GLP_2_both_sides",
+        "GLP_2_neither_side",
+        "GLP_2_negative",
+        "GLP_2_one_cent_off",
+        "GLP_2_does_not_store",
+        "GLP_2_reverse_unknown",
+        "GLP_2_nothing_changed",
+        "GLP_2_still_clean",
+        "GLP_3_posted",
+        "GLP_3_twice_refused",
+        "GLP_3_one_header_three_lines",
+        "GLP_3_zeros_kept",
+        "GLP_3_12_is_not_0012",
+        "GLP_4_reversed",
+        "GLP_4_reversed_once",
+        "GLP_4_nets_to_zero",
+        "GLP_4_names_its_entry",
+        "GLP_4_close_needs_a_name",
+        "GLP_4_closed",
+        "GLP_4_close_recorded",
+        "GLP_4_closed_once",
+        "GLP_4_closed_refuses_post",
+        "GLP_4_closed_refuses_reverse",
+        "GLP_4_nothing_changed",
+        "GLP_5_clean_first",
+        "GLP_5_two_problems"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "GLP_", kMarkers)) return false;
+    std::cout << L << ": PASS -- 43 markers and the two planted faults.\n";
+    return true;
+}
+
 // DOTSCRIPT_ARRAY_CALLS (2026-12-29 user functions in indexed assignment (AIF-218, AIF-038)). Every marker once, in order and true; each
 // expected message inside its own block.
 bool validate_dotscript_array_calls(const RegressionSpec& spec, const std::string& transcript)
@@ -20390,6 +20589,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::CascadeGlpostV1:
+            return validate_cascade_glpost(spec, transcript);
         case RegressionValidator::DotscriptNestV1:
             return validate_dotscript_nest(spec, transcript);
         case RegressionValidator::DotscriptArrayCallsV1:
@@ -23071,6 +23272,49 @@ struct ForeignRecordFence {
     ForeignRecordFence& operator=(const ForeignRecordFence&) = delete;
 };
 
+// GRPFAIL's fault: the first row written to GRPFAIL1 fails as on a full disk.
+// The stream is failed at the last moment, so nothing reaches the file.
+//
+// It used to be ForeignRecordFence. Since the SQLSEL row locks (DQ-0194,
+// DQ-0225, 2026-12-20/21) a commit trusts the row locks its transaction holds
+// and does not read those files again, so a lock file overwritten behind its
+// back stopped nothing and the armed pass went red.
+//
+// ONCE: the reopen in the same script replays the journal through the same
+// write, and that one has to work. The stream is made good again when the next
+// table is written, because the engine leaves it failed and the script reads
+// the row back.
+struct RowWriteFault {
+    static inline xbase::write_hooks::Hooks previous{};
+    static inline int fired = 0;
+    static inline xbase::DbArea* failed = nullptr;
+
+    static void row_write(xbase::DbArea& a, std::uint64_t recno)
+    {
+        if (failed && failed != &a) { failed->io().clear(); failed = nullptr; }
+        if (previous.row_write) previous.row_write(a, recno);
+        if (fired == 0 && std::filesystem::path(a.filename()).stem() == "GRPFAIL1") {
+            ++fired;
+            failed = &a;
+            a.io().setstate(std::ios::badbit);
+        }
+    }
+
+    RowWriteFault()
+    {
+        fired = 0;
+        failed = nullptr;
+        previous = xbase::write_hooks::install({});
+        auto hooks = previous;
+        hooks.row_write = row_write;
+        (void)xbase::write_hooks::install(hooks);
+    }
+    ~RowWriteFault() { (void)xbase::write_hooks::install(previous); }
+
+    RowWriteFault(const RowWriteFault&)            = delete;
+    RowWriteFault& operator=(const RowWriteFault&) = delete;
+};
+
 // One pass. `armed` selects the EXPECTED VALUES, not the script -- the script
 // is byte for byte the same on both, which is the whole reason the control is
 // evidence rather than decoration.
@@ -23230,10 +23474,10 @@ static bool run_group_fail_pass(DbArea& area, bool armed)
     std::cout << "\nREGRESSION: AIF-160 GROUP APPLY FAILURE -- PASS "
               << (armed ? "2, ARMED" : "1, CONTROL") << "\n"
               << (armed
-                    ? "  A live foreign record lock on GRPFAIL1 row 1. The group\n"
+                    ? "  The write of GRPFAIL1 row 1 fails, as on a full disk. The group\n"
                       "  decides, GRPFAIL2 applies, GRPFAIL1 does not, and its\n"
                       "  journal must SURVIVE the teardown and replay on reopen.\n"
-                    : "  No lock. Both members apply and BOTH journals are deleted.\n"
+                    : "  No fault. Both members apply and BOTH journals are deleted.\n"
                       "  Without this pass, 'the file is still there' is equally\n"
                       "  consistent with a transaction that never happened.\n");
 
@@ -23261,21 +23505,16 @@ static bool run_group_fail_pass(DbArea& area, bool armed)
     std::string work_out;
     bool ran = false;
     {
-        // THE FENCE GOES HERE, in the window between staged and applied. Both
-        // tables are already enlisted, so the group will decide and only the
-        // APPLY can fail.
-        std::optional<ForeignRecordFence> fence;
-        if (armed) {
-            fence.emplace(group_fail_lock_path());
-            if (!fence->armed) {
-                std::cout << "GROUP APPLY FAILURE: FAIL -- could not write the foreign\n"
-                             "  record lock at " << group_fail_lock_path().string() << "\n"
-                             "  The armed pass CANNOT be distinguished from the control\n"
-                             "  without it, so this is an unrun measurement, not a pass.\n";
-                return false;
-            }
-        }
+        // Armed only now: both tables are enlisted and staged, so the group will
+        // decide and only the APPLY can fail.
+        std::optional<RowWriteFault> fault;
+        if (armed) fault.emplace();
         ran = trigger_veto_run_script(area, kGroupFailCommitScript, work_out);
+    }
+    if (armed && RowWriteFault::fired != 1) {
+        std::cout << "GROUP APPLY FAILURE: FAIL -- the row write was never made to fail,\n"
+                     "  so this is an unrun measurement, not a pass.\n";
+        return false;
     }
     if (!ran) return false;
 
@@ -23313,17 +23552,6 @@ static bool run_group_apply_failure_arm(DbArea& area)
 
     std::string teardown_out;
     (void)trigger_veto_run_script(area, kGroupFailTeardownScript, teardown_out);
-
-    // The fence is removed by ~ForeignRecordFence, but a leftover from a run
-    // that died before the destructor ran would arm the NEXT control pass and
-    // turn it red for the wrong reason. Asking the filesystem costs nothing and
-    // the answer is reported either way.
-    std::error_code ec;
-    if (std::filesystem::exists(group_fail_lock_path(), ec)) {
-        std::filesystem::remove(group_fail_lock_path(), ec);
-        std::cout << "GROUP APPLY FAILURE: warning -- a foreign lock survived the\n"
-                     "  arm and was removed here. Some path skipped the guard.\n";
-    }
 
     if (!control || !armed) {
         std::cout << "GROUP APPLY FAILURE: FAIL\n";

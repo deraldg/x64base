@@ -101,6 +101,16 @@ class ProjectFiles(unittest.TestCase):
         self.assertEqual(list(self.to.iterdir()), [])
         self.assertEqual(pf.load()["done"], [])
 
+    def test_only_the_owner_can_read_the_key(self):
+        pf.setup(self.to, self.url)
+        key = self.b / "home" / "project_files_key.pem"
+        if os.name != "nt":
+            self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+            return
+        said = subprocess.run(["icacls", str(key)], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(said.count(":("), 3, said)       # the owner, SYSTEM, Administrators
+        self.assertNotIn("(I)", said, "nothing inherited from the folder")
+
     def test_setup_again_keeps_the_key(self):
         pf.setup(self.to, self.url)
         self.send()

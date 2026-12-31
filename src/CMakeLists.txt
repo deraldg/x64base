@@ -748,6 +748,15 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dotscript_functions_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_functions_test PROPERTIES TIMEOUT 180)
+    # AIF-105: Cascade's accounting periods and posting, with a second session and kills.
+    set(_glpost_args "$<TARGET_FILE:dottalkpp>")
+    if (DOTTALK_INDEX_MODE STREQUAL "NONE")
+      list(APPEND _glpost_args --no-index)   # no CDX in this build
+    endif()
+    add_test(NAME dottalkpp_cascade_glpost_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cascade_glpost_cli.py"
+              ${_glpost_args})
+    set_tests_properties(dottalkpp_cascade_glpost_test PROPERTIES TIMEOUT 180)
     # A refused LOCK and a failed USE are recorded as errors (2026-12-30).
     add_test(NAME dottalkpp_refused_lock_and_use_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_refused_lock_and_use_cli.py"
@@ -758,6 +767,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_append_after_append_cli.py"
               ${_two_program_args})
     set_tests_properties(dottalkpp_append_after_append_test PROPERTIES TIMEOUT 180)
+    # A COMMIT given again after it failed at the index adds no row twice (2026-12-31).
+    add_test(NAME dottalkpp_commit_again_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_commit_again_cli.py"
+              ${_two_program_args})
+    set_tests_properties(dottalkpp_commit_again_test PROPERTIES TIMEOUT 180)
     # AUTOINC plan, step A2: a VFP field the table numbers, checked in the file's bytes.
     add_test(NAME dottalkpp_vfp_autoinc_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vfp_autoinc_cli.py"

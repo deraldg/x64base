@@ -1,0 +1,53 @@
+The lesson Score the Database Against Codd on Windows.
+Windows 11 Pro 10.0.26300, 2026-12-31 PT, Python 3.12.10 from .venv312, tree afbe038fd5 (development), staged dottalkpp.exe of 2026-12-31 13:16:01 (19,220,992 bytes, the newest build), pydottalk.cp312-win_amd64.pyd of 2026-12-18. Run by Claude (Anthropic) on the owner's computer.
+
+THIS IS AN EXCERPT. The run typed all commands of the lesson, setup to step 10, and DotTalk++ ended with return code 0.
+The parts below are copied from its transcript. The whole transcript is not kept in the repository; make a new one with: python test_score.py transcript
+
+Tests: 11 of 11 passed, none skipped (python -m unittest discover -v -s labtalk/labs/score_against_codd -p "test_*.py").
+
+===== Step 8, from the terminal on
+
+@@python shed.py back_door
+loans before: 4, now: 5. Nobody asked whether member M99 exists.
+
+@@SQLSEL SELECT LOAN, MEMBER, TOOL FROM LOANS ORDER BY LOAN
+. LOAN | MEMBER | TOOL
+L01 | M03 | LADDER
+L02 | M01 | DRILL
+L03 | M03 | SAW
+L04 | M02 | SANDER
+L99 | M99 | GHOST SAW
+5 row(s) selected.
+
+@@SQLSEL SELECT LOAN, MEMBER, TOOL FROM LOANS WHERE MEMBER = 'M99'
+. SQLSEL: WHERE access path -- CDX seek (tag=MEMBER, key='M99', candidates=0).
+LOAN | MEMBER | TOOL
+0 row(s) selected.
+
+@@FKEY VALIDATE
+.   LOANS_MEMBERS: 1 record(s) of LOANS name no MEMBERS record
+    record 5: MEMBER = M99
+FKEY VALIDATE: FAILED - 1 foreign key(s), 1 with orphans, 0 not checked
+
+===== Step 9
+
+@@SQLSEL UPDATE SYSFKEY SET ENFORCE = 'SOFT' WHERE FKEY_NAME = 'LOANS_MEMBERS' AND ACTIVE = 'T'
+. SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+
+@@FKEY VALIDATE
+.   LOANS_MEMBERS: 1 record(s) of LOANS name no MEMBERS record
+    record 6: MEMBER = M99
+FKEY VALIDATE: FAILED - 1 foreign key(s), 1 with orphans, 0 not checked
+
+===== Followed as printed, as a student would (typed by a script, not by hand)
+
+Steps 1 to 10 gave what the lesson says, with these findings:
+- Step 8 failed with plain "python", which was 3.15.0 there. pydottalk was built for 3.12 only:
+  "pydottalk is not here for this Python. Build it (docs/manuals/user/pydottalk.md), or read the lesson's proof instead."
+  It worked with .venv312\Scripts\python.exe. The lesson and shed.py now say so.
+- Running make_shed.dts again did not remove the view RIVERTON:
+  "VIEW ADD: view RIVERTON already exists. VIEW DROP RIVERTON first."
+  The lesson now says so.
+- DOTSCRIPT took the full path with backslashes and with forward slashes.
+- Python could write to LOANS even before CLOSE ALL, but DotTalk++ then went on showing 4 loans.

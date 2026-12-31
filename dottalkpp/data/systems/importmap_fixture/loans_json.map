@@ -1,0 +1,6 @@
+[FILE]
+FORMAT=NDJSON
+[COLUMNS]
+BOOK=book
+MEMBER=member
+LENT=day

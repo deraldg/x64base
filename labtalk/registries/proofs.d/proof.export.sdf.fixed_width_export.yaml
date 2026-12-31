@@ -13,4 +13,6 @@ related:
 - D:/code/ccode/include/dotref.hpp
 notes: 'AIF-069 closed as a runtime-observed development slice. Debug build passed and REGRESSION RUN
   EXPORT_SDF exported two schema-width rows with no header: "AB    7  12.3T" and "WXYZ123  -4.5F", each
-  length 14. The generated temp SDF file was inspected for row length and hex prefix, then removed.'
+  length 14. The generated temp SDF file was inspected for row length and hex prefix, then removed. Added 2026-12-31: it
+  tried C, N and L fields only. I, B and Y values were cut, and since that day EXPORT has its own row
+  formatter; see proof.import.sdf.fixed_width_import.'

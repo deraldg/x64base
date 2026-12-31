@@ -22,6 +22,7 @@
 #include "cli/key_index.hpp"
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <thread>
 #include <utility>
 #include <iostream>
@@ -385,28 +386,6 @@ static bool cli_bulk_switched_off() noexcept {
     return v != nullptr && std::string(v) == "0";
 }
 
-struct CommitKeyCounter {
-    bool primed = false;
-    bool off = false;
-    std::uint64_t expect_count = 0;
-    std::vector<std::pair<int, long long>> next;   // field1 -> next key
-    std::map<int, long long> step;                 // field1 -> its STEP, read once
-    std::map<int, long long> written;              // field1 -> highest this commit wrote
-
-    // Move the stored counters past them. Once per lock held, not once per row:
-    // each store is a flushed write to the header. A
-    // crash before this repeats no number, because the next draw also looks at
-    // the rows added since (identity_next).
-    void store(xbase::DbArea& A) {
-        for (const auto& [f1, n] : written) dottalk::rowkeys::identity_written(A, f1, n);
-        written.clear();
-    }
-};
-
-static bool table_has_after_trigger(xbase::DbArea& A) noexcept {
-    return xbase::trigger_hooks::has_after_callback(A);
-}
-
 static bool parse_whole_number(const std::string& v, long long& out) {
     const auto b = v.find_first_not_of(' ');
     if (b == std::string::npos) return false;
@@ -423,9 +402,67 @@ static bool parse_whole_number(const std::string& v, long long& out) {
     }
 }
 
+struct CommitKeyCounter {
+    bool primed = false;
+    bool off = false;
+    std::uint64_t expect_count = 0;
+    std::vector<std::pair<int, long long>> next;   // field1 -> next key
+    std::map<int, long long> step;                 // field1 -> its STEP, read once
+    std::map<int, long long> written;              // field1 -> highest this commit wrote
+
+    bool reserve = false;                          // planned anew: see reserve_rest
+
+    // The rows of this commit still to come are counted forward in memory. Move
+    // the stored counters past ALL of them now, before the first is appended. A
+    // crash used to leave the counter behind the rows, and the last row, which
+    // the next draw looks at (identity_next), can be the blank one the crash cut
+    // off: another program that had the table open was then given a number a
+    // committed row already had (measured 2026-12-31, 3 of 16 kill points).
+    //
+    // This walks the staged rows as the apply will, so a commit that ends well
+    // leaves the counter exactly where it always did. A row that fails leaves a
+    // gap in the numbers, never a number given twice.
+    void reserve_rest(xbase::DbArea& A, const dottalk::table::TableBuffer& tb, std::uint64_t done_key) {
+        reserve = false;
+        if (off) return;
+        for (const auto& [f1, first] : next) {
+            const long long by = step[f1];
+            long long nx = first;
+            long long top = 0;
+            bool any = false;
+            if (const auto w = written.find(f1); w != written.end()) { top = w->second; any = true; }
+            for (auto it = tb.changes.upper_bound(done_key); it != tb.changes.end();
+                 it = tb.changes.upper_bound(it->first)) {
+                const Agg agg = aggregate_for_recno(tb, it->first);
+                if (!(agg.flags & dottalk::table::CHANGE_INSERT) || tb.landed.count(it->first)) continue;
+                long long n = nx;
+                const auto v = agg.field_values.find(f1);
+                if (v != agg.field_values.end() && v->second.find_first_not_of(' ') != std::string::npos &&
+                    !parse_whole_number(v->second, n)) break;   // the apply goes back to one draw a row here
+                if (!any || n > top) top = n;
+                any = true;
+                if (n >= nx) nx = n + by;
+            }
+            if (any) dottalk::rowkeys::identity_written(A, f1, top);
+        }
+    }
+
+    // Once per lock held, not once per row: each store is a flushed write to the
+    // header. Normally reserve_rest has already moved them this far.
+    void store(xbase::DbArea& A) {
+        for (const auto& [f1, n] : written) dottalk::rowkeys::identity_written(A, f1, n);
+        written.clear();
+    }
+};
+
+static bool table_has_after_trigger(xbase::DbArea& A) noexcept {
+    return xbase::trigger_hooks::has_after_callback(A);
+}
+
 static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
                             bool maintain_index, CommitKeyCounter* kc = nullptr,
-                            bool table_lock_held = false) {
+                            bool table_lock_held = false,
+                            std::uint64_t landed_at = 0) {
     // THE STAGED NUMBER IS A BUFFER KEY, NOT AN ADDRESS (OWNER RULING 2026-09-19,
     // OI-043 option A). It orders the multimap and joins read-your-own-writes to
     // its row. It is NOT where the record goes.
@@ -464,7 +501,9 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     // index keys and trigger events on the wrong record.
     const std::uint64_t key = agg.recno;
     if (key == 0) return false;
-    const bool inserting = (agg.flags & dottalk::table::CHANGE_INSERT) != 0;
+    // landed_at: an earlier COMMIT of this same change already appended the row,
+    // there, and then failed to finish. Appending it again would add it twice.
+    const bool inserting = (agg.flags & dottalk::table::CHANGE_INSERT) != 0 && landed_at == 0;
     bool appended_now = false;
     std::uint64_t rn = 0;
     // Decided BEFORE the append: the counter is only trusted when the table
@@ -484,7 +523,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         rn = A.recno64();
         if (rn == 0) return false;
     } else {
-        rn = key;
+        rn = landed_at ? landed_at : key;
         if (rn > A.recCount64() || !A.gotoRec64(rn) || !A.readCurrent()) return false;
     }
 
@@ -533,6 +572,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
             if (kc && !kc->off) {
                 kc->next.clear();
                 kc->primed = true;
+                kc->reserve = true;
                 for (const auto& [f1, minted] : plan) {
                     long long n = 0;
                     if (!parse_whole_number(minted, n)) { kc->off = true; break; }
@@ -548,6 +588,19 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
                 values[f1] = minted;
                 minted_here.emplace_back(f1, minted);
             }
+        }
+    }
+
+    // The number the first attempt gave the row stays: a key it left blank then
+    // is still blank among the staged values.
+    if (landed_at) {
+        const auto minted = dottalk::rowkeys::minted_field_names(A);
+        for (auto it = values.begin(); it != values.end();) {
+            std::string name = A.fields()[static_cast<std::size_t>(it->first - 1)].name;
+            for (auto& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            const bool keep = it->second.find_first_not_of(' ') != std::string::npos ||
+                              std::find(minted.begin(), minted.end(), name) == minted.end();
+            it = keep ? std::next(it) : values.erase(it);
         }
     }
 
@@ -597,6 +650,12 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         xbase::index_hooks::Snapshot after_snap;
         (void)A.readCurrent();
         after_snap = xbase::index_hooks::capture(A);
+        if (landed_at) {
+            // The first attempt may or may not have saved this row's keys, and an
+            // unchanged key is left out of a replace: take them out, then add them.
+            (void)xbase::index_hooks::apply_replace(A, before_snap, {}, rn);
+            before_snap = {};
+        }
         if (!xbase::index_hooks::apply_replace(A, before_snap, after_snap, rn)) {
             index_failed = true;
             if (talk) commit_msg(
@@ -606,7 +665,9 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
 #endif
 
     // Fold this row's key values into the counter: the next scan would see them.
-    if (ok && kc && kc->primed && !kc->off && !(agg.flags & dottalk::table::CHANGE_DELETE)) {
+    // A new row deleted before its COMMIT counts too: it is in the table and can
+    // be recalled. Until 2026-12-31 the row after it was given the same number.
+    if (ok && kc && kc->primed && !kc->off) {
         for (auto& [f1, nx] : kc->next) {
             const auto w = values.find(f1);
             if (w == values.end()) continue;
@@ -1036,9 +1097,11 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
              it = tb.changes.upper_bound(it->first)) {
             const Agg agg = aggregate_for_recno(tb, it->first);
             if (agg.flags & dottalk::table::CHANGE_DELETE) continue;   // a deleted row keeps its key
-            const bool insert = (agg.flags & dottalk::table::CHANGE_INSERT) != 0;
+            const auto landed = tb.landed.find(it->first);   // added by an unfinished COMMIT
+            const bool insert = (agg.flags & dottalk::table::CHANGE_INSERT) != 0 &&
+                                landed == tb.landed.end();
             dottalk::keys::RowWrite w;
-            w.recno = insert ? 0 : it->first;
+            w.recno = insert ? 0 : landed != tb.landed.end() ? landed->second : it->first;
             w.new_recno = it->first;
             w.row.from_current = !insert;
             for (const auto& [f1, v] : agg.field_values) {
@@ -1241,6 +1304,28 @@ static bool commit_chunk_checkpoint(AreaCommitContext& ctx, bool maintain_index,
     return true;
 }
 
+// The new rows an area has staged: distinct buffer keys, one row each.
+static std::uint64_t staged_insert_count(int area0) {
+    const auto& changes = dottalk::table::get_tb(area0).changes;
+    std::uint64_t n = 0, last = 0;
+    for (const auto& [key, entry] : changes) {
+        if ((entry.dirty_flags & dottalk::table::CHANGE_INSERT) == 0 || (n != 0 && key == last)) continue;
+        ++n;
+        last = key;
+    }
+    return n;
+}
+
+// Before the C or P marker of a commit with new rows: tell the log where they
+// will go (TBJ5, table_state.hpp), so that recovery writes each of them once.
+// `ahead`: new rows of other members of this group that reach the same file first.
+static bool note_insert_base(const AreaCommitContext& ctx, std::uint64_t ahead = 0) {
+    if (staged_insert_count(ctx.area0) == 0) return true;
+    // The rule appendBlank() numbers a new row by: the longer of the two counts.
+    const std::uint64_t rows = std::max(ctx.A->recCount64(), ctx.A->fileRowCount64());
+    return dottalk::table::journal_note_insert_base(ctx.area0, rows + ahead);
+}
+
 static CommitResult commit_apply_area(AreaCommitContext& ctx)
 {
     xbase::DbArea& A     = *ctx.A;
@@ -1250,6 +1335,20 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
 
     auto& tb = dottalk::table::get_tb(area0);
     const auto& pending_before = ctx.pending_before;
+
+    // The new rows this change already has in the table, by buffer key. When the
+    // commit stops short of its end, those still buffered go back to the buffer,
+    // and the next COMMIT finishes them there. The others are forgotten: a key
+    // may be given to another new row later.
+    struct Landed {
+        dottalk::table::TableBuffer& tb;
+        std::map<std::uint64_t, std::uint64_t> rows;
+        ~Landed() {
+            for (auto it = rows.begin(); it != rows.end();)
+                it = tb.changes.count(it->first) ? std::next(it) : rows.erase(it);
+            tb.landed = std::move(rows);
+        }
+    } landed{tb, std::move(tb.landed)};
 
     // The commit is decided: whatever stays buffered from here on is there to be
     // finished, not taken back, so ROLLBACK TO has nothing left to return to.
@@ -1318,16 +1417,22 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         const auto range = tb.changes.equal_range(recno);
 
         const Agg agg = aggregate_for_recno(tb, recno);
+        const auto at = landed.rows.find(recno);
         const bool ok = apply_one_recno(A, agg, talk, maintain_index, &key_counter,
-                                        table_lock_held);
+                                        table_lock_held, at == landed.rows.end() ? 0 : at->second);
 
         if (ok) {
             ++applied_ok;
+            if ((agg.flags & dottalk::table::CHANGE_INSERT) != 0) {
+                landed.rows[recno] = A.recno64();
+                dottalk::table::journal_note_landed(area0, recno, A.recno64());
+            }
             if (recno == A.newRowKey()) {
                 if (ctx.restore && ctx.restore->on_new_row) ctx.restore->landed = A.recno64();
                 A.forgetNewRow();
             }
             test_crash_point("apply-1");   // WM-9: one record applied, the rest not
+            if (key_counter.reserve) key_counter.reserve_rest(A, tb, recno);
             it = tb.changes.erase(range.first, range.second);
         } else {
             ++applied_fail;
@@ -1763,7 +1868,7 @@ static CommitResult commit_one_area(xbase::DbArea& A,
     // Write-ahead: durably fsync the redo log + COMMIT marker BEFORE applying the
     // buffered changes to the DBF. If the durable sync fails, abort the commit and
     // keep the buffer intact (RamOnly mode returns true and is unaffected).
-    if (!dottalk::table::journal_begin_commit(area0)) {
+    if (!note_insert_base(ctx) || !dottalk::table::journal_begin_commit(area0)) {
         dottalk::table::set_dirty(area0, true);
         commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitJournalFinalizeFailedText);
@@ -1884,7 +1989,7 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     if (live.size() == 1) {
         const std::size_t i = live.front();
         test_crash_point("prepare");
-        if (!dottalk::table::journal_begin_commit(ctxs[i].area0)) {
+        if (!note_insert_base(ctxs[i]) || !dottalk::table::journal_begin_commit(ctxs[i].area0)) {
             dottalk::table::journal_note_rollback(ctxs[i].area0);
             dottalk::table::set_dirty(ctxs[i].area0, true);
             out.error = cli::coreout::message_text(dottalk::helpdata::MessageId::GroupCommitMarker);
@@ -1924,7 +2029,15 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     std::size_t prepared_through = 0;
     bool all_prepared = true;
     for (const std::size_t i : live) {
-        if (!dottalk::table::journal_begin_prepare(
+        // Two areas on one file: this one's new rows follow the earlier one's.
+        std::uint64_t ahead = 0;
+        for (const std::size_t before : live) {
+            if (before == i) break;
+            std::error_code ec;
+            if (std::filesystem::equivalent(ctxs[before].A->filename(), ctxs[i].A->filename(), ec) && !ec)
+                ahead += staged_insert_count(ctxs[before].area0);
+        }
+        if (!note_insert_base(ctxs[i], ahead) || !dottalk::table::journal_begin_prepare(
                 ctxs[i].area0, key, static_cast<int>(live.size()))) {
             all_prepared = false;
             break;

@@ -77,7 +77,7 @@ class OpenItemsReportTests(unittest.TestCase):
     def test_page_content(self):
         _run(*self.common)
         page = (self.out / "OPEN_ITEMS_REPORT.html").read_text(encoding="utf-8")
-        self.assertIn("PRIVATE -- DO NOT PUBLISH", page)
+        self.assertIn("RESTRICTED -- DO NOT PUBLISH", page)
         self.assertIn("<b>Long overdue thing.</b>", page)   # inline markdown rendered
         self.assertIn("<code>code</code>", page)
         self.assertIn("due today", page)

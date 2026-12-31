@@ -27,13 +27,15 @@
 //   IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]
+//   IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]
 //   IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>
 //   IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ
 //   IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP
 //   IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD
 //   IMPORTSQL FILE <alias> TO <table> FORMAT ODBC TABLE <source-table>
 //   IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>
-//   IMPORTSQL MAP <subcommand> <mapfile>
+//   IMPORTSQL MAP CHECK <mapfile> <file> TO <table>
+//   IMPORTSQL MAP LOAD <mapfile> <file> TO <table>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
 //   2026-09-19), and refuses with "IMPORTSQL: table locked (<reason>)" when
@@ -98,6 +100,33 @@
 //   names sit at their own place; otherwise the file is refused. The first line
 //   is always the header. Graded by REGRESSION IMPORTSQL_HEADER.
 //
+//   FORMAT SDF READS LINES OF FIXED WIDTH (2026-12-31 PT, AIF-206). SDF is what
+//   EXPORT ... SDF writes: no header, no separators, each column at its own
+//   places. Alone it takes the places EXPORT gives the open table, so a file
+//   goes out and comes back. For somebody else's file, name them, counted from
+//   1 and both ends included: FORMAT SDF (BOOK 1-6, TITLE 7-36, - 37-40). A
+//   name must be a field; - reads past places nobody needs. Text at a place
+//   nobody named refuses the file, naming the line and the place, because that
+//   is how a wrong layout shows itself. Places count bytes, as EXPORT does. A
+//   text field keeps its leading spaces and loses the padding after it; other
+//   values lose both. A short line is short of blanks; an empty line and a
+//   DOS end mark (^Z) are passed over; blanks up to the last place are a row. NULL AS '' makes a blank cell NULL. Then
+//   every rule of IMPORTSQL FILE holds: all or nothing, the key, the fence.
+//   PREVIEW, VALIDATE and SCHEMA take SDF too, and there the places are needed.
+//   Graded by REGRESSION SDF_IMPORT.
+//
+//   MAP READS SOMEBODY ELSE'S FILE BY A MAP FILE (2026-12-31 PT, DQ-0413; OI-075:
+//   until then MAP printed its words and reported success). The map file names
+//   the format, which of their columns feeds which field, how days and amounts
+//   are written, codes to change, columns left out, and the rows and totals the
+//   file must have; include/cli/import_map.hpp lists it all. Nothing is guessed
+//   or dropped in silence: a column, value, count or total the map does not
+//   account for refuses the file. An empty cell is NULL in a field declared NULL
+//   and blank elsewhere. CHECK goes through every step of LOAD but the writing,
+//   and shows each field with its column and first value. LOAD then keeps every
+//   rule of IMPORTSQL FILE: all or nothing, the key, the fence.
+//   Graded by REGRESSION IMPORT_MAP.
+//
 //   DELIM COMMA IS QUOTED CSV; MEMO CELLS ARE STORED AS MEMO TEXT
 //   (2026-12-15 PT, AIF-206). COMMA reads RFC 4180 records through the
 //   reader IMPORT uses: quotes, doubled quotes, embedded commas, and line
@@ -116,6 +145,8 @@
 //   IMPORTSQL VALIDATE data\students.csv DELIM COMMA
 //   IMPORTSQL CREATE data\students.psv TO students
 //   IMPORTSQL FILE data\students.psv TO students
+//   IMPORTSQL FILE old\BOOKS.DAT TO BOOKS FORMAT SDF (BOOK 1-6, TITLE 7-36)
+//   IMPORTSQL MAP CHECK old\books.map old\BOOKS.DAT TO BOOKS
 //
 // notes:
 //   IMPORTSQL USAGE returns before file/table work.
@@ -167,6 +198,8 @@
 #include "xbase.hpp"
 #include "xbase_cli.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/import_map.hpp"        // MAP CHECK|LOAD: the map file
+#include "cli/fixed_width_row.hpp"   // FORMAT SDF: the places EXPORT ... SDF uses
 #include "cli/rule_catalog.hpp"
 #include "cli/append_support.hpp"
 #include "cli/field_store_validation.hpp"
@@ -237,6 +270,19 @@ namespace
     }
     std::string g_ext_name;
     std::string g_ext_spec;
+
+    // FORMAT SDF: the places as typed, and the columns made of them.
+    std::string g_sdf_spec;
+    struct SdfColumn
+    {
+        std::string name;        // "-" is read past
+        std::size_t first = 0;   // from 0
+        std::size_t last = 0;    // one past the end
+        bool text = false;       // keeps its leading spaces
+    };
+    std::vector<SdfColumn> g_sdf_columns;
+
+    cli::import_map::Map* g_map = nullptr;   // MAP: set while its file is read
 
     struct JsonTable;   // FORMAT JSON / NDJSON rows (defined with the reader below)
 
@@ -314,6 +360,7 @@ namespace
         case '|':  return "PIPE";
         case '\t': return "TAB";
         case ',':  return "COMMA";
+        case ';':  return "SEMICOLON";
         case 'J':  return "JSON";
         case 'N':  return "NDJSON";
         case 'Q':  return "SQLITE";
@@ -325,6 +372,7 @@ namespace
         case 'I':  return "GEDINDI";
         case 'F':  return "GEDFAM";
         case 'C':  return "GEDCHILD";
+        case 'D':  return "SDF";
         case 'X':  return g_ext_name.empty() ? std::string("EXTERNAL") : g_ext_name;
         default:   return std::string(1, delim);
         }
@@ -360,10 +408,53 @@ namespace
         std::istream& in;
         char delim;
         std::size_t physicalLines = 0;
+        std::string sdfError = {};   // why an SDF line was refused; next() is false then
+
+        // One SDF line. Text at a place no column covers refuses the file.
+        bool next_sdf(std::string& record, std::size_t& startLine)
+        {
+            while (std::getline(in, record))
+            {
+                strip_trailing_cr(record);
+                startLine = ++physicalLines;
+                if (startLine == 1 && record.compare(0, 3, "\xEF\xBB\xBF") == 0)
+                    record.erase(0, 3);
+                if (!record.empty() && record.back() == '\x1A')
+                    record.pop_back();
+                // A line of blanks as long as the places is a row of blanks, as
+                // EXPORT writes one; a shorter one is an empty line.
+                if (record.find_first_not_of(' ') == std::string::npos
+                    && (record.empty() || record.size() < g_sdf_columns.back().last))
+                    continue;
+                std::size_t at = 0;
+                auto stray = [&](std::size_t end) {
+                    at = record.find_first_not_of(' ', at);
+                    return at != std::string::npos && at < end;
+                };
+                bool bad = false;
+                for (const SdfColumn& c : g_sdf_columns)   // sorted, no overlap
+                {
+                    if (at < record.size() && stray(c.first)) { bad = true; break; }
+                    at = std::max(c.last, std::min(at, record.size()));
+                }
+                if (bad || (at < record.size() && stray(record.size())))
+                {
+                    sdfError = message_text(MessageId::ImportSqlSdfStray,
+                        {{"arg1", display_value(startLine)},
+                         {"arg2", display_value(at + 1)},
+                         {"arg3", display_value(textio::trim(record.substr(at, 30)))}});
+                    return false;
+                }
+                return true;
+            }
+            return false;
+        }
 
         bool next(std::string& record, std::size_t& startLine)
         {
-            if (delim == ',')
+            if (delim == 'D')
+                return next_sdf(record, startLine);
+            if (delim == ',' || delim == ';')   // a quoted cell may hold a line break
             {
                 if (!csv::read_record(in, record))
                     return false;
@@ -381,6 +472,22 @@ namespace
 
         std::vector<std::string> split(const std::string& record, bool header = false) const
         {
+            if (delim == 'D')
+            {
+                std::vector<std::string> cells;
+                for (const SdfColumn& c : g_sdf_columns)
+                {
+                    if (c.name == "-") continue;
+                    std::string cell = c.first < record.size()
+                        ? record.substr(c.first, c.last - c.first) : std::string();
+                    if (c.text) cell.erase(cell.find_last_not_of(' ') + 1);
+                    else cell = textio::trim(cell);
+                    cells.push_back(std::move(cell));
+                }
+                return cells;
+            }
+            if (delim == ';')
+                return cli::import_map::split_quoted(record, delim);
             if (delim != ',')
                 return split_simple(record, delim);
             std::vector<std::string> cols = csv::split_line(record);
@@ -1489,8 +1596,47 @@ namespace
         DelimitedReader* delimited = nullptr;
         const JsonTable* json = nullptr;
         std::size_t next_row = 0;
+        std::string mapError;               // why the map refused; next() is false then
+        std::vector<std::string> held;      // a first line that is a row (HEADER=NO)
+        std::size_t heldLine = 0;
 
+        // With a map the columns are our fields, and each row is turned here.
         bool header(std::vector<std::string>& cells, std::size_t& line)
+        {
+            const bool there = source_header(cells, line);
+            if (g_map == nullptr || !there)
+                return there;
+            if (!cells.empty() && cells[0].compare(0, 3, "\xEF\xBB\xBF") == 0)
+                cells[0].erase(0, 3);
+            if (!g_map->header)
+            {
+                held = cells;
+                heldLine = line;
+                for (std::size_t i = 0; i < cells.size(); ++i) cells[i] = std::to_string(i + 1);
+            }
+            const bool bound = g_map->bind(cells, mapError);
+            cells = g_map->names();
+            return bound || !mapError.empty();
+        }
+
+        bool next(std::vector<std::string>& cells, std::size_t& line)
+        {
+            if (g_map == nullptr)
+                return source_next(cells, line);
+            if (!mapError.empty())
+                return false;
+            std::vector<std::string> theirs;
+            if (!held.empty())
+            {
+                theirs.swap(held);
+                line = heldLine;
+            }
+            else if (!source_next(theirs, line))
+                return false;
+            return g_map->row(theirs, line, kJsonNull, cells, mapError);
+        }
+
+        bool source_header(std::vector<std::string>& cells, std::size_t& line)
         {
             if (json != nullptr)
             {
@@ -1500,6 +1646,14 @@ namespace
                 line = 0;
                 return true;
             }
+            if (delimited->delim == 'D')   // SDF has no header: the places name the columns
+            {
+                cells.clear();
+                for (const SdfColumn& c : g_sdf_columns)
+                    if (c.name != "-") cells.push_back(c.name);
+                line = 0;
+                return !cells.empty();
+            }
             std::string record;
             if (!delimited->next(record, line))
                 return false;
@@ -1507,7 +1661,7 @@ namespace
             return true;
         }
 
-        bool next(std::vector<std::string>& cells, std::size_t& line)
+        bool source_next(std::vector<std::string>& cells, std::size_t& line)
         {
             if (json != nullptr)
             {
@@ -1712,11 +1866,105 @@ namespace
         std::cout << ")\n";
     }
 
+    // FORMAT SDF: the columns, from the places that were typed or, without any,
+    // from the open table as EXPORT ... SDF lays it out. fields is null when
+    // there is no table (PREVIEW, VALIDATE, SCHEMA).
+    bool sdf_columns(const std::vector<xbase::FieldDef>* fields, std::string& error)
+    {
+        g_sdf_columns.clear();
+        auto type_of = [](const xbase::FieldDef& f) {
+            return static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
+        };
+        auto is_text = [](char t) { return t == 'C' || t == 'V' || t == 'M'; };
+        if (g_sdf_spec.empty())
+        {
+            if (fields == nullptr)
+            {
+                error = message_text(MessageId::ImportSqlSdfNeedsPlaces);
+                return false;
+            }
+            std::size_t at = 0;
+            for (const auto& f : *fields)
+            {
+                const char t = type_of(f);
+                if (t == 'M' || t == 'G' || t == 'P' || t == 'W')
+                {
+                    // EXPORT ... SDF writes a memo's object id, which means
+                    // nothing in another table.
+                    error = message_text(MessageId::ImportSqlSdfMemo, {{"arg1", display_value(f.name)}});
+                    return false;
+                }
+                const std::size_t width = cli::fixed_width::sdf_width(f);
+                g_sdf_columns.push_back({f.name, at, at + width, is_text(t)});
+                at += width;
+            }
+            return true;
+        }
+
+        std::istringstream parts(g_sdf_spec);
+        std::string part;
+        while (std::getline(parts, part, ','))
+        {
+            std::istringstream words(part);
+            SdfColumn c;
+            std::string places, more;
+            words >> c.name >> places >> more;
+            const auto dash = places.find('-');
+            const std::string a = places.substr(0, dash);
+            const std::string b = dash == std::string::npos ? a : places.substr(dash + 1);
+            auto number = [](const std::string& s) -> std::size_t {
+                if (s.empty() || s.size() > 6 || s.find_first_not_of("0123456789") != std::string::npos) return 0;
+                return static_cast<std::size_t>(std::stoul(s));
+            };
+            c.first = number(a);
+            c.last = number(b);
+            if (!more.empty() || c.first == 0 || c.last < c.first)
+            {
+                error = message_text(MessageId::ImportSqlSdfPlaces, {{"arg1", display_value(textio::trim(part))}});
+                return false;
+            }
+            --c.first;
+            if (fields != nullptr && c.name != "-")
+            {
+                const auto f = std::find_if(fields->begin(), fields->end(), [&](const xbase::FieldDef& x) {
+                    return normalize_field_name(x.name) == normalize_field_name(c.name);
+                });
+                if (f == fields->end())
+                {
+                    error = message_text(MessageId::ImportSqlUnknownColumn, {{"arg1", display_value(c.name)}});
+                    return false;
+                }
+                c.text = is_text(type_of(*f));
+            }
+            g_sdf_columns.push_back(std::move(c));
+        }
+        std::stable_sort(g_sdf_columns.begin(), g_sdf_columns.end(),
+                         [](const SdfColumn& x, const SdfColumn& y) { return x.first < y.first; });
+        for (std::size_t i = 1; i < g_sdf_columns.size(); ++i)
+            if (g_sdf_columns[i].first < g_sdf_columns[i - 1].last)
+            {
+                error = message_text(MessageId::ImportSqlSdfOverlap,
+                    {{"arg1", display_value(g_sdf_columns[i - 1].name)},
+                     {"arg2", display_value(g_sdf_columns[i].name)}});
+                return false;
+            }
+        if (std::all_of(g_sdf_columns.begin(), g_sdf_columns.end(),
+                        [](const SdfColumn& c) { return c.name == "-"; }))
+        {
+            error = message_text(MessageId::ImportSqlSdfPlaces, {{"arg1", display_value(g_sdf_spec)}});
+            return false;
+        }
+        return true;
+    }
+
     ValidateResult run_profile_scan(const std::string& filePath, char delim,
                                     const std::string* nullToken = nullptr,
                                     const std::vector<xbase::FieldDef>* target = nullptr)
     {
         ValidateResult result;
+        const bool told = target != nullptr;   // FILE and MAP print their own IMPORT: REFUSED
+        if (g_map != nullptr)
+            target = nullptr;                  // the map, not the loader, knows our fields
 
         if (filePath.empty())
         {
@@ -1754,7 +2002,7 @@ namespace
                 : load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError);
             if (!loaded)
             {
-                if (target == nullptr)   // IMPORTSQL FILE prints its own IMPORT: REFUSED
+                if (!told)   // IMPORTSQL FILE prints its own IMPORT: REFUSED
                     std::cout << delimiter_label(delim) << message_text(MessageId::ImportSqlRefused,
                         {{"arg1", display_value(result.jsonError)}});
                 result.ok = false;
@@ -1765,6 +2013,26 @@ namespace
         else
         {
             feed.delimited = &reader;
+        }
+
+        // An SDF refusal is told like a JSON one: FILE prints IMPORT: REFUSED itself.
+        auto refuse_sdf = [&](const std::string& why) {
+            result.jsonError = why;
+            result.ok = false;
+            if (!told)
+                std::cout << delimiter_label(delim) << message_text(MessageId::ImportSqlRefused,
+                    {{"arg1", display_value(why)}});
+        };
+        if (delim == 'D')
+        {
+            std::string why;
+            if (!sdf_columns(target, why))
+            {
+                refuse_sdf(why);
+                return result;
+            }
+            if (g_map != nullptr)   // the map trims what is no text
+                for (SdfColumn& c : g_sdf_columns) c.text = true;
         }
 
         std::size_t headerLineNumber = 0;
@@ -1818,6 +2086,12 @@ namespace
                 update_profile(result.profiles[i], fields[i]);
             }
         }
+        if (!reader.sdfError.empty())
+            refuse_sdf(reader.sdfError);
+        else if (!feed.mapError.empty())
+            refuse_sdf(feed.mapError);
+        else if (std::string why; g_map != nullptr && result.firstBadLine == 0 && !g_map->finish(why))
+            refuse_sdf(why);
 
         // GeoJSON (ruling G-a): the geometry is a memo however short it is
         // (a Point is ~40 bytes), so the profile proposes M for GEOMETRY.
@@ -1916,6 +2190,8 @@ namespace
         g_sqlite_table.clear();
         g_ext_name.clear();
         g_ext_spec.clear();
+        g_sdf_spec.clear();
+        g_sdf_columns.clear();
 
         std::string kw;
         while (iss >> kw)
@@ -1946,6 +2222,19 @@ namespace
                 else if (f == "GEDFAM") delim = 'F';
                 else if (f == "GEDCHILD") delim = 'C';
                 else if (f == "CSV") delim = ',';
+                else if (f == "SDF")
+                {
+                    // FORMAT SDF [(<field> <first>-<last>, ...)], 2026-12-31 PT.
+                    delim = 'D';
+                    iss >> std::ws;
+                    if (iss.peek() == '(')
+                    {
+                        iss.get();
+                        std::getline(iss, g_sdf_spec, ')');
+                        if (textio::trim(g_sdf_spec).empty()) g_sdf_spec = "()";   // refused, by its name
+                        if (iss.eof()) g_sdf_spec += " (";                         // no ) : refused too
+                    }
+                }
                 else if (f == "PIPE") delim = '|';
                 else if (f == "TAB" || f == "TSV") delim = '\t';
                 else if (f == "ODBC" || ext_registry().count(f) != 0)
@@ -2152,7 +2441,7 @@ namespace
         const std::size_t nc = scan.expectedColumns;
         target_of.assign(std::min(nc, nf), 0);
         for (std::size_t i = 0; i < target_of.size(); ++i) target_of[i] = i;
-        if (scan.json || nc > nf || scan.normalizedHeaders.size() != nc)
+        if ((scan.json && g_map == nullptr) || nc > nf || scan.normalizedHeaders.size() != nc)
             return true;   // mapped already, or refused by the caller's column count
 
         std::unordered_map<std::string, std::size_t> field_of;
@@ -2202,7 +2491,8 @@ namespace
                          const std::string& filePath,
                          const std::string& tableName,
                          char delim,
-                         const std::string* nullToken = nullptr)
+                         const std::string* nullToken = nullptr,
+                         bool check_only = false)
     {
         if (filePath.empty())
         {
@@ -2225,7 +2515,9 @@ namespace
 
         // FORMAT JSON / NDJSON (AIF-206): JSON has its own null, so the NULL AS
         // option is for delimited text only; keys map to the open table.
-        if (is_json_format(delim))
+        if (g_map != nullptr)
+            nullToken = &kJsonNull;   // the map says which cells are NULL
+        else if (is_json_format(delim))
         {
             if (nullToken != nullptr)
             {
@@ -2238,7 +2530,7 @@ namespace
         }
 
         ValidateResult scan = run_profile_scan(filePath, delim, nullToken,
-                                               is_json_format(delim) ? &area.fields() : nullptr);
+                                               is_json_format(delim) || delim == 'D' || g_map != nullptr ? &area.fields() : nullptr);
 
         if (!scan.jsonError.empty())
         {
@@ -2252,7 +2544,7 @@ namespace
         // and counted -- not refused as a JSON null is. SQLite has NULL in
         // every column by default; refusing would make most real databases
         // unloadable into a classic table.
-        if ((delim == 'Q' || delim == 'X') && scan.json)
+        if ((delim == 'Q' || delim == 'X') && scan.json && g_map == nullptr)
         {
             std::uint64_t blanked = 0;
             const std::size_t nf = area.fields().size();
@@ -2790,6 +3082,22 @@ namespace
             }
         }
 
+        if (g_map != nullptr)
+        {
+            std::cout << "\n";
+            for (const std::string& l : g_map->report(kJsonNull))
+                std::cout << "  " << l << "\n";
+            std::vector<std::string> minted;
+            try { minted = dottalk::rowkeys::minted_field_names(area); } catch (...) {}
+            if (const std::string blank = g_map->unfilled(minted); !blank.empty())
+                std::cout << message_text(MessageId::ImportSqlMapUnfilled, {{"arg1", display_value(blank)}});
+        }
+        if (check_only)   // MAP CHECK: every gate passed, and nothing is written
+        {
+            std::cout << message_text(MessageId::ImportSqlMapChecked, {{"arg1", display_value(plan.size())}});
+            return;
+        }
+
         if (!plan.empty())
         {
             const std::uint64_t before = area.recCount64();
@@ -3127,10 +3435,9 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
     }
     else if (mode == "MAP")
     {
-        std::string sub;
-        std::string mapfile;
-
-        iss >> sub >> mapfile;
+        std::string sub, mapfile, file, toKw, table, more;
+        iss >> sub >> mapfile >> file >> toKw >> table >> more;
+        const std::string verb = normalize_field_name(sub);
 
         std::cout << message_text(MessageId::ImportSqlMapMode);
         if (!sub.empty())
@@ -3138,7 +3445,40 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         if (!mapfile.empty())
             std::cout << message_text(MessageId::ImportSqlMapFile, {{"arg1", display_value(mapfile)}});
 
-        std::cout << message_text(MessageId::ImportSqlMapPending);
+        if ((verb != "CHECK" && verb != "LOAD") || normalize_field_name(toKw) != "TO" || table.empty() || !more.empty())
+        {
+            std::cout << message_text(MessageId::ImportSqlMapSyntax);
+            return;
+        }
+        std::cout << message_text(MessageId::ImportSqlFile, {{"arg1", display_value(file)}});
+        std::cout << message_text(MessageId::ImportSqlTarget, {{"arg1", display_value(table)}});
+        if (!current_area_matches_target(area, table))
+        {
+            run_file_import(area, file, table, ',');   // says which table to open
+            return;
+        }
+
+        std::vector<cli::import_map::Field> fields;
+        for (std::size_t i = 0; i < area.fields().size(); ++i)
+        {
+            const auto& f = area.fields()[i];
+            fields.push_back({textio::up(textio::trim(f.name)), static_cast<char>(std::toupper(static_cast<unsigned char>(f.type))),
+                              static_cast<int>(f.decimals), area.fieldIsNullable(static_cast<int>(i + 1))});
+        }
+        cli::import_map::Map map;
+        std::string why;
+        if (!map.load(mapfile, std::move(fields), why))
+        {
+            std::cout << message_text(MessageId::ImportSqlImportRefused);
+            std::cout << message_text(MessageId::ImportSqlSourceError, {{"arg1", display_value(why)}});
+            return;
+        }
+        g_sdf_spec = map.places;
+        g_sqlite_table = map.sqlite_table;
+        std::cout << message_text(MessageId::ImportSqlDelimiter, {{"arg1", display_value(delimiter_label(map.delim))}});
+        struct MapScope { ~MapScope() { g_map = nullptr; } } scope;
+        g_map = &map;
+        run_file_import(area, file, table, map.delim, nullptr, verb == "CHECK");
     }
     else
     {

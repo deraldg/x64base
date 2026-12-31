@@ -1,0 +1,14 @@
+id: proof.import.sdf.fixed_width_import
+label: A table goes out to a fixed-width file and comes back, and a wrong layout is refused
+state: runtime_observed
+source: labtalk/proofs/runs/20261231_sdf_import_cloud.txt
+item_id: dottalkpp/data/scripts/sdf_import_regression.dts
+return_code: 0
+related:
+- src/cli/cmd_importsql.cpp
+- include/cli/fixed_width_row.hpp
+- dottalkpp/data/systems/sdfimport_fixture/README.md
+notes: 'Linux cloud container, 2026-12-31 UTC, REGRESSION RUN SDF_IMPORT: 13 markers and the exported bytes. It would
+  be false if EXPORT cut a value or IMPORTSQL loaded text into the wrong column: narrowing the integer field on purpose
+  turned it red. Before this change EXPORT ... SDF wrote 1234567 from an integer field as 1234 and reported success.
+  NOT covered: Windows, a real customer''s file, and TUPTALK PUSH ROW, which still uses the old widths.'

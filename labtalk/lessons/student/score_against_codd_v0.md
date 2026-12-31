@@ -45,9 +45,9 @@ These are our words, not Codd's. Read the source before you quote a rule.
 | 0 Foundation | the system manages its data entirely by relational means |
 | 1 Information | everything is a value in a table, and nothing is stored in another way |
 | 2 Guaranteed access | table, key and column are enough to find any value |
-| 3 Missing values | "not known" has its own mark, which is not blank and not zero |
+| 3 Missing values | "not known" and "does not apply" have their own marks, which are not blank and not zero |
 | 4 Catalog | the database describes itself in tables, read with the same language |
-| 5 One full language | one language defines tables, views and rules, changes data, and gives permissions |
+| 5 One full language | one language defines tables, views and rules, changes data, gives permissions, and begins and ends transactions |
 | 6 View updating | a view that could be updated can be updated |
 | 7 Sets in, sets out | insert, update and delete work on many rows at once |
 | 8 Physical independence | a change in storage or indexes does not change a program |
@@ -58,20 +58,23 @@ These are our words, not Codd's. Read the source before you quote a rule.
 
 ## Data / Command Setup
 
-In a terminal, in the folder `labtalk/labs/score_against_codd`:
+You need two windows. DotTalk++ stays open in one, and the other is a terminal for the `python` commands.
+In the terminal, go to the folder `labtalk/labs/score_against_codd`:
 
 ```text
 python shed.py new
 ```
 
-Then in DotTalk++, with the full path of the project on your computer:
+In the other window, go to the project folder and start DotTalk++. On Windows that is `.\datarun.ps1`.
+Then type this in DotTalk++, with the full path of the project on your computer:
 
 ```text
 DOTSCRIPT <project folder>/labtalk/labs/score_against_codd/make_shed.dts
 ```
 
 That makes MEMBERS and LOANS, with four records each. It writes only in
-`dottalkpp/data/tmp/codd/shed`. If you get lost, run the script again: it makes both tables new.
+`dottalkpp/data/tmp/codd/shed`. If you get lost, run the script again: it makes both tables new. The view
+of step 6 stays, so if you had made it, also type `VIEW DROP RIVERTON`.
 
 Steps 1 to 4 only read. From step 5 on you change this practice copy. Never try these steps on real
 data.
@@ -213,12 +216,15 @@ CLOSE ALL
 ```
 
 In the terminal, let a Python program write to the file. It uses pydottalk, the project's own Python
-module, which reads and writes one record at a time. If you do not have it, read this step in the
-proof.
+module, which reads and writes one record at a time. If you do not have it, read this step in
+[the saved run](../../proofs/runs/20261230_score_against_codd_cloud.txt).
 
 ```text
 python shed.py back_door
 ```
+
+The module works only with the Python it was built for. On Windows that is the project's own Python
+3.12, so type `..\..\..\.venv312\Scripts\python.exe shed.py back_door` instead.
 
 Back in DotTalk++, look for the loan in two ways, and then ask for an inspection:
 
@@ -240,7 +246,7 @@ SQLSEL DELETE FROM LOANS WHERE LOAN = 'L99'
 FKEY VALIDATE
 ```
 
-**9. The catalog is live (rules 4 and 12).** In step 3 you read the row that holds the rule. Now
+**9. The catalog is live (rules 4 and 5).** In step 3 you read the row that holds the rule. Now
 change that row, with plain SQL, and try the rake again:
 
 ```text
@@ -313,7 +319,7 @@ SQLSEL: 'RIVERTON' is a view, and a view is read-only. Change the table it reads
 | 0 Foundation | not kept | tables are made outside SQL (step 4), and a record can be reached and changed without it (steps 1 and 8) |
 | 1 Information | partly | SQL sees only values; record numbers and a current record exist beside them (step 1) |
 | 2 Guaranteed access | kept here | step 1. MEMBERS has a unique key. A table made without a key has no such promise |
-| 3 Missing values | kept here | step 2, in SQL, for a field that was declared to allow NULL |
+| 3 Missing values | partly | step 2: SQL keeps "not known" apart from blank, for a field that was declared to allow NULL. But there is one mark, and Codd also asks for "does not apply" |
 | 4 Catalog | mostly | steps 3 and 9 for foreign keys. SYSCMD is a list made from the source code |
 | 5 One full language | not kept | step 4. SQL here changes data, but does not define tables or views |
 | 6 View updating | not kept | step 6 |
@@ -321,8 +327,8 @@ SQLSEL: 'RIVERTON' is a view, and a view is read-only. Change the table it reads
 | 8 Physical independence | SQL yes, dBASE side no | step 5 |
 | 9 Logical independence | reading yes, writing no | step 6: rule 6 stands in the way |
 | 10 Integrity independence | partly | step 8: the rule is in the catalog, but it is written with DDL and FKEY, not in SQL |
-| 11 Distribution independence | not tested | everything here is on one computer |
-| 12 No subversion | not kept | DotTalk++'s own record commands obey (step 8), but the Python module and a changed catalog row do not (steps 8 and 9) |
+| 11 Distribution independence | not tested | everything here is on one computer. Codd lets such a system pass if its language would not have to change [4]; we did not look into that |
+| 12 No subversion | not kept | DotTalk++'s own record commands obey, but the Python module does not (step 8). Step 9 is another matter: there SQL itself changed the rule, and the question is who may do that (rule 5) |
 
 You may disagree with a score. Then say which observation makes you disagree. That is how such a list
 should be used.
@@ -366,8 +372,9 @@ rule. That is why Codd's language must also give permissions (rule 5).
 
 ## Sources
 
-We have not seen Codd's two articles. The rules above come from [1], checked against the short list
-in [3].
+We have not seen Codd's two articles of 1985. The rules above come from [1], checked against the short
+list in [3] and against Codd's own report of 1986 [4], which we read through a summary and not word for
+word. Open the report before you quote it.
 
 1. Wikipedia, [Codd's 12 rules](https://en.wikipedia.org/wiki/Codd%27s_12_rules). It cites E. F. Codd,
    "Is Your DBMS Really Relational?" and "Does Your DBMS Run By the Rules?", Computerworld, 14 and 21
@@ -376,6 +383,8 @@ in [3].
    [CREATE VIEW](https://www.sqlite.org/lang_createview.html), on read-only views. Read in part.
 3. Computerworld, [Codd's 12 Rules](https://www.computerworld.com/article/2784925/codd-s-12-rules.html),
    2 September 2002. It leaves out rule 0.
+4. E. F. Codd, "The Twelve Rules for Determining How Relational a DBMS Product Is", The Relational
+   Institute, report EFC-6, 16 May 1986: [a copy from an old CD-ROM](https://discmaster.textfiles.com/view/18224/World_Of_Computer_Software-02-387-Vol-3of3.iso/c/coddrule.zip/CODDRULE.TXT).
 
 ## Instructor Notes
 
@@ -387,5 +396,5 @@ in [3].
 
 ## Next Gate
 
-A student who did not write the lesson follows it on Windows, with step 8. All steps were run on Linux
-on 2026-12-30 UTC.
+A student who did not write the lesson follows it on Windows, with step 8. Claude ran steps 1 to 10 on
+Linux (2026-12-30 UTC) and on Windows (2026-12-31 PT).

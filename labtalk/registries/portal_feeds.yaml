@@ -381,7 +381,6 @@ feeds:
       policy: validate_on_change
   # Coordination feeds (AIF-213, R155). There is no fragment folder for these: the tracked CSV
   # named as reviewed_registry is the reviewed tier, changed only by pull request (213.4).
-  # "restricted" here is what portal.yaml calls "private" (213.6).
   # The ledger rows (SYSQ*, SYSPASS*) and the BBS store are local to the main computer and
   # gitignored, so an output names the tracked file that defines them, not a hash of the rows.
   - feed_id: feed.coordination.dev_queue

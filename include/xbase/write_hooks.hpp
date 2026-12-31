@@ -39,7 +39,8 @@ struct Hooks {
     void (*session_close)(DbArea&) noexcept = nullptr;
 };
 
-void install(Hooks hooks) noexcept;
+// Returns the hooks it replaces, so a test can wrap them and put them back.
+Hooks install(Hooks hooks) noexcept;
 void session_start(DbArea& area, std::uint64_t generation);
 void row_write(DbArea& area, std::uint64_t recno);
 void session_close(DbArea& area) noexcept;

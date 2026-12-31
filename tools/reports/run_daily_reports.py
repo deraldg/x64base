@@ -11,7 +11,7 @@
 # invoked_by: task:DotTalkDailyReports
 """run_daily_reports.py -- the one entry point the daily scheduled task calls.
 
-Runs each private report that is DUE with --daily: the open-items + R backlog
+Runs each restricted report that is DUE with --daily: the open-items + R backlog
 view and the check on Codex's 06:00 project-tracker run (check_codex_tracker.py;
 the task runs at 06:30 so Codex has posted first) every day, and the command
 contract inventory (the "commands changed" report) once a week.

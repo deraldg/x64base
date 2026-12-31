@@ -1,0 +1,98 @@
+Fixed-width files, out with EXPORT ... SDF and in with IMPORTSQL ... FORMAT SDF
+Date (UTC): 2026-12-31T21:27:38Z
+Platform: cloud container, Linux, GCC, LMDB index mode
+Tree: deraldg/x64base development @ afbe038fd with this change added
+
+== Before the change: one row, I 1234567, B 1234.5678, Y 123456.78, EXPORT TO t.sdf SDF
+The I value left as 1234, the B value as 1234.567, the Y value as 23456.78, and EXPORT reported the row written. CSV had all three right.
+
+== REGRESSION RUN SDF_IMPORT
+REGRESSION: running SDF_IMPORT
+  Rows imported: 3
+SI_T1_wide_values_come_back:.T.
+SI_T2_row_of_blanks_comes_back:.T.
+SI_T3_other_types_come_back:.T.
+  Rows imported: 3
+SI_T4_named_places_load:.T.
+SI_T5_leading_spaces_of_text_kept:.T.
+SI_T6_short_line_and_blank_cell_null:.T.
+  line 2 holds something at place 19, where no column is named: XX       8.00. Nothing was imported.
+SI_T7_text_nobody_named_refused:.T.
+  Line 2, column 3 (PRICE -> field PRICE): invalid numeric for field: "7.x5". Nothing was imported.
+SI_T8_bad_value_on_line_2_imports_nothing:.T.
+  the places of BOOK and TITLE overlap. Nothing was imported.
+SI_T9_overlap_refused:.T.
+  column 'TITEL' matches no field of the table. Nothing was imported.
+SI_T10_unknown_name_refused:.T.
+  BOOK 0-6: name a column and its first and last place, such as (BOOK 1-6, TITLE 7-36). Nothing was imported.
+SDF: REFUSED -- without a table SDF needs the places, such as FORMAT SDF (BOOK 1-6, TITLE 7-36)
+SI_T11_unreadable_places_refused:.T.
+  NOTE is a memo, and an SDF file holds only its object id. Name the places of the other fields. Nothing was imported.
+SI_T12_memo_without_places_refused:.T.
+SI_T13_primary_key_refused:.T.
+REGRESSION: path slot DBF was left at /home/user/deraldg/x64base/dottalkpp/data/systems/sdfimport_fixture/dbf by SDF_IMPORT; restored to /home/user/deraldg/x64base/dottalkpp/data/workspaces
+REGRESSION: path slot INDEXES was left at /home/user/deraldg/x64base/dottalkpp/data/systems/sdfimport_fixture/dbf by SDF_IMPORT; restored to /home/user/deraldg/x64base/dottalkpp/data/indexes
+REGRESSION: path slot LMDB was left at /home/user/deraldg/x64base/dottalkpp/data/systems/sdfimport_fixture/dbf by SDF_IMPORT; restored to /home/user/deraldg/x64base/dottalkpp/data/lmdb
+TRUE MARKERS SDF_IMPORT: PASS -- 13 exact marker(s), all true and in order.
+  SDF_IMPORT: PASS
+
+== The same with an I field narrowed to 4 places on purpose
+EXPORT: SDF refused at row 1, field I1: the value needs more places than SDF gives this field. Nothing was exported.
+SDF_IMPORT: FAIL
+
+== The user manual's example (core-commands.md)
+Mode: PREVIEW
+File: old/BOOKS.DAT
+Delimiter: SDF
+
+Columns
+  1  BOOK -> BOOK  TEXT  max=6  target=C(8)
+  2  TITLE -> TITLE  TEXT  max=4  target=C(6)
+  3  PRICE -> PRICE  DECIMAL  max=5  target=N(5,2)
+
+IMPORTSQL preview profiling hook installed successfully
+Opened BOOKS (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: old/BOOKS.DAT
+Target: BOOKS
+Delimiter: SDF
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 2
+Exported 2 records to out/BOOKS.sdf
+Closed.
+Opened BOOKS2 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: out/BOOKS.sdf
+Target: BOOKS2
+Delimiter: SDF
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 2
+IMPORTSQL command invoked
+Mode: FILE
+File: old/BOOKS.DAT
+Target: BOOKS2
+Delimiter: SDF
+IMPORT: columns matched to fields by header name
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 2
+      BOOK   TITLE              PRICE   
+     1 B00001 Dune               9.50    
+     2 B00002 Emma               12.00   
+     3 B00001                    9.50    
+     4 B00002                    12.00   
+4 record(s) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 4, Logical Row 4
+. SHUTDOWN: no shutdown.ini found in /tmp
+
+== Other specs with the change: CODE_PAGE_OUT, IMPORTSQL_HEADER, IMPORTSQL_CSV, IMPORTSQL_ISO, IMPORT_INDEX: PASS. EXPORT_SDF ran; it has no grader.
+== REGRESSION CURATED SUITE: 42 of 45 passed. RELJOIN, MWXSHAKE and METAREPORT failed; an engine built from the same commit without the change fails the same three on this machine.

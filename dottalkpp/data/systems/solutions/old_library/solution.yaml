@@ -1,5 +1,6 @@
 # The fourth example: an app that starts with a customer's own data, out of three old programs.
-# Look at import, under kept. The old files are in old/, and are only read.
+# Look at import, under kept, and at export, under process, which hands the data back the way it came.
+# The old files are in old/, and are only read. New files go to app/out.
 #   .\solution.run.ps1 old_library
 
 name: Library from old files
@@ -74,6 +75,14 @@ input:
     boxes:
       LOAN: {ask: Loan, pick: OUT_NOW}
       DAY:  {ask: Day, type: date, if_empty: today}
+  GIVE_BOOKS:
+    title: Books for the old program
+    button: Make the file
+  GIVE_OUT:
+    title: What a member has out
+    button: Make the file
+    boxes:
+      MEMBER: {ask: Member, pick: ALL_MEMBERS}
 
 choices:
   ON_SHELF: >
@@ -95,6 +104,25 @@ process:
     - check: {that: "{DAY} at least {lent}", else: It cannot come back before it was lent}
     - save:  {in: LOANS, BACK: "{DAY}"}
     - say:   Loan {LOAN} is back
+  GIVE_BOOKS:                       # line for line what BOOKS.DAT was
+    - export:
+        from: BOOKS
+        file: BOOKS_{today}.DAT
+        fixed: {number: 1-6, title: 7-36, author: 37-56, bought: 57-64, price: 65-71}
+        columns: {BOOK: number, TITLE: title, AUTHOR: author, BOUGHT: bought, PRICE: price}
+        dates: YYYYMMDD
+        cents: [PRICE]
+    - say:   The books are ready for the old program.
+  GIVE_OUT:
+    - find:  {name: MEMBERS.NAME}
+    - export:
+        from: LOANS
+        where: {MEMBER: "{MEMBER}", BACK: empty}
+        file: out_{MEMBER}.csv
+        columns: {BOOK: Book, LENT: Since}
+        dates: MM/DD/YYYY
+        else: "{name} has nothing out"
+    - say:   What {name} has out is in a file.
 
 output:
   OUT:
@@ -141,3 +169,6 @@ try:
   - {do: LEND, with: {BOOK: "000013", MEMBER: 1001}, get: refused, because: already out}
   - {do: RETURN, with: {LOAN: 3}, get: done}
   - {do: LEND, with: {BOOK: "000013", MEMBER: 1001}, get: done, because: Ana Example has Hatchet}
+  - {do: GIVE_BOOKS, get: done, same as: old/BOOKS.DAT}
+  - {do: GIVE_OUT, with: {MEMBER: 1001}, get: done, because: "File with 1 row: out_1001.csv"}
+  - {do: GIVE_OUT, with: {MEMBER: 1007}, get: refused, because: Dev Example has nothing out}

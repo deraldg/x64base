@@ -94,6 +94,9 @@ public:
 
     bool                            history_enabled = false;  // true = keep full history, false = keep only latest
     std::multimap<std::uint64_t, ChangeEntry> changes;
+    // Buffered new rows an unfinished COMMIT already appended: buffer key -> recno.
+    // The next COMMIT writes them there instead of appending them again.
+    std::map<std::uint64_t, std::uint64_t> landed;
     std::uint64_t                   next_priority = 0;   // next write sequence; never wraps (WM-4a)
 
     // SAVEPOINT, oldest first. A savepoint needs every write kept apart, so the
@@ -106,6 +109,7 @@ public:
 
     void clear() {
         changes.clear();
+        landed.clear();
         next_priority = 0;
         savepoints.clear();
         if (history_for_savepoints) history_enabled = false;
@@ -212,6 +216,9 @@ struct BufferJournalInfo {
     // durable before the table lock is released for the next chunk, and
     // recovery skips the update/delete records it covers ("last good chunk").
     std::uint64_t         chunks_done {0};
+    // New rows an unfinished apply of this transaction already put in the table,
+    // as (buffer key, recno). The next B record carries them (TBJ5).
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> landed {};
 
     // ---- WHOSE LOG IS IT, ACROSS PROCESSES? (AIF-178 M1) -------------------
     //
@@ -365,6 +372,19 @@ bool journal_note_change(int area0, const ChangeEntry& entry);
 // whose savepoints hold one.
 JournalMark journal_mark(int area0);
 bool journal_truncate_to(int area0, const JournalMark& mark);
+// WHERE THE NEW ROWS WILL GO (TBJ5, 2026-12-31). Appends `B <base-rows>`: the
+// table holds that many rows, and this transaction's inserts follow them, one
+// behind the other in buffer-key order. Recovery needs it to tell the rows a
+// killed COMMIT already wrote from the ones it did not.
+//
+// Call it just before the C or P marker, whose fsync covers it, and only with
+// the table fence held from here until the rows are applied: that fence is what
+// makes the rows contiguous. No-op (true) unless RamJournal is active.
+bool journal_note_insert_base(int area0, std::uint64_t base_rows);
+// A new row of this transaction is in the table at `recno`. In memory only; the
+// next journal_note_insert_base writes it, so a retried COMMIT's B record does
+// not count it among the rows still to come.
+void journal_note_landed(int area0, std::uint64_t key, std::uint64_t recno);
 // Write-ahead: append the COMMIT marker and durably fsync the redo log BEFORE the
 // buffered changes are applied to the DBF. Returns false if the durable sync
 // fails (caller must abort the commit). No-op (true) unless RamJournal is active.

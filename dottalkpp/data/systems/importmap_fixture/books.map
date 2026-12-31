@@ -1,0 +1,24 @@
+# The books of an old DOS program (made up), as it wrote them out.
+[FILE]
+FORMAT=SDF
+PLACES=number 1-6, title 7-24, bought 25-32, price 33-39, kind 40
+ENCODING=CP437
+DATES=YYYYMMDD
+CENTS=PRICE
+EMPTY=00000000
+ROWS=3
+
+[COLUMNS]
+BOOK=number
+TITLE=title
+BOUGHT=bought
+PRICE=price
+KIND=kind
+SHELF='main'
+
+[CHANGE KIND]
+A=adult
+C=child
+
+[TOTALS]
+PRICE=1018.04
