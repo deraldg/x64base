@@ -129,7 +129,7 @@ class Desk(app_desk.Desk):
 
     def follow(self, form):
         boxes, rules, office = self.plan["forms"][form]["boxes"], self.plan["forms"][form]["rules"], self.office
-        known, kinds, noted = {}, rules["kinds"], []
+        known, kinds, noted, told = {}, rules["kinds"], [], []
         home = self.papers.parent
         files = Files((self.app if home.is_relative_to(self.app) else home) / "out", office.data)       # a case is tried on a copy, and its files go away with it
         ask = lambda select: office.data.ask(select, [q for q, _rows in noted])  # noqa: E731
@@ -225,6 +225,10 @@ class Desk(app_desk.Desk):
             elif "when" in step:                                        # a reason to refuse, when there is such a row
                 if ask(sql(step["when"])):
                     raise Refused(words(step["say"]))
+            elif "way" in step:                                         # one list of steps or the other
+                go(step["then"] if holds(*step["way"]) else step["otherwise"])
+            elif "tell" in step:
+                told.append(step["tell"])
             elif "decide" in step:
                 known[step["word"]] = step["then"] if holds(*step["decide"]) else step["otherwise"]
             elif "work_out" in step:
@@ -238,7 +242,7 @@ class Desk(app_desk.Desk):
 
         try:
             go(rules["steps"])
-            said = [words(rules["say"])]
+            said = [words(rules["say"] or told[0])]
             if noted:
                 try:
                     office.data.write(noted)

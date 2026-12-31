@@ -16,7 +16,7 @@
 
 Evaluations and processing (find, choose, total, calculate, decide, check) write nothing. The tasks (store, save, transfer, remove, run) are
 noted, seen by every step after them, and written at the end, all of them or none. export makes a file, which gets its name at the end too. repeat does steps for each row of a table, and split
-spreads an amount over rows. say comes last. README.md has a table of them.
+spreads an amount over rows. decide gives one of two words, or does one of two lists of steps. say comes last. README.md has a table of them.
 
 Every name is looked up in the tables of the solution, and every value must be of its column's kind, so a slip is named before anything runs.
 """
@@ -31,7 +31,7 @@ from solution_work import COMPARE, HOLE, day_of, tree_of
 
 FIRST = ("find", "choose", "total", "calculate", "decide", "check")
 TASKS = ("store", "save", "transfer", "remove", "export", "run")
-AGAIN = ("repeat", "split")
+AGAIN = ("repeat", "split")                 # these and decide hold steps of their own
 WORDS = (*FIRST, *TASKS, *AGAIN, "say")
 ELSEWHERE = {"pick": "a person picks in a box: write pick in the box, under input", "sort": "rows are sorted in a choice or an output, with ORDER BY",
              "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("send", "approve")} | {
@@ -58,13 +58,14 @@ class Rules:
     def __init__(self, solution, form, boxes):
         self.s, self.where = solution, f"process, {form}"
         self.boxes, self.kinds = boxes, {b: "text" if v["kind"] == "check" else v["kind"] for b, v in boxes.items()}
-        self.every, self.steps, self.said, self.hidden, self.checks = dict(self.kinds), [], None, 0, 0      # every: also the words of a repeat that is over
+        self.every, self.steps, self.said, self.hidden, self.checks = dict(self.kinds), [], None, 0, 0      # every: also the words of steps inside others
+        self.deep = 0                           # how many decides we are in
 
     def read(self, steps):
         self.each(steps, f"{self.where}, step ")
         if not self.said:
             self.s.say(self.where, "has no say: what the form tells when it is done")
-        return dict(steps=self.steps, say=self.said or "", kinds=self.every)
+        return dict(steps=self.steps, say=self.said if isinstance(self.said, str) else "", kinds=self.every)
 
     def each(self, steps, where):
         for n, step in enumerate(steps, 1):
@@ -81,8 +82,8 @@ class Rules:
                 if not isinstance(about, str if word == "say" else (dict, str) if word == "run" else dict):
                     raise Slip("needs a sentence" if word == "say" else "needs names with something after each, in { }")
                 self.checks += word in ("check", "transfer", "split")
-                if word in AGAIN:
-                    getattr(self, word)(about, f"{at}, {word}, step ")
+                if word in AGAIN or word == "decide" and "if" in about:
+                    getattr(self, word)(about, f"{at}, {word}, ")
                 else:
                     getattr(self, word)(about)
             except Slip as e:
@@ -109,7 +110,7 @@ class Rules:
             if word in self.kinds:
                 raise Slip(f"{word} is there already")
             if self.every.get(word, kind) != kind:
-                raise Slip(f"{word} is a {self.every[word]} in a repeat above, and here it is a {kind}. Give it another name")
+                raise Slip(f"{word} is a {self.every[word]} in the steps of a repeat or decide above, and here it is a {kind}. Give it another name")
         self.kinds[word] = self.every[word] = kind
         if step:
             self.steps.append(dict(word=word, kind=kind, **step))
@@ -324,11 +325,36 @@ class Rules:
             raise Slip(f"a text can be the same or not. It cannot be {how} another")
         return [left, how, right]
 
-    def decide(self, about):
+    def decide(self, about, where=None):
+        """One of two words, or, with if on top, one of two lists of steps."""
+        if where:
+            return self.one_way(about, where)
         for word, way in about.items():
             if not isinstance(way, dict) or set(way) != {"if", "then", "else"} or not all(isinstance(v, str) and v and "{" not in v for v in (way["then"], way["else"])):
                 raise Slip(f'write {word} as {{if: "{{owed}} more than 500", then: WAITS, else: OK}}. Both answers are plain words')
             self.new_word(word, "text", decide=self.compared(way["if"]), then=way["then"], otherwise=way["else"])
+
+    def one_way(self, about, where):
+        """A word that both ways give is known after them. When a way ends with say, so must the other, and the form is done."""
+        if extra := self.names(about, ("if", "then"), ("else",)):
+            raise Slip(f"does not know {', '.join(extra)} beside if, then and else")
+        test, outside, steps, ways, after, said = self.compared(about["if"]), self.kinds, self.steps, [], [], []
+        for way in ("then", "else"):
+            todo = about.get(way, [])
+            if not isinstance(todo, list) or not todo and way in about:
+                raise Slip(f"write under {way} a list of steps. For one of two words, write - decide: {{word: {{if: ..., then: ..., else: ...}}}}")
+            self.kinds, self.steps, self.said, self.deep = dict(outside), [], None, self.deep + 1
+            self.each(todo, f"{where}{way}, step ")
+            ways.append(self.steps)
+            after.append(self.kinds)
+            said.append(self.said is not None)
+            self.kinds, self.steps, self.said, self.deep = outside, steps, None, self.deep - 1
+        self.kinds = {w: k for w, k in after[0].items() if after[1].get(w) == k and (w in outside or w[0] != "_")}
+        self.steps.append(dict(way=test, then=ways[0], otherwise=ways[1]))
+        if any(said):
+            if not all(said):
+                raise Slip(f"then and else must both end with say, or neither. {'else' if said[0] else 'then'} has none")
+            self.said = True
 
     def check(self, about):
         kinds = [k for k in ("none in", "some in", "that", "no rows", *COMPARE) if k in about and k not in ("is", "is not")]
@@ -382,7 +408,7 @@ class Rules:
         words = list(picked) if len(set(picked.values())) == len(picked) else self.none("two words have the same column")
         found = dict(select=self.select(", ".join(shown), name, rows, by), words=words, none=none)
         self.steps = []
-        self.each(about["do"], where)
+        self.each(about["do"], f"{where}step ")
         inside, self.steps, self.kinds = self.steps, steps, outside
         if self.said is not None:
             raise Slip("say is the last step of the form, not of the steps that are repeated")
@@ -523,3 +549,5 @@ class Rules:
 
     def say(self, text):
         self.said = self.text(text)
+        if self.deep:
+            self.steps.append(dict(tell=self.said))
