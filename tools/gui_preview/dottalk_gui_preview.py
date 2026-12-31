@@ -419,6 +419,8 @@ class DotTalkPreview(tk.Tk):
             ("fr", "gui.locale.fr"),
             ("de", "gui.locale.de"),
             ("it", "gui.locale.it"),
+            ("pt-BR", "gui.locale.pt_br"),
+            ("nl", "gui.locale.nl"),
         )
 
     def set_language(self, locale_code: str) -> None:

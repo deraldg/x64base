@@ -172,7 +172,15 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:SET",
             "STATUS",
             "INFO",
-            "Message locale: {locale}\nSupported message locales: en-US, es, fr, de, it\nUsage: SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]"
+            "Message locale: {locale}\nSupported message locales: en-US, es, fr, de, it, pt-BR, nl\nReserved message locales (no texts yet, English is shown): ru, uk, ja, zh-CN, zh-TW, ko\nUsage: SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]"
+        },
+        {
+            MessageId::SetLanguageReservedText,
+            "SET_LANGUAGE_RESERVED_TEXT",
+            "COMMAND:SET",
+            "STATUS",
+            "INFO",
+            "{locale} is reserved: its message texts are not written yet. English is shown wherever a text is missing."
         },
         {
             MessageId::SetMessageCatalogProviderStatusText,
@@ -296,7 +304,7 @@ const std::vector<MessageDef>& all_messages()
 // Adjacent string literals concatenate after preprocessing, so this stays a
 // single compile-time constant.
 //
-// The descriptor and all five message locales are
+// The descriptor and all message locales are
 // generated from this one body; see the note by BEGIN2 for why that
 // matters and how the second copy was missed.
         {
@@ -355,12 +363,12 @@ const std::vector<MessageDef>& all_messages()
             "  SET INDEXTXN STATUS|CHECK\n"
             "  SET INDEXTXN USAGE|HELP|?\n"
             "  SET LANGUAGE\n"
-            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LANGUAGE CHECK|VALIDATE|CATALOG\n"
             "  SET LANGUAGE REPORT|EXPORT [locale]\n"
             "  SET LANGUAGE STATUS\n"
             "  SET LOCALE\n"
-            "  SET LOCALE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LOCALE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LOCALE CHECK|VALIDATE|CATALOG\n"
             "  SET LOCALE REPORT|EXPORT [locale]\n"
             "  SET LOCALE STATUS\n"
@@ -12058,7 +12066,8 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::SetMessageCatalogValidationGreenLabel, "en-US", "green" },
         { MessageId::SetMessageCatalogValidationIssuesFoundLabel, "en-US", "issues found" },
         { MessageId::SetMessageCatalogValidationStatusText, "en-US", "Message catalog validation: {status}\n  messages: {message_count}\n  text rows: {text_row_count}\n  locales: {locales}\n  issues: {issue_count}\n  boundary: report-only; no DBF, HELP DATA, CMDHELPCHK, source-mining, or catalog mutation." },
-        { MessageId::SetLanguageStatusText, "en-US", "Message locale: {locale}\nSupported message locales: en-US, es, fr, de, it\nUsage: SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
+        { MessageId::SetLanguageStatusText, "en-US", "Message locale: {locale}\nSupported message locales: en-US, es, fr, de, it, pt-BR, nl\nReserved message locales (no texts yet, English is shown): ru, uk, ja, zh-CN, zh-TW, ko\nUsage: SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
+        { MessageId::SetLanguageReservedText, "en-US", "{locale} is reserved: its message texts are not written yet. English is shown wherever a text is missing." },
         { MessageId::SetMessageCatalogProviderStatusText, "en-US", "Message catalog provider status:\n  mode: {mode}\n  active catalog present: {present}\n  active catalog loaded: {loaded}\n  message count: {message_count}\n  text row count: {text_row_count}\n  active dbf dir: {dbf_dir}\n  active indexes dir: {indexes_dir}\n  active lmdb dir: {lmdb_dir}\n  detail: {detail}\n  boundary: read-only status/load; no DBF/CDX/LMDB mutation; no runtime writeback" },
         { MessageId::SetLanguageActiveMessageEmissionText, "en-US", "SET LANGUAGE active message emission:\n  current locale: {locale}\n  provider mode: {mode}\n  active catalog loaded: {loaded}\n  symbol: HELP_HINT_COMMAND\n  fallback locale: en-US\n  text: {text}\n  boundary: read-only emission; no DBF/CDX/LMDB mutation; no runtime writeback" },
         { MessageId::SetLanguageActiveCatalogCheckText, "en-US", "SET LANGUAGE active catalog check:\n  current language: {locale}\n  message catalog mode: {mode}\n  active catalog present: {present}\n  active catalog loaded: {loaded}\n  message count: {message_count}\n  text row count: {text_row_count}\n  lookup symbol: MESSAGE_LOCALE_SET\n  lookup locale: {locale}\n  lookup text: {text}\n  runtime active catalog lookup proof: {proof}\n  boundary: read-only lookup; no DBF/CDX/LMDB mutation; no runtime writeback" },
@@ -12083,7 +12092,7 @@ const std::vector<MessageTextDef>& all_message_texts()
 // Adjacent string literals concatenate after preprocessing, so this stays a
 // single compile-time constant.
 //
-// The descriptor and all five message locales are
+// The descriptor and all message locales are
 // generated from this one body; see the note by BEGIN2 for why that
 // matters and how the second copy was missed.
         { MessageId::SetUsageText, "en-US",
@@ -12137,12 +12146,12 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  SET INDEXTXN STATUS|CHECK\n"
             "  SET INDEXTXN USAGE|HELP|?\n"
             "  SET LANGUAGE\n"
-            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LANGUAGE CHECK|VALIDATE|CATALOG\n"
             "  SET LANGUAGE REPORT|EXPORT [locale]\n"
             "  SET LANGUAGE STATUS\n"
             "  SET LOCALE\n"
-            "  SET LOCALE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LOCALE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LOCALE CHECK|VALIDATE|CATALOG\n"
             "  SET LOCALE REPORT|EXPORT [locale]\n"
             "  SET LOCALE STATUS\n"
@@ -12270,12 +12279,12 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  SET INDEXTXN STATUS|CHECK\n"
             "  SET INDEXTXN USAGE|HELP|?\n"
             "  SET LANGUAGE\n"
-            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LANGUAGE CHECK|VALIDATE|CATALOG\n"
             "  SET LANGUAGE REPORT|EXPORT [locale]\n"
             "  SET LANGUAGE STATUS\n"
             "  SET LOCALE\n"
-            "  SET LOCALE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LOCALE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LOCALE CHECK|VALIDATE|CATALOG\n"
             "  SET LOCALE REPORT|EXPORT [locale]\n"
             "  SET LOCALE STATUS\n"
@@ -12403,12 +12412,12 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  SET INDEXTXN STATUS|CHECK\n"
             "  SET INDEXTXN USAGE|HELP|?\n"
             "  SET LANGUAGE\n"
-            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LANGUAGE CHECK|VALIDATE|CATALOG\n"
             "  SET LANGUAGE REPORT|EXPORT [locale]\n"
             "  SET LANGUAGE STATUS\n"
             "  SET LOCALE\n"
-            "  SET LOCALE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LOCALE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LOCALE CHECK|VALIDATE|CATALOG\n"
             "  SET LOCALE REPORT|EXPORT [locale]\n"
             "  SET LOCALE STATUS\n"
@@ -12536,12 +12545,12 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  SET INDEXTXN STATUS|CHECK\n"
             "  SET INDEXTXN USAGE|HELP|?\n"
             "  SET LANGUAGE\n"
-            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LANGUAGE CHECK|VALIDATE|CATALOG\n"
             "  SET LANGUAGE REPORT|EXPORT [locale]\n"
             "  SET LANGUAGE STATUS\n"
             "  SET LOCALE\n"
-            "  SET LOCALE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LOCALE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LOCALE CHECK|VALIDATE|CATALOG\n"
             "  SET LOCALE REPORT|EXPORT [locale]\n"
             "  SET LOCALE STATUS\n"
@@ -12669,12 +12678,12 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  SET INDEXTXN STATUS|CHECK\n"
             "  SET INDEXTXN USAGE|HELP|?\n"
             "  SET LANGUAGE\n"
-            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LANGUAGE CHECK|VALIDATE|CATALOG\n"
             "  SET LANGUAGE REPORT|EXPORT [locale]\n"
             "  SET LANGUAGE STATUS\n"
             "  SET LOCALE\n"
-            "  SET LOCALE [TO] <en-US|es|fr|de|it|DEFAULT>\n"
+            "  SET LOCALE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
             "  SET LOCALE CHECK|VALIDATE|CATALOG\n"
             "  SET LOCALE REPORT|EXPORT [locale]\n"
             "  SET LOCALE STATUS\n"
@@ -12733,6 +12742,272 @@ const std::vector<MessageTextDef>& all_message_texts()
 #if (DOTTALK_HAS_XINDEX) || (DOTTALK_WITH_DEV) || (DOTTALK_WITH_INDEX)
             "\n"
             "Sviluppo / transizione:\n"
+#if DOTTALK_WITH_INDEX
+            "  SET CDX [TO] <container.cdx>\n"
+#endif
+#if DOTTALK_HAS_XINDEX
+            "  SET CNX [TO] <container.cnx>\n"
+#endif
+#if DOTTALK_WITH_DEV
+            "  SET FILTER TO <expr>\n"
+#endif
+#if DOTTALK_WITH_INDEX
+            "  SET LMDB <args...>\n"
+#endif
+#if DOTTALK_WITH_DEV
+            "  SET RELATION <args...>\n"
+            "  SET RELATIONS <args...>\n"
+#endif
+#endif
+        },
+        { MessageId::SetUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET\n"
+            "  SET USAGE\n"
+            "  SET <option> [args]\n"
+            "Opções públicas:\n"
+            "  SET ALTERNATE ON|OFF\n"
+            "  SET ALTERNATE TO <file>\n"
+            "  SET AUTOINC\n"
+            "  SET AUTOINC FIELD <name> [NEXT <n>] [STEP <s>]\n"
+            "  SET AUTOINC FIELD <name> OFF\n"
+            "  SET BLOBMAX\n"
+            "  SET BLOBMAX TO <bytes>|DEFAULT\n"
+            "  SET BLOBMAX STATUS\n"
+            "  SET CASE ON|OFF\n"
+            "  SET COLUMNAR\n"
+            "  SET COLUMNAR AUTO|ON|OFF\n"
+            "  SET COLUMNAR STATUS|CHECK\n"
+            "  SET COLUMNAR USAGE|HELP|?\n"
+            "  SET COMMIT CHUNK\n"
+            "  SET COMMIT CHUNK <rows>|OFF\n"
+            "  SET COMMIT CHUNK DEFAULT [<rows>]\n"
+            "  SET COMMIT CHUNK MB <n>\n"
+            "  SET COMMIT CHUNK STATUS\n"
+            "  SET COMMIT CHUNK USAGE|HELP|?\n"
+            "  SET CONSOLE ON|OFF\n"
+            "  SET DELETED ON|OFF\n"
+            "  SET DEVDIAG\n"
+            "  SET DEVDIAG ON|OFF\n"
+            "  SET DEVDIAG STATUS|CHECK\n"
+            "  SET DEVICE TO SCREEN|CONSOLE\n"
+            "  SET DEVICE TO FILE <path>\n"
+            "  SET DEVICE TO PRINTER [name]\n"
+            "  SET DEVICE TO NULL|OFF\n"
+            "  SET ECHO ON|OFF\n"
+            "  SET EDITOR TO <command>\n"
+            "  SET EDITOR TO DEFAULT\n"
+            "  SET EDITOR TO OFF\n"
+            "  SET ERRORSTOP\n"
+            "  SET ERRORSTOP [TO] OFF|WARNING|ERROR\n"
+#if DOTTALK_HAS_XINDEX
+            "  SET INDEX TO <file>\n"
+#endif
+            "  SET INDEXENGINE\n"
+            "  SET INDEXENGINE TO SORTED|BPTREE\n"
+            "  SET INDEXENGINE USAGE|HELP|?\n"
+            "  SET INDEXTXN\n"
+            "  SET INDEXTXN ON|OFF\n"
+            "  SET INDEXTXN STATUS|CHECK\n"
+            "  SET INDEXTXN USAGE|HELP|?\n"
+            "  SET LANGUAGE\n"
+            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
+            "  SET LANGUAGE CHECK|VALIDATE|CATALOG\n"
+            "  SET LANGUAGE REPORT|EXPORT [locale]\n"
+            "  SET LANGUAGE STATUS\n"
+            "  SET LOCALE\n"
+            "  SET LOCALE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
+            "  SET LOCALE CHECK|VALIDATE|CATALOG\n"
+            "  SET LOCALE REPORT|EXPORT [locale]\n"
+            "  SET LOCALE STATUS\n"
+            "  SET LOCKESCALATE\n"
+            "  SET LOCKESCALATE TO <rows>|OFF|DEFAULT\n"
+            "  SET LOCKESCALATE STATUS\n"
+            "  SET LOCKESCALATE USAGE|HELP|?\n"
+            "  SET MEMORY\n"
+            "  SET MEMORY <MB>|AUTO\n"
+            "  SET MEMORY DEFAULT [<MB>|AUTO]\n"
+            "  SET MEMORY STATUS\n"
+            "  SET MEMORY USAGE|HELP|?\n"
+            "  SET MESSAGE CATALOG CHECK|STATUS\n"
+            "  SET MESSAGE PROOF <args>\n"
+            "  SET MESSAGE EMIT <symbol> [LOCALE <locale>]\n"
+            "  SET MODE\n"
+            "  SET MODE [TO] NATIVE|SQL|OTHER\n"
+            "  SET NEAR ON|OFF\n"
+            "  SET OPTIMIZE ON|OFF\n"
+            "  SET OPTIMIZE REPORT ON|OFF\n"
+            "  SET OPTIMIZE REPORT\n"
+            "  SET OPTIMIZE\n"
+#if DOTTALK_HAS_XINDEX
+            "  SET ORDER TO [TAG] <tag> [ASC|DESC|ASCENDING|DESCENDING]\n"
+            "  SET ORDER TO 0\n"
+#endif
+            "  SET PAGING ON|OFF\n"
+            "  SET PARALLEL\n"
+            "  SET PARALLEL <n>|ON|OFF\n"
+            "  SET PARALLEL DEFAULT <n>\n"
+            "  SET PARALLEL STATUS|CHECK\n"
+            "  SET PARALLEL USAGE|HELP|?\n"
+            "  SET PATH <slot> <path>\n"
+            "  SET POLLING ON|OFF\n"
+            "  SET PRINT ON|OFF\n"
+            "  SET PRINT TO <file>\n"
+            "  SET RECURSION\n"
+            "  SET RECURSION ON|OFF\n"
+            "  SET REPROCESS\n"
+            "  SET REPROCESS TO <ms>|OFF\n"
+            "  SET REPROCESS STATUS\n"
+            "  SET REPROCESS USAGE|HELP|?\n"
+            "  SET TABLE BUFFER ON|OFF\n"
+            "  SET TABLE BUFFER ON|OFF ALL\n"
+            "  SET TALK ON|OFF\n"
+            "  SET TIMER ON|OFF\n"
+            "  SET TXNABORT\n"
+            "  SET TXNABORT ON|OFF\n"
+            "  SET TXNABORT STATUS\n"
+            "  SET UNIQUE FIELD <name> ON|OFF\n"
+            "  SET UNIQUE FIELD <name> PRIMARY\n"
+            "  SET VERBOSE\n"
+            "  SET VERBOSE ON|OFF\n"
+            "  SET VERBOSE STATUS|CHECK\n"
+            "  SET WRAP ON|OFF\n"
+#if (DOTTALK_HAS_XINDEX) || (DOTTALK_WITH_DEV) || (DOTTALK_WITH_INDEX)
+            "\n"
+            "Desenvolvimento / transição:\n"
+#if DOTTALK_WITH_INDEX
+            "  SET CDX [TO] <container.cdx>\n"
+#endif
+#if DOTTALK_HAS_XINDEX
+            "  SET CNX [TO] <container.cnx>\n"
+#endif
+#if DOTTALK_WITH_DEV
+            "  SET FILTER TO <expr>\n"
+#endif
+#if DOTTALK_WITH_INDEX
+            "  SET LMDB <args...>\n"
+#endif
+#if DOTTALK_WITH_DEV
+            "  SET RELATION <args...>\n"
+            "  SET RELATIONS <args...>\n"
+#endif
+#endif
+        },
+        { MessageId::SetUsageText, "nl",
+            "Gebruik:\n"
+            "  SET\n"
+            "  SET USAGE\n"
+            "  SET <option> [args]\n"
+            "Openbare opties:\n"
+            "  SET ALTERNATE ON|OFF\n"
+            "  SET ALTERNATE TO <file>\n"
+            "  SET AUTOINC\n"
+            "  SET AUTOINC FIELD <name> [NEXT <n>] [STEP <s>]\n"
+            "  SET AUTOINC FIELD <name> OFF\n"
+            "  SET BLOBMAX\n"
+            "  SET BLOBMAX TO <bytes>|DEFAULT\n"
+            "  SET BLOBMAX STATUS\n"
+            "  SET CASE ON|OFF\n"
+            "  SET COLUMNAR\n"
+            "  SET COLUMNAR AUTO|ON|OFF\n"
+            "  SET COLUMNAR STATUS|CHECK\n"
+            "  SET COLUMNAR USAGE|HELP|?\n"
+            "  SET COMMIT CHUNK\n"
+            "  SET COMMIT CHUNK <rows>|OFF\n"
+            "  SET COMMIT CHUNK DEFAULT [<rows>]\n"
+            "  SET COMMIT CHUNK MB <n>\n"
+            "  SET COMMIT CHUNK STATUS\n"
+            "  SET COMMIT CHUNK USAGE|HELP|?\n"
+            "  SET CONSOLE ON|OFF\n"
+            "  SET DELETED ON|OFF\n"
+            "  SET DEVDIAG\n"
+            "  SET DEVDIAG ON|OFF\n"
+            "  SET DEVDIAG STATUS|CHECK\n"
+            "  SET DEVICE TO SCREEN|CONSOLE\n"
+            "  SET DEVICE TO FILE <path>\n"
+            "  SET DEVICE TO PRINTER [name]\n"
+            "  SET DEVICE TO NULL|OFF\n"
+            "  SET ECHO ON|OFF\n"
+            "  SET EDITOR TO <command>\n"
+            "  SET EDITOR TO DEFAULT\n"
+            "  SET EDITOR TO OFF\n"
+            "  SET ERRORSTOP\n"
+            "  SET ERRORSTOP [TO] OFF|WARNING|ERROR\n"
+#if DOTTALK_HAS_XINDEX
+            "  SET INDEX TO <file>\n"
+#endif
+            "  SET INDEXENGINE\n"
+            "  SET INDEXENGINE TO SORTED|BPTREE\n"
+            "  SET INDEXENGINE USAGE|HELP|?\n"
+            "  SET INDEXTXN\n"
+            "  SET INDEXTXN ON|OFF\n"
+            "  SET INDEXTXN STATUS|CHECK\n"
+            "  SET INDEXTXN USAGE|HELP|?\n"
+            "  SET LANGUAGE\n"
+            "  SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
+            "  SET LANGUAGE CHECK|VALIDATE|CATALOG\n"
+            "  SET LANGUAGE REPORT|EXPORT [locale]\n"
+            "  SET LANGUAGE STATUS\n"
+            "  SET LOCALE\n"
+            "  SET LOCALE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
+            "  SET LOCALE CHECK|VALIDATE|CATALOG\n"
+            "  SET LOCALE REPORT|EXPORT [locale]\n"
+            "  SET LOCALE STATUS\n"
+            "  SET LOCKESCALATE\n"
+            "  SET LOCKESCALATE TO <rows>|OFF|DEFAULT\n"
+            "  SET LOCKESCALATE STATUS\n"
+            "  SET LOCKESCALATE USAGE|HELP|?\n"
+            "  SET MEMORY\n"
+            "  SET MEMORY <MB>|AUTO\n"
+            "  SET MEMORY DEFAULT [<MB>|AUTO]\n"
+            "  SET MEMORY STATUS\n"
+            "  SET MEMORY USAGE|HELP|?\n"
+            "  SET MESSAGE CATALOG CHECK|STATUS\n"
+            "  SET MESSAGE PROOF <args>\n"
+            "  SET MESSAGE EMIT <symbol> [LOCALE <locale>]\n"
+            "  SET MODE\n"
+            "  SET MODE [TO] NATIVE|SQL|OTHER\n"
+            "  SET NEAR ON|OFF\n"
+            "  SET OPTIMIZE ON|OFF\n"
+            "  SET OPTIMIZE REPORT ON|OFF\n"
+            "  SET OPTIMIZE REPORT\n"
+            "  SET OPTIMIZE\n"
+#if DOTTALK_HAS_XINDEX
+            "  SET ORDER TO [TAG] <tag> [ASC|DESC|ASCENDING|DESCENDING]\n"
+            "  SET ORDER TO 0\n"
+#endif
+            "  SET PAGING ON|OFF\n"
+            "  SET PARALLEL\n"
+            "  SET PARALLEL <n>|ON|OFF\n"
+            "  SET PARALLEL DEFAULT <n>\n"
+            "  SET PARALLEL STATUS|CHECK\n"
+            "  SET PARALLEL USAGE|HELP|?\n"
+            "  SET PATH <slot> <path>\n"
+            "  SET POLLING ON|OFF\n"
+            "  SET PRINT ON|OFF\n"
+            "  SET PRINT TO <file>\n"
+            "  SET RECURSION\n"
+            "  SET RECURSION ON|OFF\n"
+            "  SET REPROCESS\n"
+            "  SET REPROCESS TO <ms>|OFF\n"
+            "  SET REPROCESS STATUS\n"
+            "  SET REPROCESS USAGE|HELP|?\n"
+            "  SET TABLE BUFFER ON|OFF\n"
+            "  SET TABLE BUFFER ON|OFF ALL\n"
+            "  SET TALK ON|OFF\n"
+            "  SET TIMER ON|OFF\n"
+            "  SET TXNABORT\n"
+            "  SET TXNABORT ON|OFF\n"
+            "  SET TXNABORT STATUS\n"
+            "  SET UNIQUE FIELD <name> ON|OFF\n"
+            "  SET UNIQUE FIELD <name> PRIMARY\n"
+            "  SET VERBOSE\n"
+            "  SET VERBOSE ON|OFF\n"
+            "  SET VERBOSE STATUS|CHECK\n"
+            "  SET WRAP ON|OFF\n"
+#if (DOTTALK_HAS_XINDEX) || (DOTTALK_WITH_DEV) || (DOTTALK_WITH_INDEX)
+            "\n"
+            "Ontwikkeling / overgang:\n"
 #if DOTTALK_WITH_INDEX
             "  SET CDX [TO] <container.cdx>\n"
 #endif
@@ -19288,10 +19563,10 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::SetLanguageActiveMessageEmissionText, "fr", "SET LANGUAGE, émission active des messages :\n  langue actuelle : {locale}\n  mode du fournisseur : {mode}\n  catalogue actif chargé : {loaded}\n  symbole : HELP_HINT_COMMAND\n  langue de secours : en-US\n  texte : {text}\n  limite : émission en lecture seule; aucune modification DBF/CDX/LMDB ni écriture à l’exécution" },
         { MessageId::SetLanguageActiveMessageEmissionText, "de", "SET LANGUAGE, aktive Nachrichtenausgabe:\n  aktuelle Sprache: {locale}\n  Anbietermodus: {mode}\n  aktiver Katalog geladen: {loaded}\n  Symbol: HELP_HINT_COMMAND\n  Ersatzsprache: en-US\n  Text: {text}\n  Grenze: Ausgabe nur lesend; keine DBF/CDX/LMDB-Änderung, kein Zurückschreiben zur Laufzeit" },
         { MessageId::SetLanguageActiveMessageEmissionText, "it", "SET LANGUAGE, emissione attiva dei messaggi:\n  lingua corrente: {locale}\n  modalità del fornitore: {mode}\n  catalogo attivo caricato: {loaded}\n  simbolo: HELP_HINT_COMMAND\n  lingua di riserva: en-US\n  testo: {text}\n  limite: emissione in sola lettura; nessuna modifica a DBF/CDX/LMDB né scrittura in esecuzione" },
-        { MessageId::SetLanguageStatusText, "es", "Idioma de los mensajes: {locale}\nIdiomas de mensajes disponibles: en-US, es, fr, de, it\nUso: SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
-        { MessageId::SetLanguageStatusText, "fr", "Langue des messages : {locale}\nLangues des messages disponibles : en-US, es, fr, de, it\nUtilisation : SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
-        { MessageId::SetLanguageStatusText, "de", "Nachrichtensprache: {locale}\nUnterstützte Nachrichtensprachen: en-US, es, fr, de, it\nVerwendung: SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
-        { MessageId::SetLanguageStatusText, "it", "Lingua dei messaggi: {locale}\nLingue dei messaggi supportate: en-US, es, fr, de, it\nUso: SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
+        { MessageId::SetLanguageStatusText, "es", "Idioma de los mensajes: {locale}\nIdiomas de mensajes disponibles: en-US, es, fr, de, it, pt-BR, nl\nIdiomas reservados (aún sin textos, se muestra el inglés): ru, uk, ja, zh-CN, zh-TW, ko\nUso: SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
+        { MessageId::SetLanguageStatusText, "fr", "Langue des messages : {locale}\nLangues des messages disponibles : en-US, es, fr, de, it, pt-BR, nl\nLangues réservées (pas encore de textes, l’anglais est affiché) : ru, uk, ja, zh-CN, zh-TW, ko\nUtilisation : SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
+        { MessageId::SetLanguageStatusText, "de", "Nachrichtensprache: {locale}\nUnterstützte Nachrichtensprachen: en-US, es, fr, de, it, pt-BR, nl\nReservierte Sprachen (noch ohne Texte, Englisch wird angezeigt): ru, uk, ja, zh-CN, zh-TW, ko\nVerwendung: SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
+        { MessageId::SetLanguageStatusText, "it", "Lingua dei messaggi: {locale}\nLingue dei messaggi supportate: en-US, es, fr, de, it, pt-BR, nl\nLingue riservate (ancora senza testi, si mostra l’inglese): ru, uk, ja, zh-CN, zh-TW, ko\nUso: SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LOCALE   [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n       SET LANGUAGE CHECK\n       SET LOCALE CHECK\n       SET LANGUAGE REPORT [locale]\n       SET LOCALE REPORT [locale]" },
         { MessageId::SetMessageCatalogProviderStatusText, "es", "Estado del proveedor del catálogo de mensajes:\n  modo: {mode}\n  catálogo activo presente: {present}\n  catálogo activo cargado: {loaded}\n  número de mensajes: {message_count}\n  número de filas de texto: {text_row_count}\n  directorio DBF activo: {dbf_dir}\n  directorio de índices activo: {indexes_dir}\n  directorio LMDB activo: {lmdb_dir}\n  detalle: {detail}\n  límite: estado y carga de solo lectura; sin modificar DBF/CDX/LMDB ni guardar cambios en ejecución" },
         { MessageId::SetMessageCatalogProviderStatusText, "fr", "État du fournisseur du catalogue de messages :\n  mode : {mode}\n  catalogue actif présent : {present}\n  catalogue actif chargé : {loaded}\n  nombre de messages : {message_count}\n  nombre de lignes de texte : {text_row_count}\n  dossier DBF actif : {dbf_dir}\n  dossier des index actif : {indexes_dir}\n  dossier LMDB actif : {lmdb_dir}\n  détail : {detail}\n  limite : état et chargement en lecture seule; aucune modification DBF/CDX/LMDB ni écriture à l’exécution" },
         { MessageId::SetMessageCatalogProviderStatusText, "de", "Status des Nachrichtenkataloganbieters:\n  Modus: {mode}\n  aktiver Katalog vorhanden: {present}\n  aktiver Katalog geladen: {loaded}\n  Nachrichtenanzahl: {message_count}\n  Anzahl der Textzeilen: {text_row_count}\n  aktives DBF-Verzeichnis: {dbf_dir}\n  aktives Indexverzeichnis: {indexes_dir}\n  aktives LMDB-Verzeichnis: {lmdb_dir}\n  Detail: {detail}\n  Grenze: Status und Laden nur lesend; keine DBF/CDX/LMDB-Änderung, kein Zurückschreiben zur Laufzeit" },
@@ -34055,7 +34330,9681 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ScriptUnclosedBlockError, "es", "SCRIPT: {file}:{line}: error: el bloque {opener} no está cerrado; falta {closer} antes del final del script." },
         { MessageId::ScriptUnclosedBlockError, "fr", "SCRIPT: {file}:{line}: erreur : le bloc {opener} n’est pas fermé ; il manque {closer} avant la fin du script." },
         { MessageId::ScriptUnclosedBlockError, "de", "SCRIPT: {file}:{line}: Fehler: Der Block {opener} ist nicht geschlossen; {closer} fehlt vor dem Ende des Skripts." },
-        { MessageId::ScriptUnclosedBlockError, "it", "SCRIPT: {file}:{line}: errore: il blocco {opener} non è chiuso; manca {closer} prima della fine dello script." }
+        { MessageId::ScriptUnclosedBlockError, "it", "SCRIPT: {file}:{line}: errore: il blocco {opener} non è chiuso; manca {closer} prima della fine dello script." },
+
+        // AIF-060: Brazilian Portuguese and Dutch. Machine translated, not read
+        // by a native speaker. Command words, syntax, {placeholders} and status
+        // codes stay as in en-US.
+        { MessageId::SetLanguageReservedText, "es", "{locale} está reservado: sus textos de mensajes aún no están escritos. Donde falta un texto se muestra el inglés." },
+        { MessageId::SetLanguageReservedText, "fr", "{locale} est réservé : ses textes de messages ne sont pas encore écrits. L’anglais est affiché là où un texte manque." },
+        { MessageId::SetLanguageReservedText, "de", "{locale} ist reserviert: Die Nachrichtentexte sind noch nicht geschrieben. Wo ein Text fehlt, wird Englisch angezeigt." },
+        { MessageId::SetLanguageReservedText, "it", "{locale} è riservato: i testi dei messaggi non sono ancora scritti. Dove manca un testo si mostra l’inglese." },
+        { MessageId::HelpHintCommand, "pt-BR", "Digite HELP {command} para mais informações." },
+        { MessageId::HelpHintCommand, "nl", "Typ HELP {command} voor meer informatie." },
+        { MessageId::MessageRoutingProofLine, "pt-BR", "Prova de roteamento da mensagem: {provider} {symbol}" },
+        { MessageId::MessageRoutingProofLine, "nl", "Bewijs van berichtroutering: {provider} {symbol}" },
+        { MessageId::MessageLocaleSet, "pt-BR", "O idioma das mensagens é {locale}" },
+        { MessageId::MessageLocaleSet, "nl", "De berichttaal is {locale}" },
+        { MessageId::SetMessageCatalogValidationGreenLabel, "pt-BR", "sem problemas" },
+        { MessageId::SetMessageCatalogValidationGreenLabel, "nl", "in orde" },
+        { MessageId::SetMessageCatalogValidationIssuesFoundLabel, "pt-BR", "problemas encontrados" },
+        { MessageId::SetMessageCatalogValidationIssuesFoundLabel, "nl", "problemen gevonden" },
+        { MessageId::SetMessageCatalogValidationStatusText, "pt-BR",
+            "Validação do catálogo de mensagens: {status}\n"
+            "  mensagens: {message_count}\n"
+            "  linhas de texto: {text_row_count}\n"
+            "  idiomas: {locales}\n"
+            "  problemas: {issue_count}\n"
+            "  limite: somente relatório; não altera DBF, HELP DATA, CMDHELPCHK, extração do código-fonte nem o catálogo." },
+        { MessageId::SetMessageCatalogValidationStatusText, "nl",
+            "Controle van de berichtencatalogus: {status}\n"
+            "  berichten: {message_count}\n"
+            "  tekstregels: {text_row_count}\n"
+            "  talen: {locales}\n"
+            "  problemen: {issue_count}\n"
+            "  grens: alleen rapport; geen wijziging van DBF, HELP DATA, CMDHELPCHK, broncode-extractie of catalogus." },
+        { MessageId::SetLanguageStatusText, "pt-BR",
+            "Idioma das mensagens: {locale}\n"
+            "Idiomas de mensagens disponíveis: en-US, es, fr, de, it, pt-BR, nl\n"
+            "Idiomas reservados (ainda sem textos, o inglês é mostrado): ru, uk, ja, zh-CN, zh-TW, ko\n"
+            "Uso: SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
+            "     SET LOCALE   [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
+            "     SET LANGUAGE CHECK\n"
+            "     SET LOCALE CHECK\n"
+            "     SET LANGUAGE REPORT [locale]\n"
+            "     SET LOCALE REPORT [locale]" },
+        { MessageId::SetLanguageStatusText, "nl",
+            "Berichttaal: {locale}\n"
+            "Beschikbare berichttalen: en-US, es, fr, de, it, pt-BR, nl\n"
+            "Gereserveerde talen (nog geen teksten, Engels wordt getoond): ru, uk, ja, zh-CN, zh-TW, ko\n"
+            "Gebruik: SET LANGUAGE [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
+            "         SET LOCALE   [TO] <en-US|es|fr|de|it|pt-BR|nl|DEFAULT>\n"
+            "         SET LANGUAGE CHECK\n"
+            "         SET LOCALE CHECK\n"
+            "         SET LANGUAGE REPORT [locale]\n"
+            "         SET LOCALE REPORT [locale]" },
+        { MessageId::SetLanguageReservedText, "pt-BR", "{locale} está reservado: seus textos de mensagens ainda não foram escritos. Onde falta um texto, aparece o inglês." },
+        { MessageId::SetLanguageReservedText, "nl", "{locale} is gereserveerd: de berichtteksten zijn nog niet geschreven. Waar een tekst ontbreekt, wordt Engels getoond." },
+        { MessageId::SetMessageCatalogProviderStatusText, "pt-BR",
+            "Estado do provedor do catálogo de mensagens:\n"
+            "  modo: {mode}\n"
+            "  catálogo ativo presente: {present}\n"
+            "  catálogo ativo carregado: {loaded}\n"
+            "  número de mensagens: {message_count}\n"
+            "  número de linhas de texto: {text_row_count}\n"
+            "  pasta DBF ativa: {dbf_dir}\n"
+            "  pasta de índices ativa: {indexes_dir}\n"
+            "  pasta LMDB ativa: {lmdb_dir}\n"
+            "  detalhe: {detail}\n"
+            "  limite: estado e carga somente leitura; não altera DBF/CDX/LMDB; nada é gravado em execução" },
+        { MessageId::SetMessageCatalogProviderStatusText, "nl",
+            "Status van de provider van de berichtencatalogus:\n"
+            "  modus: {mode}\n"
+            "  actieve catalogus aanwezig: {present}\n"
+            "  actieve catalogus geladen: {loaded}\n"
+            "  aantal berichten: {message_count}\n"
+            "  aantal tekstregels: {text_row_count}\n"
+            "  actieve DBF-map: {dbf_dir}\n"
+            "  actieve indexmap: {indexes_dir}\n"
+            "  actieve LMDB-map: {lmdb_dir}\n"
+            "  detail: {detail}\n"
+            "  grens: status en laden zijn alleen-lezen; geen wijziging van DBF/CDX/LMDB; niets wordt tijdens de uitvoering teruggeschreven" },
+        { MessageId::SetLanguageActiveMessageEmissionText, "pt-BR",
+            "Emissão de mensagem ativa por SET LANGUAGE:\n"
+            "  idioma atual: {locale}\n"
+            "  modo do provedor: {mode}\n"
+            "  catálogo ativo carregado: {loaded}\n"
+            "  símbolo: HELP_HINT_COMMAND\n"
+            "  idioma de reserva: en-US\n"
+            "  texto: {text}\n"
+            "  limite: emissão somente leitura; não altera DBF/CDX/LMDB; nada é gravado em execução" },
+        { MessageId::SetLanguageActiveMessageEmissionText, "nl",
+            "Actieve berichtuitvoer van SET LANGUAGE:\n"
+            "  huidige taal: {locale}\n"
+            "  providermodus: {mode}\n"
+            "  actieve catalogus geladen: {loaded}\n"
+            "  symbool: HELP_HINT_COMMAND\n"
+            "  terugvaltaal: en-US\n"
+            "  tekst: {text}\n"
+            "  grens: uitvoer is alleen-lezen; geen wijziging van DBF/CDX/LMDB; niets wordt tijdens de uitvoering teruggeschreven" },
+        { MessageId::SetLanguageActiveCatalogCheckText, "pt-BR",
+            "Verificação do catálogo ativo por SET LANGUAGE:\n"
+            "  idioma atual: {locale}\n"
+            "  modo do catálogo de mensagens: {mode}\n"
+            "  catálogo ativo presente: {present}\n"
+            "  catálogo ativo carregado: {loaded}\n"
+            "  número de mensagens: {message_count}\n"
+            "  número de linhas de texto: {text_row_count}\n"
+            "  símbolo consultado: MESSAGE_LOCALE_SET\n"
+            "  idioma consultado: {locale}\n"
+            "  texto encontrado: {text}\n"
+            "  prova de consulta ao catálogo ativo em execução: {proof}\n"
+            "  limite: consulta somente leitura; não altera DBF/CDX/LMDB; nada é gravado em execução" },
+        { MessageId::SetLanguageActiveCatalogCheckText, "nl",
+            "Controle van de actieve catalogus door SET LANGUAGE:\n"
+            "  huidige taal: {locale}\n"
+            "  modus van de berichtencatalogus: {mode}\n"
+            "  actieve catalogus aanwezig: {present}\n"
+            "  actieve catalogus geladen: {loaded}\n"
+            "  aantal berichten: {message_count}\n"
+            "  aantal tekstregels: {text_row_count}\n"
+            "  opgezocht symbool: MESSAGE_LOCALE_SET\n"
+            "  opgezochte taal: {locale}\n"
+            "  gevonden tekst: {text}\n"
+            "  bewijs van opzoeken in de actieve catalogus: {proof}\n"
+            "  grens: opzoeken is alleen-lezen; geen wijziging van DBF/CDX/LMDB; niets wordt tijdens de uitvoering teruggeschreven" },
+        { MessageId::SetMessageProofUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET MESSAGE PROOF ON\n"
+            "  SET MESSAGE PROOF OFF\n"
+            "  SET MESSAGE PROOF CHECK" },
+        { MessageId::SetMessageProofUsageText, "nl",
+            "Gebruik:\n"
+            "  SET MESSAGE PROOF ON\n"
+            "  SET MESSAGE PROOF OFF\n"
+            "  SET MESSAGE PROOF CHECK" },
+        { MessageId::SetMessageEmitUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET MESSAGE CATALOG CHECK\n"
+            "  SET MESSAGE PROOF ON|OFF|CHECK\n"
+            "  SET MESSAGE EMIT <symbol> [LOCALE <locale>] [ARG <name> <value>]" },
+        { MessageId::SetMessageEmitUsageText, "nl",
+            "Gebruik:\n"
+            "  SET MESSAGE CATALOG CHECK\n"
+            "  SET MESSAGE PROOF ON|OFF|CHECK\n"
+            "  SET MESSAGE EMIT <symbol> [LOCALE <locale>] [ARG <name> <value>]" },
+        { MessageId::SetMessageEmitStatusText, "pt-BR",
+            "SET MESSAGE EMIT:\n"
+            "  idioma atual: {current_locale}\n"
+            "  modo do provedor: {mode}\n"
+            "  catálogo ativo presente: {present}\n"
+            "  catálogo ativo carregado: {loaded}\n"
+            "  número de mensagens: {message_count}\n"
+            "  número de linhas de texto: {text_row_count}\n"
+            "  símbolo: {symbol}\n"
+            "  idioma: {locale}\n"
+            "  argumento de substituição fornecido: {placeholder_arg}\n"
+            "  prova de substituição: {substituted}\n"
+            "  texto: {text}\n"
+            "  prova de emissão controlada em execução: {proof}\n"
+            "  limite: emissão de diagnóstico explícita; não altera DBF/CDX/LMDB; nada é gravado em execução" },
+        { MessageId::SetMessageEmitStatusText, "nl",
+            "SET MESSAGE EMIT:\n"
+            "  huidige taal: {current_locale}\n"
+            "  providermodus: {mode}\n"
+            "  actieve catalogus aanwezig: {present}\n"
+            "  actieve catalogus geladen: {loaded}\n"
+            "  aantal berichten: {message_count}\n"
+            "  aantal tekstregels: {text_row_count}\n"
+            "  symbool: {symbol}\n"
+            "  taal: {locale}\n"
+            "  invulargument opgegeven: {placeholder_arg}\n"
+            "  bewijs van invulling: {substituted}\n"
+            "  tekst: {text}\n"
+            "  bewijs van gecontroleerde uitvoer: {proof}\n"
+            "  grens: expliciete diagnostische uitvoer; geen wijziging van DBF/CDX/LMDB; niets wordt tijdens de uitvoering teruggeschreven" },
+        { MessageId::SetMessageCatalogReportHeaderText, "pt-BR",
+            "Relatório do catálogo de mensagens: somente relatório\n"
+            "  esquema previsto: SYSTEM_MESSAGES + SYSTEM_MESSAGE_TEXT\n"
+            "  mensagens: {message_count}\n"
+            "  linhas de texto: {text_row_count}\n"
+            "  idiomas: {locales}\n"
+            "  problemas de validação: {issue_count}\n"
+            "  limite: somente relatório no console; não altera DBF, HELP DATA, CMDHELPCHK, extração do código-fonte, arquivos nem o catálogo." },
+        { MessageId::SetMessageCatalogReportHeaderText, "nl",
+            "Rapport van de berichtencatalogus: alleen rapport\n"
+            "  beoogd schema: SYSTEM_MESSAGES + SYSTEM_MESSAGE_TEXT\n"
+            "  berichten: {message_count}\n"
+            "  tekstregels: {text_row_count}\n"
+            "  talen: {locales}\n"
+            "  controleproblemen: {issue_count}\n"
+            "  grens: alleen consolerapport; geen wijziging van DBF, HELP DATA, CMDHELPCHK, broncode-extractie, bestanden of catalogus." },
+        { MessageId::SetMessageCatalogReportLocaleFilterLine, "pt-BR", "  filtro de idioma: {locale}" },
+        { MessageId::SetMessageCatalogReportLocaleFilterLine, "nl", "  taalfilter: {locale}" },
+        { MessageId::SetMessageCatalogReportSystemMessagesTitle, "pt-BR", "Prévia de SYSTEM_MESSAGES:" },
+        { MessageId::SetMessageCatalogReportSystemMessagesTitle, "nl", "Voorbeeld van SYSTEM_MESSAGES:" },
+        { MessageId::SetMessageCatalogReportMessageRow, "pt-BR", "  {key} | proprietário={owner} | categoria={category} | gravidade={severity}" },
+        { MessageId::SetMessageCatalogReportMessageRow, "nl", "  {key} | eigenaar={owner} | categorie={category} | ernst={severity}" },
+        { MessageId::SetMessageCatalogReportSystemMessageTextTitle, "pt-BR", "Prévia de SYSTEM_MESSAGE_TEXT:" },
+        { MessageId::SetMessageCatalogReportSystemMessageTextTitle, "nl", "Voorbeeld van SYSTEM_MESSAGE_TEXT:" },
+        { MessageId::SetMessageCatalogReportNoMatchingTextRows, "pt-BR", "<nenhuma linha de texto correspondente>" },
+        { MessageId::SetMessageCatalogReportNoMatchingTextRows, "nl", "<geen overeenkomende tekstregels>" },
+        { MessageId::SetMessageCatalogReportTextRow, "pt-BR", "  {key}:{value}" },
+        { MessageId::SetMessageCatalogReportTextRow, "nl", "  {key}:{value}" },
+        { MessageId::SetMessageCatalogValidationIssueRowText, "pt-BR", "  {code} chave={key} idioma={locale} detalhe={detail}" },
+        { MessageId::SetMessageCatalogValidationIssueRowText, "nl", "  {code} sleutel={key} taal={locale} detail={detail}" },
+        { MessageId::SetTableBufferUsageText, "pt-BR", "Uso: SET TABLE BUFFER ON|OFF [ALL]" },
+        { MessageId::SetTableBufferUsageText, "nl", "Gebruik: SET TABLE BUFFER ON|OFF [ALL]" },
+        { MessageId::SetTableBufferEngineUnavailableText, "pt-BR", "TABLE BUFFER: motor não disponível." },
+        { MessageId::SetTableBufferEngineUnavailableText, "nl", "TABLE BUFFER: engine niet beschikbaar." },
+        { MessageId::SetTableBufferAllStatusText, "pt-BR", "TABLE BUFFER: {state} para as áreas abertas: {count}." },
+        { MessageId::SetTableBufferAllStatusText, "nl", "TABLE BUFFER: {state} voor open gebieden: {count}." },
+        { MessageId::SetTableBufferCannotDetermineCurrentAreaText, "pt-BR", "TABLE BUFFER: não é possível determinar a área atual." },
+        { MessageId::SetTableBufferCannotDetermineCurrentAreaText, "nl", "TABLE BUFFER: het huidige gebied kan niet worden bepaald." },
+        { MessageId::SetTableBufferAreaStatusText, "pt-BR", "TABLE BUFFER: {state} (área {area})" },
+        { MessageId::SetTableBufferAreaStatusText, "nl", "TABLE BUFFER: {state} (gebied {area})" },
+        { MessageId::TableBufferUsageText, "pt-BR",
+            "Uso:\n"
+            "  TABLE\n"
+            "  TABLE ALL\n"
+            "  TABLE STATUS [ALL]\n"
+            "  TABLE BUFFER ON [PERSISTENT|RAM] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER OFF [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER PERSISTENT [ON|OFF] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER DIRTY [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER CLEAN [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STALE [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STATUS [area|ALL]\n"
+            "  TABLE BUFFER DUMP [area|ALL]\n"
+            "  TABLE BUFFER TESTADD <recno> [flags] [field1] [value]\n"
+            "  TABLE BUFFER RESET\n"
+            "Compatibilidade com versões antigas:\n"
+            "  TABLE ON|OFF|DIRTY|CLEAN|STALE|FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE ONALL|OFFALL|DIRTYALL|CLEANALL|STALEALL|FRESHALL" },
+        { MessageId::TableBufferUsageText, "nl",
+            "Gebruik:\n"
+            "  TABLE\n"
+            "  TABLE ALL\n"
+            "  TABLE STATUS [ALL]\n"
+            "  TABLE BUFFER ON [PERSISTENT|RAM] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER OFF [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER PERSISTENT [ON|OFF] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER DIRTY [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER CLEAN [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STALE [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STATUS [area|ALL]\n"
+            "  TABLE BUFFER DUMP [area|ALL]\n"
+            "  TABLE BUFFER TESTADD <recno> [flags] [field1] [value]\n"
+            "  TABLE BUFFER RESET\n"
+            "Compatibiliteit met oudere versies:\n"
+            "  TABLE ON|OFF|DIRTY|CLEAN|STALE|FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE ONALL|OFFALL|DIRTYALL|CLEANALL|STALEALL|FRESHALL" },
+        { MessageId::TableBufferTestAddUsageText, "pt-BR", "Uso: TABLE BUFFER TESTADD <recno> [flags] [field1] [value]" },
+        { MessageId::TableBufferTestAddUsageText, "nl", "Gebruik: TABLE BUFFER TESTADD <recno> [flags] [field1] [value]" },
+        { MessageId::TableBufferAreasAllTitleText, "pt-BR", "áreas 0..{last}" },
+        { MessageId::TableBufferAreasAllTitleText, "nl", "gebieden 0..{last}" },
+        { MessageId::TableBufferOccupiedAreasTitleText, "pt-BR", "somente áreas ocupadas" },
+        { MessageId::TableBufferOccupiedAreasTitleText, "nl", "alleen bezette gebieden" },
+        { MessageId::TableBufferAreasUpdatedText, "pt-BR", "áreas atualizadas: {count}." },
+        { MessageId::TableBufferAreasUpdatedText, "nl", "bijgewerkte gebieden: {count}." },
+        { MessageId::TableBufferPersistenceUpdatedText, "pt-BR", "persistência atualizada nas áreas: {count}." },
+        { MessageId::TableBufferPersistenceUpdatedText, "nl", "persistentie bijgewerkt voor gebieden: {count}." },
+        { MessageId::TableBufferInvalidAreaText, "pt-BR", "área inválida." },
+        { MessageId::TableBufferInvalidAreaText, "nl", "ongeldig gebied." },
+        { MessageId::TableBufferStatusHeaderText, "pt-BR", "Buffer da área {area}:" },
+        { MessageId::TableBufferStatusHeaderText, "nl", "Buffer van gebied {area}:" },
+        { MessageId::TableBufferDumpHeaderText, "pt-BR", "Conteúdo do buffer da área {area}:" },
+        { MessageId::TableBufferDumpHeaderText, "nl", "Inhoud van de buffer van gebied {area}:" },
+        { MessageId::TableBufferEmptyBufferText, "pt-BR", "Buffer da área {area}: vazio" },
+        { MessageId::TableBufferEmptyBufferText, "nl", "Buffer van gebied {area}: leeg" },
+        { MessageId::TableBufferNoCurrentEnabledAreaText, "pt-BR", "nenhuma área atual ativada." },
+        { MessageId::TableBufferNoCurrentEnabledAreaText, "nl", "geen ingeschakeld huidig gebied." },
+        { MessageId::TableBufferNoCurrentAreaSelectedOrEnabledText, "pt-BR", "nenhuma área atual selecionada ou não ativada." },
+        { MessageId::TableBufferNoCurrentAreaSelectedOrEnabledText, "nl", "geen huidig gebied geselecteerd of niet ingeschakeld." },
+        { MessageId::TableBufferInvalidRecnoText, "pt-BR", "número de registro inválido." },
+        { MessageId::TableBufferInvalidRecnoText, "nl", "ongeldig recordnummer." },
+        { MessageId::TableBufferCannotDetermineCurrentAreaSpecifyText, "pt-BR", "não é possível determinar a área atual; informe um número de área." },
+        { MessageId::TableBufferCannotDetermineCurrentAreaSpecifyText, "nl", "het huidige gebied kan niet worden bepaald; geef een gebiedsnummer op." },
+        { MessageId::TableBufferResetAllText, "pt-BR", "todas as áreas reiniciadas." },
+        { MessageId::TableBufferResetAllText, "nl", "alle gebieden teruggezet." },
+        { MessageId::TableBufferUnknownSubcommandText, "pt-BR", "subcomando desconhecido '{subcommand}'." },
+        { MessageId::TableBufferUnknownSubcommandText, "nl", "onbekend subcommando '{subcommand}'." },
+        { MessageId::SetConsoleUsageText, "pt-BR", "Uso: SET CONSOLE ON|OFF" },
+        { MessageId::SetConsoleUsageText, "nl", "Gebruik: SET CONSOLE ON|OFF" },
+        { MessageId::SetPrintUsageText, "pt-BR", "Uso: SET PRINT ON|OFF | SET PRINT TO <file>" },
+        { MessageId::SetPrintUsageText, "nl", "Gebruik: SET PRINT ON|OFF | SET PRINT TO <file>" },
+        { MessageId::SetPrintToUsageText, "pt-BR", "Uso: SET PRINT TO <file>" },
+        { MessageId::SetPrintToUsageText, "nl", "Gebruik: SET PRINT TO <file>" },
+        { MessageId::SetPrintToFailedText, "pt-BR", "PRINT TO falhou: {path}" },
+        { MessageId::SetPrintToFailedText, "nl", "PRINT TO mislukt: {path}" },
+        { MessageId::SetPrintOnRequiresFileText, "pt-BR", "SET PRINT ON requer um arquivo. Use: SET PRINT TO <file>" },
+        { MessageId::SetPrintOnRequiresFileText, "nl", "SET PRINT ON vereist een bestand. Gebruik: SET PRINT TO <file>" },
+        { MessageId::SetAlternateUsageText, "pt-BR", "Uso: SET ALTERNATE ON|OFF | SET ALTERNATE TO <file>" },
+        { MessageId::SetAlternateUsageText, "nl", "Gebruik: SET ALTERNATE ON|OFF | SET ALTERNATE TO <file>" },
+        { MessageId::SetAlternateToUsageText, "pt-BR", "Uso: SET ALTERNATE TO <file>" },
+        { MessageId::SetAlternateToUsageText, "nl", "Gebruik: SET ALTERNATE TO <file>" },
+        { MessageId::SetAlternateToFailedText, "pt-BR", "ALTERNATE TO falhou: {path}" },
+        { MessageId::SetAlternateToFailedText, "nl", "ALTERNATE TO mislukt: {path}" },
+        { MessageId::SetAlternateToStatusText, "pt-BR", "ALTERNATE TO: {path}" },
+        { MessageId::SetAlternateToStatusText, "nl", "ALTERNATE TO: {path}" },
+        { MessageId::SetAlternateStatusText, "pt-BR", "Alternate está {state}" },
+        { MessageId::SetAlternateStatusText, "nl", "Alternate is {state}" },
+        { MessageId::SetTalkUsageText, "pt-BR", "Uso: SET TALK ON|OFF" },
+        { MessageId::SetTalkUsageText, "nl", "Gebruik: SET TALK ON|OFF" },
+        { MessageId::SetTalkStatusText, "pt-BR", "Talk está {state}" },
+        { MessageId::SetTalkStatusText, "nl", "Talk is {state}" },
+        { MessageId::SetEchoUsageText, "pt-BR", "Uso: SET ECHO ON|OFF" },
+        { MessageId::SetEchoUsageText, "nl", "Gebruik: SET ECHO ON|OFF" },
+        { MessageId::SetEchoStatusText, "pt-BR", "Echo está {state}" },
+        { MessageId::SetEchoStatusText, "nl", "Echo is {state}" },
+        { MessageId::EchoUsageText, "pt-BR",
+            "Uso:\n"
+            "  ECHO\n"
+            "  ECHO USAGE\n"
+            "  ECHO <text>\n"
+            "Notas:\n"
+            "  - ECHO ON não liga nem desliga o eco; use SET ECHO ON ou SET ECHO OFF." },
+        { MessageId::EchoUsageText, "nl",
+            "Gebruik:\n"
+            "  ECHO\n"
+            "  ECHO USAGE\n"
+            "  ECHO <text>\n"
+            "Opmerkingen:\n"
+            "  - ECHO ON is niet de schakelopdracht; gebruik SET ECHO ON of SET ECHO OFF." },
+        { MessageId::SetPagingUsageText, "pt-BR", "Uso: SET PAGING ON|OFF" },
+        { MessageId::SetPagingUsageText, "nl", "Gebruik: SET PAGING ON|OFF" },
+        { MessageId::SetPagingStatusText, "pt-BR", "A paginação está {state}" },
+        { MessageId::SetPagingStatusText, "nl", "Paginering is {state}" },
+        { MessageId::SetWrapUsageText, "pt-BR", "Uso: SET WRAP ON|OFF" },
+        { MessageId::SetWrapUsageText, "nl", "Gebruik: SET WRAP ON|OFF" },
+        { MessageId::SetWrapStatusText, "pt-BR", "A quebra de linha está {state}" },
+        { MessageId::SetWrapStatusText, "nl", "Regelafbreking is {state}" },
+        { MessageId::SetDevdiagUsageText, "pt-BR", "Uso: SET DEVDIAG ON|OFF|STATUS" },
+        { MessageId::SetDevdiagUsageText, "nl", "Gebruik: SET DEVDIAG ON|OFF|STATUS" },
+        { MessageId::SetDevdiagStatusText, "pt-BR", "O diagnóstico passivo de desenvolvimento está {state}" },
+        { MessageId::SetDevdiagStatusText, "nl", "Passieve ontwikkeldiagnose is {state}" },
+        { MessageId::SetTimerUsageText, "pt-BR", "Uso: SET TIMER ON|OFF" },
+        { MessageId::SetTimerUsageText, "nl", "Gebruik: SET TIMER ON|OFF" },
+        { MessageId::SetTimerStatusText, "pt-BR", "O temporizador está {state}" },
+        { MessageId::SetTimerStatusText, "nl", "De timer is {state}" },
+        { MessageId::SetPollingUsageText, "pt-BR", "Uso: SET POLLING ON|OFF" },
+        { MessageId::SetPollingUsageText, "nl", "Gebruik: SET POLLING ON|OFF" },
+        { MessageId::SetPollingStatusText, "pt-BR", "A sondagem está {state}" },
+        { MessageId::SetPollingStatusText, "nl", "Polling is {state}" },
+        { MessageId::SetDeletedUsageText, "pt-BR", "Uso: SET DELETED ON|OFF" },
+        { MessageId::SetDeletedUsageText, "nl", "Gebruik: SET DELETED ON|OFF" },
+        { MessageId::SetDeletedStatusText, "pt-BR", "Visibilidade dos excluídos: {state}" },
+        { MessageId::SetDeletedStatusText, "nl", "Zichtbaarheid van verwijderde records: {state}" },
+        { MessageId::SetEditorUsageText, "pt-BR", "Uso: SET EDITOR TO <value|DEFAULT|OFF>" },
+        { MessageId::SetEditorUsageText, "nl", "Gebruik: SET EDITOR TO <value|DEFAULT|OFF>" },
+        { MessageId::SetEditorOffStatusText, "pt-BR", "EDITOR está OFF" },
+        { MessageId::SetEditorOffStatusText, "nl", "EDITOR is OFF" },
+        { MessageId::SetEditorDefaultStatusText, "pt-BR", "EDITOR definido como DEFAULT" },
+        { MessageId::SetEditorDefaultStatusText, "nl", "EDITOR ingesteld op DEFAULT" },
+        { MessageId::SetEditorCustomStatusText, "pt-BR", "EDITOR definido como: {value}" },
+        { MessageId::SetEditorCustomStatusText, "nl", "EDITOR ingesteld op: {value}" },
+        { MessageId::SetDeviceUsageText, "pt-BR", "Uso: SET DEVICE TO SCREEN|FILE <path>|PRINTER [name]|NULL" },
+        { MessageId::SetDeviceUsageText, "nl", "Gebruik: SET DEVICE TO SCREEN|FILE <path>|PRINTER [name]|NULL" },
+        { MessageId::SetDeviceFileUsageText, "pt-BR", "Uso: SET DEVICE TO FILE <path>" },
+        { MessageId::SetDeviceFileUsageText, "nl", "Gebruik: SET DEVICE TO FILE <path>" },
+        { MessageId::SetDeviceFileFailedText, "pt-BR", "SET DEVICE TO FILE falhou: {path}" },
+        { MessageId::SetDeviceFileFailedText, "nl", "SET DEVICE TO FILE mislukt: {path}" },
+        { MessageId::SetDevicePrinterFailedText, "pt-BR", "SET DEVICE TO PRINTER falhou." },
+        { MessageId::SetDevicePrinterFailedText, "nl", "SET DEVICE TO PRINTER mislukt." },
+        { MessageId::SetPrnConsoleNoteText, "pt-BR", "PRN: CONSOLE" },
+        { MessageId::SetPrnConsoleNoteText, "nl", "PRN: CONSOLE" },
+        { MessageId::SetPrnNullNoteText, "pt-BR", "PRN: NULL" },
+        { MessageId::SetPrnNullNoteText, "nl", "PRN: NULL" },
+        { MessageId::SetPrnFileNoteText, "pt-BR", "PRN: FILE -> {path}" },
+        { MessageId::SetPrnFileNoteText, "nl", "PRN: FILE -> {path}" },
+        { MessageId::SetPrnPrinterDefaultStagedNoteText, "pt-BR", "PRN: PRINTER -> (padrão do sistema) [somente preparado]" },
+        { MessageId::SetPrnPrinterDefaultStagedNoteText, "nl", "PRN: PRINTER -> (systeemstandaard) [alleen klaargezet]" },
+        { MessageId::SetPrnPrinterNamedStagedNoteText, "pt-BR", "PRN: PRINTER -> {name} [somente preparado]" },
+        { MessageId::SetPrnPrinterNamedStagedNoteText, "nl", "PRN: PRINTER -> {name} [alleen klaargezet]" },
+        { MessageId::AreaUsageText, "pt-BR",
+            "Uso:\n"
+            "  AREA                   (Mostra o estado da área de trabalho atual)\n"
+            "  AREA USAGE             (Mostra esta ajuda)\n"
+            "Notas:\n"
+            "  - AREA é somente leitura; mostra a posição, o arquivo e a ordem da área atual." },
+        { MessageId::AreaUsageText, "nl",
+            "Gebruik:\n"
+            "  AREA                   (Toont de status van het huidige werkgebied)\n"
+            "  AREA USAGE             (Toont deze hulp)\n"
+            "Opmerkingen:\n"
+            "  - AREA is alleen-lezen; het toont slot, bestand en volgorde van het huidige gebied." },
+        { MessageId::DisplayUsageText, "pt-BR",
+            "Uso:\n"
+            "  DISPLAY\n"
+            "  DISPLAY USAGE\n"
+            "  DISPLAY <recno>" },
+        { MessageId::DisplayUsageText, "nl",
+            "Gebruik:\n"
+            "  DISPLAY\n"
+            "  DISPLAY USAGE\n"
+            "  DISPLAY <recno>" },
+        { MessageId::DisplayRecordHeaderText, "pt-BR", "Registro {recno}{deleted_suffix}" },
+        { MessageId::DisplayRecordHeaderText, "nl", "Record {recno}{deleted_suffix}" },
+        { MessageId::DisplayRecordDeletedSuffixText, "pt-BR", " [EXCLUÍDO]" },
+        { MessageId::DisplayRecordDeletedSuffixText, "nl", " [VERWIJDERD]" },
+        { MessageId::DisplayFieldLineText, "pt-BR", "  {field} = {value}" },
+        { MessageId::DisplayFieldLineText, "nl", "  {field} = {value}" },
+        { MessageId::SetPathUsageText, "pt-BR",
+            "Uso:\n"
+            "  SETPATH\n"
+            "  SETPATH USAGE\n"
+            "  SETPATH RESET\n"
+            "  SETPATH <slot> [TO|=] <path>\n"
+            "  SET PATH <slot> [TO|=] <path>\n"
+            "  SET PATH <slot> [TO|=] <path> IN <ws-or-handle>\n"
+            "Slots:\n"
+            "  DATA DBF XDBF INDEXES LMDB WORKSPACES SCHEMAS PROJECTS SCRIPTS TESTS HELP LOGS TMP\n"
+            "Notas:\n"
+            "  DBF, INDEXES e LMDB pertencem ao espaço de trabalho ATUAL (R131); WORKSPACE SWITCH os restaura.\n"
+            "  IN <ws-or-handle> associa os três a um espaço de trabalho INDICADO e não altera os slots da sessão." },
+        { MessageId::SetPathUsageText, "nl",
+            "Gebruik:\n"
+            "  SETPATH\n"
+            "  SETPATH USAGE\n"
+            "  SETPATH RESET\n"
+            "  SETPATH <slot> [TO|=] <path>\n"
+            "  SET PATH <slot> [TO|=] <path>\n"
+            "  SET PATH <slot> [TO|=] <path> IN <ws-or-handle>\n"
+            "Slots:\n"
+            "  DATA DBF XDBF INDEXES LMDB WORKSPACES SCHEMAS PROJECTS SCRIPTS TESTS HELP LOGS TMP\n"
+            "Opmerkingen:\n"
+            "  DBF, INDEXES en LMDB horen bij de HUIDIGE werkruimte (R131); WORKSPACE SWITCH herstelt ze.\n"
+            "  IN <ws-or-handle> koppelt die drie aan een GENOEMDE werkruimte en laat de sessieslots ongemoeid." },
+        { MessageId::SetPathResetText, "pt-BR", "valores padrão restaurados." },
+        { MessageId::SetPathResetText, "nl", "teruggezet op de standaardwaarden." },
+        { MessageId::SetPathUnknownSlotText, "pt-BR", "slot desconhecido: {slot}" },
+        { MessageId::SetPathUnknownSlotText, "nl", "onbekend slot: {slot}" },
+        { MessageId::SetPathAssignedText, "pt-BR", "{slot} = {path}" },
+        { MessageId::SetPathAssignedText, "nl", "{slot} = {path}" },
+        { MessageId::SetPathWarnMissingText, "pt-BR", "aviso: o caminho não existe" },
+        { MessageId::SetPathWarnMissingText, "nl", "waarschuwing: het pad bestaat niet" },
+        { MessageId::SetPathWarnExpectedDirectoryText, "pt-BR", "aviso: esperava-se uma pasta, foi encontrado um arquivo" },
+        { MessageId::SetPathWarnExpectedDirectoryText, "nl", "waarschuwing: map verwacht, bestand gevonden" },
+        { MessageId::SetIndexUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET INDEX USAGE\n"
+            "  SET INDEX TO\n"
+            "  SET INDEX TO <container>\n"
+            "  SET INDEX TO <container> TAG <tag>\n"
+            "  SET INDEX TO <container> <tag>\n"
+            "  SETINDEX USAGE\n"
+            "  SETINDEX TO\n"
+            "  SETINDEX TO <container>\n"
+            "  SETINDEX TO <container> TAG <tag>\n"
+            "  SETINDEX TO <container> <tag>" },
+        { MessageId::SetIndexUsageText, "nl",
+            "Gebruik:\n"
+            "  SET INDEX USAGE\n"
+            "  SET INDEX TO\n"
+            "  SET INDEX TO <container>\n"
+            "  SET INDEX TO <container> TAG <tag>\n"
+            "  SET INDEX TO <container> <tag>\n"
+            "  SETINDEX USAGE\n"
+            "  SETINDEX TO\n"
+            "  SETINDEX TO <container>\n"
+            "  SETINDEX TO <container> TAG <tag>\n"
+            "  SETINDEX TO <container> <tag>" },
+        { MessageId::SetIndexNoTableOpenText, "pt-BR", "nenhuma tabela aberta." },
+        { MessageId::SetIndexNoTableOpenText, "nl", "geen tabel geopend." },
+        { MessageId::SetIndexMissingFilenameText, "pt-BR", "falta o nome do arquivo." },
+        { MessageId::SetIndexMissingFilenameText, "nl", "bestandsnaam ontbreekt." },
+        { MessageId::SetIndexTagRequiresNameText, "pt-BR", "TAG requer um nome." },
+        { MessageId::SetIndexTagRequiresNameText, "nl", "TAG vereist een naam." },
+        { MessageId::SetIndexUnexpectedTrailingTokenText, "pt-BR", "texto final inesperado '{token}'." },
+        { MessageId::SetIndexUnexpectedTrailingTokenText, "nl", "onverwachte tekst aan het einde '{token}'." },
+        { MessageId::SetIndexUnsupportedContainerText, "pt-BR",
+            "contêiner de índice não suportado: {path}\n"
+            "Suportados: .inx, .cnx, .cdx" },
+        { MessageId::SetIndexUnsupportedContainerText, "nl",
+            "indexcontainer niet ondersteund: {path}\n"
+            "Ondersteund: .inx, .cnx, .cdx" },
+        { MessageId::SetIndexV32AcceptsInxOrCnxText, "pt-BR",
+            "Tabelas xBase/VFP clássicas aceitam INX ou CNX, não CDX.\n"
+            "Use .inx ou .cnx para esta tabela." },
+        { MessageId::SetIndexV32AcceptsInxOrCnxText, "nl",
+            "Klassieke xBase/VFP-tabellen accepteren INX of CNX, geen CDX.\n"
+            "Gebruik .inx of .cnx voor deze tabel." },
+        { MessageId::SetIndexV64RequiresCdxText, "pt-BR",
+            "Tabelas x64/v128 nativas requerem CDX (com LMDB).\n"
+            "Use .cdx para esta tabela." },
+        { MessageId::SetIndexV64RequiresCdxText, "nl",
+            "Echte x64/v128-tabellen vereisen CDX (met LMDB).\n"
+            "Gebruik .cdx voor deze tabel." },
+        { MessageId::SetIndexUnknownFlavorText, "pt-BR", "formato de tabela desconhecido ou não suportado na área atual." },
+        { MessageId::SetIndexUnknownFlavorText, "nl", "onbekend of niet-ondersteund tabelformaat in het huidige gebied." },
+        { MessageId::SetIndexNoValidV32IndexText, "pt-BR",
+            "nenhum índice v32 válido encontrado para '{token}'.\n"
+            "Procurou-se .cnx e depois .inx." },
+        { MessageId::SetIndexNoValidV32IndexText, "nl",
+            "geen geldige v32-index gevonden voor '{token}'.\n"
+            "Gezocht naar .cnx en daarna .inx." },
+        { MessageId::SetIndexUnableOpenCdxContainerText, "pt-BR", "não foi possível abrir o contêiner CDX." },
+        { MessageId::SetIndexUnableOpenCdxContainerText, "nl", "de CDX-container kan niet worden geopend." },
+        { MessageId::SetIndexUnableReadCdxTagDirectoryText, "pt-BR", "não foi possível ler o diretório de tags do CDX." },
+        { MessageId::SetIndexUnableReadCdxTagDirectoryText, "nl", "de taglijst van de CDX kan niet worden gelezen." },
+        { MessageId::SetIndexTagNotFoundInContainerText, "pt-BR", "tag '{tag}' não encontrada em {container}" },
+        { MessageId::SetIndexTagNotFoundInContainerText, "nl", "tag '{tag}' niet gevonden in {container}" },
+        { MessageId::SetIndexOpenCdxContainerNotFoundText, "pt-BR", "openCdx: contêiner não encontrado: {container}" },
+        { MessageId::SetIndexOpenCdxContainerNotFoundText, "nl", "openCdx: container niet gevonden: {container}" },
+        { MessageId::SetIndexOpenCdxEnvMissingText, "pt-BR", "openCdx: falta o ambiente LMDB: {env}" },
+        { MessageId::SetIndexOpenCdxEnvMissingText, "nl", "openCdx: LMDB-omgeving ontbreekt: {env}" },
+        { MessageId::SetIndexOpenCdxBackendOpenFailedText, "pt-BR", "openCdx: falhou open() do backend [container={container}, env={env}]" },
+        { MessageId::SetIndexOpenCdxBackendOpenFailedText, "nl", "openCdx: open() van de backend mislukt [container={container}, env={env}]" },
+        { MessageId::SetIndexOpenCdxBackendOpenFailedDetailText, "pt-BR", "{detail} [container={container}, env={env}]" },
+        { MessageId::SetIndexOpenCdxBackendOpenFailedDetailText, "nl", "{detail} [container={container}, env={env}]" },
+        { MessageId::SetIndexOpenCnxContainerNotFoundText, "pt-BR", "openCnx: contêiner não encontrado: {container}" },
+        { MessageId::SetIndexOpenCnxContainerNotFoundText, "nl", "openCnx: container niet gevonden: {container}" },
+        { MessageId::SetIndexOpenCnxBackendOpenFailedText, "pt-BR", "openCnx: falha ao abrir o backend" },
+        { MessageId::SetIndexOpenCnxBackendOpenFailedText, "nl", "openCnx: openen van de backend mislukt" },
+        { MessageId::SetIndexFileNotFoundText, "pt-BR", "arquivo não encontrado: {path}" },
+        { MessageId::SetIndexFileNotFoundText, "nl", "bestand niet gevonden: {path}" },
+        { MessageId::SetIndexCdxEnvMissingText, "pt-BR", "Contêiner CDX encontrado, mas falta o ambiente LMDB" },
+        { MessageId::SetIndexCdxEnvMissingText, "nl", "CDX-container gevonden, maar de LMDB-omgeving ontbreekt" },
+        { MessageId::SetIndexContainerLine, "pt-BR", "  Contêiner: {path}" },
+        { MessageId::SetIndexContainerLine, "nl", "  Container: {path}" },
+        { MessageId::SetIndexExpectedEnvLine, "pt-BR", "  Esperado : {path}" },
+        { MessageId::SetIndexExpectedEnvLine, "nl", "  Verwacht : {path}" },
+        { MessageId::SetIndexLmdbEnvLine, "pt-BR", "  Amb. LMDB: {path}" },
+        { MessageId::SetIndexLmdbEnvLine, "nl", "  LMDB-omg.: {path}" },
+        { MessageId::SetIndexHintReindexBuildLmdbText, "pt-BR", "Dica: execute REINDEX CDX ou BUILDLMDB" },
+        { MessageId::SetIndexHintReindexBuildLmdbText, "nl", "Tip: voer REINDEX CDX of BUILDLMDB uit" },
+        { MessageId::SetIndexCdxAttachedText, "pt-BR", "CDX anexado" },
+        { MessageId::SetIndexCdxAttachedText, "nl", "CDX gekoppeld" },
+        { MessageId::SetIndexCnxAttachedText, "pt-BR", "CNX anexado" },
+        { MessageId::SetIndexCnxAttachedText, "nl", "CNX gekoppeld" },
+        { MessageId::SetIndexInxAttachedText, "pt-BR", "INX anexado" },
+        { MessageId::SetIndexInxAttachedText, "nl", "INX gekoppeld" },
+        { MessageId::SetIndexUseSetOrderHintText, "pt-BR", "Use SET ORDER TO TAG <tag>" },
+        { MessageId::SetIndexUseSetOrderHintText, "nl", "Gebruik SET ORDER TO TAG <tag>" },
+        { MessageId::SetIndexTagNotFoundText, "pt-BR", "Tag '{tag}' não encontrada." },
+        { MessageId::SetIndexTagNotFoundText, "nl", "Tag '{tag}' niet gevonden." },
+        { MessageId::SetIndexTagInvalidForTableText, "pt-BR", "Tag '{tag}' inválida para esta tabela." },
+        { MessageId::SetIndexTagInvalidForTableText, "nl", "Tag '{tag}' is niet geldig voor deze tabel." },
+        { MessageId::SetIndexInxTagIgnoredText, "pt-BR", "  Nota: INX tem uma única ordem; a tag é ignorada." },
+        { MessageId::SetIndexInxTagIgnoredText, "nl", "  Opmerking: INX heeft één volgorde; de tag wordt genegeerd." },
+        { MessageId::SetIndexUnsupportedResolvedExtensionText, "pt-BR", "extensão resultante não suportada: {path}" },
+        { MessageId::SetIndexUnsupportedResolvedExtensionText, "nl", "resulterende extensie niet ondersteund: {path}" },
+        { MessageId::SetIndexUnableActivateTagText, "pt-BR", "não foi possível ativar a tag." },
+        { MessageId::SetIndexUnableActivateTagText, "nl", "de tag kan niet worden geactiveerd." },
+        { MessageId::SetIndexAttachedActivatedText, "pt-BR", "anexado e ativado" },
+        { MessageId::SetIndexAttachedActivatedText, "nl", "gekoppeld en geactiveerd" },
+        { MessageId::SetIndexTagAscLine, "pt-BR", "  TAG: '{tag}' (ASC)" },
+        { MessageId::SetIndexTagAscLine, "nl", "  TAG: '{tag}' (ASC)" },
+        { MessageId::SetOrderUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET ORDER\n"
+            "  SET ORDER USAGE\n"
+            "  SET ORDER 0\n"
+            "  SET ORDER PHYSICAL\n"
+            "  SET ORDER NATURAL\n"
+            "  SET ORDER <tag>\n"
+            "  SET ORDER TAG <tag>\n"
+            "  SET ORDER TAG <tag> IN <alias>\n"
+            "  SET ORDER <container> <tag> [ASC|DESC]\n"
+            "  SETORDER\n"
+            "  SETORDER USAGE\n"
+            "  SETORDER <tag>" },
+        { MessageId::SetOrderUsageText, "nl",
+            "Gebruik:\n"
+            "  SET ORDER\n"
+            "  SET ORDER USAGE\n"
+            "  SET ORDER 0\n"
+            "  SET ORDER PHYSICAL\n"
+            "  SET ORDER NATURAL\n"
+            "  SET ORDER <tag>\n"
+            "  SET ORDER TAG <tag>\n"
+            "  SET ORDER TAG <tag> IN <alias>\n"
+            "  SET ORDER <container> <tag> [ASC|DESC]\n"
+            "  SETORDER\n"
+            "  SETORDER USAGE\n"
+            "  SETORDER <tag>" },
+        { MessageId::SetOrderNonePhysicalText, "pt-BR", "nenhuma (ordem física)." },
+        { MessageId::SetOrderNonePhysicalText, "nl", "geen (fysieke volgorde)." },
+        { MessageId::SetOrderStatusText, "pt-BR", "{type} '{name}'{tag_clause} ({direction})" },
+        { MessageId::SetOrderStatusText, "nl", "{type} '{name}'{tag_clause} ({direction})" },
+        { MessageId::SetOrderTagClauseText, "pt-BR", " TAG '{tag}'" },
+        { MessageId::SetOrderTagClauseText, "nl", " TAG '{tag}'" },
+        { MessageId::SetOrderMissingTargetText, "pt-BR", "falta o destino." },
+        { MessageId::SetOrderMissingTargetText, "nl", "doel ontbreekt." },
+        { MessageId::SetOrderEngineUnavailableText, "pt-BR", "motor não disponível." },
+        { MessageId::SetOrderEngineUnavailableText, "nl", "engine niet beschikbaar." },
+        { MessageId::SetOrderUnknownAreaAliasText, "pt-BR", "área ou alias desconhecido: {alias}" },
+        { MessageId::SetOrderUnknownAreaAliasText, "nl", "onbekend gebied of alias: {alias}" },
+        { MessageId::SetOrderNoTableOpenTargetAreaText, "pt-BR", "nenhuma tabela aberta na área de destino." },
+        { MessageId::SetOrderNoTableOpenTargetAreaText, "nl", "geen tabel geopend in het doelgebied." },
+        { MessageId::SetOrderClearedPhysicalText, "pt-BR", "removida (ordem física)." },
+        { MessageId::SetOrderClearedPhysicalText, "nl", "gewist (fysieke volgorde)." },
+        { MessageId::SetOrderNumericNotImplementedText, "pt-BR", "ordens de tag por número ainda não implementadas (solicitada {number})." },
+        { MessageId::SetOrderNumericNotImplementedText, "nl", "tagvolgorde op nummer is nog niet geïmplementeerd (gevraagd {number})." },
+        { MessageId::SetOrderMissingTagNameAfterTagText, "pt-BR", "falta o nome da tag após TAG." },
+        { MessageId::SetOrderMissingTagNameAfterTagText, "nl", "tagnaam na TAG ontbreekt." },
+        { MessageId::SetOrderExpectsTagNotContainerText, "pt-BR", "espera um nome de tag, não um nome de arquivo de contêiner." },
+        { MessageId::SetOrderExpectsTagNotContainerText, "nl", "verwacht een tagnaam, geen bestandsnaam van een container." },
+        { MessageId::SetOrderUseTitleText, "pt-BR", "Use:" },
+        { MessageId::SetOrderUseTitleText, "nl", "Gebruik:" },
+        { MessageId::SetOrderUnableResolveContainerText, "pt-BR", "não foi possível determinar o contêiner." },
+        { MessageId::SetOrderUnableResolveContainerText, "nl", "de container kan niet worden bepaald." },
+        { MessageId::SetOrderMissingTagText, "pt-BR", "falta a tag." },
+        { MessageId::SetOrderMissingTagText, "nl", "tag ontbreekt." },
+        { MessageId::SetOrderFileNotFoundText, "pt-BR", "arquivo não encontrado: {path}" },
+        { MessageId::SetOrderFileNotFoundText, "nl", "bestand niet gevonden: {path}" },
+        { MessageId::SetOrderInxNotImplementedText, "pt-BR", "a ativação de .INX não está implementada aqui." },
+        { MessageId::SetOrderInxNotImplementedText, "nl", "activering van .INX is hier niet geïmplementeerd." },
+        { MessageId::SetOrderTagNotAvailableForCnxText, "pt-BR", "a tag '{tag}' não está disponível para CNX na tabela atual." },
+        { MessageId::SetOrderTagNotAvailableForCnxText, "nl", "tag '{tag}' is niet beschikbaar voor CNX in de huidige tabel." },
+        { MessageId::SetOrderUnsupportedIndexContainerText, "pt-BR", "contêiner de índice não suportado: {container}" },
+        { MessageId::SetOrderUnsupportedIndexContainerText, "nl", "indexcontainer niet ondersteund: {container}" },
+        { MessageId::SetOrderUnableActivateOrderText, "pt-BR", "não foi possível ativar a ordem." },
+        { MessageId::SetOrderUnableActivateOrderText, "nl", "de volgorde kan niet worden geactiveerd." },
+        { MessageId::SetOrderActivatedText, "pt-BR", "{kind} TAG '{tag}' ({direction})" },
+        { MessageId::SetOrderActivatedText, "nl", "{kind} TAG '{tag}' ({direction})" },
+        { MessageId::SetOrderUnableOpenCdxContainerText, "pt-BR", "não foi possível abrir o contêiner CDX." },
+        { MessageId::SetOrderUnableOpenCdxContainerText, "nl", "de CDX-container kan niet worden geopend." },
+        { MessageId::SetOrderUnableReadCdxTagDirectoryText, "pt-BR", "não foi possível ler o diretório de tags do CDX." },
+        { MessageId::SetOrderUnableReadCdxTagDirectoryText, "nl", "de taglijst van de CDX kan niet worden gelezen." },
+        { MessageId::SetOrderTagNotFoundInContainerText, "pt-BR", "tag '{tag}' não encontrada em {container}" },
+        { MessageId::SetOrderTagNotFoundInContainerText, "nl", "tag '{tag}' niet gevonden in {container}" },
+        { MessageId::SetOrderV32UsesCnxNotCdxText, "pt-BR", "Tabelas xBase/VFP clássicas usam CNX para ativar tags com SET ORDER, não CDX." },
+        { MessageId::SetOrderV32UsesCnxNotCdxText, "nl", "Klassieke xBase/VFP-tabellen gebruiken CNX om tags met SET ORDER te activeren, geen CDX." },
+        { MessageId::SetOrderV64RequiresCdxText, "pt-BR", "Tabelas x64/v128 nativas requerem CDX para SET ORDER." },
+        { MessageId::SetOrderV64RequiresCdxText, "nl", "Echte x64/v128-tabellen vereisen CDX voor SET ORDER." },
+        { MessageId::SetOrderOpenCdxContainerNotFoundText, "pt-BR", "openCdx: contêiner não encontrado: {container}" },
+        { MessageId::SetOrderOpenCdxContainerNotFoundText, "nl", "openCdx: container niet gevonden: {container}" },
+        { MessageId::SetOrderOpenCdxEnvMissingText, "pt-BR", "openCdx: falta o ambiente LMDB: {env}" },
+        { MessageId::SetOrderOpenCdxEnvMissingText, "nl", "openCdx: LMDB-omgeving ontbreekt: {env}" },
+        { MessageId::SetOrderOpenCdxBackendOpenFailedText, "pt-BR", "openCdx: falhou open() do backend [container={container}, env={env}]" },
+        { MessageId::SetOrderOpenCdxBackendOpenFailedText, "nl", "openCdx: open() van de backend mislukt [container={container}, env={env}]" },
+        { MessageId::SetOrderOpenCdxBackendOpenFailedDetailText, "pt-BR", "{detail} [container={container}, env={env}]" },
+        { MessageId::SetOrderOpenCdxBackendOpenFailedDetailText, "nl", "{detail} [container={container}, env={env}]" },
+        { MessageId::SetOrderOpenCnxContainerNotFoundText, "pt-BR", "openCnx: contêiner não encontrado: {container}" },
+        { MessageId::SetOrderOpenCnxContainerNotFoundText, "nl", "openCnx: container niet gevonden: {container}" },
+        { MessageId::SetOrderOpenCnxBackendOpenFailedText, "pt-BR", "openCnx: falha ao abrir o backend" },
+        { MessageId::SetOrderOpenCnxBackendOpenFailedText, "nl", "openCnx: openen van de backend mislukt" },
+        { MessageId::SetCdxUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET CDX USAGE\n"
+            "  SET CDX\n"
+            "  SET CDX <name-or-path>\n"
+            "  SETCDX\n"
+            "  SETCDX USAGE\n"
+            "  SETCDX <name-or-path>" },
+        { MessageId::SetCdxUsageText, "nl",
+            "Gebruik:\n"
+            "  SET CDX USAGE\n"
+            "  SET CDX\n"
+            "  SET CDX <name-or-path>\n"
+            "  SETCDX\n"
+            "  SETCDX USAGE\n"
+            "  SETCDX <name-or-path>" },
+        { MessageId::SetCdxAttachedText, "pt-BR", "anexado \"{path}\"" },
+        { MessageId::SetCdxAttachedText, "nl", "gekoppeld \"{path}\"" },
+        { MessageId::SetCdxFailedText, "pt-BR", "falhou: {detail}" },
+        { MessageId::SetCdxFailedText, "nl", "mislukt: {detail}" },
+        { MessageId::SetCnxUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET CNX USAGE\n"
+            "  SET CNX\n"
+            "  SET CNX <name-or-path>\n"
+            "  SETCNX\n"
+            "  SETCNX USAGE\n"
+            "  SETCNX <name-or-path>" },
+        { MessageId::SetCnxUsageText, "nl",
+            "Gebruik:\n"
+            "  SET CNX USAGE\n"
+            "  SET CNX\n"
+            "  SET CNX <name-or-path>\n"
+            "  SETCNX\n"
+            "  SETCNX USAGE\n"
+            "  SETCNX <name-or-path>" },
+        { MessageId::SetCnxAttachedText, "pt-BR", "anexado \"{path}\"" },
+        { MessageId::SetCnxAttachedText, "nl", "gekoppeld \"{path}\"" },
+        { MessageId::SetCnxFailedText, "pt-BR", "falhou: {detail}" },
+        { MessageId::SetCnxFailedText, "nl", "mislukt: {detail}" },
+        { MessageId::SetLmdbUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET LMDB\n"
+            "  SET LMDB USAGE\n"
+            "  SET LMDB 0\n"
+            "  SET LMDB <stem> [<tag>] [--asc|--desc]\n"
+            "  SET LMDB <container.cdx> [<tag>] [--asc|--desc]\n"
+            "  SET LMDB <envdir.cdx.d> [<tag>] [--asc|--desc]\n"
+            "  SETLMDB\n"
+            "  SETLMDB USAGE\n"
+            "  SETLMDB 0\n"
+            "  SETLMDB <stem> [<tag>] [--asc|--desc]" },
+        { MessageId::SetLmdbUsageText, "nl",
+            "Gebruik:\n"
+            "  SET LMDB\n"
+            "  SET LMDB USAGE\n"
+            "  SET LMDB 0\n"
+            "  SET LMDB <stem> [<tag>] [--asc|--desc]\n"
+            "  SET LMDB <container.cdx> [<tag>] [--asc|--desc]\n"
+            "  SET LMDB <envdir.cdx.d> [<tag>] [--asc|--desc]\n"
+            "  SETLMDB\n"
+            "  SETLMDB USAGE\n"
+            "  SETLMDB 0\n"
+            "  SETLMDB <stem> [<tag>] [--asc|--desc]" },
+        { MessageId::SetLmdbStatusText, "pt-BR", "contêiner '{container}' TAG '{tag}' ({direction})" },
+        { MessageId::SetLmdbStatusText, "nl", "container '{container}' TAG '{tag}' ({direction})" },
+        { MessageId::SetLmdbBackendLineText, "pt-BR", "  backend: {backend}" },
+        { MessageId::SetLmdbBackendLineText, "nl", "  backend: {backend}" },
+        { MessageId::SetLmdbOpenCdxFailedText, "pt-BR", "erro: {detail}" },
+        { MessageId::SetLmdbOpenCdxFailedText, "nl", "fout: {detail}" },
+        { MessageId::SetLmdbUsingText, "pt-BR", "usando CDX '{container}' TAG '{tag}' ({direction})" },
+        { MessageId::SetLmdbUsingText, "nl", "CDX '{container}' TAG '{tag}' ({direction}) in gebruik" },
+        { MessageId::SetLmdbEnvdirLineText, "pt-BR", "  envdir: {path}" },
+        { MessageId::SetLmdbEnvdirLineText, "nl", "  envdir: {path}" },
+        { MessageId::SetUniqueUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET UNIQUE\n"
+            "  SET UNIQUE USAGE\n"
+            "  SET UNIQUE FIELD <name> ON\n"
+            "  SET UNIQUE FIELD <name> OFF\n"
+            "  SET UNIQUE FIELD <name> PRIMARY   (define a chave primária; implica ON)" },
+        { MessageId::SetUniqueUsageText, "nl",
+            "Gebruik:\n"
+            "  SET UNIQUE\n"
+            "  SET UNIQUE USAGE\n"
+            "  SET UNIQUE FIELD <name> ON\n"
+            "  SET UNIQUE FIELD <name> OFF\n"
+            "  SET UNIQUE FIELD <name> PRIMARY   (wijst de primaire sleutel aan; impliceert ON)" },
+        { MessageId::SetUniqueNoneText, "pt-BR", "UNIQUE: (nenhum)" },
+        { MessageId::SetUniqueNoneText, "nl", "UNIQUE: (geen)" },
+        { MessageId::SetUniqueFieldsText, "pt-BR", "Campos UNIQUE: {fields}" },
+        { MessageId::SetUniqueFieldsText, "nl", "UNIQUE-velden: {fields}" },
+        { MessageId::SetUniqueFieldStatusText, "pt-BR", "UNIQUE {state} para FIELD {field}." },
+        { MessageId::SetUniqueFieldStatusText, "nl", "UNIQUE {state} voor FIELD {field}." },
+        { MessageId::SetCaseUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET CASE\n"
+            "  SET CASE USAGE\n"
+            "  SET CASE ON\n"
+            "  SET CASE OFF\n"
+            "  SETCASE\n"
+            "  SETCASE USAGE\n"
+            "  SETCASE ON\n"
+            "  SETCASE OFF" },
+        { MessageId::SetCaseUsageText, "nl",
+            "Gebruik:\n"
+            "  SET CASE\n"
+            "  SET CASE USAGE\n"
+            "  SET CASE ON\n"
+            "  SET CASE OFF\n"
+            "  SETCASE\n"
+            "  SETCASE USAGE\n"
+            "  SETCASE ON\n"
+            "  SETCASE OFF" },
+        { MessageId::SetCaseStatusText, "pt-BR", "CASE SENSITIVE: {state}" },
+        { MessageId::SetCaseStatusText, "nl", "CASE SENSITIVE: {state}" },
+        { MessageId::SetNearUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET NEAR\n"
+            "  SET NEAR USAGE\n"
+            "  SET NEAR ON\n"
+            "  SET NEAR OFF\n"
+            "  SETNEAR\n"
+            "  SETNEAR USAGE\n"
+            "  SETNEAR ON\n"
+            "  SETNEAR OFF" },
+        { MessageId::SetNearUsageText, "nl",
+            "Gebruik:\n"
+            "  SET NEAR\n"
+            "  SET NEAR USAGE\n"
+            "  SET NEAR ON\n"
+            "  SET NEAR OFF\n"
+            "  SETNEAR\n"
+            "  SETNEAR USAGE\n"
+            "  SETNEAR ON\n"
+            "  SETNEAR OFF" },
+        { MessageId::SetNearStatusText, "pt-BR", "NEAR: {state}" },
+        { MessageId::SetNearStatusText, "nl", "NEAR: {state}" },
+        { MessageId::SetFilterUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET FILTER USAGE\n"
+            "  SET FILTER TO <expr>\n"
+            "  SET FILTER TO\n"
+            "  SETFILTER USAGE\n"
+            "  SETFILTER TO <expr>\n"
+            "  SETFILTER TO" },
+        { MessageId::SetFilterUsageText, "nl",
+            "Gebruik:\n"
+            "  SET FILTER USAGE\n"
+            "  SET FILTER TO <expr>\n"
+            "  SET FILTER TO\n"
+            "  SETFILTER USAGE\n"
+            "  SETFILTER TO <expr>\n"
+            "  SETFILTER TO" },
+        { MessageId::SetFilterExpectedToText, "pt-BR", "esperava-se 'TO'." },
+        { MessageId::SetFilterExpectedToText, "nl", "'TO' verwacht." },
+        { MessageId::SetFilterClearedText, "pt-BR", "removido." },
+        { MessageId::SetFilterClearedText, "nl", "gewist." },
+        { MessageId::SetFilterErrorText, "pt-BR", "erro: {detail}" },
+        { MessageId::SetFilterErrorText, "nl", "fout: {detail}" },
+        { MessageId::SetFilterAppliedText, "pt-BR", "TO {expr}" },
+        { MessageId::SetFilterAppliedText, "nl", "TO {expr}" },
+        { MessageId::SetRelationUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET RELATION USAGE\n"
+            "  SET RELATION TO <expr> INTO <child>\n"
+            "  SET RELATION TO <expr> INTO <child>, <expr> INTO <child>\n"
+            "  SET RELATION ADDITIVE TO <expr> INTO <child>\n"
+            "  SET RELATION OFF ALL\n"
+            "  SET RELATION OFF INTO <child>" },
+        { MessageId::SetRelationUsageText, "nl",
+            "Gebruik:\n"
+            "  SET RELATION USAGE\n"
+            "  SET RELATION TO <expr> INTO <child>\n"
+            "  SET RELATION TO <expr> INTO <child>, <expr> INTO <child>\n"
+            "  SET RELATION ADDITIVE TO <expr> INTO <child>\n"
+            "  SET RELATION OFF ALL\n"
+            "  SET RELATION OFF INTO <child>" },
+        { MessageId::SetRelationNoCurrentParentText, "pt-BR", "nenhuma área pai atual" },
+        { MessageId::SetRelationNoCurrentParentText, "nl", "geen huidig oudergebied" },
+        { MessageId::SetRelationOkText, "pt-BR", "OK" },
+        { MessageId::SetRelationOkText, "nl", "OK" },
+        { MessageId::SetRelationOffIntoRequiresChildText, "pt-BR", "OFF INTO requer uma área filha" },
+        { MessageId::SetRelationOffIntoRequiresChildText, "nl", "OFF INTO vereist een kindgebied" },
+        { MessageId::SetRelationExpectedOffTailText, "pt-BR", "esperava-se INTO <child> ou ALL após OFF" },
+        { MessageId::SetRelationExpectedOffTailText, "nl", "INTO <child> of ALL verwacht na OFF" },
+        { MessageId::SetRelationAdditiveRequiresToIntoText, "pt-BR", "ADDITIVE requer TO <expr> INTO <child>" },
+        { MessageId::SetRelationAdditiveRequiresToIntoText, "nl", "ADDITIVE vereist TO <expr> INTO <child>" },
+        { MessageId::SetRelationAdditiveExpectsToText, "pt-BR", "ADDITIVE espera TO" },
+        { MessageId::SetRelationAdditiveExpectsToText, "nl", "ADDITIVE verwacht TO" },
+        { MessageId::SetRelationExpectedToAdditiveOffText, "pt-BR", "esperava-se TO, ADDITIVE ou OFF" },
+        { MessageId::SetRelationExpectedToAdditiveOffText, "nl", "TO, ADDITIVE of OFF verwacht" },
+        { MessageId::SetRelationInvalidClauseText, "pt-BR", "cláusula TO ... INTO ... inválida" },
+        { MessageId::SetRelationInvalidClauseText, "nl", "ongeldige clausule TO ... INTO ..." },
+        { MessageId::SetRelationEmptyExpressionForChildText, "pt-BR", "expressão vazia para a filha {child}" },
+        { MessageId::SetRelationEmptyExpressionForChildText, "nl", "lege expressie voor kindtabel {child}" },
+        { MessageId::RelDiagAddFailedNoFieldsText, "pt-BR", "falha ao adicionar (nenhum campo informado)" },
+        { MessageId::RelDiagAddFailedNoFieldsText, "nl", "toevoegen mislukt (geen velden opgegeven)" },
+        { MessageId::RelDiagAddFailedFieldCountMismatchText, "pt-BR", "falha ao adicionar (número de campos diferente entre pai e filha)" },
+        { MessageId::RelDiagAddFailedFieldCountMismatchText, "nl", "toevoegen mislukt (aantal velden van ouder en kind verschilt)" },
+        { MessageId::RelDiagAddFailedNotOpenText, "pt-BR", "falha ao adicionar (tabela pai ou filha não aberta)" },
+        { MessageId::RelDiagAddFailedNotOpenText, "nl", "toevoegen mislukt (ouder- of kindtabel niet geopend)" },
+        { MessageId::RelDiagParentFieldNotFoundText, "pt-BR", "campo da tabela pai não encontrado: {field}" },
+        { MessageId::RelDiagParentFieldNotFoundText, "nl", "veld van de oudertabel niet gevonden: {field}" },
+        { MessageId::RelDiagChildFieldNotFoundText, "pt-BR", "campo da tabela filha não encontrado: {field}" },
+        { MessageId::RelDiagChildFieldNotFoundText, "nl", "veld van de kindtabel niet gevonden: {field}" },
+        { MessageId::RelDiagAddedText, "pt-BR", "{parent} -> {child} ON {fields}" },
+        { MessageId::RelDiagAddedText, "nl", "{parent} -> {child} ON {fields}" },
+        { MessageId::RelDiagNoRelationsDefinedText, "pt-BR", "nenhuma relação definida para {parent}" },
+        { MessageId::RelDiagNoRelationsDefinedText, "nl", "geen relaties gedefinieerd voor {parent}" },
+        { MessageId::RelDiagRelationNotFoundText, "pt-BR", "relação não encontrada: {parent} -> {child}" },
+        { MessageId::RelDiagRelationNotFoundText, "nl", "relatie niet gevonden: {parent} -> {child}" },
+        { MessageId::RelDiagRemovedText, "pt-BR", "removida {parent} -> {child}" },
+        { MessageId::RelDiagRemovedText, "nl", "verwijderd {parent} -> {child}" },
+        { MessageId::RelDiagClearedForText, "pt-BR", "removidas para {parent}" },
+        { MessageId::RelDiagClearedForText, "nl", "gewist voor {parent}" },
+        { MessageId::RelDiagClearedAllText, "pt-BR", "todas removidas" },
+        { MessageId::RelDiagClearedAllText, "nl", "alles gewist" },
+        { MessageId::SetRelationsUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...]\n"
+            "  SET RELATIONS ADD <parent> <child> ON parent_f1[,parent_f2...] TO child_f1[,child_f2...]\n"
+            "  SET RELATIONS CLEAR <parent>\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Exemplos:\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR STUDENTS\n"
+            "  SET RELATIONS CLEAR ALL" },
+        { MessageId::SetRelationsUsageText, "nl",
+            "Gebruik:\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...]\n"
+            "  SET RELATIONS ADD <parent> <child> ON parent_f1[,parent_f2...] TO child_f1[,child_f2...]\n"
+            "  SET RELATIONS CLEAR <parent>\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Voorbeelden:\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR STUDENTS\n"
+            "  SET RELATIONS CLEAR ALL" },
+        { MessageId::RelationsUsageText, "pt-BR",
+            "Uso:\n"
+            "  RELATIONS\n"
+            "  RELATIONS USAGE\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...] [TO child_f1[,child_f2...]]\n"
+            "  SET RELATIONS CLEAR <parent|ALL>\n"
+            "Exemplos:\n"
+            "  RELATIONS\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Notas:\n"
+            "  - RELATIONS USAGE não consulta nem altera o estado das relações.\n"
+            "  - SET RELATIONS USAGE não altera as definições de relações." },
+        { MessageId::RelationsUsageText, "nl",
+            "Gebruik:\n"
+            "  RELATIONS\n"
+            "  RELATIONS USAGE\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...] [TO child_f1[,child_f2...]]\n"
+            "  SET RELATIONS CLEAR <parent|ALL>\n"
+            "Voorbeelden:\n"
+            "  RELATIONS\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Opmerkingen:\n"
+            "  - RELATIONS USAGE bekijkt of wijzigt geen relaties.\n"
+            "  - SET RELATIONS USAGE wijzigt geen relatiedefinities." },
+        { MessageId::RelationsFileUsageText, "pt-BR",
+            "Sintaxe de REL SAVE/LOAD\n"
+            "  REL SAVE [<file>|DEFAULT|DATASET <name>]\n"
+            "  REL LOAD [<file>|DEFAULT|DATASET <name>]" },
+        { MessageId::RelationsFileUsageText, "nl",
+            "Syntaxis van REL SAVE/LOAD\n"
+            "  REL SAVE [<file>|DEFAULT|DATASET <name>]\n"
+            "  REL LOAD [<file>|DEFAULT|DATASET <name>]" },
+        { MessageId::SetRelationsAddUsageText, "pt-BR", "Uso: SET RELATIONS ADD <parent> <child> ON f1,f2" },
+        { MessageId::SetRelationsAddUsageText, "nl", "Gebruik: SET RELATIONS ADD <parent> <child> ON f1,f2" },
+        { MessageId::SetRelationsAddUsageWithToText, "pt-BR", "Uso: SET RELATIONS ADD <parent> <child> ON f1,f2 [TO child_f1,child_f2]" },
+        { MessageId::SetRelationsAddUsageWithToText, "nl", "Gebruik: SET RELATIONS ADD <parent> <child> ON f1,f2 [TO child_f1,child_f2]" },
+        { MessageId::SetRelationsNoFieldsText, "pt-BR", "nenhum campo informado" },
+        { MessageId::SetRelationsNoFieldsText, "nl", "geen velden opgegeven" },
+        { MessageId::SetRelationsFieldCountMismatchText, "pt-BR", "número de campos diferente entre pai e filha" },
+        { MessageId::SetRelationsFieldCountMismatchText, "nl", "aantal velden van ouder en kind verschilt" },
+        { MessageId::SetRelationsClearUsageText, "pt-BR", "Uso: SET RELATIONS CLEAR <parent>|ALL" },
+        { MessageId::SetRelationsClearUsageText, "nl", "Gebruik: SET RELATIONS CLEAR <parent>|ALL" },
+        { MessageId::SetRelationsUnknownOpText, "pt-BR", "operação desconhecida. Tente: ADD / CLEAR" },
+        { MessageId::SetRelationsUnknownOpText, "nl", "onbekende bewerking. Probeer: ADD / CLEAR" },
+        { MessageId::RelListNoCurrentParentText, "pt-BR", "nenhuma tabela pai atual" },
+        { MessageId::RelListNoCurrentParentText, "nl", "geen huidige oudertabel" },
+        { MessageId::RelListTreeRootedAtText, "pt-BR", "Relações (árvore) com raiz em: {parent}" },
+        { MessageId::RelListTreeRootedAtText, "nl", "Relaties (boom) met wortel: {parent}" },
+        { MessageId::RelListNoneText, "pt-BR", "  (nenhum)" },
+        { MessageId::RelListNoneText, "nl", "  (geen)" },
+        { MessageId::RelListParentHeaderText, "pt-BR", "Relações da tabela pai: {parent}" },
+        { MessageId::RelListParentHeaderText, "nl", "Relaties van oudertabel: {parent}" },
+        { MessageId::RelListMatchLineText, "pt-BR", "  -> {child}  (correspondências: {count})" },
+        { MessageId::RelListMatchLineText, "nl", "  -> {child}  (overeenkomsten: {count})" },
+        { MessageId::RelSaveCannotWriteText, "pt-BR", "não é possível gravar o arquivo: {path}" },
+        { MessageId::RelSaveCannotWriteText, "nl", "bestand kan niet worden geschreven: {path}" },
+        { MessageId::RelSaveOkText, "pt-BR", "OK (relações salvas em {path}: {count})" },
+        { MessageId::RelSaveOkText, "nl", "OK (relaties opgeslagen in {path}: {count})" },
+        { MessageId::RelLoadCannotReadText, "pt-BR", "não é possível ler o arquivo ou o arquivo está vazio: {path}" },
+        { MessageId::RelLoadCannotReadText, "nl", "bestand kan niet worden gelezen of is leeg: {path}" },
+        { MessageId::RelLoadNoRelationsFoundText, "pt-BR", "nenhuma relação encontrada no arquivo" },
+        { MessageId::RelLoadNoRelationsFoundText, "nl", "geen relaties gevonden in het bestand" },
+        { MessageId::RelLoadOkText, "pt-BR", "OK (relações carregadas de {path}: {count})" },
+        { MessageId::RelLoadOkText, "nl", "OK (relaties geladen uit {path}: {count})" },
+        { MessageId::RelJoinUsageText, "pt-BR",
+            "Sintaxe de REL JOIN\n"
+            "  REL JOIN [ONE] [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Opções\n"
+            "  ONE       emite exatamente uma linha com o contexto de relação atual (comportamento histórico)\n"
+            "  DISTINCT  elimina tuplas repetidas (somente listas de campos)\n"
+            "  ALL       permite duplicatas (padrão; prevalece sobre DISTINCT)" },
+        { MessageId::RelJoinUsageText, "nl",
+            "Syntaxis van REL JOIN\n"
+            "  REL JOIN [ONE] [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Opties\n"
+            "  ONE       geeft precies één rij met de huidige relatiecontext (historisch gedrag)\n"
+            "  DISTINCT  verwijdert dubbele tuples (alleen veldlijsten)\n"
+            "  ALL       staat dubbele toe (standaard; gaat voor DISTINCT)" },
+        { MessageId::RelJoinLimitRequiresNumberText, "pt-BR", "LIMIT requer um número" },
+        { MessageId::RelJoinLimitRequiresNumberText, "nl", "LIMIT vereist een getal" },
+        { MessageId::RelJoinMissingTupleText, "pt-BR", "falta TUPLE" },
+        { MessageId::RelJoinMissingTupleText, "nl", "TUPLE ontbreekt" },
+        { MessageId::RelJoinTupleRequiresExpressionText, "pt-BR", "TUPLE requer uma expressão" },
+        { MessageId::RelJoinTupleRequiresExpressionText, "nl", "TUPLE vereist een expressie" },
+        { MessageId::RelEnumUsageText, "pt-BR",
+            "Sintaxe de REL ENUM\n"
+            "  REL ENUM [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Opções\n"
+            "  DISTINCT  elimina tuplas repetidas (somente listas de campos)\n"
+            "  ALL       permite duplicatas (padrão; prevalece sobre DISTINCT)" },
+        { MessageId::RelEnumUsageText, "nl",
+            "Syntaxis van REL ENUM\n"
+            "  REL ENUM [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Opties\n"
+            "  DISTINCT  verwijdert dubbele tuples (alleen veldlijsten)\n"
+            "  ALL       staat dubbele toe (standaard; gaat voor DISTINCT)" },
+        { MessageId::RelEnumLimitRequiresNumberText, "pt-BR", "LIMIT requer um número" },
+        { MessageId::RelEnumLimitRequiresNumberText, "nl", "LIMIT vereist een getal" },
+        { MessageId::RelEnumMissingTupleText, "pt-BR", "falta TUPLE" },
+        { MessageId::RelEnumMissingTupleText, "nl", "TUPLE ontbreekt" },
+        { MessageId::RelEnumTupleRequiresExpressionText, "pt-BR", "TUPLE requer uma expressão" },
+        { MessageId::RelEnumTupleRequiresExpressionText, "nl", "TUPLE vereist een expressie" },
+        { MessageId::ErsatzUsageText, "pt-BR",
+            "Uso:\n"
+            "  ERSATZ\n"
+            "  ERSATZ USAGE\n"
+            "  ERSATZ SAMPLE\n"
+            "  ERSATZ SHOW\n"
+            "  ERSATZ REFRESH\n"
+            "  ERSATZ TREE\n"
+            "  ERSATZ GRID\n"
+            "  ERSATZ STATUS\n"
+            "  ERSATZ ORDER\n"
+            "  ERSATZ TOP\n"
+            "  ERSATZ BOTTOM\n"
+            "  ERSATZ NEXT [<n>]\n"
+            "  ERSATZ PREV [<n>]\n"
+            "  ERSATZ SKIP <n>\n"
+            "  ERSATZ ROOT [<alias>]\n"
+            "  ERSATZ LIMIT <n>\n"
+            "  ERSATZ PATH <alias>\n"
+            "  ERSATZ CLEARPATH\n"
+            "  ERSATZ BACK\n"
+            "  ERSATZ OPEN <workspace>\n"
+            "  ERSATZ LOAD <name>\n"
+            "  ERSATZ SAVE <name>\n"
+            "  ERSATZ WLOAD <name>\n"
+            "  ERSATZ DELTA MARK [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA SHOW [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA CLEAR <name>\n"
+            "  ERSATZ DELTA CLEAR ALL\n"
+            "  ERSATZ DELTA STATUS\n"
+            "  ERSATZ RESET\n"
+            "Notas:\n"
+            "  - ERSATZ sem argumentos mostra a visão atual do navegador.\n"
+            "  - Os comandos de navegação movem o cursor raiz e mostram a visão de novo.\n"
+            "  - LOAD/SAVE/WLOAD trabalham com arquivos de espaço de trabalho.\n"
+            "  - SAMPLE mostra um teste rápido em DotScript da escolha inteligente de raiz do MCC/ERSATZ." },
+        { MessageId::ErsatzUsageText, "nl",
+            "Gebruik:\n"
+            "  ERSATZ\n"
+            "  ERSATZ USAGE\n"
+            "  ERSATZ SAMPLE\n"
+            "  ERSATZ SHOW\n"
+            "  ERSATZ REFRESH\n"
+            "  ERSATZ TREE\n"
+            "  ERSATZ GRID\n"
+            "  ERSATZ STATUS\n"
+            "  ERSATZ ORDER\n"
+            "  ERSATZ TOP\n"
+            "  ERSATZ BOTTOM\n"
+            "  ERSATZ NEXT [<n>]\n"
+            "  ERSATZ PREV [<n>]\n"
+            "  ERSATZ SKIP <n>\n"
+            "  ERSATZ ROOT [<alias>]\n"
+            "  ERSATZ LIMIT <n>\n"
+            "  ERSATZ PATH <alias>\n"
+            "  ERSATZ CLEARPATH\n"
+            "  ERSATZ BACK\n"
+            "  ERSATZ OPEN <workspace>\n"
+            "  ERSATZ LOAD <name>\n"
+            "  ERSATZ SAVE <name>\n"
+            "  ERSATZ WLOAD <name>\n"
+            "  ERSATZ DELTA MARK [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA SHOW [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA CLEAR <name>\n"
+            "  ERSATZ DELTA CLEAR ALL\n"
+            "  ERSATZ DELTA STATUS\n"
+            "  ERSATZ RESET\n"
+            "Opmerkingen:\n"
+            "  - ERSATZ zonder argumenten toont het huidige browserbeeld.\n"
+            "  - Navigatieopdrachten verplaatsen de wortelcursor en tonen het beeld opnieuw.\n"
+            "  - LOAD/SAVE/WLOAD werken met werkruimtebestanden.\n"
+            "  - SAMPLE toont een snelle DotScript-test van de slimme wortelkeuze van MCC/ERSATZ." },
+        { MessageId::ErsatzStatusHeaderText, "pt-BR", "ERSATZ STATUS" },
+        { MessageId::ErsatzStatusHeaderText, "nl", "ERSATZ STATUS" },
+        { MessageId::ErsatzSessionResetText, "pt-BR", "sessão reiniciada." },
+        { MessageId::ErsatzSessionResetText, "nl", "sessie teruggezet." },
+        { MessageId::ErsatzOrderLine, "pt-BR", "ERSATZ ORDER: {value}" },
+        { MessageId::ErsatzOrderLine, "nl", "ERSATZ ORDER: {value}" },
+        { MessageId::ErsatzRecnoStatusText, "pt-BR", "ERSATZ {verb}: recno {recno} ({order})" },
+        { MessageId::ErsatzRecnoStatusText, "nl", "ERSATZ {verb}: recno {recno} ({order})" },
+        { MessageId::ErsatzRootLine, "pt-BR", "ERSATZ ROOT: {value}" },
+        { MessageId::ErsatzRootLine, "nl", "ERSATZ ROOT: {value}" },
+        { MessageId::ErsatzRootSetText, "pt-BR", "ERSATZ ROOT definido como {value}." },
+        { MessageId::ErsatzRootSetText, "nl", "ERSATZ ROOT ingesteld op {value}." },
+        { MessageId::ErsatzLimitRequiresNumberText, "pt-BR", "LIMIT requer um número." },
+        { MessageId::ErsatzLimitRequiresNumberText, "nl", "LIMIT vereist een getal." },
+        { MessageId::ErsatzLimitSetText, "pt-BR", "ERSATZ LIMIT definido como {value}." },
+        { MessageId::ErsatzLimitSetText, "nl", "ERSATZ LIMIT ingesteld op {value}." },
+        { MessageId::ErsatzPathLine, "pt-BR", "ERSATZ PATH: {value}" },
+        { MessageId::ErsatzPathLine, "nl", "ERSATZ PATH: {value}" },
+        { MessageId::ErsatzPathClearedText, "pt-BR", "caminho limpo." },
+        { MessageId::ErsatzPathClearedText, "nl", "pad gewist." },
+        { MessageId::ErsatzPathAlreadyEmptyText, "pt-BR", "o caminho já está vazio." },
+        { MessageId::ErsatzPathAlreadyEmptyText, "nl", "het pad is al leeg." },
+        { MessageId::ErsatzOpenRequiresAliasText, "pt-BR", "OPEN requer o alias de uma filha." },
+        { MessageId::ErsatzOpenRequiresAliasText, "nl", "OPEN vereist een alias van een kindtabel." },
+        { MessageId::ErsatzInvalidNextChildText, "pt-BR", "o alias '{alias}' não é uma próxima filha válida para o caminho atual." },
+        { MessageId::ErsatzInvalidNextChildText, "nl", "alias '{alias}' is geen geldige volgende kindtabel voor het huidige pad." },
+        { MessageId::ErsatzLoadFailedText, "pt-BR", "LOAD falhou ({detail})" },
+        { MessageId::ErsatzLoadFailedText, "nl", "LOAD mislukt ({detail})" },
+        { MessageId::ErsatzSaveFailedText, "pt-BR", "SAVE falhou ({detail})" },
+        { MessageId::ErsatzSaveFailedText, "nl", "SAVE mislukt ({detail})" },
+        { MessageId::ErsatzPositiveCountRequiredText, "pt-BR", "{verb} requer uma quantidade positiva." },
+        { MessageId::ErsatzPositiveCountRequiredText, "nl", "{verb} vereist een positief aantal." },
+        { MessageId::ErsatzSignedCountRequiredText, "pt-BR", "{verb} requer uma quantidade com sinal." },
+        { MessageId::ErsatzSignedCountRequiredText, "nl", "{verb} vereist een aantal met teken." },
+        { MessageId::ErsatzUnknownSubcommandText, "pt-BR", "subcomando desconhecido: {subcommand}" },
+        { MessageId::ErsatzUnknownSubcommandText, "nl", "onbekend subcommando: {subcommand}" },
+        { MessageId::ErsatzAutoLoadedProfileText, "pt-BR", "perfil do navegador carregado automaticamente para o espaço de trabalho ativo ({status})." },
+        { MessageId::ErsatzAutoLoadedProfileText, "nl", "browserprofiel automatisch geladen voor de actieve werkruimte ({status})." },
+        { MessageId::ErsatzRootSelectedFallbackText, "pt-BR", "a raiz {existing} não tem relações filhas; usando o alias selecionado {selected}." },
+        { MessageId::ErsatzRootSelectedFallbackText, "nl", "wortel {existing} heeft geen kindrelaties; de geselecteerde alias {selected} wordt gebruikt." },
+        { MessageId::ErsatzSelectedAliasRootText, "pt-BR", "usando o alias selecionado {selected} como raiz do navegador relacional." },
+        { MessageId::ErsatzSelectedAliasRootText, "nl", "de geselecteerde alias {selected} is de wortel van de relationele browser." },
+        { MessageId::ErsatzRootInferredFallbackText, "pt-BR", "a raiz {existing} não tem relações filhas; raiz {inferred} deduzida do grafo de relações ativo." },
+        { MessageId::ErsatzRootInferredFallbackText, "nl", "wortel {existing} heeft geen kindrelaties; wortel {inferred} afgeleid uit de actieve relatiegraaf." },
+        { MessageId::ErsatzInferredRootText, "pt-BR", "raiz {inferred} deduzida do grafo de relações ativo." },
+        { MessageId::ErsatzInferredRootText, "nl", "wortel {inferred} afgeleid uit de actieve relatiegraaf." },
+        { MessageId::ErsatzDeltaLimitRequiresNumberText, "pt-BR", "LIMIT requer um número." },
+        { MessageId::ErsatzDeltaLimitRequiresNumberText, "nl", "LIMIT vereist een getal." },
+        { MessageId::ErsatzDeltaUsageText, "pt-BR",
+            "Sintaxe de ERSATZ DELTA\n"
+            "  ERSATZ DELTA MARK [name] [LIMIT n]   guarda o fluxo de tuplas atual como referência\n"
+            "  ERSATZ DELTA SHOW [name] [LIMIT n]   compara o fluxo de tuplas atual com a referência\n"
+            "  ERSATZ DELTA [name] [LIMIT n]        igual a SHOW\n"
+            "  ERSATZ DELTA CLEAR [name|ALL]        apaga referências salvas\n"
+            "  ERSATZ DELTA STATUS                  lista as referências salvas\n"
+            "\n"
+            "Notas:\n"
+            "  As referências ficam em memória e valem só para a sessão.\n"
+            "  A identidade usa hoje o primeiro valor da tupla e, na falta dele, RECNO.\n"
+            "  O fluxo de tuplas respeita a ordem ativa porque usa DbTupleStream." },
+        { MessageId::ErsatzDeltaUsageText, "nl",
+            "Syntaxis van ERSATZ DELTA\n"
+            "  ERSATZ DELTA MARK [name] [LIMIT n]   legt de huidige tuplestroom vast als referentie\n"
+            "  ERSATZ DELTA SHOW [name] [LIMIT n]   vergelijkt de huidige tuplestroom met de referentie\n"
+            "  ERSATZ DELTA [name] [LIMIT n]        hetzelfde als SHOW\n"
+            "  ERSATZ DELTA CLEAR [name|ALL]        wist opgeslagen referenties\n"
+            "  ERSATZ DELTA STATUS                  toont opgeslagen referenties\n"
+            "\n"
+            "Opmerkingen:\n"
+            "  Referenties staan in het geheugen en gelden alleen voor de sessie.\n"
+            "  De identiteit gebruikt nu de eerste tuplewaarde en anders RECNO.\n"
+            "  De tuplestroom volgt de actieve volgorde, omdat hij DbTupleStream gebruikt." },
+        { MessageId::ErsatzDeltaStatusHeaderText, "pt-BR", "ERSATZ DELTA STATUS" },
+        { MessageId::ErsatzDeltaStatusHeaderText, "nl", "ERSATZ DELTA STATUS" },
+        { MessageId::ErsatzDeltaNoBaselinesText, "pt-BR", "  (nenhuma referência)" },
+        { MessageId::ErsatzDeltaNoBaselinesText, "nl", "  (geen referenties)" },
+        { MessageId::ErsatzDeltaAllBaselinesClearedText, "pt-BR", "todas as referências apagadas." },
+        { MessageId::ErsatzDeltaAllBaselinesClearedText, "nl", "alle referenties gewist." },
+        { MessageId::ErsatzDeltaClearResultText, "pt-BR", "{result} {name}." },
+        { MessageId::ErsatzDeltaClearResultText, "nl", "{result} {name}." },
+        { MessageId::ErsatzDeltaCapturedText, "pt-BR", "referência {name} guardada linhas={rows} tabela={table}{limit_suffix}." },
+        { MessageId::ErsatzDeltaCapturedText, "nl", "referentie {name} vastgelegd rijen={rows} tabel={table}{limit_suffix}." },
+        { MessageId::ErsatzDeltaNoBaselineNamedText, "pt-BR", "não há referência chamada {name}. Use antes ERSATZ DELTA MARK {name}." },
+        { MessageId::ErsatzDeltaNoBaselineNamedText, "nl", "geen referentie met de naam {name}. Gebruik eerst ERSATZ DELTA MARK {name}." },
+        { MessageId::ErsatzDeltaSummaryText, "pt-BR", "{name} table={table} baseline_rows={baseline_rows} current_rows={current_rows} changes={changes}" },
+        { MessageId::ErsatzDeltaSummaryText, "nl", "{name} table={table} baseline_rows={baseline_rows} current_rows={current_rows} changes={changes}" },
+        { MessageId::ErsatzDeltaNoTupleChangesText, "pt-BR", "Nenhuma mudança nas tuplas." },
+        { MessageId::ErsatzDeltaNoTupleChangesText, "nl", "Geen wijzigingen in de tuples." },
+        { MessageId::UseUsageText, "pt-BR",
+            "Uso:\n"
+            "  USE USAGE              (Mostra esta ajuda)\n"
+            "  USE <table>            (Abre <DBF slot>/<table>.dbf na área atual)\n"
+            "  USE <table.dbf>        (Abre o DBF indicado; nomes lógicos usam o slot DBF)\n"
+            "  USE <path\\\\table.dbf>   (Abre um caminho explícito)\n"
+            "  USE <table> NOINDEX    (Abre em ordem física; não anexa índices)\n"
+            "  USE <table> NOIDX      (Alias de NOINDEX)\n"
+            "  USE <table> AGAIN      (Abre uma SEGUNDA área de trabalho sobre um DBF já aberto)\n"
+            "  USE <table> ALIAS <n>  (Dá o nome <n> a esta instância)\n"
+            "  USE <table> AGAIN ALIAS <n>   (Ambos; a forma usual para um self-join)\n"
+            "Notas:\n"
+            "  - USE fecha e reinicia a área atual antes de abrir a tabela de destino.\n"
+            "  - USE impede abrir o mesmo DBF em várias áreas de trabalho, a menos que se use AGAIN.\n"
+            "  - AGAIN abre um segundo cursor independente sobre um arquivo: dois ponteiros de registro, não um movido por SELECT.\n"
+            "  - AGAIN abre em ordem física (sem anexar índices) e RECUSA uma tabela com memo.\n"
+            "  - ALIAS dá nome à instância. É esse nome que SELECT <name> e SET RELATION usam.\n"
+            "  - Sem ALIAS, a instância recebe o nome do arquivo; a segunda se chama <table>2 e isso é informado.\n"
+            "  - Um ALIAS explícito já em uso é RECUSADO, nunca renomeado em silêncio.\n"
+            "  - Um alias não pode ter só dígitos: SELECT o leria como número de área.\n"
+            "  - USE anexa o armazenamento memo automaticamente quando há campos memo.\n"
+            "  - USE anexa os índices adequados ao formato quando existem, a menos que se use NOINDEX/NOIDX.\n"
+            "  - USE prefere o slot INDEXES configurado e recorre depois à pasta do DBF.\n"
+            "  - Tabelas x64/v128 preferem CDX.\n"
+            "  - Tabelas x32 preferem CNX e depois INX." },
+        { MessageId::UseUsageText, "nl",
+            "Gebruik:\n"
+            "  USE USAGE              (Toont deze hulp)\n"
+            "  USE <table>            (Opent <DBF slot>/<table>.dbf in het huidige gebied)\n"
+            "  USE <table.dbf>        (Opent de genoemde DBF; logische namen lopen via het DBF-slot)\n"
+            "  USE <path\\\\table.dbf>   (Opent een expliciet pad)\n"
+            "  USE <table> NOINDEX    (Opent in fysieke volgorde; koppelt geen indexen)\n"
+            "  USE <table> NOIDX      (Alias van NOINDEX)\n"
+            "  USE <table> AGAIN      (Opent een TWEEDE werkgebied op een al geopende DBF)\n"
+            "  USE <table> ALIAS <n>  (Geeft deze instantie de naam <n>)\n"
+            "  USE <table> AGAIN ALIAS <n>   (Beide; de gebruikelijke vorm voor een self-join)\n"
+            "Opmerkingen:\n"
+            "  - USE sluit het huidige gebied en zet het terug voordat de doeltabel opent.\n"
+            "  - USE voorkomt dat dezelfde DBF in meerdere werkgebieden opent, tenzij AGAIN is opgegeven.\n"
+            "  - AGAIN opent een tweede, onafhankelijke cursor op één bestand: twee recordwijzers, niet één die SELECT verplaatst.\n"
+            "  - AGAIN opent in fysieke volgorde (zonder indexen te koppelen) en WEIGERT een tabel met memo.\n"
+            "  - ALIAS geeft de instantie een naam. Die naam gebruiken SELECT <name> en SET RELATION.\n"
+            "  - Zonder ALIAS krijgt een instantie de bestandsnaam; een tweede heet automatisch <table>2 en dat wordt gemeld.\n"
+            "  - Een expliciete ALIAS die al bezet is wordt GEWEIGERD, nooit stil hernoemd.\n"
+            "  - Een alias mag niet alleen uit cijfers bestaan: SELECT zou hem als gebiedsnummer lezen.\n"
+            "  - USE koppelt memo-opslag automatisch als er memovelden zijn.\n"
+            "  - USE koppelt aanwezige indexen die bij het formaat passen, tenzij NOINDEX/NOIDX is opgegeven.\n"
+            "  - USE geeft de voorkeur aan het ingestelde INDEXES-slot en gebruikt anders de map van de DBF.\n"
+            "  - x64/v128-tabellen geven de voorkeur aan CDX.\n"
+            "  - x32-tabellen geven de voorkeur aan CNX, daarna INX." },
+        { MessageId::LocateUsageText, "pt-BR",
+            "Uso:\n"
+            "  LOCATE USAGE\n"
+            "  LOCATE FOR <expr>\n"
+            "  LOCATE <field> <op> <value>\n"
+            "Exemplos:\n"
+            "  LOCATE FOR LNAME = Smith\n"
+            "  LOCATE LNAME = Smith\n"
+            "  LOCATE FOR BALANCE > 100\n"
+            "Notas:\n"
+            "  - LOCATE requer uma tabela aberta, exceto LOCATE USAGE.\n"
+            "  - LOCATE vai ao primeiro registro correspondente e atualiza o estado de CONTINUE." },
+        { MessageId::LocateUsageText, "nl",
+            "Gebruik:\n"
+            "  LOCATE USAGE\n"
+            "  LOCATE FOR <expr>\n"
+            "  LOCATE <field> <op> <value>\n"
+            "Voorbeelden:\n"
+            "  LOCATE FOR LNAME = Smith\n"
+            "  LOCATE LNAME = Smith\n"
+            "  LOCATE FOR BALANCE > 100\n"
+            "Opmerkingen:\n"
+            "  - LOCATE vereist een geopende tabel, behalve LOCATE USAGE.\n"
+            "  - LOCATE gaat naar het eerste passende record en werkt de CONTINUE-status bij." },
+        { MessageId::LocateFoundText, "pt-BR", "Localizado." },
+        { MessageId::LocateFoundText, "nl", "Gevonden." },
+        { MessageId::LocateNotFoundText, "pt-BR", "Não localizado." },
+        { MessageId::LocateNotFoundText, "nl", "Niet gevonden." },
+        { MessageId::AppendUsageText, "pt-BR",
+            "Uso:\n"
+            "  APPEND USAGE\n"
+            "  APPEND\n"
+            "  APPEND BLANK\n"
+            "  APPEND <count>\n"
+            "  APPEND MANY <count>\n"
+            "  APPEND RAW\n"
+            "  APPEND RAW MANY <count>\n"
+            "  APPEND MEMO <field> FROM <file> [OVERWRITE]\n"
+            "Notas:\n"
+            "  - APPEND sem argumentos acrescenta um registro em branco.\n"
+            "  - APPEND MANY usa o caminho inteligente de inclusão em lote.\n"
+            "  - APPEND RAW usa o caminho direto, sem atualizar os índices na hora.\n"
+            "  - Com TABLE ON, as novas linhas esperam COMMIT. ROLLBACK as descarta.\n"
+            "  - APPEND MEMO grava um BLOB x64 (W). OVERWRITE substitui o conteúdo." },
+        { MessageId::AppendUsageText, "nl",
+            "Gebruik:\n"
+            "  APPEND USAGE\n"
+            "  APPEND\n"
+            "  APPEND BLANK\n"
+            "  APPEND <count>\n"
+            "  APPEND MANY <count>\n"
+            "  APPEND RAW\n"
+            "  APPEND RAW MANY <count>\n"
+            "  APPEND MEMO <field> FROM <file> [OVERWRITE]\n"
+            "Opmerkingen:\n"
+            "  - APPEND zonder argumenten voegt één leeg record toe.\n"
+            "  - APPEND MANY gebruikt het slimme pad voor toevoegen in batch.\n"
+            "  - APPEND RAW gebruikt het directe pad, zonder de indexen meteen bij te werken.\n"
+            "  - Met TABLE ON wachten nieuwe rijen op COMMIT. ROLLBACK verwerpt ze.\n"
+            "  - APPEND MEMO schrijft een x64-BLOB (W). OVERWRITE vervangt de inhoud." },
+        { MessageId::AppendBlankUsageText, "pt-BR",
+            "Uso:\n"
+            "  APPEND_BLANK USAGE\n"
+            "  APPEND_BLANK\n"
+            "  APPEND BLANK\n"
+            "Notas:\n"
+            "  - Acrescenta um registro em branco pelo suporte comum de APPEND.\n"
+            "  - Com TABLE ON, as novas linhas esperam COMMIT. ROLLBACK as descarta." },
+        { MessageId::AppendBlankUsageText, "nl",
+            "Gebruik:\n"
+            "  APPEND_BLANK USAGE\n"
+            "  APPEND_BLANK\n"
+            "  APPEND BLANK\n"
+            "Opmerkingen:\n"
+            "  - Voegt één leeg record toe via de gedeelde APPEND-ondersteuning.\n"
+            "  - Met TABLE ON wachten nieuwe rijen op COMMIT. ROLLBACK verwerpt ze." },
+        { MessageId::GoUsageText, "pt-BR",
+            "Uso:\n"
+            "  GO\n"
+            "  GO USAGE\n"
+            "  GO TOP\n"
+            "  GO BOTTOM\n"
+            "  GO FIRST\n"
+            "  GO LAST\n"
+            "  GO TO <recno>\n"
+            "  GO RECORD <recno>\n"
+            "  GO <recno>\n"
+            "  GO +<n>\n"
+            "  GO -<n>" },
+        { MessageId::GoUsageText, "nl",
+            "Gebruik:\n"
+            "  GO\n"
+            "  GO USAGE\n"
+            "  GO TOP\n"
+            "  GO BOTTOM\n"
+            "  GO FIRST\n"
+            "  GO LAST\n"
+            "  GO TO <recno>\n"
+            "  GO RECORD <recno>\n"
+            "  GO <recno>\n"
+            "  GO +<n>\n"
+            "  GO -<n>" },
+        { MessageId::GotoUsageText, "pt-BR",
+            "Uso:\n"
+            "  GOTO USAGE\n"
+            "  GOTO <recno>\n"
+            "  GOTO FIRST\n"
+            "  GOTO LAST" },
+        { MessageId::GotoUsageText, "nl",
+            "Gebruik:\n"
+            "  GOTO USAGE\n"
+            "  GOTO <recno>\n"
+            "  GOTO FIRST\n"
+            "  GOTO LAST" },
+        { MessageId::ContinueUsageText, "pt-BR",
+            "Uso:\n"
+            "  CONTINUE\n"
+            "  CONTINUE USAGE\n"
+            "  CONTINUE FOR <expr>" },
+        { MessageId::ContinueUsageText, "nl",
+            "Gebruik:\n"
+            "  CONTINUE\n"
+            "  CONTINUE USAGE\n"
+            "  CONTINUE FOR <expr>" },
+        { MessageId::FindUsageText, "pt-BR",
+            "Uso:\n"
+            "  FIND USAGE\n"
+            "  FIND <text>\n"
+            "  FIND <field> <text>\n"
+            "  FIND <text> IN <field>\n"
+            "Notas:\n"
+            "  - FIND requer uma tabela aberta, exceto FIND USAGE.\n"
+            "  - FIND usa SEEK quando a ordem ativa pode atender ao pedido.\n"
+            "  - Caso contrário, FIND percorre o campo pedido e para no registro encontrado." },
+        { MessageId::FindUsageText, "nl",
+            "Gebruik:\n"
+            "  FIND USAGE\n"
+            "  FIND <text>\n"
+            "  FIND <field> <text>\n"
+            "  FIND <text> IN <field>\n"
+            "Opmerkingen:\n"
+            "  - FIND vereist een geopende tabel, behalve FIND USAGE.\n"
+            "  - FIND gebruikt SEEK als de actieve volgorde de vraag kan beantwoorden.\n"
+            "  - Anders doorzoekt FIND het gevraagde veld en gaat naar het gevonden record." },
+        { MessageId::SeekUsageText, "pt-BR",
+            "Uso:\n"
+            "  SEEK USAGE\n"
+            "  SEEK <value> IN <field> [TRACE ON|OFF]\n"
+            "  SEEK <field> = <value> [TRACE ON|OFF]\n"
+            "  SEEK <field> <value>   [TRACE ON|OFF]\n"
+            "  SEEK <value>           (usa a ordem ou tag ativa, se houver)\n"
+            "  SEEK TRACE ON|OFF\n"
+            "Notas:\n"
+            "  SEEK requer uma tabela aberta, exceto SEEK USAGE.\n"
+            "  SEEK <value> usa a ordem ou tag ativa quando há uma." },
+        { MessageId::SeekUsageText, "nl",
+            "Gebruik:\n"
+            "  SEEK USAGE\n"
+            "  SEEK <value> IN <field> [TRACE ON|OFF]\n"
+            "  SEEK <field> = <value> [TRACE ON|OFF]\n"
+            "  SEEK <field> <value>   [TRACE ON|OFF]\n"
+            "  SEEK <value>           (gebruikt de actieve volgorde of tag, indien ingesteld)\n"
+            "  SEEK TRACE ON|OFF\n"
+            "Opmerkingen:\n"
+            "  SEEK vereist een geopende tabel, behalve SEEK USAGE.\n"
+            "  SEEK <value> gebruikt de actieve volgorde of tag als die is ingesteld." },
+        { MessageId::IndexUsageText, "pt-BR",
+            "Uso: INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n"
+            "   O analisador também aceita números de campo.\n"
+            "Padrões: ASC, 2INX\n"
+            "Exemplos:\n"
+            "  INDEX ON LNAME TAG students\n"
+            "  INDEX ON LNAME TAG students DESC\n"
+            "  INDEX ON LNAME TAG students DESC 2INX\n"
+            "Notas:\n"
+            "  - INDEX requer uma tabela aberta, exceto INDEX USAGE.\n"
+            "  - Registros excluídos ficam de fora.\n"
+            "  - TAG é resolvido pelo caminho INDEXES e deve indicar um destino .inx.\n"
+            "  - Em uma tabela x64 a tag vai para o CDX da tabela: TAG deve ser o nome do campo, e a nova tag passa a ser a ordem de controle." },
+        { MessageId::IndexUsageText, "nl",
+            "Gebruik: INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n"
+            "   De parser accepteert ook veldnummers.\n"
+            "Standaard: ASC, 2INX\n"
+            "Voorbeelden:\n"
+            "  INDEX ON LNAME TAG students\n"
+            "  INDEX ON LNAME TAG students DESC\n"
+            "  INDEX ON LNAME TAG students DESC 2INX\n"
+            "Opmerkingen:\n"
+            "  - INDEX vereist een geopende tabel, behalve INDEX USAGE.\n"
+            "  - Verwijderde records doen niet mee.\n"
+            "  - TAG loopt via het INDEXES-pad en moet een .inx-doel noemen.\n"
+            "  - Bij een x64-tabel gaat de tag naar de CDX van de tabel: TAG moet de veldnaam zijn, en de nieuwe tag wordt de sturende volgorde." },
+        { MessageId::IndexInvalidTagPathText, "pt-BR", "caminho de TAG inválido '{tag}'." },
+        { MessageId::IndexInvalidTagPathText, "nl", "ongeldig TAG-pad '{tag}'." },
+        { MessageId::IndexUseBareNameHintText, "pt-BR", "Use um nome simples (TAG students), um caminho absoluto ou um caminho com slot:" },
+        { MessageId::IndexUseBareNameHintText, "nl", "Gebruik een kale naam (TAG students), een absoluut pad of een slotpad:" },
+        { MessageId::IndexUnknownFieldText, "pt-BR", "campo desconhecido '{field}'." },
+        { MessageId::IndexUnknownFieldText, "nl", "onbekend veld '{field}'." },
+        { MessageId::IndexAvailableFieldsTitle, "pt-BR", "Disponíveis:" },
+        { MessageId::IndexAvailableFieldsTitle, "nl", "Beschikbaar:" },
+        { MessageId::IndexTipFieldNumberText, "pt-BR", "Dica: INDEX ON #3 TAG students" },
+        { MessageId::IndexTipFieldNumberText, "nl", "Tip: INDEX ON #3 TAG students" },
+        { MessageId::IndexTagMustNameInxText, "pt-BR", "TAG deve indicar um arquivo .inx." },
+        { MessageId::IndexTagMustNameInxText, "nl", "TAG moet een .inx-bestand noemen." },
+        { MessageId::IndexGotPathText, "pt-BR", "Recebido: {path}" },
+        { MessageId::IndexGotPathText, "nl", "Gekregen: {path}" },
+        { MessageId::IndexCannotWriteFileText, "pt-BR", "não é possível gravar o arquivo: {path}" },
+        { MessageId::IndexCannotWriteFileText, "nl", "bestand kan niet worden geschreven: {path}" },
+        { MessageId::IndexWrittenText, "pt-BR", "gravado: {file} ({format}, expressão: {expr}, {direction})" },
+        { MessageId::IndexWrittenText, "nl", "geschreven: {file} ({format}, expressie: {expr}, {direction})" },
+        { MessageId::IdxUsageText, "pt-BR",
+            "IDX é um laboratório didático de índices que trabalha só em memória.\n"
+            "Ensina conceitos de ordenação e de índices sem gravar arquivos .inx.\n"
+            "Use INDEX para arquivos INX persistentes.\n"
+            "\n"
+            "Uso:\n"
+            "  IDX\n"
+            "  IDX USAGE\n"
+            "  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n"
+            "  IDX LIST\n"
+            "  IDX SHOW <tag> [n]\n"
+            "  IDX SHOW <tag> TREE\n"
+            "  IDX ALGOS\n"
+            "  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n"
+            "  IDX DROP <tag>\n"
+            "  IDX DROP ALL\n"
+            "  IDX HELP\n"
+            "\n"
+            "IDX ALGOS lista os algoritmos de ordenação (STD, BUBBLE, STABLE, BPTREE).\n"
+            "STABLE é std::stable_sort, o mesmo que INDEX ON, SORT e CNX usam.\n"
+            "BPTREE monta uma árvore B+ em memória; ORDER <n> (4-4096, padrão 64)\n"
+            "define o grau e IDX SHOW <tag> TREE a mostra nível por nível.\n"
+            "IDX SHOW mostra a sequência ordenada: posição, número do registro, chave.\n"
+            "KEYS TYPED (padrão) ordena números como números e datas como datas, com as\n"
+            "mesmas regras do CNX. KEYS TEXT compara o texto armazenado: 9 após 100.\n"
+            "Cada IDX ON acrescenta uma linha ao registro de execuções IDXRUNS (x64, em\n"
+            "<DBF_X64>/edu): algoritmo, n, comparações, trocas, movimentos,\n"
+            "microssegundos e, com BPTREE, a ordem, a altura, os nós e as divisões.\n"
+            "IDX LOG OFF o desliga durante a sessão.\n"
+            "\n"
+            "Exemplos:\n"
+            "  IDX ON LNAME TAG lname_std\n"
+            "  IDX ON LNAME TAG lname_bubble BUBBLE\n"
+            "  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n"
+            "  IDX SHOW lname_bubble 10\n"
+            "  IDX ON AMT TAG amt_text KEYS TEXT\n"
+            "  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n"
+            "  IDX SHOW lname_tree TREE" },
+        { MessageId::IdxUsageText, "nl",
+            "IDX is een leerlab voor indexen dat alleen in het geheugen werkt.\n"
+            "Het leert sorteer- en indexbegrippen zonder .inx-bestanden te schrijven.\n"
+            "Gebruik INDEX voor blijvende INX-bestanden.\n"
+            "\n"
+            "Gebruik:\n"
+            "  IDX\n"
+            "  IDX USAGE\n"
+            "  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n"
+            "  IDX LIST\n"
+            "  IDX SHOW <tag> [n]\n"
+            "  IDX SHOW <tag> TREE\n"
+            "  IDX ALGOS\n"
+            "  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n"
+            "  IDX DROP <tag>\n"
+            "  IDX DROP ALL\n"
+            "  IDX HELP\n"
+            "\n"
+            "IDX ALGOS toont de sorteeralgoritmen (STD, BUBBLE, STABLE, BPTREE).\n"
+            "STABLE is std::stable_sort, dat ook INDEX ON, SORT en CNX gebruiken.\n"
+            "BPTREE bouwt een B+-boom in het geheugen; ORDER <n> (4-4096, standaard 64)\n"
+            "bepaalt de vertakking en IDX SHOW <tag> TREE toont hem niveau voor niveau.\n"
+            "IDX SHOW toont de gesorteerde reeks: positie, recordnummer, sleutel.\n"
+            "KEYS TYPED (standaard) sorteert getallen als getallen en datums als datums,\n"
+            "volgens de regels van CNX. KEYS TEXT vergelijkt de opgeslagen tekst: 9 na 100.\n"
+            "Elke IDX ON voegt een rij toe aan het runlogboek IDXRUNS (x64, onder\n"
+            "<DBF_X64>/edu): algoritme, n, vergelijkingen, wissels, verplaatsingen,\n"
+            "microseconden en bij BPTREE de orde, hoogte, knopen en splitsingen.\n"
+            "IDX LOG OFF zet het uit voor de sessie.\n"
+            "\n"
+            "Voorbeelden:\n"
+            "  IDX ON LNAME TAG lname_std\n"
+            "  IDX ON LNAME TAG lname_bubble BUBBLE\n"
+            "  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n"
+            "  IDX SHOW lname_bubble 10\n"
+            "  IDX ON AMT TAG amt_text KEYS TEXT\n"
+            "  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n"
+            "  IDX SHOW lname_tree TREE" },
+        { MessageId::IdxExpectedOnText, "pt-BR", "esperava-se ON." },
+        { MessageId::IdxExpectedOnText, "nl", "ON verwacht." },
+        { MessageId::IdxMissingFieldTokenText, "pt-BR", "falta o campo." },
+        { MessageId::IdxMissingFieldTokenText, "nl", "veld ontbreekt." },
+        { MessageId::IdxExpectedTagText, "pt-BR", "esperava-se TAG." },
+        { MessageId::IdxExpectedTagText, "nl", "TAG verwacht." },
+        { MessageId::IdxMissingTagNameText, "pt-BR", "falta o nome de TAG." },
+        { MessageId::IdxMissingTagNameText, "nl", "TAG-naam ontbreekt." },
+        { MessageId::IdxDuplicateSortOptionText, "pt-BR", "opção SORT repetida." },
+        { MessageId::IdxDuplicateSortOptionText, "nl", "optie SORT dubbel opgegeven." },
+        { MessageId::IdxSortRequiresAlgorithmText, "pt-BR", "SORT requer o nome de um algoritmo." },
+        { MessageId::IdxSortRequiresAlgorithmText, "nl", "SORT vereist de naam van een algoritme." },
+        { MessageId::IdxUnknownSortAlgorithmText, "pt-BR", "algoritmo SORT desconhecido '{algorithm}'. Suportados: STD, BUBBLE." },
+        { MessageId::IdxUnknownSortAlgorithmText, "nl", "onbekend SORT-algoritme '{algorithm}'. Ondersteund: STD, BUBBLE." },
+        { MessageId::IdxDuplicateDirectionOptionText, "pt-BR", "opção de direção repetida." },
+        { MessageId::IdxDuplicateDirectionOptionText, "nl", "richting dubbel opgegeven." },
+        { MessageId::IdxUnexpectedTokenText, "pt-BR", "elemento inesperado '{token}'." },
+        { MessageId::IdxUnexpectedTokenText, "nl", "onverwacht element '{token}'." },
+        { MessageId::IdxBuildCreatedText, "pt-BR", "Índice em memória {verb}: {tag}" },
+        { MessageId::IdxBuildCreatedText, "nl", "Geheugenindex {verb}: {tag}" },
+        { MessageId::IdxExprLineText, "pt-BR", "  expr.      : {value}" },
+        { MessageId::IdxExprLineText, "nl", "  expressie  : {value}" },
+        { MessageId::IdxSortLineText, "pt-BR", "  ordenação  : {value}" },
+        { MessageId::IdxSortLineText, "nl", "  sortering  : {value}" },
+        { MessageId::IdxDirectionLineText, "pt-BR", "  direção    : {value}" },
+        { MessageId::IdxDirectionLineText, "nl", "  richting   : {value}" },
+        { MessageId::IdxRecordsLineText, "pt-BR", "  registros  : {indexed} indexados / {scanned} lidos" },
+        { MessageId::IdxRecordsLineText, "nl", "  records    : {indexed} geïndexeerd / {scanned} gelezen" },
+        { MessageId::IdxDeletedLineText, "pt-BR", "  excluídos  : {count} ignorados" },
+        { MessageId::IdxDeletedLineText, "nl", "  verwijderd : {count} overgeslagen" },
+        { MessageId::IdxBuildElapsedLineText, "pt-BR", "  criação    : {value}" },
+        { MessageId::IdxBuildElapsedLineText, "nl", "  opbouw     : {value}" },
+        { MessageId::IdxSortElapsedLineText, "pt-BR", "  ordenação  : {value}" },
+        { MessageId::IdxSortElapsedLineText, "nl", "  sortering  : {value}" },
+        { MessageId::IdxComparisonsLineText, "pt-BR", "  comparaç.  : {value}" },
+        { MessageId::IdxComparisonsLineText, "nl", "  vergelijk. : {value}" },
+        { MessageId::IdxSwapsLineText, "pt-BR", "  trocas     : {value}" },
+        { MessageId::IdxSwapsLineText, "nl", "  wissels    : {value}" },
+        { MessageId::IdxNoMemoryIndexesText, "pt-BR", "nenhum índice em memória." },
+        { MessageId::IdxNoMemoryIndexesText, "nl", "geen geheugenindexen." },
+        { MessageId::IdxMemoryIndexesTitle, "pt-BR", "Índices em memória do IDX:" },
+        { MessageId::IdxMemoryIndexesTitle, "nl", "Geheugenindexen van IDX:" },
+        { MessageId::IdxListHeaderLineText, "pt-BR", "TAG               EXPR        SORT      DIR   ENTRIES   BUILD" },
+        { MessageId::IdxListHeaderLineText, "nl", "TAG               EXPR        SORT      DIR   ENTRIES   BUILD" },
+        { MessageId::IdxDropUsageText, "pt-BR", "Uso: IDX DROP <tag>|ALL" },
+        { MessageId::IdxDropUsageText, "nl", "Gebruik: IDX DROP <tag>|ALL" },
+        { MessageId::IdxNoMemoryIndexesToDropText, "pt-BR", "nenhum índice em memória para remover." },
+        { MessageId::IdxNoMemoryIndexesToDropText, "nl", "geen geheugenindexen om te verwijderen." },
+        { MessageId::IdxDroppedAllText, "pt-BR", "todos os índices em memória foram removidos." },
+        { MessageId::IdxDroppedAllText, "nl", "alle geheugenindexen verwijderd." },
+        { MessageId::IdxDroppedMemoryIndexText, "pt-BR", "índice em memória {tag} removido." },
+        { MessageId::IdxDroppedMemoryIndexText, "nl", "geheugenindex {tag} verwijderd." },
+        { MessageId::IdxMemoryIndexNotFoundText, "pt-BR", "índice em memória não encontrado: {tag}" },
+        { MessageId::IdxMemoryIndexNotFoundText, "nl", "geheugenindex niet gevonden: {tag}" },
+        { MessageId::IdxBuildUsageText, "pt-BR", "Uso: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]" },
+        { MessageId::IdxBuildUsageText, "nl", "Gebruik: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]" },
+        { MessageId::IdxUnknownCommandText, "pt-BR", "comando desconhecido '{command}'." },
+        { MessageId::IdxUnknownCommandText, "nl", "onbekend commando '{command}'." },
+        { MessageId::SkipUsageText, "pt-BR",
+            "Uso:\n"
+            "  SKIP\n"
+            "  SKIP USAGE\n"
+            "  SKIP <n>" },
+        { MessageId::SkipUsageText, "nl",
+            "Gebruik:\n"
+            "  SKIP\n"
+            "  SKIP USAGE\n"
+            "  SKIP <n>" },
+        { MessageId::TopUsageText, "pt-BR",
+            "Uso:\n"
+            "  TOP\n"
+            "  TOP USAGE" },
+        { MessageId::TopUsageText, "nl",
+            "Gebruik:\n"
+            "  TOP\n"
+            "  TOP USAGE" },
+        { MessageId::BottomUsageText, "pt-BR",
+            "Uso:\n"
+            "  BOTTOM\n"
+            "  BOTTOM USAGE" },
+        { MessageId::BottomUsageText, "nl",
+            "Gebruik:\n"
+            "  BOTTOM\n"
+            "  BOTTOM USAGE" },
+        { MessageId::CountUsageText, "pt-BR",
+            "Uso:\n"
+            "  COUNT\n"
+            "  COUNT USAGE\n"
+            "  COUNT ALL\n"
+            "  COUNT FOR <expr>\n"
+            "  COUNT WHERE <expr>\n"
+            "  COUNT <expr>\n"
+            "  COUNT DELETED\n"
+            "  COUNT NOT DELETED\n"
+            "  COUNT !DELETED\n"
+            "Notas:\n"
+            "  - COUNT sem argumentos conta o conjunto lógico de linhas atual.\n"
+            "  - Sem tabela aberta, COUNT mantém o comportamento existente e mostra 0.\n"
+            "  - COUNT preserva o cursor ativo sempre que possível após percorrer a tabela." },
+        { MessageId::CountUsageText, "nl",
+            "Gebruik:\n"
+            "  COUNT\n"
+            "  COUNT USAGE\n"
+            "  COUNT ALL\n"
+            "  COUNT FOR <expr>\n"
+            "  COUNT WHERE <expr>\n"
+            "  COUNT <expr>\n"
+            "  COUNT DELETED\n"
+            "  COUNT NOT DELETED\n"
+            "  COUNT !DELETED\n"
+            "Opmerkingen:\n"
+            "  - COUNT zonder argumenten telt de huidige logische rijenset.\n"
+            "  - Zonder geopende tabel houdt COUNT het bestaande gedrag en toont 0.\n"
+            "  - COUNT behoudt de actieve cursor waar mogelijk na een doorloop." },
+        { MessageId::FirstUsageText, "pt-BR",
+            "Uso:\n"
+            "  FIRST\n"
+            "  FIRST USAGE" },
+        { MessageId::FirstUsageText, "nl",
+            "Gebruik:\n"
+            "  FIRST\n"
+            "  FIRST USAGE" },
+        { MessageId::LastUsageText, "pt-BR",
+            "Uso:\n"
+            "  LAST\n"
+            "  LAST USAGE" },
+        { MessageId::LastUsageText, "nl",
+            "Gebruik:\n"
+            "  LAST\n"
+            "  LAST USAGE" },
+        { MessageId::NextUsageText, "pt-BR",
+            "Uso:\n"
+            "  NEXT\n"
+            "  NEXT USAGE" },
+        { MessageId::NextUsageText, "nl",
+            "Gebruik:\n"
+            "  NEXT\n"
+            "  NEXT USAGE" },
+        { MessageId::PriorUsageText, "pt-BR",
+            "Uso:\n"
+            "  PRIOR\n"
+            "  PRIOR USAGE" },
+        { MessageId::PriorUsageText, "nl",
+            "Gebruik:\n"
+            "  PRIOR\n"
+            "  PRIOR USAGE" },
+        { MessageId::UseMissingTableNameText, "pt-BR", "falta o nome da tabela." },
+        { MessageId::UseMissingTableNameText, "nl", "tabelnaam ontbreekt." },
+        { MessageId::UseAlreadyOpenCurrentAreaText, "pt-BR", "'{file}' já está aberto na área atual {area}." },
+        { MessageId::UseAlreadyOpenCurrentAreaText, "nl", "'{file}' is al geopend in het huidige gebied {area}." },
+        { MessageId::UseAlreadyOpenOtherAreaText, "pt-BR", "'{file}' já está aberto na área {area}. Feche-o antes (WORKSPACE CLOSE {area}) ou acrescente AGAIN para uma segunda área de trabalho." },
+        { MessageId::UseAlreadyOpenOtherAreaText, "nl", "'{file}' is al geopend in gebied {area}. Sluit het eerst (WORKSPACE CLOSE {area}) of voeg AGAIN toe voor een tweede werkgebied." },
+        { MessageId::UseOpenFailedWithReasonText, "pt-BR", "Falha ao abrir: {reason}" },
+        { MessageId::UseOpenFailedWithReasonText, "nl", "Openen mislukt: {reason}" },
+        { MessageId::UseOpenFailedText, "pt-BR", "Falha ao abrir." },
+        { MessageId::UseOpenFailedText, "nl", "Openen mislukt." },
+        { MessageId::UseMemoAttachFailedText, "pt-BR", "falha ao anexar o memo: {reason}" },
+        { MessageId::UseMemoAttachFailedText, "nl", "memo koppelen mislukt: {reason}" },
+        { MessageId::UseOpenedSummaryText, "pt-BR", "Aberta {name} ({version}) : Número de registros {count}" },
+        { MessageId::UseOpenedSummaryText, "nl", "{name} geopend ({version}) : Aantal records {count}" },
+        { MessageId::UseValidIndexesLineText, "pt-BR", "Índices válidos       : {types}" },
+        { MessageId::UseValidIndexesLineText, "nl", "Geldige indexen       : {types}" },
+        { MessageId::UseNoIndexSkippedText, "pt-BR", "NOINDEX: índices não anexados (ordem física)." },
+        { MessageId::UseNoIndexSkippedText, "nl", "NOINDEX: indexen niet gekoppeld (fysieke volgorde)." },
+        { MessageId::UseAutoAttachedOrderTagUniqueText, "pt-BR", "Ordem anexada automaticamente: {file} (tag: {tag} [UNIQUE])" },
+        { MessageId::UseAutoAttachedOrderTagUniqueText, "nl", "Volgorde automatisch gekoppeld: {file} (tag: {tag} [UNIQUE])" },
+        { MessageId::UseAutoAttachedOrderTagText, "pt-BR", "Ordem anexada automaticamente: {file} (tag: {tag})" },
+        { MessageId::UseAutoAttachedOrderTagText, "nl", "Volgorde automatisch gekoppeld: {file} (tag: {tag})" },
+        { MessageId::UseAutoAttachedOrderText, "pt-BR", "Ordem anexada automaticamente: {file}" },
+        { MessageId::UseAutoAttachedOrderText, "nl", "Volgorde automatisch gekoppeld: {file}" },
+        { MessageId::ContinueNoActiveLocateText, "pt-BR", "nenhum LOCATE ativo." },
+        { MessageId::ContinueNoActiveLocateText, "nl", "geen actieve LOCATE." },
+        { MessageId::ContinueNotFoundText, "pt-BR", "não encontrado." },
+        { MessageId::ContinueNotFoundText, "nl", "niet gevonden." },
+        { MessageId::ContinueFoundAtText, "pt-BR", "Encontrado em {recno}." },
+        { MessageId::ContinueFoundAtText, "nl", "Gevonden op {recno}." },
+        { MessageId::NavNoFileOpenText, "pt-BR", "nenhum arquivo aberto." },
+        { MessageId::NavNoFileOpenText, "nl", "geen bestand geopend." },
+        { MessageId::NavReadCurrentFailedText, "pt-BR", "falha ao ler o registro." },
+        { MessageId::NavReadCurrentFailedText, "nl", "record lezen mislukt." },
+        { MessageId::NavAtTopText, "pt-BR", "no início." },
+        { MessageId::NavAtTopText, "nl", "aan het begin." },
+        { MessageId::NavAtEndText, "pt-BR", "no fim." },
+        { MessageId::NavAtEndText, "nl", "aan het einde." },
+        { MessageId::NavFailedText, "pt-BR", "falhou." },
+        { MessageId::NavFailedText, "nl", "mislukt." },
+        { MessageId::NavRecnoLine, "pt-BR", "Recno: {recno}" },
+        { MessageId::NavRecnoLine, "nl", "Recno: {recno}" },
+        { MessageId::GoExpectedPositiveRecordNumberText, "pt-BR", "esperava-se um número de registro positivo" },
+        { MessageId::GoExpectedPositiveRecordNumberText, "nl", "positief recordnummer verwacht" },
+        { MessageId::GoAreaQualifierNotSupportedYetText, "pt-BR", "'IN <alias>' ainda não é suportado (use SELECT para a área e depois GO ...)" },
+        { MessageId::GoAreaQualifierNotSupportedYetText, "nl", "'IN <alias>' wordt nog niet ondersteund (kies het gebied met SELECT, daarna GO ...)" },
+        { MessageId::GoUnrecognizedCommandFormText, "pt-BR", "forma não reconhecida" },
+        { MessageId::GoUnrecognizedCommandFormText, "nl", "vorm niet herkend" },
+        { MessageId::GpsUsageText, "pt-BR",
+            "Uso:\n"
+            "  GPS\n"
+            "  GPS USAGE\n"
+            "Notas:\n"
+            "  - Mostra a posição da área, o nome da tabela, o registro físico e a linha lógica.\n"
+            "  - Sem tabela aberta, GPS mostra o estado do cursor sem tabela." },
+        { MessageId::GpsUsageText, "nl",
+            "Gebruik:\n"
+            "  GPS\n"
+            "  GPS USAGE\n"
+            "Opmerkingen:\n"
+            "  - Toont gebiedsslot, tabelnaam, fysiek record en logische rij.\n"
+            "  - Zonder geopende tabel toont GPS de cursorstatus zonder tabel." },
+        { MessageId::GpsNoTableCursorLineText, "pt-BR", "Cursor: Área {area} de {occupied} ... Nenhuma tabela aberta" },
+        { MessageId::GpsNoTableCursorLineText, "nl", "Cursor: Gebied {area} van {occupied} ... Geen tabel geopend" },
+        { MessageId::GpsCursorLineText, "pt-BR", "Cursor: Área {area} de {occupied} ... Tabela {table} ... Registro físico {recno}, Linha lógica {logical_row}" },
+        { MessageId::GpsCursorLineText, "nl", "Cursor: Gebied {area} van {occupied} ... Tabel {table} ... Fysiek record {recno}, Logische rij {logical_row}" },
+        { MessageId::GpsUnnamedTableText, "pt-BR", "(sem nome)" },
+        { MessageId::GpsUnnamedTableText, "nl", "(naamloos)" },
+        { MessageId::CalcUsageText, "pt-BR",
+            "Uso:\n"
+            "  CALC USAGE             (Mostra esta ajuda)\n"
+            "  CALC <expr>            (Calcula a expressão e mostra o resultado)\n"
+            "  CALC (<expr>)          (Parênteses externos são permitidos)\n"
+            "  CALC <field> = <expr>  (Se <field> existe, delega a CALCWRITE)\n"
+            "Exemplos:\n"
+            "  CALC 1 + 2\n"
+            "  CALC DATE()\n"
+            "  CALC UPPER(LNAME)\n"
+            "  CALC BALANCE = BALANCE + 10\n"
+            "Notas:\n"
+            "  - CALC só com expressão é somente leitura.\n"
+            "  - CALC com atribuição a um campo altera dados por meio de CALCWRITE.\n"
+            "  - CALC vazio mantém o comportamento existente e mostra .F." },
+        { MessageId::CalcUsageText, "nl",
+            "Gebruik:\n"
+            "  CALC USAGE             (Toont deze hulp)\n"
+            "  CALC <expr>            (Berekent de expressie en toont het resultaat)\n"
+            "  CALC (<expr>)          (Haakjes eromheen zijn toegestaan)\n"
+            "  CALC <field> = <expr>  (Bestaat <field>, dan doet CALCWRITE het werk)\n"
+            "Voorbeelden:\n"
+            "  CALC 1 + 2\n"
+            "  CALC DATE()\n"
+            "  CALC UPPER(LNAME)\n"
+            "  CALC BALANCE = BALANCE + 10\n"
+            "Opmerkingen:\n"
+            "  - CALC met alleen een expressie is alleen-lezen.\n"
+            "  - CALC met een veldtoewijzing wijzigt gegevens via CALCWRITE.\n"
+            "  - Een lege CALC houdt het bestaande gedrag en toont .F." },
+        { MessageId::CalcWriteUsageText, "pt-BR",
+            "Uso:\n"
+            "  CALCWRITE USAGE\n"
+            "  CALCWRITE <field> = <expr>\n"
+            "Exemplos:\n"
+            "  CALCWRITE BALANCE = BALANCE + 10\n"
+            "  CALCWRITE LNAME = UPPER(LNAME)\n"
+            "  CALCWRITE POSTED = TODAY\n"
+            "Notas:\n"
+            "  - CALCWRITE requer uma tabela aberta e um registro atual.\n"
+            "  - As expressões da direita são calculadas com xexpr na área atual.\n"
+            "  - Os valores são normalizados e validados para o tipo do campo de destino.\n"
+            "  - Campos memo X64 atualizam o conteúdo memo e guardam o texto do id do objeto memo.\n"
+            "  - TABLE ON guarda as alterações no buffer e marca os campos como desatualizados/alterados.\n"
+            "  - TABLE OFF grava por DbArea::replaceFieldStored, para manter os índices em dia." },
+        { MessageId::CalcWriteUsageText, "nl",
+            "Gebruik:\n"
+            "  CALCWRITE USAGE\n"
+            "  CALCWRITE <field> = <expr>\n"
+            "Voorbeelden:\n"
+            "  CALCWRITE BALANCE = BALANCE + 10\n"
+            "  CALCWRITE LNAME = UPPER(LNAME)\n"
+            "  CALCWRITE POSTED = TODAY\n"
+            "Opmerkingen:\n"
+            "  - CALCWRITE vereist een geopende tabel en een huidig record.\n"
+            "  - Expressies aan de rechterkant worden met xexpr berekend in het huidige gebied.\n"
+            "  - Waarden worden genormaliseerd en gecontroleerd voor het type van het doelveld.\n"
+            "  - X64-memovelden werken de memo-inhoud bij en bewaren de tekst van het memo-object-id.\n"
+            "  - TABLE ON buffert wijzigingen en markeert velden als verouderd/gewijzigd.\n"
+            "  - TABLE OFF schrijft via DbArea::replaceFieldStored, zodat de indexen kloppen." },
+        { MessageId::CalcWriteNoFileOpenText, "pt-BR", "nenhum arquivo aberto. Use: USE <table>" },
+        { MessageId::CalcWriteNoFileOpenText, "nl", "geen bestand geopend. Gebruik: USE <table>" },
+        { MessageId::CalcWriteUnknownFieldText, "pt-BR", "campo desconhecido '{field}'" },
+        { MessageId::CalcWriteUnknownFieldText, "nl", "onbekend veld '{field}'" },
+        { MessageId::CalcWriteNoCurrentRecordText, "pt-BR", "nenhum registro atual." },
+        { MessageId::CalcWriteNoCurrentRecordText, "nl", "geen huidig record." },
+        { MessageId::CalcWriteCannotDetermineCurrentAreaText, "pt-BR", "não é possível determinar a área atual." },
+        { MessageId::CalcWriteCannotDetermineCurrentAreaText, "nl", "het huidige gebied kan niet worden bepaald." },
+        { MessageId::CalcWriteEvaluationFailedText, "pt-BR", "falha no cálculo" },
+        { MessageId::CalcWriteEvaluationFailedText, "nl", "berekening mislukt" },
+        { MessageId::CalcWriteDetailText, "pt-BR", "{detail}" },
+        { MessageId::CalcWriteDetailText, "nl", "{detail}" },
+        { MessageId::CalcWriteBufferedFieldValueText, "pt-BR", "no buffer: {field} = {value} no registro {recno}." },
+        { MessageId::CalcWriteBufferedFieldValueText, "nl", "gebufferd: {field} = {value} bij record {recno}." },
+        { MessageId::CalcWriteBufferedFieldText, "pt-BR", "no buffer: {field}." },
+        { MessageId::CalcWriteBufferedFieldText, "nl", "gebufferd: {field}." },
+        { MessageId::CalcWriteWroteFieldValueText, "pt-BR", "gravado {field} = {value}" },
+        { MessageId::CalcWriteWroteFieldValueText, "nl", "geschreven {field} = {value}" },
+        { MessageId::ReplaceUsageText, "pt-BR",
+            "Uso:\n"
+            "  REPLACE USAGE\n"
+            "  REPLACE <field_index> WITH <value>\n"
+            "  REPLACE <field_name>  WITH <value>\n"
+            "  REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]\n"
+            "Exemplos:\n"
+            "  REPLACE LNAME WITH \"Smith\"\n"
+            "  REPLACE 3 WITH TODAY\n"
+            "  REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\"\n"
+            "Notas:\n"
+            "  - Sem escopo, FOR ou WHILE, REPLACE grava no registro atual.\n"
+            "  - FOR sozinho significa ALL; WHILE significa REST. Todas as linhas são verificadas antes de gravar qualquer uma.\n"
+            "  - Os valores da direita são calculados antes da validação e da gravação.\n"
+            "  - O texto memo X64 é convertido no texto do id do objeto memo armazenado.\n"
+            "  - TABLE ON guarda as alterações no buffer e bloqueia cada registro alterado até COMMIT ou ROLLBACK.\n"
+            "  - TABLE OFF grava imediatamente no armazenamento de DbArea." },
+        { MessageId::ReplaceUsageText, "nl",
+            "Gebruik:\n"
+            "  REPLACE USAGE\n"
+            "  REPLACE <field_index> WITH <value>\n"
+            "  REPLACE <field_name>  WITH <value>\n"
+            "  REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]\n"
+            "Voorbeelden:\n"
+            "  REPLACE LNAME WITH \"Smith\"\n"
+            "  REPLACE 3 WITH TODAY\n"
+            "  REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\"\n"
+            "Opmerkingen:\n"
+            "  - Zonder bereik, FOR of WHILE schrijft REPLACE het huidige record.\n"
+            "  - Alleen FOR betekent ALL; WHILE betekent REST. Elke rij wordt gecontroleerd voordat er iets wordt geschreven.\n"
+            "  - Waarden aan de rechterkant worden berekend vóór controle en opslag.\n"
+            "  - X64-memotekst wordt omgezet naar de opgeslagen tekst van het memo-object-id.\n"
+            "  - TABLE ON buffert veldwijzigingen en vergrendelt elk gewijzigd record tot COMMIT of ROLLBACK.\n"
+            "  - TABLE OFF schrijft meteen naar de DbArea-opslag." },
+        { MessageId::ReplaceNoFileOpenText, "pt-BR", "nenhum arquivo aberto." },
+        { MessageId::ReplaceNoFileOpenText, "nl", "geen bestand geopend." },
+        { MessageId::ReplaceFieldNotFoundText, "pt-BR", "campo não encontrado." },
+        { MessageId::ReplaceFieldNotFoundText, "nl", "veld niet gevonden." },
+        { MessageId::ReplaceNoCurrentRecordText, "pt-BR", "nenhum registro atual." },
+        { MessageId::ReplaceNoCurrentRecordText, "nl", "geen huidig record." },
+        { MessageId::ReplaceCannotDetermineCurrentAreaText, "pt-BR", "não é possível determinar a área atual." },
+        { MessageId::ReplaceCannotDetermineCurrentAreaText, "nl", "het huidige gebied kan niet worden bepaald." },
+        { MessageId::ReplaceDetailText, "pt-BR", "{detail}" },
+        { MessageId::ReplaceDetailText, "nl", "{detail}" },
+        { MessageId::ReplaceBufferedFieldRecordText, "pt-BR", "campo #{field} no buffer, registro {recno}." },
+        { MessageId::ReplaceBufferedFieldRecordText, "nl", "veld #{field} gebufferd bij record {recno}." },
+        { MessageId::ReplaceReplacedFieldRecordText, "pt-BR", "Campo #{field} substituído no registro {recno}." },
+        { MessageId::ReplaceReplacedFieldRecordText, "nl", "Veld #{field} vervangen bij record {recno}." },
+        { MessageId::ReplaceWriteFailedDetailText, "pt-BR", "falha ao gravar ({detail})." },
+        { MessageId::ReplaceWriteFailedDetailText, "nl", "schrijven mislukt ({detail})." },
+        { MessageId::ReplaceWriteFailedText, "pt-BR", "falha ao gravar." },
+        { MessageId::ReplaceWriteFailedText, "nl", "schrijven mislukt." },
+        { MessageId::RollbackUsageText, "pt-BR",
+            "Uso:\n"
+            "  ROLLBACK USAGE\n"
+            "  ROLLBACK\n"
+            "  ROLLBACK ALL\n"
+            "  ROLLBACK TO <name>\n"
+            "Exemplos:\n"
+            "  ROLLBACK\n"
+            "  ROLLBACK ALL\n"
+            "Notas:\n"
+            "  - ROLLBACK USAGE não altera o estado do buffer.\n"
+            "  - ROLLBACK descarta as alterações da tabela em buffer, ainda não confirmadas." },
+        { MessageId::RollbackUsageText, "nl",
+            "Gebruik:\n"
+            "  ROLLBACK USAGE\n"
+            "  ROLLBACK\n"
+            "  ROLLBACK ALL\n"
+            "  ROLLBACK TO <name>\n"
+            "Voorbeelden:\n"
+            "  ROLLBACK\n"
+            "  ROLLBACK ALL\n"
+            "Opmerkingen:\n"
+            "  - ROLLBACK USAGE wijzigt de bufferstatus niet.\n"
+            "  - ROLLBACK verwerpt gebufferde, niet-vastgelegde tabelwijzigingen." },
+        { MessageId::RollbackEngineUnavailableText, "pt-BR", "motor não disponível." },
+        { MessageId::RollbackEngineUnavailableText, "nl", "engine niet beschikbaar." },
+        { MessageId::RollbackAllDiscardedText, "pt-BR", "alterações descartadas: {changes}, em áreas: {areas}." },
+        { MessageId::RollbackAllDiscardedText, "nl", "wijzigingen verworpen: {changes}, in gebieden: {areas}." },
+        { MessageId::RollbackCannotDetermineCurrentAreaText, "pt-BR", "não é possível determinar a área atual." },
+        { MessageId::RollbackCannotDetermineCurrentAreaText, "nl", "het huidige gebied kan niet worden bepaald." },
+        { MessageId::RollbackDiscardedText, "pt-BR", "alterações descartadas: {changes}." },
+        { MessageId::RollbackDiscardedText, "nl", "wijzigingen verworpen: {changes}." },
+        { MessageId::DeleteUsageText, "pt-BR",
+            "Uso:\n"
+            "  DELETE USAGE\n"
+            "  DELETE                         (exclui o registro atual)\n"
+            "  DELETE ALL\n"
+            "  DELETE REST\n"
+            "  DELETE NEXT <n>\n"
+            "  DELETE FOR <field> <op> <value>\n"
+            "Notas:\n"
+            "  - DELETE requer uma tabela aberta, exceto DELETE USAGE.\n"
+            "  - DELETE respeita o SET FILTER ativo com ALL/REST/NEXT/FOR.\n"
+            "  - O modo de gravação direta atualiza os índices ativos sempre que possível." },
+        { MessageId::DeleteUsageText, "nl",
+            "Gebruik:\n"
+            "  DELETE USAGE\n"
+            "  DELETE                         (verwijdert het huidige record)\n"
+            "  DELETE ALL\n"
+            "  DELETE REST\n"
+            "  DELETE NEXT <n>\n"
+            "  DELETE FOR <field> <op> <value>\n"
+            "Opmerkingen:\n"
+            "  - DELETE vereist een geopende tabel, behalve DELETE USAGE.\n"
+            "  - DELETE houdt bij ALL/REST/NEXT/FOR rekening met het actieve SET FILTER.\n"
+            "  - De directe schrijfmodus werkt actieve indexen bij waar dat kan." },
+        { MessageId::DeleteIndexStaleWarningText, "pt-BR", "aviso - o índice ou a ordem ativa pode estar desatualizado após {stage}. Reconstrua ou reassocie os índices se necessário." },
+        { MessageId::DeleteIndexStaleWarningText, "nl", "waarschuwing - de actieve index of volgorde kan verouderd zijn na {stage}. Bouw de indexen zo nodig opnieuw op of koppel ze opnieuw." },
+        { MessageId::DeleteNoTableOpenText, "pt-BR", "Nenhuma tabela aberta. Use antes USE <file>." },
+        { MessageId::DeleteNoTableOpenText, "nl", "Geen tabel geopend. Gebruik eerst USE <file>." },
+        { MessageId::DeleteCountText, "pt-BR", "excluídos: {count}" },
+        { MessageId::DeleteCountText, "nl", "verwijderd: {count}" },
+        { MessageId::RecallUsageText, "pt-BR",
+            "Uso:\n"
+            "  RECALL USAGE\n"
+            "  RECALL\n"
+            "  RECALL ALL\n"
+            "  RECALL REST\n"
+            "  RECALL NEXT <n>\n"
+            "  RECALL FOR <expr>\n"
+            "Exemplos:\n"
+            "  RECALL\n"
+            "  RECALL ALL\n"
+            "  RECALL REST\n"
+            "  RECALL NEXT 10\n"
+            "  RECALL FOR LNAME = \"SMITH\"\n"
+            "Notas:\n"
+            "  - RECALL USAGE não requer uma tabela aberta.\n"
+            "  - RECALL sem argumentos recupera o registro atual.\n"
+            "  - RECALL seleciona somente registros excluídos." },
+        { MessageId::RecallUsageText, "nl",
+            "Gebruik:\n"
+            "  RECALL USAGE\n"
+            "  RECALL\n"
+            "  RECALL ALL\n"
+            "  RECALL REST\n"
+            "  RECALL NEXT <n>\n"
+            "  RECALL FOR <expr>\n"
+            "Voorbeelden:\n"
+            "  RECALL\n"
+            "  RECALL ALL\n"
+            "  RECALL REST\n"
+            "  RECALL NEXT 10\n"
+            "  RECALL FOR LNAME = \"SMITH\"\n"
+            "Opmerkingen:\n"
+            "  - RECALL USAGE vereist geen geopende tabel.\n"
+            "  - RECALL zonder argumenten herstelt het huidige record.\n"
+            "  - RECALL kiest alleen verwijderde records." },
+        { MessageId::RecallIndexStaleWarningText, "pt-BR", "aviso - o índice ou a ordem ativa pode estar desatualizado após a atualização do índice. Reconstrua ou reassocie os índices se necessário." },
+        { MessageId::RecallIndexStaleWarningText, "nl", "waarschuwing - de actieve index of volgorde kan verouderd zijn na de indexbijwerking. Bouw de indexen zo nodig opnieuw op of koppel ze opnieuw." },
+        { MessageId::RecallNoTableOpenText, "pt-BR", "Nenhuma tabela aberta. Use antes USE <file>." },
+        { MessageId::RecallNoTableOpenText, "nl", "Geen tabel geopend. Gebruik eerst USE <file>." },
+        { MessageId::RecallCountText, "pt-BR", "recuperados: {count}" },
+        { MessageId::RecallCountText, "nl", "hersteld: {count}" },
+        { MessageId::RecallNextUsageText, "pt-BR", "Uso: RECALL NEXT <n>" },
+        { MessageId::RecallNextUsageText, "nl", "Gebruik: RECALL NEXT <n>" },
+        { MessageId::EraseUsageText, "pt-BR",
+            "Uso:\n"
+            "  ERASE USAGE\n"
+            "  ERASE <table> [CONFIRM]\n"
+            "  ERASE TABLE <table> [CONFIRM]\n"
+            "Exemplos:\n"
+            "  ERASE TABLE clients\n"
+            "  ERASE TABLE clients CONFIRM\n"
+            "  ERASE students.dbf CONFIRM\n"
+            "Notas:\n"
+            "  - ERASE USAGE não consulta nem exclui arquivos.\n"
+            "  - Exclui fisicamente <table>.dbf e os arquivos associados conhecidos de mesmo nome.\n"
+            "  - Sem CONFIRM, apenas simula e mostra o que seria excluído.\n"
+            "  - CONFIRM executa a exclusão." },
+        { MessageId::EraseUsageText, "nl",
+            "Gebruik:\n"
+            "  ERASE USAGE\n"
+            "  ERASE <table> [CONFIRM]\n"
+            "  ERASE TABLE <table> [CONFIRM]\n"
+            "Voorbeelden:\n"
+            "  ERASE TABLE clients\n"
+            "  ERASE TABLE clients CONFIRM\n"
+            "  ERASE students.dbf CONFIRM\n"
+            "Opmerkingen:\n"
+            "  - ERASE USAGE bekijkt of verwijdert geen bestanden.\n"
+            "  - Verwijdert <table>.dbf en de bekende bijbehorende bestanden met dezelfde naam fysiek.\n"
+            "  - Zonder CONFIRM is het een proefrun die toont wat verwijderd zou worden.\n"
+            "  - CONFIRM voert de verwijdering uit." },
+        { MessageId::EraseTableNotFoundText, "pt-BR", "Tabela não encontrada: {table}" },
+        { MessageId::EraseTableNotFoundText, "nl", "Tabel niet gevonden: {table}" },
+        { MessageId::EraseNothingToDeleteText, "pt-BR", "Nada para excluir em: {path}" },
+        { MessageId::EraseNothingToDeleteText, "nl", "Niets te verwijderen voor: {path}" },
+        { MessageId::EraseDryRunHeaderText, "pt-BR", "arquivos que seriam excluídos da tabela {table}: {count}" },
+        { MessageId::EraseDryRunHeaderText, "nl", "bestanden die verwijderd zouden worden voor tabel {table}: {count}" },
+        { MessageId::EraseReRunConfirmText, "pt-BR", "Execute de novo com CONFIRM para excluir." },
+        { MessageId::EraseReRunConfirmText, "nl", "Voer opnieuw uit met CONFIRM om te verwijderen." },
+        { MessageId::EraseDeletingHeaderText, "pt-BR", "excluindo arquivos da tabela {table}: {count}" },
+        { MessageId::EraseDeletingHeaderText, "nl", "bestanden verwijderen voor tabel {table}: {count}" },
+        { MessageId::EraseFailedLineText, "pt-BR", "  FALHOU: {file}  ({error})" },
+        { MessageId::EraseFailedLineText, "nl", "  MISLUKT: {file}  ({error})" },
+        { MessageId::EraseDeletedEntriesLineText, "pt-BR", "  Excluído: {file}  (entradas: {entries})" },
+        { MessageId::EraseDeletedEntriesLineText, "nl", "  Verwijderd: {file}  (items: {entries})" },
+        { MessageId::EraseDeletedLineText, "pt-BR", "  Excluído: {file}" },
+        { MessageId::EraseDeletedLineText, "nl", "  Verwijderd: {file}" },
+        { MessageId::EraseCompleteText, "pt-BR", "ERASE concluído. Excluídos: {deleted}, Falhas: {failed}" },
+        { MessageId::EraseCompleteText, "nl", "ERASE voltooid. Verwijderd: {deleted}, Mislukt: {failed}" },
+        { MessageId::ScriptUnableToOpenText, "pt-BR", "não foi possível abrir {file}" },
+        { MessageId::ScriptUnableToOpenText, "nl", "{file} kan niet worden geopend" },
+        { MessageId::ScriptLineErrorText, "pt-BR", "{file}:{line}: {detail}" },
+        { MessageId::ScriptLineErrorText, "nl", "{file}:{line}: {detail}" },
+        { MessageId::ImportUsageText, "pt-BR",
+            "Uso:\n"
+            "  IMPORT USAGE\n"
+            "  IMPORT <csvfile>\n"
+            "Notas:\n"
+            "  - IMPORT requer uma tabela aberta, exceto IMPORT USAGE.\n"
+            "  - Os cabeçalhos CSV são associados aos nomes dos campos sem distinguir maiúsculas de minúsculas.\n"
+            "  - IMPORT acrescenta registros à tabela atual." },
+        { MessageId::ImportUsageText, "nl",
+            "Gebruik:\n"
+            "  IMPORT USAGE\n"
+            "  IMPORT <csvfile>\n"
+            "Opmerkingen:\n"
+            "  - IMPORT vereist een geopende tabel, behalve IMPORT USAGE.\n"
+            "  - CSV-koppen worden aan veldnamen gekoppeld zonder onderscheid tussen hoofd- en kleine letters.\n"
+            "  - IMPORT voegt records toe aan de huidige tabel." },
+        { MessageId::ImportNoFileOpenText, "pt-BR", "Nenhum arquivo aberto" },
+        { MessageId::ImportNoFileOpenText, "nl", "Geen bestand geopend" },
+        { MessageId::ImportCannotOpenText, "pt-BR", "Não é possível abrir {file} para leitura." },
+        { MessageId::ImportCannotOpenText, "nl", "{file} kan niet worden geopend om te lezen." },
+        { MessageId::ImportEmptyCsvText, "pt-BR", "CSV vazio." },
+        { MessageId::ImportEmptyCsvText, "nl", "Lege CSV." },
+        { MessageId::ImportAppendFailedText, "pt-BR", "Falha ao acrescentar." },
+        { MessageId::ImportAppendFailedText, "nl", "Toevoegen mislukt." },
+        { MessageId::ImportStoreErrorText, "pt-BR", "{detail} no registro {recno}, coluna {column}." },
+        { MessageId::ImportStoreErrorText, "nl", "{detail} bij record {recno}, kolom {column}." },
+        { MessageId::ImportWriteFailedText, "pt-BR", "Falha ao gravar no registro {recno}" },
+        { MessageId::ImportWriteFailedText, "nl", "Schrijven mislukt bij record {recno}" },
+        { MessageId::ImportedCountText, "pt-BR", "Registros importados de {file}: {count}" },
+        { MessageId::ImportedCountText, "nl", "Records geïmporteerd uit {file}: {count}" },
+        { MessageId::ExportUsageText, "pt-BR",
+            "Uso:\n"
+            "  EXPORT USAGE\n"
+            "  EXPORT [TO] <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]\n"
+            "  EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]\n"
+            "  EXPORT [TO] <db> SQLITE TABLE <name> [REPLACE]\n"
+            "  EXPORT <open-area-token> TO <db> SQLITE TABLE <name> [REPLACE]\n"
+            "  EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]\n"
+            "  EXPORT <open-area-token> TO <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]\n"
+            "  EXPORT [TO] <file.vcf> VCARD [VERSION 3.0|4.0]\n"
+            "  EXPORT <open-area-token> TO <file.vcf> VCARD [VERSION 3.0|4.0]\n"
+            "Notas:\n"
+            "  - EXPORT grava a tabela atual em CSV por padrão.\n"
+            "  - EXPORT <open-area-token> TO <file> grava uma área de trabalho já aberta, pelo nome.\n"
+            "  - EXPORT com nome não abre tabelas do disco automaticamente.\n"
+            "  - PIPE usa | como separador.\n"
+            "  - SDF grava registros de largura fixa, completados com espaços e sem linha de cabeçalho.\n"
+            "  - Uma extensão ausente é acrescentada automaticamente (.csv para CSV, .txt para PIPE, .sdf para SDF).\n"
+            "  - EXPORT respeita o SET FILTER ativo da área exportada.\n"
+            "  - Campos memo exportam o valor armazenado (em tabelas x64, o id do objeto memo), a menos que se use MEMO TEXT.\n"
+            "  - MEMO TEXT (CSV e PIPE) grava o texto de cada memo; um memo que não pode ser lido como texto recusa toda a exportação e não deixa arquivo.\n"
+            "  - JSON grava um array de objetos e NDJSON um objeto por linha, com os nomes dos campos como chaves; memos são sempre texto, NULL é null, e um número, data ou lógico em branco é omitido.\n"
+            "  - SQLITE TABLE <name> grava uma tabela de um banco SQLite (criado se não existir): memos como texto; número, data, lógico ou datetime em branco e NULL como SQL NULL. Uma tabela existente é recusada sem REPLACE; uma recusa deixa o banco inalterado.\n"
+            "  - GEOJSON grava uma FeatureCollection e GEOJSONSEQ uma Feature por linha (com prefixo RS): o texto GeoJSON do campo GEOMETRY é a geometria de cada feature (em branco ou NULL -> null), o campo ID (opcional) é o seu id, e os demais campos são propriedades pelas regras do JSON.\n"
+            "  - VCARD grava uma tabela de propriedades (CARD_ID, SEQ, NAME, VALUE e GRP / PARAMS; a forma de IMPORTSQL ... FORMAT VCARDPROP) como vCard 4.0, ou 3.0 com VERSION 3.0: um cartão por CARD_ID, valores com escape, CRLF, linhas dobradas em 75 octetos. Um cartão sem FN recusa a exportação e não deixa arquivo.\n"
+            "  - EXPORT requer uma tabela aberta, exceto EXPORT USAGE." },
+        { MessageId::ExportUsageText, "nl",
+            "Gebruik:\n"
+            "  EXPORT USAGE\n"
+            "  EXPORT [TO] <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]\n"
+            "  EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]\n"
+            "  EXPORT [TO] <db> SQLITE TABLE <name> [REPLACE]\n"
+            "  EXPORT <open-area-token> TO <db> SQLITE TABLE <name> [REPLACE]\n"
+            "  EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]\n"
+            "  EXPORT <open-area-token> TO <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]\n"
+            "  EXPORT [TO] <file.vcf> VCARD [VERSION 3.0|4.0]\n"
+            "  EXPORT <open-area-token> TO <file.vcf> VCARD [VERSION 3.0|4.0]\n"
+            "Opmerkingen:\n"
+            "  - EXPORT schrijft de huidige tabel standaard als CSV.\n"
+            "  - EXPORT <open-area-token> TO <file> schrijft een al geopend, genoemd werkgebied.\n"
+            "  - EXPORT met een naam opent geen tabellen vanaf schijf.\n"
+            "  - PIPE gebruikt | als scheidingsteken.\n"
+            "  - SDF schrijft records met vaste breedte, aangevuld met spaties en zonder kopregel.\n"
+            "  - Een ontbrekende extensie wordt automatisch toegevoegd (.csv voor CSV, .txt voor PIPE, .sdf voor SDF).\n"
+            "  - EXPORT houdt rekening met het actieve SET FILTER van het geëxporteerde gebied.\n"
+            "  - Memovelden exporteren hun opgeslagen waarde (bij x64-tabellen het memo-object-id), tenzij MEMO TEXT is opgegeven.\n"
+            "  - MEMO TEXT (CSV en PIPE) schrijft de tekst van elk memo; een memo dat niet als tekst leesbaar is, weigert de hele export en laat geen bestand achter.\n"
+            "  - JSON schrijft een array van objecten en NDJSON één object per regel, met de veldnamen als sleutels; memo's zijn altijd tekst, NULL is null, en een leeg getal, lege datum of lege logische waarde wordt weggelaten.\n"
+            "  - SQLITE TABLE <name> schrijft één tabel van een SQLite-database (aangemaakt als die ontbreekt): memo's als tekst; leeg getal, lege datum, logische waarde of datetime en NULL als SQL NULL. Een bestaande tabel wordt geweigerd zonder REPLACE; een weigering laat de database ongewijzigd.\n"
+            "  - GEOJSON schrijft één FeatureCollection en GEOJSONSEQ één Feature per regel (met RS-voorvoegsel): de GeoJSON-tekst van het GEOMETRY-veld is de geometrie van elke feature (leeg of NULL -> null), het ID-veld (optioneel) het id, en elk ander veld een eigenschap volgens de JSON-regels.\n"
+            "  - VCARD schrijft een eigenschappentabel (CARD_ID, SEQ, NAME, VALUE en GRP / PARAMS; de vorm van IMPORTSQL ... FORMAT VCARDPROP) als vCard 4.0, of 3.0 met VERSION 3.0: één kaart per CARD_ID, waarden met escapetekens, CRLF, regels gevouwen op 75 octetten. Een kaart zonder FN weigert de export en laat geen bestand achter.\n"
+            "  - EXPORT vereist een geopende tabel, behalve EXPORT USAGE." },
+        { MessageId::ExportAmbiguousTokenText, "pt-BR", "nome de área ambíguo '{token}'{matches}" },
+        { MessageId::ExportAmbiguousTokenText, "nl", "dubbelzinnige gebiedsnaam '{token}'{matches}" },
+        { MessageId::ExportUnableToOpenText, "pt-BR", "Não foi possível abrir {dest} para gravação" },
+        { MessageId::ExportUnableToOpenText, "nl", "{dest} kan niet worden geopend om te schrijven" },
+        { MessageId::ExportWriteFailedText, "pt-BR", "falha ao gravar durante a exportação de {dest}" },
+        { MessageId::ExportWriteFailedText, "nl", "schrijven mislukt bij het exporteren van {dest}" },
+        { MessageId::ExportCursorRestoreWarningText, "pt-BR", "exportação concluída, mas a restauração do cursor informou: {detail}" },
+        { MessageId::ExportCursorRestoreWarningText, "nl", "export voltooid, maar het herstellen van de cursor meldde: {detail}" },
+        { MessageId::ExportedCountText, "pt-BR", "Registros exportados para {dest}: {count}" },
+        { MessageId::ExportedCountText, "nl", "Records geëxporteerd naar {dest}: {count}" },
+        { MessageId::ExportNoFileOpenText, "pt-BR", "Nenhum arquivo aberto" },
+        { MessageId::ExportNoFileOpenText, "nl", "Geen bestand geopend" },
+        { MessageId::ExportErrorDetailText, "pt-BR", "{detail}" },
+        { MessageId::ExportErrorDetailText, "nl", "{detail}" },
+        { MessageId::ExportNoOpenAreaMatchText, "pt-BR", "nenhuma área aberta corresponde a '{token}'" },
+        { MessageId::ExportNoOpenAreaMatchText, "nl", "geen open gebied komt overeen met '{token}'" },
+        { MessageId::CreateUsageText, "pt-BR",
+            "Uso:\n"
+            "  CREATE USAGE\n"
+            "  CREATE <name> (<field> <type>[, ...])\n"
+            "  CREATE MSDOS <name> (<field> <type>[, ...])\n"
+            "  CREATE DBASE <name> (<field> <type>[, ...])\n"
+            "  CREATE FOX26 <name> (<field> <type>[, ...])\n"
+            "  CREATE FOXPRO <name> (<field> <type>[, ...])\n"
+            "  CREATE VFP <name> (<field> <type>[, ...])\n"
+            "  CREATE X64 <name> (<field> <type>[, ...])\n"
+            "Tipos:\n"
+            "  XBASE implementados hoje: C(n), N(n[,d]), F(n[,d]), D, L, M\n"
+            "  VFP/X64 implementados hoje: C(n), N(n[,d]), F(n[,d]), D, L, M, I, B, Y, T\n"
+            "  Somente VFP: AUTOINC (um campo I que a tabela numera, um por tabela)\n"
+            "Exemplos:\n"
+            "  CREATE students (sid N(6), lname C(20), fname C(15))\n"
+            "  CREATE X64 teachers (teacher_id I, full_name C(80), bio M)\n"
+            "Notas:\n"
+            "  - CREATE grava um arquivo DBF no slot de caminho DBF configurado quando o nome é relativo.\n"
+            "  - CREATE limpa a ordem ativa e fecha a área atual antes de gravar.\n"
+            "  - CREATE abre a tabela criada depois de gravá-la.\n"
+            "  - Campos M anexam o memo automaticamente após a abertura.\n"
+            "  - CREATE X64 pode usar nomes substitutos no descritor para a segurança dos descritores DBF/VFP." },
+        { MessageId::CreateUsageText, "nl",
+            "Gebruik:\n"
+            "  CREATE USAGE\n"
+            "  CREATE <name> (<field> <type>[, ...])\n"
+            "  CREATE MSDOS <name> (<field> <type>[, ...])\n"
+            "  CREATE DBASE <name> (<field> <type>[, ...])\n"
+            "  CREATE FOX26 <name> (<field> <type>[, ...])\n"
+            "  CREATE FOXPRO <name> (<field> <type>[, ...])\n"
+            "  CREATE VFP <name> (<field> <type>[, ...])\n"
+            "  CREATE X64 <name> (<field> <type>[, ...])\n"
+            "Typen:\n"
+            "  XBASE nu geïmplementeerd: C(n), N(n[,d]), F(n[,d]), D, L, M\n"
+            "  VFP/X64 nu geïmplementeerd: C(n), N(n[,d]), F(n[,d]), D, L, M, I, B, Y, T\n"
+            "  Alleen VFP: AUTOINC (een I-veld dat de tabel nummert, één per tabel)\n"
+            "Voorbeelden:\n"
+            "  CREATE students (sid N(6), lname C(20), fname C(15))\n"
+            "  CREATE X64 teachers (teacher_id I, full_name C(80), bio M)\n"
+            "Opmerkingen:\n"
+            "  - CREATE schrijft bij relatieve namen een DBF-bestand onder het ingestelde DBF-padslot.\n"
+            "  - CREATE wist de actieve volgorde en sluit het huidige gebied voor het schrijven.\n"
+            "  - CREATE opent de gemaakte tabel na het schrijven.\n"
+            "  - M-velden koppelen het memo automatisch na het openen.\n"
+            "  - X64 CREATE kan vervangende descriptornamen gebruiken om DBF/VFP-descriptors veilig te houden." },
+        { MessageId::CreateDetailText, "pt-BR", "{detail}" },
+        { MessageId::CreateDetailText, "nl", "{detail}" },
+        { MessageId::CreateFailedText, "pt-BR", "CREATE falhou: {detail}" },
+        { MessageId::CreateFailedText, "nl", "CREATE mislukt: {detail}" },
+        { MessageId::CreateReopenFailedDetailText, "pt-BR", "CREATE falhou: o arquivo foi gravado, mas não foi possível reabrir a tabela: {detail}" },
+        { MessageId::CreateReopenFailedDetailText, "nl", "CREATE mislukt: bestand geschreven, maar de tabel kan niet opnieuw worden geopend: {detail}" },
+        { MessageId::CreateReopenFailedText, "pt-BR", "CREATE falhou: o arquivo foi gravado, mas não foi possível reabrir a tabela." },
+        { MessageId::CreateReopenFailedText, "nl", "CREATE mislukt: bestand geschreven, maar de tabel kan niet opnieuw worden geopend." },
+        { MessageId::CreateMemoAttachFailedText, "pt-BR", "Falha ao anexar o memo: {detail}" },
+        { MessageId::CreateMemoAttachFailedText, "nl", "Memo koppelen mislukt: {detail}" },
+        { MessageId::CreatedText, "pt-BR", "Criada {path} [{flavor}]{memo}" },
+        { MessageId::CreatedText, "nl", "Gemaakt {path} [{flavor}]{memo}" },
+        { MessageId::CreateOpenedText, "pt-BR", "Aberta {file}, registros: {count}." },
+        { MessageId::CreateOpenedText, "nl", "{file} geopend, records: {count}." },
+        { MessageId::CreateX64NameTooLongWarningText, "pt-BR", "o nome de campo '{name}' excede o tamanho atual de {limit} para nomes lógicos x64; não será guardado como nome oficial nos metadados x64; o nome substituto no descritor é '{token}'{suffix}." },
+        { MessageId::CreateX64NameTooLongWarningText, "nl", "veldnaam '{name}' is langer dan de huidige lengte {limit} voor logische x64-veldnamen; hij wordt niet als officiële naam in de x64-metadata bewaard; de vervangende descriptornaam is '{token}'{suffix}." },
+        { MessageId::CreateX64FallbackTokenWarningText, "pt-BR", "o nome de campo '{name}' usa o nome substituto '{token}' no descritor DBF/VFP; o nome oficial nos metadados x64 será preservado{suffix}." },
+        { MessageId::CreateX64FallbackTokenWarningText, "nl", "veldnaam '{name}' gebruikt de vervangende DBF/VFP-descriptornaam '{token}'; de officiële naam in de x64-metadata blijft behouden{suffix}." },
+        { MessageId::ZapUsageText, "pt-BR",
+            "Uso:\n"
+            "  ZAP USAGE\n"
+            "  ZAP\n"
+            "Exemplos:\n"
+            "  ZAP\n"
+            "Notas:\n"
+            "  - ZAP USAGE não requer uma tabela aberta.\n"
+            "  - ZAP remove todos os registros do DBF atual sem memo e preserva a estrutura.\n"
+            "  - ZAP fecha a tabela ao terminar com sucesso; reabra com USE <table>.\n"
+            "  - ZAP precisa da tabela com exclusividade: é recusado, sem mudar nada, enquanto outra sessão mantiver nela um bloqueio, uma concessão de leitura ou uma transação ODBC aberta.\n"
+            "  - Os contêineres de índice devem ser reconstruídos ou reassociados após ZAP." },
+        { MessageId::ZapUsageText, "nl",
+            "Gebruik:\n"
+            "  ZAP USAGE\n"
+            "  ZAP\n"
+            "Voorbeelden:\n"
+            "  ZAP\n"
+            "Opmerkingen:\n"
+            "  - ZAP USAGE vereist geen geopende tabel.\n"
+            "  - ZAP verwijdert alle records uit de huidige DBF zonder memo en behoudt de structuur.\n"
+            "  - ZAP sluit de tabel als het lukt; open haar opnieuw met USE <table>.\n"
+            "  - ZAP heeft de tabel exclusief nodig: het wordt geweigerd, en er verandert niets, zolang een andere sessie er een vergrendeling, een leeslease of een open ODBC-transactie op heeft.\n"
+            "  - Indexcontainers moeten na ZAP opnieuw worden opgebouwd of gekoppeld." },
+        { MessageId::ZapNoTableOpenText, "pt-BR", "Nenhuma tabela aberta" },
+        { MessageId::ZapNoTableOpenText, "nl", "Geen tabel geopend" },
+        { MessageId::ZapCannotZapMemoText, "pt-BR", "Não é possível usar ZAP em uma tabela com memo (tratamento dos blocos memo não implementado)." },
+        { MessageId::ZapCannotZapMemoText, "nl", "ZAP kan niet op een tabel met memo (verwerking van memoblokken is niet geïmplementeerd)." },
+        { MessageId::ZapFileNotFoundText, "pt-BR", "Arquivo não encontrado: {path}" },
+        { MessageId::ZapFileNotFoundText, "nl", "Bestand niet gevonden: {path}" },
+        { MessageId::ZapZappingText, "pt-BR", "Executando ZAP: {path}" },
+        { MessageId::ZapZappingText, "nl", "ZAP bezig: {path}" },
+        { MessageId::ZapCannotOpenReadText, "pt-BR", "Não é possível abrir o arquivo para leitura" },
+        { MessageId::ZapCannotOpenReadText, "nl", "Bestand kan niet worden geopend om te lezen" },
+        { MessageId::ZapFailedReadHeaderText, "pt-BR", "Falha ao ler o cabeçalho" },
+        { MessageId::ZapFailedReadHeaderText, "nl", "Header lezen mislukt" },
+        { MessageId::ZapInvalidHeaderLenText, "pt-BR", "Tamanho de cabeçalho inválido ({len})" },
+        { MessageId::ZapInvalidHeaderLenText, "nl", "Ongeldige headerlengte ({len})" },
+        { MessageId::ZapFailedReadHeaderBlockText, "pt-BR", "Falha ao ler o bloco completo do cabeçalho" },
+        { MessageId::ZapFailedReadHeaderBlockText, "nl", "Volledig headerblok lezen mislukt" },
+        { MessageId::ZapHeaderNoTerminatorText, "pt-BR", "Aviso: o cabeçalho não termina com o terminador 0x0D" },
+        { MessageId::ZapHeaderNoTerminatorText, "nl", "Waarschuwing: de header eindigt niet met het afsluitteken 0x0D" },
+        { MessageId::ZapCannotCreateTempText, "pt-BR", "Não é possível criar o arquivo temporário: {path}" },
+        { MessageId::ZapCannotCreateTempText, "nl", "Tijdelijk bestand kan niet worden gemaakt: {path}" },
+        { MessageId::ZapFailedWriteHeaderText, "pt-BR", "Falha ao gravar o cabeçalho no arquivo temporário" },
+        { MessageId::ZapFailedWriteHeaderText, "nl", "Header naar het tijdelijke bestand schrijven mislukt" },
+        { MessageId::ZapFailedWriteEofText, "pt-BR", "Falha ao gravar a marca EOF" },
+        { MessageId::ZapFailedWriteEofText, "nl", "EOF-teken schrijven mislukt" },
+        { MessageId::ZapFailedRenameBackupText, "pt-BR", "Falha ao renomear o original como backup: {detail}" },
+        { MessageId::ZapFailedRenameBackupText, "nl", "Origineel hernoemen naar back-up mislukt: {detail}" },
+        { MessageId::ZapFailedReplaceText, "pt-BR", "Falha ao substituir o original: {detail}" },
+        { MessageId::ZapFailedReplaceText, "nl", "Origineel vervangen mislukt: {detail}" },
+        { MessageId::ZapRollbackFailedText, "pt-BR", "  A reversão também falhou — é preciso recuperar manualmente!" },
+        { MessageId::ZapRollbackFailedText, "nl", "  Terugdraaien is ook mislukt — handmatig herstel nodig!" },
+        { MessageId::ZapOriginalRestoredText, "pt-BR", "  Original restaurado." },
+        { MessageId::ZapOriginalRestoredText, "nl", "  Origineel hersteld." },
+        { MessageId::ZapCnxMarkedDirtyText, "pt-BR", "CNX marcado como desatualizado (recomenda-se reindexar): {file}" },
+        { MessageId::ZapCnxMarkedDirtyText, "nl", "CNX gemarkeerd als verouderd (opnieuw indexeren aanbevolen): {file}" },
+        { MessageId::ZapCnxCouldNotMarkText, "pt-BR", "nota: CNX encontrado, mas não foi possível marcá-lo como desatualizado" },
+        { MessageId::ZapCnxCouldNotMarkText, "nl", "opmerking: CNX gevonden, maar kon niet als verouderd worden gemarkeerd" },
+        { MessageId::ZapIndexRebuildText, "pt-BR", "nota: o contêiner de índice deve ser reconstruído: {file}" },
+        { MessageId::ZapIndexRebuildText, "nl", "opmerking: indexcontainer moet opnieuw worden opgebouwd: {file}" },
+        { MessageId::ZapOrderRebuildText, "pt-BR", "nota: o contêiner de ordem deve ser reconstruído: {file}" },
+        { MessageId::ZapOrderRebuildText, "nl", "opmerking: volgordecontainer moet opnieuw worden opgebouwd: {file}" },
+        { MessageId::ZapCompleteText, "pt-BR", "ZAP concluído. Todos os registros foram removidos." },
+        { MessageId::ZapCompleteText, "nl", "ZAP voltooid. Alle records verwijderd." },
+        { MessageId::ZapReadyForUseText, "pt-BR", "{file} pronta para uso." },
+        { MessageId::ZapReadyForUseText, "nl", "{file} klaar voor gebruik." },
+        { MessageId::ZapSidecarsNoneText, "pt-BR", "Arquivos associados: nenhum." },
+        { MessageId::ZapSidecarsNoneText, "nl", "Bijbehorende bestanden: geen." },
+        { MessageId::ZapReopenText, "pt-BR", "A tabela está fechada. Reabra com: USE {stem}" },
+        { MessageId::ZapReopenText, "nl", "De tabel is gesloten. Open opnieuw met: USE {stem}" },
+        { MessageId::ZapRebuildIndexesText, "pt-BR", "Reconstrua ou reassocie os índices se necessário." },
+        { MessageId::ZapRebuildIndexesText, "nl", "Bouw de indexen zo nodig opnieuw op of koppel ze opnieuw." },
+        { MessageId::PackUsageText, "pt-BR",
+            "Uso:\n"
+            "  PACK USAGE\n"
+            "  PACK\n"
+            "Exemplos:\n"
+            "  PACK\n"
+            "Notas:\n"
+            "  - PACK USAGE não requer uma tabela aberta e não regrava arquivos.\n"
+            "  - PACK remove fisicamente os registros excluídos do DBF atual.\n"
+            "  - PACK fecha a tabela ao terminar com sucesso; reabra com USE <table>.\n"
+            "  - PACK aceita tabelas memo x64 M(8) e reconstrói DBF e DTX juntos.\n"
+            "  - Tabelas memo antigas são recusadas.\n"
+            "  - PACK precisa da tabela com exclusividade: é recusado, sem mudar nada, enquanto outra sessão mantiver nela um bloqueio, uma concessão de leitura ou uma transação ODBC aberta.\n"
+            "  - Os contêineres de índice devem ser reconstruídos ou reassociados após PACK." },
+        { MessageId::PackUsageText, "nl",
+            "Gebruik:\n"
+            "  PACK USAGE\n"
+            "  PACK\n"
+            "Voorbeelden:\n"
+            "  PACK\n"
+            "Opmerkingen:\n"
+            "  - PACK USAGE vereist geen geopende tabel en herschrijft geen bestanden.\n"
+            "  - PACK verwijdert gewiste records fysiek uit de huidige DBF.\n"
+            "  - PACK sluit de tabel als het lukt; open haar opnieuw met USE <table>.\n"
+            "  - PACK ondersteunt x64 M(8)-memotabellen door DBF en DTX samen opnieuw op te bouwen.\n"
+            "  - Oude memotabellen worden geweigerd.\n"
+            "  - PACK heeft de tabel exclusief nodig: het wordt geweigerd, en er verandert niets, zolang een andere sessie er een vergrendeling, een leeslease of een open ODBC-transactie op heeft.\n"
+            "  - Indexcontainers moeten na PACK opnieuw worden opgebouwd of gekoppeld." },
+        { MessageId::PackNoTableOpenText, "pt-BR", "Nenhuma tabela aberta" },
+        { MessageId::PackNoTableOpenText, "nl", "Geen tabel geopend" },
+        { MessageId::PackMemoNotSupportedText, "pt-BR", "Tabelas memo ainda não suportadas (falta o remapeamento dos blocos memo antigos)." },
+        { MessageId::PackMemoNotSupportedText, "nl", "Memotabellen worden nog niet ondersteund (hertoewijzing van oude memoblokken ontbreekt)." },
+        { MessageId::PackFileNotFoundText, "pt-BR", "Arquivo não encontrado no disco: {path}" },
+        { MessageId::PackFileNotFoundText, "nl", "Bestand niet gevonden op schijf: {path}" },
+        { MessageId::PackDetailText, "pt-BR", "{detail}" },
+        { MessageId::PackDetailText, "nl", "{detail}" },
+        { MessageId::PackAbortedText, "pt-BR", "operação interrompida. A tabela continua fechada." },
+        { MessageId::PackAbortedText, "nl", "bewerking afgebroken. De tabel blijft gesloten." },
+        { MessageId::PackCannotOpenReadText, "pt-BR", "Não é possível abrir o arquivo original para leitura" },
+        { MessageId::PackCannotOpenReadText, "nl", "Origineel bestand kan niet worden geopend om te lezen" },
+        { MessageId::PackFailedRead32Text, "pt-BR", "Falha ao ler os primeiros 32 bytes do cabeçalho" },
+        { MessageId::PackFailedRead32Text, "nl", "Eerste 32 bytes van de header lezen mislukt" },
+        { MessageId::PackInvalidHeaderText, "pt-BR", "Cabeçalho DBF inválido (headerLen={hl}, recordLen={rl})" },
+        { MessageId::PackInvalidHeaderText, "nl", "Ongeldige DBF-header (headerLen={hl}, recordLen={rl})" },
+        { MessageId::PackFailedReadHeaderBlockText, "pt-BR", "Falha ao ler o bloco completo do cabeçalho" },
+        { MessageId::PackFailedReadHeaderBlockText, "nl", "Volledig headerblok lezen mislukt" },
+        { MessageId::PackHeaderNoTerminatorText, "pt-BR", "Aviso: o cabeçalho não termina com o byte terminador 0x0D" },
+        { MessageId::PackHeaderNoTerminatorText, "nl", "Waarschuwing: de header eindigt niet met de afsluitbyte 0x0D" },
+        { MessageId::PackHeaderCountMismatchText, "pt-BR", "Aviso — o número de registros do cabeçalho ({orig}) não corresponde ao número físico ({actual}); será usado o valor seguro {safe}." },
+        { MessageId::PackHeaderCountMismatchText, "nl", "Waarschuwing — het aantal records in de header ({orig}) komt niet overeen met het fysieke aantal ({actual}); het veilige aantal {safe} wordt gebruikt." },
+        { MessageId::PackCannotCreateTempText, "pt-BR", "Não é possível criar o arquivo temporário: {path}" },
+        { MessageId::PackCannotCreateTempText, "nl", "Tijdelijk bestand kan niet worden gemaakt: {path}" },
+        { MessageId::PackFailedWriteInitialHeaderText, "pt-BR", "Falha ao gravar o cabeçalho inicial" },
+        { MessageId::PackFailedWriteInitialHeaderText, "nl", "Eerste header schrijven mislukt" },
+        { MessageId::PackCannotReopenText, "pt-BR", "Não é possível reabrir o arquivo original para copiar os registros" },
+        { MessageId::PackCannotReopenText, "nl", "Origineel bestand kan niet opnieuw worden geopend om records te kopiëren" },
+        { MessageId::PackFailedReadRecordsText, "pt-BR", "Falha ao ler os registros de origem" },
+        { MessageId::PackFailedReadRecordsText, "nl", "Bronrecords lezen mislukt" },
+        { MessageId::PackFailedWriteRecordsText, "pt-BR", "Falha ao gravar os registros compactados" },
+        { MessageId::PackFailedWriteRecordsText, "nl", "Ingepakte records schrijven mislukt" },
+        { MessageId::PackFailedWriteEofText, "pt-BR", "Falha ao gravar a marca EOF" },
+        { MessageId::PackFailedWriteEofText, "nl", "EOF-teken schrijven mislukt" },
+        { MessageId::PackFailedRewriteHeaderText, "pt-BR", "Falha ao regravar o cabeçalho final" },
+        { MessageId::PackFailedRewriteHeaderText, "nl", "Definitieve header herschrijven mislukt" },
+        { MessageId::PackMemoNotFoundText, "pt-BR", "aviso — objeto memo {id} não encontrado; a referência será limpa" },
+        { MessageId::PackMemoNotFoundText, "nl", "waarschuwing — memo-object {id} niet gevonden; de verwijzing wordt gewist" },
+        { MessageId::PackFailedRenameBackupText, "pt-BR", "Falha ao renomear o original como backup: {detail}" },
+        { MessageId::PackFailedRenameBackupText, "nl", "Origineel hernoemen naar back-up mislukt: {detail}" },
+        { MessageId::PackFailedReplaceText, "pt-BR", "Falha ao substituir o original pelo arquivo compactado: {detail}" },
+        { MessageId::PackFailedReplaceText, "nl", "Origineel vervangen door ingepakt bestand mislukt: {detail}" },
+        { MessageId::PackRollbackFailedText, "pt-BR", "  A reversão também falhou: {detail} — pode ser preciso recuperar manualmente!" },
+        { MessageId::PackRollbackFailedText, "nl", "  Terugdraaien is ook mislukt: {detail} — handmatig herstel kan nodig zijn!" },
+        { MessageId::PackOriginalRestoredText, "pt-BR", "  Arquivo original restaurado." },
+        { MessageId::PackOriginalRestoredText, "nl", "  Origineel bestand hersteld." },
+        { MessageId::PackFailedRenameDbfBackupText, "pt-BR", "Falha ao renomear o DBF original como backup: {detail}" },
+        { MessageId::PackFailedRenameDbfBackupText, "nl", "Originele DBF hernoemen naar back-up mislukt: {detail}" },
+        { MessageId::PackFailedRenameDtxBackupText, "pt-BR", "Falha ao renomear o DTX original como backup: {detail}" },
+        { MessageId::PackFailedRenameDtxBackupText, "nl", "Originele DTX hernoemen naar back-up mislukt: {detail}" },
+        { MessageId::PackFailedReplaceDbfText, "pt-BR", "Falha ao substituir o DBF pelo DBF compactado: {detail}" },
+        { MessageId::PackFailedReplaceDbfText, "nl", "DBF vervangen door ingepakte DBF mislukt: {detail}" },
+        { MessageId::PackFailedReplaceDtxText, "pt-BR", "Falha ao substituir o DTX pelo DTX compactado: {detail}" },
+        { MessageId::PackFailedReplaceDtxText, "nl", "DTX vervangen door ingepakte DTX mislukt: {detail}" },
+        { MessageId::PackCnxMarkedDirtyText, "pt-BR", "CNX marcado como desatualizado (recomenda-se reindexar): {file}" },
+        { MessageId::PackCnxMarkedDirtyText, "nl", "CNX gemarkeerd als verouderd (opnieuw indexeren aanbevolen): {file}" },
+        { MessageId::PackCnxCouldNotMarkText, "pt-BR", "nota: CNX encontrado, mas não foi possível marcá-lo como desatualizado" },
+        { MessageId::PackCnxCouldNotMarkText, "nl", "opmerking: CNX gevonden, maar kon niet als verouderd worden gemarkeerd" },
+        { MessageId::PackIndexRebuildText, "pt-BR", "nota: o contêiner de índice deve ser reconstruído: {file}" },
+        { MessageId::PackIndexRebuildText, "nl", "opmerking: indexcontainer moet opnieuw worden opgebouwd: {file}" },
+        { MessageId::PackOrderRebuildText, "pt-BR", "nota: o contêiner de ordem deve ser reconstruído: {file}" },
+        { MessageId::PackOrderRebuildText, "nl", "opmerking: volgordecontainer moet opnieuw worden opgebouwd: {file}" },
+        { MessageId::PackCompleteText, "pt-BR", "PACK concluído. Registros mantidos: {kept}, registros excluídos removidos: {deleted}." },
+        { MessageId::PackCompleteText, "nl", "PACK voltooid. Behouden records: {kept}, verwijderde gewiste records: {deleted}." },
+        { MessageId::PackReadyForUseText, "pt-BR", "{file} pronta para uso." },
+        { MessageId::PackReadyForUseText, "nl", "{file} klaar voor gebruik." },
+        { MessageId::PackSidecarsRebuiltText, "pt-BR", "Arquivos associados: DBF e DTX reconstruídos e sincronizados." },
+        { MessageId::PackSidecarsRebuiltText, "nl", "Bijbehorende bestanden: DBF en DTX opnieuw opgebouwd en gesynchroniseerd." },
+        { MessageId::PackSidecarsNoneText, "pt-BR", "Arquivos associados: nenhum." },
+        { MessageId::PackSidecarsNoneText, "nl", "Bijbehorende bestanden: geen." },
+        { MessageId::PackReopenText, "pt-BR", "A tabela está fechada. Reabra com: USE {stem}" },
+        { MessageId::PackReopenText, "nl", "De tabel is gesloten. Open opnieuw met: USE {stem}" },
+        { MessageId::PackRebuildIndexesText, "pt-BR", "Reconstrua ou reassocie os índices se necessário." },
+        { MessageId::PackRebuildIndexesText, "nl", "Bouw de indexen zo nodig opnieuw op of koppel ze opnieuw." },
+        { MessageId::CopyUsageText, "pt-BR",
+            "Uso:\n"
+            "  COPY USAGE\n"
+            "  COPY TO <DBFNAME> [WITH SIDECARS] [OVERWRITE]\n"
+            "  COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [OVERWRITE]\n"
+            "  COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [OVERWRITE]\n"
+            "  COPY FILE <SRC> TO <DST> [OVERWRITE]\n"
+            "\n"
+            "Exemplos:\n"
+            "  COPY TO students_copy\n"
+            "  COPY TO students_x64 AS X64 VECTOR OVERWRITE\n"
+            "  COPY TO students_vfp AS VFP\n"
+            "  COPY TO students_backup WITH SIDECARS OVERWRITE\n"
+            "  COPY FILE source.txt TO tmp\\source_copy.txt OVERWRITE\n"
+            "\n"
+            "Notas:\n"
+            "  - COPY USAGE mostra a ajuda e não requer uma tabela aberta.\n"
+            "  - COPY TO <name>                 : cópia binária do DBF atual\n"
+            "  - COPY TO <name> AS <flavor>     : cópia/conversão lógica da tabela\n"
+            "  - COPY TO <name> AS X64 VECTOR   : cópia em um passo de qualquer tabela aberta para a forma vetorial x64\n"
+            "  - VECTOR depende do destino e só é válido com AS X64\n"
+            "  - AS X64 controla somente o formato de saída; o caminho de destino é respeitado\n"
+            "  - AS VFP/FOX/MSDOS grava nomes de campo de 10 bytes, como tabela livre\n"
+            "  - COPY AS para tabela livre falha se os nomes de 10 bytes coincidirem\n"
+            "  - WITH SIDECARS vale somente para COPY TO binário\n"
+            "  - OVERWRITE é obrigatório quando o destino já existe\n"
+            "  - KEY DROP aceita que a chave primária da origem não passe para o formato de destino\n"
+            "  - um elemento sobrando após o destino do COPY TO binário é RECUSADO (ex.: VECTOR sem AS X64)\n"
+            "  - a saída x64 ainda grava .dbf por enquanto (ainda não há .dbfx)\n"
+            "\n"
+            "SIDECARS (se estiverem junto do DBF): .inx .cnx .dtx .dti.json" },
+        { MessageId::CopyUsageText, "nl",
+            "Gebruik:\n"
+            "  COPY USAGE\n"
+            "  COPY TO <DBFNAME> [WITH SIDECARS] [OVERWRITE]\n"
+            "  COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [OVERWRITE]\n"
+            "  COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [OVERWRITE]\n"
+            "  COPY FILE <SRC> TO <DST> [OVERWRITE]\n"
+            "\n"
+            "Voorbeelden:\n"
+            "  COPY TO students_copy\n"
+            "  COPY TO students_x64 AS X64 VECTOR OVERWRITE\n"
+            "  COPY TO students_vfp AS VFP\n"
+            "  COPY TO students_backup WITH SIDECARS OVERWRITE\n"
+            "  COPY FILE source.txt TO tmp\\source_copy.txt OVERWRITE\n"
+            "\n"
+            "Opmerkingen:\n"
+            "  - COPY USAGE toont de hulp en vereist geen geopende tabel.\n"
+            "  - COPY TO <name>                 : binaire kopie van de huidige DBF\n"
+            "  - COPY TO <name> AS <flavor>     : logische kopie/conversie van de tabel\n"
+            "  - COPY TO <name> AS X64 VECTOR   : kopie in één stap van een open tabel naar de x64-vectorvorm\n"
+            "  - VECTOR hangt af van het doel en is alleen geldig met AS X64\n"
+            "  - AS X64 bepaalt alleen het uitvoerformaat; het doelpad blijft gelden\n"
+            "  - AS VFP/FOX/MSDOS schrijft veldnamen van 10 bytes, als vrije tabel\n"
+            "  - COPY AS naar een vrije tabel mislukt als namen van 10 bytes zouden samenvallen\n"
+            "  - WITH SIDECARS geldt alleen voor binaire COPY TO\n"
+            "  - OVERWRITE is verplicht als het doel al bestaat\n"
+            "  - KEY DROP aanvaardt dat de primaire sleutel van de bron niet mee kan naar het doelformaat\n"
+            "  - een los element na het doel van binaire COPY TO wordt GEWEIGERD (bijv. VECTOR zonder AS X64)\n"
+            "  - x64-uitvoer schrijft voorlopig nog .dbf (nog geen .dbfx)\n"
+            "\n"
+            "SIDECARS (indien naast de DBF aanwezig): .inx .cnx .dtx .dti.json" },
+        { MessageId::CopySidecarFailedText, "pt-BR", "COPY SIDECAR falhou: {detail}" },
+        { MessageId::CopySidecarFailedText, "nl", "COPY SIDECAR mislukt: {detail}" },
+        { MessageId::CopySidecarsNoneText, "pt-BR", "COPY SIDECARS: nenhum encontrado." },
+        { MessageId::CopySidecarsNoneText, "nl", "COPY SIDECARS: geen gevonden." },
+        { MessageId::CopySidecarsFoundText, "pt-BR", "COPY SIDECARS: encontrados {found}, copiados {copied}{failed}." },
+        { MessageId::CopySidecarsFoundText, "nl", "COPY SIDECARS: gevonden {found}, gekopieerd {copied}{failed}." },
+        { MessageId::CopyWarningDetailText, "pt-BR", "{detail}" },
+        { MessageId::CopyWarningDetailText, "nl", "{detail}" },
+        { MessageId::CopyDetailText, "pt-BR", "{detail}" },
+        { MessageId::CopyDetailText, "nl", "{detail}" },
+        { MessageId::CopiedFileText, "pt-BR", "Arquivo copiado para {dst}" },
+        { MessageId::CopiedFileText, "nl", "Bestand gekopieerd naar {dst}" },
+        { MessageId::CopyFileFailedText, "pt-BR", "COPY FILE falhou: {detail}" },
+        { MessageId::CopyFileFailedText, "nl", "COPY FILE mislukt: {detail}" },
+        { MessageId::CopyToNoFileOpenText, "pt-BR", "COPY TO: nenhum arquivo aberto." },
+        { MessageId::CopyToNoFileOpenText, "nl", "COPY TO: geen bestand geopend." },
+        { MessageId::CopyAsUnexpectedTokenText, "pt-BR", "COPY TO AS falhou: elemento inesperado entre o destino e AS: '{token}'" },
+        { MessageId::CopyAsUnexpectedTokenText, "nl", "COPY TO AS mislukt: onverwacht element tussen doel en AS: '{token}'" },
+        { MessageId::CopyAsUseHintText, "pt-BR", "Use: COPY TO <destination> AS <flavor> [VECTOR] [OVERWRITE]" },
+        { MessageId::CopyAsUseHintText, "nl", "Gebruik: COPY TO <destination> AS <flavor> [VECTOR] [OVERWRITE]" },
+        { MessageId::CopyAsUnknownFlavorText, "pt-BR", "COPY TO AS falhou: formato desconhecido '{flavor}'" },
+        { MessageId::CopyAsUnknownFlavorText, "nl", "COPY TO AS mislukt: onbekend formaat '{flavor}'" },
+        { MessageId::CopyAsSidecarsIgnoredText, "pt-BR", "COPY TO AS: WITH SIDECARS ignorado na conversão lógica." },
+        { MessageId::CopyAsSidecarsIgnoredText, "nl", "COPY TO AS: WITH SIDECARS genegeerd bij logische conversie." },
+        { MessageId::CopyAsVectorPolicyText, "pt-BR", "COPY TO AS X64 VECTOR: usando a política atual de metadados vetoriais x64." },
+        { MessageId::CopyAsVectorPolicyText, "nl", "COPY TO AS X64 VECTOR: het huidige beleid voor x64-vectormetadata wordt gebruikt." },
+        { MessageId::CopyAsFailedText, "pt-BR", "COPY TO AS falhou: {detail}" },
+        { MessageId::CopyAsFailedText, "nl", "COPY TO AS mislukt: {detail}" },
+        { MessageId::CopiedTableText, "pt-BR", "Tabela copiada para {dst} [{flavor}]{vector}" },
+        { MessageId::CopiedTableText, "nl", "Tabel gekopieerd naar {dst} [{flavor}]{vector}" },
+        { MessageId::CopyToFailedText, "pt-BR", "COPY TO falhou: {detail}" },
+        { MessageId::CopyToFailedText, "nl", "COPY TO mislukt: {detail}" },
+        { MessageId::CopiedDbfText, "pt-BR", "DBF copiado para {dst}" },
+        { MessageId::CopiedDbfText, "nl", "DBF gekopieerd naar {dst}" },
+        { MessageId::CommitUsageText, "pt-BR",
+            "Uso:\n"
+            "  COMMIT USAGE\n"
+            "  COMMIT\n"
+            "  COMMIT ALL\n"
+            "  COMMIT MANUAL\n"
+            "  COMMIT INTERACTIVE\n"
+            "  COMMIT AUTO\n"
+            "  COMMIT ALL MANUAL\n"
+            "  COMMIT ALL INTERACTIVE\n"
+            "  COMMIT ALL AUTO\n"
+            "Notas:\n"
+            "  - COMMIT aplica as alterações de TABLE em buffer e libera os bloqueios de registro que elas mantinham.\n"
+            "  - COMMIT é recusado, e o buffer mantido, se um registro foi alterado mesmo assim.\n"
+            "  - COMMIT ALL aplica todas as áreas abertas com buffer.\n"
+            "  - COMMIT não reconstrói CDX/LMDB, de propósito." },
+        { MessageId::CommitUsageText, "nl",
+            "Gebruik:\n"
+            "  COMMIT USAGE\n"
+            "  COMMIT\n"
+            "  COMMIT ALL\n"
+            "  COMMIT MANUAL\n"
+            "  COMMIT INTERACTIVE\n"
+            "  COMMIT AUTO\n"
+            "  COMMIT ALL MANUAL\n"
+            "  COMMIT ALL INTERACTIVE\n"
+            "  COMMIT ALL AUTO\n"
+            "Opmerkingen:\n"
+            "  - COMMIT voert gebufferde TABLE-wijzigingen door en geeft de bijbehorende recordvergrendelingen vrij.\n"
+            "  - COMMIT wordt geweigerd, en de buffer blijft, als een record toch is gewijzigd.\n"
+            "  - COMMIT ALL voert alle open gebufferde gebieden door.\n"
+            "  - COMMIT bouwt CDX/LMDB bewust niet opnieuw op." },
+        { MessageId::CommitRecLockedText, "pt-BR", "registro {rn} bloqueado ({detail})" },
+        { MessageId::CommitRecLockedText, "nl", "record {rn} vergrendeld ({detail})" },
+        { MessageId::CommitNoActiveOrderText, "pt-BR", "nenhuma ordem ativa; o índice não foi reconstruído." },
+        { MessageId::CommitNoActiveOrderText, "nl", "geen actieve volgorde; index niet opnieuw opgebouwd." },
+        { MessageId::CommitCdxSkippedText, "pt-BR", "CDX/LMDB não reconstruído{tag}; os ganchos de alteração cuidam dos índices." },
+        { MessageId::CommitCdxSkippedText, "nl", "CDX/LMDB niet opnieuw opgebouwd{tag}; de wijzigingshooks werken de indexen bij." },
+        { MessageId::CommitRebuildingCnxText, "pt-BR", "reconstruindo CNX..." },
+        { MessageId::CommitRebuildingCnxText, "nl", "CNX opnieuw opbouwen..." },
+        { MessageId::CommitCnxNotClearedText, "pt-BR", "a reconstrução do CNX não limpou o estado desatualizado." },
+        { MessageId::CommitCnxNotClearedText, "nl", "het opnieuw opbouwen van CNX heeft de verouderde status niet gewist." },
+        { MessageId::CommitReindexingText, "pt-BR", "reindexando INX/IDX..." },
+        { MessageId::CommitReindexingText, "nl", "INX/IDX opnieuw indexeren..." },
+        { MessageId::CommitReindexNotClearedText, "pt-BR", "a reindexação de INX/IDX não limpou o estado desatualizado." },
+        { MessageId::CommitReindexNotClearedText, "nl", "het opnieuw indexeren van INX/IDX heeft de verouderde status niet gewist." },
+        { MessageId::CommitNoChangesText, "pt-BR", "nenhuma alteração no buffer." },
+        { MessageId::CommitNoChangesText, "nl", "geen wijzigingen in de buffer." },
+        { MessageId::CommitPartialRemainingText, "pt-BR", "parcial. OK={ok} FAIL={fail} (o restante segue no buffer)" },
+        { MessageId::CommitPartialRemainingText, "nl", "gedeeltelijk. OK={ok} FAIL={fail} (de rest blijft gebufferd)" },
+        { MessageId::CommitPartialText, "pt-BR", "parcial. OK={ok} FAIL={fail}." },
+        { MessageId::CommitPartialText, "nl", "gedeeltelijk. OK={ok} FAIL={fail}." },
+        { MessageId::CommitMemoFlushFailedText, "pt-BR", "falha ao gravar os memos{detail}; o buffer foi mantido para nova tentativa. Pode já ter havido gravações no DBF." },
+        { MessageId::CommitMemoFlushFailedText, "nl", "mislukt bij het wegschrijven van memo's{detail}; de buffer blijft voor een nieuwe poging. Mogelijk is er al naar de DBF geschreven." },
+        { MessageId::CommitIndexFinalizeFailedText, "pt-BR", "falha ao finalizar os índices; o buffer foi mantido para nova tentativa. Pode já ter havido gravações no DBF e nos memos." },
+        { MessageId::CommitIndexFinalizeFailedText, "nl", "mislukt bij het afronden van de indexen; de buffer blijft voor een nieuwe poging. Mogelijk is er al naar DBF en memo's geschreven." },
+        { MessageId::CommitJournalFinalizeFailedText, "pt-BR", "falha ao finalizar o diário; o buffer foi mantido para nova tentativa." },
+        { MessageId::CommitJournalFinalizeFailedText, "nl", "mislukt bij het afronden van het journaal; de buffer blijft voor een nieuwe poging." },
+        { MessageId::CommitRefusedByTriggerText, "pt-BR", "recusado por um gatilho BEFORE no registro {rn}{detail}; nada entrou no diário e o buffer foi mantido." },
+        { MessageId::CommitRefusedByTriggerText, "nl", "geweigerd door een BEFORE-trigger bij record {rn}{detail}; er is niets in het journaal gezet en de buffer blijft." },
+        { MessageId::CommitRefusedByRuleText, "pt-BR", "recusado -- nova linha {rn}: {detail}; nada foi gravado e o buffer foi mantido." },
+        { MessageId::CommitRefusedByRuleText, "nl", "geweigerd -- nieuwe rij {rn}: {detail}; er is niets geschreven en de buffer blijft." },
+        { MessageId::CommitCompleteText, "pt-BR", "concluído. (registros: {ok})" },
+        { MessageId::CommitCompleteText, "nl", "voltooid. (records: {ok})" },
+        { MessageId::CommitEngineUnavailableText, "pt-BR", "motor não disponível." },
+        { MessageId::CommitEngineUnavailableText, "nl", "engine niet beschikbaar." },
+        { MessageId::CommitCannotDetermineAreaText, "pt-BR", "não é possível determinar a área atual." },
+        { MessageId::CommitCannotDetermineAreaText, "nl", "het huidige gebied kan niet worden bepaald." },
+        { MessageId::CommitAllNoBufferedText, "pt-BR", "nenhuma alteração em buffer." },
+        { MessageId::CommitAllNoBufferedText, "nl", "geen gebufferde wijzigingen." },
+        { MessageId::CommitAllCompleteText, "pt-BR", "concluídos={committed} falhas={failed}." },
+        { MessageId::CommitAllCompleteText, "nl", "voltooid={committed} mislukt={failed}." },
+        { MessageId::TurbopackUsageText, "pt-BR",
+            "Uso:\n"
+            "  TURBOPACK USAGE\n"
+            "  TURBOPACK\n"
+            "Exemplos:\n"
+            "  TURBOPACK\n"
+            "Notas:\n"
+            "  - TURBOPACK USAGE não requer uma tabela aberta e não regrava arquivos.\n"
+            "  - TURBOPACK é um caminho rápido só para tabelas DBF simples, sem memo e que não sejam x64.\n"
+            "  - Tabelas memo e tabelas x64 são recusadas; use PACK.\n"
+            "  - TURBOPACK fecha a tabela ao terminar com sucesso; reabra com USE <table>.\n"
+            "  - TURBOPACK precisa da tabela com exclusividade: é recusado, sem mudar nada, enquanto outra sessão mantiver nela um bloqueio, uma concessão de leitura ou uma transação ODBC aberta.\n"
+            "  - Os contêineres de índice devem ser reconstruídos ou reassociados após TURBOPACK." },
+        { MessageId::TurbopackUsageText, "nl",
+            "Gebruik:\n"
+            "  TURBOPACK USAGE\n"
+            "  TURBOPACK\n"
+            "Voorbeelden:\n"
+            "  TURBOPACK\n"
+            "Opmerkingen:\n"
+            "  - TURBOPACK USAGE vereist geen geopende tabel en herschrijft geen bestanden.\n"
+            "  - TURBOPACK is een snel pad alleen voor gewone DBF-tabellen zonder memo en niet x64.\n"
+            "  - Memotabellen en x64-tabellen worden geweigerd; gebruik PACK.\n"
+            "  - TURBOPACK sluit de tabel als het lukt; open haar opnieuw met USE <table>.\n"
+            "  - TURBOPACK heeft de tabel exclusief nodig: het wordt geweigerd, en er verandert niets, zolang een andere sessie er een vergrendeling, een leeslease of een open ODBC-transactie op heeft.\n"
+            "  - Indexcontainers moeten na TURBOPACK opnieuw worden opgebouwd of gekoppeld." },
+        { MessageId::TurbopackNoTableOpenText, "pt-BR", "Nenhuma tabela aberta." },
+        { MessageId::TurbopackNoTableOpenText, "nl", "Geen tabel geopend." },
+        { MessageId::TurbopackMemoNotSupportedText, "pt-BR", "Tabelas memo não suportadas. Use PACK." },
+        { MessageId::TurbopackMemoNotSupportedText, "nl", "Memotabellen worden niet ondersteund. Gebruik PACK." },
+        { MessageId::TurbopackX64NotSupportedText, "pt-BR", "Tabelas X64 não suportadas. Use PACK." },
+        { MessageId::TurbopackX64NotSupportedText, "nl", "X64-tabellen worden niet ondersteund. Gebruik PACK." },
+        { MessageId::TurbopackCannotDeterminePathText, "pt-BR", "Não é possível determinar o caminho do arquivo DBF." },
+        { MessageId::TurbopackCannotDeterminePathText, "nl", "Het pad van het DBF-bestand kan niet worden bepaald." },
+        { MessageId::TurbopackNotDbfText, "pt-BR", "Não é um arquivo .dbf: {file}" },
+        { MessageId::TurbopackNotDbfText, "nl", "Geen .dbf-bestand: {file}" },
+        { MessageId::TurbopackFileNotFoundText, "pt-BR", "Arquivo não encontrado: {file}" },
+        { MessageId::TurbopackFileNotFoundText, "nl", "Bestand niet gevonden: {file}" },
+        { MessageId::TurbopackProcessingText, "pt-BR", "TURBOPACK processando: {file}" },
+        { MessageId::TurbopackProcessingText, "nl", "TURBOPACK verwerkt: {file}" },
+        { MessageId::TurbopackCannotOpenSourceText, "pt-BR", "Não é possível abrir o arquivo de origem." },
+        { MessageId::TurbopackCannotOpenSourceText, "nl", "Bronbestand kan niet worden geopend." },
+        { MessageId::TurbopackCannotReadHeaderText, "pt-BR", "Não é possível ler o cabeçalho." },
+        { MessageId::TurbopackCannotReadHeaderText, "nl", "Header kan niet worden gelezen." },
+        { MessageId::TurbopackInvalidHeaderLenText, "pt-BR", "Tamanhos de cabeçalho inválidos." },
+        { MessageId::TurbopackInvalidHeaderLenText, "nl", "Ongeldige headerlengtes." },
+        { MessageId::TurbopackDetailText, "pt-BR", "{detail}" },
+        { MessageId::TurbopackDetailText, "nl", "{detail}" },
+        { MessageId::TurbopackInvalidHeaderTermText, "pt-BR", "Cabeçalho inválido ou incompleto (falta o terminador 0x0D)." },
+        { MessageId::TurbopackInvalidHeaderTermText, "nl", "Ongeldige of onvolledige header (afsluitteken 0x0D ontbreekt)." },
+        { MessageId::TurbopackHeaderCountMismatchText, "pt-BR", "Aviso — o número do cabeçalho ({orig}) não corresponde ao número físico ({actual}); será usado o valor seguro {safe}." },
+        { MessageId::TurbopackHeaderCountMismatchText, "nl", "Waarschuwing — het aantal in de header ({orig}) komt niet overeen met het fysieke aantal ({actual}); het veilige aantal {safe} wordt gebruikt." },
+        { MessageId::TurbopackNoValidRecordsText, "pt-BR", "Aviso — nenhum registro físico válido detectado; a tabela pode estar corrompida." },
+        { MessageId::TurbopackNoValidRecordsText, "nl", "Waarschuwing — geen geldige fysieke records gevonden; de tabel is mogelijk beschadigd." },
+        { MessageId::TurbopackCannotCreateTempText, "pt-BR", "Não é possível criar o arquivo temporário {file}" },
+        { MessageId::TurbopackCannotCreateTempText, "nl", "Tijdelijk bestand {file} kan niet worden gemaakt" },
+        { MessageId::TurbopackFailedWriteHeaderText, "pt-BR", "Falha ao gravar o cabeçalho no temporário." },
+        { MessageId::TurbopackFailedWriteHeaderText, "nl", "Header naar het tijdelijke bestand schrijven mislukt." },
+        { MessageId::TurbopackReadErrorText, "pt-BR", "Erro de leitura no registro de origem {rec} após manter {kept} registros." },
+        { MessageId::TurbopackReadErrorText, "nl", "Leesfout bij bronrecord {rec} na {kept} behouden records." },
+        { MessageId::TurbopackWriteErrorText, "pt-BR", "Erro de gravação após manter {kept} registros." },
+        { MessageId::TurbopackWriteErrorText, "nl", "Schrijffout na {kept} behouden records." },
+        { MessageId::TurbopackFailedUpdateHeaderText, "pt-BR", "Falha ao atualizar o cabeçalho com o número final." },
+        { MessageId::TurbopackFailedUpdateHeaderText, "nl", "Header bijwerken met het eindaantal mislukt." },
+        { MessageId::TurbopackCannotCreateBackupText, "pt-BR", "Não é possível criar o backup: {detail}" },
+        { MessageId::TurbopackCannotCreateBackupText, "nl", "Back-up kan niet worden gemaakt: {detail}" },
+        { MessageId::TurbopackCannotReplaceText, "pt-BR", "Não é possível substituir o arquivo original: {detail}" },
+        { MessageId::TurbopackCannotReplaceText, "nl", "Origineel bestand kan niet worden vervangen: {detail}" },
+        { MessageId::TurbopackRollbackFailedText, "pt-BR", "  A reversão também falhou. O original pode estar perdido." },
+        { MessageId::TurbopackRollbackFailedText, "nl", "  Terugdraaien is ook mislukt. Het origineel is mogelijk verloren." },
+        { MessageId::TurbopackCompleteText, "pt-BR", "TURBOPACK concluído. Mantidos {kept} de {orig} registros." },
+        { MessageId::TurbopackCompleteText, "nl", "TURBOPACK voltooid. {kept} van {orig} records behouden." },
+        { MessageId::TurbopackReadyForUseText, "pt-BR", "{file} pronta para uso." },
+        { MessageId::TurbopackReadyForUseText, "nl", "{file} klaar voor gebruik." },
+        { MessageId::TurbopackSidecarsNoneText, "pt-BR", "Arquivos associados: nenhum." },
+        { MessageId::TurbopackSidecarsNoneText, "nl", "Bijbehorende bestanden: geen." },
+        { MessageId::TurbopackReopenText, "pt-BR", "A tabela está fechada. Reabra com: USE {stem}" },
+        { MessageId::TurbopackReopenText, "nl", "De tabel is gesloten. Open opnieuw met: USE {stem}" },
+        { MessageId::TurbopackReindexOrderText, "pt-BR", "Recomenda-se reindexar. A ordem anterior '{order}' foi desanexada." },
+        { MessageId::TurbopackReindexOrderText, "nl", "Opnieuw indexeren aanbevolen. De vorige volgorde '{order}' is losgekoppeld." },
+        { MessageId::TurbopackReindexText, "pt-BR", "Recomenda-se reindexar." },
+        { MessageId::TurbopackReindexText, "nl", "Opnieuw indexeren aanbevolen." },
+        { MessageId::RebuildUsageText, "pt-BR",
+            "Uso:\n"
+            "  REBUILD USAGE\n"
+            "  REBUILD\n"
+            "  REBUILD <name-or-path.cnx>\n"
+            "Notas:\n"
+            "  - Reconstrói o contêiner CNX uma vez.\n"
+            "  - Sem argumentos, usa o CNX atual ou <table>.cnx por padrão.\n"
+            "  - Buffers TABLE com alterações só são confirmados após sua confirmação." },
+        { MessageId::RebuildUsageText, "nl",
+            "Gebruik:\n"
+            "  REBUILD USAGE\n"
+            "  REBUILD\n"
+            "  REBUILD <name-or-path.cnx>\n"
+            "Opmerkingen:\n"
+            "  - Bouwt de CNX-container één keer opnieuw op.\n"
+            "  - Zonder argumenten: de huidige CNX of standaard <table>.cnx.\n"
+            "  - Gewijzigde TABLE-buffers worden pas na bevestiging vastgelegd." },
+        { MessageId::RebuildCanceledDirtyText, "pt-BR", "cancelado (tabela com alterações)." },
+        { MessageId::RebuildCanceledDirtyText, "nl", "geannuleerd (tabel met wijzigingen)." },
+        { MessageId::RebuildStillDirtyText, "pt-BR", "ainda há alterações após COMMIT; cancelando." },
+        { MessageId::RebuildStillDirtyText, "nl", "nog steeds wijzigingen na COMMIT; geannuleerd." },
+        { MessageId::RebuildNoTableOpenText, "pt-BR", "nenhuma tabela aberta." },
+        { MessageId::RebuildNoTableOpenText, "nl", "geen tabel geopend." },
+        { MessageId::RebuildCnxNotFoundText, "pt-BR", "CNX não encontrado: {path}" },
+        { MessageId::RebuildCnxNotFoundText, "nl", "CNX niet gevonden: {path}" },
+        { MessageId::RebuildReindexBannerText, "pt-BR", "REINDEX CNX -> REBUILD" },
+        { MessageId::RebuildReindexBannerText, "nl", "REINDEX CNX -> REBUILD" },
+        { MessageId::RebuildCnxContainerText, "pt-BR", "Contêiner CNX: {path}" },
+        { MessageId::RebuildCnxContainerText, "nl", "CNX-container: {path}" },
+        { MessageId::RebuildUnableOpenCnxText, "pt-BR", "não foi possível abrir o CNX" },
+        { MessageId::RebuildUnableOpenCnxText, "nl", "CNX kan niet worden geopend" },
+        { MessageId::RebuildFailedReadTagdirText, "pt-BR", "falha ao ler o diretório de tags" },
+        { MessageId::RebuildFailedReadTagdirText, "nl", "taglijst lezen mislukt" },
+        { MessageId::RebuildBackendOpenFailedText, "pt-BR", "falha ao abrir o backend" },
+        { MessageId::RebuildBackendOpenFailedText, "nl", "openen van de backend mislukt" },
+        { MessageId::RebuildTagOkText, "pt-BR", "  [{id}] {tag} : OK" },
+        { MessageId::RebuildTagOkText, "nl", "  [{id}] {tag} : OK" },
+        { MessageId::RebuildStaleClearedText, "pt-BR", "TABLE STALE limpo (atualizada)" },
+        { MessageId::RebuildStaleClearedText, "nl", "TABLE STALE gewist (actueel)" },
+        { MessageId::RebuildDoneText, "pt-BR", "pronto  OK={ok}  SKIP=0  FAIL=0" },
+        { MessageId::RebuildDoneText, "nl", "klaar  OK={ok}  SKIP=0  FAIL=0" },
+        { MessageId::RebuildFailDetailText, "pt-BR", "FALHA ({detail})" },
+        { MessageId::RebuildFailDetailText, "nl", "FOUT ({detail})" },
+        { MessageId::RebuildFailText, "pt-BR", "FAIL" },
+        { MessageId::RebuildFailText, "nl", "FAIL" },
+        { MessageId::SortUsageText, "pt-BR",
+            "Uso:\n"
+            "  SORT USAGE\n"
+            "  SORT TO <outdbf> ON <expr>\n"
+            "  SORT TO <outdbf> ON <expr> ASC\n"
+            "  SORT TO <outdbf> ON <expr> DESC\n"
+            "  SORT TO <outdbf> ON <expr>, <expr>\n"
+            "  SORT ALL TO <outdbf> ON <expr>\n"
+            "  SORT DELETED TO <outdbf> ON <expr>\n"
+            "  SORT OVERWRITE TO <outdbf> ON <expr>\n"
+            "  SORT TO <outdbf> ON <expr> FOR <expr>\n"
+            "  SORT TO <outdbf> ON <expr> WHILE <expr>\n"
+            "  SORT TO <outdbf> ON <expr> FIELDS <fieldlist>\n"
+            "  SORT TO <outdbf> ON <expr> UNIQUE" },
+        { MessageId::SortUsageText, "nl",
+            "Gebruik:\n"
+            "  SORT USAGE\n"
+            "  SORT TO <outdbf> ON <expr>\n"
+            "  SORT TO <outdbf> ON <expr> ASC\n"
+            "  SORT TO <outdbf> ON <expr> DESC\n"
+            "  SORT TO <outdbf> ON <expr>, <expr>\n"
+            "  SORT ALL TO <outdbf> ON <expr>\n"
+            "  SORT DELETED TO <outdbf> ON <expr>\n"
+            "  SORT OVERWRITE TO <outdbf> ON <expr>\n"
+            "  SORT TO <outdbf> ON <expr> FOR <expr>\n"
+            "  SORT TO <outdbf> ON <expr> WHILE <expr>\n"
+            "  SORT TO <outdbf> ON <expr> FIELDS <fieldlist>\n"
+            "  SORT TO <outdbf> ON <expr> UNIQUE" },
+        { MessageId::SortNoTableOpenText, "pt-BR", "nenhuma tabela aberta." },
+        { MessageId::SortNoTableOpenText, "nl", "geen tabel geopend." },
+        { MessageId::SortMissingOutputText, "pt-BR", "falta o arquivo de saída após TO." },
+        { MessageId::SortMissingOutputText, "nl", "uitvoerbestand na TO ontbreekt." },
+        { MessageId::SortMissingOnKeysText, "pt-BR", "falta a lista de chaves de ON." },
+        { MessageId::SortMissingOnKeysText, "nl", "sleutellijst van ON ontbreekt." },
+        { MessageId::SortErrorDetailText, "pt-BR", "{detail}" },
+        { MessageId::SortErrorDetailText, "nl", "{detail}" },
+        { MessageId::SortNoUsableKeysText, "pt-BR", "nenhuma chave utilizável na lista de ON." },
+        { MessageId::SortNoUsableKeysText, "nl", "geen bruikbare sleutels in de ON-lijst." },
+        { MessageId::SortOutputExistsText, "pt-BR", "a saída já existe (use OVERWRITE): {path}" },
+        { MessageId::SortOutputExistsText, "nl", "uitvoer bestaat al (gebruik OVERWRITE): {path}" },
+        { MessageId::SortCannotOverwriteText, "pt-BR", "não é possível sobrescrever o arquivo existente: {path}" },
+        { MessageId::SortCannotOverwriteText, "nl", "bestaand bestand kan niet worden overschreven: {path}" },
+        { MessageId::SortWhileEvalFailedText, "pt-BR", "falha ao calcular WHILE." },
+        { MessageId::SortWhileEvalFailedText, "nl", "WHILE berekenen mislukt." },
+        { MessageId::SortForEvalFailedText, "pt-BR", "falha ao calcular FOR." },
+        { MessageId::SortForEvalFailedText, "nl", "FOR berekenen mislukt." },
+        { MessageId::SortSummaryText, "pt-BR", "lidos {scanned}, selecionados {kept}, gravados {written}{unique} -> {path}" },
+        { MessageId::SortSummaryText, "nl", "gelezen {scanned}, geselecteerd {kept}, geschreven {written}{unique} -> {path}" },
+        { MessageId::ReindexUsageText, "pt-BR",
+            "Uso:\n"
+            "  REINDEX USAGE\n"
+            "  REINDEX\n"
+            "  REINDEX INX [<tagfile>]\n"
+            "  REINDEX CNX [<name-or-path.cnx>]\n"
+            "  REINDEX CDX [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET]\n"
+            "  REINDEX SIX [<tagfile>]\n"
+            "  REINDEX SCX [<tagfile>]\n"
+            "  REINDEX ALL\n"
+            "  REINDEX CUSTOM\n"
+            "  REINDEX <tagfile>\n"
+            "Notas:\n"
+            "  - Padrão: tabela tipo v64 -> CDX; tabela tipo v32 -> INX.\n"
+            "  - CNX delega a REBUILD; CDX delega a BUILDLMDB.\n"
+            "  - REINDEX <tagfile> é tratado como REINDEX INX <tagfile>." },
+        { MessageId::ReindexUsageText, "nl",
+            "Gebruik:\n"
+            "  REINDEX USAGE\n"
+            "  REINDEX\n"
+            "  REINDEX INX [<tagfile>]\n"
+            "  REINDEX CNX [<name-or-path.cnx>]\n"
+            "  REINDEX CDX [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET]\n"
+            "  REINDEX SIX [<tagfile>]\n"
+            "  REINDEX SCX [<tagfile>]\n"
+            "  REINDEX ALL\n"
+            "  REINDEX CUSTOM\n"
+            "  REINDEX <tagfile>\n"
+            "Opmerkingen:\n"
+            "  - Standaard: v64-achtige tabel -> CDX; v32-achtige tabel -> INX.\n"
+            "  - CNX gebruikt REBUILD; CDX gebruikt BUILDLMDB.\n"
+            "  - REINDEX <tagfile> wordt behandeld als REINDEX INX <tagfile>." },
+        { MessageId::ReindexCanceledDirtyText, "pt-BR", "cancelado (tabela com alterações)." },
+        { MessageId::ReindexCanceledDirtyText, "nl", "geannuleerd (tabel met wijzigingen)." },
+        { MessageId::ReindexStillDirtyText, "pt-BR", "ainda há alterações após COMMIT; cancelando." },
+        { MessageId::ReindexStillDirtyText, "nl", "nog steeds wijzigingen na COMMIT; geannuleerd." },
+        { MessageId::ReindexNoTableOpenText, "pt-BR", "nenhuma tabela aberta." },
+        { MessageId::ReindexNoTableOpenText, "nl", "geen tabel geopend." },
+        { MessageId::ReindexNoTableOpenPlainText, "pt-BR", "Nenhuma tabela aberta." },
+        { MessageId::ReindexNoTableOpenPlainText, "nl", "Geen tabel geopend." },
+        { MessageId::ReindexUnknownFieldText, "pt-BR", "campo desconhecido '{token}'." },
+        { MessageId::ReindexUnknownFieldText, "nl", "onbekend veld '{token}'." },
+        { MessageId::ReindexCannotWriteText, "pt-BR", "não é possível gravar o arquivo: {path}" },
+        { MessageId::ReindexCannotWriteText, "nl", "bestand kan niet worden geschreven: {path}" },
+        { MessageId::ReindexWroteText, "pt-BR", "gravado {file}  (2INX v2, expressão: {expr}, ASC)" },
+        { MessageId::ReindexWroteText, "nl", "geschreven {file}  (2INX v2, expressie: {expr}, ASC)" },
+        { MessageId::ReindexCannotInferTagText, "pt-BR",
+            "não é possível deduzir o caminho da tag (nome da tabela desconhecido).\n"
+            "Indique um arquivo de tag: REINDEX INX <tagfile.inx>" },
+        { MessageId::ReindexCannotInferTagText, "nl",
+            "tagpad kan niet worden afgeleid (onbekende tabelnaam).\n"
+            "Geef een tagbestand op: REINDEX INX <tagfile.inx>" },
+        { MessageId::ReindexTagNotFoundText, "pt-BR", "arquivo de tag não encontrado: {path}" },
+        { MessageId::ReindexTagNotFoundText, "nl", "tagbestand niet gevonden: {path}" },
+        { MessageId::ReindexTagNotFoundHintText, "pt-BR", "Dica: crie-o com: INDEX ON <field|#n> TAG {filename}" },
+        { MessageId::ReindexTagNotFoundHintText, "nl", "Tip: maak het met: INDEX ON <field|#n> TAG {filename}" },
+        { MessageId::ReindexCannotReadExprText, "pt-BR", "não é possível ler a expressão da tag em: {path}" },
+        { MessageId::ReindexCannotReadExprText, "nl", "tagexpressie kan niet worden gelezen uit: {path}" },
+        { MessageId::ReindexInxBannerText, "pt-BR", "REINDEX INX" },
+        { MessageId::ReindexInxBannerText, "nl", "REINDEX INX" },
+        { MessageId::ReindexInxIndexFileText, "pt-BR", "  Arq. índice  : {path}" },
+        { MessageId::ReindexInxIndexFileText, "nl", "  Indexbestand : {path}" },
+        { MessageId::ReindexInxTagExprText, "pt-BR", "  Expr. da tag : {expr}" },
+        { MessageId::ReindexInxTagExprText, "nl", "  Tagexpressie : {expr}" },
+        { MessageId::ReindexFailedText, "pt-BR", "falhou." },
+        { MessageId::ReindexFailedText, "nl", "mislukt." },
+        { MessageId::ReindexStaleClearedText, "pt-BR", "TABLE STALE limpo (atualizada)." },
+        { MessageId::ReindexStaleClearedText, "nl", "TABLE STALE gewist (actueel)." },
+        { MessageId::ReindexRegeneratedNoteText, "pt-BR", "Nota: o arquivo INX foi gerado de novo a partir da expressão de tag armazenada." },
+        { MessageId::ReindexRegeneratedNoteText, "nl", "Opmerking: het INX-bestand is opnieuw gemaakt uit de opgeslagen tagexpressie." },
+        { MessageId::ReindexCdxRequiresLmdbText, "pt-BR", "REINDEX CDX requer DOTTALK_INDEX_MODE=LMDB." },
+        { MessageId::ReindexCdxRequiresLmdbText, "nl", "REINDEX CDX vereist DOTTALK_INDEX_MODE=LMDB." },
+        { MessageId::ReindexSixBannerText, "pt-BR", "REINDEX SIX (tag única para estudantes)" },
+        { MessageId::ReindexSixBannerText, "nl", "REINDEX SIX (enkele tag voor studenten)" },
+        { MessageId::ReindexScxBannerText, "pt-BR", "REINDEX SCX (composto para estudantes)" },
+        { MessageId::ReindexScxBannerText, "nl", "REINDEX SCX (samengesteld voor studenten)" },
+        { MessageId::ReindexTableLineText, "pt-BR", "  Tabela: {table}" },
+        { MessageId::ReindexTableLineText, "nl", "  Tabel : {table}" },
+        { MessageId::ReindexArgLineText, "pt-BR", "  Arg   : {arg}" },
+        { MessageId::ReindexArgLineText, "nl", "  Arg   : {arg}" },
+        { MessageId::ReindexStubStatusText, "pt-BR", "  Estado: esboço (sem backend)" },
+        { MessageId::ReindexStubStatusText, "nl", "  Status: stub (geen backend)" },
+        { MessageId::ReindexAllCdxText, "pt-BR", "REINDEX ALL -> CDX (tabela tipo v64)" },
+        { MessageId::ReindexAllCdxText, "nl", "REINDEX ALL -> CDX (v64-achtige tabel)" },
+        { MessageId::ReindexAllInxCnxText, "pt-BR", "REINDEX ALL -> INX + CNX (tabela tipo v32)" },
+        { MessageId::ReindexAllInxCnxText, "nl", "REINDEX ALL -> INX + CNX (v32-achtige tabel)" },
+        { MessageId::ReindexCustomText, "pt-BR", "REINDEX CUSTOM -> SIX + SCX" },
+        { MessageId::ReindexCustomText, "nl", "REINDEX CUSTOM -> SIX + SCX" },
+        { MessageId::ReindexDefaultCdxText, "pt-BR", "REINDEX padrão -> CDX (tabela tipo v64, com BUILDLMDB)" },
+        { MessageId::ReindexDefaultCdxText, "nl", "REINDEX standaard -> CDX (v64-achtige tabel, via BUILDLMDB)" },
+        { MessageId::ReindexDefaultInxText, "pt-BR", "REINDEX padrão -> INX (tabela tipo v32)" },
+        { MessageId::ReindexDefaultInxText, "nl", "REINDEX standaard -> INX (v32-achtige tabel)" },
+        { MessageId::ReindexCnxBannerText, "pt-BR", "REINDEX CNX" },
+        { MessageId::ReindexCnxBannerText, "nl", "REINDEX CNX" },
+        { MessageId::ReindexCdxBuildlmdbText, "pt-BR", "REINDEX CDX -> BUILDLMDB" },
+        { MessageId::ReindexCdxBuildlmdbText, "nl", "REINDEX CDX -> BUILDLMDB" },
+        { MessageId::ExportFunctionsUsageText, "pt-BR",
+            "Uso:\n"
+            "  EXPORTFUNCTIONS\n"
+            "  EXPORTFUNCTIONS USAGE\n"
+            "  EXPORTFUNCTIONS MD\n"
+            "  EXPORTFUNCTIONS MD <path>\n"
+            "  EXPORTFUNCTIONS <path>\n"
+            "\n"
+            "Saída padrão:\n"
+            "  ./data/docs/functions.md\n" },
+        { MessageId::ExportFunctionsUsageText, "nl",
+            "Gebruik:\n"
+            "  EXPORTFUNCTIONS\n"
+            "  EXPORTFUNCTIONS USAGE\n"
+            "  EXPORTFUNCTIONS MD\n"
+            "  EXPORTFUNCTIONS MD <path>\n"
+            "  EXPORTFUNCTIONS <path>\n"
+            "\n"
+            "Standaarduitvoer:\n"
+            "  ./data/docs/functions.md\n" },
+        { MessageId::ExportFunctionsUnsupportedFormatText, "pt-BR", "Formato não suportado: {format}" },
+        { MessageId::ExportFunctionsUnsupportedFormatText, "nl", "Formaat niet ondersteund: {format}" },
+        { MessageId::ExportFunctionsFailedText, "pt-BR", "EXPORTFUNCTIONS falhou: {detail}" },
+        { MessageId::ExportFunctionsFailedText, "nl", "EXPORTFUNCTIONS mislukt: {detail}" },
+        { MessageId::ExportFunctionsExportedText, "pt-BR", "Referência de funções exportada para: {path}" },
+        { MessageId::ExportFunctionsExportedText, "nl", "Functieoverzicht geëxporteerd naar: {path}" },
+        { MessageId::IndexseekUsageText, "pt-BR",
+            "Uso:\n"
+            "  INDEXSEEK USAGE\n"
+            "  INDEXSEEK <value>\n"
+            "  INDEXSEEK <value> SOFT\n"
+            "  INDEXSEEK <value> TAG <tag-or-path>\n"
+            "  INDEXSEEK <value> SOFT TAG <tag-or-path>\n"
+            "Exemplos:\n"
+            "  INDEXSEEK \"TAYLOR\"\n"
+            "  INDEXSEEK \"TAYLOR\" SOFT\n"
+            "  INDEXSEEK \"TAYLOR\" TAG students.cdx\n"
+            "Notas:\n"
+            "  - INDEXSEEK mostra INDEXSEEK(): <recno> e restaura o cursor sempre que possível.\n"
+            "  - INDEXSEEK USAGE funciona sem tabela aberta.\n" },
+        { MessageId::IndexseekUsageText, "nl",
+            "Gebruik:\n"
+            "  INDEXSEEK USAGE\n"
+            "  INDEXSEEK <value>\n"
+            "  INDEXSEEK <value> SOFT\n"
+            "  INDEXSEEK <value> TAG <tag-or-path>\n"
+            "  INDEXSEEK <value> SOFT TAG <tag-or-path>\n"
+            "Voorbeelden:\n"
+            "  INDEXSEEK \"TAYLOR\"\n"
+            "  INDEXSEEK \"TAYLOR\" SOFT\n"
+            "  INDEXSEEK \"TAYLOR\" TAG students.cdx\n"
+            "Opmerkingen:\n"
+            "  - INDEXSEEK toont INDEXSEEK(): <recno> en herstelt de cursor waar mogelijk.\n"
+            "  - INDEXSEEK USAGE werkt zonder geopende tabel.\n" },
+        { MessageId::ScxUsageText, "pt-BR",
+            "Uso:\n"
+            "  SCX USAGE\n"
+            "  SCX CREATE <file>\n"
+            "  SCX ADDTAG <file> <name> FIELD <n> [DESC]\n"
+            "  SCX BUILD <file>\n"
+            "  SCX TAGS <file>\n"
+            "  SCX INFO <file>" },
+        { MessageId::ScxUsageText, "nl",
+            "Gebruik:\n"
+            "  SCX USAGE\n"
+            "  SCX CREATE <file>\n"
+            "  SCX ADDTAG <file> <name> FIELD <n> [DESC]\n"
+            "  SCX BUILD <file>\n"
+            "  SCX TAGS <file>\n"
+            "  SCX INFO <file>" },
+        { MessageId::ScxCreateUsageText, "pt-BR", "Uso: SCX CREATE <file>" },
+        { MessageId::ScxCreateUsageText, "nl", "Gebruik: SCX CREATE <file>" },
+        { MessageId::ScxAddtagUsageText, "pt-BR", "Uso: SCX ADDTAG <file> <name> FIELD <n> [DESC]" },
+        { MessageId::ScxAddtagUsageText, "nl", "Gebruik: SCX ADDTAG <file> <name> FIELD <n> [DESC]" },
+        { MessageId::ScxBuildUsageText, "pt-BR", "Uso: SCX BUILD <file>" },
+        { MessageId::ScxBuildUsageText, "nl", "Gebruik: SCX BUILD <file>" },
+        { MessageId::ScxTagsUsageText, "pt-BR", "Uso: SCX TAGS <file>" },
+        { MessageId::ScxTagsUsageText, "nl", "Gebruik: SCX TAGS <file>" },
+        { MessageId::ScxInfoUsageText, "pt-BR", "Uso: SCX INFO <file>" },
+        { MessageId::ScxInfoUsageText, "nl", "Gebruik: SCX INFO <file>" },
+        { MessageId::ScxDetailText, "pt-BR", "{detail}" },
+        { MessageId::ScxDetailText, "nl", "{detail}" },
+        { MessageId::ScxCreateWroteText, "pt-BR", "gravado {file}" },
+        { MessageId::ScxCreateWroteText, "nl", "geschreven {file}" },
+        { MessageId::ScxAddtagAddedText, "pt-BR", "adicionado '{name}'" },
+        { MessageId::ScxAddtagAddedText, "nl", "toegevoegd '{name}'" },
+        { MessageId::ScxBuildDoneText, "pt-BR", "pronto {file}" },
+        { MessageId::ScxBuildDoneText, "nl", "klaar {file}" },
+        { MessageId::ScxUnknownSubText, "pt-BR", "subcomando desconhecido: {sub}" },
+        { MessageId::ScxUnknownSubText, "nl", "onbekend subcommando: {sub}" },
+        { MessageId::ReplaceMultiUsageText, "pt-BR",
+            "Uso:\n"
+            "  MULTIREP USAGE\n"
+            "  MULTIREP <field> WITH <value>[, <field> WITH <value>]...\n"
+            "Exemplos:\n"
+            "  MULTIREP LNAME WITH \"Smith\", FNAME WITH \"John\"\n"
+            "  MULTIREP DOB WITH 20000101, ACTIVE WITH .T.\n"
+            "Notas:\n"
+            "  - Abra uma tabela e selecione um registro antes de usar MULTIREP.\n"
+            "  - Todas as atribuições são validadas antes da gravação física.\n"
+            "  - TABLE ON prepara as alterações e marca os campos como STALE. COMMIT as grava e ROLLBACK as descarta.\n"
+            "  - TABLE OFF usa um bloqueio de registro e uma gravação no DBF.\n"
+            "  - Os dados memo são guardados antes de a referência ser gravada no registro.\n"
+            "  - As gravações diretas comparam cópias do índice e marcam os campos alterados como STALE se a manutenção do índice falhar." },
+        { MessageId::ReplaceMultiUsageText, "nl",
+            "Gebruik:\n"
+            "  MULTIREP USAGE\n"
+            "  MULTIREP <field> WITH <value>[, <field> WITH <value>]...\n"
+            "Voorbeelden:\n"
+            "  MULTIREP LNAME WITH \"Smith\", FNAME WITH \"John\"\n"
+            "  MULTIREP DOB WITH 20000101, ACTIVE WITH .T.\n"
+            "Opmerkingen:\n"
+            "  - Open een tabel en kies een record voordat u MULTIREP gebruikt.\n"
+            "  - Alle toewijzingen worden gecontroleerd vóór het fysieke schrijven.\n"
+            "  - TABLE ON zet wijzigingen klaar en markeert velden als STALE. COMMIT schrijft ze en ROLLBACK verwerpt ze.\n"
+            "  - TABLE OFF gebruikt één recordvergrendeling en één DBF-schrijfactie.\n"
+            "  - Memogegevens worden opgeslagen voordat de verwijzing in het record komt.\n"
+            "  - Directe schrijfacties vergelijken indexmomentopnamen en markeren gewijzigde velden als STALE als het indexonderhoud mislukt." },
+        { MessageId::ReplaceMultiExpectedFieldAfterFieldText, "pt-BR", "esperava-se um campo após FIELD." },
+        { MessageId::ReplaceMultiExpectedFieldAfterFieldText, "nl", "veld verwacht na FIELD." },
+        { MessageId::ReplaceMultiExpectedWithAfterFieldText, "pt-BR", "esperava-se WITH após o campo." },
+        { MessageId::ReplaceMultiExpectedWithAfterFieldText, "nl", "WITH verwacht na het veld." },
+        { MessageId::ReplaceMultiEmptyValueText, "pt-BR", "valor vazio." },
+        { MessageId::ReplaceMultiEmptyValueText, "nl", "lege waarde." },
+        { MessageId::ReplaceMultiInvalidFieldTokenText, "pt-BR", "campo inválido '{field}'." },
+        { MessageId::ReplaceMultiInvalidFieldTokenText, "nl", "ongeldig veld '{field}'." },
+        { MessageId::ReplaceMultiUnknownFieldText, "pt-BR", "campo desconhecido '{field}'." },
+        { MessageId::ReplaceMultiUnknownFieldText, "nl", "onbekend veld '{field}'." },
+        { MessageId::ReplaceMultiNoAssignmentsText, "pt-BR", "nenhuma atribuição." },
+        { MessageId::ReplaceMultiNoAssignmentsText, "nl", "geen toewijzingen." },
+        { MessageId::ReplaceMultiNoFileOpenText, "pt-BR", "nenhum arquivo aberto." },
+        { MessageId::ReplaceMultiNoFileOpenText, "nl", "geen bestand geopend." },
+        { MessageId::ReplaceMultiNoCurrentRecordText, "pt-BR", "nenhum registro atual." },
+        { MessageId::ReplaceMultiNoCurrentRecordText, "nl", "geen huidig record." },
+        { MessageId::ReplaceMultiRecordLockedText, "pt-BR", "o registro está bloqueado ({detail})." },
+        { MessageId::ReplaceMultiRecordLockedText, "nl", "record is vergrendeld ({detail})." },
+        { MessageId::ReplaceMultiInvalidDateForFieldText, "pt-BR", "data inválida para o campo." },
+        { MessageId::ReplaceMultiInvalidDateForFieldText, "nl", "ongeldige datum voor het veld." },
+        { MessageId::ReplaceMultiInvalidLogicalForFieldText, "pt-BR", "valor lógico inválido para o campo." },
+        { MessageId::ReplaceMultiInvalidLogicalForFieldText, "nl", "ongeldige logische waarde voor het veld." },
+        { MessageId::ReplaceMultiInvalidNumericForFieldText, "pt-BR", "número inválido para o campo." },
+        { MessageId::ReplaceMultiInvalidNumericForFieldText, "nl", "ongeldig getal voor het veld." },
+        { MessageId::ReplaceMultiInvalidFloatForFieldText, "pt-BR", "valor float inválido para o campo." },
+        { MessageId::ReplaceMultiInvalidFloatForFieldText, "nl", "ongeldige float voor het veld." },
+        { MessageId::ReplaceMultiInvalidInt32ForFieldText, "pt-BR", "valor int32 inválido para o campo." },
+        { MessageId::ReplaceMultiInvalidInt32ForFieldText, "nl", "ongeldige int32 voor het veld." },
+        { MessageId::ReplaceMultiInvalidDoubleForFieldText, "pt-BR", "valor double inválido para o campo." },
+        { MessageId::ReplaceMultiInvalidDoubleForFieldText, "nl", "ongeldige double voor het veld." },
+        { MessageId::ReplaceMultiInvalidCurrencyForFieldText, "pt-BR", "valor de moeda inválido para o campo." },
+        { MessageId::ReplaceMultiInvalidCurrencyForFieldText, "nl", "ongeldige valutawaarde voor het veld." },
+        { MessageId::ReplaceMultiDetailText, "pt-BR", "{detail}" },
+        { MessageId::ReplaceMultiDetailText, "nl", "{detail}" },
+        { MessageId::ReplaceMultiMemoBackendNotAttachedText, "pt-BR", "backend memo não anexado." },
+        { MessageId::ReplaceMultiMemoBackendNotAttachedText, "nl", "memobackend niet gekoppeld." },
+        { MessageId::ReplaceMultiMemoWriteFailedText, "pt-BR", "falha ao gravar o memo{detail}" },
+        { MessageId::ReplaceMultiMemoWriteFailedText, "nl", "memo schrijven mislukt{detail}" },
+        { MessageId::ReplaceMultiStoreMemoTokenFailedText, "pt-BR", "falha ao guardar a referência memo no campo DBF." },
+        { MessageId::ReplaceMultiStoreMemoTokenFailedText, "nl", "memoverwijzing in het DBF-veld opslaan mislukt." },
+        { MessageId::ReplaceMultiFieldSetFailedText, "pt-BR", "falha ao definir o campo." },
+        { MessageId::ReplaceMultiFieldSetFailedText, "nl", "veld instellen mislukt." },
+        { MessageId::ReplaceMultiExceptionDuringWriteText, "pt-BR", "exceção durante a gravação." },
+        { MessageId::ReplaceMultiExceptionDuringWriteText, "nl", "uitzondering tijdens het schrijven." },
+        { MessageId::ReplaceMultiWriteFailedText, "pt-BR", "falha ao gravar." },
+        { MessageId::ReplaceMultiWriteFailedText, "nl", "schrijven mislukt." },
+        { MessageId::ReplaceMultiUpdatedFieldsText, "pt-BR", "campos atualizados: {count}." },
+        { MessageId::ReplaceMultiUpdatedFieldsText, "nl", "bijgewerkte velden: {count}." },
+        { MessageId::UnsupportedMessageLocale, "pt-BR", "Idioma de mensagens não suportado: {locale}" },
+        { MessageId::UnsupportedMessageLocale, "nl", "Berichttaal niet ondersteund: {locale}" },
+        { MessageId::UnknownCommand, "pt-BR", "Comando desconhecido: {command}" },
+        { MessageId::UnknownCommand, "nl", "Onbekend commando: {command}" },
+        { MessageId::MacroUndefinedVariable, "pt-BR", "MACRO: variável não definida: {name}" },
+        { MessageId::MacroUndefinedVariable, "nl", "MACRO: niet-gedefinieerde variabele: {name}" },
+        { MessageId::MissingArgument, "pt-BR", "Falta um argumento obrigatório." },
+        { MessageId::MissingArgument, "nl", "Verplicht argument ontbreekt." },
+        { MessageId::TooManyArguments, "pt-BR", "Argumentos demais." },
+        { MessageId::TooManyArguments, "nl", "Te veel argumenten." },
+        { MessageId::InvalidSyntax, "pt-BR", "Sintaxe de comando inválida." },
+        { MessageId::InvalidSyntax, "nl", "Ongeldige commandosyntaxis." },
+        { MessageId::InvalidOption, "pt-BR", "Opção inválida: {option}" },
+        { MessageId::InvalidOption, "nl", "Ongeldige optie: {option}" },
+        { MessageId::CommandNotImplemented, "pt-BR", "O comando é reconhecido, mas não está implementado: {command}" },
+        { MessageId::CommandNotImplemented, "nl", "Commando herkend, maar niet geïmplementeerd: {command}" },
+        { MessageId::CommandDeprecated, "pt-BR", "O comando está obsoleto: {command}" },
+        { MessageId::CommandDeprecated, "nl", "Commando is verouderd: {command}" },
+        { MessageId::GlobalUsageTitle, "pt-BR", "Uso:" },
+        { MessageId::GlobalUsageTitle, "nl", "Gebruik:" },
+        { MessageId::GlobalSyntaxTitle, "pt-BR", "Sintaxe:" },
+        { MessageId::GlobalSyntaxTitle, "nl", "Syntaxis:" },
+        { MessageId::GlobalExamplesTitle, "pt-BR", "Exemplos:" },
+        { MessageId::GlobalExamplesTitle, "nl", "Voorbeelden:" },
+        { MessageId::GlobalDirectAliasTitle, "pt-BR", "Alias direto:" },
+        { MessageId::GlobalDirectAliasTitle, "nl", "Directe alias:" },
+        { MessageId::GlobalDefaultsTitle, "pt-BR", "Padrões:" },
+        { MessageId::GlobalDefaultsTitle, "nl", "Standaardwaarden:" },
+        { MessageId::GlobalNotesTitle, "pt-BR", "Notas:" },
+        { MessageId::GlobalNotesTitle, "nl", "Opmerkingen:" },
+        { MessageId::GlobalWarningsTitle, "pt-BR", "Avisos:" },
+        { MessageId::GlobalWarningsTitle, "nl", "Waarschuwingen:" },
+        { MessageId::GlobalCategoryLine, "pt-BR", "Categoria: {value}" },
+        { MessageId::GlobalCategoryLine, "nl", "Categorie: {value}" },
+        { MessageId::GlobalArgumentsLine, "pt-BR", "Argumentos: {min}..{max}" },
+        { MessageId::GlobalArgumentsLine, "nl", "Argumenten: {min}..{max}" },
+        { MessageId::GlobalAliasesLine, "pt-BR", "Aliases: {value}" },
+        { MessageId::GlobalAliasesLine, "nl", "Aliassen: {value}" },
+        { MessageId::GlobalSubcommandsTitle, "pt-BR", "Subcomandos:" },
+        { MessageId::GlobalSubcommandsTitle, "nl", "Subcommando's:" },
+        { MessageId::GlobalDevTransitionalTitle, "pt-BR", "Desenvolvimento / transição:" },
+        { MessageId::GlobalDevTransitionalTitle, "nl", "Ontwikkeling / overgang:" },
+        { MessageId::GlobalFunctionFallbackSyntaxLine, "pt-BR", "  {name}(...)" },
+        { MessageId::GlobalFunctionFallbackSyntaxLine, "nl", "  {name}(...)" },
+        { MessageId::NoOpenTable, "pt-BR", "Nenhuma tabela aberta no momento." },
+        { MessageId::NoOpenTable, "nl", "Er is op dit moment geen tabel geopend." },
+        { MessageId::NoSelectedArea, "pt-BR", "Nenhuma área de trabalho atual selecionada." },
+        { MessageId::NoSelectedArea, "nl", "Geen huidig werkgebied geselecteerd." },
+        { MessageId::NoActiveIndex, "pt-BR", "Nenhum índice ativo." },
+        { MessageId::NoActiveIndex, "nl", "Geen actieve index." },
+        { MessageId::FindFoundText, "pt-BR", "Encontrado." },
+        { MessageId::FindFoundText, "nl", "Gevonden." },
+        { MessageId::FindNotFoundText, "pt-BR", "Não encontrado." },
+        { MessageId::FindNotFoundText, "nl", "Niet gevonden." },
+        { MessageId::SeekEmptyText, "pt-BR", "(vazio)" },
+        { MessageId::SeekEmptyText, "nl", "(leeg)" },
+        { MessageId::SmartlistUsageText, "pt-BR",
+            "Uso:\n"
+            "  SMARTLIST\n"
+            "  SMARTLIST USAGE\n"
+            "  SMARTLIST <fields>\n"
+            "  SMARTLIST ALL\n"
+            "  SMARTLIST <limit>\n"
+            "  SMARTLIST NEXT <n>\n"
+            "  SMARTLIST FIRST <n>\n"
+            "  SMARTLIST DELETED\n"
+            "  SMARTLIST DEBUG\n"
+            "  SMARTLIST TUPLES\n"
+            "  SMARTLIST FOR <pred>" },
+        { MessageId::SmartlistUsageText, "nl",
+            "Gebruik:\n"
+            "  SMARTLIST\n"
+            "  SMARTLIST USAGE\n"
+            "  SMARTLIST <fields>\n"
+            "  SMARTLIST ALL\n"
+            "  SMARTLIST <limit>\n"
+            "  SMARTLIST NEXT <n>\n"
+            "  SMARTLIST FIRST <n>\n"
+            "  SMARTLIST DELETED\n"
+            "  SMARTLIST DEBUG\n"
+            "  SMARTLIST TUPLES\n"
+            "  SMARTLIST FOR <pred>" },
+        { MessageId::SmartlistUnknownProjectionFieldText, "pt-BR", "campo de projeção desconhecido '{field}'; será usada a linha completa." },
+        { MessageId::SmartlistUnknownProjectionFieldText, "nl", "onbekend projectieveld '{field}'; de volledige rij wordt gebruikt." },
+        { MessageId::SeekTraceStatusText, "pt-BR", "SEEK TRACE está {state}." },
+        { MessageId::SeekTraceStatusText, "nl", "SEEK TRACE is {state}." },
+        { MessageId::SeekUnknownFieldText, "pt-BR", "campo desconhecido: {field}" },
+        { MessageId::SeekUnknownFieldText, "nl", "onbekend veld: {field}" },
+        { MessageId::SeekFoundAtText, "pt-BR", "Encontrado em {recno}." },
+        { MessageId::SeekFoundAtText, "nl", "Gevonden op {recno}." },
+        { MessageId::SeekNearMatchAtText, "pt-BR", "Correspondência próxima em {recno}." },
+        { MessageId::SeekNearMatchAtText, "nl", "Bijna-overeenkomst op {recno}." },
+        { MessageId::SeekNotFoundText, "pt-BR", "Não encontrado." },
+        { MessageId::SeekNotFoundText, "nl", "Niet gevonden." },
+        { MessageId::AscendUsageText, "pt-BR",
+            "Uso:\n"
+            "  ASCEND\n"
+            "  ASCEND USAGE\n" },
+        { MessageId::AscendUsageText, "nl",
+            "Gebruik:\n"
+            "  ASCEND\n"
+            "  ASCEND USAGE\n" },
+        { MessageId::OrderAscendingSet, "pt-BR", "Ordem: CRESCENTE." },
+        { MessageId::OrderAscendingSet, "nl", "Volgorde: OPLOPEND." },
+        { MessageId::AreaUsageReadOnlyNote, "pt-BR", "AREA é somente leitura; mostra a posição, o arquivo e a ordem da área atual." },
+        { MessageId::AreaUsageReadOnlyNote, "nl", "AREA is alleen-lezen; het toont slot, bestand en volgorde van het huidige gebied." },
+        { MessageId::AreaCurrentAreaLine, "pt-BR", "Área atual: {index} de {occupied}" },
+        { MessageId::AreaCurrentAreaLine, "nl", "Huidig gebied: {index} van {occupied}" },
+        { MessageId::AreaCurrentAreaUnknownLine, "pt-BR", "Área atual: (desconhecida)" },
+        { MessageId::AreaCurrentAreaUnknownLine, "nl", "Huidig gebied: (onbekend)" },
+        { MessageId::AreaNoFileOpenLine, "pt-BR", "  (nenhum arquivo aberto na área)" },
+        { MessageId::AreaNoFileOpenLine, "nl", "  (geen bestand geopend in het gebied)" },
+        { MessageId::AreaFileSummaryLine, "pt-BR", "  Arquivo: {label}  Regs.: {recs}  Recno: {recno}" },
+        { MessageId::AreaFileSummaryLine, "nl", "  Bestand: {label}  Recs: {recs}  Recno: {recno}" },
+        { MessageId::AreaDbfAbsoluteLine, "pt-BR", "  DBF (abs)           : {value}" },
+        { MessageId::AreaDbfAbsoluteLine, "nl", "  DBF (abs)           : {value}" },
+        { MessageId::AreaDbfFlavorLine, "pt-BR", "  Formato DBF         : {value}" },
+        { MessageId::AreaDbfFlavorLine, "nl", "  DBF-formaat         : {value}" },
+        { MessageId::AreaRuntimeKindLine, "pt-BR", "  Tipo em execução    : {value}" },
+        { MessageId::AreaRuntimeKindLine, "nl", "  Uitvoeringstype     : {value}" },
+        { MessageId::AreaLogicalNameLine, "pt-BR", "  Nome lógico         : {value}" },
+        { MessageId::AreaLogicalNameLine, "nl", "  Logische naam       : {value}" },
+        { MessageId::AreaLegacyNameLine, "pt-BR", "  name() antigo       : {value}" },
+        { MessageId::AreaLegacyNameLine, "nl", "  Oude name()         : {value}" },
+        { MessageId::AreaPathLine, "pt-BR", "  Caminho: {value}" },
+        { MessageId::AreaPathLine, "nl", "  Pad: {value}" },
+        { MessageId::StatusUsageText, "pt-BR",
+            "Uso:\n"
+            "  STATUS                 (Mostra o estado da área de trabalho atual)\n"
+            "  STATUS USAGE           (Mostra esta ajuda)\n"
+            "  STATUS ALL             (Mostra todas as áreas de trabalho abertas)\n"
+            "  STATUS VERBOSE         (Inclui a estrutura de campos da área atual)\n"
+            "  STATUS ALL VERBOSE     (Mostra todas as áreas abertas com a estrutura de campos)\n"
+            "Notas:\n"
+            "  - STATUS é somente leitura; mostra o estado das áreas de trabalho e dos índices.\n" },
+        { MessageId::StatusUsageText, "nl",
+            "Gebruik:\n"
+            "  STATUS                 (Toont de status van het huidige werkgebied)\n"
+            "  STATUS USAGE           (Toont deze hulp)\n"
+            "  STATUS ALL             (Toont alle open werkgebieden)\n"
+            "  STATUS VERBOSE         (Met de veldstructuur van het huidige gebied)\n"
+            "  STATUS ALL VERBOSE     (Toont alle open gebieden met veldstructuur)\n"
+            "Opmerkingen:\n"
+            "  - STATUS is alleen-lezen; het toont de status van werkgebieden en indexen.\n" },
+        { MessageId::StatusAreaHeaderLine, "pt-BR", "Área {slot}: {path}  ({base}){current}" },
+        { MessageId::StatusAreaHeaderLine, "nl", "Gebied {slot}: {path}  ({base}){current}" },
+        { MessageId::StatusWorkspaceLine, "pt-BR", "Espaço    : {value}" },
+        { MessageId::StatusWorkspaceLine, "nl", "Werkruimte: {value}" },
+        { MessageId::StatusDbfFlavorLine, "pt-BR", "  Formato DBF  : {value}" },
+        { MessageId::StatusDbfFlavorLine, "nl", "  DBF-formaat  : {value}" },
+        { MessageId::StatusTagsSummaryLine, "pt-BR", "  Tags        : {value}" },
+        { MessageId::StatusTagsSummaryLine, "nl", "  Tags        : {value}" },
+        { MessageId::StatusTagsTitle, "pt-BR", "  Tags" },
+        { MessageId::StatusTagsTitle, "nl", "  Tags" },
+        { MessageId::StatusTagColumnHeaderText, "pt-BR", "  Campo         Tipo    Tam   Dec   Dir" },
+        { MessageId::StatusTagColumnHeaderText, "nl", "  Veldnaam      Type    Len   Dec   Ri." },
+        { MessageId::StatusTagDividerText, "pt-BR", "  ------------ ------- ------ ------ ----" },
+        { MessageId::StatusTagDividerText, "nl", "  ------------ ------- ------ ------ ----" },
+        { MessageId::StatusRecordsLine, "pt-BR", "  Registros   : {value}" },
+        { MessageId::StatusRecordsLine, "nl", "  Records     : {value}" },
+        { MessageId::StatusLmdbClosedLine, "pt-BR", "  LMDB        : (fechado)" },
+        { MessageId::StatusLmdbClosedLine, "nl", "  LMDB        : (gesloten)" },
+        { MessageId::StatusLmdbEnvLine, "pt-BR", "  LMDB        : envdir={envdir}{tag_clause}" },
+        { MessageId::StatusLmdbEnvLine, "nl", "  LMDB        : envdir={envdir}{tag_clause}" },
+        { MessageId::StatusFieldsTitle, "pt-BR", "Campos ({count})" },
+        { MessageId::StatusFieldsTitle, "nl", "Velden ({count})" },
+        { MessageId::StatusFieldColumnHeaderText, "pt-BR", "  #  Nome        Tipo  Tam   Dec" },
+        { MessageId::StatusFieldColumnHeaderText, "nl", "  #  Naam        Type  Len   Dec" },
+        { MessageId::StatusOrderPhysicalLine, "pt-BR", "Ordem       : FÍSICA" },
+        { MessageId::StatusOrderPhysicalLine, "nl", "Volgorde    : FYSIEK" },
+        { MessageId::StructUsageText, "pt-BR",
+            "Uso:\n"
+            "  STRUCT                 (Campos da área atual e informações dos índices)\n"
+            "  STRUCT USAGE           (Mostra esta ajuda)\n"
+            "  STRUCT INDEX           (Modo explícito com informações dos índices; padrão)\n"
+            "  STRUCT FIELDS          (Somente campos)\n"
+            "  STRUCT ALL             (Todas as áreas abertas)\n"
+            "  STRUCT ALL INDEX       (Todas as áreas abertas e informações dos índices)\n"
+            "  STRUCT ALL VERBOSE     (Todas as áreas abertas e detalhes das tags CNX)\n"
+            "Notas:\n"
+            "  - STRUCT é somente leitura; mostra a estrutura do DBF e os metadados dos índices.\n" },
+        { MessageId::StructUsageText, "nl",
+            "Gebruik:\n"
+            "  STRUCT                 (Velden van het huidige gebied en indexinformatie)\n"
+            "  STRUCT USAGE           (Toont deze hulp)\n"
+            "  STRUCT INDEX           (Expliciet met indexinformatie; standaard)\n"
+            "  STRUCT FIELDS          (Alleen velden)\n"
+            "  STRUCT ALL             (Alle open gebieden)\n"
+            "  STRUCT ALL INDEX       (Alle open gebieden en indexinformatie)\n"
+            "  STRUCT ALL VERBOSE     (Alle open gebieden en details van de CNX-tags)\n"
+            "Opmerkingen:\n"
+            "  - STRUCT is alleen-lezen; het toont de DBF-structuur en indexmetadata.\n" },
+        { MessageId::StructNoEngineText, "pt-BR", "Motor não disponível." },
+        { MessageId::StructNoEngineText, "nl", "Engine niet beschikbaar." },
+        { MessageId::StructNoOpenAreasText, "pt-BR", "Nenhuma área aberta." },
+        { MessageId::StructNoOpenAreasText, "nl", "Geen open gebieden." },
+        { MessageId::StructNoFileOpenCurrentAreaText, "pt-BR", "Nenhum arquivo aberto na área atual." },
+        { MessageId::StructNoFileOpenCurrentAreaText, "nl", "Geen bestand geopend in het huidige gebied." },
+        { MessageId::StructAreaHeaderLine, "pt-BR", "Área {slot}: {path}  ({base})" },
+        { MessageId::StructAreaHeaderLine, "nl", "Gebied {slot}: {path}  ({base})" },
+        { MessageId::StructFieldsTitle, "pt-BR", "Campos ({count})" },
+        { MessageId::StructFieldsTitle, "nl", "Velden ({count})" },
+        { MessageId::StructFieldColumnHeaderText, "pt-BR", "  #  Nome          Tipo   Tam   Dec" },
+        { MessageId::StructFieldColumnHeaderText, "nl", "  #  Naam          Type   Len   Dec" },
+        { MessageId::StructDbfileLine, "pt-BR", "Arquivo DBF : {path}  ({base})" },
+        { MessageId::StructDbfileLine, "nl", "DBF-bestand : {path}  ({base})" },
+        { MessageId::StructIndexFileLine, "pt-BR", "Índice      : {value}" },
+        { MessageId::StructIndexFileLine, "nl", "Index       : {value}" },
+        { MessageId::StructTagsSummaryLine, "pt-BR", "Tags        : {value}" },
+        { MessageId::StructTagsSummaryLine, "nl", "Tags        : {value}" },
+        { MessageId::StructActiveTagLine, "pt-BR", "Tag ativa   : {value}" },
+        { MessageId::StructActiveTagLine, "nl", "Actieve tag : {value}" },
+        { MessageId::StructCnxTagsVerboseTitle, "pt-BR", "Tags CNX (detalhes)" },
+        { MessageId::StructCnxTagsVerboseTitle, "nl", "CNX-tags (details)" },
+        { MessageId::StructCnxMarksActiveNote, "pt-BR", "  * indica a ativa" },
+        { MessageId::StructCnxMarksActiveNote, "nl", "  * markeert de actieve" },
+        { MessageId::StructVerboseCnxColumnHeaderText, "pt-BR", "    Tag             Expressão" },
+        { MessageId::StructVerboseCnxColumnHeaderText, "nl", "    Tag             Expressie" },
+        { MessageId::DbareaUsageText, "pt-BR",
+            "Uso:\n"
+            "  DBAREA\n"
+            "  DBAREA USAGE\n"
+            "Notas:\n"
+            "  - DBAREA é somente leitura; mostra o resumo da área de trabalho atual.\n" },
+        { MessageId::DbareaUsageText, "nl",
+            "Gebruik:\n"
+            "  DBAREA\n"
+            "  DBAREA USAGE\n"
+            "Opmerkingen:\n"
+            "  - DBAREA is alleen-lezen; het toont het overzicht van het huidige werkgebied.\n" },
+        { MessageId::DbareaNoTableOpenText, "pt-BR", "DBAREA: nenhuma tabela aberta." },
+        { MessageId::DbareaNoTableOpenText, "nl", "DBAREA: geen tabel geopend." },
+        { MessageId::DbareaBannerTitle, "pt-BR", "DBAREA - Resumo da área de trabalho atual" },
+        { MessageId::DbareaBannerTitle, "nl", "DBAREA - Overzicht van het huidige werkgebied" },
+        { MessageId::DbareaBannerDividerText, "pt-BR", "============================================================" },
+        { MessageId::DbareaBannerDividerText, "nl", "============================================================" },
+        { MessageId::DbareaAreaSlotLineText, "pt-BR", "Área (slot)" },
+        { MessageId::DbareaAreaSlotLineText, "nl", "Gebied (slot)" },
+        { MessageId::DbareaDbfAbsoluteLineText, "pt-BR", "DBF (abs)" },
+        { MessageId::DbareaDbfAbsoluteLineText, "nl", "DBF (abs)" },
+        { MessageId::DbareaLogicalNameLineText, "pt-BR", "Nome lógico" },
+        { MessageId::DbareaLogicalNameLineText, "nl", "Logische naam" },
+        { MessageId::DbareaLegacyNameLineText, "pt-BR", "name() antigo" },
+        { MessageId::DbareaLegacyNameLineText, "nl", "Oude name()" },
+        { MessageId::DbareaRecordsLineText, "pt-BR", "Registros" },
+        { MessageId::DbareaRecordsLineText, "nl", "Records" },
+        { MessageId::DbareaRecordLengthLineText, "pt-BR", "Tamanho do registro" },
+        { MessageId::DbareaRecordLengthLineText, "nl", "Recordlengte" },
+        { MessageId::DbareaRecordLengthMethodLineText, "pt-BR", "recordLength()" },
+        { MessageId::DbareaRecordLengthMethodLineText, "nl", "recordLength()" },
+        { MessageId::DbareaFieldsCountLineText, "pt-BR", "Campos" },
+        { MessageId::DbareaFieldsCountLineText, "nl", "Velden" },
+        { MessageId::DbareaRecnoLineText, "pt-BR", "Recno" },
+        { MessageId::DbareaRecnoLineText, "nl", "Recno" },
+        { MessageId::DbareaDeletedFlagLineText, "pt-BR", "Marca de exclusão" },
+        { MessageId::DbareaDeletedFlagLineText, "nl", "Wismarkering" },
+        { MessageId::DbareaIndexOrderTitle, "pt-BR", "Índice / Ordem" },
+        { MessageId::DbareaIndexOrderTitle, "nl", "Index / Volgorde" },
+        { MessageId::DbareaSectionDividerText, "pt-BR", "-------------" },
+        { MessageId::DbareaSectionDividerText, "nl", "-------------" },
+        { MessageId::DbareaIndexFileLineText, "pt-BR", "Arquivo de índice" },
+        { MessageId::DbareaIndexFileLineText, "nl", "Indexbestand" },
+        { MessageId::DbareaFieldsTitle, "pt-BR", "Campos" },
+        { MessageId::DbareaFieldsTitle, "nl", "Velden" },
+        { MessageId::DbareaFieldsNoneText, "pt-BR", "(nenhum)" },
+        { MessageId::DbareaFieldsNoneText, "nl", "(geen)" },
+        { MessageId::DbareaFieldColumnHeaderText, "pt-BR", "#    Nome              Tipo      Tam     Dec" },
+        { MessageId::DbareaFieldColumnHeaderText, "nl", "#    Naam              Type      Len     Dec" },
+        { MessageId::DbareaFieldDividerText, "pt-BR", "-------------------------------------------------" },
+        { MessageId::DbareaFieldDividerText, "nl", "-------------------------------------------------" },
+        { MessageId::DbareasUsageText, "pt-BR",
+            "Uso:\n"
+            "  DBAREAS\n"
+            "  DBAREAS USAGE\n"
+            "  DBAREAS <n>\n"
+            "  DBAREAS ALL\n"
+            "  DBAREAS REL\n"
+            "Notas:\n"
+            "  - DBAREAS sem argumentos mostra a área atual por meio de DBAREA.\n"
+            "  - DBAREAS <n> mostra o slot n quando ele está aberto.\n"
+            "  - DBAREAS ALL mostra todos os slots abertos; filename() decide se uma área está aberta.\n"
+            "  - DBAREAS REL mostra a área atual e acrescenta o resumo e a árvore de relações.\n"
+            "  - DBAREAS é somente leitura; mostra o estado da sessão e das áreas e não altera os dados das tabelas.\n" },
+        { MessageId::DbareasUsageText, "nl",
+            "Gebruik:\n"
+            "  DBAREAS\n"
+            "  DBAREAS USAGE\n"
+            "  DBAREAS <n>\n"
+            "  DBAREAS ALL\n"
+            "  DBAREAS REL\n"
+            "Opmerkingen:\n"
+            "  - DBAREAS zonder argumenten toont het huidige gebied via DBAREA.\n"
+            "  - DBAREAS <n> toont slot n als dat open is.\n"
+            "  - DBAREAS ALL toont alle open slots; filename() bepaalt of een gebied open is.\n"
+            "  - DBAREAS REL toont het huidige gebied met overzicht en boom van de relaties.\n"
+            "  - DBAREAS is alleen-lezen; het toont de status van sessie en gebieden en wijzigt geen tabelgegevens.\n" },
+        { MessageId::DbareasNoOpenWorkAreasText, "pt-BR", "DBAREAS: nenhuma área de trabalho aberta." },
+        { MessageId::DbareasNoOpenWorkAreasText, "nl", "DBAREAS: geen open werkgebieden." },
+        { MessageId::DbareasSlotOutOfRangeText, "pt-BR", "DBAREAS: slot fora do intervalo: {slot} (0..{max})" },
+        { MessageId::DbareasSlotOutOfRangeText, "nl", "DBAREAS: slot buiten bereik: {slot} (0..{max})" },
+        { MessageId::DbareasAreaNotOpenText, "pt-BR", "DBAREAS: a área {slot} não está aberta." },
+        { MessageId::DbareasAreaNotOpenText, "nl", "DBAREAS: gebied {slot} is niet open." },
+        { MessageId::DbareasRelationsModuleMissingText, "pt-BR", "Relações: (módulo ausente)" },
+        { MessageId::DbareasRelationsModuleMissingText, "nl", "Relaties: (module ontbreekt)" },
+        { MessageId::DbareasRelationsTitleText, "pt-BR", "Relações" },
+        { MessageId::DbareasRelationsTitleText, "nl", "Relaties" },
+        { MessageId::DbareasRelationsDividerText, "pt-BR", "---------" },
+        { MessageId::DbareasRelationsDividerText, "nl", "---------" },
+        { MessageId::DbareasParentAnchorLineText, "pt-BR", "Tabela pai           : {value}" },
+        { MessageId::DbareasParentAnchorLineText, "nl", "Oudertabel           : {value}" },
+        { MessageId::DbareasChildrenNoneText, "pt-BR", "Filhas               : (nenhuma configurada)" },
+        { MessageId::DbareasChildrenNoneText, "nl", "Kindtabellen         : (geen ingesteld)" },
+        { MessageId::DbareasChildrenDirectTitleText, "pt-BR", "Filhas (diretas)" },
+        { MessageId::DbareasChildrenDirectTitleText, "nl", "Kindtabellen (direct)" },
+        { MessageId::DbareasChildMatchLineText, "pt-BR", "  -> {child}  (correspondências: {count})" },
+        { MessageId::DbareasChildMatchLineText, "nl", "  -> {child}  (overeenkomsten: {count})" },
+        { MessageId::DbareasRelationTreeTitleText, "pt-BR", "Árvore de relações" },
+        { MessageId::DbareasRelationTreeTitleText, "nl", "Relatieboom" },
+        { MessageId::DbareasRelationTreeDividerText, "pt-BR", "-------------" },
+        { MessageId::DbareasRelationTreeDividerText, "nl", "-------------" },
+        { MessageId::FieldsUsageText, "pt-BR",
+            "Uso:\n"
+            "  FIELDS\n"
+            "  FIELDS CAPTIONS\n"
+            "  FIELDS USAGE\n"
+            "Notas:\n"
+            "  - Mostra número, nome, tipo, tamanho e decimais dos campos da área atual.\n"
+            "  - CAPTIONS acrescenta o rótulo que o banco de dados guarda para cada campo (DESCRIBE mostra a origem); \"-\" quando não há nenhum.\n"
+            "  - FIELDS é somente leitura.\n" },
+        { MessageId::FieldsUsageText, "nl",
+            "Gebruik:\n"
+            "  FIELDS\n"
+            "  FIELDS CAPTIONS\n"
+            "  FIELDS USAGE\n"
+            "Opmerkingen:\n"
+            "  - Toont nummer, naam, type, lengte en decimalen van de velden in het huidige gebied.\n"
+            "  - CAPTIONS voegt het bijschrift toe dat de database per veld bewaart (DESCRIBE toont de herkomst); \"-\" als er geen is.\n"
+            "  - FIELDS is alleen-lezen.\n" },
+        { MessageId::FieldsNoFieldsText, "pt-BR", "(Nenhum campo)" },
+        { MessageId::FieldsNoFieldsText, "nl", "(Geen velden)" },
+        { MessageId::FieldsColumnHeaderText, "pt-BR", "# Nome Tipo Tam Dec" },
+        { MessageId::FieldsColumnHeaderText, "nl", "# Naam Type Len Dec" },
+        { MessageId::FieldsDividerText, "pt-BR", "- ---- ---- --- ---" },
+        { MessageId::FieldsDividerText, "nl", "- ---- ---- --- ---" },
+        { MessageId::DescendUsageText, "pt-BR",
+            "Uso:\n"
+            "  DESCEND\n"
+            "  DESCEND USAGE\n" },
+        { MessageId::DescendUsageText, "nl",
+            "Gebruik:\n"
+            "  DESCEND\n"
+            "  DESCEND USAGE\n" },
+        { MessageId::OrderDescendingSet, "pt-BR", "Ordem: DECRESCENTE." },
+        { MessageId::OrderDescendingSet, "nl", "Volgorde: AFLOPEND." },
+        { MessageId::ColorUsageText, "pt-BR",
+            "Uso:\n"
+            "  COLOR\n"
+            "  COLOR USAGE\n"
+            "  COLOR DEFAULT\n"
+            "  COLOR GREEN\n"
+            "  COLOR AMBER\n"
+            "  COLOR TREE ON\n"
+            "  COLOR TREE OFF\n"
+            "  COLOR TREECOLOR ON\n"
+            "  COLOR TREECOLOR OFF\n"
+            "Notas:\n"
+            "  - COLOR sem argumentos mostra o tema atual e o estado da paleta da árvore.\n"
+            "  - COLOR TREE/TREECOLOR liga ou desliga as cores da árvore.\n" },
+        { MessageId::ColorUsageText, "nl",
+            "Gebruik:\n"
+            "  COLOR\n"
+            "  COLOR USAGE\n"
+            "  COLOR DEFAULT\n"
+            "  COLOR GREEN\n"
+            "  COLOR AMBER\n"
+            "  COLOR TREE ON\n"
+            "  COLOR TREE OFF\n"
+            "  COLOR TREECOLOR ON\n"
+            "  COLOR TREECOLOR OFF\n"
+            "Opmerkingen:\n"
+            "  - COLOR zonder argumenten toont het huidige thema en de status van het boompalet.\n"
+            "  - COLOR TREE/TREECOLOR zet de boomkleuren aan of uit.\n" },
+        { MessageId::ColorStatusText, "pt-BR", "COLOR é {value}" },
+        { MessageId::ColorStatusText, "nl", "COLOR is {value}" },
+        { MessageId::ColorTreeColorStatusText, "pt-BR", "TREECOLOR está {value}" },
+        { MessageId::ColorTreeColorStatusText, "nl", "TREECOLOR is {value}" },
+        { MessageId::ColorTreePaletteHeaderText, "pt-BR", "A paleta TREE se repete a cada {count} níveis:" },
+        { MessageId::ColorTreePaletteHeaderText, "nl", "Het TREE-palet herhaalt zich na {count} niveaus:" },
+        { MessageId::ColorTreeLevelLineText, "pt-BR", "  Nível {level}: {value}" },
+        { MessageId::ColorTreeLevelLineText, "nl", "  Niveau {level}: {value}" },
+        { MessageId::ColorTreeSetStatusText, "pt-BR", "TREECOLOR definido como {value}" },
+        { MessageId::ColorTreeSetStatusText, "nl", "TREECOLOR ingesteld op {value}" },
+        { MessageId::ColorSetStatusText, "pt-BR", "COLOR definido como {value}" },
+        { MessageId::ColorSetStatusText, "nl", "COLOR ingesteld op {value}" },
+        { MessageId::ValidateUsageText, "pt-BR",
+            "Uso:\n"
+            "  VALIDATE USAGE\n"
+            "  VALIDATE UNIQUE USAGE\n"
+            "  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n"
+            "  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\n"
+            "  VALIDATE RULES [<field>|ALL] [FOR <condition>]\n"
+            "Exemplos:\n"
+            "  VALIDATE UNIQUE FIELD SID\n"
+            "  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n"
+            "  VALIDATE UNIQUE FIELD SID REPAIR\n"
+            "  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\n"
+            "Notas:\n"
+            "  - REPAIR pode alterar valores de campos; use-o de propósito.\n"
+            "  - VALIDATE RULES lista as linhas que violam uma regra de campo; não altera nada.\n" },
+        { MessageId::ValidateUsageText, "nl",
+            "Gebruik:\n"
+            "  VALIDATE USAGE\n"
+            "  VALIDATE UNIQUE USAGE\n"
+            "  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n"
+            "  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\n"
+            "  VALIDATE RULES [<field>|ALL] [FOR <condition>]\n"
+            "Voorbeelden:\n"
+            "  VALIDATE UNIQUE FIELD SID\n"
+            "  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n"
+            "  VALIDATE UNIQUE FIELD SID REPAIR\n"
+            "  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\n"
+            "Opmerkingen:\n"
+            "  - REPAIR kan veldwaarden wijzigen; gebruik het bewust.\n"
+            "  - VALIDATE RULES toont de rijen die een veldregel schenden; het wijzigt niets.\n" },
+        { MessageId::ValidateUnknownSubcommandText, "pt-BR", "VALIDATE: subcomando desconhecido '{command}'." },
+        { MessageId::ValidateUnknownSubcommandText, "nl", "VALIDATE: onbekend subcommando '{command}'." },
+        { MessageId::DotHelpUsageText, "pt-BR",
+            "Uso:\n"
+            "  DOTHELP\n"
+            "  DOTHELP USAGE\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>\n" },
+        { MessageId::DotHelpUsageText, "nl",
+            "Gebruik:\n"
+            "  DOTHELP\n"
+            "  DOTHELP USAGE\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>\n" },
+        { MessageId::DotHelpTitleText, "pt-BR", "DOTTALK REFERENCE" },
+        { MessageId::DotHelpTitleText, "nl", "DOTTALK REFERENCE" },
+        { MessageId::DotHelpSubtitleText, "pt-BR", "Comandos e subsistemas próprios do projeto" },
+        { MessageId::DotHelpSubtitleText, "nl", "Eigen commando's en subsystemen van het project" },
+        { MessageId::DotHelpSearchUsageText, "pt-BR",
+            "Uso:\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>" },
+        { MessageId::DotHelpSearchUsageText, "nl",
+            "Gebruik:\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>" },
+        { MessageId::DotHelpMatchesTitleText, "pt-BR", "Tópicos do DotTalk correspondentes:" },
+        { MessageId::DotHelpMatchesTitleText, "nl", "Passende DotTalk-onderwerpen:" },
+        { MessageId::DotHelpNoTopicText, "pt-BR", "Nenhuma ajuda do DotTalk para: {command}" },
+        { MessageId::DotHelpNoTopicText, "nl", "Geen DotTalk-hulp gevonden voor: {command}" },
+        { MessageId::DotHelpTryHelpHintText, "pt-BR", "Tente HELP /DOT <term> ou simplesmente HELP <term>." },
+        { MessageId::DotHelpTryHelpHintText, "nl", "Probeer HELP /DOT <term> of gewoon HELP <term>." },
+        { MessageId::DotHelpUnsupportedNoteText, "pt-BR", "  (documentado, mas ainda sem suporte completo)" },
+        { MessageId::DotHelpUnsupportedNoteText, "nl", "  (gedocumenteerd, maar nog niet volledig ondersteund)" },
+        { MessageId::FoxHelpUsageText, "pt-BR",
+            "Uso:\n"
+            "  FOXHELP\n"
+            "  FOXHELP USAGE\n"
+            "  FOXHELP <name>\n"
+            "  FOXHELP <search>\n"
+            "  FH\n"
+            "  FH <name>\n"
+            "  FH <search>\n"
+            "Notas:\n"
+            "  - FOXHELP sem argumentos lista o subconjunto de comandos no estilo FoxPro.\n"
+            "  - FH é um alias curto de FOXHELP.\n" },
+        { MessageId::FoxHelpUsageText, "nl",
+            "Gebruik:\n"
+            "  FOXHELP\n"
+            "  FOXHELP USAGE\n"
+            "  FOXHELP <name>\n"
+            "  FOXHELP <search>\n"
+            "  FH\n"
+            "  FH <name>\n"
+            "  FH <search>\n"
+            "Opmerkingen:\n"
+            "  - FOXHELP zonder argumenten toont de selectie van commando's in FoxPro-stijl.\n"
+            "  - FH is een korte alias voor FOXHELP.\n" },
+        { MessageId::FoxHelpSubsetTitleText, "pt-BR", "Comandos no estilo FoxPro (subconjunto):" },
+        { MessageId::FoxHelpSubsetTitleText, "nl", "Commando's in FoxPro-stijl (selectie):" },
+        { MessageId::FoxHelpTipText, "pt-BR", "Dica: FOXHELP <NAME> para detalhes, ex.: FOXHELP INDEX" },
+        { MessageId::FoxHelpTipText, "nl", "Tip: FOXHELP <NAME> voor details, bijv. FOXHELP INDEX" },
+        { MessageId::FoxHelpMatchesTitleText, "pt-BR", "Correspondências de \"{command}\":" },
+        { MessageId::FoxHelpMatchesTitleText, "nl", "Overeenkomsten voor \"{command}\":" },
+        { MessageId::FoxHelpNoTopicText, "pt-BR", "Nenhuma ajuda encontrada para: {command}" },
+        { MessageId::FoxHelpNoTopicText, "nl", "Geen hulp gevonden voor: {command}" },
+        { MessageId::FoxHelpTryListHintText, "pt-BR", "Tente FOXHELP (sem argumentos) para listar os comandos." },
+        { MessageId::FoxHelpTryListHintText, "nl", "Probeer FOXHELP (zonder argumenten) voor de lijst met commando's." },
+        { MessageId::FoxHelpUnsupportedSuffixText, "pt-BR", "[não suportado]" },
+        { MessageId::FoxHelpUnsupportedSuffixText, "nl", "[niet ondersteund]" },
+        { MessageId::FoxStandardUsageText, "pt-BR",
+            "Uso:\n"
+            "  FOXSTANDARD USAGE\n"
+            "  FOXSTANDARD <command>\n"
+            "  FOXSTANDARD ALL\n"
+            "  FOXSTANDARD TOPICS\n"
+            "  FOXSTANDARD LIST" },
+        { MessageId::FoxStandardUsageText, "nl",
+            "Gebruik:\n"
+            "  FOXSTANDARD USAGE\n"
+            "  FOXSTANDARD <command>\n"
+            "  FOXSTANDARD ALL\n"
+            "  FOXSTANDARD TOPICS\n"
+            "  FOXSTANDARD LIST" },
+        { MessageId::PshellUsageText, "pt-BR",
+            "Uso:\n"
+            "  PSHELL\n"
+            "  PSHELL USAGE\n"
+            "  PSHELL LIST-CATEGORIES\n"
+            "  PSHELL <category>\n"
+            "  PSHELL <term>\n"
+            "Exemplos:\n"
+            "  PSHELL PYTHON\n"
+            "  PSHELL PY-VENV-CREATE\n"
+            "  PSHELL CLEAN\n"
+            "Notas:\n"
+            "  - PSHELL é um comando de consulta somente leitura; não executa o PowerShell.\n" },
+        { MessageId::PshellUsageText, "nl",
+            "Gebruik:\n"
+            "  PSHELL\n"
+            "  PSHELL USAGE\n"
+            "  PSHELL LIST-CATEGORIES\n"
+            "  PSHELL <category>\n"
+            "  PSHELL <term>\n"
+            "Voorbeelden:\n"
+            "  PSHELL PYTHON\n"
+            "  PSHELL PY-VENV-CREATE\n"
+            "  PSHELL CLEAN\n"
+            "Opmerkingen:\n"
+            "  - PSHELL is een naslagcommando dat alleen leest; het voert geen PowerShell uit.\n" },
+        { MessageId::AppendUsageBlankNoArgsNote, "pt-BR", "APPEND sem argumentos acrescenta um registro em branco." },
+        { MessageId::AppendUsageBlankNoArgsNote, "nl", "APPEND zonder argumenten voegt één leeg record toe." },
+        { MessageId::AppendUsageManySmartNote, "pt-BR", "APPEND MANY usa o caminho inteligente de inclusão em lote." },
+        { MessageId::AppendUsageManySmartNote, "nl", "APPEND MANY gebruikt het slimme pad voor toevoegen in batch." },
+        { MessageId::AppendUsageRawNoInlineIndexNote, "pt-BR", "APPEND RAW usa o caminho direto, sem atualizar os índices na hora." },
+        { MessageId::AppendUsageRawNoInlineIndexNote, "nl", "APPEND RAW gebruikt het directe pad, zonder de indexen meteen bij te werken." },
+        { MessageId::AppendUsageRawManyLine, "pt-BR", "Uso: APPEND RAW MANY <count>" },
+        { MessageId::AppendUsageRawManyLine, "nl", "Gebruik: APPEND RAW MANY <count>" },
+        { MessageId::AppendUsageRawSummaryLine, "pt-BR", "Uso: APPEND RAW | APPEND RAW MANY <count>" },
+        { MessageId::AppendUsageRawSummaryLine, "nl", "Gebruik: APPEND RAW | APPEND RAW MANY <count>" },
+        { MessageId::AppendUsageManyLine, "pt-BR", "Uso: APPEND MANY <count>" },
+        { MessageId::AppendUsageManyLine, "nl", "Gebruik: APPEND MANY <count>" },
+        { MessageId::AppendInvalidCount, "pt-BR", "quantidade inválida '{value}'" },
+        { MessageId::AppendInvalidCount, "nl", "ongeldig aantal '{value}'" },
+        { MessageId::AppendTableLocked, "pt-BR", "tabela bloqueada ({detail})" },
+        { MessageId::AppendTableLocked, "nl", "tabel vergrendeld ({detail})" },
+        { MessageId::AppendManyStopped, "pt-BR", "MANY parou; registros acrescentados: {count}" },
+        { MessageId::AppendManyStopped, "nl", "MANY gestopt; toegevoegde records: {count}" },
+        { MessageId::AppendFailed, "pt-BR", "falha ao acrescentar" },
+        { MessageId::AppendFailed, "nl", "toevoegen mislukt" },
+        { MessageId::AppendRawManyStopped, "pt-BR", "RAW MANY parou; registros acrescentados: {count}" },
+        { MessageId::AppendRawManyStopped, "nl", "RAW MANY gestopt; toegevoegde records: {count}" },
+        { MessageId::AppendManySuccess, "pt-BR", "Registros em branco acrescentados: {count}" },
+        { MessageId::AppendManySuccess, "nl", "Lege records toegevoegd: {count}" },
+        { MessageId::AppendRawManySuccess, "pt-BR", "Registros em branco acrescentados com RAW: {count}" },
+        { MessageId::AppendRawManySuccess, "nl", "Lege records toegevoegd met RAW: {count}" },
+        { MessageId::AppendBlankSuccess, "pt-BR", "Acrescentado o registro em branco {recno}" },
+        { MessageId::AppendBlankSuccess, "nl", "Leeg record {recno} toegevoegd" },
+        { MessageId::AppendBlankUsageSharedNote, "pt-BR", "Acrescenta um registro em branco pelo suporte comum de APPEND." },
+        { MessageId::AppendBlankUsageSharedNote, "nl", "Voegt één leeg record toe via de gedeelde APPEND-ondersteuning." },
+        { MessageId::SetVarUsageLine, "pt-BR", "Uso: SET VAR <name> = <text>" },
+        { MessageId::SetVarUsageLine, "nl", "Gebruik: SET VAR <name> = <text>" },
+        { MessageId::ShowVarUsageLine, "pt-BR", "Uso: SHOW VAR [<name>]" },
+        { MessageId::ShowVarUsageLine, "nl", "Gebruik: SHOW VAR [<name>]" },
+        { MessageId::ClearVarUsageLine, "pt-BR", "Uso: CLEAR VAR <name|ALL>" },
+        { MessageId::ClearVarUsageLine, "nl", "Gebruik: CLEAR VAR <name|ALL>" },
+        { MessageId::VarInvalidName, "pt-BR", "nome inválido: {name}" },
+        { MessageId::VarInvalidName, "nl", "ongeldige naam: {name}" },
+        { MessageId::VarBangEvalError, "pt-BR", "{detail}" },
+        { MessageId::VarBangEvalError, "nl", "{detail}" },
+        { MessageId::VarsDefinedCount, "pt-BR", "VARS: definidas: {count}." },
+        { MessageId::VarsDefinedCount, "nl", "VARS: gedefinieerd: {count}." },
+        { MessageId::VarNotDefined, "pt-BR", "VAR não definida: {name}" },
+        { MessageId::VarNotDefined, "nl", "VAR niet gedefinieerd: {name}" },
+        { MessageId::VarCommandUsageLine, "pt-BR", "Uso: SET VAR | SHOW VAR | CLEAR VAR" },
+        { MessageId::VarCommandUsageLine, "nl", "Gebruik: SET VAR | SHOW VAR | CLEAR VAR" },
+        { MessageId::AggsFamilyTitle, "pt-BR", "Verbos de agregação a cargo de AGGS" },
+        { MessageId::AggsFamilyTitle, "nl", "Aggregatiecommando's van AGGS" },
+        { MessageId::AggsDirectVerbsTitle, "pt-BR", "Verbos de agregação diretos:" },
+        { MessageId::AggsDirectVerbsTitle, "nl", "Directe aggregatiecommando's:" },
+        { MessageId::AggUsageHeading, "pt-BR", "uso:" },
+        { MessageId::AggUsageHeading, "nl", "gebruik:" },
+        { MessageId::AggErrorDetail, "pt-BR", "erro: {detail}" },
+        { MessageId::AggErrorDetail, "nl", "fout: {detail}" },
+        { MessageId::AggsOwnerNote, "pt-BR", "AGGS responde pela ajuda destes verbos de agregação." },
+        { MessageId::AggsOwnerNote, "nl", "AGGS beheert de hulp bij deze aggregatiecommando's." },
+        { MessageId::AggsDirectAliasNote, "pt-BR", "SUM, AVG, MIN e MAX diretos são aliases de comando para o uso normal." },
+        { MessageId::AggsDirectAliasNote, "nl", "SUM, AVG, MIN en MAX zijn commandoaliassen voor normaal gebruik." },
+        { MessageId::AggsForWhereAcceptedNote, "pt-BR", "Tanto FOR como WHERE podem introduzir a condição." },
+        { MessageId::AggsForWhereAcceptedNote, "nl", "Zowel FOR als WHERE kan de voorwaarde inleiden." },
+        { MessageId::AggsDeletedOnlyNote, "pt-BR", "DELETED limita o cálculo aos registros excluídos." },
+        { MessageId::AggsDeletedOnlyNote, "nl", "DELETED beperkt de aggregatie tot verwijderde records." },
+        { MessageId::AggsNotDeletedOnlyNote, "pt-BR", "NOT DELETED e !DELETED limitam o cálculo aos registros visíveis, não excluídos." },
+        { MessageId::AggsNotDeletedOnlyNote, "nl", "NOT DELETED en !DELETED beperken de aggregatie tot zichtbare, niet-verwijderde records." },
+        { MessageId::AggsCursorRestoreNote, "pt-BR", "O cursor é restaurado após o percurso sempre que possível." },
+        { MessageId::AggsCursorRestoreNote, "nl", "Na de doorloop wordt de cursor waar mogelijk hersteld." },
+        { MessageId::AggsReadOnlyNote, "pt-BR", "As agregações mostram valores; não alteram os dados da tabela." },
+        { MessageId::AggsReadOnlyNote, "nl", "Aggregaties tonen waarden; ze wijzigen geen tabelgegevens." },
+        { MessageId::AggUsageOwnerNote, "pt-BR", "AGGS responde por esta ajuda." },
+        { MessageId::AggUsageOwnerNote, "nl", "AGGS beheert deze hulp." },
+        { MessageId::AggUsageDirectVerbNote, "pt-BR", "{verb} é o verbo de agregação direto para o uso normal na linha de comando." },
+        { MessageId::AggUsageDirectVerbNote, "nl", "{verb} is het directe aggregatiecommando voor normaal gebruik op de opdrachtregel." },
+        { MessageId::AggUsageReadOnlyNote, "pt-BR", "Esta agregação mostra um valor e não altera os dados da tabela." },
+        { MessageId::AggUsageReadOnlyNote, "nl", "Deze aggregatie toont een waarde en wijzigt geen tabelgegevens." },
+        { MessageId::AutoDbfUsageLine, "pt-BR", "AUTODBF <table> FROM <csvfile> [HEADER|NOHEADER|AUTO] [INFER|TEXTONLY] [MAXCHAR <n>] [OVERWRITE]" },
+        { MessageId::AutoDbfUsageLine, "nl", "AUTODBF <table> FROM <csvfile> [HEADER|NOHEADER|AUTO] [INFER|TEXTONLY] [MAXCHAR <n>] [OVERWRITE]" },
+        { MessageId::AutoDbfUsageX64Line, "pt-BR", "AUTODBF X64 <table> FROM <csvfile> [HEADER|NOHEADER|AUTO] [INFER|TEXTONLY] [MAXCHAR <n>] [OVERWRITE]" },
+        { MessageId::AutoDbfUsageX64Line, "nl", "AUTODBF X64 <table> FROM <csvfile> [HEADER|NOHEADER|AUTO] [INFER|TEXTONLY] [MAXCHAR <n>] [OVERWRITE]" },
+        { MessageId::AutoDbfDefaultFlavorNote, "pt-BR", "tabela em formato X64" },
+        { MessageId::AutoDbfDefaultFlavorNote, "nl", "tabel in X64-formaat" },
+        { MessageId::AutoDbfDefaultHeaderNote, "pt-BR", "detecção AUTO do cabeçalho, conservadora" },
+        { MessageId::AutoDbfDefaultHeaderNote, "nl", "AUTO-herkenning van de kopregel, voorzichtig" },
+        { MessageId::AutoDbfDefaultInferNote, "pt-BR", "INFER deduz os tipos dos campos" },
+        { MessageId::AutoDbfDefaultInferNote, "nl", "INFER leidt de veldtypen af" },
+        { MessageId::AutoDbfDefaultOverwriteNote, "pt-BR", "não sobrescreve sem OVERWRITE" },
+        { MessageId::AutoDbfDefaultOverwriteNote, "nl", "overschrijft niet zonder OVERWRITE" },
+        { MessageId::AutoDbfCsvParserNote, "pt-BR", "A leitura de CSV aceita vírgulas entre aspas, aspas dobradas e quebras de linha internas; aspas malformadas são recusadas." },
+        { MessageId::AutoDbfCsvParserNote, "nl", "CSV lezen accepteert komma's tussen aanhalingstekens, dubbele aanhalingstekens en regeleinden binnen velden; onjuiste aanhalingstekens worden geweigerd." },
+        { MessageId::AutoDbfLongTextRejectedNote, "pt-BR", "Por enquanto, texto longo é recusado em vez de virar M automaticamente." },
+        { MessageId::AutoDbfLongTextRejectedNote, "nl", "Lange tekst wordt voorlopig geweigerd in plaats van automatisch M te worden." },
+        { MessageId::AutoDbfHeaderNormalizeNote, "pt-BR", "Os nomes do cabeçalho são normalizados, tornados únicos e adaptados como nomes substitutos x64." },
+        { MessageId::AutoDbfHeaderNormalizeNote, "nl", "Kopnamen worden genormaliseerd, uniek gemaakt en omgezet naar vervangende x64-namen." },
+        { MessageId::AutoDbfMissingTableName, "pt-BR", "falta o nome da tabela." },
+        { MessageId::AutoDbfMissingTableName, "nl", "tabelnaam ontbreekt." },
+        { MessageId::AutoDbfMissingTableNameAfterX64, "pt-BR", "falta o nome da tabela após X64." },
+        { MessageId::AutoDbfMissingTableNameAfterX64, "nl", "tabelnaam na X64 ontbreekt." },
+        { MessageId::AutoDbfExpectedFrom, "pt-BR", "esperava-se FROM após o nome da tabela." },
+        { MessageId::AutoDbfExpectedFrom, "nl", "FROM verwacht na de tabelnaam." },
+        { MessageId::AutoDbfMissingCsvFile, "pt-BR", "falta o nome do arquivo CSV após FROM." },
+        { MessageId::AutoDbfMissingCsvFile, "nl", "naam van het CSV-bestand na FROM ontbreekt." },
+        { MessageId::AutoDbfMaxCharRequiresValue, "pt-BR", "MAXCHAR requer um valor." },
+        { MessageId::AutoDbfMaxCharRequiresValue, "nl", "MAXCHAR vereist een waarde." },
+        { MessageId::AutoDbfInvalidMaxCharValue, "pt-BR", "valor MAXCHAR inválido." },
+        { MessageId::AutoDbfInvalidMaxCharValue, "nl", "ongeldige MAXCHAR-waarde." },
+        { MessageId::AutoDbfMaxCharRange, "pt-BR", "MAXCHAR deve estar entre 1 e 254." },
+        { MessageId::AutoDbfMaxCharRange, "nl", "MAXCHAR moet tussen 1 en 254 liggen." },
+        { MessageId::AutoDbfUnknownOption, "pt-BR", "opção desconhecida '{option}'." },
+        { MessageId::AutoDbfUnknownOption, "nl", "onbekende optie '{option}'." },
+        { MessageId::AutoDbfCannotOpenRead, "pt-BR", "Não é possível abrir {path} para leitura." },
+        { MessageId::AutoDbfCannotOpenRead, "nl", "{path} kan niet worden geopend om te lezen." },
+        { MessageId::AutoDbfEmptyCsv, "pt-BR", "CSV vazio." },
+        { MessageId::AutoDbfEmptyCsv, "nl", "Lege CSV." },
+        { MessageId::AutoDbfColumnCountMismatch, "pt-BR", "número de colunas diferente" },
+        { MessageId::AutoDbfColumnCountMismatch, "nl", "aantal kolommen komt niet overeen" },
+        { MessageId::AutoDbfTextWidthExceedsLimit, "pt-BR", "a largura do texto {width} excede o limite atual {limit} de campo fixo" },
+        { MessageId::AutoDbfTextWidthExceedsLimit, "nl", "tekstbreedte {width} overschrijdt de huidige limiet {limit} voor vaste velden" },
+        { MessageId::AutoDbfLongTextRequiresBytes, "pt-BR", "o texto longo requer {bytes} bytes; AUTODBF ainda não o converte em memo" },
+        { MessageId::AutoDbfLongTextRequiresBytes, "nl", "lange tekst vereist {bytes} bytes; AUTODBF maakt er nog geen memo van" },
+        { MessageId::AutoDbfMemoInferenceDisabled, "pt-BR", "a dedução de memo está desativada na primeira passagem do AUTODBF" },
+        { MessageId::AutoDbfMemoInferenceDisabled, "nl", "memo-afleiding is uitgeschakeld in de eerste ronde van AUTODBF" },
+        { MessageId::AutoDbfFieldWidthOutOfRange, "pt-BR", "a largura do campo {width} está fora dos limites atuais de campo fixo" },
+        { MessageId::AutoDbfFieldWidthOutOfRange, "nl", "veldbreedte {width} valt buiten de huidige limieten voor vaste velden" },
+        { MessageId::AutoDbfDecimalCountInvalid, "pt-BR", "o número de decimais {decimals} é inválido para a largura {width}" },
+        { MessageId::AutoDbfDecimalCountInvalid, "nl", "aantal decimalen {decimals} is ongeldig voor breedte {width}" },
+        { MessageId::AutoDbfColumnDetail, "pt-BR", "coluna {index} ({name}): {detail}" },
+        { MessageId::AutoDbfColumnDetail, "nl", "kolom {index} ({name}): {detail}" },
+        { MessageId::AutoDbfCharacterWidthOverflow, "pt-BR", "largura do texto excedida" },
+        { MessageId::AutoDbfCharacterWidthOverflow, "nl", "tekstbreedte overschreden" },
+        { MessageId::AutoDbfInvalidNumericValue, "pt-BR", "valor numérico inválido" },
+        { MessageId::AutoDbfInvalidNumericValue, "nl", "ongeldige numerieke waarde" },
+        { MessageId::AutoDbfNumericWidthOverflow, "pt-BR", "largura numérica excedida" },
+        { MessageId::AutoDbfNumericWidthOverflow, "nl", "numerieke breedte overschreden" },
+        { MessageId::AutoDbfInvalidDateValue, "pt-BR", "data inválida; esperava-se YYYY-MM-DD" },
+        { MessageId::AutoDbfInvalidDateValue, "nl", "ongeldige datum; YYYY-MM-DD verwacht" },
+        { MessageId::AutoDbfInvalidLogicalValue, "pt-BR", "valor lógico inválido" },
+        { MessageId::AutoDbfInvalidLogicalValue, "nl", "ongeldige logische waarde" },
+        { MessageId::AutoDbfUnsupportedFieldType, "pt-BR", "tipo de campo AUTODBF não suportado" },
+        { MessageId::AutoDbfUnsupportedFieldType, "nl", "AUTODBF-veldtype niet ondersteund" },
+        { MessageId::AutoDbfLineExpectedColumnsFound, "pt-BR", "linha {line}: colunas esperadas {expected}, encontradas {found}" },
+        { MessageId::AutoDbfLineExpectedColumnsFound, "nl", "regel {line}: verwachte kolommen {expected}, gevonden {found}" },
+        { MessageId::AutoDbfLineColumnDetail, "pt-BR", "linha {line}, coluna {column} ({name}): {detail}" },
+        { MessageId::AutoDbfLineColumnDetail, "nl", "regel {line}, kolom {column} ({name}): {detail}" },
+        { MessageId::AutoDbfAppendBlankFailed, "pt-BR", "linha {line}: appendBlank falhou" },
+        { MessageId::AutoDbfAppendBlankFailed, "nl", "regel {line}: appendBlank mislukt" },
+        { MessageId::AutoDbfSetFailed, "pt-BR", "linha {line}, coluna {column} ({name}): falha ao definir o valor" },
+        { MessageId::AutoDbfSetFailed, "nl", "regel {line}, kolom {column} ({name}): waarde instellen mislukt" },
+        { MessageId::AutoDbfWriteCurrentFailed, "pt-BR", "linha {line}: writeCurrent falhou" },
+        { MessageId::AutoDbfWriteCurrentFailed, "nl", "regel {line}: writeCurrent mislukt" },
+        { MessageId::AutoDbfPlanTitle, "pt-BR", "Plano do AUTODBF" },
+        { MessageId::AutoDbfPlanTitle, "nl", "AUTODBF-plan" },
+        { MessageId::AutoDbfPlanCsvLine, "pt-BR", "  CSV: {path}" },
+        { MessageId::AutoDbfPlanCsvLine, "nl", "  CSV: {path}" },
+        { MessageId::AutoDbfPlanHeaderLine, "pt-BR", "  Cabeçalho: {mode}{suffix}" },
+        { MessageId::AutoDbfPlanHeaderLine, "nl", "  Kopregel: {mode}{suffix}" },
+        { MessageId::AutoDbfPlanDataRowsLine, "pt-BR", "  Linhas de dados: {count}" },
+        { MessageId::AutoDbfPlanDataRowsLine, "nl", "  Gegevensregels: {count}" },
+        { MessageId::AutoDbfPlanColumnsLine, "pt-BR", "  Colunas: {count}" },
+        { MessageId::AutoDbfPlanColumnsLine, "nl", "  Kolommen: {count}" },
+        { MessageId::AutoDbfPlanDescriptorSuffix, "pt-BR", "  descritor={name}" },
+        { MessageId::AutoDbfPlanDescriptorSuffix, "nl", "  descriptor={name}" },
+        { MessageId::AutoDbfPlanSourceSuffix, "pt-BR", "  origem='{name}'" },
+        { MessageId::AutoDbfPlanSourceSuffix, "nl", "  bron='{name}'" },
+        { MessageId::AutoDbfTargetExists, "pt-BR", "o destino já existe: {path}" },
+        { MessageId::AutoDbfTargetExists, "nl", "doel bestaat al: {path}" },
+        { MessageId::AutoDbfUseOverwriteNote, "pt-BR", "Use OVERWRITE para substituí-lo." },
+        { MessageId::AutoDbfUseOverwriteNote, "nl", "Gebruik OVERWRITE om het te vervangen." },
+        { MessageId::AutoDbfScanFailedAtLine, "pt-BR", "{detail} na linha {line} (esperado {expected}, encontrado {found})" },
+        { MessageId::AutoDbfScanFailedAtLine, "nl", "{detail} op regel {line} (verwacht {expected}, gevonden {found})" },
+        { MessageId::AutoDbfNoDataRows, "pt-BR", "nenhuma linha de dados encontrada." },
+        { MessageId::AutoDbfNoDataRows, "nl", "geen gegevensregels gevonden." },
+        { MessageId::AutoDbfCreateFailed, "pt-BR", "falha ao criar: {detail}" },
+        { MessageId::AutoDbfCreateFailed, "nl", "maken mislukt: {detail}" },
+        { MessageId::AutoDbfReopenFailedDetail, "pt-BR", "o arquivo foi gravado, mas não foi possível reabrir a tabela: {detail}" },
+        { MessageId::AutoDbfReopenFailedDetail, "nl", "bestand geschreven, maar de tabel kan niet opnieuw worden geopend: {detail}" },
+        { MessageId::AutoDbfReopenFailedGeneric, "pt-BR", "o arquivo foi gravado, mas não foi possível reabrir a tabela." },
+        { MessageId::AutoDbfReopenFailedGeneric, "nl", "bestand geschreven, maar de tabel kan niet opnieuw worden geopend." },
+        { MessageId::AutoDbfImportFailed, "pt-BR", "falha durante a importação: {detail}" },
+        { MessageId::AutoDbfImportFailed, "nl", "mislukt tijdens het importeren: {detail}" },
+        { MessageId::AutoDbfPartialRowsImported, "pt-BR", "  Linhas importadas antes da falha: {count}" },
+        { MessageId::AutoDbfPartialRowsImported, "nl", "  Geïmporteerde rijen vóór de fout: {count}" },
+        { MessageId::AutoDbfOkTitle, "pt-BR", "AUTODBF OK" },
+        { MessageId::AutoDbfOkTitle, "nl", "AUTODBF OK" },
+        { MessageId::AutoDbfCreatedLine, "pt-BR", "  Criada: {path} [X64]" },
+        { MessageId::AutoDbfCreatedLine, "nl", "  Gemaakt: {path} [X64]" },
+        { MessageId::AutoDbfImportedRowsLine, "pt-BR", "  Linhas importadas: {count}" },
+        { MessageId::AutoDbfImportedRowsLine, "nl", "  Geïmporteerde rijen: {count}" },
+        { MessageId::AutoDbfOpenedLine, "pt-BR", "  Aberta: {path}" },
+        { MessageId::AutoDbfOpenedLine, "nl", "  Geopend: {path}" },
+        { MessageId::AboutUsageLine, "pt-BR", "ABOUT" },
+        { MessageId::AboutUsageLine, "nl", "ABOUT" },
+        { MessageId::AboutUsageUsageLine, "pt-BR", "ABOUT USAGE" },
+        { MessageId::AboutUsageUsageLine, "nl", "ABOUT USAGE" },
+        { MessageId::AboutPage1Text, "pt-BR",
+            "ABOUT - Página 1 de 2\n"
+            "===================\n"
+            "\n"
+            "DotTalk++\n"
+            "\n"
+            "Autor\n"
+            " Derald Grimwood\n"
+            "\n"
+            "Dedicado a\n"
+            " Kathy Grimwood\n"
+            "\n"
+            "Projeto\n"
+            " DotTalk++ é um motor de banco de dados e um console de comandos em C++ moderno, inspirados no xBase.\n"
+            "\n"
+            "Herança\n"
+            " O modelo de comandos do DotTalk++ se inspira na família clássica xBase\n"
+            " de linguagens de banco de dados:\n"
+            "\n"
+            " dBase - um dos primeiros consoles interativos de banco de dados\n"
+            " Clipper - sistemas xBase compilados\n"
+            " FoxPro - navegação relacional e consultas baseadas em índices\n"
+            "\n"
+            " DotTalk++ preserva muitos dos comandos e modos de trabalho conhecidos\n"
+            " desses sistemas e os amplia com:\n"
+            "\n"
+            " catálogos de ajuda modernos\n"
+            " percurso relacional (REL ENUM)\n"
+            " projeção de tuplas\n"
+            " scripts e automação\n"
+            "\n"
+            " DotTalk++ também une o modelo interativo do xBase ao das aplicações\n"
+            " compiladas. Como o dBase e o FoxPro, oferece um console de comandos\n"
+            " para explorar os dados ao vivo. Como o Clipper, pode ser ampliado no\n"
+            " código-fonte e compilado. Sob o console, também está organizado em\n"
+            " bibliotecas modulares, entre elas xbase e xindex.\n"
+            "\n"
+            "História\n"
+            " O projeto remonta a 1993, quando Derald Grimwood escreveu um pequeno\n"
+            " programa de banco de dados em ANSI C, um sistema prático e experimental,\n"
+            " com registros de tamanho fixo e uma árvore B simples em memória.\n"
+            "\n"
+            " Em 2025, esse trabalho foi retomado e serviu de base conceitual para uma\n"
+            " reconstrução moderna de 64 bits em C++. O resultado foi o DotTalk++:\n"
+            " não uma adaptação direta, mas uma reimplementação mais ampla.\n"
+            "\n"
+            "Direção atual\n"
+            " DotTalk++ quer manter a clareza do modelo de interação do xBase e\n"
+            " tornar o motor adequado à experimentação e ao ensino\n"
+            " modernos.\n"
+            "\n"
+            " Foi pensado para servir como:\n"
+            " - motor de banco de dados DBF em funcionamento\n"
+            " - ambiente de exploração relacional\n"
+            " - console de scripts e automação\n"
+            " - sistema de ensino de conceitos de banco de dados\n"
+            "\n"
+            " Internamente, DotTalk++ também está organizado como sistema modular:\n"
+            " - xbase : biblioteca central de DBF, tabelas e execução\n"
+            " - xindex : biblioteca de índices\n"
+            " - dottalk : console de comandos e ambiente interativo\n"
+            "\n"
+            " Nesse sentido, DotTalk++ fica entre o FoxPro e o Clipper:\n"
+            " - interativo e com estado, como o FoxPro\n"
+            " - extensível e compilável, como o Clipper\n"
+            "\n"
+            "Filosofia de projeto\n"
+            " DotTalk++ é interativo e mantém estado de propósito.\n"
+            "\n"
+            " Ele mostra diretamente conceitos importantes da execução, entre eles:\n"
+            " - a área de trabalho atual\n"
+            " - o ponteiro do registro atual\n"
+            " - a ordem ou o índice ativo\n"
+            " - o filtro ativo\n"
+            " - o grafo de relações\n"
+            " - o estado do buffer\n"
+            "\n"
+            " O objetivo é tornar o comportamento do banco de dados visível e compreensível\n"
+            " durante o uso, em vez de escondê-lo atrás de abstrações.\n"
+            "\n"
+            "Modelo de trabalho\n"
+            " DotTalk++ pode ser entendido como quatro camadas que cooperam:\n"
+            "\n"
+            " 1. Camada de comandos - comandos interativos e scripts\n"
+            " 2. Camada de dados - tabelas, registros, campos, índices\n"
+            " 3. Camada de lógica - expressões, predicados, controle de fluxo\n"
+            " 4. Camada de projeção - LIST, SMARTLIST, TUPLE, REL ENUM, navegadores\n"
+            "\n"
+            "Ambiente de execução\n"
+            " Família SO  : {os_family}\n"
+            " Arquitetura : {arch}\n"
+            " Padrão C++  : {cpp_standard}\n"
+            " Compilador  : {compiler}\n"
+            "\n"
+            "Anos\n"
+            " Origem: 1993, ANSI C\n"
+            " Retomada / reconstrução moderna em C++ x64: 2025-\n"
+            "\n"
+            "Resumo\n"
+            " DotTalk++ honra a tradição xBase e a leva a um motor de banco de dados\n"
+            " moderno, bom para ensinar e para experimentar.\n"
+            "\n"
+            " As interfaces de usuário mudam, as linguagens mudam, mas os princípios fundamentais dos bancos de dados permanecem constantes. -- Derald Grimwood" },
+        { MessageId::AboutPage1Text, "nl",
+            "ABOUT - Pagina 1 van 2\n"
+            "===================\n"
+            "\n"
+            "DotTalk++\n"
+            "\n"
+            "Auteur\n"
+            " Derald Grimwood\n"
+            "\n"
+            "Opgedragen aan\n"
+            " Kathy Grimwood\n"
+            "\n"
+            "Project\n"
+            " DotTalk++ is een op xBase geïnspireerde databaseruntime en opdrachtshell in modern C++.\n"
+            "\n"
+            "Erfgoed\n"
+            " Het commandomodel van DotTalk++ is geïnspireerd op de klassieke xBase-familie\n"
+            " van databasetalen:\n"
+            "\n"
+            " dBase - een vroege interactieve databaseshell\n"
+            " Clipper - gecompileerde xBase-systemen\n"
+            " FoxPro - relationele navigatie en zoeken via indexen\n"
+            "\n"
+            " DotTalk++ behoudt veel van de vertrouwde commando's en werkwijzen van\n"
+            " deze systemen en breidt ze uit met:\n"
+            "\n"
+            " moderne hulpcatalogi\n"
+            " relationele doorloop (REL ENUM)\n"
+            " tupleprojectie\n"
+            " scripts en automatisering\n"
+            "\n"
+            " DotTalk++ combineert ook het interactieve xBase-model met dat van\n"
+            " gecompileerde toepassingen. Net als dBase en FoxPro biedt het een\n"
+            " directe shell om gegevens te verkennen. Net als Clipper is het via de\n"
+            " broncode uit te breiden en te compileren. Onder de shell bestaat het uit\n"
+            " modulaire runtimebibliotheken, waaronder xbase en xindex.\n"
+            "\n"
+            "Geschiedenis\n"
+            " Het project gaat terug tot 1993, toen Derald Grimwood een klein\n"
+            " databaseprogramma in ANSI C schreef als praktisch en experimenteel systeem,\n"
+            " met records van vaste lengte en een eenvoudige B-boom in het geheugen.\n"
+            "\n"
+            " In 2025 werd dat werk weer opgepakt en gebruikt als conceptuele basis\n"
+            " voor een moderne 64-bits herbouw in C++. Het resultaat werd DotTalk++:\n"
+            " geen directe overzetting, maar een bredere herimplementatie.\n"
+            "\n"
+            "Huidige richting\n"
+            " DotTalk++ wil de helderheid van het xBase-interactiemodel behouden\n"
+            " en de engine geschikt maken voor modern experimenteren en\n"
+            " onderwijs.\n"
+            "\n"
+            " Het is bedoeld als:\n"
+            " - werkende DBF-databaseruntime\n"
+            " - omgeving voor relationele verkenning\n"
+            " - shell voor scripts en automatisering\n"
+            " - leersysteem voor databasebegrippen\n"
+            "\n"
+            " Intern is DotTalk++ ook opgezet als modulair systeem:\n"
+            " - xbase : kernbibliotheek voor DBF, tabellen en runtime\n"
+            " - xindex : indexbibliotheek\n"
+            " - dottalk : opdrachtshell en interactieve omgeving\n"
+            "\n"
+            " In die zin staat DotTalk++ tussen FoxPro en Clipper:\n"
+            " - interactief en met toestand, zoals FoxPro\n"
+            " - uitbreidbaar en compileerbaar, zoals Clipper\n"
+            "\n"
+            "Ontwerpfilosofie\n"
+            " DotTalk++ is bewust interactief en bewaart zijn toestand.\n"
+            "\n"
+            " Het maakt belangrijke runtimebegrippen direct zichtbaar, waaronder:\n"
+            " - het huidige werkgebied\n"
+            " - de huidige recordwijzer\n"
+            " - de actieve volgorde of index\n"
+            " - het actieve filter\n"
+            " - de relatiegraaf\n"
+            " - de bufferstatus\n"
+            "\n"
+            " Het doel is het gedrag van de database zichtbaar en begrijpelijk te maken\n"
+            " tijdens het gebruik, in plaats van het achter abstractie te verbergen.\n"
+            "\n"
+            "Werkmodel\n"
+            " DotTalk++ is te zien als vier samenwerkende lagen:\n"
+            "\n"
+            " 1. Commandolaag - interactieve commando's en scripts\n"
+            " 2. Gegevenslaag - tabellen, records, velden, indexen\n"
+            " 3. Logicalaag - expressies, predicaten, besturing\n"
+            " 4. Projectielaag - LIST, SMARTLIST, TUPLE, REL ENUM, browsers\n"
+            "\n"
+            "Uitvoeringsomgeving\n"
+            " OS-familie  : {os_family}\n"
+            " Architectuur: {arch}\n"
+            " C++-norm    : {cpp_standard}\n"
+            " Compiler    : {compiler}\n"
+            "\n"
+            "Jaren\n"
+            " Oorsprong: 1993, ANSI C\n"
+            " Herstart / moderne herbouw in C++ x64: 2025-\n"
+            "\n"
+            "Samenvatting\n"
+            " DotTalk++ eert de xBase-traditie en breidt haar uit tot een moderne\n"
+            " databaseruntime die geschikt is voor onderwijs en experimenten.\n"
+            "\n"
+            " Gebruikersinterfaces veranderen, talen veranderen, maar de onderliggende databaseprincipes blijven gelijk. -- Derald Grimwood" },
+        { MessageId::AboutPage2Title, "pt-BR", "ABOUT - Página 2 de 2" },
+        { MessageId::AboutPage2Title, "nl", "ABOUT - Pagina 2 van 2" },
+        { MessageId::AboutSectionApplication, "pt-BR", "Aplicação" },
+        { MessageId::AboutSectionApplication, "nl", "Toepassing" },
+        { MessageId::AboutSectionOperatingSystem, "pt-BR", "Sistema operacional" },
+        { MessageId::AboutSectionOperatingSystem, "nl", "Besturingssysteem" },
+        { MessageId::AboutSectionHardware, "pt-BR", "Hardware" },
+        { MessageId::AboutSectionHardware, "nl", "Hardware" },
+        { MessageId::AboutSectionStorage, "pt-BR", "Armazenamento" },
+        { MessageId::AboutSectionStorage, "nl", "Opslag" },
+        { MessageId::AboutSectionConsole, "pt-BR", "Console" },
+        { MessageId::AboutSectionConsole, "nl", "Console" },
+        { MessageId::AboutSectionNetwork, "pt-BR", "Rede" },
+        { MessageId::AboutSectionNetwork, "nl", "Netwerk" },
+        { MessageId::AboutSectionCurrentSession, "pt-BR", "Sessão atual" },
+        { MessageId::AboutSectionCurrentSession, "nl", "Huidige sessie" },
+        { MessageId::AboutKeyName, "pt-BR", "Nome" },
+        { MessageId::AboutKeyName, "nl", "Naam" },
+        { MessageId::AboutKeyBuildMode, "pt-BR", "Modo compilação" },
+        { MessageId::AboutKeyBuildMode, "nl", "Buildmodus" },
+        { MessageId::AboutKeyBuildDate, "pt-BR", "Compilado em" },
+        { MessageId::AboutKeyBuildDate, "nl", "Builddatum" },
+        { MessageId::AboutKeyArchitecture, "pt-BR", "Arquitetura" },
+        { MessageId::AboutKeyArchitecture, "nl", "Architectuur" },
+        { MessageId::AboutKeyCompiler, "pt-BR", "Compilador" },
+        { MessageId::AboutKeyCompiler, "nl", "Compiler" },
+        { MessageId::AboutKeyCppStd, "pt-BR", "Padrão C++" },
+        { MessageId::AboutKeyCppStd, "nl", "C++-norm" },
+        { MessageId::AboutKeyOs, "pt-BR", "OS" },
+        { MessageId::AboutKeyOs, "nl", "OS" },
+        { MessageId::AboutKeyCpuThreads, "pt-BR", "Threads da CPU" },
+        { MessageId::AboutKeyCpuThreads, "nl", "CPU-threads" },
+        { MessageId::AboutKeyInstalledRam, "pt-BR", "RAM instalada" },
+        { MessageId::AboutKeyInstalledRam, "nl", "RAM geïnstalleerd" },
+        { MessageId::AboutKeyDiskRoot, "pt-BR", "Raiz do disco" },
+        { MessageId::AboutKeyDiskRoot, "nl", "Schijfroot" },
+        { MessageId::AboutKeyDiskFree, "pt-BR", "Espaço livre" },
+        { MessageId::AboutKeyDiskFree, "nl", "Vrije ruimte" },
+        { MessageId::AboutKeyDiskTotal, "pt-BR", "Espaço total" },
+        { MessageId::AboutKeyDiskTotal, "nl", "Totale ruimte" },
+        { MessageId::AboutKeySize, "pt-BR", "Tamanho" },
+        { MessageId::AboutKeySize, "nl", "Grootte" },
+        { MessageId::AboutKeyAnsiVt, "pt-BR", "ANSI / VT" },
+        { MessageId::AboutKeyAnsiVt, "nl", "ANSI / VT" },
+        { MessageId::AboutKeyComputerName, "pt-BR", "Nome do PC" },
+        { MessageId::AboutKeyComputerName, "nl", "Computernaam" },
+        { MessageId::AboutKeyLocalIpv4, "pt-BR", "IPv4 local" },
+        { MessageId::AboutKeyLocalIpv4, "nl", "Lokaal IPv4" },
+        { MessageId::AboutKeyFileOpen, "pt-BR", "Arquivo aberto" },
+        { MessageId::AboutKeyFileOpen, "nl", "Bestand open" },
+        { MessageId::AboutKeyDbfile, "pt-BR", "Arquivo DBF" },
+        { MessageId::AboutKeyDbfile, "nl", "DBF-bestand" },
+        { MessageId::AboutKeyRecords, "pt-BR", "Registros" },
+        { MessageId::AboutKeyRecords, "nl", "Records" },
+        { MessageId::AboutKeyFields, "pt-BR", "Campos" },
+        { MessageId::AboutKeyFields, "nl", "Velden" },
+        { MessageId::AboutYes, "pt-BR", "Sim" },
+        { MessageId::AboutYes, "nl", "Ja" },
+        { MessageId::AboutNo, "pt-BR", "Não" },
+        { MessageId::AboutNo, "nl", "Nee" },
+        { MessageId::AboutEnabled, "pt-BR", "ativado" },
+        { MessageId::AboutEnabled, "nl", "ingeschakeld" },
+        { MessageId::AboutDisabled, "pt-BR", "desativado" },
+        { MessageId::AboutDisabled, "nl", "uitgeschakeld" },
+        { MessageId::AboutNone, "pt-BR", "(nenhum)" },
+        { MessageId::AboutNone, "nl", "(geen)" },
+        { MessageId::AboutUnavailable, "pt-BR", "(não disponível)" },
+        { MessageId::AboutUnavailable, "nl", "(niet beschikbaar)" },
+        { MessageId::ShellStartupBannerLine, "pt-BR", "DotTalk++ digite HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT." },
+        { MessageId::ShellStartupBannerLine, "nl", "DotTalk++ typ HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT." },
+        { MessageId::ShellStartupDevLine, "pt-BR", "Desenvolvimento: CMDHELPCHK, GPS, WORKSPACE, ERSATZ." },
+        { MessageId::ShellStartupDevLine, "nl", "Ontwikkeling: CMDHELPCHK, GPS, WORKSPACE, ERSATZ." },
+        { MessageId::ShellStartupHelloLine, "pt-BR", "Olá, mundo!" },
+        { MessageId::ShellStartupHelloLine, "nl", "Hallo wereld!" },
+        { MessageId::ShellBlockCancelled, "pt-BR", "BLOCK: cancelado" },
+        { MessageId::ShellBlockCancelled, "nl", "BLOCK: geannuleerd" },
+        { MessageId::ShellLoopBlockCancelled, "pt-BR", "LOOP BLOCK: cancelado" },
+        { MessageId::ShellLoopBlockCancelled, "nl", "LOOP BLOCK: geannuleerd" },
+        { MessageId::ShellQuitCanceled, "pt-BR", "QUIT cancelado." },
+        { MessageId::ShellQuitCanceled, "nl", "QUIT geannuleerd." },
+        { MessageId::BuildLmdbUsageText, "pt-BR",
+            "Uso: BUILDLMDB [USAGE|HELP|?] [MAPSIZE <n[K|M|G]> | SIZE <n[K|M|G]> |\n"
+            "                  TINY|SMALL|MEDIUM|LARGE|XL|HUGE]\n"
+            "                 [YES|Y|AUTO|NOPROMPT] [CLEAN|FORCE] [ARCHIVE|KEEP]\n"
+            "                 [QUIET|SILENT] [ROWWISE]\n"
+            "\n"
+            "Reconstrói os índices LMDB do contêiner CDX atual. O tamanho padrão do mapa é 128 MiB.\n"
+            "CLEAN e FORCE descartam o ambiente existente sem perguntar. Acrescente ARCHIVE ou KEEP para salvá-lo antes em backups/. ARCHIVE sozinho não salva uma cópia.\n"
+            "YES, Y, AUTO e NOPROMPT confirmam a reconstrução. QUIET e SILENT também a confirmam e ocultam a saída de rotina.\n"
+            "Use ROWWISE para o construtor de referência linha a linha. DOTTALK_BUILDLMDB_BULK=0 o seleciona por padrão.\n"
+            "\n"
+            "Exemplos:\n"
+            "  BUILDLMDB\n"
+            "  BUILDLMDB SMALL\n"
+            "  BUILDLMDB MEDIUM\n"
+            "  BUILDLMDB LARGE\n"
+            "  BUILDLMDB MAPSIZE 1G YES\n"
+            "  BUILDLMDB CLEAN MAPSIZE 512M YES\n"
+            "  BUILDLMDB CLEAN ARCHIVE YES\n"
+            "  BUILDLMDB ROWWISE YES\n"
+            "\n"
+            "Predefinições:\n"
+            "  TINY=32 MiB  SMALL=64 MiB  MEDIUM=128 MiB\n"
+            "  LARGE=256 MiB  XL=512 MiB  HUGE=1 GiB" },
+        { MessageId::BuildLmdbUsageText, "nl",
+            "Gebruik: BUILDLMDB [USAGE|HELP|?] [MAPSIZE <n[K|M|G]> | SIZE <n[K|M|G]> |\n"
+            "                  TINY|SMALL|MEDIUM|LARGE|XL|HUGE]\n"
+            "                 [YES|Y|AUTO|NOPROMPT] [CLEAN|FORCE] [ARCHIVE|KEEP]\n"
+            "                 [QUIET|SILENT] [ROWWISE]\n"
+            "\n"
+            "Bouwt de LMDB-indexen van de huidige CDX-container opnieuw op. De standaard mapgrootte is 128 MiB.\n"
+            "CLEAN en FORCE gooien de bestaande omgeving weg zonder te vragen. Voeg ARCHIVE of KEEP toe om haar eerst in backups/ te bewaren. ARCHIVE alleen bewaart geen kopie.\n"
+            "YES, Y, AUTO en NOPROMPT bevestigen het opnieuw opbouwen. QUIET en SILENT doen dat ook en onderdrukken de gewone uitvoer.\n"
+            "Gebruik ROWWISE voor de referentiebouwer rij voor rij. DOTTALK_BUILDLMDB_BULK=0 kiest die als standaard.\n"
+            "\n"
+            "Voorbeelden:\n"
+            "  BUILDLMDB\n"
+            "  BUILDLMDB SMALL\n"
+            "  BUILDLMDB MEDIUM\n"
+            "  BUILDLMDB LARGE\n"
+            "  BUILDLMDB MAPSIZE 1G YES\n"
+            "  BUILDLMDB CLEAN MAPSIZE 512M YES\n"
+            "  BUILDLMDB CLEAN ARCHIVE YES\n"
+            "  BUILDLMDB ROWWISE YES\n"
+            "\n"
+            "Voorinstellingen:\n"
+            "  TINY=32 MiB  SMALL=64 MiB  MEDIUM=128 MiB\n"
+            "  LARGE=256 MiB  XL=512 MiB  HUGE=1 GiB" },
+        { MessageId::BuildLmdbEnvPathNotDirectory, "pt-BR", "o caminho do ambiente existe, mas não é uma pasta: {path}" },
+        { MessageId::BuildLmdbEnvPathNotDirectory, "nl", "omgevingspad bestaat, maar is geen map: {path}" },
+        { MessageId::BuildLmdbUnableCreateBackupsDir, "pt-BR", "não foi possível criar a pasta de backups: {path}" },
+        { MessageId::BuildLmdbUnableCreateBackupsDir, "nl", "back-upmap kan niet worden gemaakt: {path}" },
+        { MessageId::BuildLmdbCopyFailed, "pt-BR", "falha ao copiar: {detail}" },
+        { MessageId::BuildLmdbCopyFailed, "nl", "kopiëren mislukt: {detail}" },
+        { MessageId::BuildLmdbRemoveAllFailed, "pt-BR", "remove_all falhou após a cópia: {detail}" },
+        { MessageId::BuildLmdbRemoveAllFailed, "nl", "remove_all mislukt na het kopiëren: {detail}" },
+        { MessageId::BuildLmdbArchivedEnvdir, "pt-BR", "pasta do ambiente arquivada em: {path}" },
+        { MessageId::BuildLmdbArchivedEnvdir, "nl", "omgevingsmap gearchiveerd in: {path}" },
+        { MessageId::BuildLmdbLmdbStepTagFailed, "pt-BR", "{step} falhou na tag {tag}: {code} ({detail})" },
+        { MessageId::BuildLmdbLmdbStepTagFailed, "nl", "{step} mislukt bij tag {tag}: {code} ({detail})" },
+        { MessageId::BuildLmdbPutFailed, "pt-BR", "put falhou na tag {tag}, registro {recno}: {code} ({detail})" },
+        { MessageId::BuildLmdbPutFailed, "nl", "put mislukt bij tag {tag}, record {recno}: {code} ({detail})" },
+        { MessageId::BuildLmdbUnableCreateEnvDir, "pt-BR", "não foi possível criar a pasta do ambiente: {path}" },
+        { MessageId::BuildLmdbUnableCreateEnvDir, "nl", "omgevingsmap kan niet worden gemaakt: {path}" },
+        { MessageId::BuildLmdbLmdbStepFailed, "pt-BR", "{step} falhou: {code} ({detail})" },
+        { MessageId::BuildLmdbLmdbStepFailed, "nl", "{step} mislukt: {code} ({detail})" },
+        { MessageId::BuildLmdbMapsizeRequiresValue, "pt-BR", "{keyword} requer um valor como 64M, 128M, 1G." },
+        { MessageId::BuildLmdbMapsizeRequiresValue, "nl", "{keyword} vereist een waarde zoals 64M, 128M, 1G." },
+        { MessageId::BuildLmdbInvalidMapsize, "pt-BR", "mapsize inválido: {value}" },
+        { MessageId::BuildLmdbInvalidMapsize, "nl", "ongeldige mapsize: {value}" },
+        { MessageId::BuildLmdbUnknownOptions, "pt-BR", "opções desconhecidas: {options}" },
+        { MessageId::BuildLmdbUnknownOptions, "nl", "onbekende opties: {options}" },
+        { MessageId::BuildLmdbNoTableOpen, "pt-BR", "Nenhuma tabela aberta." },
+        { MessageId::BuildLmdbNoTableOpen, "nl", "Geen tabel geopend." },
+        { MessageId::BuildLmdbTargetContainerLine, "pt-BR", "contêiner       {path}" },
+        { MessageId::BuildLmdbTargetContainerLine, "nl", "doelcontainer   {path}" },
+        { MessageId::BuildLmdbEnvLine, "pt-BR", "ambiente LMDB   {path}" },
+        { MessageId::BuildLmdbEnvLine, "nl", "LMDB-omgeving   {path}" },
+        { MessageId::BuildLmdbMapsizeInfoLine, "pt-BR", "mapsize         {value}" },
+        { MessageId::BuildLmdbMapsizeInfoLine, "nl", "mapsize         {value}" },
+        { MessageId::BuildLmdbDestructiveWarningText, "pt-BR",
+            "\n"
+            "AVISO: o ambiente LMDB existente parece conter dados:\n"
+            "  {path}\n"
+            "A reconstrução apaga e recria os bancos das tags. Os dados de índice existentes serão perdidos.\n"
+            "\n"
+            "BUILDLMDB: é preciso confirmar. Execute de novo com YES, AUTO ou NOPROMPT.\n"
+            "Para guardar uma cópia antes, use BUILDLMDB CLEAN ARCHIVE YES.\n"
+            "  BUILDLMDB YES\n"
+            "  BUILDLMDB MAPSIZE 1G YES" },
+        { MessageId::BuildLmdbDestructiveWarningText, "nl",
+            "\n"
+            "WAARSCHUWING: de bestaande LMDB-omgeving lijkt gegevens te bevatten:\n"
+            "  {path}\n"
+            "Opnieuw opbouwen verwijdert de tagdatabases en maakt ze opnieuw. Bestaande indexgegevens gaan verloren.\n"
+            "\n"
+            "BUILDLMDB: bevestiging vereist. Voer opnieuw uit met YES, AUTO of NOPROMPT.\n"
+            "Gebruik BUILDLMDB CLEAN ARCHIVE YES om eerst een kopie te bewaren.\n"
+            "  BUILDLMDB YES\n"
+            "  BUILDLMDB MAPSIZE 1G YES" },
+        { MessageId::BuildLmdbAutoConfirmed, "pt-BR", "reconstrução do ambiente existente confirmada automaticamente." },
+        { MessageId::BuildLmdbAutoConfirmed, "nl", "opnieuw opbouwen van de bestaande omgeving automatisch bevestigd." },
+        { MessageId::BuildLmdbReleasingActiveIndex, "pt-BR", "liberando o índice ou a ordem ativa antes da reconstrução." },
+        { MessageId::BuildLmdbReleasingActiveIndex, "nl", "actieve index of volgorde wordt vrijgegeven vóór het opnieuw opbouwen." },
+        { MessageId::BuildLmdbArchiveFailedAborting, "pt-BR", "falha ao arquivar - operação interrompida." },
+        { MessageId::BuildLmdbArchiveFailedAborting, "nl", "archiveren mislukt - afgebroken." },
+        { MessageId::BuildLmdbTagOkLine, "pt-BR", " [{index}] {tag} : OK" },
+        { MessageId::BuildLmdbTagOkLine, "nl", " [{index}] {tag} : OK" },
+        { MessageId::BuildLmdbDoneTagsRebuilt, "pt-BR", "pronto OK={count} tags reconstruídas." },
+        { MessageId::BuildLmdbDoneTagsRebuilt, "nl", "klaar OK={count} tags opnieuw opgebouwd." },
+        { MessageId::BuildLmdbCdxContainerLine, "pt-BR", "Contêiner CDX   : {path}" },
+        { MessageId::BuildLmdbCdxContainerLine, "nl", "CDX-container   : {path}" },
+        { MessageId::BuildLmdbLmdbEnvironmentLine, "pt-BR", "Ambiente LMDB   : {path}" },
+        { MessageId::BuildLmdbLmdbEnvironmentLine, "nl", "LMDB-omgeving   : {path}" },
+        { MessageId::BuildLmdbMapsizeReportLine, "pt-BR", "Mapsize         : {value}" },
+        { MessageId::BuildLmdbMapsizeReportLine, "nl", "Mapsize         : {value}" },
+        { MessageId::BuildLmdbFailedToBuildEnv, "pt-BR", "falha ao construir o ambiente LMDB." },
+        { MessageId::BuildLmdbFailedToBuildEnv, "nl", "LMDB-omgeving opbouwen mislukt." },
+        { MessageId::BBoxUsageText, "pt-BR",
+            "Uso:\n"
+            "  BBOX\n"
+            "  BBOX USAGE\n"
+            "  BBOX MODEL\n"
+            "  BBOX LANES\n"
+            "  BBOX COMMENTS\n"
+            "  BBOX HELP\n"
+            "  BBOX MANUALGEN\n"
+            "  BBOX DATADICT\n"
+            "  BBOX MESSAGING\n"
+            "  BBOX MAINT\n"
+            "  BBOX CONTRACTS\n"
+            "\n"
+            "BBOX sozinho mostra MODEL e LANES.\n"
+            "Exemplos somente leitura. BBOX descreve os passos sem executá-los." },
+        { MessageId::BBoxUsageText, "nl",
+            "Gebruik:\n"
+            "  BBOX\n"
+            "  BBOX USAGE\n"
+            "  BBOX MODEL\n"
+            "  BBOX LANES\n"
+            "  BBOX COMMENTS\n"
+            "  BBOX HELP\n"
+            "  BBOX MANUALGEN\n"
+            "  BBOX DATADICT\n"
+            "  BBOX MESSAGING\n"
+            "  BBOX MAINT\n"
+            "  BBOX CONTRACTS\n"
+            "\n"
+            "BBOX alleen toont MODEL en LANES.\n"
+            "Voorbeelden, alleen-lezen. BBOX beschrijft de stappen zonder ze uit te voeren." },
+        { MessageId::BBoxModelText, "pt-BR",
+            "BLACKBOX MODEL\n"
+            "  DATA IN\n"
+            "    Código-fonte, comentários, contratos de uso, DBFs, scripts, Markdown, mídia e catálogos\n"
+            "\n"
+            "  PROCESSING\n"
+            "    Varrer, extrair, classificar, importar, construir, validar, publicar e testar\n"
+            "\n"
+            "  INFORMATION OUT\n"
+            "    HELP, CMDHELP, MAN*, DD*, SRC*\n"
+            "    Manuais, dicionário de dados, relatórios e diagramas\n"
+            "\n"
+            "  CONTROL\n"
+            "    Backups, reversão, verificação de escopo, testes de execução e pontos de controle" },
+        { MessageId::BBoxModelText, "nl",
+            "BLACKBOX MODEL\n"
+            "  DATA IN\n"
+            "    Broncode, commentaar, gebruikscontracten, DBF's, scripts, Markdown, media en catalogi\n"
+            "\n"
+            "  PROCESSING\n"
+            "    Scannen, extraheren, indelen, importeren, bouwen, controleren, publiceren en testen\n"
+            "\n"
+            "  INFORMATION OUT\n"
+            "    HELP, CMDHELP, MAN*, DD*, SRC*\n"
+            "    Handleidingen, gegevenswoordenboek, rapporten en diagrammen\n"
+            "\n"
+            "  CONTROL\n"
+            "    Back-ups, terugdraaien, bereikcontroles, runtimetests en controlepunten" },
+        { MessageId::BBoxLanesText, "pt-BR",
+            "BBOX LANES\n"
+            "  COMMENTS   - Comentários do código: @dottalk.usage -> SRC*\n"
+            "  HELP       - DOTREF, CMDHELP BUILD -> HELP DATA, CMDHELP, CMDHELPCHK\n"
+            "  MANUALGEN  - Seções e mídia: MAN*, MANUAL\n"
+            "  DATADICT   - Esquema e metadados: DD*, DDICT\n"
+            "  MESSAGING  - IDs de mensagens e traduções\n"
+            "  MAINT      - Procedimentos e verificações de manutenção\n"
+            "  CONTRACTS  - Regras, registro e revisão" },
+        { MessageId::BBoxLanesText, "nl",
+            "BBOX LANES\n"
+            "  COMMENTS   - Broncommentaar: @dottalk.usage -> SRC*\n"
+            "  HELP       - DOTREF, CMDHELP BUILD -> HELP DATA, CMDHELP, CMDHELPCHK\n"
+            "  MANUALGEN  - Secties en media: MAN*, MANUAL\n"
+            "  DATADICT   - Schema en metadata: DD*, DDICT\n"
+            "  MESSAGING  - Bericht-ID's en vertalingen\n"
+            "  MAINT      - Onderhoudsprocedures en controles\n"
+            "  CONTRACTS  - Regels, register en beoordeling" },
+        { MessageId::BBoxCommentsLaneText, "pt-BR",
+            "BBOX COMMENTS\n"
+            "  Entrada: arquivos-fonte, comentários de cabeçalho e @dottalk.usage v1\n"
+            "  Processo: extrair, classificar, importar, validar e revisar\n"
+            "  Saída: SRCFILE, SRCBLOCK, SRCLINE, SRCUSAGE, SRCCLASS, SRCDISP, SRCALIAS, MEMO_LINES\n"
+            "  Espaço de trabalho: dottalkpp/data/workspaces/comments.dtschema" },
+        { MessageId::BBoxCommentsLaneText, "nl",
+            "BBOX COMMENTS\n"
+            "  Invoer: bronbestanden, kopcommentaar en @dottalk.usage v1\n"
+            "  Proces: extraheren, indelen, importeren, controleren en beoordelen\n"
+            "  Uitvoer: SRCFILE, SRCBLOCK, SRCLINE, SRCUSAGE, SRCCLASS, SRCDISP, SRCALIAS, MEMO_LINES\n"
+            "  Werkruimte: dottalkpp/data/workspaces/comments.dtschema" },
+        { MessageId::BBoxHelpLaneText, "pt-BR",
+            "BBOX HELP\n"
+            "  Entrada: registro de comandos, contratos de uso e evidências do código\n"
+            "    dotref.hpp, foxref.hpp\n"
+            "  Processo: CMDHELP BUILD, HELP DATA, CMDHELPCHK\n"
+            "  Saída: help_line.dbf, help_topic.dbf, help_artifacts.dbf, commands.dbf, cmd_args.dbf\n"
+            "  Teste CMDHELP e HELP /DOT separadamente." },
+        { MessageId::BBoxHelpLaneText, "nl",
+            "BBOX HELP\n"
+            "  Invoer: commandoregister, gebruikscontracten en bewijs uit de broncode\n"
+            "    dotref.hpp, foxref.hpp\n"
+            "  Proces: CMDHELP BUILD, HELP DATA, CMDHELPCHK\n"
+            "  Uitvoer: help_line.dbf, help_topic.dbf, help_artifacts.dbf, commands.dbf, cmd_args.dbf\n"
+            "  Test CMDHELP en HELP /DOT apart." },
+        { MessageId::BBoxManualgenLaneText, "pt-BR",
+            "BBOX MANUALGEN\n"
+            "  Entrada: seções, apêndices, referências de mídia, filas de revisão e manifestos\n"
+            "  Processo: montar, normalizar, validar, publicar, catalogar e testar\n"
+            "  Saída: manual publicado, catálogo MAN* e comando MANUAL" },
+        { MessageId::BBoxManualgenLaneText, "nl",
+            "BBOX MANUALGEN\n"
+            "  Invoer: secties, bijlagen, mediaverwijzingen, beoordelingslijsten en manifesten\n"
+            "  Proces: samenstellen, normaliseren, controleren, publiceren, catalogiseren en testen\n"
+            "  Uitvoer: gepubliceerde handleiding, MAN*-catalogus en commando MANUAL" },
+        { MessageId::BBoxDatadictLaneText, "pt-BR",
+            "BBOX DATADICT\n"
+            "  Entrada: manifestos e linhas candidatas\n"
+            "    DD*, DATA_DICTIONARY_*\n"
+            "  Processo: preparar, importar, validar, construir índices e testar\n"
+            "  Saída: DDICT STATUS, TABLES, OBJECTS, FIELDS, TAGS, REL, EVIDENCE\n"
+            "  Identifique o proprietário dos metadados e a tabela física." },
+        { MessageId::BBoxDatadictLaneText, "nl",
+            "BBOX DATADICT\n"
+            "  Invoer: manifesten en kandidaatrijen\n"
+            "    DD*, DATA_DICTIONARY_*\n"
+            "  Proces: voorbereiden, importeren, controleren, indexen bouwen en testen\n"
+            "  Uitvoer: DDICT STATUS, TABLES, OBJECTS, FIELDS, TAGS, REL, EVIDENCE\n"
+            "  Bepaal de eigenaar van de metadata en de fysieke tabel." },
+        { MessageId::BBoxMessagingLaneText, "pt-BR",
+            "BBOX MESSAGING\n"
+            "  Entrada: texto de origem, IDs de mensagens, argumentos e idiomas\n"
+            "  Processo: extrair o texto, traduzi-lo, verificar os marcadores e usar IDs de mensagens no código\n"
+            "  Saída: ajuda, estados, avisos e erros localizados\n"
+            "  SET LANGUAGE TO <locale>\n"
+            "  SET LANGUAGE CHECK" },
+        { MessageId::BBoxMessagingLaneText, "nl",
+            "BBOX MESSAGING\n"
+            "  Invoer: brontekst, bericht-ID's, argumenten en talen\n"
+            "  Proces: tekst extraheren, vertalen, invulplekken controleren en bericht-ID's in de code gebruiken\n"
+            "  Uitvoer: vertaalde hulp, statusmeldingen, waarschuwingen en fouten\n"
+            "  SET LANGUAGE TO <locale>\n"
+            "  SET LANGUAGE CHECK" },
+        { MessageId::BBoxMaintLaneText, "pt-BR",
+            "BBOX MAINT\n"
+            "  MAINT é um comando C++ nativo somente leitura.\n"
+            "  Entrada: procedimentos e regras de manutenção documentados\n"
+            "  Processo: escolher um tópico e mostrar sua orientação\n"
+            "  Saída: MAINT STATUS, MAINT COOKBOOK, MAINT BOUNDARY\n"
+            "  As alterações requerem autorização separada." },
+        { MessageId::BBoxMaintLaneText, "nl",
+            "BBOX MAINT\n"
+            "  MAINT is een eigen C++-commando dat alleen leest.\n"
+            "  Invoer: gedocumenteerde onderhoudsprocedures en regels\n"
+            "  Proces: een onderwerp kiezen en de uitleg tonen\n"
+            "  Uitvoer: MAINT STATUS, MAINT COOKBOOK, MAINT BOUNDARY\n"
+            "  Wijzigingen vereisen aparte toestemming." },
+        { MessageId::BBoxUnknownTopic, "pt-BR", "tópico desconhecido: {topic}" },
+        { MessageId::BBoxUnknownTopic, "nl", "onbekend onderwerp: {topic}" },
+        { MessageId::MaintUsageText, "pt-BR",
+            "Uso:\n"
+            "  MAINT\n"
+            "  MAINT USAGE\n"
+            "  MAINT STATUS\n"
+            "  MAINT LANES\n"
+            "  MAINT COOKBOOK\n"
+            "  MAINT BOUNDARY\n"
+            "  MAINT BBOX\n"
+            "  MAINT DOCS\n"
+            "  MAINT GUI\n"
+            "  MAINT AI\n"
+            "  MAINT AI USAGE\n"
+            "  MAINT AI STATUS\n"
+            "  MAINT AI DASHBOARD\n"
+            "  MAINT AI ASSIMILATE\n"
+            "  MAINT AI BOOK\n"
+            "  MAINT AI INTAKE\n"
+            "  MAINT AI GATES\n"
+            "  MAINT AI VISIBILITY\n"
+            "  MAINT CONTRACTS\n"
+            "  MAINT CONTRACTS USAGE\n"
+            "  MAINT CONTRACTS STATUS\n"
+            "  MAINT CONTRACTS SCAN\n"
+            "  MAINT CONTRACTS REGISTRY\n"
+            "  MAINT CONTRACTS INTAKE\n"
+            "  MAINT CONTRACTS DRIFT\n"
+            "  MAINT CONTRACTS GATES\n"
+            "\n"
+            "Guia somente leitura dos procedimentos de manutenção, do AI Portal e dos contratos.\n"
+            "MAINT AI BOOK = MAINT AI ASSIMILATE\n"
+            "Nenhum script é executado e nenhum arquivo muda." },
+        { MessageId::MaintUsageText, "nl",
+            "Gebruik:\n"
+            "  MAINT\n"
+            "  MAINT USAGE\n"
+            "  MAINT STATUS\n"
+            "  MAINT LANES\n"
+            "  MAINT COOKBOOK\n"
+            "  MAINT BOUNDARY\n"
+            "  MAINT BBOX\n"
+            "  MAINT DOCS\n"
+            "  MAINT GUI\n"
+            "  MAINT AI\n"
+            "  MAINT AI USAGE\n"
+            "  MAINT AI STATUS\n"
+            "  MAINT AI DASHBOARD\n"
+            "  MAINT AI ASSIMILATE\n"
+            "  MAINT AI BOOK\n"
+            "  MAINT AI INTAKE\n"
+            "  MAINT AI GATES\n"
+            "  MAINT AI VISIBILITY\n"
+            "  MAINT CONTRACTS\n"
+            "  MAINT CONTRACTS USAGE\n"
+            "  MAINT CONTRACTS STATUS\n"
+            "  MAINT CONTRACTS SCAN\n"
+            "  MAINT CONTRACTS REGISTRY\n"
+            "  MAINT CONTRACTS INTAKE\n"
+            "  MAINT CONTRACTS DRIFT\n"
+            "  MAINT CONTRACTS GATES\n"
+            "\n"
+            "Alleen-lezen gids voor onderhoudsprocedures, AI Portal en contracten.\n"
+            "MAINT AI BOOK = MAINT AI ASSIMILATE\n"
+            "Er worden geen scripts uitgevoerd en geen bestanden gewijzigd." },
+        { MessageId::MaintStatusText, "pt-BR",
+            "MAINT STATUS\n"
+            "  Guia C++ somente leitura dos controles de manutenção e desenvolvimento do DotTalk++.\n"
+            "  Orientação estática. Consulte o repositório para ver o estado atual.\n"
+            "  Nenhum script é executado e nenhum dado protegido muda.\n"
+            "  Veja também: BBOX" },
+        { MessageId::MaintStatusText, "nl",
+            "MAINT STATUS\n"
+            "  Alleen-lezen C++-gids voor het onderhoud en de ontwikkelcontroles van DotTalk++.\n"
+            "  Vaste uitleg. Kijk in de repository voor de actuele status.\n"
+            "  Er worden geen scripts uitgevoerd en geen beschermde gegevens gewijzigd.\n"
+            "  Zie ook: BBOX" },
+        { MessageId::MaintLanesText, "pt-BR",
+            "MAINT LANES\n"
+            "  COMMENTS    - Comentários do código e @dottalk.usage\n"
+            "  HELP        - HELP, CMDHELP, DOTREF\n"
+            "  CMDHELPCHK  - Compara a ajuda com os contratos dos comandos\n"
+            "  MANUALGEN   - Manuais e catálogos MAN*\n"
+            "  DATADICT    - DD*, DATA_DICTIONARY_*, DDICT\n"
+            "  MESSAGING   - IDs de mensagens, traduções e saída\n"
+            "  AI          - AI Portal, entrada e revisão\n"
+            "  GUI         - wxWidgets, Python/Tkinter, TUI\n"
+            "  CONTRACTS   - Regras, registro e divergências\n"
+            "  BBOX        - Entrada, processamento e saída\n"
+            "  MAINT       - Procedimentos, verificações e encerramento" },
+        { MessageId::MaintLanesText, "nl",
+            "MAINT LANES\n"
+            "  COMMENTS    - Broncommentaar en @dottalk.usage\n"
+            "  HELP        - HELP, CMDHELP, DOTREF\n"
+            "  CMDHELPCHK  - Vergelijkt de hulp met de commandocontracten\n"
+            "  MANUALGEN   - Handleidingen en MAN*-catalogi\n"
+            "  DATADICT    - DD*, DATA_DICTIONARY_*, DDICT\n"
+            "  MESSAGING   - Bericht-ID's, vertalingen en uitvoer\n"
+            "  AI          - AI Portal, intake en beoordeling\n"
+            "  GUI         - wxWidgets, Python/Tkinter, TUI\n"
+            "  CONTRACTS   - Regels, register en afwijkingen\n"
+            "  BBOX        - Invoer, verwerking en uitvoer\n"
+            "  MAINT       - Procedures, controles en afronding" },
+        { MessageId::MaintCookbookText, "pt-BR",
+            "MAINT COOKBOOK\n"
+            "  Carta: docs/maintenance/MAINTENANCE_CHARTER_v1.md\n"
+            "  Política de scripts: docs/maintenance/MAINTENANCE_SCRIPT_ROOT_POLICY_v1.md\n"
+            "  Ferramentas de manutenção: tools/maintenance\n"
+            "  Scripts de execução: dottalkpp/data/scripts\n"
+            "  Ramos e revisões: docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md" },
+        { MessageId::MaintCookbookText, "nl",
+            "MAINT COOKBOOK\n"
+            "  Handvest: docs/maintenance/MAINTENANCE_CHARTER_v1.md\n"
+            "  Scriptbeleid: docs/maintenance/MAINTENANCE_SCRIPT_ROOT_POLICY_v1.md\n"
+            "  Onderhoudstools: tools/maintenance\n"
+            "  Runtimescripts: dottalkpp/data/scripts\n"
+            "  Branches en beoordelingen: docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md" },
+        { MessageId::MaintBoundaryText, "pt-BR",
+            "MAINT BOUNDARY\n"
+            "  MAINT somente mostra informações.\n"
+            "  Deixa inalterados os arquivos-fonte, scripts, metadados, publicações e mídia.\n"
+            "  Recursos protegidos: HELP DATA, CMDHELPCHK, DBF, CDX, LMDB\n"
+            "  As alterações requerem autorização separada e proteções." },
+        { MessageId::MaintBoundaryText, "nl",
+            "MAINT BOUNDARY\n"
+            "  MAINT toont alleen informatie.\n"
+            "  Bronbestanden, scripts, metadata, publicaties en media blijven ongewijzigd.\n"
+            "  Beschermde bronnen: HELP DATA, CMDHELPCHK, DBF, CDX, LMDB\n"
+            "  Wijzigingen vereisen aparte toestemming en beveiliging." },
+        { MessageId::MaintBboxRelationText, "pt-BR",
+            "MAINT BBOX\n"
+            "  BBOX explica como o processamento transforma dados em informação.\n"
+            "  MAINT descreve os procedimentos, verificações e limites para manter esse processo." },
+        { MessageId::MaintBboxRelationText, "nl",
+            "MAINT BBOX\n"
+            "  BBOX legt uit hoe verwerking gegevens omzet in informatie.\n"
+            "  MAINT beschrijft de procedures, controles en grenzen om dat proces te onderhouden." },
+        { MessageId::MaintUnknownTopic, "pt-BR",
+            "tópico desconhecido: {topic}\n"
+            "Use MAINT USAGE." },
+        { MessageId::MaintUnknownTopic, "nl",
+            "onbekend onderwerp: {topic}\n"
+            "Gebruik MAINT USAGE." },
+        { MessageId::DDictUsageText, "pt-BR",
+            "Uso:\n"
+            "  DDICT\n"
+            "  DDICT HELP\n"
+            "  DDICT STATUS\n"
+            "  DDICT TABLES\n"
+            "  DDICT OBJECTS [TYPE <type>] [PROFILE <profile>] [FAMILY LEGACY|X64]\n"
+            "  DDICT FIELDS <table>\n"
+            "  DDICT TAGS <table>\n"
+            "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
+            "  DDICT EVIDENCE <object-id-or-name>\n"
+            "  DDICT FROM <folder> <any of the above>\n"
+            "  DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF COPY <family> [AS JSON]\n"
+            "  DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]\n"
+            "Notas:\n"
+            "  DDICT somente lê o catálogo ativo do dicionário de dados.\n"
+            "  FROM lê outra pasta, por exemplo uma cópia de harvest\n"
+            "  (datadict/harvest/<date>); uma pasta relativa parte da raiz DATA.\n"
+            "  DIFF e ANOMALIES leem cópias de harvest; sem FROM usam a mais\n"
+            "  recente. Anomalias são pontos a revisar, não falhas.\n"
+            "  DIFF COPY compara uma cópia x64 com o banco de dados de origem." },
+        { MessageId::DDictUsageText, "nl",
+            "Gebruik:\n"
+            "  DDICT\n"
+            "  DDICT HELP\n"
+            "  DDICT STATUS\n"
+            "  DDICT TABLES\n"
+            "  DDICT OBJECTS [TYPE <type>] [PROFILE <profile>] [FAMILY LEGACY|X64]\n"
+            "  DDICT FIELDS <table>\n"
+            "  DDICT TAGS <table>\n"
+            "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
+            "  DDICT EVIDENCE <object-id-or-name>\n"
+            "  DDICT FROM <folder> <any of the above>\n"
+            "  DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF COPY <family> [AS JSON]\n"
+            "  DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]\n"
+            "Opmerkingen:\n"
+            "  DDICT leest alleen de actieve catalogus van het gegevenswoordenboek.\n"
+            "  FROM leest een andere map, bijv. een harvest-momentopname\n"
+            "  (datadict/harvest/<date>); een relatieve map valt onder de DATA-hoofdmap.\n"
+            "  DIFF en ANOMALIES lezen harvest-momentopnamen; zonder FROM de nieuwste.\n"
+            "  Afwijkingen zijn aandachtspunten, geen fouten.\n"
+            "  DIFF COPY vergelijkt een x64-kopie met de database waar ze vandaan komt." },
+        { MessageId::DDictStatusTitle, "pt-BR", "DDICT STATUS" },
+        { MessageId::DDictStatusTitle, "nl", "DDICT STATUS" },
+        { MessageId::DDictActiveCatalogLine, "pt-BR", "  Catálogo ativo: {path}" },
+        { MessageId::DDictActiveCatalogLine, "nl", "  Act. catalogus: {path}" },
+        { MessageId::DDictReadModeLine, "pt-BR", "  Modo leitura  : SOMENTE LEITURA" },
+        { MessageId::DDictReadModeLine, "nl", "  Leesmodus     : ALLEEN-LEZEN" },
+        { MessageId::DDictDbfTablesLine, "pt-BR", "  Tabelas DBF   : {present} / {expected}" },
+        { MessageId::DDictDbfTablesLine, "nl", "  DBF-tabellen  : {present} / {expected}" },
+        { MessageId::DDictDtxSidecarsLine, "pt-BR", "  Arquivos DTX  : {present} / {expected}" },
+        { MessageId::DDictDtxSidecarsLine, "nl", "  DTX-bestanden : {present} / {expected}" },
+        { MessageId::DDictDbfBytesLine, "pt-BR", "  Bytes DBF     : {bytes}" },
+        { MessageId::DDictDbfBytesLine, "nl", "  DBF-bytes     : {bytes}" },
+        { MessageId::DDictCatalogStatePresentLine, "pt-BR", "  Estado        : ACTIVE_CATALOG_PRESENT" },
+        { MessageId::DDictCatalogStatePresentLine, "nl", "  Status        : ACTIVE_CATALOG_PRESENT" },
+        { MessageId::DDictCatalogStateReviewLine, "pt-BR", "  Estado        : ACTIVE_CATALOG_REVIEW" },
+        { MessageId::DDictCatalogStateReviewLine, "nl", "  Status        : ACTIVE_CATALOG_REVIEW" },
+        { MessageId::DDictTablesTitle, "pt-BR", "DDICT TABLES" },
+        { MessageId::DDictTablesTitle, "nl", "DDICT TABLES" },
+        { MessageId::DDictTablesColumnHeader, "pt-BR", "  Table       DBF  DTX  DBF_BYTES" },
+        { MessageId::DDictTablesColumnHeader, "nl", "  Table       DBF  DTX  DBF_BYTES" },
+        { MessageId::DDictTablesDivider, "pt-BR", "  ----------  ---  ---  ---------" },
+        { MessageId::DDictTablesDivider, "nl", "  ----------  ---  ---  ---------" },
+        { MessageId::DDictFieldsRequiresTableName, "pt-BR", "FIELDS requer o nome de uma tabela." },
+        { MessageId::DDictFieldsRequiresTableName, "nl", "FIELDS vereist een tabelnaam." },
+        { MessageId::DDictFieldsTitle, "pt-BR", "DDICT FIELDS {table}" },
+        { MessageId::DDictFieldsTitle, "nl", "DDICT FIELDS {table}" },
+        { MessageId::DDictFieldRowsLine, "pt-BR", "  Linhas campos : {count}" },
+        { MessageId::DDictFieldRowsLine, "nl", "  Veldrijen     : {count}" },
+        { MessageId::DDictMetadataOwnerLine, "pt-BR", "  Proprietário  : {owner}" },
+        { MessageId::DDictMetadataOwnerLine, "nl", "  Eigenaar      : {owner}" },
+        { MessageId::DDictFieldsNoFieldsLine, "pt-BR", "  Resultado     : NO_FIELDS_FOUND" },
+        { MessageId::DDictFieldsNoFieldsLine, "nl", "  Resultaat     : NO_FIELDS_FOUND" },
+        { MessageId::DDictFieldsExpectedOwnersNote, "pt-BR", "  Nota          : esperavam-se linhas de DDOBJECT com OBJTYPE=CATALOG_FIELD e OWNER em {owners}" },
+        { MessageId::DDictFieldsExpectedOwnersNote, "nl", "  Opmerking     : DDOBJECT-rijen verwacht met OBJTYPE=CATALOG_FIELD en OWNER in {owners}" },
+        { MessageId::DDictFieldsColumnHeader, "pt-BR", "  Field       OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictFieldsColumnHeader, "nl", "  Field       OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictFieldsDivider, "pt-BR", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictFieldsDivider, "nl", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictTagsRequiresTableName, "pt-BR", "TAGS requer o nome de uma tabela." },
+        { MessageId::DDictTagsRequiresTableName, "nl", "TAGS vereist een tabelnaam." },
+        { MessageId::DDictTagsTitle, "pt-BR", "DDICT TAGS {table}" },
+        { MessageId::DDictTagsTitle, "nl", "DDICT TAGS {table}" },
+        { MessageId::DDictTableDbfLine, "pt-BR", "  DBF da tabela : {value}" },
+        { MessageId::DDictTableDbfLine, "nl", "  Tabel-DBF     : {value}" },
+        { MessageId::DDictCdxArtifactLine, "pt-BR", "  Arquivo CDX   : {value}" },
+        { MessageId::DDictCdxArtifactLine, "nl", "  CDX-bestand   : {value}" },
+        { MessageId::DDictLmdbMirrorLine, "pt-BR", "  Espelho LMDB  : {value}" },
+        { MessageId::DDictLmdbMirrorLine, "nl", "  LMDB-spiegel  : {value}" },
+        { MessageId::DDictCatalogTagsLine, "pt-BR", "  Tags catálogo : {count}" },
+        { MessageId::DDictCatalogTagsLine, "nl", "  Catalogustags : {count}" },
+        { MessageId::DDictTagsPhysicalNoCatalogLine, "pt-BR", "  Resultado     : PHYSICAL_TAGS_FOUND_NO_CATALOG_ROWS" },
+        { MessageId::DDictTagsPhysicalNoCatalogLine, "nl", "  Resultaat     : PHYSICAL_TAGS_FOUND_NO_CATALOG_ROWS" },
+        { MessageId::DDictTagsNoCatalogLine, "pt-BR", "  Resultado     : NO_CATALOG_TAGS_FOUND" },
+        { MessageId::DDictTagsNoCatalogLine, "nl", "  Resultaat     : NO_CATALOG_TAGS_FOUND" },
+        { MessageId::DDictTagsPhysicalArtifactsNote, "pt-BR", "  Nota          : existem arquivos físicos DBF/CDX/LMDB, mas nenhuma linha DDOBJECT CATALOG_TAG para OWNER em {owners}" },
+        { MessageId::DDictTagsPhysicalArtifactsNote, "nl", "  Opmerking     : fysieke DBF/CDX/LMDB-bestanden bestaan, maar er zijn geen DDOBJECT CATALOG_TAG-rijen voor OWNER in {owners}" },
+        { MessageId::DDictTagsExpectedOwnersNote, "pt-BR", "  Nota          : esperavam-se linhas de DDOBJECT com OBJTYPE=CATALOG_TAG e OWNER em {owners}" },
+        { MessageId::DDictTagsExpectedOwnersNote, "nl", "  Opmerking     : DDOBJECT-rijen verwacht met OBJTYPE=CATALOG_TAG en OWNER in {owners}" },
+        { MessageId::DDictTagsColumnHeader, "pt-BR", "  Tag         OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictTagsColumnHeader, "nl", "  Tag         OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictTagsDivider, "pt-BR", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictTagsDivider, "nl", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictUnknownSubcommand, "pt-BR", "subcomando desconhecido '{subcommand}'." },
+        { MessageId::DDictUnknownSubcommand, "nl", "onbekend subcommando '{subcommand}'." },
+        { MessageId::DDictRelRequiresObjectToken, "pt-BR", "REL requer o id ou o nome de um objeto." },
+        { MessageId::DDictRelRequiresObjectToken, "nl", "REL vereist een object-id of -naam." },
+        { MessageId::DDictRelInvalidDirection, "pt-BR", "A direção de REL deve ser IN, OUT ou BOTH." },
+        { MessageId::DDictRelInvalidDirection, "nl", "De richting van REL moet IN, OUT of BOTH zijn." },
+        { MessageId::DDictRelTitle, "pt-BR", "DDICT REL {token} {direction}" },
+        { MessageId::DDictRelTitle, "nl", "DDICT REL {token} {direction}" },
+        { MessageId::DDictObjectNotFoundLine, "pt-BR", "  Resultado     : OBJECT_NOT_FOUND" },
+        { MessageId::DDictObjectNotFoundLine, "nl", "  Resultaat     : OBJECT_NOT_FOUND" },
+        { MessageId::DDictObjectLookupNote, "pt-BR", "  Nota          : o texto foi procurado em OBJID e em NAME/OWNER de DDOBJECT." },
+        { MessageId::DDictObjectLookupNote, "nl", "  Opmerking     : er is gezocht in OBJID en in NAME/OWNER van DDOBJECT." },
+        { MessageId::DDictObjectObjidLine, "pt-BR", "  OBJID objeto  : {value}" },
+        { MessageId::DDictObjectObjidLine, "nl", "  Object-OBJID  : {value}" },
+        { MessageId::DDictObjectTypeLine, "pt-BR", "  Tipo objeto   : {value}" },
+        { MessageId::DDictObjectTypeLine, "nl", "  Objecttype    : {value}" },
+        { MessageId::DDictObjectOwnerLine, "pt-BR", "  Dono objeto   : {value}" },
+        { MessageId::DDictObjectOwnerLine, "nl", "  Objecteigenaar: {value}" },
+        { MessageId::DDictObjectNameLine, "pt-BR", "  Nome objeto   : {value}" },
+        { MessageId::DDictObjectNameLine, "nl", "  Objectnaam    : {value}" },
+        { MessageId::DDictIncomingEdgesLine, "pt-BR", "  Rel. entrada  : {count}" },
+        { MessageId::DDictIncomingEdgesLine, "nl", "  Inkomend      : {count}" },
+        { MessageId::DDictOutgoingEdgesLine, "pt-BR", "  Rel. saída    : {count}" },
+        { MessageId::DDictOutgoingEdgesLine, "nl", "  Uitgaand      : {count}" },
+        { MessageId::DDictRowsShownPerDirectionLine, "pt-BR", "  Linhas        : no máximo {count} por direção" },
+        { MessageId::DDictRowsShownPerDirectionLine, "nl", "  Getoond       : hoogstens {count} per richting" },
+        { MessageId::DDictRelColumnHeader, "pt-BR", "  Dir  EdgeType            OtherOBJ                  OtherType          OtherOwner      OtherName       EVID" },
+        { MessageId::DDictRelColumnHeader, "nl", "  Dir  EdgeType            OtherOBJ                  OtherType          OtherOwner      OtherName       EVID" },
+        { MessageId::DDictRelDivider, "pt-BR", "  ---  ------------------  ------------------------  -----------------  --------------  --------------  --------------------" },
+        { MessageId::DDictRelDivider, "nl", "  ---  ------------------  ------------------------  -----------------  --------------  --------------  --------------------" },
+        { MessageId::DDictEvidenceRequiresObjectToken, "pt-BR", "EVIDENCE requer o id ou o nome de um objeto." },
+        { MessageId::DDictEvidenceRequiresObjectToken, "nl", "EVIDENCE vereist een object-id of -naam." },
+        { MessageId::DDictEvidenceTitle, "pt-BR", "DDICT EVIDENCE {token}" },
+        { MessageId::DDictEvidenceTitle, "nl", "DDICT EVIDENCE {token}" },
+        { MessageId::DDictDirectEvidenceRowsLine, "pt-BR", "  Linhas de evidência direta: {count}" },
+        { MessageId::DDictDirectEvidenceRowsLine, "nl", "  Directe bewijsrijen: {count}" },
+        { MessageId::DDictAttributeEvidenceRowsLine, "pt-BR", "  Linhas de evidência de atributos: {count}" },
+        { MessageId::DDictAttributeEvidenceRowsLine, "nl", "  Bewijsrijen van attributen: {count}" },
+        { MessageId::DDictRowsShownPerSectionLine, "pt-BR", "  Linhas        : no máximo {count} por seção" },
+        { MessageId::DDictRowsShownPerSectionLine, "nl", "  Getoond       : hoogstens {count} per sectie" },
+        { MessageId::DDictEvidenceRowsTitle, "pt-BR", "  Linhas de evidência" },
+        { MessageId::DDictEvidenceRowsTitle, "nl", "  Bewijsrijen" },
+        { MessageId::DDictEvidenceColumnHeader, "pt-BR", "  EVID                  KIND                  SRCID                 SOURCE              ARTIFACT" },
+        { MessageId::DDictEvidenceColumnHeader, "nl", "  EVID                  KIND                  SRCID                 SOURCE              ARTIFACT" },
+        { MessageId::DDictEvidenceDivider, "pt-BR", "  --------------------  --------------------  --------------------  ------------------  ------------------" },
+        { MessageId::DDictEvidenceDivider, "nl", "  --------------------  --------------------  --------------------  ------------------  ------------------" },
+        { MessageId::DDictNoneLine, "pt-BR", "  (nenhum)" },
+        { MessageId::DDictNoneLine, "nl", "  (geen)" },
+        { MessageId::DDictAttributeEvidenceTitle, "pt-BR", "  Evidência de atributos" },
+        { MessageId::DDictAttributeEvidenceTitle, "nl", "  Attribuutbewijs" },
+        { MessageId::DDictAttributeEvidenceColumnHeader, "pt-BR", "  ATTRNAME            ATTRVAL                         EVID" },
+        { MessageId::DDictAttributeEvidenceColumnHeader, "nl", "  ATTRNAME            ATTRVAL                         EVID" },
+        { MessageId::DDictAttributeEvidenceDivider, "pt-BR", "  ------------------  ------------------------------  --------------------" },
+        { MessageId::DDictAttributeEvidenceDivider, "nl", "  ------------------  ------------------------------  --------------------" },
+        { MessageId::DDictObjectsTitle, "pt-BR", "DDICT OBJECTS" },
+        { MessageId::DDictObjectsTitle, "nl", "DDICT OBJECTS" },
+        { MessageId::DDictTypeFilterLine, "pt-BR", "  Filtro tipo   : {value}" },
+        { MessageId::DDictTypeFilterLine, "nl", "  Typefilter    : {value}" },
+        { MessageId::DDictProfileFilterLine, "pt-BR", "  Filtro perfil : {value}" },
+        { MessageId::DDictProfileFilterLine, "nl", "  Profielfilter : {value}" },
+        { MessageId::DDictObjectRowsLine, "pt-BR", "  Linhas objetos: {count}" },
+        { MessageId::DDictObjectRowsLine, "nl", "  Objectrijen   : {count}" },
+        { MessageId::DDictRowsShownBoundedLine, "pt-BR", "  Linhas        : no máximo {count}" },
+        { MessageId::DDictRowsShownBoundedLine, "nl", "  Getoond       : hoogstens {count}" },
+        { MessageId::DDictObjectsColumnHeader, "pt-BR", "  OBJTYPE             NAME              OWNER             STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictObjectsColumnHeader, "nl", "  OBJTYPE             NAME              OWNER             STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictObjectsDivider, "pt-BR", "  ------------------  ----------------  ----------------  ------------------------  ------------  -----" },
+        { MessageId::DDictObjectsDivider, "nl", "  ------------------  ----------------  ----------------  ------------------------  ------------  -----" },
+        { MessageId::CmdHelpChkReflectionReportsTitle, "pt-BR", "=== RELATÓRIOS DE REFLEXÃO ===" },
+        { MessageId::CmdHelpChkReflectionReportsTitle, "nl", "=== REFLECTIERAPPORTEN ===" },
+        { MessageId::CmdHelpChkArtifactsSummaryTitle, "pt-BR", "Resumo dos artefatos de HELP DATA v2" },
+        { MessageId::CmdHelpChkArtifactsSummaryTitle, "nl", "Overzicht van HELP DATA v2-artefacten" },
+        { MessageId::CmdHelpChkSetFamilyCanonicalizationTitle, "pt-BR", "Normalização da família SET" },
+        { MessageId::CmdHelpChkSetFamilyCanonicalizationTitle, "nl", "Normalisatie van de SET-familie" },
+        { MessageId::CmdHelpChkMissingV2Columns, "pt-BR", "Faltam colunas esperadas de HELP DATA v2; são necessárias pelo menos KIND, SOURCE, CONFID." },
+        { MessageId::CmdHelpChkMissingV2Columns, "nl", "Verwachte kolommen van HELP DATA v2 ontbreken; minstens KIND, SOURCE, CONFID zijn nodig." },
+        { MessageId::CmdHelpChkMissingLegacyColumns, "pt-BR", "Faltam colunas esperadas; são necessárias pelo menos ID, COMMAND e um memo (USAGE)." },
+        { MessageId::CmdHelpChkMissingLegacyColumns, "nl", "Verwachte kolommen ontbreken; minstens ID, COMMAND en één memo (USAGE) zijn nodig." },
+        { MessageId::CmdHelpChkArtifactsError, "pt-BR", "Erro de ARTIFACTS: {detail}" },
+        { MessageId::CmdHelpChkArtifactsError, "nl", "ARTIFACTS-fout: {detail}" },
+        { MessageId::CmdHelpChkRuntimeError, "pt-BR", "erro: {detail}" },
+        { MessageId::CmdHelpChkRuntimeError, "nl", "fout: {detail}" },
+        { MessageId::CmdHelpChkNoRowsShown, "pt-BR", "(nenhuma linha mostrada; tente aumentar o limite)" },
+        { MessageId::CmdHelpChkNoRowsShown, "nl", "(geen rijen getoond; probeer een hogere limiet)" },
+        { MessageId::MsgMgrUsageText, "pt-BR",
+            "Uso:\n"
+            "  MSGMGR                 (Mostra esta ajuda)\n"
+            "  MSGMGR USAGE           (Mostra esta ajuda)\n"
+            "  MSGMGR STATUS          (Mostra o estado do gerenciador de mensagens)\n"
+            "  MSGMGR CHECK           (Verificação somente leitura)\n"
+            "Notas:\n"
+            "  - MSGMGR é somente leitura nesta fase.\n"
+            "  - A prova do catálogo de mensagens continua disponível em SET MESSAGE CATALOG CHECK.\n"
+            "  - A ligação da estrutura de idiomas (locale spine) fica reservada para uma fase posterior." },
+        { MessageId::MsgMgrUsageText, "nl",
+            "Gebruik:\n"
+            "  MSGMGR                 (Toont deze hulp)\n"
+            "  MSGMGR USAGE           (Toont deze hulp)\n"
+            "  MSGMGR STATUS          (Toont de status van het berichtenbeheer)\n"
+            "  MSGMGR CHECK           (Alleen-lezen controle)\n"
+            "Opmerkingen:\n"
+            "  - MSGMGR is in deze fase alleen-lezen.\n"
+            "  - Het bewijs van de berichtencatalogus blijft beschikbaar via SET MESSAGE CATALOG CHECK.\n"
+            "  - De koppeling van de taalstructuur (locale spine) blijft voor een latere fase." },
+        { MessageId::MsgMgrStatusTitle, "pt-BR", "MSGMGR STATUS" },
+        { MessageId::MsgMgrStatusTitle, "nl", "MSGMGR STATUS" },
+        { MessageId::MsgMgrStatusBodyText, "pt-BR",
+            "  gerenciador          : registrado\n"
+            "  modo de leitura      : somente leitura\n"
+            "  verificar mensagens  : SET MESSAGE CATALOG CHECK\n"
+            "  ler uma mensagem     : SET MESSAGE CATALOG GET\n"
+            "  modo do provedor     : active_dbf\n"
+            "  raiz DBF mensagens   : dottalkpp/data/messaging\n"
+            "  raiz índices mens.   : dottalkpp/data/indexes/messaging\n"
+            "  raiz LMDB mensagens  : dottalkpp/data/lmdb/messaging\n"
+            "  locale spine         : estrutura presente; ligação em execução adiada\n"
+            "  raiz dos esquemas    : dottalkpp/data/schemas\n"
+            "  esquema de idiomas   : dottalkpp/data/schemas/locale/locale_spine.dtschema\n"
+            "  esquema de mensagens : dottalkpp/data/schemas/messaging/message_catalog.dtschema\n"
+            "  limite               : não altera DBF/CDX/LMDB; nada é gravado em execução" },
+        { MessageId::MsgMgrStatusBodyText, "nl",
+            "  commandobeheer       : geregistreerd\n"
+            "  leesmodus            : alleen-lezen\n"
+            "  berichten controleren: SET MESSAGE CATALOG CHECK\n"
+            "  bericht opvragen     : SET MESSAGE CATALOG GET\n"
+            "  providermodus        : active_dbf\n"
+            "  DBF-map berichten    : dottalkpp/data/messaging\n"
+            "  indexmap berichten   : dottalkpp/data/indexes/messaging\n"
+            "  LMDB-map berichten   : dottalkpp/data/lmdb/messaging\n"
+            "  locale spine         : raamwerk aanwezig; koppeling tijdens uitvoering uitgesteld\n"
+            "  schemamap            : dottalkpp/data/schemas\n"
+            "  taalschema           : dottalkpp/data/schemas/locale/locale_spine.dtschema\n"
+            "  berichtenschema      : dottalkpp/data/schemas/messaging/message_catalog.dtschema\n"
+            "  grens                : geen wijziging van DBF/CDX/LMDB; niets wordt teruggeschreven" },
+        { MessageId::MsgMgrUnknownSubcommand, "pt-BR", "Subcomando desconhecido: {command}" },
+        { MessageId::MsgMgrUnknownSubcommand, "nl", "Onbekend subcommando: {command}" },
+        { MessageId::HelpNoFunctionFound, "pt-BR", "Nenhuma ajuda de função encontrada para: {command}" },
+        { MessageId::HelpNoFunctionFound, "nl", "Geen functiehulp gevonden voor: {command}" },
+        { MessageId::HelpNoDotTalkTopicFound, "pt-BR", "Nenhuma ajuda do DotTalk para: {command}" },
+        { MessageId::HelpNoDotTalkTopicFound, "nl", "Geen DotTalk-hulp gevonden voor: {command}" },
+        { MessageId::HelpNoEducationalTopicFound, "pt-BR", "Nenhuma ajuda didática encontrada para: {command}" },
+        { MessageId::HelpNoEducationalTopicFound, "nl", "Geen leerhulp gevonden voor: {command}" },
+        { MessageId::HelpNoTopicFound, "pt-BR", "Nenhuma ajuda encontrada para: {command}" },
+        { MessageId::HelpNoTopicFound, "nl", "Geen hulp gevonden voor: {command}" },
+        { MessageId::HelpTopLevelHint, "pt-BR", "Digite HELP GIANT, HELP /GIANT, HELP GIANT TOPICS, HELP BETA, HELP PS, HELP SQL, HELP FUNCTION <name> ou HELP <command>" },
+        { MessageId::HelpTopLevelHint, "nl", "Typ HELP GIANT, HELP /GIANT, HELP GIANT TOPICS, HELP BETA, HELP PS, HELP SQL, HELP FUNCTION <name> of HELP <command>" },
+        { MessageId::HelpUsageText, "pt-BR",
+            "Sistema de ajuda do DotTalk++\n"
+            "\n"
+            "  HELP GIANT            - relatório completo de HELP DATA\n"
+            "  HELP GIANT USAGE      - ajuda do GIANT\n"
+            "  HELP GIANT TOPICS     - lista os tópicos atuais de HELP DATA\n"
+            "  HELP GIANT KIND       - agrupa HELP DATA por tipo\n"
+            "  HELP GIANT SOURCE     - agrupa HELP DATA por origem\n"
+            "  HELP /GIANT ...       - alias da ajuda GIANT\n"
+            "  HELP BETA             - lista de verificação beta\n"
+            "  HELP PS / PSHELL      - ajuda para PowerShell\n"
+            "  HELP SQL              - referência SQL (SQLite + MSSQL)\n"
+            "  HELP PREDICATES       - sintaxe de COUNT/LOCATE\n"
+            "  HELP FUNCTION <name>  - ajuda sobre funções de expressão\n"
+            "  HELP FUNCTIONS        - lista as funções de expressão documentadas\n"
+            "  HELP /FOX <topic>     - referência de compatibilidade com FoxPro\n"
+            "  HELP /DOT <topic>     - referência dos comandos próprios do DotTalk\n"
+            "  HELP /ED <topic>      - conceitos didáticos e do sistema\n"
+            "  HELP <command>        - busca padrão de tópicos\n"
+            "\n"
+            "  A paginação das saídas longas de HELP GIANT segue SET PAGING ON|OFF." },
+        { MessageId::HelpUsageText, "nl",
+            "Hulpsysteem van DotTalk++\n"
+            "\n"
+            "  HELP GIANT            - volledig HELP DATA-rapport\n"
+            "  HELP GIANT USAGE      - hulp bij GIANT\n"
+            "  HELP GIANT TOPICS     - toont de huidige HELP DATA-onderwerpen\n"
+            "  HELP GIANT KIND       - groepeert HELP DATA op soort\n"
+            "  HELP GIANT SOURCE     - groepeert HELP DATA op bron\n"
+            "  HELP /GIANT ...       - alias voor de GIANT-hulp\n"
+            "  HELP BETA             - bètachecklist\n"
+            "  HELP PS / PSHELL      - PowerShell-hulp\n"
+            "  HELP SQL              - SQL-naslag (SQLite + MSSQL)\n"
+            "  HELP PREDICATES       - syntaxis van COUNT/LOCATE\n"
+            "  HELP FUNCTION <name>  - hulp bij expressiefuncties\n"
+            "  HELP FUNCTIONS        - toont de gedocumenteerde expressiefuncties\n"
+            "  HELP /FOX <topic>     - naslag voor FoxPro-compatibiliteit\n"
+            "  HELP /DOT <topic>     - naslag voor eigen DotTalk-commando's\n"
+            "  HELP /ED <topic>      - leer- en systeembegrippen\n"
+            "  HELP <command>        - standaard onderwerp opzoeken\n"
+            "\n"
+            "  Lange HELP GIANT-uitvoer volgt de paginering van SET PAGING ON|OFF." },
+        { MessageId::CmdHelpCurrentLoadFailed, "pt-BR", "não foi possível carregar as linhas atuais de HELP DATA em \"{dir}\"." },
+        { MessageId::CmdHelpCurrentLoadFailed, "nl", "huidige HELP DATA-regels konden niet worden geladen uit \"{dir}\"." },
+        { MessageId::CmdHelpBuildTip, "pt-BR", "Dica: execute CMDHELP BUILD . <source-root>" },
+        { MessageId::CmdHelpBuildTip, "nl", "Tip: voer CMDHELP BUILD . <source-root> uit" },
+        { MessageId::CmdHelpNoTopicMatched, "pt-BR", "nenhum tópico atual de HELP DATA corresponde a \"{topic}\"." },
+        { MessageId::CmdHelpNoTopicMatched, "nl", "geen huidig HELP DATA-onderwerp komt overeen met \"{topic}\"." },
+        { MessageId::CmdHelpSummaryTip, "pt-BR", "Dica: execute CMDHELP sem argumentos para um resumo de HELP DATA." },
+        { MessageId::CmdHelpSummaryTip, "nl", "Tip: voer CMDHELP zonder argumenten uit voor een overzicht van HELP DATA." },
+        { MessageId::CmdHelpCurrentBuildWritten, "pt-BR", "CMDHELP gravou o HELP DATA atual -> {dir}" },
+        { MessageId::CmdHelpCurrentBuildWritten, "nl", "CMDHELP heeft de huidige HELP DATA geschreven -> {dir}" },
+        { MessageId::CmdHelpArtifactsMinedFrom, "pt-BR", "Artefatos extraídos de: {root}" },
+        { MessageId::CmdHelpArtifactsMinedFrom, "nl", "Artefacten gehaald uit: {root}" },
+        { MessageId::CmdHelpUsageContractsMined, "pt-BR", "Contratos de uso extraídos diretamente: {rows} linhas de {files} arquivos" },
+        { MessageId::CmdHelpUsageContractsMined, "nl", "Gebruikscontracten direct gehaald: {rows} rijen uit {files} bestanden" },
+        { MessageId::CmdHelpLegacyBuildWritten, "pt-BR", "CMDHELP LEGACY gravou: {commands} linhas de comandos, {args} linhas de argumentos -> {dir}" },
+        { MessageId::CmdHelpLegacyBuildWritten, "nl", "CMDHELP LEGACY schreef: {commands} commandorijen, {args} argumentrijen -> {dir}" },
+        { MessageId::CmdHelpSwitchesMinedFrom, "pt-BR", "Opções extraídas de: {root}" },
+        { MessageId::CmdHelpSwitchesMinedFrom, "nl", "Schakelopties gehaald uit: {root}" },
+        { MessageId::CmdHelpLegacyReadFailed, "pt-BR", "LEGACY: não foi possível ler commands.dbf/cmd_args.dbf em \"{dir}\"." },
+        { MessageId::CmdHelpLegacyReadFailed, "nl", "LEGACY: commands.dbf/cmd_args.dbf in \"{dir}\" konden niet worden gelezen." },
+        { MessageId::CmdHelpLegacyBuildTip, "pt-BR", "Dica: execute: CMDHELP BUILD LEGACY" },
+        { MessageId::CmdHelpLegacyBuildTip, "nl", "Tip: voer uit: CMDHELP BUILD LEGACY" },
+        { MessageId::CmdHelpCurrentReadFailed, "pt-BR", "não foi possível ler o HELP DATA atual em \"{dir}\"." },
+        { MessageId::CmdHelpCurrentReadFailed, "nl", "huidige HELP DATA in \"{dir}\" konden niet worden gelezen." },
+        { MessageId::CmdHelpCurrentExpectedFile, "pt-BR", "Esperado: help_line.dbf" },
+        { MessageId::CmdHelpCurrentExpectedFile, "nl", "Verwacht: help_line.dbf" },
+        { MessageId::CmdHelpCurrentMissingColumns, "pt-BR", "faltam colunas esperadas em help_line.dbf." },
+        { MessageId::CmdHelpCurrentMissingColumns, "nl", "help_line.dbf mist verwachte kolommen." },
+        { MessageId::CmdHelpCurrentNeedColumns, "pt-BR", "São necessárias pelo menos TOPICKEY, KIND, SOURCE, TEXT." },
+        { MessageId::CmdHelpCurrentNeedColumns, "nl", "Minstens TOPICKEY, KIND, SOURCE, TEXT zijn nodig." },
+        { MessageId::CmdHelpCurrentReportTitle, "pt-BR", "Relatório do CMDHELP (HELP DATA atual)" },
+        { MessageId::CmdHelpCurrentReportTitle, "nl", "CMDHELP-rapport (huidige HELP DATA)" },
+        { MessageId::CmdHelpPreviewRowsTitle, "pt-BR", "Linhas de prévia" },
+        { MessageId::CmdHelpPreviewRowsTitle, "nl", "Voorbeeldrijen" },
+        { MessageId::CmdHelpTopicNoRenderableSections, "pt-BR", "(o tópico existe, mas não há seções de ajuda para mostrar)" },
+        { MessageId::CmdHelpTopicNoRenderableSections, "nl", "(onderwerp bestaat, maar er zijn geen hulpsecties om te tonen)" },
+        { MessageId::CmdHelpUsageTitle, "pt-BR", "Uso do CMDHELP" },
+        { MessageId::CmdHelpUsageTitle, "nl", "Gebruik van CMDHELP" },
+        { MessageId::CmdHelpNotesTitle, "pt-BR", "Notas:" },
+        { MessageId::CmdHelpNotesTitle, "nl", "Opmerkingen:" },
+        { MessageId::CmdHelpUsageNoteBuild, "pt-BR", "CMDHELP BUILD grava as tabelas atuais de HELP DATA." },
+        { MessageId::CmdHelpUsageNoteBuild, "nl", "CMDHELP BUILD schrijft de huidige HELP DATA-tabellen." },
+        { MessageId::CmdHelpUsageNoteLegacy, "pt-BR", "CMDHELP LEGACY lê o relatório antigo de commands.dbf/cmd_args.dbf." },
+        { MessageId::CmdHelpUsageNoteLegacy, "nl", "CMDHELP LEGACY leest het oude rapport uit commands.dbf/cmd_args.dbf." },
+        { MessageId::CmdHelpCurrentDirectoryLine, "pt-BR", "  pasta     : {dir}" },
+        { MessageId::CmdHelpCurrentDirectoryLine, "nl", "  map       : {dir}" },
+        { MessageId::CmdHelpCurrentLineRowsLine, "pt-BR", "  linhas    : {count}" },
+        { MessageId::CmdHelpCurrentLineRowsLine, "nl", "  regels    : {count}" },
+        { MessageId::CmdHelpCurrentTopicsLine, "pt-BR", "  tópicos   : {count}" },
+        { MessageId::CmdHelpCurrentTopicsLine, "nl", "  onderwerp.: {count}" },
+        { MessageId::CmdHelpByKindTitle, "pt-BR", "Por KIND" },
+        { MessageId::CmdHelpByKindTitle, "nl", "Op KIND" },
+        { MessageId::CmdHelpBySourceTitle, "pt-BR", "Por SOURCE" },
+        { MessageId::CmdHelpBySourceTitle, "nl", "Op SOURCE" },
+        { MessageId::CmdHelpMatchedTopicsLabel, "pt-BR", "Tópicos correspondentes:" },
+        { MessageId::CmdHelpMatchedTopicsLabel, "nl", "Passende onderwerpen:" },
+        { MessageId::CmdHelpPreviewTopicKeyHeader, "pt-BR", "TOPICKEY" },
+        { MessageId::CmdHelpPreviewTopicKeyHeader, "nl", "TOPICKEY" },
+        { MessageId::CmdHelpPreviewKindHeader, "pt-BR", "KIND" },
+        { MessageId::CmdHelpPreviewKindHeader, "nl", "KIND" },
+        { MessageId::CmdHelpPreviewSourceHeader, "pt-BR", "SOURCE" },
+        { MessageId::CmdHelpPreviewSourceHeader, "nl", "SOURCE" },
+        { MessageId::CmdHelpPreviewConfidHeader, "pt-BR", "CONFID" },
+        { MessageId::CmdHelpPreviewConfidHeader, "nl", "CONFID" },
+        { MessageId::CmdHelpPreviewRoleHeader, "pt-BR", "ROLE" },
+        { MessageId::CmdHelpPreviewRoleHeader, "nl", "ROLE" },
+        { MessageId::CmdHelpPreviewTextHeader, "pt-BR", "TEXT" },
+        { MessageId::CmdHelpPreviewTextHeader, "nl", "TEXT" },
+        { MessageId::CmdHelpPreviewDivider, "pt-BR", "--------------------------------------------------------------------------------" },
+        { MessageId::CmdHelpPreviewDivider, "nl", "--------------------------------------------------------------------------------" },
+        { MessageId::CmdHelpQueryLine, "pt-BR", "CMDHELP {qualifier}{query}" },
+        { MessageId::CmdHelpQueryLine, "nl", "CMDHELP {qualifier}{query}" },
+        { MessageId::CmdHelpUsageBodyText, "pt-BR",
+            "  CMDHELP\n"
+            "  CMDHELP USAGE\n"
+            "  CMDHELP BUILD\n"
+            "  CMDHELP BUILD . <source-root>\n"
+            "  CMDHELP <topic>\n"
+            "  CMDHELP USAGE <topic>\n"
+            "  CMDHELP <topic> USAGE\n"
+            "  CMDHELP BUILD LEGACY\n"
+            "  CMDHELP LEGACY" },
+        { MessageId::CmdHelpUsageBodyText, "nl",
+            "  CMDHELP\n"
+            "  CMDHELP USAGE\n"
+            "  CMDHELP BUILD\n"
+            "  CMDHELP BUILD . <source-root>\n"
+            "  CMDHELP <topic>\n"
+            "  CMDHELP USAGE <topic>\n"
+            "  CMDHELP <topic> USAGE\n"
+            "  CMDHELP BUILD LEGACY\n"
+            "  CMDHELP LEGACY" },
+        { MessageId::CmdHelpLegacyReportLine, "pt-BR", "Relatório CMDHELP LEGACY: {commands} linhas de comandos, {args} linhas de argumentos -> {dir}" },
+        { MessageId::CmdHelpLegacyReportLine, "nl", "CMDHELP LEGACY-rapport: {commands} commandorijen, {args} argumentrijen -> {dir}" },
+        { MessageId::LmdbUsageText, "pt-BR",
+            "Uso:\n"
+            "  LMDB USAGE\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB OPEN <envdir.cdx.d>\n"
+            "  LMDB OPEN <stem>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB DUMP <max>\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE\n"
+            "Notas:\n"
+            "  - LMDB funciona por área e usa o backend IndexManager/CDX da DbArea atual.\n"
+            "  - Nomes sem extensão são procurados no slot de caminho INDEXES.\n"
+            "  - LMDB_UTIL está obsoleto e desativado." },
+        { MessageId::LmdbUsageText, "nl",
+            "Gebruik:\n"
+            "  LMDB USAGE\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB OPEN <envdir.cdx.d>\n"
+            "  LMDB OPEN <stem>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB DUMP <max>\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE\n"
+            "Opmerkingen:\n"
+            "  - LMDB werkt per gebied en gebruikt de IndexManager/CDX-backend van de huidige DbArea.\n"
+            "  - Namen zonder extensie lopen via het padslot INDEXES.\n"
+            "  - LMDB_UTIL is verouderd en uitgeschakeld." },
+        { MessageId::LmdbActionNoTableOpenText, "pt-BR", "{action}: nenhuma tabela aberta na área atual" },
+        { MessageId::LmdbActionNoTableOpenText, "nl", "{action}: geen tabel geopend in het huidige gebied" },
+        { MessageId::LmdbInfoNoneText, "pt-BR", "(nenhum)" },
+        { MessageId::LmdbInfoNoneText, "nl", "(geen)" },
+        { MessageId::LmdbInfoTitleText, "pt-BR", "LMDB INFO" },
+        { MessageId::LmdbInfoTitleText, "nl", "LMDB INFO" },
+        { MessageId::LmdbInfoContainerLineText, "pt-BR", "  contêiner: {path}" },
+        { MessageId::LmdbInfoContainerLineText, "nl", "  container: {path}" },
+        { MessageId::LmdbInfoTagLineText, "pt-BR", "  tag      : {tag}" },
+        { MessageId::LmdbInfoTagLineText, "nl", "  tag      : {tag}" },
+        { MessageId::LmdbOpenMissingPathText, "pt-BR", "falta o caminho" },
+        { MessageId::LmdbOpenMissingPathText, "nl", "pad ontbreekt" },
+        { MessageId::LmdbOpenInvalidPathText, "pt-BR", "caminho inválido" },
+        { MessageId::LmdbOpenInvalidPathText, "nl", "ongeldig pad" },
+        { MessageId::LmdbOpenFailedText, "pt-BR", "OPEN falhou: {detail}" },
+        { MessageId::LmdbOpenFailedText, "nl", "OPEN mislukt: {detail}" },
+        { MessageId::LmdbOpenText, "pt-BR", "OPEN: {path}" },
+        { MessageId::LmdbOpenText, "nl", "OPEN: {path}" },
+        { MessageId::LmdbUseMissingTagText, "pt-BR", "falta TAG" },
+        { MessageId::LmdbUseMissingTagText, "nl", "TAG ontbreekt" },
+        { MessageId::LmdbUseFailedText, "pt-BR", "USE falhou: {detail}" },
+        { MessageId::LmdbUseFailedText, "nl", "USE mislukt: {detail}" },
+        { MessageId::LmdbUseText, "pt-BR", "USE: {tag}" },
+        { MessageId::LmdbUseText, "nl", "USE: {tag}" },
+        { MessageId::LmdbSeekMissingKeyText, "pt-BR", "falta a chave" },
+        { MessageId::LmdbSeekMissingKeyText, "nl", "sleutel ontbreekt" },
+        { MessageId::LmdbSeekFailedText, "pt-BR", "SEEK falhou: {detail}" },
+        { MessageId::LmdbSeekFailedText, "nl", "SEEK mislukt: {detail}" },
+        { MessageId::LmdbSeekRecnoText, "pt-BR", "SEEK: recno={recno}" },
+        { MessageId::LmdbSeekRecnoText, "nl", "SEEK: recno={recno}" },
+        { MessageId::LmdbDumpNoneText, "pt-BR", "DUMP: (nenhum)" },
+        { MessageId::LmdbDumpNoneText, "nl", "DUMP: (geen)" },
+        { MessageId::LmdbDumpNoTagSelectedText, "pt-BR", "DUMP: nenhum TAG selecionado. Tente: LMDB USE <TAG>" },
+        { MessageId::LmdbDumpNoTagSelectedText, "nl", "DUMP: geen TAG gekozen. Probeer: LMDB USE <TAG>" },
+        { MessageId::LmdbDumpCursorOpenFailedText, "pt-BR", "DUMP: falha ao abrir o cursor" },
+        { MessageId::LmdbDumpCursorOpenFailedText, "nl", "DUMP: cursor openen mislukt" },
+        { MessageId::LmdbDumpPrintedText, "pt-BR", "DUMP: mostrados {count}" },
+        { MessageId::LmdbDumpPrintedText, "nl", "DUMP: getoond {count}" },
+        { MessageId::LmdbScanUsageText, "pt-BR", "Uso de SCAN: LMDB SCAN <low> <high>" },
+        { MessageId::LmdbScanUsageText, "nl", "Gebruik van SCAN: LMDB SCAN <low> <high>" },
+        { MessageId::LmdbScanNoneText, "pt-BR", "SCAN: (nenhum)" },
+        { MessageId::LmdbScanNoneText, "nl", "SCAN: (geen)" },
+        { MessageId::LmdbScanNoTagSelectedText, "pt-BR", "SCAN: nenhum TAG selecionado. Tente: LMDB USE <TAG>" },
+        { MessageId::LmdbScanNoTagSelectedText, "nl", "SCAN: geen TAG gekozen. Probeer: LMDB USE <TAG>" },
+        { MessageId::LmdbScanCursorOpenFailedText, "pt-BR", "SCAN: falha ao abrir o cursor" },
+        { MessageId::LmdbScanCursorOpenFailedText, "nl", "SCAN: cursor openen mislukt" },
+        { MessageId::LmdbScanShownText, "pt-BR", "SCAN: mostrados {count}" },
+        { MessageId::LmdbScanShownText, "nl", "SCAN: getoond {count}" },
+        { MessageId::LmdbCloseText, "pt-BR", "CLOSE" },
+        { MessageId::LmdbCloseText, "nl", "CLOSE" },
+        { MessageId::LmdbUtilDisabledText, "pt-BR",
+            "LMDB_UTIL está obsoleto e desativado.\n"
+            "Use: LMDB (por área)\n"
+            "Uso:\n"
+            "  LMDB_UTIL\n"
+            "  LMDB_UTIL USAGE\n"
+            "Relacionados:\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE" },
+        { MessageId::LmdbUtilDisabledText, "nl",
+            "LMDB_UTIL is verouderd en uitgeschakeld.\n"
+            "Gebruik: LMDB (per gebied)\n"
+            "Gebruik:\n"
+            "  LMDB_UTIL\n"
+            "  LMDB_UTIL USAGE\n"
+            "Verwant:\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE" },
+        { MessageId::ManualCatalogStatusTitle, "pt-BR", "MANUAL CATALOG STATUS" },
+        { MessageId::ManualCatalogStatusTitle, "nl", "MANUAL CATALOG STATUS" },
+        { MessageId::ManualCatalogTablesTitle, "pt-BR", "MANUAL CATALOG TABLES" },
+        { MessageId::ManualCatalogTablesTitle, "nl", "MANUAL CATALOG TABLES" },
+        { MessageId::ManualCatalogCountsTitle, "pt-BR", "MANUAL CATALOG COUNTS" },
+        { MessageId::ManualCatalogCountsTitle, "nl", "MANUAL CATALOG COUNTS" },
+        { MessageId::ManualCatalogCountsNote, "pt-BR", "nota: esta consulta leve mostra as quantidades esperadas e a presença dos DBF; a leitura das linhas fica nos relatórios do manualgen." },
+        { MessageId::ManualCatalogCountsNote, "nl", "opmerking: dit lichte overzicht toont verwachte aantallen en aanwezigheid van de DBF's; het teruglezen van rijen blijft in de manualgen-rapporten." },
+        { MessageId::ManualCatalogResolveTitle, "pt-BR", "MANUAL CATALOG RESOLVE" },
+        { MessageId::ManualCatalogResolveTitle, "nl", "MANUAL CATALOG RESOLVE" },
+        { MessageId::ManualResolveUnknownToken, "pt-BR", "tabela MAN* ou alias desconhecido" },
+        { MessageId::ManualResolveUnknownToken, "nl", "onbekende MAN*-tabel of alias" },
+        { MessageId::ManualInternalTableSpecMissing, "pt-BR", "erro interno: falta a especificação da tabela" },
+        { MessageId::ManualInternalTableSpecMissing, "nl", "interne fout: tabelspecificatie ontbreekt" },
+        { MessageId::ManualUsageTitle, "pt-BR", "Uso:" },
+        { MessageId::ManualUsageTitle, "nl", "Gebruik:" },
+        { MessageId::ManualNotesTitle, "pt-BR", "Notas:" },
+        { MessageId::ManualNotesTitle, "nl", "Opmerkingen:" },
+        { MessageId::ManualReadOnlyNote, "pt-BR", "MANUAL é somente leitura." },
+        { MessageId::ManualReadOnlyNote, "nl", "MANUAL is alleen-lezen." },
+        { MessageId::ManualReportsEvidenceNote, "pt-BR", "MANUAL mostra as evidências aceitas do catálogo MAN* do manualgen." },
+        { MessageId::ManualReportsEvidenceNote, "nl", "MANUAL toont het aanvaarde bewijs uit de MAN*-catalogus van manualgen." },
+        { MessageId::ManualDoesNotMutateNote, "pt-BR", "MANUAL não altera DBFs, HELP, META, CMDHELPCHK, código-fonte nem artefatos de publicação." },
+        { MessageId::ManualDoesNotMutateNote, "nl", "MANUAL wijzigt geen DBF's, HELP, META, CMDHELPCHK, broncode of publicatieartefacten." },
+        { MessageId::ManualSectionsTitle, "pt-BR", "MANUAL SECTIONS" },
+        { MessageId::ManualSectionsTitle, "nl", "MANUAL SECTIONS" },
+        { MessageId::ManualMediaTitle, "pt-BR", "MANUAL MEDIA" },
+        { MessageId::ManualMediaTitle, "nl", "MANUAL MEDIA" },
+        { MessageId::ManualMediaAnchorsTitle, "pt-BR", "MANUAL MEDIA ANCHORS" },
+        { MessageId::ManualMediaAnchorsTitle, "nl", "MANUAL MEDIA ANCHORS" },
+        { MessageId::ManualReviewTitle, "pt-BR", "MANUAL REVIEW" },
+        { MessageId::ManualReviewTitle, "nl", "MANUAL REVIEW" },
+        { MessageId::ManualStatusModeLine, "pt-BR", "  mode: read-only" },
+        { MessageId::ManualStatusModeLine, "nl", "  mode: read-only" },
+        { MessageId::ManualStatusRepoRootLine, "pt-BR", "  repo_root: {value}" },
+        { MessageId::ManualStatusRepoRootLine, "nl", "  repo_root: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirLine, "pt-BR", "  accepted_dbf_dir: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirLine, "nl", "  accepted_dbf_dir: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirExistsLine, "pt-BR", "  accepted_dbf_dir_exists: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirExistsLine, "nl", "  accepted_dbf_dir_exists: {value}" },
+        { MessageId::ManualStatusExpectedTablesLine, "pt-BR", "  expected_MAN_tables: {value}" },
+        { MessageId::ManualStatusExpectedTablesLine, "nl", "  expected_MAN_tables: {value}" },
+        { MessageId::ManualStatusPresentTablesLine, "pt-BR", "  present_MAN_tables: {value}" },
+        { MessageId::ManualStatusPresentTablesLine, "nl", "  present_MAN_tables: {value}" },
+        { MessageId::ManualTableLine, "pt-BR", "  {compact} alias={alias} expected={expected} exists={exists} purpose=\"{purpose}\"" },
+        { MessageId::ManualTableLine, "nl", "  {compact} alias={alias} expected={expected} exists={exists} purpose=\"{purpose}\"" },
+        { MessageId::ManualCountLine, "pt-BR", "  {compact} expected={expected} dbf_exists={exists}" },
+        { MessageId::ManualCountLine, "nl", "  {compact} expected={expected} dbf_exists={exists}" },
+        { MessageId::ManualResolveRequestedTokenLine, "pt-BR", "  requested_token: {value}" },
+        { MessageId::ManualResolveRequestedTokenLine, "nl", "  requested_token: {value}" },
+        { MessageId::ManualResolveResolvedLine, "pt-BR", "  resolved: {value}" },
+        { MessageId::ManualResolveResolvedLine, "nl", "  resolved: {value}" },
+        { MessageId::ManualResolveMessageLine, "pt-BR", "  message: {value}" },
+        { MessageId::ManualResolveMessageLine, "nl", "  message: {value}" },
+        { MessageId::ManualResolveCompactNameLine, "pt-BR", "  compact_name: {value}" },
+        { MessageId::ManualResolveCompactNameLine, "nl", "  compact_name: {value}" },
+        { MessageId::ManualResolveAliasCandidateLine, "pt-BR", "  alias_candidate: {value}" },
+        { MessageId::ManualResolveAliasCandidateLine, "nl", "  alias_candidate: {value}" },
+        { MessageId::ManualResolvePhysicalTableLine, "pt-BR", "  physical_table: {value}" },
+        { MessageId::ManualResolvePhysicalTableLine, "nl", "  physical_table: {value}" },
+        { MessageId::ManualResolveDbfExistsLine, "pt-BR", "  dbf_exists: {value}" },
+        { MessageId::ManualResolveDbfExistsLine, "nl", "  dbf_exists: {value}" },
+        { MessageId::ManualFocusCompactNameLine, "pt-BR", "  compact_name: {value}" },
+        { MessageId::ManualFocusCompactNameLine, "nl", "  compact_name: {value}" },
+        { MessageId::ManualFocusAliasCandidateLine, "pt-BR", "  alias_candidate: {value}" },
+        { MessageId::ManualFocusAliasCandidateLine, "nl", "  alias_candidate: {value}" },
+        { MessageId::ManualFocusExpectedRecordsLine, "pt-BR", "  expected_records: {value}" },
+        { MessageId::ManualFocusExpectedRecordsLine, "nl", "  expected_records: {value}" },
+        { MessageId::ManualFocusDbfExistsLine, "pt-BR", "  dbf_exists: {value}" },
+        { MessageId::ManualFocusDbfExistsLine, "nl", "  dbf_exists: {value}" },
+        { MessageId::ManualFocusPhysicalTableLine, "pt-BR", "  physical_table: {value}" },
+        { MessageId::ManualFocusPhysicalTableLine, "nl", "  physical_table: {value}" },
+        { MessageId::ManualFocusDetailFutureNoteLine, "pt-BR", "  nota: a exibição detalhada das linhas fica para uma melhoria futura, somente leitura." },
+        { MessageId::ManualFocusDetailFutureNoteLine, "nl", "  opmerking: de gedetailleerde rijweergave volgt in een latere, alleen-lezen uitbreiding." },
+        { MessageId::ManualUnsupportedSubcommand, "pt-BR", "subcomando de leitura não suportado. Use MANUAL USAGE." },
+        { MessageId::ManualUnsupportedSubcommand, "nl", "alleen-lezen subcommando niet ondersteund. Gebruik MANUAL USAGE." },
+        { MessageId::PrnUsageText, "pt-BR",
+            "Uso:\n"
+            "  PRN\n"
+            "  PRN USAGE\n"
+            "  PRN STATUS\n"
+            "  PRN SHOW\n"
+            "  PRN OFF\n"
+            "  PRN TO CONSOLE\n"
+            "  PRN TO SCREEN\n"
+            "  PRN TO FILE <path>\n"
+            "  PRN TO PRINTER\n"
+            "  PRN TO PRINTER <name>\n"
+            "  PRN TO NULL" },
+        { MessageId::PrnUsageText, "nl",
+            "Gebruik:\n"
+            "  PRN\n"
+            "  PRN USAGE\n"
+            "  PRN STATUS\n"
+            "  PRN SHOW\n"
+            "  PRN OFF\n"
+            "  PRN TO CONSOLE\n"
+            "  PRN TO SCREEN\n"
+            "  PRN TO FILE <path>\n"
+            "  PRN TO PRINTER\n"
+            "  PRN TO PRINTER <name>\n"
+            "  PRN TO NULL" },
+        { MessageId::PrnStatusLineText, "pt-BR", "PRN: {dest}" },
+        { MessageId::PrnStatusLineText, "nl", "PRN: {dest}" },
+        { MessageId::PrnFileLineText, "pt-BR", "  Arquivo    : {path}" },
+        { MessageId::PrnFileLineText, "nl", "  Bestand    : {path}" },
+        { MessageId::PrnPrinterDefaultLineText, "pt-BR", "  Impressora : (padrão do sistema)" },
+        { MessageId::PrnPrinterDefaultLineText, "nl", "  Printer    : (systeemstandaard)" },
+        { MessageId::PrnPrinterNamedLineText, "pt-BR", "  Impressora : {name}" },
+        { MessageId::PrnPrinterNamedLineText, "nl", "  Printer    : {name}" },
+        { MessageId::PrnPrinterJobLineText, "pt-BR", "  Trabalho   : somente preparado (envio ao sistema operacional desativado)" },
+        { MessageId::PrnPrinterJobLineText, "nl", "  Printtaak  : alleen klaargezet (doorgifte aan het besturingssysteem uitgeschakeld)" },
+        { MessageId::PrnAlternateLineText, "pt-BR", "  Alternativo: {value}" },
+        { MessageId::PrnAlternateLineText, "nl", "  Alternatief: {value}" },
+        { MessageId::PrnPagingLineText, "pt-BR", "  Paginação  : {state}" },
+        { MessageId::PrnPagingLineText, "nl", "  Paginering : {state}" },
+        { MessageId::PrnFileUsageText, "pt-BR", "Uso: PRN TO FILE <path>" },
+        { MessageId::PrnFileUsageText, "nl", "Gebruik: PRN TO FILE <path>" },
+        { MessageId::PrnFileOpenFailedText, "pt-BR", "PRN: falha ao abrir o arquivo: {path}" },
+        { MessageId::PrnFileOpenFailedText, "nl", "PRN: bestand openen mislukt: {path}" },
+        { MessageId::PrnPrinterConfigureFailedText, "pt-BR", "PRN: falha ao configurar a impressora de destino." },
+        { MessageId::PrnPrinterConfigureFailedText, "nl", "PRN: doelprinter instellen mislukt." },
+        { MessageId::BangUsageText, "pt-BR",
+            "Uso:\n"
+            "  BANG\n"
+            "  BANG USAGE\n"
+            "  BANG <command>\n"
+            "  !\n"
+            "  ! <command>\n"
+            "Notas:\n"
+            "  - BANG sem argumentos abre um shell interativo do sistema.\n"
+            "  - BANG <command> executa um comando do shell do sistema." },
+        { MessageId::BangUsageText, "nl",
+            "Gebruik:\n"
+            "  BANG\n"
+            "  BANG USAGE\n"
+            "  BANG <command>\n"
+            "  !\n"
+            "  ! <command>\n"
+            "Opmerkingen:\n"
+            "  - BANG zonder argumenten start een interactieve systeemshell.\n"
+            "  - BANG <command> voert een commando van de systeemshell uit." },
+        { MessageId::BellUsageText, "pt-BR",
+            "Uso:\n"
+            "  BELL\n"
+            "  BELL USAGE\n"
+            "  BELL ON\n"
+            "  BELL OFF" },
+        { MessageId::BellUsageText, "nl",
+            "Gebruik:\n"
+            "  BELL\n"
+            "  BELL USAGE\n"
+            "  BELL ON\n"
+            "  BELL OFF" },
+        { MessageId::BellRungText, "pt-BR", "Campainha tocada." },
+        { MessageId::BellRungText, "nl", "Geluidssignaal gegeven." },
+        { MessageId::BellIsOffText, "pt-BR", "A campainha está OFF." },
+        { MessageId::BellIsOffText, "nl", "Het geluidssignaal is OFF." },
+        { MessageId::BellStatusText, "pt-BR", "A campainha está {state}" },
+        { MessageId::BellStatusText, "nl", "Het geluidssignaal is {state}" },
+        { MessageId::CloseUsageText, "pt-BR",
+            "Uso:\n"
+            "  CLOSE USAGE\n"
+            "  CLOSE\n"
+            "  CLOSE ALL\n"
+            "Notas:\n"
+            "  - CLOSE fecha a área de trabalho atual.\n"
+            "  - CLOSE ALL remove todas as relações antes de fechar a área de trabalho atual.\n"
+            "  - Com alterações pendentes no buffer da tabela, pode haver pergunta ou cancelamento do fechamento." },
+        { MessageId::CloseUsageText, "nl",
+            "Gebruik:\n"
+            "  CLOSE USAGE\n"
+            "  CLOSE\n"
+            "  CLOSE ALL\n"
+            "Opmerkingen:\n"
+            "  - CLOSE sluit het huidige werkgebied.\n"
+            "  - CLOSE ALL wist alle relaties voordat het huidige werkgebied sluit.\n"
+            "  - Bij niet-vastgelegde wijzigingen in de tabelbuffer kan om bevestiging worden gevraagd of het sluiten worden geannuleerd." },
+        { MessageId::CloseCanceledText, "pt-BR", "CLOSE cancelado." },
+        { MessageId::CloseCanceledText, "nl", "CLOSE geannuleerd." },
+        { MessageId::CloseCompletedText, "pt-BR", "Fechado." },
+        { MessageId::CloseCompletedText, "nl", "Gesloten." },
+        { MessageId::CdxUsageText, "pt-BR",
+            "Uso:\n"
+            "  CDX USAGE\n"
+            "  CDX INFO [<path.cdx>]\n"
+            "  CDX TAGS [<path.cdx>]\n"
+            "  CDX CREATE [<path.cdx>]\n"
+            "  CDX ADDTAG <name> [<path.cdx>]\n"
+            "  CDX DROPTAG <name> [<path.cdx>]\n"
+            "Notas:\n"
+            "  - CDX sem argumentos mostra a ajuda.\n"
+            "  - CREATE recusa sobrescrever um arquivo CDX existente.\n"
+            "  - INFO/TAGS consultam metadados; ADDTAG/DROPTAG alteram os metadados das tags.\n"
+            "  - ADDTAG requer uma TABELA ABERTA e recusa um <name> que não seja um dos seus campos: uma tag É um nome de campo, e BUILDLMDB constrói cada tag a partir do campo de mesmo nome." },
+        { MessageId::CdxUsageText, "nl",
+            "Gebruik:\n"
+            "  CDX USAGE\n"
+            "  CDX INFO [<path.cdx>]\n"
+            "  CDX TAGS [<path.cdx>]\n"
+            "  CDX CREATE [<path.cdx>]\n"
+            "  CDX ADDTAG <name> [<path.cdx>]\n"
+            "  CDX DROPTAG <name> [<path.cdx>]\n"
+            "Opmerkingen:\n"
+            "  - CDX zonder argumenten toont de hulp.\n"
+            "  - CREATE weigert een bestaand CDX-bestand te overschrijven.\n"
+            "  - INFO/TAGS bekijken metadata; ADDTAG/DROPTAG wijzigen de tagmetadata.\n"
+            "  - ADDTAG vereist een GEOPENDE TABEL en weigert een <name> die geen veld ervan is: een tag IS een veldnaam, en BUILDLMDB bouwt elke tag uit het veld met die naam." },
+        { MessageId::CdxCreateUnableResolvePathText, "pt-BR", "não foi possível determinar o caminho." },
+        { MessageId::CdxCreateUnableResolvePathText, "nl", "het pad kan niet worden bepaald." },
+        { MessageId::CdxCreateFileExistsText, "pt-BR", "o arquivo já existe: \"{path}\"" },
+        { MessageId::CdxCreateFileExistsText, "nl", "bestand bestaat al: \"{path}\"" },
+        { MessageId::CdxCreateOpenFailedText, "pt-BR", "falha ao abrir ou criar." },
+        { MessageId::CdxCreateOpenFailedText, "nl", "openen of maken mislukt." },
+        { MessageId::CdxCreatedText, "pt-BR", "criado: \"{path}\"" },
+        { MessageId::CdxCreatedText, "nl", "gemaakt: \"{path}\"" },
+        { MessageId::CdxFileNotFoundText, "pt-BR", "arquivo não encontrado: \"{path}\"" },
+        { MessageId::CdxFileNotFoundText, "nl", "bestand niet gevonden: \"{path}\"" },
+        { MessageId::CdxUnableOpenText, "pt-BR", "não foi possível abrir: \"{path}\"" },
+        { MessageId::CdxUnableOpenText, "nl", "kan niet worden geopend: \"{path}\"" },
+        { MessageId::CdxInfoInvalidHeaderText, "pt-BR", "cabeçalho inválido." },
+        { MessageId::CdxInfoInvalidHeaderText, "nl", "ongeldige header." },
+        { MessageId::CdxInfoFileLineText, "pt-BR", "Arq. CDX : {path}" },
+        { MessageId::CdxInfoFileLineText, "nl", "CDX-best.: {path}" },
+        { MessageId::CdxInfoTagsLineText, "pt-BR", "Tags     : {count}" },
+        { MessageId::CdxInfoTagsLineText, "nl", "Tags     : {count}" },
+        { MessageId::CdxInfoTagLineText, "pt-BR", "  [{tag_id}] {name}  root_off={root_off}  recs={recs}" },
+        { MessageId::CdxInfoTagLineText, "nl", "  [{tag_id}] {name}  root_off={root_off}  recs={recs}" },
+        { MessageId::CdxTagsReadFailedText, "pt-BR", "falha ao ler." },
+        { MessageId::CdxTagsReadFailedText, "nl", "lezen mislukt." },
+        { MessageId::CdxNoTagsText, "pt-BR", "(nenhuma tag)" },
+        { MessageId::CdxNoTagsText, "nl", "(geen tags)" },
+        { MessageId::CdxTagLineText, "pt-BR", "  [{tag_id}] {name}" },
+        { MessageId::CdxTagLineText, "nl", "  [{tag_id}] {name}" },
+        { MessageId::CdxAddTagMissingNameText, "pt-BR", "falta <name>." },
+        { MessageId::CdxAddTagMissingNameText, "nl", "<name> ontbreekt." },
+        { MessageId::CdxAddTagUnableResolvePathText, "pt-BR", "não foi possível determinar o caminho." },
+        { MessageId::CdxAddTagUnableResolvePathText, "nl", "het pad kan niet worden bepaald." },
+        { MessageId::CdxAddTagOpenFailedText, "pt-BR", "falha ao abrir." },
+        { MessageId::CdxAddTagOpenFailedText, "nl", "openen mislukt." },
+        { MessageId::CdxAddTagAlreadyExistsText, "pt-BR", "a tag já existe." },
+        { MessageId::CdxAddTagAlreadyExistsText, "nl", "tag bestaat al." },
+        { MessageId::CdxAddTagAddedText, "pt-BR", "adicionada '{tag}'." },
+        { MessageId::CdxAddTagAddedText, "nl", "'{tag}' toegevoegd." },
+        { MessageId::CdxDropTagMissingNameText, "pt-BR", "falta <name>." },
+        { MessageId::CdxDropTagMissingNameText, "nl", "<name> ontbreekt." },
+        { MessageId::CdxDropTagUnableResolvePathText, "pt-BR", "não foi possível determinar o caminho." },
+        { MessageId::CdxDropTagUnableResolvePathText, "nl", "het pad kan niet worden bepaald." },
+        { MessageId::CdxDropTagOpenFailedText, "pt-BR", "falha ao abrir." },
+        { MessageId::CdxDropTagOpenFailedText, "nl", "openen mislukt." },
+        { MessageId::CdxDropTagNotFoundText, "pt-BR", "não encontrado." },
+        { MessageId::CdxDropTagNotFoundText, "nl", "niet gevonden." },
+        { MessageId::CdxDropTagRemovedText, "pt-BR", "removida '{tag}'." },
+        { MessageId::CdxDropTagRemovedText, "nl", "'{tag}' verwijderd." },
+        { MessageId::CdxUnknownSubcommandText, "pt-BR", "subcomando desconhecido: {subcommand}" },
+        { MessageId::CdxUnknownSubcommandText, "nl", "onbekend subcommando: {subcommand}" },
+        { MessageId::CnxUsageText, "pt-BR",
+            "Uso:\n"
+            "  CNX USAGE\n"
+            "  CNX INFO [<path.cnx>]\n"
+            "  CNX TAGS [<path.cnx>]\n"
+            "  CNX CREATE [<path.cnx>]\n"
+            "  CNX ADDTAG <name> [<path.cnx>]\n"
+            "  CNX DROPTAG <name> [<path.cnx>]\n"
+            "  CNX WALK <tag> [<path.cnx>]\n"
+            "  CNX TRACE <tag> [<path.cnx>]\n"
+            "Notas:\n"
+            "  - CNX sem argumentos mostra a ajuda.\n"
+            "  - CREATE recusa sobrescrever um arquivo CNX existente.\n"
+            "  - INFO/TAGS/WALK/TRACE consultam metadados; ADDTAG/DROPTAG alteram os metadados das tags.\n"
+            "  - ADDTAG requer uma TABELA ABERTA e recusa um <name> que não seja um dos seus campos: uma tag É um nome de campo, e nenhum caminho de construção avisará depois -- REBUILD informa OK para cada tag do diretório." },
+        { MessageId::CnxUsageText, "nl",
+            "Gebruik:\n"
+            "  CNX USAGE\n"
+            "  CNX INFO [<path.cnx>]\n"
+            "  CNX TAGS [<path.cnx>]\n"
+            "  CNX CREATE [<path.cnx>]\n"
+            "  CNX ADDTAG <name> [<path.cnx>]\n"
+            "  CNX DROPTAG <name> [<path.cnx>]\n"
+            "  CNX WALK <tag> [<path.cnx>]\n"
+            "  CNX TRACE <tag> [<path.cnx>]\n"
+            "Opmerkingen:\n"
+            "  - CNX zonder argumenten toont de hulp.\n"
+            "  - CREATE weigert een bestaand CNX-bestand te overschrijven.\n"
+            "  - INFO/TAGS/WALK/TRACE bekijken metadata; ADDTAG/DROPTAG wijzigen de tagmetadata.\n"
+            "  - ADDTAG vereist een GEOPENDE TABEL en weigert een <name> die geen veld ervan is: een tag IS een veldnaam, en geen van beide bouwpaden meldt dat later -- REBUILD meldt OK voor elke tag in de lijst." },
+        { MessageId::CnxCreateUnableResolvePathText, "pt-BR", "não foi possível determinar o caminho." },
+        { MessageId::CnxCreateUnableResolvePathText, "nl", "het pad kan niet worden bepaald." },
+        { MessageId::CnxCreateFileExistsText, "pt-BR", "o arquivo já existe: \"{path}\"" },
+        { MessageId::CnxCreateFileExistsText, "nl", "bestand bestaat al: \"{path}\"" },
+        { MessageId::CnxCreateOpenFailedText, "pt-BR", "falha ao abrir ou criar." },
+        { MessageId::CnxCreateOpenFailedText, "nl", "openen of maken mislukt." },
+        { MessageId::CnxCreatedText, "pt-BR", "criado: \"{path}\"" },
+        { MessageId::CnxCreatedText, "nl", "gemaakt: \"{path}\"" },
+        { MessageId::CnxFileNotFoundText, "pt-BR", "arquivo não encontrado: \"{path}\"" },
+        { MessageId::CnxFileNotFoundText, "nl", "bestand niet gevonden: \"{path}\"" },
+        { MessageId::CnxUnableOpenText, "pt-BR", "não foi possível abrir: \"{path}\"" },
+        { MessageId::CnxUnableOpenText, "nl", "kan niet worden geopend: \"{path}\"" },
+        { MessageId::CnxInfoInvalidHeaderText, "pt-BR", "cabeçalho inválido." },
+        { MessageId::CnxInfoInvalidHeaderText, "nl", "ongeldige header." },
+        { MessageId::CnxInfoFileLineText, "pt-BR", "Arq. CNX : {path}" },
+        { MessageId::CnxInfoFileLineText, "nl", "CNX-best.: {path}" },
+        { MessageId::CnxInfoTagsLineText, "pt-BR", "Tags     : {count}" },
+        { MessageId::CnxInfoTagsLineText, "nl", "Tags     : {count}" },
+        { MessageId::CnxInfoTagLineText, "pt-BR", "  [{tag_id}] {name}  root_off={root_off}  recs={recs}" },
+        { MessageId::CnxInfoTagLineText, "nl", "  [{tag_id}] {name}  root_off={root_off}  recs={recs}" },
+        { MessageId::CnxTagsReadFailedText, "pt-BR", "falha ao ler." },
+        { MessageId::CnxTagsReadFailedText, "nl", "lezen mislukt." },
+        { MessageId::CnxNoTagsText, "pt-BR", "(nenhuma tag)" },
+        { MessageId::CnxNoTagsText, "nl", "(geen tags)" },
+        { MessageId::CnxTagLineText, "pt-BR", "  [{tag_id}] {name}" },
+        { MessageId::CnxTagLineText, "nl", "  [{tag_id}] {name}" },
+        { MessageId::CnxWalkMissingTagText, "pt-BR", "falta <tag>." },
+        { MessageId::CnxWalkMissingTagText, "nl", "<tag> ontbreekt." },
+        { MessageId::CnxWalkUnableResolvePathText, "pt-BR", "não foi possível determinar o caminho." },
+        { MessageId::CnxWalkUnableResolvePathText, "nl", "het pad kan niet worden bepaald." },
+        { MessageId::CnxWalkUnableOpenText, "pt-BR", "não foi possível abrir: \"{path}\"" },
+        { MessageId::CnxWalkUnableOpenText, "nl", "kan niet worden geopend: \"{path}\"" },
+        { MessageId::CnxWalkReadTagDirectoryFailedText, "pt-BR", "falha ao ler o diretório de tags." },
+        { MessageId::CnxWalkReadTagDirectoryFailedText, "nl", "taglijst lezen mislukt." },
+        { MessageId::CnxWalkTagNotFoundText, "pt-BR", "tag não encontrada: {tag}" },
+        { MessageId::CnxWalkTagNotFoundText, "nl", "tag niet gevonden: {tag}" },
+        { MessageId::CnxWalkFileSummaryText, "pt-BR", "file=\"{path}\"  tag={tag}  root_off={root_off}  stats_rec={stats_rec}" },
+        { MessageId::CnxWalkFileSummaryText, "nl", "file=\"{path}\"  tag={tag}  root_off={root_off}  stats_rec={stats_rec}" },
+        { MessageId::CnxWalkPageSizeText, "pt-BR", "page_size={size}" },
+        { MessageId::CnxWalkPageSizeText, "nl", "page_size={size}" },
+        { MessageId::CnxWalkRootZeroText, "pt-BR", "root_page_off é 0" },
+        { MessageId::CnxWalkRootZeroText, "nl", "root_page_off is 0" },
+        { MessageId::CnxAddTagMissingNameText, "pt-BR", "falta <name>." },
+        { MessageId::CnxAddTagMissingNameText, "nl", "<name> ontbreekt." },
+        { MessageId::CnxAddTagUnableResolvePathText, "pt-BR", "não foi possível determinar o caminho." },
+        { MessageId::CnxAddTagUnableResolvePathText, "nl", "het pad kan niet worden bepaald." },
+        { MessageId::CnxAddTagOpenFailedText, "pt-BR", "falha ao abrir." },
+        { MessageId::CnxAddTagOpenFailedText, "nl", "openen mislukt." },
+        { MessageId::CnxAddTagAlreadyExistsText, "pt-BR", "a tag já existe." },
+        { MessageId::CnxAddTagAlreadyExistsText, "nl", "tag bestaat al." },
+        { MessageId::CnxAddTagAddedText, "pt-BR", "adicionada '{tag}'." },
+        { MessageId::CnxAddTagAddedText, "nl", "'{tag}' toegevoegd." },
+        { MessageId::CnxDropTagMissingNameText, "pt-BR", "falta <name>." },
+        { MessageId::CnxDropTagMissingNameText, "nl", "<name> ontbreekt." },
+        { MessageId::CnxDropTagUnableResolvePathText, "pt-BR", "não foi possível determinar o caminho." },
+        { MessageId::CnxDropTagUnableResolvePathText, "nl", "het pad kan niet worden bepaald." },
+        { MessageId::CnxDropTagOpenFailedText, "pt-BR", "falha ao abrir." },
+        { MessageId::CnxDropTagOpenFailedText, "nl", "openen mislukt." },
+        { MessageId::CnxDropTagNotFoundText, "pt-BR", "não encontrado." },
+        { MessageId::CnxDropTagNotFoundText, "nl", "niet gevonden." },
+        { MessageId::CnxDropTagRemovedText, "pt-BR", "removida '{tag}'." },
+        { MessageId::CnxDropTagRemovedText, "nl", "'{tag}' verwijderd." },
+        { MessageId::CnxUnknownSubcommandText, "pt-BR", "subcomando desconhecido: {subcommand}" },
+        { MessageId::CnxUnknownSubcommandText, "nl", "onbekend subcommando: {subcommand}" },
+        { MessageId::ClearUsageText, "pt-BR",
+            "Uso:\n"
+            "  CLEAR USAGE\n"
+            "  CLEAR\n"
+            "  CLS\n"
+            "Notas:\n"
+            "  - Limpa somente a tela do console." },
+        { MessageId::ClearUsageText, "nl",
+            "Gebruik:\n"
+            "  CLEAR USAGE\n"
+            "  CLEAR\n"
+            "  CLS\n"
+            "Opmerkingen:\n"
+            "  - Wist alleen het consolescherm." },
+        { MessageId::VersionUsageText, "pt-BR",
+            "Uso:\n"
+            "  VERSION\n"
+            "  VERSION USAGE" },
+        { MessageId::VersionUsageText, "nl",
+            "Gebruik:\n"
+            "  VERSION\n"
+            "  VERSION USAGE" },
+        { MessageId::VersionBannerLineText, "pt-BR", "dottalk++ {version}  ({stamp})" },
+        { MessageId::VersionBannerLineText, "nl", "dottalk++ {version}  ({stamp})" },
+        { MessageId::VersionBuildLineText, "pt-BR", "DotTalk++ build {stamp}" },
+        { MessageId::VersionBuildLineText, "nl", "DotTalk++ build {stamp}" },
+        { MessageId::SqlverUsageText, "pt-BR",
+            "Uso:\n"
+            "  SQLVER\n"
+            "  SQLVER USAGE" },
+        { MessageId::SqlverUsageText, "nl",
+            "Gebruik:\n"
+            "  SQLVER\n"
+            "  SQLVER USAGE" },
+        { MessageId::SqlverAvailableLineText, "pt-BR", "SQLite disponível: 1, versão: {version}" },
+        { MessageId::SqlverAvailableLineText, "nl", "SQLite beschikbaar: 1, versie: {version}" },
+        { MessageId::SqlverUnavailableLineText, "pt-BR", "SQLite disponível: 0" },
+        { MessageId::SqlverUnavailableLineText, "nl", "SQLite beschikbaar: 0" },
+        { MessageId::ShutdownUsageText, "pt-BR",
+            "Uso:\n"
+            "  SHUTDOWN\n"
+            "  SHUTDOWN USAGE\n"
+            "Notas:\n"
+            "  - SHUTDOWN sem argumentos executa shutdown.ini, se existir.\n"
+            "  - SHUTDOWN USAGE mostra esta ajuda e não executa shutdown.ini." },
+        { MessageId::ShutdownUsageText, "nl",
+            "Gebruik:\n"
+            "  SHUTDOWN\n"
+            "  SHUTDOWN USAGE\n"
+            "Opmerkingen:\n"
+            "  - SHUTDOWN zonder argumenten voert shutdown.ini uit als het bestaat.\n"
+            "  - SHUTDOWN USAGE toont deze hulp en voert shutdown.ini niet uit." },
+        { MessageId::ShutdownUnableOpenText, "pt-BR", "SHUTDOWN: não foi possível abrir {path}" },
+        { MessageId::ShutdownUnableOpenText, "nl", "SHUTDOWN: {path} kan niet worden geopend" },
+        { MessageId::ShutdownProcessingText, "pt-BR", "SHUTDOWN: processando {path}" },
+        { MessageId::ShutdownProcessingText, "nl", "SHUTDOWN: {path} wordt verwerkt" },
+        { MessageId::ShutdownLineFailedText, "pt-BR", "SHUTDOWN: {file}:{line}: {detail}" },
+        { MessageId::ShutdownLineFailedText, "nl", "SHUTDOWN: {file}:{line}: {detail}" },
+        { MessageId::ShutdownLineUnknownErrorText, "pt-BR", "SHUTDOWN: {file}:{line}: erro desconhecido" },
+        { MessageId::ShutdownLineUnknownErrorText, "nl", "SHUTDOWN: {file}:{line}: onbekende fout" },
+        { MessageId::ShutdownNoIniFoundText, "pt-BR", "SHUTDOWN: nenhum shutdown.ini encontrado em {path}" },
+        { MessageId::ShutdownNoIniFoundText, "nl", "SHUTDOWN: geen shutdown.ini gevonden in {path}" },
+        { MessageId::ShutdownProcessingFailedText, "pt-BR", "SHUTDOWN: falha ao processar o ini: {detail}" },
+        { MessageId::ShutdownProcessingFailedText, "nl", "SHUTDOWN: ini verwerken mislukt: {detail}" },
+        { MessageId::ShutdownProcessingFailedUnknownText, "pt-BR", "SHUTDOWN: falha ao processar o ini (erro desconhecido)" },
+        { MessageId::ShutdownProcessingFailedUnknownText, "nl", "SHUTDOWN: ini verwerken mislukt (onbekende fout)" },
+        { MessageId::SelectUsageText, "pt-BR",
+            "Uso:\n"
+            "  SELECT USAGE\n"
+            "  SELECT <0..{max_slot}>\n"
+            "  SELECT <name>\n"
+            "  SELECT <table.dbf>" },
+        { MessageId::SelectUsageText, "nl",
+            "Gebruik:\n"
+            "  SELECT USAGE\n"
+            "  SELECT <0..{max_slot}>\n"
+            "  SELECT <name>\n"
+            "  SELECT <table.dbf>" },
+        { MessageId::SelectEngineUnavailableText, "pt-BR", "SELECT: motor não disponível." },
+        { MessageId::SelectEngineUnavailableText, "nl", "SELECT: engine niet beschikbaar." },
+        { MessageId::SelectOutOfRangeText, "pt-BR", "SELECT: fora do intervalo (válido 0..{max_slot})." },
+        { MessageId::SelectOutOfRangeText, "nl", "SELECT: buiten bereik (geldig 0..{max_slot})." },
+        { MessageId::SelectNoAreaMatchesText, "pt-BR", "SELECT: nenhuma área corresponde a '{name}'. Use SELECT <0..{max_slot}> ou um nome conhecido." },
+        { MessageId::SelectNoAreaMatchesText, "nl", "SELECT: geen gebied komt overeen met '{name}'. Gebruik SELECT <0..{max_slot}> of een bekende naam." },
+        { MessageId::SelectSelectedAreaText, "pt-BR", "Área selecionada: {slot}." },
+        { MessageId::SelectSelectedAreaText, "nl", "Gebied {slot} geselecteerd." },
+        { MessageId::SelectCurrentAreaText, "pt-BR", "Área atual: {slot}" },
+        { MessageId::SelectCurrentAreaText, "nl", "Huidig gebied: {slot}" },
+        { MessageId::SelectCurrentAreaFileSummaryText, "pt-BR", "  Arquivo: {path}  Regs.: {recs}  Recno: {recno}" },
+        { MessageId::SelectCurrentAreaFileSummaryText, "nl", "  Bestand: {path}  Recs: {recs}  Recno: {recno}" },
+        { MessageId::QuitUsageText, "pt-BR",
+            "Uso:\n"
+            "  QUIT\n"
+            "  EXIT\n"
+            "Notas:\n"
+            "  Pede o encerramento normal do DotTalk++." },
+        { MessageId::QuitUsageText, "nl",
+            "Gebruik:\n"
+            "  QUIT\n"
+            "  EXIT\n"
+            "Opmerkingen:\n"
+            "  Vraagt om normaal afsluiten van DotTalk++." },
+        { MessageId::UnlockUsageText, "pt-BR",
+            "Uso:\n"
+            "  UNLOCK USAGE\n"
+            "  UNLOCK\n"
+            "  UNLOCK <recno>\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Exemplos:\n"
+            "  UNLOCK\n"
+            "  UNLOCK 10\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Notas:\n"
+            "  - UNLOCK USAGE não requer uma tabela aberta.\n"
+            "  - UNLOCK sem argumentos libera todos os bloqueios mantidos nesta tabela.\n"
+            "  - Um bloqueio que protege uma alteração pendente sob TABLE ON permanece até COMMIT ou ROLLBACK." },
+        { MessageId::UnlockUsageText, "nl",
+            "Gebruik:\n"
+            "  UNLOCK USAGE\n"
+            "  UNLOCK\n"
+            "  UNLOCK <recno>\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Voorbeelden:\n"
+            "  UNLOCK\n"
+            "  UNLOCK 10\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Opmerkingen:\n"
+            "  - UNLOCK USAGE vereist geen geopende tabel.\n"
+            "  - UNLOCK zonder argumenten geeft alle vergrendelingen op deze tabel vrij.\n"
+            "  - Een vergrendeling die een wachtende wijziging onder TABLE ON beschermt, blijft tot COMMIT of ROLLBACK." },
+        { MessageId::UnlockNoTableOpenText, "pt-BR", "UNLOCK: nenhuma tabela aberta." },
+        { MessageId::UnlockNoTableOpenText, "nl", "UNLOCK: geen tabel geopend." },
+        { MessageId::UnlockNoCurrentRecordText, "pt-BR", "UNLOCK: nenhum registro atual." },
+        { MessageId::UnlockNoCurrentRecordText, "nl", "UNLOCK: geen huidig record." },
+        { MessageId::UnlockRecordUnlockedText, "pt-BR", "UNLOCK: registro {recno} desbloqueado." },
+        { MessageId::UnlockRecordUnlockedText, "nl", "UNLOCK: record {recno} ontgrendeld." },
+        { MessageId::UnlockTableUnlockedText, "pt-BR", "UNLOCK: tabela desbloqueada." },
+        { MessageId::UnlockTableUnlockedText, "nl", "UNLOCK: tabel ontgrendeld." },
+        { MessageId::RefreshUsageText, "pt-BR",
+            "Uso:\n"
+            "  REFRESH\n"
+            "  REFRESH USAGE" },
+        { MessageId::RefreshUsageText, "nl",
+            "Gebruik:\n"
+            "  REFRESH\n"
+            "  REFRESH USAGE" },
+        { MessageId::RefreshNoTableOpenText, "pt-BR", "Nenhuma tabela aberta." },
+        { MessageId::RefreshNoTableOpenText, "nl", "Geen tabel geopend." },
+        { MessageId::RefreshMissingFilenameText, "pt-BR", "Falha ao atualizar: a tabela atual não tem filename()." },
+        { MessageId::RefreshMissingFilenameText, "nl", "Vernieuwen mislukt: de huidige tabel heeft geen filename()." },
+        { MessageId::RefreshFileNotFoundText, "pt-BR", "Falha ao atualizar: arquivo não encontrado: {path}" },
+        { MessageId::RefreshFileNotFoundText, "nl", "Vernieuwen mislukt: bestand niet gevonden: {path}" },
+        { MessageId::RefreshOrderRestoreWarningText, "pt-BR", "REFRESH aviso: falha ao restaurar a ordem: {detail}" },
+        { MessageId::RefreshOrderRestoreWarningText, "nl", "REFRESH waarschuwing: volgorde herstellen mislukt: {detail}" },
+        { MessageId::RefreshSuccessText, "pt-BR", "Atualizada {name} (registros: {count})." },
+        { MessageId::RefreshSuccessText, "nl", "{name} vernieuwd (records: {count})." },
+        { MessageId::RefreshFailedText, "pt-BR", "Falha ao atualizar: {detail}" },
+        { MessageId::RefreshFailedText, "nl", "Vernieuwen mislukt: {detail}" },
+        { MessageId::ErrorClearUsageText, "pt-BR",
+            "Uso:\n"
+            "  ERROR_CLEAR\n"
+            "  ERROR_CLEAR USAGE" },
+        { MessageId::ErrorClearUsageText, "nl",
+            "Gebruik:\n"
+            "  ERROR_CLEAR\n"
+            "  ERROR_CLEAR USAGE" },
+        { MessageId::ErrorClearStatusText, "pt-BR", "Último erro limpo." },
+        { MessageId::ErrorClearStatusText, "nl", "Laatste fout gewist." },
+        { MessageId::ErrorStatusUsageText, "pt-BR",
+            "Uso:\n"
+            "  ERROR_STATUS\n"
+            "  ERROR_STATUS USAGE" },
+        { MessageId::ErrorStatusUsageText, "nl",
+            "Gebruik:\n"
+            "  ERROR_STATUS\n"
+            "  ERROR_STATUS USAGE" },
+        { MessageId::ErrorStatusHeaderText, "pt-BR", "Último erro:" },
+        { MessageId::ErrorStatusHeaderText, "nl", "Laatste fout:" },
+        { MessageId::ErrorStatusSeverityLineText, "pt-BR", "  Gravidade: {value}" },
+        { MessageId::ErrorStatusSeverityLineText, "nl", "  Ernst    : {value}" },
+        { MessageId::ErrorStatusFacilityLineText, "pt-BR", "  Origem   : {value} ({hex})" },
+        { MessageId::ErrorStatusFacilityLineText, "nl", "  Bron     : {value} ({hex})" },
+        { MessageId::ErrorStatusNumberLineText, "pt-BR", "  Número   : {value}" },
+        { MessageId::ErrorStatusNumberLineText, "nl", "  Nummer   : {value}" },
+        { MessageId::ErrorStatusHresultLineText, "pt-BR", "  HRESULT  : {value}" },
+        { MessageId::ErrorStatusHresultLineText, "nl", "  HRESULT  : {value}" },
+        { MessageId::ErrorStatusMessageLineText, "pt-BR", "  Mensagem : {value}" },
+        { MessageId::ErrorStatusMessageLineText, "nl", "  Bericht  : {value}" },
+        { MessageId::ErrorTestUsageText, "pt-BR",
+            "Uso:\n"
+            "  ERROR_TEST\n"
+            "  ERROR_TEST USAGE" },
+        { MessageId::ErrorTestUsageText, "nl",
+            "Gebruik:\n"
+            "  ERROR_TEST\n"
+            "  ERROR_TEST USAGE" },
+        { MessageId::ErrorTestHeaderText, "pt-BR", "Autoteste do subsistema ERROR:" },
+        { MessageId::ErrorTestHeaderText, "nl", "Zelftest van het ERROR-subsysteem:" },
+        { MessageId::ErrorTestResultLineText, "pt-BR", "  {name} {result}" },
+        { MessageId::ErrorTestResultLineText, "nl", "  {name} {result}" },
+        { MessageId::ErrorTestPassedText, "pt-BR", "Todos os testes passaram." },
+        { MessageId::ErrorTestPassedText, "nl", "Alle tests geslaagd." },
+        { MessageId::ErrorTestFailedText, "pt-BR", "Um ou mais testes FALHARAM." },
+        { MessageId::ErrorTestFailedText, "nl", "Een of meer tests MISLUKT." },
+        { MessageId::ErrorTestOkLabel, "pt-BR", "OK" },
+        { MessageId::ErrorTestOkLabel, "nl", "OK" },
+        { MessageId::ErrorTestFailLabel, "pt-BR", "FAIL" },
+        { MessageId::ErrorTestFailLabel, "nl", "FAIL" },
+        { MessageId::LockUsageText, "pt-BR",
+            "Uso:\n"
+            "  LOCK USAGE           - mostra esta ajuda\n"
+            "  LOCK                 - bloqueia o registro atual\n"
+            "  LOCK <n>             - bloqueia o registro <n>\n"
+            "  LOCK ALL             - bloqueia toda a tabela\n"
+            "  LOCK TABLE           - bloqueia toda a tabela\n"
+            "  LOCK STATUS          - mostra o estado dos bloqueios\n"
+            "  LOCK WHO <n>         - mostra o dono do registro <n>" },
+        { MessageId::LockUsageText, "nl",
+            "Gebruik:\n"
+            "  LOCK USAGE           - toont deze hulp\n"
+            "  LOCK                 - vergrendelt het huidige record\n"
+            "  LOCK <n>             - vergrendelt record <n>\n"
+            "  LOCK ALL             - vergrendelt de hele tabel\n"
+            "  LOCK TABLE           - vergrendelt de hele tabel\n"
+            "  LOCK STATUS          - toont de status van de vergrendelingen\n"
+            "  LOCK WHO <n>         - toont de eigenaar van record <n>" },
+        { MessageId::LockStatusNoTableOpenText, "pt-BR", "LOCK STATUS: nenhuma tabela aberta." },
+        { MessageId::LockStatusNoTableOpenText, "nl", "LOCK STATUS: geen tabel geopend." },
+        { MessageId::LockStatusTableLineText, "pt-BR", "Tabela: {state}{owner_clause}" },
+        { MessageId::LockStatusTableLineText, "nl", "Tabel: {state}{owner_clause}" },
+        { MessageId::LockStatusRecordLineText, "pt-BR", "Registro {recno}: {state}{owner_clause}" },
+        { MessageId::LockStatusRecordLineText, "nl", "Record {recno}: {state}{owner_clause}" },
+        { MessageId::LockStateLockedText, "pt-BR", "LOCKED" },
+        { MessageId::LockStateLockedText, "nl", "LOCKED" },
+        { MessageId::LockStateUnlockedText, "pt-BR", "desbloqueado" },
+        { MessageId::LockStateUnlockedText, "nl", "ontgrendeld" },
+        { MessageId::LockOwnerClauseText, "pt-BR", " (dono {owner})" },
+        { MessageId::LockOwnerClauseText, "nl", " (eigenaar {owner})" },
+        { MessageId::LockWhoNoneText, "pt-BR", "LOCK WHO: nenhum bloqueio registrado para {recno}." },
+        { MessageId::LockWhoNoneText, "nl", "LOCK WHO: geen vergrendeling vastgelegd voor {recno}." },
+        { MessageId::LockWhoOwnedText, "pt-BR", "LOCK WHO: o registro {recno} pertence a {owner}" },
+        { MessageId::LockWhoOwnedText, "nl", "LOCK WHO: record {recno} is van {owner}" },
+        { MessageId::LockNoTableOpenText, "pt-BR", "LOCK: nenhuma tabela aberta." },
+        { MessageId::LockNoTableOpenText, "nl", "LOCK: geen tabel geopend." },
+        { MessageId::LockNoCurrentRecordText, "pt-BR", "LOCK: nenhum registro atual." },
+        { MessageId::LockNoCurrentRecordText, "nl", "LOCK: geen huidig record." },
+        { MessageId::LockRecordLockedText, "pt-BR", "LOCK: registro {recno} bloqueado." },
+        { MessageId::LockRecordLockedText, "nl", "LOCK: record {recno} vergrendeld." },
+        { MessageId::LockTableLockedText, "pt-BR", "LOCK: tabela bloqueada." },
+        { MessageId::LockTableLockedText, "nl", "LOCK: tabel vergrendeld." },
+        { MessageId::LockFailedText, "pt-BR", "LOCK: falhou ({detail})." },
+        { MessageId::LockFailedText, "nl", "LOCK: mislukt ({detail})." },
+        { MessageId::RecnoUsageText, "pt-BR",
+            "Uso:\n"
+            "  RECNO\n"
+            "  RECNO USAGE\n"
+            "  RECNO <n>" },
+        { MessageId::RecnoUsageText, "nl",
+            "Gebruik:\n"
+            "  RECNO\n"
+            "  RECNO USAGE\n"
+            "  RECNO <n>" },
+        { MessageId::RecnoOutOfRangeText, "pt-BR", "Número de registro fora do intervalo (1..{max})." },
+        { MessageId::RecnoOutOfRangeText, "nl", "Recordnummer buiten bereik (1..{max})." },
+        { MessageId::RecnoUnableNavigateText, "pt-BR", "Não foi possível ir para o registro {recno}." },
+        { MessageId::RecnoUnableNavigateText, "nl", "Kan niet naar record {recno} gaan." },
+        { MessageId::ShowIniUsageText, "pt-BR",
+            "Uso:\n"
+            "  SHOWINI\n"
+            "  SHOWINI USAGE\n"
+            "  SHOWINI <table-or-ini>\n"
+            "  SHOWINI PATH <ini-file>\n"
+            "Exemplos:\n"
+            "  SHOWINI\n"
+            "  SHOWINI students\n"
+            "  SHOWINI students.ini\n"
+            "  SHOWINI PATH d:\\data\\students.ini" },
+        { MessageId::ShowIniUsageText, "nl",
+            "Gebruik:\n"
+            "  SHOWINI\n"
+            "  SHOWINI USAGE\n"
+            "  SHOWINI <table-or-ini>\n"
+            "  SHOWINI PATH <ini-file>\n"
+            "Voorbeelden:\n"
+            "  SHOWINI\n"
+            "  SHOWINI students\n"
+            "  SHOWINI students.ini\n"
+            "  SHOWINI PATH d:\\data\\students.ini" },
+        { MessageId::ShowIniNoTableOpenText, "pt-BR", "SHOWINI: nenhuma tabela aberta." },
+        { MessageId::ShowIniNoTableOpenText, "nl", "SHOWINI: geen tabel geopend." },
+        { MessageId::ShowIniPathRequiresFilenameText, "pt-BR", "SHOWINI: PATH requer um nome de arquivo." },
+        { MessageId::ShowIniPathRequiresFilenameText, "nl", "SHOWINI: PATH vereist een bestandsnaam." },
+        { MessageId::ShowIniFileNotFoundText, "pt-BR", "SHOWINI: arquivo ini não encontrado: {path}" },
+        { MessageId::ShowIniFileNotFoundText, "nl", "SHOWINI: ini-bestand niet gevonden: {path}" },
+        { MessageId::ShowIniLoadFailedText, "pt-BR", "SHOWINI: falha ao carregar: {detail}" },
+        { MessageId::ShowIniLoadFailedText, "nl", "SHOWINI: laden mislukt: {detail}" },
+        { MessageId::ShowIniReportTitleText, "pt-BR", "INI SETTINGS REPORT" },
+        { MessageId::ShowIniReportTitleText, "nl", "INI SETTINGS REPORT" },
+        { MessageId::ShowIniFileLineText, "pt-BR", "Arquivo: {path}" },
+        { MessageId::ShowIniFileLineText, "nl", "Bestand: {path}" },
+        { MessageId::ShowIniSectionHeaderText, "pt-BR", "[{name}]" },
+        { MessageId::ShowIniSectionHeaderText, "nl", "[{name}]" },
+        { MessageId::ShowIniSectionDividerText, "pt-BR", "----------------------------------------" },
+        { MessageId::ShowIniSectionDividerText, "nl", "----------------------------------------" },
+        { MessageId::ShowIniKeyValueLineText, "pt-BR", "{key_padded} = {value}" },
+        { MessageId::ShowIniKeyValueLineText, "nl", "{key_padded} = {value}" },
+        { MessageId::CdxAddTagNoFileOpenText, "pt-BR", "nenhum arquivo aberto. Uma tag indica um CAMPO, então a tabela precisa estar aberta para verificar se ele existe. BUILDLMDB também a requer." },
+        { MessageId::CdxAddTagNoFileOpenText, "nl", "geen bestand geopend. Een tag noemt een VELD, dus de tabel moet open zijn om te controleren of het bestaat. BUILDLMDB vereist dat ook." },
+        { MessageId::CdxAddTagFieldNotFoundText, "pt-BR", "campo não encontrado: '{name}'. Uma tag CDX É um nome de campo -- BUILDLMDB constrói cada tag A PARTIR DO campo de mesmo nome --, então uma tag sem campo nunca poderia ser construída. Nada foi adicionado." },
+        { MessageId::CdxAddTagFieldNotFoundText, "nl", "veld niet gevonden: '{name}'. Een CDX-tag IS een veldnaam -- BUILDLMDB bouwt elke tag UIT het veld met die naam --, dus een tag zonder veld zou nooit gebouwd kunnen worden. Er is niets toegevoegd." },
+        { MessageId::CnxAddTagNoFileOpenText, "pt-BR", "nenhum arquivo aberto. Uma tag indica um CAMPO, então a tabela precisa estar aberta para verificar se ele existe. REBUILD também a requer." },
+        { MessageId::CnxAddTagNoFileOpenText, "nl", "geen bestand geopend. Een tag noemt een VELD, dus de tabel moet open zijn om te controleren of het bestaat. REBUILD vereist dat ook." },
+        { MessageId::CnxAddTagFieldNotFoundText, "pt-BR", "campo não encontrado: '{name}'. Uma tag CNX É um nome de campo, e nenhum caminho de construção avisará depois -- REBUILD informa OK para cada tag do diretório, aconteça o que acontecer. Nada foi adicionado." },
+        { MessageId::CnxAddTagFieldNotFoundText, "nl", "veld niet gevonden: '{name}'. Een CNX-tag IS een veldnaam, en geen van beide bouwpaden meldt dat later -- REBUILD meldt OK voor elke tag in de lijst, wat er ook gebeurt. Er is niets toegevoegd." },
+        { MessageId::DbareaOwningWorkspaceLineText, "pt-BR", "Espaço proprietário" },
+        { MessageId::DbareaOwningWorkspaceLineText, "nl", "Eigen werkruimte" },
+        { MessageId::DbareaCurrentWorkspaceLineText, "pt-BR", "Espaço atual" },
+        { MessageId::DbareaCurrentWorkspaceLineText, "nl", "Huidige werkruimte" },
+        { MessageId::GpsWorkspaceLineText, "pt-BR", "  Espaço de trabalho: proprietário {owner} (handle {owner_handle}) ... atual {current} (handle {current_handle})" },
+        { MessageId::GpsWorkspaceLineText, "nl", "  Werkruimte: eigenaar {owner} (handle {owner_handle}) ... huidige {current} (handle {current_handle})" },
+        { MessageId::RelDiagAddFailedOpenElsewhereText, "pt-BR", "falha ao adicionar ({area} está aberta no espaço {workspace}, não no atual)" },
+        { MessageId::RelDiagAddFailedOpenElsewhereText, "nl", "toevoegen mislukt ({area} is open in werkruimte {workspace}, niet in de huidige)" },
+        { MessageId::SetIndexEngineUsageText, "pt-BR",
+            "Uso:\n"
+            "  SET INDEXENGINE\n"
+            "  SET INDEXENGINE USAGE\n"
+            "  SET INDEXENGINE TO SORTED\n"
+            "  SET INDEXENGINE TO BPTREE" },
+        { MessageId::SetIndexEngineUsageText, "nl",
+            "Gebruik:\n"
+            "  SET INDEXENGINE\n"
+            "  SET INDEXENGINE USAGE\n"
+            "  SET INDEXENGINE TO SORTED\n"
+            "  SET INDEXENGINE TO BPTREE" },
+        { MessageId::SetIndexEngineStatusText, "pt-BR", "INDEXENGINE: {state}" },
+        { MessageId::SetIndexEngineStatusText, "nl", "INDEXENGINE: {state}" },
+        { MessageId::BuildLmdbBuilderBulkLine, "pt-BR", "construtor      bulk: {passes} passagens de leitura em blocos sobre {rows} registros, chaves ordenadas, gravação em sequência" },
+        { MessageId::BuildLmdbBuilderBulkLine, "nl", "bouwer          bulk: {passes} leesrondes in blokken over {rows} records, sleutels gesorteerd, achteraan geschreven" },
+        { MessageId::BuildLmdbBuilderRowwiseLine, "pt-BR", "construtor      linha a linha ({why})" },
+        { MessageId::BuildLmdbBuilderRowwiseLine, "nl", "bouwer          rij voor rij ({why})" },
+        { MessageId::BuildLmdbMapsizeRaisedLine, "pt-BR", "mapsize elevado para {value} por {entries} entradas de índice (MAPSIZE não informado)" },
+        { MessageId::BuildLmdbMapsizeRaisedLine, "nl", "mapsize verhoogd naar {value} voor {entries} indexitems (geen MAPSIZE opgegeven)" },
+        { MessageId::BuildLmdbMapGrownLine, "pt-BR", "mapa cheio ao gravar a tag {tag}; mapa ampliado para {value}, reconstruindo a tag" },
+        { MessageId::BuildLmdbMapGrownLine, "nl", "map vol bij het schrijven van tag {tag}; map vergroot naar {value}, tag wordt opnieuw opgebouwd" },
+        { MessageId::BuildLmdbRowwiseFallbackLine, "pt-BR", "a tag {tag} precisa de cerca de {need} MiB para ordenar, acima do limite de {cap} MiB (DOTTALK_BUILDLMDB_MEM_MIB); será construída linha a linha" },
+        { MessageId::BuildLmdbRowwiseFallbackLine, "nl", "tag {tag} heeft ongeveer {need} MiB nodig om te sorteren, boven de limiet van {cap} MiB (DOTTALK_BUILDLMDB_MEM_MIB); ze wordt rij voor rij gebouwd" },
+        { MessageId::BuildLmdbDoneOfTotal, "pt-BR", "pronto OK={count} de {total} tags reconstruídas." },
+        { MessageId::BuildLmdbDoneOfTotal, "nl", "klaar OK={count} van {total} tags opnieuw opgebouwd." },
+        { MessageId::BuildLmdbIncompleteLine, "pt-BR", "INCOMPLETO: OK={count} de {total} tags; não construídas: {tags}. O índice continua marcado para reconstrução; execute BUILDLMDB de novo." },
+        { MessageId::BuildLmdbIncompleteLine, "nl", "ONVOLLEDIG: OK={count} van {total} tags; niet gebouwd: {tags}. De index blijft gemarkeerd voor herbouw; voer BUILDLMDB opnieuw uit." },
+        { MessageId::BuildLmdbMarkSetFailedLine, "pt-BR", "não foi possível gravar a marca de reconstrução pendente antes da gravação: {detail}" },
+        { MessageId::BuildLmdbMarkSetFailedLine, "nl", "het teken 'herbouw nodig' kon niet vóór het schrijven worden gezet: {detail}" },
+        { MessageId::FieldsCaptionHeaderText, "pt-BR", "# Nome Tipo Tam Dec Rótulo" },
+        { MessageId::FieldsCaptionHeaderText, "nl", "# Naam Type Len Dec Bijschrift" },
+        { MessageId::TableExclusiveRefusedText, "pt-BR", "recusado -- a tabela está em uso ({detail}). Este comando substitui os arquivos da tabela e precisa dela com exclusividade; nada foi alterado." },
+        { MessageId::TableExclusiveRefusedText, "nl", "geweigerd -- de tabel is in gebruik ({detail}). Dit commando vervangt de bestanden van de tabel en heeft haar exclusief nodig; er is niets gewijzigd." },
+        { MessageId::IndexUpkeepOpenText, "pt-BR", "{file} continua aberto: as gravações o mantêm atualizado (ordem física)." },
+        { MessageId::IndexUpkeepOpenText, "nl", "{file} blijft open: schrijfacties houden het actueel (fysieke volgorde)." },
+        { MessageId::IndexUpkeepFailedText, "pt-BR", "não foi possível abrir {file} ({detail}); as gravações aqui não o atualizarão. Reconstrua-o com BUILDLMDB (CNX: REBUILD) antes de confiar em sua ordem ou em SEEK." },
+        { MessageId::IndexUpkeepFailedText, "nl", "{file} kan niet worden geopend ({detail}); schrijfacties hier werken het niet bij. Bouw het opnieuw op met BUILDLMDB (CNX: REBUILD) voordat u op de volgorde of SEEK vertrouwt." },
+        { MessageId::FuncDepth, "pt-BR", "A chamada a {name} excede a profundidade máxima de chamadas de {limit}." },
+        { MessageId::FuncDepth, "nl", "Aanroep van {name} overschrijdt de maximale aanroepdiepte van {limit}." },
+        { MessageId::FuncParamCount, "pt-BR", "{name}: argumentos esperados {expected}, recebidos {actual}." },
+        { MessageId::FuncParamCount, "nl", "{name}: verwachte argumenten {expected}, gekregen {actual}." },
+        { MessageId::FuncUndefined, "pt-BR", "Nenhuma função chamada {name} está definida." },
+        { MessageId::FuncUndefined, "nl", "Er is geen functie {name} gedefinieerd." },
+        { MessageId::FuncRedefineBuiltin, "pt-BR", "{name} é uma função interna e não pode ser redefinida." },
+        { MessageId::FuncRedefineBuiltin, "nl", "{name} is een ingebouwde functie en kan niet opnieuw worden gedefinieerd." },
+        { MessageId::LocalOutsideFrame, "pt-BR", "LOCAL só é permitido dentro de uma função." },
+        { MessageId::LocalOutsideFrame, "nl", "LOCAL is alleen toegestaan binnen een functie." },
+        { MessageId::FuncSyntax, "pt-BR", "Definição de função inválida: {reason}." },
+        { MessageId::FuncSyntax, "nl", "Ongeldige functiedefinitie: {reason}." },
+        { MessageId::FuncNameConflict, "pt-BR", "{name} já está definida por {origin}." },
+        { MessageId::FuncNameConflict, "nl", "{name} is al gedefinieerd door {origin}." },
+        { MessageId::FuncDefineContext, "pt-BR", "Uma função não pode ser definida {context}." },
+        { MessageId::FuncDefineContext, "nl", "Een functie kan niet worden gedefinieerd {context}." },
+        { MessageId::FuncCallContext, "pt-BR", "A função de usuário {name} não pode ser chamada em {context}." },
+        { MessageId::FuncCallContext, "nl", "Gebruikersfunctie {name} kan niet worden aangeroepen in {context}." },
+        { MessageId::FuncBlockInBody, "pt-BR", "{command} ainda não é permitido no corpo de uma função." },
+        { MessageId::FuncBlockInBody, "nl", "{command} is nog niet toegestaan in de inhoud van een functie." },
+        { MessageId::LocalRedeclared, "pt-BR", "A variável {name} já está declarada nesta função." },
+        { MessageId::LocalRedeclared, "nl", "Variabele {name} is al gedeclareerd in deze functie." },
+        { MessageId::ReturnOutsideFrame, "pt-BR", "RETURN só é permitido dentro de uma função." },
+        { MessageId::ReturnOutsideFrame, "nl", "RETURN is alleen toegestaan binnen een functie." },
+        { MessageId::FuncSite, "pt-BR", "{message} ({site})" },
+        { MessageId::FuncSite, "nl", "{message} ({site})" },
+        { MessageId::FuncListHeader, "pt-BR", "Funções de usuário ({count}):" },
+        { MessageId::FuncListHeader, "nl", "Gebruikersfuncties ({count}):" },
+        { MessageId::FuncListEmpty, "pt-BR", "Nenhuma função de usuário definida." },
+        { MessageId::FuncListEmpty, "nl", "Geen gebruikersfuncties gedefinieerd." },
+        { MessageId::FuncListRow, "pt-BR", "  {name}  arity={arity}  lines={lines}  origin={origin}  defined={site}" },
+        { MessageId::FuncListRow, "nl", "  {name}  arity={arity}  lines={lines}  origin={origin}  defined={site}" },
+        { MessageId::FuncInfoSignature, "pt-BR", "  signature={signature}  active={active}" },
+        { MessageId::FuncInfoSignature, "nl", "  signature={signature}  active={active}" },
+        { MessageId::FuncUsage, "pt-BR",
+            "Uso:\n"
+            "  FUNCTION <name>([$p1[, $p2 ...]])\n"
+            "      <linhas do corpo>\n"
+            "  ENDFUNC\n"
+            "  LOCAL $name[, $name ...]\n"
+            "  RETURN [<expression>]\n"
+            "  FUNCTION LIST\n"
+            "  FUNCTION INFO <name>\n"
+            "  FUNCTION USAGE" },
+        { MessageId::FuncUsage, "nl",
+            "Gebruik:\n"
+            "  FUNCTION <name>([$p1[, $p2 ...]])\n"
+            "      <regels van de inhoud>\n"
+            "  ENDFUNC\n"
+            "  LOCAL $name[, $name ...]\n"
+            "  RETURN [<expression>]\n"
+            "  FUNCTION LIST\n"
+            "  FUNCTION INFO <name>\n"
+            "  FUNCTION USAGE" },
+        { MessageId::ArrayExpected, "pt-BR", "{target} não é um array." },
+        { MessageId::ArrayExpected, "nl", "{target} is geen array." },
+        { MessageId::ArrayIndexType, "pt-BR", "O índice de array {index} não é um inteiro exato." },
+        { MessageId::ArrayIndexType, "nl", "Array-index {index} is geen exact geheel getal." },
+        { MessageId::ArrayIndexRange, "pt-BR", "O índice de array {index} está fora do intervalo válido 1..{length}." },
+        { MessageId::ArrayIndexRange, "nl", "Array-index {index} valt buiten het geldige bereik 1..{length}." },
+        { MessageId::ArrayIntermediateType, "pt-BR", "O elemento {index} de {target} não é um array e não pode ser indexado." },
+        { MessageId::ArrayIntermediateType, "nl", "Element {index} van {target} is geen array en kan niet worden geïndexeerd." },
+        { MessageId::ArrayCycle, "pt-BR", "Não é possível guardar este array em {target}: o array conteria a si mesmo." },
+        { MessageId::ArrayCycle, "nl", "Deze array kan niet in {target} worden opgeslagen: de array zou zichzelf bevatten." },
+        { MessageId::ScriptUnclosedBlockWarning, "pt-BR", "SCRIPT: {file}:{line}: aviso: o bloco {opener} não está fechado; falta {closer} antes do fim do script." },
+        { MessageId::ScriptUnclosedBlockWarning, "nl", "SCRIPT: {file}:{line}: waarschuwing: blok {opener} is niet gesloten; {closer} ontbreekt voor het einde van het script." },
+        { MessageId::ScriptUnclosedBlockError, "pt-BR", "SCRIPT: {file}:{line}: erro: o bloco {opener} não está fechado; falta {closer} antes do fim do script." },
+        { MessageId::ScriptUnclosedBlockError, "nl", "SCRIPT: {file}:{line}: fout: blok {opener} is niet gesloten; {closer} ontbreekt voor het einde van het script." },
+        { MessageId::SetModeQuery, "pt-BR", "MODE: {mode} (somente nesta sessão)." },
+        { MessageId::SetModeQuery, "nl", "MODE: {mode} (alleen deze sessie)." },
+        { MessageId::SetModeExpected, "pt-BR", "SET MODE: esperava-se NATIVE, SQL ou OTHER." },
+        { MessageId::SetModeExpected, "nl", "SET MODE: NATIVE, SQL of OTHER verwacht." },
+        { MessageId::SetModeTrailing, "pt-BR", "SET MODE: entrada sobrando inesperada '{input}'." },
+        { MessageId::SetModeTrailing, "nl", "SET MODE: onverwachte extra invoer '{input}'." },
+        { MessageId::SetModeTransaction, "pt-BR", "SET MODE: execute antes COMMIT ou ROLLBACK da transação SQL ativa." },
+        { MessageId::SetModeTransaction, "nl", "SET MODE: voer eerst COMMIT of ROLLBACK uit voor de actieve SQL-transactie." },
+        { MessageId::SetModeInvalid, "pt-BR", "SET MODE: esperava-se NATIVE, SQL ou OTHER (recebido '{value}')." },
+        { MessageId::SetModeInvalid, "nl", "SET MODE: NATIVE, SQL of OTHER verwacht (gekregen '{value}')." },
+        { MessageId::SetModeChanged, "pt-BR", "MODE: {mode} (somente nesta sessão; prompt e aliases atualizados)." },
+        { MessageId::SetModeChanged, "nl", "MODE: {mode} (alleen deze sessie; prompt en aliassen bijgewerkt)." },
+        { MessageId::SetOptionState, "pt-BR", "SET {option}: {state}" },
+        { MessageId::SetOptionState, "nl", "SET {option}: {state}" },
+        { MessageId::SetRecursionQuery, "pt-BR", "SET RECURSION está {state}." },
+        { MessageId::SetRecursionQuery, "nl", "SET RECURSION is {state}." },
+        { MessageId::SetRecursionChanged, "pt-BR", "SET RECURSION {state}." },
+        { MessageId::SetRecursionChanged, "nl", "SET RECURSION {state}." },
+        { MessageId::SetIndexArea, "pt-BR", "INDEXENGINE AREA: {engine}" },
+        { MessageId::SetIndexArea, "nl", "INDEXENGINE AREA: {engine}" },
+        { MessageId::SetIndexPinned, "pt-BR", "INDEXENGINE AREA: {engine} (fixado por WORKSPACE LOAD)" },
+        { MessageId::SetIndexPinned, "nl", "INDEXENGINE AREA: {engine} (vastgezet door WORKSPACE LOAD)" },
+        { MessageId::SetReprocessOff, "pt-BR", "SET REPROCESS: OFF (uma gravação bloqueada é recusada na hora)" },
+        { MessageId::SetReprocessOff, "nl", "SET REPROCESS: OFF (een vergrendelde schrijfactie wordt meteen geweigerd)" },
+        { MessageId::SetReprocessWait, "pt-BR", "SET REPROCESS: {ms} ms" },
+        { MessageId::SetReprocessWait, "nl", "SET REPROCESS: {ms} ms" },
+        { MessageId::SetLockExplicit, "pt-BR", "definido" },
+        { MessageId::SetLockExplicit, "nl", "ingesteld" },
+        { MessageId::SetLockDefault, "pt-BR", "padrão" },
+        { MessageId::SetLockDefault, "nl", "standaard" },
+        { MessageId::SetLockDisabled, "pt-BR", "SET LOCKESCALATE: OFF (somente bloqueios de linha, nunca a tabela inteira) ({source})" },
+        { MessageId::SetLockDisabled, "nl", "SET LOCKESCALATE: OFF (alleen rijvergrendelingen, nooit de hele tabel) ({source})" },
+        { MessageId::SetLockRows, "pt-BR", "SET LOCKESCALATE: {rows} linhas ({source})" },
+        { MessageId::SetLockRows, "nl", "SET LOCKESCALATE: {rows} rijen ({source})" },
+        { MessageId::SetBlobBytes, "pt-BR", "SET BLOBMAX: {bytes} bytes" },
+        { MessageId::SetBlobBytes, "nl", "SET BLOBMAX: {bytes} bytes" },
+        { MessageId::SetChunkStatus, "pt-BR", "SET COMMIT CHUNK: {size} (origem {source}; padrão {default} linhas)" },
+        { MessageId::SetChunkStatus, "nl", "SET COMMIT CHUNK: {size} (bron {source}; standaard {default} rijen)" },
+        { MessageId::SetChunkOff, "pt-BR", "OFF (um bloco por COMMIT)" },
+        { MessageId::SetChunkOff, "nl", "OFF (één blok per COMMIT)" },
+        { MessageId::SetChunkRows, "pt-BR", "{rows} linhas" },
+        { MessageId::SetChunkRows, "nl", "{rows} rijen" },
+        { MessageId::SetChunkLimited, "pt-BR", "{rows} linhas, {mb} MB" },
+        { MessageId::SetChunkLimited, "nl", "{rows} rijen, {mb} MB" },
+        { MessageId::SetParallelWorkers, "pt-BR", "SET PARALLEL: threads de trabalho: {n}" },
+        { MessageId::SetParallelWorkers, "nl", "SET PARALLEL: werkthreads: {n}" },
+        { MessageId::SetParallelOn, "pt-BR", "SET PARALLEL: ON = {n} threads de trabalho (SET PARALLEL DEFAULT <n> para mudar)" },
+        { MessageId::SetParallelOn, "nl", "SET PARALLEL: ON = {n} werkthreads (SET PARALLEL DEFAULT <n> om te wijzigen)" },
+        { MessageId::SetParallelDefault, "pt-BR", "SET PARALLEL: ON agora significa {n} threads de trabalho (somente nesta sessão; o valor ativo não muda)" },
+        { MessageId::SetParallelDefault, "nl", "SET PARALLEL: ON betekent nu {n} werkthreads (alleen deze sessie; het actieve aantal blijft gelijk)" },
+        { MessageId::SetErrorStopQuery, "pt-BR", "o limite é {level}" },
+        { MessageId::SetErrorStopQuery, "nl", "drempel is {level}" },
+        { MessageId::SetErrorStopInvalid, "pt-BR", "gravidade inválida '{value}'; use OFF, WARNING ou ERROR." },
+        { MessageId::SetErrorStopInvalid, "nl", "ongeldige ernst '{value}'; gebruik OFF, WARNING of ERROR." },
+        { MessageId::SetErrorStopChanged, "pt-BR", "limite definido como {level}" },
+        { MessageId::SetErrorStopChanged, "nl", "drempel ingesteld op {level}" },
+        { MessageId::SetVerboseUsage, "pt-BR", "Uso: SET VERBOSE ON|OFF|STATUS   (padrão OFF)" },
+        { MessageId::SetVerboseUsage, "nl", "Gebruik: SET VERBOSE ON|OFF|STATUS   (standaard OFF)" },
+        { MessageId::SetOptimizeReportUsage, "pt-BR", "Uso: SET OPTIMIZE REPORT ON|OFF   (padrão OFF)" },
+        { MessageId::SetOptimizeReportUsage, "nl", "Gebruik: SET OPTIMIZE REPORT ON|OFF   (standaard OFF)" },
+        { MessageId::SetOptimizeUsage, "pt-BR", "Uso: SET OPTIMIZE ON|OFF   (padrão OFF)   ou   SET OPTIMIZE REPORT ON|OFF" },
+        { MessageId::SetOptimizeUsage, "nl", "Gebruik: SET OPTIMIZE ON|OFF   (standaard OFF)   of   SET OPTIMIZE REPORT ON|OFF" },
+        { MessageId::SetIndexTxnUsage, "pt-BR", "Uso: SET INDEXTXN ON|OFF   (padrão ON; OFF = reconstrução em lote antiga)" },
+        { MessageId::SetIndexTxnUsage, "nl", "Gebruik: SET INDEXTXN ON|OFF   (standaard ON; OFF = oude herbouw in batch)" },
+        { MessageId::SetIndexTxnShortUsage, "pt-BR", "Uso: SET INDEXTXN ON|OFF" },
+        { MessageId::SetIndexTxnShortUsage, "nl", "Gebruik: SET INDEXTXN ON|OFF" },
+        { MessageId::SetReprocessUsage, "pt-BR", "Uso: SET REPROCESS TO <ms>|OFF   (0..600000 ms; padrão 1000)" },
+        { MessageId::SetReprocessUsage, "nl", "Gebruik: SET REPROCESS TO <ms>|OFF   (0..600000 ms; standaard 1000)" },
+        { MessageId::SetTxnAbortUsage, "pt-BR", "Uso: SET TXNABORT ON|OFF   (padrão ON; em um script, COMMIT é recusado após uma linha com falha)" },
+        { MessageId::SetTxnAbortUsage, "nl", "Gebruik: SET TXNABORT ON|OFF   (standaard ON; in een script weigert COMMIT na een mislukte regel)" },
+        { MessageId::SetLockEscalateUsage, "pt-BR", "Uso: SET LOCKESCALATE TO <rows>|OFF|DEFAULT   (0..100000000 linhas; 0 = OFF; padrão 100)" },
+        { MessageId::SetLockEscalateUsage, "nl", "Gebruik: SET LOCKESCALATE TO <rows>|OFF|DEFAULT   (0..100000000 rijen; 0 = OFF; standaard 100)" },
+        { MessageId::SetBlobMaxUsage, "pt-BR", "Uso: SET BLOBMAX TO <bytes>|DEFAULT   (1..2147483647; padrão 1073741824 = 1 GiB)" },
+        { MessageId::SetBlobMaxUsage, "nl", "Gebruik: SET BLOBMAX TO <bytes>|DEFAULT   (1..2147483647; standaard 1073741824 = 1 GiB)" },
+        { MessageId::SetMemoryUsage, "pt-BR", "Uso: SET MEMORY <MB>|AUTO|DEFAULT [<MB>|AUTO]|STATUS   (MB {min}..{max}; padrão AUTO = 25% da RAM, no máximo a metade)" },
+        { MessageId::SetMemoryUsage, "nl", "Gebruik: SET MEMORY <MB>|AUTO|DEFAULT [<MB>|AUTO]|STATUS   (MB {min}..{max}; standaard AUTO = 25% van het RAM, hoogstens de helft)" },
+        { MessageId::SetChunkUsage, "pt-BR", "Uso: SET COMMIT CHUNK <rows>|OFF|DEFAULT [<rows>]|MB <n>|STATUS   (linhas {min}..{max}, MB 0..{mb})" },
+        { MessageId::SetChunkUsage, "nl", "Gebruik: SET COMMIT CHUNK <rows>|OFF|DEFAULT [<rows>]|MB <n>|STATUS   (rijen {min}..{max}, MB 0..{mb})" },
+        { MessageId::SetColumnarUsage, "pt-BR", "Uso: SET COLUMNAR AUTO|ON|OFF   (padrão AUTO; OFF lê somente linhas)" },
+        { MessageId::SetColumnarUsage, "nl", "Gebruik: SET COLUMNAR AUTO|ON|OFF   (standaard AUTO; OFF leest alleen rijen)" },
+        { MessageId::SetParallelUsage, "pt-BR", "Uso: SET PARALLEL <n>|ON|OFF|DEFAULT <n>   (padrão OFF; ON = {n}; n em 2..64)" },
+        { MessageId::SetParallelUsage, "nl", "Gebruik: SET PARALLEL <n>|ON|OFF|DEFAULT <n>   (standaard OFF; ON = {n}; n in 2..64)" },
+        { MessageId::SetReprocessRefused, "pt-BR", "SET REPROCESS: recusado -- a espera deve ser 0..600000 ms (ou OFF); a configuração não muda" },
+        { MessageId::SetReprocessRefused, "nl", "SET REPROCESS: geweigerd -- de wachttijd moet 0..600000 ms zijn (of OFF); de instelling blijft gelijk" },
+        { MessageId::SetLockRefused, "pt-BR", "SET LOCKESCALATE: recusado -- o número de linhas deve ser 0..100000000 (ou OFF / DEFAULT); a configuração não muda" },
+        { MessageId::SetLockRefused, "nl", "SET LOCKESCALATE: geweigerd -- het aantal rijen moet 0..100000000 zijn (of OFF / DEFAULT); de instelling blijft gelijk" },
+        { MessageId::SetBlobRefused, "pt-BR", "SET BLOBMAX: recusado -- o limite deve ser 1..2147483647 bytes; a configuração não muda" },
+        { MessageId::SetBlobRefused, "nl", "SET BLOBMAX: geweigerd -- de limiet moet 1..2147483647 bytes zijn; de instelling blijft gelijk" },
+        { MessageId::SetChunkRowsRefused, "pt-BR", "SET COMMIT CHUNK: recusado -- as linhas devem ser {min}..{max} (ou OFF); a configuração não muda" },
+        { MessageId::SetChunkRowsRefused, "nl", "SET COMMIT CHUNK: geweigerd -- het aantal rijen moet {min}..{max} zijn (of OFF); de instelling blijft gelijk" },
+        { MessageId::SetChunkMbRefused, "pt-BR", "SET COMMIT CHUNK: recusado -- MB deve ser 0..{max} (0 = sem limite de bytes); a configuração não muda" },
+        { MessageId::SetChunkMbRefused, "nl", "SET COMMIT CHUNK: geweigerd -- MB moet 0..{max} zijn (0 = geen bytelimiet); de instelling blijft gelijk" },
+        { MessageId::SetMemoryRefused, "pt-BR", "SET MEMORY: recusado -- o tamanho deve ser {range} (ou AUTO); a configuração não muda" },
+        { MessageId::SetMemoryRefused, "nl", "SET MEMORY: geweigerd -- de grootte moet {range} zijn (of AUTO); de instelling blijft gelijk" },
+        { MessageId::SetRecursionUsage, "pt-BR",
+            "Uso:\n"
+            "  SET RECURSION            (mostra o estado atual)\n"
+            "  SET RECURSION ON|OFF\n"
+            "Notas:\n"
+            "  - ON: uma operação em um espaço de trabalho desce aos espaços\n"
+            "    aninhados nele. O fechamento vai das filhas para o pai.\n"
+            "  - OFF: uma operação afeta somente o espaço indicado. Os espaços\n"
+            "    aninhados EXISTEM e seguem abertos; a omissão é informada.\n"
+            "  - Isto não limita quantos espaços de trabalho podem estar abertos." },
+        { MessageId::SetRecursionUsage, "nl",
+            "Gebruik:\n"
+            "  SET RECURSION            (toont de huidige status)\n"
+            "  SET RECURSION ON|OFF\n"
+            "Opmerkingen:\n"
+            "  - ON: een bewerking op een werkruimte daalt af in de\n"
+            "    geneste werkruimten. Sluiten gaat van kind naar ouder.\n"
+            "  - OFF: een bewerking raakt alleen de genoemde werkruimte.\n"
+            "    Geneste BESTAAN en blijven open; het overslaan wordt gemeld.\n"
+            "  - Dit beperkt niet hoeveel werkruimten open mogen zijn." },
+        { MessageId::SetProofModeStatus, "pt-BR", "Message routing proof mode: {mode} / Modo de prova do roteamento de mensagens: {mode}" },
+        { MessageId::SetProofModeStatus, "nl", "Message routing proof mode: {mode} / Bewijsmodus voor berichtroutering: {mode}" },
+        { MessageId::SetProofBoundaryNote, "pt-BR", "boundary: proof mode changes runtime diagnostic state only; no DBF/CDX/LMDB mutation; no runtime writeback / limite: o modo de prova só altera o estado de diagnóstico" },
+        { MessageId::SetProofBoundaryNote, "nl", "boundary: proof mode changes runtime diagnostic state only; no DBF/CDX/LMDB mutation; no runtime writeback / grens: de bewijsmodus wijzigt alleen de diagnosestatus" },
+        { MessageId::SetMemoryEnvInvalid, "pt-BR", "DOTTALK_MEMORY_MB='{value}' ignorado: não é um número de MB nem AUTO" },
+        { MessageId::SetMemoryEnvInvalid, "nl", "DOTTALK_MEMORY_MB='{value}' genegeerd: geen aantal MB of AUTO" },
+        { MessageId::SetMemoryEnvRange, "pt-BR", "DOTTALK_MEMORY_MB={value} ignorado: deve ser {range} ou AUTO" },
+        { MessageId::SetMemoryEnvRange, "nl", "DOTTALK_MEMORY_MB={value} genegeerd: moet {range} of AUTO zijn" },
+        { MessageId::SetMemorySummary, "pt-BR", "SET MEMORY: {budget} ({ram}; origem {source}; somente informativo)" },
+        { MessageId::SetMemorySummary, "nl", "SET MEMORY: {budget} ({ram}; bron {source}; alleen ter informatie)" },
+        { MessageId::SetMemoryRatio, "pt-BR", "{pct}% de {ram} de RAM" },
+        { MessageId::SetMemoryRatio, "nl", "{pct}% van {ram} RAM" },
+        { MessageId::SetMemoryRam, "pt-BR", "{ram} de RAM" },
+        { MessageId::SetMemoryRam, "nl", "{ram} RAM" },
+        { MessageId::SetMemoryFloor, "pt-BR", "RAM desconhecida: o mínimo" },
+        { MessageId::SetMemoryFloor, "nl", "RAM onbekend: het minimum" },
+        { MessageId::SetMemoryUnknown, "pt-BR", "RAM desconhecida" },
+        { MessageId::SetMemoryUnknown, "nl", "RAM onbekend" },
+        { MessageId::SetMemoryNote, "pt-BR", "  nota    : {note}" },
+        { MessageId::SetMemoryNote, "nl", "  opmerk. : {note}" },
+        { MessageId::SetMemoryHalf, "pt-BR", "  nota    : mais da metade da RAM física (AUTO nunca passa da metade)" },
+        { MessageId::SetMemoryHalf, "nl", "  opmerk. : meer dan de helft van het fysieke RAM (AUTO gaat nooit over de helft)" },
+        { MessageId::SetMemoryShares, "pt-BR", "  partes  : trabalho {work}, preparo {stage}, buffer {buffer}, reserva {reserve}" },
+        { MessageId::SetMemoryShares, "nl", "  delen   : werk {work}, voorbereiding {stage}, buffer {buffer}, reserve {reserve}" },
+        { MessageId::SetMemoryLimits, "pt-BR", "  em vigor: não -- os limites abaixo ainda são fixos; etapas futuras aplicarão as partes" },
+        { MessageId::SetMemoryLimits, "nl", "  actief  : nee -- de limieten hieronder liggen nog vast; latere stappen passen de delen toe" },
+        { MessageId::SetMemoryDefault, "pt-BR", "  padrão  : {size} (SET MEMORY DEFAULT o restaura)" },
+        { MessageId::SetMemoryDefault, "nl", "  standrd : {size} (SET MEMORY DEFAULT herstelt dit)" },
+        { MessageId::SetMemoryBuffer, "pt-BR", "  limite do buffer : {count} registros (vetor de compilação)" },
+        { MessageId::SetMemoryBuffer, "nl", "  max. tabelbuffer : {count} records (buildvector)" },
+        { MessageId::SetMemoryChunk, "pt-BR", "  bloco de COMMIT  : {size} (origem {source})" },
+        { MessageId::SetMemoryChunk, "nl", "  COMMIT-blok      : {size} (bron {source})" },
+        { MessageId::SetMemoryBlock, "pt-BR", "  bloco de leitura : {size} (leitor em bloco, fixo)" },
+        { MessageId::SetMemoryBlock, "nl", "  leesblok         : {size} (bulklezer, vast)" },
+        { MessageId::SetMemoryVdiskOff, "pt-BR", "  VDISK            : não configurado (terá orçamento próprio)" },
+        { MessageId::SetMemoryVdiskOff, "nl", "  VDISK            : niet ingesteld (krijgt dan een eigen budget)" },
+        { MessageId::SetMemoryVdisk, "pt-BR", "  VDISK            : {size} (orçamento próprio, não uma parte)" },
+        { MessageId::SetMemoryVdisk, "nl", "  VDISK            : {size} (eigen budget, geen deel)" },
+        { MessageId::SetMemoryWarning, "pt-BR", "  aviso   : SET MEMORY + VDISK = {size}, mais de 60% da RAM física" },
+        { MessageId::SetMemoryWarning, "nl", "  let op  : SET MEMORY + VDISK = {size}, meer dan 60% van het fysieke RAM" },
+        { MessageId::SetIndexCnxNotice, "pt-BR", "conselho -- CDX com LMDB é o índice preferido para tabelas x64; associando CNX, como pedido explicitamente." },
+        { MessageId::SetIndexCnxNotice, "nl", "advies -- CDX met LMDB is de voorkeursindex voor x64-tabellen; CNX wordt gekoppeld zoals uitdrukkelijk gevraagd." },
+        { MessageId::SetIndexNullableRefusal, "pt-BR", "recusado -- {file} indexa o campo anulável {field} no formato anterior às chaves NULL; reconstrua com REINDEX ou INDEX ON." },
+        { MessageId::SetIndexNullableRefusal, "nl", "geweigerd -- {file} indexeert het null-toelatende veld {field} in het formaat van vóór NULL-sleutels; bouw opnieuw op met REINDEX of INDEX ON." },
+        { MessageId::SetIndexDatetimeRefusal, "pt-BR", "recusado -- {file} indexa o campo datetime {field} somente pela data (gravado antes da versão 4); reconstrua com REINDEX ou INDEX ON." },
+        { MessageId::SetIndexDatetimeRefusal, "nl", "geweigerd -- {file} indexeert het datetime-veld {field} alleen op datum (geschreven vóór versie 4); bouw opnieuw op met REINDEX of INDEX ON." },
+        { MessageId::SetOrderCnxFallback, "pt-BR", "conselho -- nenhum contêiner .cdx encontrado; usando o CNX existente (CDX com LMDB é o índice x64 preferido)." },
+        { MessageId::SetOrderCnxFallback, "nl", "advies -- geen .cdx-container gevonden; de bestaande CNX wordt gebruikt (CDX met LMDB is de voorkeursindex voor x64)." },
+        { MessageId::SetOrderCnxNotice, "pt-BR", "conselho -- CDX com LMDB é o índice preferido para tabelas x64; usando CNX, como pedido explicitamente." },
+        { MessageId::SetOrderCnxNotice, "nl", "advies -- CDX met LMDB is de voorkeursindex voor x64-tabellen; CNX wordt gebruikt zoals uitdrukkelijk gevraagd." },
+        { MessageId::SetOrderSyntax, "pt-BR",
+            "  SET INDEX TO {file}\n"
+            "  SET ORDER TO TAG <tag>" },
+        { MessageId::SetOrderSyntax, "nl",
+            "  SET INDEX TO {file}\n"
+            "  SET ORDER TO TAG <tag>" },
+        { MessageId::SetOrderInxHint, "pt-BR", "Use SET INDEX TO <file>.inx para associar uma única ordem." },
+        { MessageId::SetOrderInxHint, "nl", "Gebruik SET INDEX TO <file>.inx om één volgorde te koppelen." },
+        { MessageId::SetPathMissingWorkspace, "pt-BR",
+            "SETPATH: não existe o espaço de trabalho: {workspace}\n"
+            "  Nada foi atribuído. IN aceita o nome ou o handle de um espaço de trabalho, como WORKSPACE SWITCH." },
+        { MessageId::SetPathMissingWorkspace, "nl",
+            "SETPATH: werkruimte bestaat niet: {workspace}\n"
+            "  Er is niets toegewezen. IN accepteert de naam of handle van een werkruimte, net als WORKSPACE SWITCH." },
+        { MessageId::SetPathBound, "pt-BR", "  vinculado ao espaço de trabalho {id} ({name})." },
+        { MessageId::SetPathBound, "nl", "  gebonden aan werkruimte {id} ({name})." },
+        { MessageId::SetPathBoundSeparate, "pt-BR", "  vinculado ao espaço de trabalho {id} ({name}); os slots da própria sessão não mudam." },
+        { MessageId::SetPathBoundSeparate, "nl", "  gebonden aan werkruimte {id} ({name}); de slots van de sessie zelf blijven gelijk." },
+        { MessageId::SetUniqueKeyLine, "pt-BR", "  {kind} KEY {name}: {fields} (repetições recusadas na gravação)" },
+        { MessageId::SetUniqueKeyLine, "nl", "  {kind} KEY {name}: {fields} (herhalingen worden bij schrijven geweigerd)" },
+        { MessageId::SetUniqueStored, "pt-BR", "  guardado em {path}" },
+        { MessageId::SetUniqueStored, "nl", "  opgeslagen in {path}" },
+        { MessageId::SetUniqueMissingField, "pt-BR", "UNIQUE: o campo {field} não existe." },
+        { MessageId::SetUniqueMissingField, "nl", "UNIQUE: veld {field} bestaat niet." },
+        { MessageId::SetUniqueRefused, "pt-BR", "UNIQUE RECUSADO -- {detail} em FIELD {field}." },
+        { MessageId::SetUniqueRefused, "nl", "UNIQUE GEWEIGERD -- {detail} voor FIELD {field}." },
+        { MessageId::WorkspaceIndexAttached, "pt-BR", ", associado" },
+        { MessageId::WorkspaceIndexAttached, "nl", ", gekoppeld" },
+        { MessageId::WorkspaceIndexDetached, "pt-BR", ", encontrado (não associado)" },
+        { MessageId::WorkspaceIndexDetached, "nl", ", gevonden (niet gekoppeld)" },
+        { MessageId::WorkspaceNested, "pt-BR", " e todos os espaços aninhados" },
+        { MessageId::WorkspaceNested, "nl", " en alle geneste werkruimten" },
+        { MessageId::WorkspaceOnly, "pt-BR", " somente (RECURSION OFF)" },
+        { MessageId::WorkspaceOnly, "nl", " alleen (RECURSION OFF)" },
+        { MessageId::WorkspaceUnknownReason, "pt-BR", "motivo desconhecido" },
+        { MessageId::WorkspaceUnknownReason, "nl", "onbekende reden" },
+        { MessageId::WorkspaceNoEngine, "pt-BR", " (nenhum engine= registrado)" },
+        { MessageId::WorkspaceNoEngine, "nl", " (geen engine= vastgelegd)" },
+        { MessageId::WorkspaceDifferent, "pt-BR", "difere do conteúdo serializado" },
+        { MessageId::WorkspaceDifferent, "nl", "wijkt af van de geserialiseerde inhoud" },
+        { MessageId::WorkspaceReadFailed, "pt-BR", "falhou: {detail}" },
+        { MessageId::WorkspaceReadFailed, "nl", "mislukt: {detail}" },
+        { MessageId::WorkspaceSuperseded, "pt-BR", "sim" },
+        { MessageId::WorkspaceSuperseded, "nl", "ja" },
+        { MessageId::WorkspaceExtraDisk, "pt-BR", " (mais {bytes} B de arquivos memo, que vão para o disco e não contam aqui)" },
+        { MessageId::WorkspaceExtraDisk, "nl", " (plus {bytes} B aan memobestanden, die naar schijf gaan en hier niet meetellen)" },
+        { MessageId::WorkspaceSourcesMissing, "pt-BR", " (fontes ausentes: {count})" },
+        { MessageId::WorkspaceSourcesMissing, "nl", " (ontbrekende bronnen: {count})" },
+        { MessageId::WorkspaceNoId, "pt-BR", "(nenhum ainda)" },
+        { MessageId::WorkspaceNoId, "nl", "(nog geen)" },
+        { MessageId::WorkspaceOpenAllocate, "pt-BR", "WORKSPACE OPEN: não foi possível reservar um WS_ID durável." },
+        { MessageId::WorkspaceOpenAllocate, "nl", "WORKSPACE OPEN: kon geen duurzaam WS_ID reserveren." },
+        { MessageId::WorkspaceNewAllocate, "pt-BR", "WORKSPACE NEW: não foi possível reservar um WS_ID durável." },
+        { MessageId::WorkspaceNewAllocate, "nl", "WORKSPACE NEW: kon geen duurzaam WS_ID reserveren." },
+        { MessageId::WorkspaceDestroyFailed, "pt-BR", "WORKSPACE DESTROY: não foi possível retirar a linha durável." },
+        { MessageId::WorkspaceDestroyFailed, "nl", "WORKSPACE DESTROY: kon de duurzame rij niet uit gebruik nemen." },
+        { MessageId::WorkspaceDeleteFailed, "pt-BR", "WORKSPACE DELETE: falha ao gravar no catálogo." },
+        { MessageId::WorkspaceDeleteFailed, "nl", "WORKSPACE DELETE: schrijven naar de catalogus mislukt." },
+        { MessageId::WorkspaceGoneId, "pt-BR", " (o handle em execução tinha WS_ID {id}, que não consta como vivo no catálogo)" },
+        { MessageId::WorkspaceGoneId, "nl", " (de runtimehandle had WS_ID {id}, dat de catalogus niet als levend vermeldt)" },
+        { MessageId::WorkspaceNeverDurable, "pt-BR", " (este espaço de trabalho nunca teve identidade durável)" },
+        { MessageId::WorkspaceNeverDurable, "nl", " (deze werkruimte had nooit een duurzame identiteit)" },
+        { MessageId::WorkspaceNoOpen, "pt-BR", " (nenhuma tabela aberta)\n" },
+        { MessageId::WorkspaceNoOpen, "nl", " (geen tabel geopend)\n" },
+        { MessageId::WorkspaceRecursiveStub, "pt-BR", " (recursivo=esboço)" },
+        { MessageId::WorkspaceRecursiveStub, "nl", " (recursief=stub)" },
+        { MessageId::WorkspaceMemoAttach, "pt-BR", "{context}: falha ao anexar o memo de {file}: {detail}\n" },
+        { MessageId::WorkspaceMemoAttach, "nl", "{context}: memo koppelen mislukt voor {file}: {detail}\n" },
+        { MessageId::WorkspaceAlreadyOpen, "pt-BR", "WORKSPACE OPEN: tabelas já abertas: {count}; ficaram como estavam.\n" },
+        { MessageId::WorkspaceAlreadyOpen, "nl", "WORKSPACE OPEN: al geopende tabellen: {count}; ze blijven zoals ze waren.\n" },
+        { MessageId::WorkspaceFragmented, "pt-BR", "WORKSPACE OPEN: o conjunto de áreas deste espaço não é mais contíguo; foi usado o menor slot livre.\n" },
+        { MessageId::WorkspaceFragmented, "nl", "WORKSPACE OPEN: de gebieden van deze werkruimte sluiten niet meer op elkaar aan; het laagste vrije slot is gebruikt.\n" },
+        { MessageId::WorkspaceFull, "pt-BR", "WORKSPACE OPEN: não há mais área de trabalho livre ({limit} slots); as tabelas restantes desta pasta NÃO foram abertas.\n" },
+        { MessageId::WorkspaceFull, "nl", "WORKSPACE OPEN: geen vrij werkgebied meer ({limit} slots); de overige tabellen in deze map zijn NIET geopend.\n" },
+        { MessageId::WorkspaceFlatScan, "pt-BR", "WORKSPACE OPEN: 'recursive' pedido -- ainda é um esboço; usando a varredura simples.\n" },
+        { MessageId::WorkspaceFlatScan, "nl", "WORKSPACE OPEN: 'recursive' gevraagd -- nog een stub; er wordt gewoon in één map gezocht.\n" },
+        { MessageId::WorkspaceArea, "pt-BR", "  Área {area}: " },
+        { MessageId::WorkspaceArea, "nl", "  Gebied {area}: " },
+        { MessageId::WorkspaceOpenFailed, "pt-BR", "FALHA ao abrir '{file}'" },
+        { MessageId::WorkspaceOpenFailed, "nl", "OPENEN MISLUKT: '{file}'" },
+        { MessageId::WorkspaceOpened, "pt-BR", "aberta '{file}'" },
+        { MessageId::WorkspaceOpened, "nl", "'{file}' geopend" },
+        { MessageId::WorkspaceIndexStatus, "pt-BR", "  [índice: {file}{status}]" },
+        { MessageId::WorkspaceIndexStatus, "nl", "  [index: {file}{status}]" },
+        { MessageId::WorkspaceOpenCount, "pt-BR", "WORKSPACE: tabelas abertas: {count}" },
+        { MessageId::WorkspaceOpenCount, "nl", "WORKSPACE: geopende tabellen: {count}" },
+        { MessageId::WorkspaceAreaRange, "pt-BR", " nas áreas {first}..{last}" },
+        { MessageId::WorkspaceAreaRange, "nl", " in gebieden {first}..{last}" },
+        { MessageId::WorkspaceCapped, "pt-BR", " (limitado a MAX_AREA={limit})" },
+        { MessageId::WorkspaceCapped, "nl", " (begrensd op MAX_AREA={limit})" },
+        { MessageId::WorkspaceListing, "pt-BR", "WORKSPACE: listando as áreas de trabalho abertas...\n" },
+        { MessageId::WorkspaceListing, "nl", "WORKSPACE: open werkgebieden...\n" },
+        { MessageId::WorkspaceAreaClosed, "pt-BR", "  Área {area}: --- fechada ---\n" },
+        { MessageId::WorkspaceAreaClosed, "nl", "  Gebied {area}: --- gesloten ---\n" },
+        { MessageId::WorkspaceAreaName, "pt-BR", "  Área {area}: {name}\n" },
+        { MessageId::WorkspaceAreaName, "nl", "  Gebied {area}: {name}\n" },
+        { MessageId::WorkspaceInUse, "pt-BR", "WORKSPACE: áreas em uso: {used} de {total}.\n" },
+        { MessageId::WorkspaceInUse, "nl", "WORKSPACE: gebieden in gebruik: {used} van {total}.\n" },
+        { MessageId::WorkspaceOpenAreas, "pt-BR", "WORKSPACE: áreas abertas: {count}.\n" },
+        { MessageId::WorkspaceOpenAreas, "nl", "WORKSPACE: open gebieden: {count}.\n" },
+        { MessageId::WorkspaceCycle, "pt-BR", "WORKSPACE CLOSE: ciclo detectado no handle {handle} ({name}); esse ramo já foi fechado e não é visitado de novo.\n" },
+        { MessageId::WorkspaceCycle, "nl", "WORKSPACE CLOSE: kringloop gevonden bij handle {handle} ({name}); die tak is al gesloten en wordt niet opnieuw bezocht.\n" },
+        { MessageId::WorkspaceDepth, "pt-BR", "WORKSPACE CLOSE: limite de recursão {limit} atingido no handle {handle}; os espaços mais profundos NÃO foram fechados e seguem abertos.\n" },
+        { MessageId::WorkspaceDepth, "nl", "WORKSPACE CLOSE: recursielimiet {limit} bereikt bij handle {handle}; diepere werkruimten zijn NIET gesloten en blijven open.\n" },
+        { MessageId::WorkspaceSkippedChildren, "pt-BR", "WORKSPACE CLOSE: SET RECURSION está OFF; espaços aninhados sob {parent} deixados abertos: {count}.\n" },
+        { MessageId::WorkspaceSkippedChildren, "nl", "WORKSPACE CLOSE: SET RECURSION is OFF; geneste werkruimten onder {parent} die open zijn gelaten: {count}.\n" },
+        { MessageId::WorkspaceOrphan, "pt-BR",
+            "WORKSPACE CLOSE: a área {area} estava aberta, mas não pertence a NENHUM espaço -- será fechada, e isto é um\n"
+            "  defeito no registro de espaços de trabalho, não neste fechamento.\n" },
+        { MessageId::WorkspaceOrphan, "nl",
+            "WORKSPACE CLOSE: gebied {area} was open maar hoort bij GEEN werkruimte -- het wordt gesloten, en dit is een\n"
+            "  fout in de registratie van werkruimten, niet in dit sluiten.\n" },
+        { MessageId::WorkspaceClosedAreas, "pt-BR", "WORKSPACE: áreas fechadas: {count}.\n" },
+        { MessageId::WorkspaceClosedAreas, "nl", "WORKSPACE: gesloten gebieden: {count}.\n" },
+        { MessageId::WorkspaceCloseAll, "pt-BR", "WORKSPACE CLOSE: fechando todas as áreas de trabalho...\n" },
+        { MessageId::WorkspaceCloseAll, "nl", "WORKSPACE CLOSE: alle werkgebieden worden gesloten...\n" },
+        { MessageId::WorkspaceUnreachable, "pt-BR", "WORKSPACE CLOSE: o espaço {handle} ({name}) não era alcançável a partir de nenhuma raiz; será fechado diretamente.\n" },
+        { MessageId::WorkspaceUnreachable, "nl", "WORKSPACE CLOSE: werkruimte {handle} ({name}) was vanuit geen enkele wortel bereikbaar; ze wordt direct gesloten.\n" },
+        { MessageId::WorkspaceClosing, "pt-BR", "WORKSPACE CLOSE: fechando o espaço {handle} ({name}){scope}...\n" },
+        { MessageId::WorkspaceClosing, "nl", "WORKSPACE CLOSE: werkruimte {handle} ({name}){scope} wordt gesloten...\n" },
+        { MessageId::WorkspaceClosedWorkspaces, "pt-BR", "WORKSPACE: espaços de trabalho fechados: {count}.\n" },
+        { MessageId::WorkspaceClosedWorkspaces, "nl", "WORKSPACE: gesloten werkruimten: {count}.\n" },
+        { MessageId::WorkspaceRelationSyntax, "pt-BR", "  ! RELATION ignorada (sintaxe incorreta): {line}\n" },
+        { MessageId::WorkspaceRelationSyntax, "nl", "  ! RELATION overgeslagen (onjuiste syntaxis): {line}\n" },
+        { MessageId::WorkspaceRelationFields, "pt-BR", "  ! RELATION ignorada (sem campos): {line}\n" },
+        { MessageId::WorkspaceRelationFields, "nl", "  ! RELATION overgeslagen (geen velden): {line}\n" },
+        { MessageId::WorkspaceRelationRejected, "pt-BR", "  ! RELATION recusada pelo motor: {line}\n" },
+        { MessageId::WorkspaceRelationRejected, "nl", "  ! RELATION geweigerd door de engine: {line}\n" },
+        { MessageId::WorkspaceSaveAll, "pt-BR", "WORKSPACE SAVE: ALL -- áreas abertas: {count}, todos os espaços.\n" },
+        { MessageId::WorkspaceSaveAll, "nl", "WORKSPACE SAVE: ALL -- open gebieden: {count}, alle werkruimten.\n" },
+        { MessageId::WorkspaceSaveScope, "pt-BR", "WORKSPACE SAVE: espaço {handle} ({name}){scope} -- áreas: {count}.\n" },
+        { MessageId::WorkspaceSaveScope, "nl", "WORKSPACE SAVE: werkruimte {handle} ({name}){scope} -- gebieden: {count}.\n" },
+        { MessageId::WorkspaceOtherAreas, "pt-BR", "  NÃO salvas: {count} áreas abertas em outros espaços. WORKSPACE SAVE <name> ALL salva tudo.\n" },
+        { MessageId::WorkspaceOtherAreas, "nl", "  NIET opgeslagen: {count} open gebieden in andere werkruimten. WORKSPACE SAVE <name> ALL neemt alles mee.\n" },
+        { MessageId::WorkspaceUnregistered, "pt-BR", "  NÃO salvas: {count} áreas abertas sem espaço de trabalho (somente ALL as inclui).\n" },
+        { MessageId::WorkspaceUnregistered, "nl", "  NIET opgeslagen: {count} open gebieden zonder werkruimte (alleen ALL neemt die mee).\n" },
+        { MessageId::WorkspaceEmptyScope, "pt-BR", "  AVISO: não há nada no escopo. Este estado salvo ficará VAZIO.\n" },
+        { MessageId::WorkspaceEmptyScope, "nl", "  WAARSCHUWING: er valt niets binnen het bereik. Deze opgeslagen stand wordt LEEG.\n" },
+        { MessageId::WorkspaceSaveFileFailed, "pt-BR", "WORKSPACE SAVE: não é possível gravar o arquivo: {file}\n" },
+        { MessageId::WorkspaceSaveFileFailed, "nl", "WORKSPACE SAVE: bestand kan niet worden geschreven: {file}\n" },
+        { MessageId::WorkspaceSavedFile, "pt-BR", "WORKSPACE SAVE: gravado {file}\n" },
+        { MessageId::WorkspaceSavedFile, "nl", "WORKSPACE SAVE: {file} geschreven\n" },
+        { MessageId::WorkspaceBadHeader, "pt-BR", "WORKSPACE LOAD: cabeçalho de arquivo incorreto ou não suportado.\n" },
+        { MessageId::WorkspaceBadHeader, "nl", "WORKSPACE LOAD: onjuiste of niet-ondersteunde bestandskop.\n" },
+        { MessageId::WorkspaceLoadShort, "pt-BR", "WORKSPACE LOAD: INTERROMPIDO -- o estado salvo declara {expected} tabelas; não encontradas: {missing}:\n" },
+        { MessageId::WorkspaceLoadShort, "nl", "WORKSPACE LOAD: AFGEBROKEN -- de opgeslagen stand noemt {expected} tabellen; niet gevonden: {missing}:\n" },
+        { MessageId::WorkspaceMore, "pt-BR", "  ... e mais {count}\n" },
+        { MessageId::WorkspaceMore, "nl", "  ... en nog {count}\n" },
+        { MessageId::WorkspaceLoadUntouched, "pt-BR",
+            "Nada foi fechado nem carregado; o espaço de trabalho atual continua intacto.\n"
+            "Corrija o local (um estado v3 traz seu próprio DBFROOT) ou execute de novo com PARTIAL para restaurar somente o que existe.\n" },
+        { MessageId::WorkspaceLoadUntouched, "nl",
+            "Er is niets gesloten en niets geladen; de huidige werkruimte is ongewijzigd.\n"
+            "Herstel de locatie (een v3-stand heeft een eigen DBFROOT), of voer opnieuw uit met PARTIAL om alleen te herstellen wat er is.\n" },
+        { MessageId::WorkspaceSkipRange, "pt-BR", "  ! AREA ignorada, fora do intervalo: {area}\n" },
+        { MessageId::WorkspaceSkipRange, "nl", "  ! AREA overgeslagen, buiten bereik: {area}\n" },
+        { MessageId::WorkspaceSkipPath, "pt-BR", "  ! AREA {area}: falta o caminho do dbf; ignorada.\n" },
+        { MessageId::WorkspaceSkipPath, "nl", "  ! AREA {area}: dbf-pad ontbreekt; overgeslagen.\n" },
+        { MessageId::WorkspaceLoadFull, "pt-BR", "  ! AREA {area}: não há mais área de trabalho livre ({limit} slots); esta tabela e as seguintes do estado salvo NÃO foram abertas.\n" },
+        { MessageId::WorkspaceLoadFull, "nl", "  ! AREA {area}: geen vrij werkgebied meer ({limit} slots); deze en alle volgende tabellen in de opgeslagen stand zijn NIET geopend.\n" },
+        { MessageId::WorkspaceLoadIndex, "pt-BR", "  ! AREA {area} (slot {slot}): índice não associado ({reason})\n" },
+        { MessageId::WorkspaceLoadIndex, "nl", "  ! AREA {area} (slot {slot}): index niet gekoppeld ({reason})\n" },
+        { MessageId::WorkspaceLoadOpen, "pt-BR", "  ! AREA {area} (slot {slot}): falha ao abrir ({reason})\n" },
+        { MessageId::WorkspaceLoadOpen, "nl", "  ! AREA {area} (slot {slot}): openen mislukt ({reason})\n" },
+        { MessageId::WorkspaceLoadTag, "pt-BR", "  ! AREA {area} (slot {slot}): não foi possível ativar a tag '{tag}'" },
+        { MessageId::WorkspaceLoadTag, "nl", "  ! AREA {area} (slot {slot}): tag '{tag}' kan niet worden geactiveerd" },
+        { MessageId::WorkspaceTagType, "pt-BR", " (tipo={type})" },
+        { MessageId::WorkspaceTagType, "nl", " (type={type})" },
+        { MessageId::WorkspaceEngineUnknown, "pt-BR", "  ! AREA {area} (slot {slot}): engine='{engine}' não é SORTED nem BPTREE; não fixado.\n" },
+        { MessageId::WorkspaceEngineUnknown, "nl", "  ! AREA {area} (slot {slot}): engine='{engine}' is geen SORTED of BPTREE; niet vastgezet.\n" },
+        { MessageId::WorkspaceEngineIgnored, "pt-BR", "  ! AREA {area} (slot {slot}): engine={engine} ignorado (nenhum índice CNX aberto).\n" },
+        { MessageId::WorkspaceEngineIgnored, "nl", "  ! AREA {area} (slot {slot}): engine={engine} genegeerd (geen CNX-index geopend).\n" },
+        { MessageId::WorkspacePinned, "pt-BR", "  ENGINE: AREA {area} (slot {slot}) fixada em {engine}{note}\n" },
+        { MessageId::WorkspacePinned, "nl", "  ENGINE: AREA {area} (slot {slot}) vastgezet op {engine}{note}\n" },
+        { MessageId::WorkspaceNoRelations, "pt-BR", "  ~ RELATION ignorada (módulo de relações ausente): {line}\n" },
+        { MessageId::WorkspaceNoRelations, "nl", "  ~ RELATION genegeerd (relatiemodule ontbreekt): {line}\n" },
+        { MessageId::WorkspaceSkipView, "pt-BR", "  ! VIEW ignorada: {detail}\n" },
+        { MessageId::WorkspaceSkipView, "nl", "  ! VIEW overgeslagen: {detail}\n" },
+        { MessageId::WorkspaceViewExists, "pt-BR", "  ! VIEW ignorada: este espaço já tem outra visão chamada {name}; ela é mantida.\n" },
+        { MessageId::WorkspaceViewExists, "nl", "  ! VIEW overgeslagen: deze werkruimte heeft al een andere weergave {name}; die blijft.\n" },
+        { MessageId::WorkspaceLmdbRoot, "pt-BR", "  LMDBROOT: {root} (registrado, não aplicado)\n" },
+        { MessageId::WorkspaceLmdbRoot, "nl", "  LMDBROOT: {root} (vastgelegd, niet toegepast)\n" },
+        { MessageId::WorkspaceKeySyntax, "pt-BR", "  ! KEY ignorada (sintaxe incorreta): {line}\n" },
+        { MessageId::WorkspaceKeySyntax, "nl", "  ! KEY overgeslagen (onjuiste syntaxis): {line}\n" },
+        { MessageId::WorkspaceKeyConflict, "pt-BR", "  ~ KEY: {table}.{field} UNIQUE do estado salvo não está no catálogo do banco de dados; o catálogo prevalece (não aplicada)\n" },
+        { MessageId::WorkspaceKeyConflict, "nl", "  ~ KEY: {table}.{field} UNIQUE uit de opgeslagen stand staat niet in de catalogus van de database; de catalogus gaat voor (niet toegepast)\n" },
+        { MessageId::WorkspaceKeyClosed, "pt-BR", "  ! KEY ignorada (tabela não aberta): {line}\n" },
+        { MessageId::WorkspaceKeyClosed, "nl", "  ! KEY overgeslagen (tabel niet geopend): {line}\n" },
+        { MessageId::WorkspaceUnknownLine, "pt-BR", "  ~ Linha desconhecida (ignorada): {line}\n" },
+        { MessageId::WorkspaceUnknownLine, "nl", "  ~ Onbekende regel (genegeerd): {line}\n" },
+        { MessageId::WorkspaceRestored, "pt-BR", "WORKSPACE LOAD: áreas restauradas: {count}" },
+        { MessageId::WorkspaceRestored, "nl", "WORKSPACE LOAD: herstelde gebieden: {count}" },
+        { MessageId::WorkspaceRestoredRelations, "pt-BR", " e relações: {count}" },
+        { MessageId::WorkspaceRestoredRelations, "nl", " en relaties: {count}" },
+        { MessageId::WorkspaceRejected, "pt-BR", " (recusadas: {count})" },
+        { MessageId::WorkspaceRejected, "nl", " (geweigerd: {count})" },
+        { MessageId::WorkspaceStubRelations, "pt-BR", " (relações: esboço)" },
+        { MessageId::WorkspaceStubRelations, "nl", " (relaties: stub)" },
+        { MessageId::WorkspaceCursors, "pt-BR", " (+ cursores: {count})" },
+        { MessageId::WorkspaceCursors, "nl", " (+ cursors: {count})" },
+        { MessageId::WorkspaceViews, "pt-BR", " (+ visões: {count})" },
+        { MessageId::WorkspaceViews, "nl", " (+ weergaven: {count})" },
+        { MessageId::WorkspaceRemapped, "pt-BR", "WORKSPACE LOAD: tabelas em um slot diferente do número registrado no estado salvo: {count}. Os números de AREA são CHAVES, não endereços (R130); use WORKSPACE REGISTRY para ver onde estão.\n" },
+        { MessageId::WorkspaceRemapped, "nl", "WORKSPACE LOAD: tabellen in een ander slot dan het nummer in de opgeslagen stand: {count}. De AREA-nummers zijn SLEUTELS, geen adressen (R130); gebruik WORKSPACE REGISTRY om te zien waar ze staan.\n" },
+        { MessageId::WorkspaceLoadFragmented, "pt-BR", "WORKSPACE LOAD: o conjunto de áreas deste espaço não é mais contíguo; foi usado o menor slot livre.\n" },
+        { MessageId::WorkspaceLoadFragmented, "nl", "WORKSPACE LOAD: de gebieden van deze werkruimte sluiten niet meer op elkaar aan; het laagste vrije slot is gebruikt.\n" },
+        { MessageId::WorkspaceIgnoredCursors, "pt-BR", "WORKSPACE LOAD: linhas CURSOR com uma área que este estado nunca restaurou: {count}; ignoradas em vez de aplicadas a quem ocupa esse slot.\n" },
+        { MessageId::WorkspaceIgnoredCursors, "nl", "WORKSPACE LOAD: CURSOR-regels met een gebied dat deze stand nooit herstelde: {count}; genegeerd in plaats van toegepast op wat in dat slot staat.\n" },
+        { MessageId::WorkspaceCurrentMissing, "pt-BR", "WORKSPACE LOAD: a linha CURRENT do estado salvo indicava uma área que ele nunca restaurou; a seleção ficou como estava. Um SAVE com escopo pode gravar um CURRENT de fora do seu próprio escopo.\n" },
+        { MessageId::WorkspaceCurrentMissing, "nl", "WORKSPACE LOAD: de CURRENT-regel van de opgeslagen stand noemde een gebied dat nooit is hersteld; de selectie blijft zoals ze was. Een SAVE met bereik kan een CURRENT van buiten het eigen bereik schrijven.\n" },
+        { MessageId::WorkspaceLoadRead, "pt-BR", "WORKSPACE LOAD: não é possível ler o arquivo: {file}\n" },
+        { MessageId::WorkspaceLoadRead, "nl", "WORKSPACE LOAD: bestand kan niet worden gelezen: {file}\n" },
+        { MessageId::WorkspaceCarryRules, "pt-BR", "  RULES: levando {rules} regras, {bindings} vínculos\n" },
+        { MessageId::WorkspaceCarryRules, "nl", "  RULES: meegenomen: {rules} regels, {bindings} koppelingen\n" },
+        { MessageId::WorkspaceLineageCycle, "pt-BR", "WORKSPACE: a leitura da linhagem de WS_ID atingiu o limite de {limit} linhas a partir de WS_ID {start} -- a cadeia PREV_ID do catálogo contém um ciclo. {root} é informado como raiz; o catálogo precisa ser examinado.\n" },
+        { MessageId::WorkspaceLineageCycle, "nl", "WORKSPACE: het volgen van de WS_ID-keten bereikte de limiet van {limit} rijen vanaf WS_ID {start} -- de PREV_ID-keten in de catalogus bevat een kringloop. {root} wordt als wortel gemeld; de catalogus moet worden nagekeken.\n" },
+        { MessageId::WorkspaceSyncCatalog, "pt-BR", "WORKSPACE: aviso -- catálogo gravado, mas não sincronizado com o disco ({reason})\n" },
+        { MessageId::WorkspaceSyncCatalog, "nl", "WORKSPACE: waarschuwing -- catalogus geschreven, maar niet naar schijf gesynchroniseerd ({reason})\n" },
+        { MessageId::WorkspaceSaveRefused, "pt-BR", "WORKSPACE SAVE recusado: {reason}\n" },
+        { MessageId::WorkspaceSaveRefused, "nl", "WORKSPACE SAVE geweigerd: {reason}\n" },
+        { MessageId::WorkspacePayloadIdentity, "pt-BR", "WORKSPACE SAVE: aviso -- não foi possível calcular a identidade do conteúdo ({reason}); PAYLOAD_SHA fica em branco nesta linha.\n" },
+        { MessageId::WorkspacePayloadIdentity, "nl", "WORKSPACE SAVE: waarschuwing -- de identiteit van de inhoud kon niet worden berekend ({reason}); PAYLOAD_SHA blijft leeg in deze rij.\n" },
+        { MessageId::WorkspaceMemoMissing, "pt-BR", "WORKSPACE MEMO: backend memo não anexado.\n" },
+        { MessageId::WorkspaceMemoMissing, "nl", "WORKSPACE MEMO: memobackend niet gekoppeld.\n" },
+        { MessageId::WorkspaceMemoWrite, "pt-BR", "WORKSPACE MEMO: falha ao gravar o memo{detail}\n" },
+        { MessageId::WorkspaceMemoWrite, "nl", "WORKSPACE MEMO: memo schrijven mislukt{detail}\n" },
+        { MessageId::WorkspaceSupersedeFailed, "pt-BR", "WORKSPACE SAVE recusado: não é possível substituir a cópia anterior {id}\n" },
+        { MessageId::WorkspaceSupersedeFailed, "nl", "WORKSPACE SAVE geweigerd: vorige momentopname {id} kan niet worden vervangen\n" },
+        { MessageId::WorkspaceReadback, "pt-BR", "WORKSPACE MEMO: ORACLE FAIL -- releitura {status} (gravados {written} B, lidos {read} B). A linha foi acrescentada, mas NÃO é confiável.\n" },
+        { MessageId::WorkspaceReadback, "nl", "WORKSPACE MEMO: ORACLE FAIL -- teruglezen {status} ({written} B geschreven, {read} B gelezen). De rij is toegevoegd, maar NIET betrouwbaar.\n" },
+        { MessageId::WorkspaceMemoSaved, "pt-BR", "WORKSPACE SAVE: memo '{name}' gravado ({bytes} B, comparação byte a byte OK) em {file}\n" },
+        { MessageId::WorkspaceMemoSaved, "nl", "WORKSPACE SAVE: memo '{name}' geschreven ({bytes} B, bytevergelijking OK) naar {file}\n" },
+        { MessageId::WorkspaceMiniSize, "pt-BR", "  MINIDB 1: arquivos: {count}, {bytes} B de tabelas e índices levados DENTRO do memo (estado salvo {posture} B)\n" },
+        { MessageId::WorkspaceMiniSize, "nl", "  MINIDB 1: bestanden: {count}, {bytes} B aan tabel- en indexbytes IN het memo (opgeslagen stand {posture} B)\n" },
+        { MessageId::WorkspaceMemoSync, "pt-BR", "WORKSPACE SAVE: aviso -- conteúdo memo gravado, mas não sincronizado com o disco ({detail})\n" },
+        { MessageId::WorkspaceMemoSync, "nl", "WORKSPACE SAVE: waarschuwing -- memo-inhoud geschreven, maar niet naar schijf gesynchroniseerd ({detail})\n" },
+        { MessageId::WorkspaceRowSync, "pt-BR", "WORKSPACE SAVE: aviso -- linha do catálogo gravada, mas não sincronizada com o disco ({detail})\n" },
+        { MessageId::WorkspaceRowSync, "nl", "WORKSPACE SAVE: waarschuwing -- catalogusrij geschreven, maar niet naar schijf gesynchroniseerd ({detail})\n" },
+        { MessageId::WorkspaceCatalogEmpty, "pt-BR", "  (vazio -- ainda não se salvou nada no portador memo)\n" },
+        { MessageId::WorkspaceCatalogEmpty, "nl", "  (leeg -- er is nog niets in de memodrager opgeslagen)\n" },
+        { MessageId::WorkspaceRowCount, "pt-BR", "  Linhas: {rows}; {live} vivas, {old} substituídas.\n" },
+        { MessageId::WorkspaceRowCount, "nl", "  Rijen: {rows}; {live} levend, {old} vervangen.\n" },
+        { MessageId::WorkspaceCatalogNote, "pt-BR",
+            "  FMT é o CONTEÚDO: DTSCHEMA 4 (linhas antigas: DTSHEMA 2/3) leva um estado, e as tabelas ficam\n"
+            "  onde estão; MINIDB 1 leva os próprios bytes das tabelas ({count} aqui).\n"
+            "  Cada linha que o SISTEMA grava aqui é o portador MEMO: acrescentar a esta\n"
+            "  tabela É salvar em um memo, e nenhum outro caminho do código a usa.\n"
+            "  (É uma tabela comum, então USE + APPEND BLANK ainda pode incluir uma linha.)\n"
+            "  O portador FILE, portanto, NÃO aparece acima: são os {files} arquivos\n"
+            "  .dtschema/.dtschemas desta mesma pasta. São os mesmos estados,\n"
+            "  idênticos byte a byte, exceto a linha WSID; só muda o lugar.\n"
+            "  Salvar um nome de novo o SUBSTITUI em vez de sobrescrever, então esta\n"
+            "  tabela mantém seu histórico; as linhas substituídas guardam seus bytes.\n" },
+        { MessageId::WorkspaceCatalogNote, "nl",
+            "  FMT is de INHOUD: DTSCHEMA 4 (oudere rijen: DTSHEMA 2/3) bevat een stand en de tabellen blijven\n"
+            "  waar ze zijn; MINIDB 1 bevat de tabelbytes zelf ({count} hier).\n"
+            "  Elke rij die het SYSTEEM hier schrijft is de MEMO-drager: toevoegen aan\n"
+            "  deze tabel IS opslaan in een memo, en geen ander codepad gebruikt haar.\n"
+            "  (Het is een gewone tabel, dus USE + APPEND BLANK kan nog een rij toevoegen.)\n"
+            "  De FILE-drager staat dus NIET hierboven: dat zijn de {files} bestanden\n"
+            "  .dtschema/.dtschemas in deze zelfde map. Dezelfde standen, byte voor\n"
+            "  byte gelijk op de WSID-regel na; alleen de plaats verschilt.\n"
+            "  Een naam opnieuw opslaan VERVANGT in plaats van overschrijft, dus deze\n"
+            "  tabel houdt haar eigen geschiedenis; vervangen rijen houden hun bytes.\n" },
+        { MessageId::WorkspaceMiniNeedsRam, "pt-BR", "WORKSPACE LOAD: '{name}' é um conteúdo MINIDB (tabelas dentro do memo). Para carregá-lo: VDISK MOUNT (ou DO mem) e depois WORKSPACE LOAD {target} MEMO RAM.\n" },
+        { MessageId::WorkspaceMiniNeedsRam, "nl", "WORKSPACE LOAD: '{name}' is een MINIDB-inhoud (tabellen in het memo). Laad het zo: VDISK MOUNT (of DO mem), daarna WORKSPACE LOAD {target} MEMO RAM.\n" },
+        { MessageId::WorkspaceLoadMemo, "pt-BR", "WORKSPACE LOAD: memo '{name}' (salvo {saved}, {bytes} B)\n" },
+        { MessageId::WorkspaceLoadMemo, "nl", "WORKSPACE LOAD: memo '{name}' (opgeslagen {saved}, {bytes} B)\n" },
+        { MessageId::WorkspaceUnknownSection, "pt-BR", "  ~ MINIDB: seção desconhecida (ignorada): {section}\n" },
+        { MessageId::WorkspaceUnknownSection, "nl", "  ~ MINIDB: onbekende sectie (genegeerd): {section}\n" },
+        { MessageId::WorkspaceBudgetExceeded, "pt-BR", "WORKSPACE MINIDB: carregar '{name}' precisa de {bytes} B de RAM{sidecars}, além dos {used} B já residentes, o que excede o orçamento de {limit} B (mode={mode}, on_full={policy}).\n" },
+        { MessageId::WorkspaceBudgetExceeded, "nl", "WORKSPACE MINIDB: '{name}' laden vraagt {bytes} B RAM{sidecars} boven op de {used} B die al in het geheugen staan, meer dan het budget van {limit} B (mode={mode}, on_full={policy}).\n" },
+        { MessageId::WorkspaceBudgetRefused, "pt-BR", "  Recusado antes de gravar qualquer coisa. Aumente o orçamento em {config}, use DISMISS em um espaço residente ou defina on_full=warn.\n" },
+        { MessageId::WorkspaceBudgetRefused, "nl", "  Geweigerd voordat er iets is geschreven. Verhoog het budget in {config}, gebruik DISMISS voor een werkruimte in het geheugen of stel on_full=warn in.\n" },
+        { MessageId::WorkspaceSpill, "pt-BR", "  on_full=spill não está implementado ao carregar; segue como warn. É dito em voz alta para que spill não passe por permissão silenciosa.\n" },
+        { MessageId::WorkspaceSpill, "nl", "  on_full=spill is niet geïmplementeerd bij het laden; er wordt verdergegaan als warn. Dit wordt gemeld zodat spill niet als stille toestemming geldt.\n" },
+        { MessageId::WorkspaceBudgetUsed, "pt-BR", "  ~ MINIDB: após carregar, o disco RAM está em {percent}% do orçamento ({used} / {limit} B).\n" },
+        { MessageId::WorkspaceBudgetUsed, "nl", "  ~ MINIDB: na het laden zit de RAM-schijf op {percent}% van het budget ({used} / {limit} B).\n" },
+        { MessageId::WorkspaceSchemaReplaced, "pt-BR", "  ~ MINIDB: substituído o schemas/{file} anterior do disco RAM\n" },
+        { MessageId::WorkspaceSchemaReplaced, "nl", "  ~ MINIDB: eerdere schemas/{file} op de RAM-schijf vervangen\n" },
+        { MessageId::WorkspaceHydrated, "pt-BR", "WORKSPACE MINIDB: carregado '{name}' A PARTIR DO MEMO: arquivos: {files}, {bytes} B em {ms} ms" },
+        { MessageId::WorkspaceHydrated, "nl", "WORKSPACE MINIDB: '{name}' geladen UIT HET MEMO: bestanden: {files}, {bytes} B in {ms} ms" },
+        { MessageId::WorkspaceMemoryOnly, "pt-BR", " (lido do memo, sem tocar em nenhum disco)\n" },
+        { MessageId::WorkspaceMemoryOnly, "nl", " (uit het memo gelezen, geen schijf aangeraakt)\n" },
+        { MessageId::WorkspaceDiskSidecars, "pt-BR",
+            "\n"
+            "  {ram} B no disco RAM, {disk} B de arquivos memo no DISCO REAL sob a pasta de montagem -- a camada DTX não passa pelo VFS, então esses bytes não ficam na RAM e VDISK não os conta.\n" },
+        { MessageId::WorkspaceDiskSidecars, "nl",
+            "\n"
+            "  {ram} B op de RAM-schijf, {disk} B aan memobestanden op ECHTE SCHIJF onder de koppelmap -- de DTX-laag gaat buiten de VFS om, dus die bytes staan niet in het RAM en VDISK telt ze niet mee.\n" },
+        { MessageId::WorkspaceNoManifest, "pt-BR", "WORKSPACE WRITEBACK: {detail} (sem linha no catálogo, portanto sem manifesto nem origem para onde voltar -- um espaço criado na RAM deve indicar TO <root>, e não é possível verificar se está completo)\n" },
+        { MessageId::WorkspaceNoManifest, "nl", "WORKSPACE WRITEBACK: {detail} (geen catalogusrij, dus geen manifest en geen bron om naar terug te gaan -- een in het RAM ontstane werkruimte moet TO <root> opgeven en kan niet op volledigheid worden gecontroleerd)\n" },
+        { MessageId::WorkspaceMissingRoot, "pt-BR", "WORKSPACE WRITEBACK: a linha '{name}' do catálogo não registra DBF_ROOT -- use TO <root>.\n" },
+        { MessageId::WorkspaceMissingRoot, "nl", "WORKSPACE WRITEBACK: catalogusrij '{name}' vermeldt geen DBF_ROOT -- gebruik TO <root>.\n" },
+        { MessageId::WorkspaceNoDeclared, "pt-BR", "WORKSPACE WRITEBACK: '{name}' não tem linhas AREA em seu estado salvo -- nada declarado para gravar de volta.\n" },
+        { MessageId::WorkspaceNoDeclared, "nl", "WORKSPACE WRITEBACK: '{name}' heeft geen AREA-regels in de opgeslagen stand -- niets opgegeven om terug te schrijven.\n" },
+        { MessageId::WorkspaceInsideRam, "pt-BR", "WORKSPACE WRITEBACK: recusado -- o destino fica dentro da raiz RAM montada ({root}). A gravação de volta serve para sair do VFS.\n" },
+        { MessageId::WorkspaceInsideRam, "nl", "WORKSPACE WRITEBACK: geweigerd -- het doel ligt binnen de gekoppelde RAM-hoofdmap ({root}). Terugschrijven is bedoeld om de VFS te verlaten.\n" },
+        { MessageId::WorkspaceAbortedRead, "pt-BR", "WORKSPACE WRITEBACK: INTERROMPIDO -- não é possível ler {file} (nada foi gravado)\n" },
+        { MessageId::WorkspaceAbortedRead, "nl", "WORKSPACE WRITEBACK: AFGEBROKEN -- {file} kan niet worden gelezen (er is niets geschreven)\n" },
+        { MessageId::WorkspaceAbortedIndex, "pt-BR", "WORKSPACE WRITEBACK: INTERROMPIDO -- não é possível salvar o índice de {file}: {reason} (nada foi gravado)\n" },
+        { MessageId::WorkspaceAbortedIndex, "nl", "WORKSPACE WRITEBACK: AFGEBROKEN -- index van {file} kan niet worden opgeslagen: {reason} (er is niets geschreven)\n" },
+        { MessageId::WorkspaceNoAreas, "pt-BR", "WORKSPACE WRITEBACK: nenhuma área aberta -- nada para gravar de volta. (Carregue antes um espaço de trabalho.)\n" },
+        { MessageId::WorkspaceNoAreas, "nl", "WORKSPACE WRITEBACK: geen open gebieden -- niets om terug te schrijven. (Laad eerst een werkruimte.)\n" },
+        { MessageId::WorkspaceMissingTables, "pt-BR", "WORKSPACE WRITEBACK: INTERROMPIDO -- o estado salvo declara {expected} tabelas; não abertas: {missing}:\n" },
+        { MessageId::WorkspaceMissingTables, "nl", "WORKSPACE WRITEBACK: AFGEBROKEN -- de opgeslagen stand noemt {expected} tabellen; niet geopend: {missing}:\n" },
+        { MessageId::WorkspaceNothingWritten, "pt-BR", "Nada foi gravado. Carregue o espaço inteiro ou grave de volta o que está de fato aberto.\n" },
+        { MessageId::WorkspaceNothingWritten, "nl", "Er is niets geschreven. Laad de hele werkruimte, of schrijf de werkruimte terug die echt open is.\n" },
+        { MessageId::WorkspaceEmptySources, "pt-BR", "WORKSPACE WRITEBACK: INTERROMPIDO -- arquivos de origem lidos com ZERO BYTES: {count}. É o sinal de um conjunto de trabalho danificado, e gravá-lo sobre os dados do disco tornaria a perda permanente. Nada foi gravado.\n" },
+        { MessageId::WorkspaceEmptySources, "nl", "WORKSPACE WRITEBACK: AFGEBROKEN -- bronbestanden gelezen als NUL BYTES: {count}. Zo ziet een beschadigde werkset eruit, en die over de schijfgegevens schrijven zou het verlies definitief maken. Er is niets geschreven.\n" },
+        { MessageId::WorkspaceWouldReplace, "pt-BR", "WORKSPACE WRITEBACK: arquivos existentes que seriam SUBSTITUÍDOS em {path}: {count}:\n" },
+        { MessageId::WorkspaceWouldReplace, "nl", "WORKSPACE WRITEBACK: bestaande bestanden die VERVANGEN zouden worden in {path}: {count}:\n" },
+        { MessageId::WorkspaceConfirmReplace, "pt-BR", "Nada foi gravado. Execute de novo com CONFIRM para substituí-los.\n" },
+        { MessageId::WorkspaceConfirmReplace, "nl", "Er is niets geschreven. Voer opnieuw uit met CONFIRM om ze te vervangen.\n" },
+        { MessageId::WorkspaceCannotWrite, "pt-BR", "  ! writeback: não é possível gravar {file}\n" },
+        { MessageId::WorkspaceCannotWrite, "nl", "  ! writeback: {file} kan niet worden geschreven\n" },
+        { MessageId::WorkspaceShortWrite, "pt-BR", "  ! writeback: gravação incompleta de {file}\n" },
+        { MessageId::WorkspaceShortWrite, "nl", "  ! writeback: {file} onvolledig geschreven\n" },
+        { MessageId::WorkspaceMismatch, "pt-BR", "  ! writeback: ORACLE MISMATCH em {file} (gravados {written} B, relidos {read} B) -- a cópia .__wbak é o conteúdo anterior\n" },
+        { MessageId::WorkspaceMismatch, "nl", "  ! writeback: ORACLE MISMATCH bij {file} ({written} B geschreven, {read} B teruggelezen) -- de .__wbak-kopie is de vorige inhoud\n" },
+        { MessageId::WorkspaceVerified, "pt-BR", "  -> {file}  {bytes} B  [oracle OK]\n" },
+        { MessageId::WorkspaceVerified, "nl", "  -> {file}  {bytes} B  [oracle OK]\n" },
+        { MessageId::WorkspaceWriteStats, "pt-BR", "WORKSPACE WRITEBACK: arquivos: {files}, {bytes} B para {root} em {ms} ms" },
+        { MessageId::WorkspaceWriteStats, "nl", "WORKSPACE WRITEBACK: bestanden: {files}, {bytes} B naar {root} in {ms} ms" },
+        { MessageId::WorkspaceReplaced, "pt-BR", "  (substituídos: {count}, .__wbak mantido)" },
+        { MessageId::WorkspaceReplaced, "nl", "  (vervangen: {count}, .__wbak bewaard)" },
+        { MessageId::WorkspaceFailures, "pt-BR", "  [COM FALHAS -- veja acima]" },
+        { MessageId::WorkspaceFailures, "nl", "  [MET FOUTEN -- zie hierboven]" },
+        { MessageId::WorkspaceManifest, "pt-BR", "  manifesto: tabelas declaradas pelo estado salvo: {count}, todas presentes.\n" },
+        { MessageId::WorkspaceManifest, "nl", "  manifest: tabellen genoemd door de opgeslagen stand: {count}, allemaal aanwezig.\n" },
+        { MessageId::WorkspaceIndexNotWritten, "pt-BR", "  índices: NÃO gravados -- {count} seleções de índice vão no estado salvo (index=/indextype= por tabela, tipos mistos preservados); reconstrua no destino ou execute de novo WITH INDEXES para copiar também os bytes dos contêineres.\n" },
+        { MessageId::WorkspaceIndexNotWritten, "nl", "  indexen: NIET geschreven -- {count} indexkeuzes gaan mee in de opgeslagen stand (index=/indextype= per tabel, gemengde typen behouden); bouw ze op de bestemming opnieuw op, of voer opnieuw uit WITH INDEXES om ook de containerbytes te kopiëren.\n" },
+        { MessageId::WorkspaceNotMounted, "pt-BR", "WORKSPACE LOAD RAM: VDISK não está montado -- execute antes VDISK MOUNT (ou DO mem).\n" },
+        { MessageId::WorkspaceNotMounted, "nl", "WORKSPACE LOAD RAM: VDISK is niet gekoppeld -- voer eerst VDISK MOUNT (of DO mem) uit.\n" },
+        { MessageId::WorkspaceObserver, "pt-BR", "Observador da imagem: {detail}\n" },
+        { MessageId::WorkspaceObserver, "nl", "Imagewaarnemer: {detail}\n" },
+        { MessageId::WorkspaceNoAreaEntries, "pt-BR", "WORKSPACE LOAD RAM: o conteúdo não tem entradas AREA.\n" },
+        { MessageId::WorkspaceNoAreaEntries, "nl", "WORKSPACE LOAD RAM: de inhoud heeft geen AREA-items.\n" },
+        { MessageId::WorkspaceMissingSource, "pt-BR", "  ! hydrate: falta a origem {file}\n" },
+        { MessageId::WorkspaceMissingSource, "nl", "  ! hydrate: bron {file} ontbreekt\n" },
+        { MessageId::WorkspaceNoRules, "pt-BR", "  ! hydrate: regras de campo não levadas: {reason}\n" },
+        { MessageId::WorkspaceNoRules, "nl", "  ! hydrate: veldregels niet meegenomen: {reason}\n" },
+        { MessageId::WorkspaceHydrateReplace, "pt-BR", "  ~ hydrate: substituído o schemas/{file} anterior do disco RAM\n" },
+        { MessageId::WorkspaceHydrateReplace, "nl", "  ~ hydrate: eerdere schemas/{file} op de RAM-schijf vervangen\n" },
+        { MessageId::WorkspaceHydrateWrite, "pt-BR", "  ! hydrate: não é possível gravar schemas/{file}\n" },
+        { MessageId::WorkspaceHydrateWrite, "nl", "  ! hydrate: schemas/{file} kan niet worden geschreven\n" },
+        { MessageId::WorkspaceHydratedMemo, "pt-BR", "WORKSPACE HYDRATE: memo '{name}' -> RAM: arquivos: {files}, {bytes} B em {ms} ms{note}\n" },
+        { MessageId::WorkspaceHydratedMemo, "nl", "WORKSPACE HYDRATE: memo '{name}' -> RAM: bestanden: {files}, {bytes} B in {ms} ms{note}\n" },
+        { MessageId::WorkspaceTupleRange, "pt-BR", "WORKSPACE TUPLES: área fora do intervalo: {area} (0..{max})\n" },
+        { MessageId::WorkspaceTupleRange, "nl", "WORKSPACE TUPLES: gebied buiten bereik: {area} (0..{max})\n" },
+        { MessageId::WorkspaceTupleClosed, "pt-BR", "WORKSPACE TUPLES: nenhuma tabela aberta" },
+        { MessageId::WorkspaceTupleClosed, "nl", "WORKSPACE TUPLES: geen tabel geopend" },
+        { MessageId::WorkspaceTupleArea, "pt-BR", " na área {area}" },
+        { MessageId::WorkspaceTupleArea, "nl", " in gebied {area}" },
+        { MessageId::WorkspaceTupleOrder, "pt-BR", "WORKSPACE TUPLES: não foi possível obter a ordem dos registros" },
+        { MessageId::WorkspaceTupleOrder, "nl", "WORKSPACE TUPLES: de recordvolgorde kon niet worden verzameld" },
+        { MessageId::WorkspaceTupleEmpty, "pt-BR", "; WORKSPACE TUPLES: nenhuma linha no intervalo pedido.\n" },
+        { MessageId::WorkspaceTupleEmpty, "nl", "; WORKSPACE TUPLES: geen rijen in het gevraagde bereik.\n" },
+        { MessageId::WorkspaceCursorRecord, "pt-BR", "; CURSOR: Recno físico {recno}" },
+        { MessageId::WorkspaceCursorRecord, "nl", "; CURSOR: Fysiek recno {recno}" },
+        { MessageId::WorkspaceCursorRow, "pt-BR", ", linha lógica {row}" },
+        { MessageId::WorkspaceCursorRow, "nl", ", logische rij {row}" },
+        { MessageId::WorkspaceTupleOverflow, "pt-BR", "; TUPLE {row} | RECNO={recno} | (recno fora do intervalo de navegação de 32 bits)\n" },
+        { MessageId::WorkspaceTupleOverflow, "nl", "; TUPLE {row} | RECNO={recno} | (recno buiten het 32-bits navigatiebereik)\n" },
+        { MessageId::WorkspaceTupleGoto, "pt-BR", "; TUPLE {row} | RECNO={recno} | (falha ao posicionar)\n" },
+        { MessageId::WorkspaceTupleGoto, "nl", "; TUPLE {row} | RECNO={recno} | (positioneren mislukt)\n" },
+        { MessageId::WorkspaceTupleBuild, "pt-BR", "; TUPLE {row} | RECNO={recno} | (falha ao montar a tupla: {detail})\n" },
+        { MessageId::WorkspaceTupleBuild, "nl", "; TUPLE {row} | RECNO={recno} | (tuple opbouwen mislukt: {detail})\n" },
+        { MessageId::WorkspaceNameConflict, "pt-BR",
+            "WORKSPACE OPEN: recusado. O nome {name} já é o espaço de trabalho de OUTRA pasta.\n"
+            "  aberta: {current}\n"
+            "  pedida: {requested}\n"
+            "  Duas pastas não podem ter o mesmo nome de espaço: o nome é a forma\n"
+            "  como a pessoa o identifica. Use WORKSPACE OPEN <dir> AS <name>.\n" },
+        { MessageId::WorkspaceNameConflict, "nl",
+            "WORKSPACE OPEN: geweigerd. De naam {name} is al de werkruimte van een ANDERE map.\n"
+            "  open  : {current}\n"
+            "  vraag : {requested}\n"
+            "  Twee mappen kunnen niet dezelfde werkruimtenaam delen: met die naam\n"
+            "  wijst men haar aan. Gebruik WORKSPACE OPEN <dir> AS <name>.\n" },
+        { MessageId::WorkspaceEnterFailed, "pt-BR", "WORKSPACE OPEN: não foi possível entrar no espaço {name}.\n" },
+        { MessageId::WorkspaceEnterFailed, "nl", "WORKSPACE OPEN: kan werkruimte {name} niet binnengaan.\n" },
+        { MessageId::WorkspaceReenter, "pt-BR", "WORKSPACE OPEN: voltando ao espaço {handle} ({name}); só se acrescenta o que ainda não está aberto.\n" },
+        { MessageId::WorkspaceReenter, "nl", "WORKSPACE OPEN: terug naar werkruimte {handle} ({name}); alleen wat nog niet open is komt erbij.\n" },
+        { MessageId::WorkspaceNothingOpened, "pt-BR", "  Nada foi aberto.\n" },
+        { MessageId::WorkspaceNothingOpened, "nl", "  Er is niets geopend.\n" },
+        { MessageId::WorkspaceCreateFailed, "pt-BR", "WORKSPACE OPEN: não foi possível criar o espaço {name}.\n" },
+        { MessageId::WorkspaceCreateFailed, "nl", "WORKSPACE OPEN: kan werkruimte {name} niet maken.\n" },
+        { MessageId::WorkspaceIdRejected, "pt-BR", "WORKSPACE OPEN: o handle {handle} não aceitou o WS_ID {id}. A linha do catálogo permanece; o handle em execução não a conhece.\n" },
+        { MessageId::WorkspaceIdRejected, "nl", "WORKSPACE OPEN: handle {handle} accepteerde WS_ID {id} niet. De catalogusrij blijft staan; de runtimehandle weet er niets van.\n" },
+        { MessageId::WorkspaceCreatedNotEntered, "pt-BR", "WORKSPACE OPEN: criado o espaço {name}, mas não foi possível entrar nele.\n" },
+        { MessageId::WorkspaceCreatedNotEntered, "nl", "WORKSPACE OPEN: werkruimte {name} gemaakt, maar kan niet worden binnengegaan.\n" },
+        { MessageId::WorkspaceOpenWorkspace, "pt-BR", "WORKSPACE OPEN: espaço {handle}  nome {name}  WS_ID {id}  <- {path}\n" },
+        { MessageId::WorkspaceOpenWorkspace, "nl", "WORKSPACE OPEN: werkruimte {handle}  naam {name}  WS_ID {id}  <- {path}\n" },
+        { MessageId::WorkspaceAdopted, "pt-BR", "  ADOPTED: adotada a identidade durável que este nome já tem no catálogo.\n" },
+        { MessageId::WorkspaceAdopted, "nl", "  ADOPTED: de duurzame identiteit die deze naam al in de catalogus heeft, is overgenomen.\n" },
+        { MessageId::WorkspaceRegistry, "pt-BR", "WORKSPACE REGISTRY (pertinência em execução)\n" },
+        { MessageId::WorkspaceRegistry, "nl", "WORKSPACE REGISTRY (lidmaatschap tijdens uitvoering)\n" },
+        { MessageId::WorkspaceCurrentHandle, "pt-BR", "  handle atual   : {handle}\n" },
+        { MessageId::WorkspaceCurrentHandle, "nl", "  huidige handle : {handle}\n" },
+        { MessageId::WorkspaceRecursion, "pt-BR", "  recursão       : {state}\n" },
+        { MessageId::WorkspaceRecursion, "nl", "  recursie       : {state}\n" },
+        { MessageId::WorkspaceWorkspaceCount, "pt-BR", "  espaços        : {count}\n" },
+        { MessageId::WorkspaceWorkspaceCount, "nl", "  werkruimten    : {count}\n" },
+        { MessageId::WorkspaceRegistryRow, "pt-BR", "  handle {handle}  nome {name}  pai {parent}  nível {depth}  membros {members}  WS_ID {id}\n" },
+        { MessageId::WorkspaceRegistryRow, "nl", "  handle {handle}  naam {name}  ouder {parent}  diepte {depth}  leden {members}  WS_ID {id}\n" },
+        { MessageId::WorkspaceMember, "pt-BR", "    local {local}  slot do motor {slot}  handle da área {handle}\n" },
+        { MessageId::WorkspaceMember, "nl", "    lokaal {local}  engineslot {slot}  gebiedshandle {handle}\n" },
+        { MessageId::WorkspaceAmbiguities, "pt-BR", "  nomes ambíguos : {count} resoluções\n" },
+        { MessageId::WorkspaceAmbiguities, "nl", "  dubbele namen  : {count} keuzes\n" },
+        { MessageId::WorkspaceResolution, "pt-BR", "    nome {name}  lugar {site}  escolhida a área {area}  acertos {hits}  candidatas" },
+        { MessageId::WorkspaceResolution, "nl", "    naam {name}  plaats {site}  gekozen gebied {area}  treffers {hits}  kandidaten" },
+        { MessageId::WorkspaceUnexpected, "pt-BR", "WORKSPACE NEW: elemento inesperado '{token}'.\n" },
+        { MessageId::WorkspaceUnexpected, "nl", "WORKSPACE NEW: onverwacht '{token}'.\n" },
+        { MessageId::WorkspaceNoParent, "pt-BR", "WORKSPACE NEW: não existe o espaço pai: {name}\n" },
+        { MessageId::WorkspaceNoParent, "nl", "WORKSPACE NEW: ouderwerkruimte bestaat niet: {name}\n" },
+        { MessageId::WorkspaceDuplicate, "pt-BR", "WORKSPACE NEW: já existe um espaço de trabalho chamado {name}; a pessoa os identifica pelo nome, e dois iguais são uma ambiguidade, não uma comodidade.\n" },
+        { MessageId::WorkspaceDuplicate, "nl", "WORKSPACE NEW: er bestaat al een werkruimte {name}; men wijst ze aan met hun naam, en twee dezelfde zijn dubbelzinnig, niet handig.\n" },
+        { MessageId::WorkspaceNoFreeNew, "pt-BR", "WORKSPACE NEW: nenhuma área livre disponível; feche antes uma tabela. Nada foi criado.\n" },
+        { MessageId::WorkspaceNoFreeNew, "nl", "WORKSPACE NEW: geen vrij gebied beschikbaar; sluit eerst een tabel. Er is niets gemaakt.\n" },
+        { MessageId::WorkspaceParentTransient, "pt-BR", "WORKSPACE NEW: recusado -- o espaço pai ainda não tem identidade durável, então a relação não pode ser registrada.\n" },
+        { MessageId::WorkspaceParentTransient, "nl", "WORKSPACE NEW: geweigerd -- de ouderwerkruimte heeft nog geen duurzame identiteit, dus de relatie kan niet worden vastgelegd.\n" },
+        { MessageId::WorkspaceParentRequired, "pt-BR", "  O pai deve ser durável antes que um filho possa indicá-lo (R137). Nada foi criado.\n" },
+        { MessageId::WorkspaceParentRequired, "nl", "  Een ouder moet duurzaam zijn voordat een kind ernaar kan verwijzen (R137). Er is niets gemaakt.\n" },
+        { MessageId::WorkspaceBirthRefused, "pt-BR", "  Nada foi criado. Um espaço nasce durável (AIF-078 D10.1), então um catálogo que não pode ser gravado é motivo de recusa, não de aviso.\n" },
+        { MessageId::WorkspaceBirthRefused, "nl", "  Er is niets gemaakt. Een werkruimte is vanaf het begin duurzaam (AIF-078 D10.1), dus een catalogus die niet beschreven kan worden betekent weigeren, niet waarschuwen.\n" },
+        { MessageId::WorkspaceNewRefused, "pt-BR", "WORKSPACE NEW: recusado.\n" },
+        { MessageId::WorkspaceNewRefused, "nl", "WORKSPACE NEW: geweigerd.\n" },
+        { MessageId::WorkspaceNewIdRejected, "pt-BR", "WORKSPACE NEW: o handle {handle} não aceitou o WS_ID {id}. A linha do catálogo permanece; o handle em execução não a conhece.\n" },
+        { MessageId::WorkspaceNewIdRejected, "nl", "WORKSPACE NEW: handle {handle} accepteerde WS_ID {id} niet. De catalogusrij blijft staan; de runtimehandle weet er niets van.\n" },
+        { MessageId::WorkspaceCreated, "pt-BR", "WORKSPACE NEW: handle {handle}  nome {name}  pai {parent}  nível {depth}  WS_ID {id}\n" },
+        { MessageId::WorkspaceCreated, "nl", "WORKSPACE NEW: handle {handle}  naam {name}  ouder {parent}  diepte {depth}  WS_ID {id}\n" },
+        { MessageId::WorkspaceAdoptedChain, "pt-BR", "  ADOPTED: adotada a identidade durável que este nome já tem no catálogo. WS_NAME é a chave, então uma cadeia ativa com este nome mantém seu WS_ID em vez de receber um segundo.\n" },
+        { MessageId::WorkspaceAdoptedChain, "nl", "  ADOPTED: de duurzame identiteit die deze naam al in de catalogus heeft, is overgenomen. WS_NAME is de sleutel, dus een actieve keten onder deze naam houdt haar WS_ID in plaats van een tweede te krijgen.\n" },
+        { MessageId::WorkspaceNewCurrent, "pt-BR", "  Espaço de trabalho atual: {name}; área {area} (nenhuma tabela aberta). As novas tabelas entram neste espaço.\n" },
+        { MessageId::WorkspaceNewCurrent, "nl", "  Huidige werkruimte: {name}; gebied {area} (geen tabel geopend). Nieuwe tabellen komen in deze werkruimte.\n" },
+        { MessageId::WorkspaceMissingWorkspace, "pt-BR", "WORKSPACE DESTROY: não existe o espaço: {name}\n" },
+        { MessageId::WorkspaceMissingWorkspace, "nl", "WORKSPACE DESTROY: werkruimte bestaat niet: {name}\n" },
+        { MessageId::WorkspaceCatalogOnly, "pt-BR", "WORKSPACE DESTROY: não há handle para '{name}' nesta sessão -- mas O CATÁLOGO TEM UMA LINHA VIVA com esse nome, WS_ID {id}.\n" },
+        { MessageId::WorkspaceCatalogOnly, "nl", "WORKSPACE DESTROY: geen handle voor '{name}' in deze sessie -- maar DE CATALOGUS HEEFT EEN LEVENDE RIJ voor die naam, WS_ID {id}.\n" },
+        { MessageId::WorkspaceAdoptInstructions, "pt-BR",
+            "  É uma ENTRADA SOMENTE DO CATÁLOGO. DESTROY procura os nomes no\n"
+            "  registro EM EXECUÇÃO, então não alcança a linha, e a resposta\n"
+            "  antiga 'não existe o espaço' dava a entender que o nome\n"
+            "  estava livre. Não está: o próximo WORKSPACE NEW o ADOTARIA.\n"
+            "  Retire-a adotando e depois destruindo: são as duas linhas que\n"
+            "  dão um handle à entrada e depois a substituem:\n" },
+        { MessageId::WorkspaceAdoptInstructions, "nl",
+            "  Dit is een item dat ALLEEN IN DE CATALOGUS staat. DESTROY zoekt\n"
+            "  namen in het RUNTIMEREGISTER en komt dus niet bij de rij; het kale\n"
+            "  'werkruimte bestaat niet' van vroeger klonk alsof de naam vrij\n"
+            "  was. Dat is niet zo: de volgende WORKSPACE NEW zou hem OVERNEMEN.\n"
+            "  Neem haar uit gebruik door over te nemen en dan DESTROY: de twee\n"
+            "  regels die het item een handle geven en het daarna vervangen:\n" },
+        { MessageId::WorkspaceAdoptHistory, "pt-BR",
+            "  NEW informa ADOPTED e mantém o WS_ID {id}; DESTROY depois\n"
+            "  a substitui. Nenhuma linha nova é gravada nem marcada como excluída,\n"
+            "  então o histórico segue legível. WORKSPACE DELETE alcança a mesma\n"
+            "  entrada sem adotá-la: é mais drástico e marca a linha.\n" },
+        { MessageId::WorkspaceAdoptHistory, "nl",
+            "  NEW meldt ADOPTED en houdt WS_ID {id}; DESTROY vervangt het\n"
+            "  daarna. Er komt geen nieuwe rij en geen wismarkering bij,\n"
+            "  dus de geschiedenis blijft leesbaar. WORKSPACE DELETE bereikt\n"
+            "  hetzelfde item zonder overname: ingrijpender, en het markeert de rij.\n" },
+        { MessageId::WorkspaceDefaultProtected, "pt-BR", "WORKSPACE DESTROY: DEFAULT não pode ser destruído.\n" },
+        { MessageId::WorkspaceDefaultProtected, "nl", "WORKSPACE DESTROY: DEFAULT kan niet worden vernietigd.\n" },
+        { MessageId::WorkspaceDefaultReason, "pt-BR", "  Invariante I1: uma área pertence a exatamente UM espaço e não há espaço nulo; por isso DEFAULT deve durar mais que todos os outros.\n" },
+        { MessageId::WorkspaceDefaultReason, "nl", "  Invariant I1: een gebied hoort bij precies ÉÉN werkruimte en er is geen lege; daarom moet DEFAULT alle andere werkruimten overleven.\n" },
+        { MessageId::WorkspaceHeldAreas, "pt-BR", "WORKSPACE DESTROY: recusado -- o espaço {handle} ({name}) ainda tem áreas abertas: {count}.\n" },
+        { MessageId::WorkspaceHeldAreas, "nl", "WORKSPACE DESTROY: geweigerd -- werkruimte {handle} ({name}) heeft nog open gebieden: {count}.\n" },
+        { MessageId::WorkspaceCloseFirst, "pt-BR", "  Feche-as antes (WORKSPACE SWITCH {target} e depois WORKSPACE CLOSE). Destroy não age em cascata, então nunca pode deixar uma área aberta órfã sem aviso. Nada foi alterado.\n" },
+        { MessageId::WorkspaceCloseFirst, "nl", "  Sluit ze eerst (WORKSPACE SWITCH {target}, daarna WORKSPACE CLOSE). Destroy werkt niet door naar onderliggende items, zodat het nooit stilletjes een open gebied verweesd achterlaat. Er is niets gewijzigd.\n" },
+        { MessageId::WorkspaceNestedCount, "pt-BR", "WORKSPACE DESTROY: recusado -- o espaço {handle} ({name}) tem espaços aninhados: {count}:\n" },
+        { MessageId::WorkspaceNestedCount, "nl", "WORKSPACE DESTROY: geweigerd -- werkruimte {handle} ({name}) heeft geneste werkruimten: {count}:\n" },
+        { MessageId::WorkspaceChild, "pt-BR", "  handle {handle}  nome {name}\n" },
+        { MessageId::WorkspaceChild, "nl", "  handle {handle}  naam {name}\n" },
+        { MessageId::WorkspaceChildrenFirst, "pt-BR", "  Destrua-os antes. Se o pai fosse removido com filhos, a referência deles apontaria para um handle que não existe mais. Nada foi alterado.\n" },
+        { MessageId::WorkspaceChildrenFirst, "nl", "  Vernietig die eerst. Als een ouder onder zijn kinderen verdwijnt, verwijzen zij naar een handle die niets meer oplevert. Er is niets gewijzigd.\n" },
+        { MessageId::WorkspaceNotDestroyed, "pt-BR", "  Nada foi destruído. O espaço em execução continua intacto, que é a metade segura para conservar.\n" },
+        { MessageId::WorkspaceNotDestroyed, "nl", "  Er is niets vernietigd. De werkruimte tijdens uitvoering is ongewijzigd, en dat is de veilige helft om over te houden.\n" },
+        { MessageId::WorkspaceRegistryRefused, "pt-BR", "WORKSPACE DESTROY: o registro em execução recusou o handle {handle} DEPOIS de sua linha durável ter sido retirada.\n" },
+        { MessageId::WorkspaceRegistryRefused, "nl", "WORKSPACE DESTROY: het runtimeregister weigerde handle {handle} NADAT de duurzame rij uit gebruik was genomen.\n" },
+        { MessageId::WorkspaceRegistryConflict, "pt-BR", "  Isto não deveria acontecer: o comando repete cada verificação de destroy(). O catálogo não tem mais linha viva para '{name}', mas o handle ainda existe. Comunique este erro.\n" },
+        { MessageId::WorkspaceRegistryConflict, "nl", "  Dit zou niet mogen gebeuren: het commando herhaalt elke controle van destroy(). De catalogus heeft geen levende rij meer voor '{name}', maar de handle bestaat nog. Meld dit.\n" },
+        { MessageId::WorkspaceDestroyed, "pt-BR", "WORKSPACE DESTROY: handle {handle}  nome {name}\n" },
+        { MessageId::WorkspaceDestroyed, "nl", "WORKSPACE DESTROY: handle {handle}  naam {name}\n" },
+        { MessageId::WorkspaceRetired, "pt-BR", "  Identidade durável RETIRADA: WS_ID {id} -- sua linha viva no catálogo agora está SUPERSEDED; o nome não tem mais linha viva, e um futuro WORKSPACE NEW {name} criará um WS_ID NOVO em vez de adotar este.\n" },
+        { MessageId::WorkspaceRetired, "nl", "  Duurzame identiteit UIT GEBRUIK: WS_ID {id} -- de levende catalogusrij is nu SUPERSEDED; de naam heeft geen levende rij meer, en een latere WORKSPACE NEW {name} maakt een NIEUW WS_ID in plaats van dit over te nemen.\n" },
+        { MessageId::WorkspaceHistory, "pt-BR", "  Histórico mantido: todas as linhas da cadeia continuam ali e legíveis. Um espaço destruído deixa um registro, não um vazio.\n" },
+        { MessageId::WorkspaceHistory, "nl", "  Geschiedenis bewaard: elke rij van de keten is er nog en is leesbaar. Een vernietigde werkruimte laat een spoor na, geen gat.\n" },
+        { MessageId::WorkspaceGone, "pt-BR", "  Nenhuma linha viva no catálogo para retirar{reason}. O espaço em execução não existe mais.\n" },
+        { MessageId::WorkspaceGone, "nl", "  Geen levende catalogusrij om uit gebruik te nemen{reason}. De werkruimte tijdens uitvoering is weg.\n" },
+        { MessageId::WorkspaceNoReuse, "pt-BR", "  O handle {handle} NÃO é reutilizado: um handle antigo guardado por uma área deve dar 'inexistente' e nunca apontar para outro.\n" },
+        { MessageId::WorkspaceNoReuse, "nl", "  Handle {handle} wordt NIET hergebruikt: een oude handle in een gebied moet 'weg' opleveren en nooit een ander.\n" },
+        { MessageId::WorkspaceDeleteUsage, "pt-BR",
+            "WORKSPACE DELETE: falta o destino.\n"
+            "  Use: WORKSPACE DELETE <name>   (WORKSPACE PURGE é um alias aceito)\n"
+            "  Marca as LINHAS DO CATÁLOGO por WS_NAME com a marca de exclusão e SUPERSEDED. Nada é removido e, de propósito, não há WORKSPACE PACK. É limpeza do catálogo, não um comando da sessão.\n" },
+        { MessageId::WorkspaceDeleteUsage, "nl",
+            "WORKSPACE DELETE: doel ontbreekt.\n"
+            "  Gebruik: WORKSPACE DELETE <name>   (WORKSPACE PURGE is een geaccepteerde alias)\n"
+            "  Markeert CATALOGUSRIJEN op WS_NAME met de wismarkering en SUPERSEDED. Er wordt niets weggehaald en er is bewust geen WORKSPACE PACK. Dit is onderhoud van de catalogus, geen sessiecommando.\n" },
+        { MessageId::WorkspaceDeleteActive, "pt-BR", "WORKSPACE DELETE: recusado -- '{name}' é um espaço DECLARADO NESTA SESSÃO.\n" },
+        { MessageId::WorkspaceDeleteActive, "nl", "WORKSPACE DELETE: geweigerd -- '{name}' is een werkruimte die IN DEZE SESSIE IS OPGEGEVEN.\n" },
+        { MessageId::WorkspaceRetireFirst, "pt-BR", "  Retire-o antes (WORKSPACE DESTROY {target}): isso substitui sua linha viva e libera o nome. Excluir as linhas de um espaço declarado o deixaria em execução sem identidade durável. Nada foi alterado.\n" },
+        { MessageId::WorkspaceRetireFirst, "nl", "  Neem haar eerst uit gebruik (WORKSPACE DESTROY {target}): dat vervangt de levende rij en geeft de naam vrij. De rijen van een opgegeven werkruimte verwijderen zou haar laten draaien zonder duurzame identiteit. Er is niets gewijzigd.\n" },
+        { MessageId::WorkspaceCannotDeleteDefault, "pt-BR", "WORKSPACE DELETE: DEFAULT não pode ser excluído.\n" },
+        { MessageId::WorkspaceCannotDeleteDefault, "nl", "WORKSPACE DELETE: DEFAULT kan niet worden verwijderd.\n" },
+        { MessageId::WorkspaceKeepDefault, "pt-BR", "  A invariante I1 exige que DEFAULT dure mais que todos os outros espaços, e isso vale também para seu histórico.\n" },
+        { MessageId::WorkspaceKeepDefault, "nl", "  Invariant I1 vereist dat DEFAULT alle andere werkruimten overleeft, en dat geldt ook voor de geschiedenis ervan.\n" },
+        { MessageId::WorkspacePartialDelete, "pt-BR", "  PARCIAL: linhas já depuradas antes da parada: {count}. O catálogo está consistente -- cada linha depurada tem TANTO a marca de exclusão QUANTO SUPERSEDED --, mas a cadeia não está completa. Execute de novo para terminar.\n" },
+        { MessageId::WorkspacePartialDelete, "nl", "  GEDEELTELIJK: rijen al opgeschoond vóór het stoppen: {count}. De catalogus klopt -- elke opgeschoonde rij heeft ZOWEL de wismarkering ALS SUPERSEDED --, maar de keten is niet helemaal klaar. Voer opnieuw uit om af te ronden.\n" },
+        { MessageId::WorkspaceNoRows, "pt-BR", "WORKSPACE DELETE: nenhuma linha do catálogo tem o nome '{name}'. Nada foi alterado.\n" },
+        { MessageId::WorkspaceNoRows, "nl", "WORKSPACE DELETE: geen catalogusrijen met de naam '{name}'. Er is niets gewijzigd.\n" },
+        { MessageId::WorkspaceDeleteName, "pt-BR", "WORKSPACE DELETE: nome {name}\n" },
+        { MessageId::WorkspaceDeleteName, "nl", "WORKSPACE DELETE: naam {name}\n" },
+        { MessageId::WorkspaceAlreadyDeleted, "pt-BR", "  Nada a fazer: as {count} linhas deste nome JÁ estavam excluídas, WS_ID" },
+        { MessageId::WorkspaceAlreadyDeleted, "nl", "  Niets te doen: alle {count} rijen voor deze naam waren AL verwijderd, WS_ID" },
+        { MessageId::WorkspaceDeleted, "pt-BR", "  Linhas excluídas: {count}, WS_ID" },
+        { MessageId::WorkspaceDeleted, "nl", "  Verwijderde rijen: {count}, WS_ID" },
+        { MessageId::WorkspaceUnchangedRows, "pt-BR", "  Outras linhas que JÁ estavam excluídas e não mudaram: {count}, WS_ID" },
+        { MessageId::WorkspaceUnchangedRows, "nl", "  Andere rijen die AL verwijderd waren en niet wijzigden: {count}, WS_ID" },
+        { MessageId::WorkspaceDeletedHead, "pt-BR", "  Uma delas estava ATIVA. WORKSPACE NEW {name} agora criará uma identidade nova, sem herdar o que a última execução deixou.\n" },
+        { MessageId::WorkspaceDeletedHead, "nl", "  Een ervan was ACTIEF. WORKSPACE NEW {name} maakt nu een nieuwe identiteit en neemt niets over van de vorige keer.\n" },
+        { MessageId::WorkspaceHighWater, "pt-BR", "  MARCA MÁXIMA PRESERVADA: o próximo WS_ID continua sendo {id}.\n" },
+        { MessageId::WorkspaceHighWater, "nl", "  HOOGSTE STAND BEHOUDEN: het volgende WS_ID is nog steeds {id}.\n" },
+        { MessageId::WorkspaceNoPack, "pt-BR", "  DE PROPÓSITO, NÃO EXISTE WORKSPACE PACK. O próximo número é max(WS_ID)+1 das linhas que restam, então as linhas excluídas precisam continuar CONTANDO. Compactando este catálogo, o próximo WORKSPACE NEW herdaria a identidade durável de um espaço excluído.\n" },
+        { MessageId::WorkspaceNoPack, "nl", "  ER IS BEWUST GEEN WORKSPACE PACK. Het volgende nummer is max(WS_ID)+1 van de overgebleven rijen, dus verwijderde rijen moeten blijven MEETELLEN. Pak deze catalogus in en de volgende WORKSPACE NEW zou de duurzame identiteit van een verwijderde werkruimte erven.\n" },
+        { MessageId::WorkspaceDeletedVisibility, "pt-BR", "  As linhas ficam ocultas com SET DELETED ON e visíveis com SET DELETED OFF (AIF-123). O que impede WORKSPACE NEW de adotá-las é SUPERSEDED, não a marca de exclusão.\n" },
+        { MessageId::WorkspaceDeletedVisibility, "nl", "  De rijen zijn verborgen bij SET DELETED ON en zichtbaar bij SET DELETED OFF (AIF-123). SUPERSEDED, niet de wismarkering, voorkomt dat WORKSPACE NEW ze overneemt.\n" },
+        { MessageId::WorkspaceSwitchMissing, "pt-BR", "WORKSPACE SWITCH: não existe o espaço: {name}\n" },
+        { MessageId::WorkspaceSwitchMissing, "nl", "WORKSPACE SWITCH: werkruimte bestaat niet: {name}\n" },
+        { MessageId::WorkspaceSwitchFull, "pt-BR", "WORKSPACE SWITCH: o destino está vazio e não há área livre; feche antes uma tabela.\n" },
+        { MessageId::WorkspaceSwitchFull, "nl", "WORKSPACE SWITCH: de bestemming is leeg en er is geen vrij gebied; sluit eerst een tabel.\n" },
+        { MessageId::WorkspaceSwitched, "pt-BR", "WORKSPACE SWITCH: handle atual {handle} ({name}), nível {depth}, membros {members}\n" },
+        { MessageId::WorkspaceSwitched, "nl", "WORKSPACE SWITCH: huidige handle {handle} ({name}), diepte {depth}, leden {members}\n" },
+        { MessageId::WorkspaceCurrentArea, "pt-BR", "  Área atual: {area}{note}" },
+        { MessageId::WorkspaceCurrentArea, "nl", "  Huidig gebied: {area}{note}" },
+        { MessageId::WorkspaceSingleRecursive, "pt-BR", "WORKSPACE ADD: recursive não é suportado ao adicionar uma única tabela.\n" },
+        { MessageId::WorkspaceSingleRecursive, "nl", "WORKSPACE ADD: recursive wordt niet ondersteund bij het toevoegen van één tabel.\n" },
+        { MessageId::WorkspaceUnknownAdd, "pt-BR", "WORKSPACE ADD: opção desconhecida '{option}' (ignorada).\n" },
+        { MessageId::WorkspaceUnknownAdd, "nl", "WORKSPACE ADD: onbekende optie '{option}' (genegeerd).\n" },
+        { MessageId::WorkspaceAddFallback, "pt-BR", "WORKSPACE ADD: FALLBACK ignorado (CNX/INX/CDX não indicado).\n" },
+        { MessageId::WorkspaceAddFallback, "nl", "WORKSPACE ADD: FALLBACK genegeerd (CNX/INX/CDX niet opgegeven).\n" },
+        { MessageId::WorkspaceAddPath, "pt-BR", "WORKSPACE ADD: caminho não encontrado ou não suportado: {path}\n" },
+        { MessageId::WorkspaceAddPath, "nl", "WORKSPACE ADD: pad niet gevonden of niet ondersteund: {path}\n" },
+        { MessageId::WorkspaceAlreadyInArea, "pt-BR", "WORKSPACE ADD: a tabela já está aberta na área {area}: {file}\n" },
+        { MessageId::WorkspaceAlreadyInArea, "nl", "WORKSPACE ADD: tabel is al open in gebied {area}: {file}\n" },
+        { MessageId::WorkspaceAddFull, "pt-BR", "WORKSPACE ADD: nenhuma área de trabalho livre (MAX_AREA={limit}).\n" },
+        { MessageId::WorkspaceAddFull, "nl", "WORKSPACE ADD: geen vrij werkgebied beschikbaar (MAX_AREA={limit}).\n" },
+        { MessageId::WorkspaceAdding, "pt-BR", "WORKSPACE ADD: abrindo uma tabela na área {area}: {file}{options}\n" },
+        { MessageId::WorkspaceAdding, "nl", "WORKSPACE ADD: één tabel wordt geopend in gebied {area}: {file}{options}\n" },
+        { MessageId::WorkspaceAddTable, "pt-BR", "WORKSPACE ADD: TABLE ativado na área {area}.\n" },
+        { MessageId::WorkspaceAddTable, "nl", "WORKSPACE ADD: TABLE ingeschakeld voor gebied {area}.\n" },
+        { MessageId::WorkspaceAddNoTable, "pt-BR", "WORKSPACE ADD: TABLE pedido, mas o módulo table_state não está presente.\n" },
+        { MessageId::WorkspaceAddNoTable, "nl", "WORKSPACE ADD: TABLE gevraagd, maar de module table_state ontbreekt.\n" },
+        { MessageId::WorkspaceAsName, "pt-BR", "WORKSPACE OPEN: AS requer um nome de espaço de trabalho.\n" },
+        { MessageId::WorkspaceAsName, "nl", "WORKSPACE OPEN: AS vereist een werkruimtenaam.\n" },
+        { MessageId::WorkspaceUnknownOpen, "pt-BR", "WORKSPACE OPEN: opção desconhecida '{option}' (ignorada).\n" },
+        { MessageId::WorkspaceUnknownOpen, "nl", "WORKSPACE OPEN: onbekende optie '{option}' (genegeerd).\n" },
+        { MessageId::WorkspaceOpenFallback, "pt-BR", "WORKSPACE OPEN: FALLBACK ignorado (CNX/INX/CDX não indicado).\n" },
+        { MessageId::WorkspaceOpenFallback, "nl", "WORKSPACE OPEN: FALLBACK genegeerd (CNX/INX/CDX niet opgegeven).\n" },
+        { MessageId::WorkspaceOpenCanceled, "pt-BR", "WORKSPACE OPEN cancelado.\n" },
+        { MessageId::WorkspaceOpenCanceled, "nl", "WORKSPACE OPEN geannuleerd.\n" },
+        { MessageId::WorkspaceOpenCurrent, "pt-BR",
+            "WORKSPACE OPEN: abrindo no espaço ATUAL {handle} ({name}).\n"
+            "  Use WORKSPACE OPEN <dir> AS <name> para um espaço próprio.\n" },
+        { MessageId::WorkspaceOpenCurrent, "nl",
+            "WORKSPACE OPEN: er wordt geopend in de HUIDIGE werkruimte {handle} ({name}).\n"
+            "  Gebruik WORKSPACE OPEN <dir> AS <name> voor een eigen werkruimte.\n" },
+        { MessageId::WorkspaceTableEnabled, "pt-BR", "WORKSPACE OPEN: TABLE ativado; áreas abertas: {count}.\n" },
+        { MessageId::WorkspaceTableEnabled, "nl", "WORKSPACE OPEN: TABLE ingeschakeld; geopende gebieden: {count}.\n" },
+        { MessageId::WorkspaceNoTableModule, "pt-BR", "WORKSPACE OPEN: TABLE pedido, mas o módulo table_state não está presente.\n" },
+        { MessageId::WorkspaceNoTableModule, "nl", "WORKSPACE OPEN: TABLE gevraagd, maar de module table_state ontbreekt.\n" },
+        { MessageId::WorkspaceOpenSingle, "pt-BR", "WORKSPACE OPEN: abrindo uma tabela na área atual{area}: {file}{mode}{fallback}{table}\n" },
+        { MessageId::WorkspaceOpenSingle, "nl", "WORKSPACE OPEN: één tabel wordt geopend in het huidige gebied{area}: {file}{mode}{fallback}{table}\n" },
+        { MessageId::WorkspaceOpenTable, "pt-BR", "WORKSPACE OPEN: TABLE ativado na área {area}.\n" },
+        { MessageId::WorkspaceOpenTable, "nl", "WORKSPACE OPEN: TABLE ingeschakeld voor gebied {area}.\n" },
+        { MessageId::WorkspaceOpenPath, "pt-BR", "WORKSPACE OPEN: caminho não encontrado ou não suportado: {path}\n" },
+        { MessageId::WorkspaceOpenPath, "nl", "WORKSPACE OPEN: pad niet gevonden of niet ondersteund: {path}\n" },
+        { MessageId::WorkspaceCloseCanceled, "pt-BR", "WORKSPACE CLOSE cancelado.\n" },
+        { MessageId::WorkspaceCloseCanceled, "nl", "WORKSPACE CLOSE geannuleerd.\n" },
+        { MessageId::WorkspaceCloseRange, "pt-BR", "WORKSPACE CLOSE: área fora do intervalo: {area} (0..{max})\n" },
+        { MessageId::WorkspaceCloseRange, "nl", "WORKSPACE CLOSE: gebied buiten bereik: {area} (0..{max})\n" },
+        { MessageId::WorkspaceNoMatch, "pt-BR", "WORKSPACE: nenhuma área aberta correspondente para fechar.\n" },
+        { MessageId::WorkspaceNoMatch, "nl", "WORKSPACE: geen passende open gebieden om te sluiten.\n" },
+        { MessageId::WorkspaceDuplicateVersion, "pt-BR",
+            "WORKSPACE SAVE: recusado -- a versão do formato foi indicada mais de uma vez.\n"
+            "  Indique V2 ou V3 uma única vez, ou nenhuma. Nada foi salvo.\n" },
+        { MessageId::WorkspaceDuplicateVersion, "nl",
+            "WORKSPACE SAVE: geweigerd -- de formaatversie is meer dan één keer genoemd.\n"
+            "  Noem V2 of V3 precies één keer, of geen van beide. Er is niets opgeslagen.\n" },
+        { MessageId::WorkspaceMiniV2, "pt-BR",
+            "WORKSPACE SAVE: recusado -- MINIDB não pode ser salvo como V2.\n"
+            "  Um contêiner MINIDB leva os BYTES das tabelas, e o estado dentro dele precisa saber onde está para sobreviver quando passa a apontar para a RAM; é isso que V3 acrescenta.\n"
+            "  Retire o V2 ou indique V3. Nada foi salvo.\n" },
+        { MessageId::WorkspaceMiniV2, "nl",
+            "WORKSPACE SAVE: geweigerd -- MINIDB kan niet als V2 worden opgeslagen.\n"
+            "  Een MINIDB-container bevat tabelBYTES, en de stand erin moet zijn eigen plaats kennen om te blijven werken als hij naar het RAM wijst; dat voegt V3 toe.\n"
+            "  Laat V2 weg, of noem V3. Er is niets opgeslagen.\n" },
+        { MessageId::WorkspaceSaveName, "pt-BR", "WORKSPACE SAVE: falta o nome do espaço antes de MEMO.\n" },
+        { MessageId::WorkspaceSaveName, "nl", "WORKSPACE SAVE: werkruimtenaam vóór MEMO ontbreekt.\n" },
+        { MessageId::WorkspaceMiniMemo, "pt-BR", "WORKSPACE SAVE: MINIDB é um portador memo (WORKSPACE SAVE <name> MEMO MINIDB).\n" },
+        { MessageId::WorkspaceMiniMemo, "nl", "WORKSPACE SAVE: MINIDB is een memodrager (WORKSPACE SAVE <name> MEMO MINIDB).\n" },
+        { MessageId::WorkspaceLoadCanceled, "pt-BR", "WORKSPACE LOAD cancelado.\n" },
+        { MessageId::WorkspaceLoadCanceled, "nl", "WORKSPACE LOAD geannuleerd.\n" },
+        { MessageId::WorkspaceRamMemo, "pt-BR", "WORKSPACE LOAD: hoje só é possível carregar na RAM a partir de um memo (WORKSPACE LOAD <name> MEMO RAM).\n" },
+        { MessageId::WorkspaceRamMemo, "nl", "WORKSPACE LOAD: laden in het RAM kan nu alleen vanuit een memo (WORKSPACE LOAD <name> MEMO RAM).\n" },
+        { MessageId::WorkspaceLoadName, "pt-BR", "WORKSPACE LOAD: falta o nome do espaço antes de MEMO.\n" },
+        { MessageId::WorkspaceLoadName, "nl", "WORKSPACE LOAD: werkruimtenaam vóór MEMO ontbreekt.\n" },
+        { MessageId::WorkspaceMissingFile, "pt-BR", "WORKSPACE LOAD: falta o caminho do arquivo.\n" },
+        { MessageId::WorkspaceMissingFile, "nl", "WORKSPACE LOAD: bestandspad ontbreekt.\n" },
+        { MessageId::WorkspaceUnknownCommand, "pt-BR", "WORKSPACE: subcomando desconhecido '{command}'.\n" },
+        { MessageId::WorkspaceUnknownCommand, "nl", "WORKSPACE: onbekend subcommando '{command}'.\n" },
+        { MessageId::WorkspaceError, "pt-BR", "WORKSPACE: erro: {detail}\n" },
+        { MessageId::WorkspaceError, "nl", "WORKSPACE: fout: {detail}\n" },
+        { MessageId::WorkspaceUnknown, "pt-BR", "WORKSPACE: erro desconhecido.\n" },
+        { MessageId::WorkspaceUnknown, "nl", "WORKSPACE: onbekende fout.\n" },
+        { MessageId::WorkspaceEngineMissing, "pt-BR", "WORKSPACE: motor não disponível" },
+        { MessageId::WorkspaceEngineMissing, "nl", "WORKSPACE: engine niet beschikbaar" },
+        { MessageId::WorkspaceAreaRangeError, "pt-BR", "WORKSPACE: área fora do intervalo" },
+        { MessageId::WorkspaceAreaRangeError, "nl", "WORKSPACE: gebied buiten bereik" },
+        { MessageId::WorkspaceNoIndexEngine, "pt-BR", "o motor de índices não está incluído nesta compilação só de tabelas" },
+        { MessageId::WorkspaceNoIndexEngine, "nl", "de indexengine zit niet in deze build met alleen tabellen" },
+        { MessageId::WorkspaceIndexMissing, "pt-BR", "arquivo de índice não encontrado: {file}" },
+        { MessageId::WorkspaceIndexMissing, "nl", "indexbestand niet gevonden: {file}" },
+        { MessageId::WorkspaceOldDateIndex, "pt-BR", "{file} indexa o campo datetime {field} somente pela data (gravado antes da versão 4); reconstrua com REINDEX ou INDEX ON." },
+        { MessageId::WorkspaceOldDateIndex, "nl", "{file} indexeert het datetime-veld {field} alleen op datum (geschreven vóór versie 4); bouw opnieuw op met REINDEX of INDEX ON." },
+        { MessageId::WorkspaceOrderInit, "pt-BR", "falha ao iniciar o estado da ordem" },
+        { MessageId::WorkspaceOrderInit, "nl", "volgordestatus instellen mislukt" },
+        { MessageId::WorkspaceInxSidecar, "pt-BR", "load_json falhou no arquivo associado INX" },
+        { MessageId::WorkspaceInxSidecar, "nl", "load_json mislukt voor het bijbehorende INX-bestand" },
+        { MessageId::WorkspaceIndexExtension, "pt-BR", "extensão de índice não suportada: {ext}" },
+        { MessageId::WorkspaceIndexExtension, "nl", "indexextensie niet ondersteund: {ext}" },
+        { MessageId::WorkspaceBackend, "pt-BR", "falha ao abrir o backend de índice" },
+        { MessageId::WorkspaceBackend, "nl", "indexbackend openen mislukt" },
+        { MessageId::WorkspaceNotDirectory, "pt-BR", "Não é uma pasta: {path}" },
+        { MessageId::WorkspaceNotDirectory, "nl", "Geen map: {path}" },
+        { MessageId::WorkspaceUnknownError, "pt-BR", "Erro desconhecido." },
+        { MessageId::WorkspaceUnknownError, "nl", "Onbekende fout." },
+        { MessageId::WorkspaceDefinitionRead, "pt-BR", "Não é possível ler a definição do espaço de trabalho: {file}" },
+        { MessageId::WorkspaceDefinitionRead, "nl", "Werkruimtedefinitie kan niet worden gelezen: {file}" },
+        { MessageId::WorkspaceDefinitionIncomplete, "pt-BR", "Não é possível ler por completo a definição do espaço de trabalho: {file}" },
+        { MessageId::WorkspaceDefinitionIncomplete, "nl", "Werkruimtedefinitie kan niet volledig worden gelezen: {file}" },
+        { MessageId::WorkspaceDefinitionHeader, "pt-BR", "Cabeçalho da definição do espaço de trabalho incorreto ou não suportado." },
+        { MessageId::WorkspaceDefinitionHeader, "nl", "Onjuiste of niet-ondersteunde kop van de werkruimtedefinitie." },
+        { MessageId::WorkspaceCatalogBusy, "pt-BR", "WORKSPACE MEMO: catálogo ocupado (bloqueado por outro processo)" },
+        { MessageId::WorkspaceCatalogBusy, "nl", "WORKSPACE MEMO: catalogus bezet (vergrendeld door een ander proces)" },
+        { MessageId::WorkspaceColumnMissing, "pt-BR", "WORKSPACE MEMO: falta a coluna {column} no catálogo" },
+        { MessageId::WorkspaceColumnMissing, "nl", "WORKSPACE MEMO: kolom {column} ontbreekt in de catalogus" },
+        { MessageId::WorkspaceColumnWrite, "pt-BR", "WORKSPACE MEMO: não é possível definir {column}" },
+        { MessageId::WorkspaceColumnWrite, "nl", "WORKSPACE MEMO: {column} kan niet worden ingesteld" },
+        { MessageId::WorkspaceCatalogOpen, "pt-BR", "WORKSPACE MEMO: não é possível abrir o catálogo: {detail}" },
+        { MessageId::WorkspaceCatalogOpen, "nl", "WORKSPACE MEMO: catalogus kan niet worden geopend: {detail}" },
+        { MessageId::WorkspaceOldCatalog, "pt-BR", "WORKSPACE MEMO: o catálogo em {file} é anterior à v2 (sem WS_ID). Remova WORKSPACES.* da pasta dos espaços de trabalho e salve de novo; o catálogo é criado sozinho com o esquema v2." },
+        { MessageId::WorkspaceOldCatalog, "nl", "WORKSPACE MEMO: catalogus in {file} is van vóór v2 (geen WS_ID). Verwijder WORKSPACES.* uit de hoofdmap van de werkruimten en sla opnieuw op; de catalogus wordt vanzelf met het v2-schema gemaakt." },
+        { MessageId::WorkspaceMemoSidecar, "pt-BR", "WORKSPACE MEMO: arquivo memo: {detail}" },
+        { MessageId::WorkspaceMemoSidecar, "nl", "WORKSPACE MEMO: memobestand: {detail}" },
+        { MessageId::WorkspaceScratch, "pt-BR", "não é possível criar a pasta temporária {path}: {detail}" },
+        { MessageId::WorkspaceScratch, "nl", "tijdelijke map {path} kan niet worden gemaakt: {detail}" },
+        { MessageId::WorkspaceDerived, "pt-BR", "não é possível ler o derivado {file}" },
+        { MessageId::WorkspaceDerived, "nl", "afgeleid {file} kan niet worden gelezen" },
+        { MessageId::WorkspaceCollision, "pt-BR", "membro MINIDB repetido: {value}" },
+        { MessageId::WorkspaceCollision, "nl", "MINIDB-lid komt dubbel voor: {value}" },
+        { MessageId::WorkspaceMiniRead, "pt-BR", "MINIDB não consegue ler {value}" },
+        { MessageId::WorkspaceMiniRead, "nl", "MINIDB kan {value} niet lezen" },
+        { MessageId::WorkspaceMiniFlush, "pt-BR", "MINIDB não consegue gravar o memo {value}" },
+        { MessageId::WorkspaceMiniFlush, "nl", "MINIDB kan memo {value} niet wegschrijven" },
+        { MessageId::WorkspaceMiniRules, "pt-BR", "MINIDB não consegue levar as regras de campo: {value}" },
+        { MessageId::WorkspaceMiniRules, "nl", "MINIDB kan de veldregels niet meenemen: {value}" },
+        { MessageId::WorkspaceMiniField, "pt-BR", "MINIDB: falta o campo {value} do estado salvo" },
+        { MessageId::WorkspaceMiniField, "nl", "MINIDB: veld {value} van de opgeslagen stand ontbreekt" },
+        { MessageId::WorkspaceMiniIndex, "pt-BR", "MINIDB não consegue salvar o índice {path}: {detail}" },
+        { MessageId::WorkspaceMiniIndex, "nl", "MINIDB kan index {path} niet opslaan: {detail}" },
+        { MessageId::WorkspaceSavedChildren, "pt-BR", "{verb}: recusado -- o catálogo tem {count} espaços vivos aninhados em {name} que esta sessão não declarou:\n" },
+        { MessageId::WorkspaceSavedChildren, "nl", "{verb}: geweigerd -- de catalogus bevat {count} levende werkruimten binnen {name} die deze sessie niet heeft opgegeven:\n" },
+        { MessageId::WorkspaceSavedChild, "pt-BR", "  nome {name}  WS_ID {id}\n" },
+        { MessageId::WorkspaceSavedChild, "nl", "  naam {name}  WS_ID {id}\n" },
+        { MessageId::WorkspaceRetireChildren, "pt-BR", "  Outra sessão pode estar usando-os. Retire cada um antes com WORKSPACE NEW <name> e depois WORKSPACE DESTROY <name>. Nada foi alterado." },
+        { MessageId::WorkspaceRetireChildren, "nl", "  Een andere sessie gebruikt ze misschien. Neem ze eerst een voor een uit gebruik met WORKSPACE NEW <name> en dan WORKSPACE DESTROY <name>. Er is niets gewijzigd." },
+        { MessageId::WorkspaceParentGone, "pt-BR", "WORKSPACE NEW: recusado -- o espaço pai, WS_ID {id}, não está mais vivo no catálogo. Outra sessão pode tê-lo destruído." },
+        { MessageId::WorkspaceParentGone, "nl", "WORKSPACE NEW: geweigerd -- de ouderwerkruimte, WS_ID {id}, leeft niet meer in de catalogus. Een andere sessie heeft haar mogelijk vernietigd." },
+        { MessageId::WorkspaceBirthMismatch, "pt-BR", "WORKSPACE NEW: a linha criada foi relida com WS_ID {actual} após gravar {expected}. Nada aqui é durável." },
+        { MessageId::WorkspaceBirthMismatch, "nl", "WORKSPACE NEW: de aangemaakte rij werd teruggelezen met WS_ID {actual} na het schrijven van {expected}. Hier is niets duurzaam." },
+        { MessageId::WorkspaceRetireMismatch, "pt-BR", "WORKSPACE DESTROY: a linha viva do catálogo de '{name}' não aceitou SUPERSEDED. O espaço NÃO foi retirado." },
+        { MessageId::WorkspaceRetireMismatch, "nl", "WORKSPACE DESTROY: de levende catalogusrij voor '{name}' nam SUPERSEDED niet aan. De werkruimte is NIET uit gebruik." },
+        { MessageId::WorkspaceDestroyWrite, "pt-BR", "WORKSPACE DESTROY: falha ao gravar no catálogo: {detail}" },
+        { MessageId::WorkspaceDestroyWrite, "nl", "WORKSPACE DESTROY: schrijven naar de catalogus mislukt: {detail}" },
+        { MessageId::WorkspaceDeleteWrite, "pt-BR", "WORKSPACE DELETE: falha ao gravar no catálogo: {detail}" },
+        { MessageId::WorkspaceDeleteWrite, "nl", "WORKSPACE DELETE: schrijven naar de catalogus mislukt: {detail}" },
+        { MessageId::WorkspaceSupersedeRecord, "pt-BR", "WORKSPACE DELETE: o registro {record} não aceitou SUPERSEDED. Parado; as linhas anteriores já estão excluídas." },
+        { MessageId::WorkspaceSupersedeRecord, "nl", "WORKSPACE DELETE: record {record} nam SUPERSEDED niet aan. Gestopt; eerdere rijen zijn al verwijderd." },
+        { MessageId::WorkspaceDeleteRecord, "pt-BR", "WORKSPACE DELETE: o registro {record} não aceitou a marca de exclusão. Parado; as linhas anteriores já estão excluídas." },
+        { MessageId::WorkspaceDeleteRecord, "nl", "WORKSPACE DELETE: record {record} nam de wismarkering niet aan. Gestopt; eerdere rijen zijn al verwijderd." },
+        { MessageId::WorkspaceNoLiveMemo, "pt-BR", "WORKSPACE LOAD: nenhum espaço memo vivo chamado '{name}'." },
+        { MessageId::WorkspaceNoLiveMemo, "nl", "WORKSPACE LOAD: geen levende memowerkruimte met de naam '{name}'." },
+        { MessageId::WorkspaceMemoBackend, "pt-BR", "WORKSPACE MEMO: backend memo não anexado." },
+        { MessageId::WorkspaceMemoBackend, "nl", "WORKSPACE MEMO: memobackend niet gekoppeld." },
+        { MessageId::WorkspaceMemoRead, "pt-BR", "WORKSPACE MEMO: falha ao ler o memo" },
+        { MessageId::WorkspaceMemoRead, "nl", "WORKSPACE MEMO: memo lezen mislukt" },
+        { MessageId::WorkspaceIterator, "pt-BR", "falha desconhecida do iterador de ordem" },
+        { MessageId::WorkspaceIterator, "nl", "onbekende fout van de volgorde-iterator" },
+        { MessageId::WorkspacePhysical, "pt-BR", "cli/order_iterator.hpp não disponível; usando a ordem física" },
+        { MessageId::WorkspacePhysical, "nl", "cli/order_iterator.hpp niet beschikbaar; fysieke volgorde wordt gebruikt" },
+        { MessageId::WorkspaceUnknownLabel, "pt-BR", "(desconhecido)" },
+        { MessageId::WorkspaceUnknownLabel, "nl", "(onbekend)" },
+        { MessageId::WorkspaceAttachError, "pt-BR", "erro desconhecido ao associar o índice" },
+        { MessageId::WorkspaceAttachError, "nl", "onbekende fout bij het koppelen van de index" },
+        { MessageId::WorkspaceScan, "pt-BR", "WORKSPACE OPEN: lendo a pasta: {directory}{recursive}{mode}{fallback}{table}\n" },
+        { MessageId::WorkspaceScan, "nl", "WORKSPACE OPEN: map wordt doorzocht: {directory}{recursive}{mode}{fallback}{table}\n" },
+        { MessageId::WorkspaceAdoptSyntax, "pt-BR", "      WORKSPACE NEW {name}\n" },
+        { MessageId::WorkspaceAdoptSyntax, "nl", "      WORKSPACE NEW {name}\n" },
+        { MessageId::WorkspaceDestroySyntax, "pt-BR", "      WORKSPACE DESTROY {name}\n" },
+        { MessageId::WorkspaceDestroySyntax, "nl", "      WORKSPACE DESTROY {name}\n" },
+        { MessageId::WorkspaceCatalog, "pt-BR", "WORKSPACE CATALOG: {path}\n" },
+        { MessageId::WorkspaceCatalog, "nl", "WORKSPACE CATALOG: {path}\n" },
+        { MessageId::WorkspaceCatalogHeader, "pt-BR",
+            "  NOME                 FMT         BYTES      ÁREAS  SALVO_EM             AUTOR          SUP\n"
+            "  -------------------- ----------- ---------- ------ -------------------- -------------- ---\n" },
+        { MessageId::WorkspaceCatalogHeader, "nl",
+            "  NAAM                 FMT         BYTES      GEB.   OPGESLAGEN_OP        AUTEUR         SUP\n"
+            "  -------------------- ----------- ---------- ------ -------------------- -------------- ---\n" },
+        { MessageId::WorkspaceMiniDiagnostic, "pt-BR", "WORKSPACE MINIDB: {detail}.\n" },
+        { MessageId::WorkspaceMiniDiagnostic, "nl", "WORKSPACE MINIDB: {detail}.\n" },
+        { MessageId::WorkspaceTupleDiagnostic, "pt-BR", "WORKSPACE TUPLES: {detail}\n" },
+        { MessageId::WorkspaceTupleDiagnostic, "nl", "WORKSPACE TUPLES: {detail}\n" },
+        { MessageId::WorkspaceRulesDiagnostic, "pt-BR", "  ~ RULES: {detail}\n" },
+        { MessageId::WorkspaceRulesDiagnostic, "nl", "  ~ RULES: {detail}\n" },
+        { MessageId::WorkspaceMiniNote, "pt-BR", "  ~ MINIDB: {detail}\n" },
+        { MessageId::WorkspaceMiniNote, "nl", "  ~ MINIDB: {detail}\n" },
+        { MessageId::WorkspaceNewName, "pt-BR",
+            "WORKSPACE NEW: falta o nome.\n"
+            "  Use: WORKSPACE NEW <name> [UNDER <parent-name-or-handle>]\n" },
+        { MessageId::WorkspaceNewName, "nl",
+            "WORKSPACE NEW: naam ontbreekt.\n"
+            "  Gebruik: WORKSPACE NEW <name> [UNDER <parent-name-or-handle>]\n" },
+        { MessageId::WorkspaceDestroyTarget, "pt-BR",
+            "WORKSPACE DESTROY: falta o destino.\n"
+            "  Use: WORKSPACE DESTROY <name-or-handle>\n" },
+        { MessageId::WorkspaceDestroyTarget, "nl",
+            "WORKSPACE DESTROY: doel ontbreekt.\n"
+            "  Gebruik: WORKSPACE DESTROY <name-or-handle>\n" },
+        { MessageId::WorkspaceSwitchTarget, "pt-BR",
+            "WORKSPACE SWITCH: falta o destino.\n"
+            "  Use: WORKSPACE SWITCH <name-or-handle>\n" },
+        { MessageId::WorkspaceSwitchTarget, "nl",
+            "WORKSPACE SWITCH: doel ontbreekt.\n"
+            "  Gebruik: WORKSPACE SWITCH <name-or-handle>\n" },
+        { MessageId::WorkspaceAddTarget, "pt-BR",
+            "WORKSPACE ADD: falta o DBF de destino.\n"
+            "  Use: WORKSPACE ADD <file.dbf> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [TABLE]\n" },
+        { MessageId::WorkspaceAddTarget, "nl",
+            "WORKSPACE ADD: DBF-doel ontbreekt.\n"
+            "  Gebruik: WORKSPACE ADD <file.dbf> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [TABLE]\n" },
+        { MessageId::WorkspaceAddFirst, "pt-BR",
+            "WORKSPACE ADD: o destino deve vir primeiro.\n"
+            "  Use: WORKSPACE ADD <target> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [TABLE]\n" },
+        { MessageId::WorkspaceAddFirst, "nl",
+            "WORKSPACE ADD: het doel moet eerst komen.\n"
+            "  Gebruik: WORKSPACE ADD <target> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [TABLE]\n" },
+        { MessageId::WorkspaceOpenFirst, "pt-BR",
+            "WORKSPACE OPEN: o destino deve vir primeiro.\n"
+            "  Use: WORKSPACE OPEN <target> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [recursive] [TABLE]\n" },
+        { MessageId::WorkspaceOpenFirst, "nl",
+            "WORKSPACE OPEN: het doel moet eerst komen.\n"
+            "  Gebruik: WORKSPACE OPEN <target> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [recursive] [TABLE]\n" },
+        { MessageId::WorkspaceNewSyntax, "pt-BR", "  Use: WORKSPACE NEW <name> [UNDER <parent-name-or-handle>]\n" },
+        { MessageId::WorkspaceNewSyntax, "nl", "  Gebruik: WORKSPACE NEW <name> [UNDER <parent-name-or-handle>]\n" },
+        { MessageId::WorkspaceAddSyntax, "pt-BR", "  Use: WORKSPACE ADD <file.dbf> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [TABLE]\n" },
+        { MessageId::WorkspaceAddSyntax, "nl", "  Gebruik: WORKSPACE ADD <file.dbf> [AUTO|CNX|INX|IDX|CDX|NOINDEX] [FALLBACK] [TABLE]\n" },
+        { MessageId::WorkspaceUsage, "pt-BR",
+            "Uso:\n"
+            "  WORKSPACE                                   (Lista as áreas abertas)\n"
+            "  WORKSPACE USAGE                            (Mostra esta ajuda)\n"
+            "  WORKSPACE ALL                              (Lista todas as áreas, inclusive slots fechados)\n"
+            "  WORKSPACE OPEN DBF                         (Abre as tabelas do slot DBF configurado)\n"
+            "  WORKSPACE OPEN [<dir>]                     (Abre todas as tabelas da pasta NO ESPAÇO ATUAL)\n"
+            "  WORKSPACE OPEN <dir> AS <name>             (Abre em um espaço chamado <name>; cria-o ou volta a ele)\n"
+            "  WORKSPACE OPEN <dir> recursive             (ESBOÇO: aceita a opção; ainda não recursivo)\n"
+            "  WORKSPACE OPEN <file.dbf>                  (Abre uma tabela na área atual)\n"
+            "  WORKSPACE ADD <file.dbf>                   (Adiciona uma tabela na primeira área livre)\n"
+            "  WORKSPACE ADD <target> AUTO|CNX|INX|IDX|CDX|NOINDEX [FALLBACK] [TABLE]\n"
+            "  WORKSPACE OPEN <target> CNX [FALLBACK] [recursive] [TABLE]\n"
+            "  WORKSPACE OPEN <target> INX|IDX [FALLBACK] [recursive] [TABLE]\n"
+            "  WORKSPACE OPEN <target> CDX [FALLBACK] [recursive] [TABLE]   (LMDB)\n"
+            "  WORKSPACE OPEN <target> NOINDEX [recursive] [TABLE]\n"
+            "  WORKSPACE NEW <name> [UNDER <parent>]      (Cria um espaço e entra nele; reserva seu WS_ID)\n"
+            "  WORKSPACE DESTROY <name-or-handle>         (Retira um espaço vazio e sem filhos)\n"
+            "  WORKSPACE DELETE <name>                    (Limpeza do catálogo: marca as linhas de um nome retirado; não há PACK)\n"
+            "  WORKSPACE PURGE <name>                     (alias aceito de DELETE)\n"
+            "  WORKSPACE SWITCH <name-or-handle>          (Entra no espaço e seleciona sua primeira área aberta)\n"
+            "  WORKSPACE REGISTRY                         (Mostra pertinência e aninhamento em execução)\n"
+            "  WORKSPACE CLOSE                            (Fecha o espaço ATUAL)\n"
+            "  WORKSPACE CLOSE ALL                        (Fecha todos os espaços)\n"
+            "  WORKSPACE CLOSE <n> [m ...]                (Fecha por número de área)\n"
+            "  WORKSPACE CLOSE <name|file|stem|alias>[,...] (Fecha por nome ou alias; sem distinguir maiúsculas)\n"
+            "  WORKSPACE SAVE <file> [V2|V3]              (Salva as áreas [+relações, se houver])\n"
+            "  WORKSPACE SAVE <name> MEMO [V2|V3]         (Salva o ESTADO no catálogo memo)\n"
+            "  WORKSPACE SAVE <name> MEMO MINIDB          (Salva o CONTÊINER: estado + bytes das tabelas)\n"
+            "  WORKSPACE LOAD <file>                      (Carrega as áreas [+relações]; aceita caminhos relativos e de outro sistema)\n"
+            "  WORKSPACE LOAD <name> MEMO                 (Carrega um ESTADO do catálogo)\n"
+            "  WORKSPACE LOAD <name> MEMO RAM             (Carrega um contêiner MINIDB no VDISK montado)\n"
+            "  WORKSPACE LOAD <target> [MEMO] PARTIAL     (Restaura somente o que existe; por padrão RECUSA se faltar algo)\n"
+            "  WORKSPACE CATALOG                          (Mostra o catálogo memo: FMT, tamanho, áreas, linhagem)\n"
+            "  WORKSPACE WRITEBACK <name> [TO <root>] [WITH INDEXES] [CONFIRM]\n"
+            "                                             (Caminho de volta: RAM/memo -> disco real)\n"
+            "  WORKSPACE TUPLES [LIMIT <n>] [OFFSET <n>] [AREA <n>]\n" },
+        { MessageId::WorkspaceUsage, "nl",
+            "Gebruik:\n"
+            "  WORKSPACE                                   (Toont de open gebieden)\n"
+            "  WORKSPACE USAGE                            (Toont deze hulp)\n"
+            "  WORKSPACE ALL                              (Toont alle gebieden, ook gesloten slots)\n"
+            "  WORKSPACE OPEN DBF                         (Opent tabellen uit het ingestelde DBF-slot)\n"
+            "  WORKSPACE OPEN [<dir>]                     (Opent alle tabellen in de map IN DE HUIDIGE werkruimte)\n"
+            "  WORKSPACE OPEN <dir> AS <name>             (Opent in een werkruimte <name>; maakt haar of gaat er weer in)\n"
+            "  WORKSPACE OPEN <dir> recursive             (STUB: accepteert de optie; nog niet recursief)\n"
+            "  WORKSPACE OPEN <file.dbf>                  (Opent één tabel in het huidige gebied)\n"
+            "  WORKSPACE ADD <file.dbf>                   (Voegt één tabel toe aan het eerste vrije gebied)\n"
+            "  WORKSPACE ADD <target> AUTO|CNX|INX|IDX|CDX|NOINDEX [FALLBACK] [TABLE]\n"
+            "  WORKSPACE OPEN <target> CNX [FALLBACK] [recursive] [TABLE]\n"
+            "  WORKSPACE OPEN <target> INX|IDX [FALLBACK] [recursive] [TABLE]\n"
+            "  WORKSPACE OPEN <target> CDX [FALLBACK] [recursive] [TABLE]   (LMDB)\n"
+            "  WORKSPACE OPEN <target> NOINDEX [recursive] [TABLE]\n"
+            "  WORKSPACE NEW <name> [UNDER <parent>]      (Maakt een werkruimte en gaat erin; reserveert haar WS_ID)\n"
+            "  WORKSPACE DESTROY <name-or-handle>         (Neemt een lege werkruimte zonder kinderen uit gebruik)\n"
+            "  WORKSPACE DELETE <name>                    (Catalogusonderhoud: markeert rijen van een vervallen naam; er is geen PACK)\n"
+            "  WORKSPACE PURGE <name>                     (geaccepteerde alias voor DELETE)\n"
+            "  WORKSPACE SWITCH <name-or-handle>          (Gaat naar de werkruimte en kiest het eerste open gebied)\n"
+            "  WORKSPACE REGISTRY                         (Toont lidmaatschap en nesting tijdens uitvoering)\n"
+            "  WORKSPACE CLOSE                            (Sluit de HUIDIGE werkruimte)\n"
+            "  WORKSPACE CLOSE ALL                        (Sluit alle werkruimten, overal)\n"
+            "  WORKSPACE CLOSE <n> [m ...]                (Sluit op gebiedsnummer)\n"
+            "  WORKSPACE CLOSE <name|file|stem|alias>[,...] (Sluit op naam of alias; hoofdletters maken niet uit)\n"
+            "  WORKSPACE SAVE <file> [V2|V3]              (Slaat de gebieden op [+relaties indien aanwezig])\n"
+            "  WORKSPACE SAVE <name> MEMO [V2|V3]         (Slaat de STAND op in de memocatalogus)\n"
+            "  WORKSPACE SAVE <name> MEMO MINIDB          (Slaat de CONTAINER op: stand + tabelbytes)\n"
+            "  WORKSPACE LOAD <file>                      (Laadt de gebieden [+relaties]; relatieve paden en paden van een ander OS kunnen)\n"
+            "  WORKSPACE LOAD <name> MEMO                 (Laadt een STAND uit de catalogus)\n"
+            "  WORKSPACE LOAD <name> MEMO RAM             (Laadt een MINIDB-container in de gekoppelde VDISK)\n"
+            "  WORKSPACE LOAD <target> [MEMO] PARTIAL     (Herstelt alleen wat er is; standaard GEWEIGERD als er iets ontbreekt)\n"
+            "  WORKSPACE CATALOG                          (Toont de memocatalogus: FMT, grootte, gebieden, herkomst)\n"
+            "  WORKSPACE WRITEBACK <name> [TO <root>] [WITH INDEXES] [CONFIRM]\n"
+            "                                             (Terugweg: RAM/memo -> echte schijf)\n"
+            "  WORKSPACE TUPLES [LIMIT <n>] [OFFSET <n>] [AREA <n>]\n" },
+        { MessageId::WorkspaceNotes, "pt-BR",
+            "Notas:\n"
+            "  - WORKSPACE sem argumentos é uma lista somente leitura das áreas abertas.\n"
+            "  - Em OPEN, <target> é sempre o primeiro argumento após OPEN.\n"
+            "  - WORKSPACE OPEN e WORKSPACE LOAD ACRESCENTAM (R128, R130);\n"
+            "    diferem de ADD na GRANULARIDADE (pasta ou estado em vez de uma\n"
+            "    tabela), não em destruir a sessão. Para substituir, combine:\n"
+            "    WORKSPACE CLOSE ALL e depois WORKSPACE OPEN <dir>. Até 2026-08-27,\n"
+            "    esta linha dizia que OPEN substitui; deixou de ser verdade em 08-26.\n"
+            "  - Destinos relativos usam os slots SETPATH/INIT, principalmente DBF.\n"
+            "  - WORKSPACE OPEN dbf usa diretamente o slot DBF configurado.\n"
+            "  - Nomes sem extensão, como WORKSPACE OPEN students, tentam <DBF>/students.dbf.\n"
+            "  - CATALOG mostra FMT, o eixo do CONTEÚDO: estado (DTSCHEMA 4; linhas antigas DTSHEMA 2/3) ou bytes\n"
+            "    das tabelas (MINIDB 1). Toda linha do catálogo é, por construção, o portador MEMO;\n"
+            "    o portador FILE são os arquivos .dtschema ao lado, contados no rodapé.\n"
+            "  - MEMO guarda um ESTADO (as tabelas ficam no disco); MINIDB guarda os BYTES DAS\n"
+            "    TABELAS, então o conteúdo É o banco de dados. MINIDB implica V3 e requer MEMO.\n"
+            "  - LOAD <name> MEMO simples RECUSA um conteúdo MINIDB: suas tabelas não têm lugar\n"
+            "    no disco, e áreas vazias sem arquivos seriam uma falha silenciosa. Use MEMO RAM.\n"
+            "  - LOAD também se guia pelo ESTADO e RECUSA se faltar algo ANTES de\n"
+            "    abrir qualquer coisa. Os índices não são verificados (podem ser reconstruídos).\n"
+            "    PARTIAL restaura somente o que existe.\n"
+            "  - LOAD não fecha mais nada (R130). Os números de AREA de um estado\n"
+            "    são CHAVES, não endereços do motor: suas tabelas entram no espaço\n"
+            "    ATUAL onde houver lugar, e os cursores salvos\n"
+            "    as acompanham. LOAD avisa quando uma tabela fica em lugar\n"
+            "    diferente do número registrado.\n"
+            "  - WRITEBACK se guia pelo ESTADO, nunca pela ordem de abertura da sessão.\n"
+            "    Se faltar algo, é INTERROMPIDO sem gravar nada. Substituir requer CONFIRM;\n"
+            "    os arquivos substituídos ficam como <name>.__wbak. WITH INDEXES copia somente\n"
+            "    os BYTES do contêiner -- LMDB não vai junto; o destino precisa de BUILDLMDB.\n"
+            "  - Sem CNX/INX/CDX, os índices são escolhidos pelo formato DBF: x64/v128 CDX, VFP/v32 clássico CNX.\n"
+            "  - REGISTRY mostra a pertinência EM EXECUÇÃO (que áreas pertencem a\n"
+            "    que espaço agora), que não é o catálogo: WORKSPACES.dbf é a\n"
+            "    autoridade da persistência e diz o que foi SALVO.\n"
+            "  - NEW <name> [UNDER <parent>] cria um espaço e entra nele, JÁ DURÁVEL:\n"
+            "    adota a identidade durável que seu nome já tem no catálogo, ou\n"
+            "    grava uma linha inicial para criá-la (D10.1). Até 2026-08-24, esta linha\n"
+            "    dizia que NEW só valia em execução; mudou quando D10.1 entrou, em 08-23.\n"
+            "  - SWITCH <name-or-handle> define em que espaço entra a PRÓXIMA área aberta.\n"
+            "    Seleciona a primeira área aberta do destino. NEW/SWITCH vazio seleciona uma\n"
+            "    área livre (nenhuma tabela aberta); a entrada é recusada se todas estão ocupadas.\n"
+            "    O modelo é SWITCH e depois abrir. Os nomes devem ser únicos, e um nome não pode\n"
+            "    ser recuperado na mesma sessão -- não há comando DROP.\n"
+            "  - CLOSE sozinho se LIMITA ao espaço atual e percorre uma vez OS SEUS\n"
+            "    membros, não todos os slots de área. CLOSE ALL é o antigo comportamento\n"
+            "    global e a única forma que também trata as áreas não registradas.\n"
+            "  - SET RECURSION ON|OFF decide se um CLOSE desce aos espaços\n"
+            "    aninhados. OFF ainda permite vários espaços -- ficam em paralelo\n"
+            "    em vez de aninhados -- e um filho omitido é informado, nunca calado.\n" },
+        { MessageId::WorkspaceNotes, "nl",
+            "Opmerkingen:\n"
+            "  - WORKSPACE zonder argumenten is een alleen-lezen overzicht van de open gebieden.\n"
+            "  - Bij OPEN is <target> altijd het eerste argument na OPEN.\n"
+            "  - WORKSPACE OPEN en WORKSPACE LOAD VOEGEN allebei TOE (R128, R130);\n"
+            "    ze verschillen van ADD in OMVANG (map of stand tegenover één\n"
+            "    tabel), niet in het wissen van uw sessie. Vervangen doet u zo:\n"
+            "    WORKSPACE CLOSE ALL en dan WORKSPACE OPEN <dir>. Deze regel zei tot\n"
+            "    2026-08-27 dat OPEN vervangt; dat klopte sinds 08-26 niet meer.\n"
+            "  - Relatieve doelen lopen via de SETPATH/INIT-slots, vooral DBF.\n"
+            "  - WORKSPACE OPEN dbf gebruikt direct het ingestelde DBF-slot.\n"
+            "  - Namen zonder extensie, zoals WORKSPACE OPEN students, proberen <DBF>/students.dbf.\n"
+            "  - CATALOG toont FMT, de as van de INHOUD: stand (DTSCHEMA 4; oudere rijen DTSHEMA 2/3) of\n"
+            "    tabelbytes (MINIDB 1). Elke rij in de catalogus is per definitie de MEMO-drager;\n"
+            "    de FILE-drager zijn de .dtschema-bestanden ernaast, geteld in de voetregel.\n"
+            "  - MEMO bewaart een STAND (tabellen blijven op schijf); MINIDB bewaart de\n"
+            "    TABELBYTES, dus de inhoud IS de database. MINIDB betekent V3 en vereist MEMO.\n"
+            "  - Gewoon LOAD <name> MEMO WEIGERT een MINIDB-inhoud: de tabellen hebben geen\n"
+            "    plek op schijf, en lege gebieden zonder bestanden zijn een stille fout. Gebruik MEMO RAM.\n"
+            "  - LOAD gaat ook uit van de STAND en WEIGERT als er iets ontbreekt VOORDAT\n"
+            "    er iets opengaat. Indexen worden niet gecontroleerd (afgeleid, herbouwbaar).\n"
+            "    PARTIAL herstelt alleen wat er is.\n"
+            "  - LOAD sluit helemaal niets meer (R130). De AREA-nummers van een stand\n"
+            "    zijn SLEUTELS, geen engineadressen: de tabellen komen in de HUIDIGE\n"
+            "    werkruimte waar plaats is, en de opgeslagen cursors\n"
+            "    gaan mee. LOAD meldt het als een tabel ergens anders\n"
+            "    terechtkomt dan het vastgelegde nummer.\n"
+            "  - WRITEBACK gaat uit van de STAND, nooit van de openvolgorde van de sessie.\n"
+            "    Ontbreekt er iets, dan STOPT het zonder te schrijven. Vervangen vereist CONFIRM;\n"
+            "    vervangen bestanden blijven als <name>.__wbak. WITH INDEXES kopieert alleen\n"
+            "    containerBYTES -- LMDB gaat niet mee; op de bestemming is BUILDLMDB nodig.\n"
+            "  - Zonder CNX/INX/CDX wordt de index gekozen op DBF-formaat: echt x64/v128 CDX, klassiek VFP/v32 CNX.\n"
+            "  - REGISTRY toont het lidmaatschap TIJDENS UITVOERING (welke gebieden nu bij\n"
+            "    welke werkruimte horen), en dat is niet de catalogus: WORKSPACES.dbf is de\n"
+            "    bron voor wat bewaard blijft en zegt wat is OPGESLAGEN.\n"
+            "  - NEW <name> [UNDER <parent>] maakt een werkruimte en gaat erin, METEEN DUURZAAM:\n"
+            "    ze neemt de duurzame identiteit over die de naam al in de catalogus heeft, of\n"
+            "    schrijft een eerste rij om er een te maken (D10.1). Deze regel zei tot 2026-08-24\n"
+            "    dat NEW alleen tijdens uitvoering gold; dat verviel met D10.1 op 08-23.\n"
+            "  - SWITCH <name-or-handle> bepaalt in welke werkruimte het VOLGENDE gebied komt.\n"
+            "    Het kiest het eerste open gebied van de bestemming. Een lege NEW/SWITCH kiest een\n"
+            "    vrij gebied (geen tabel geopend); is alles bezet, dan wordt het geweigerd.\n"
+            "    Het model is eerst SWITCH, dan openen. Namen moeten uniek zijn, en een naam is in\n"
+            "    dezelfde sessie niet opnieuw te gebruiken -- er is geen DROP.\n"
+            "  - Kaal CLOSE is BEPERKT tot de huidige werkruimte en loopt één keer HAAR\n"
+            "    leden langs, niet elk gebiedsslot. CLOSE ALL is het oude gedrag voor\n"
+            "    alles en de enige vorm die ook niet-geregistreerde gebieden meeneemt.\n"
+            "  - SET RECURSION ON|OFF bepaalt of CLOSE afdaalt in geneste\n"
+            "    werkruimten. OFF staat nog steeds meer werkruimten toe -- naast elkaar\n"
+            "    in plaats van genest -- en een overgeslagen kind wordt altijd gemeld.\n" },
+        { MessageId::WorkspaceOpenUsage, "pt-BR",
+            "Uso:\n"
+            "  WORKSPACE OPEN [<dir>]                      (Abre todas as tabelas da pasta)\n"
+            "  WORKSPACE OPEN <dir> recursive             (ESBOÇO)\n"
+            "  WORKSPACE OPEN <file.dbf>                  (Abre uma tabela na área atual)\n"
+            "  WORKSPACE OPEN <target> CNX [FALLBACK] [recursive] [TABLE]\n"
+            "  WORKSPACE OPEN <target> INX|IDX [FALLBACK] [recursive] [TABLE]\n"
+            "  WORKSPACE OPEN <target> CDX [FALLBACK] [recursive] [TABLE]   (LMDB)\n"
+            "  WORKSPACE OPEN <target> NOINDEX [recursive] [TABLE]\n"
+            "Notas:\n"
+            "  - <target> é sempre o primeiro argumento após OPEN.\n"
+            "  - Destinos relativos usam os slots SETPATH/INIT, principalmente DBF.\n"
+            "  - WORKSPACE OPEN dbf usa diretamente o slot DBF.\n"
+            "  - Nomes sem extensão, como WORKSPACE OPEN students, tentam <DBF>/students.dbf.\n"
+            "  - Sem CNX/INX/CDX, os índices são escolhidos pelo formato DBF: x64/v128 CDX, VFP/v32 clássico CNX.\n" },
+        { MessageId::WorkspaceOpenUsage, "nl",
+            "Gebruik:\n"
+            "  WORKSPACE OPEN [<dir>]                      (Opent alle tabellen in de map)\n"
+            "  WORKSPACE OPEN <dir> recursive             (STUB)\n"
+            "  WORKSPACE OPEN <file.dbf>                  (Opent één tabel in het huidige gebied)\n"
+            "  WORKSPACE OPEN <target> CNX [FALLBACK] [recursive] [TABLE]\n"
+            "  WORKSPACE OPEN <target> INX|IDX [FALLBACK] [recursive] [TABLE]\n"
+            "  WORKSPACE OPEN <target> CDX [FALLBACK] [recursive] [TABLE]   (LMDB)\n"
+            "  WORKSPACE OPEN <target> NOINDEX [recursive] [TABLE]\n"
+            "Opmerkingen:\n"
+            "  - <target> is altijd het eerste argument na OPEN.\n"
+            "  - Relatieve doelen lopen via de SETPATH/INIT-slots, vooral DBF.\n"
+            "  - WORKSPACE OPEN dbf gebruikt direct het DBF-slot.\n"
+            "  - Namen zonder extensie, zoals WORKSPACE OPEN students, proberen <DBF>/students.dbf.\n"
+            "  - Zonder CNX/INX/CDX wordt de index gekozen op DBF-formaat: echt x64/v128 CDX, klassiek VFP/v32 CNX.\n" },
+        { MessageId::WorkspaceWriteUsage, "pt-BR",
+            "WORKSPACE WRITEBACK <name> [TO <root>] [WITH INDEXES] [CONFIRM]\n"
+            "  Grava no disco cada tabela que o ESTADO declara, mais o arquivo\n"
+            "  memo de cada área: o caminho de volta de disco -> memo -> RAM -> disco.\n"
+            "  O estado é o manifesto: se uma tabela declarada não está aberta, a\n"
+            "  gravação é INTERROMPIDA em vez de informar um sucesso parcial.\n"
+            "  O destino padrão é o DBF_ROOT da linha do catálogo (sua origem).\n"
+            "  A leitura sabe onde estão os dados, então um conjunto na RAM é gravado bem.\n"
+            "  Os ARQUIVOS de índice não são gravados por padrão -- a escolha de cada\n"
+            "  tabela (index=/indextype=) vai no estado e pode ser\n"
+            "  reconstruída no destino, com os tipos mistos preservados. WITH\n"
+            "  INDEXES copia também os bytes dos contêineres associados.\n"
+            "  Origens de zero bytes interrompem; destinos existentes requerem CONFIRM e\n"
+            "  ficam como .__wbak; cada arquivo gravado é relido e comparado byte a byte.\n" },
+        { MessageId::WorkspaceWriteUsage, "nl",
+            "WORKSPACE WRITEBACK <name> [TO <root>] [WITH INDEXES] [CONFIRM]\n"
+            "  Schrijft elke tabel die de STAND noemt, plus het memobestand van\n"
+            "  elk gebied, naar schijf: de terugweg van schijf -> memo -> RAM -> schijf.\n"
+            "  De stand is het manifest: is een genoemde tabel niet open, dan STOPT\n"
+            "  het terugschrijven in plaats van een half succes te melden.\n"
+            "  Het standaarddoel is de DBF_ROOT van de catalogusrij (de herkomst).\n"
+            "  Lezen houdt rekening met de plek, dus een set in het RAM wordt goed geschreven.\n"
+            "  IndexBESTANDEN worden standaard niet geschreven -- de indexkeuze per\n"
+            "  tabel (index=/indextype=) gaat mee in de stand en is op de\n"
+            "  bestemming te herbouwen, met behoud van gemengde typen. WITH\n"
+            "  INDEXES kopieert ook de bytes van de gekoppelde containers.\n"
+            "  Bronnen van nul bytes stoppen alles; bestaande doelen vereisen CONFIRM en\n"
+            "  blijven als .__wbak; elk geschreven bestand wordt teruggelezen en vergeleken.\n" },
+        { MessageId::SqlselExternalSelectMemoDecodingIsNotSupported, "pt-BR", "A decodificação de memos em SELECT externo não é suportada" },
+        { MessageId::SqlselExternalSelectMemoDecodingIsNotSupported, "nl", "Memo's decoderen in een externe SELECT wordt niet ondersteund" },
+        { MessageId::SqlselStatementStopped, "pt-BR", "instrução interrompida" },
+        { MessageId::SqlselStatementStopped, "nl", "instructie gestopt" },
+        { MessageId::SqlselOrderDirection, "pt-BR", "a direção de ORDER BY deve ser ASC ou DESC (recebido '{arg1}')" },
+        { MessageId::SqlselOrderDirection, "nl", "de richting van ORDER BY moet ASC of DESC zijn (gekregen '{arg1}')" },
+        { MessageId::SqlselOrderNulls, "pt-BR", "ORDER BY NULLS deve ser seguido de FIRST ou LAST" },
+        { MessageId::SqlselOrderNulls, "nl", "op ORDER BY NULLS moet FIRST of LAST volgen" },
+        { MessageId::SqlselOrderByUnexpectedAfterTheKeyExpected, "pt-BR", "ORDER BY: '{arg1}' inesperado após a chave; esperava-se [ASC|DESC] [NULLS FIRST|NULLS LAST]" },
+        { MessageId::SqlselOrderByUnexpectedAfterTheKeyExpected, "nl", "ORDER BY: onverwacht '{arg1}' na de sleutel; [ASC|DESC] [NULLS FIRST|NULLS LAST] verwacht" },
+        { MessageId::SqlselOrderByItemIsEmpty, "pt-BR", "o elemento de ORDER BY está vazio" },
+        { MessageId::SqlselOrderByItemIsEmpty, "nl", "ORDER BY-element is leeg" },
+        { MessageId::SqlselInvalidOrderByItem, "pt-BR", "elemento de ORDER BY inválido '{arg1}'" },
+        { MessageId::SqlselInvalidOrderByItem, "nl", "ongeldig ORDER BY-element '{arg1}'" },
+        { MessageId::SqlselOrderByRequiresAtLeastOneKey, "pt-BR", "ORDER BY requer pelo menos uma chave" },
+        { MessageId::SqlselOrderByRequiresAtLeastOneKey, "nl", "ORDER BY vereist minstens één sleutel" },
+        { MessageId::SqlselAQuotedTableNameOrAliasMust, "pt-BR", "um nome de tabela ou alias entre aspas deve ter letras, dígitos e _ e não ser palavra reservada (recebido {arg1})" },
+        { MessageId::SqlselAQuotedTableNameOrAliasMust, "nl", "een tabelnaam of alias tussen aanhalingstekens moet uit letters, cijfers en _ bestaan en geen gereserveerd woord zijn (gekregen {arg1})" },
+        { MessageId::SqlselExpectedATableName, "pt-BR", "esperava-se um nome de tabela" },
+        { MessageId::SqlselExpectedATableName, "nl", "tabelnaam verwacht" },
+        { MessageId::SqlselExpectedTableAsAlias, "pt-BR", "esperava-se <table> [AS] <alias>" },
+        { MessageId::SqlselExpectedTableAsAlias, "nl", "<table> [AS] <alias> verwacht" },
+        { MessageId::SqlselTableNamesAndAliasesMustBeIdentifiers, "pt-BR", "nomes de tabelas e aliases devem ser identificadores" },
+        { MessageId::SqlselTableNamesAndAliasesMustBeIdentifiers, "nl", "tabelnamen en aliassen moeten identifiers zijn" },
+        { MessageId::SqlselIsNotAColumnName, "pt-BR", "' não é um nome de coluna" },
+        { MessageId::SqlselIsNotAColumnName, "nl", "' is geen kolomnaam" },
+        { MessageId::SqlselJoinOnColumnsMustBeQualifiedGot, "pt-BR", "as colunas de JOIN ON devem ser qualificadas (recebido '{arg1}')" },
+        { MessageId::SqlselJoinOnColumnsMustBeQualifiedGot, "nl", "kolommen in JOIN ON moeten gekwalificeerd zijn (gekregen '{arg1}')" },
+        { MessageId::SqlselColumnAmbiguous, "pt-BR", "a coluna '{arg1}' é ambígua; qualifique-a com um alias de tabela" },
+        { MessageId::SqlselColumnAmbiguous, "nl", "kolom '{arg1}' is dubbelzinnig; kwalificeer haar met een tabelalias" },
+        { MessageId::SqlselColumnWasNotFoundInEitherJoined, "pt-BR", "a coluna '{arg1}' não foi encontrada em nenhuma das tabelas unidas" },
+        { MessageId::SqlselColumnWasNotFoundInEitherJoined, "nl", "kolom '{arg1}' is in geen van beide gekoppelde tabellen gevonden" },
+        { MessageId::SqlselTableLockRefused, "pt-BR", "bloqueio de tabela recusado" },
+        { MessageId::SqlselTableLockRefused, "nl", "tabelvergrendeling geweigerd" },
+        { MessageId::SqlselBlob, "pt-BR", "<blob " },
+        { MessageId::SqlselBlob, "nl", "<blob " },
+        { MessageId::SqlselByte, "pt-BR", " byte>" },
+        { MessageId::SqlselByte, "nl", " byte>" },
+        { MessageId::SqlselBytes, "pt-BR", " bytes>" },
+        { MessageId::SqlselBytes, "nl", " bytes>" },
+        { MessageId::SqlselRowsSelected, "pt-BR", "Linhas selecionadas: {arg1}.\n" },
+        { MessageId::SqlselRowsSelected, "nl", "Geselecteerde rijen: {arg1}.\n" },
+        { MessageId::SqlselUnknownPredicateEvaluationError, "pt-BR", "erro desconhecido ao avaliar o predicado" },
+        { MessageId::SqlselUnknownPredicateEvaluationError, "nl", "onbekende fout bij het evalueren van het predicaat" },
+        { MessageId::SqlselMultiJoinChainsCurrentlyAcceptInnerLeft, "pt-BR", "as cadeias de várias junções aceitam por ora INNER, LEFT e CROSS; {arg1} segue disponível como JOIN de duas tabelas" },
+        { MessageId::SqlselMultiJoinChainsCurrentlyAcceptInnerLeft, "nl", "ketens met meer joins accepteren nu INNER, LEFT en CROSS; {arg1} blijft beschikbaar als JOIN van twee tabellen" },
+        { MessageId::SqlselCrossJoinStageDoesNotAcceptAn, "pt-BR", "a etapa CROSS JOIN não aceita uma cláusula ON" },
+        { MessageId::SqlselCrossJoinStageDoesNotAcceptAn, "nl", "de CROSS JOIN-stap accepteert geen ON-clausule" },
+        { MessageId::SqlselJoinStageRequiresAnOnPredicate, "pt-BR", "a etapa {arg1} JOIN requer um predicado ON" },
+        { MessageId::SqlselJoinStageRequiresAnOnPredicate, "nl", "de {arg1} JOIN-stap vereist een ON-predicaat" },
+        { MessageId::SqlselNoWhereTermTheCopyCanDecide, "pt-BR", "nenhum termo de WHERE que a cópia possa decidir" },
+        { MessageId::SqlselNoWhereTermTheCopyCanDecide, "nl", "geen WHERE-term waarover de kopie kan beslissen" },
+        { MessageId::SqlselSkippedOfBlocks, "pt-BR", "omitidos {arg1} de {arg2} blocos" },
+        { MessageId::SqlselSkippedOfBlocks, "nl", "{arg1} van {arg2} blokken overgeslagen" },
+        { MessageId::SqlselChangedSinceTheCopyNewRowS, "pt-BR", " ({arg1} alteradas desde a cópia, {arg2} linhas novas)" },
+        { MessageId::SqlselChangedSinceTheCopyNewRowS, "nl", " ({arg1} gewijzigd sinds de kopie, {arg2} nieuwe rijen)" },
+        { MessageId::SqlselMergecolSuggested, "pt-BR", "; recomenda-se MERGECOL" },
+        { MessageId::SqlselMergecolSuggested, "nl", "; MERGECOL aanbevolen" },
+        { MessageId::SqlselNoSkipping, "pt-BR", "sem omissões ({arg1})" },
+        { MessageId::SqlselNoSkipping, "nl", "niets overgeslagen ({arg1})" },
+        { MessageId::SqlselUpdateDeleteSource, "pt-BR", " (origem de UPDATE/DELETE)" },
+        { MessageId::SqlselUpdateDeleteSource, "nl", " (bron van UPDATE/DELETE)" },
+        { MessageId::SqlselColumnWasNotFoundInTheJoined, "pt-BR", "a coluna '{arg1}' não foi encontrada no resultado unido" },
+        { MessageId::SqlselColumnWasNotFoundInTheJoined, "nl", "kolom '{arg1}' is niet gevonden in het gekoppelde resultaat" },
+        { MessageId::SqlselMultiJoinDirectProjectionAcceptsColumnsExpression, "pt-BR", "a projeção direta de várias junções aceita colunas; as expressões são calculadas na etapa externa de TupleRow" },
+        { MessageId::SqlselMultiJoinDirectProjectionAcceptsColumnsExpression, "nl", "directe projectie bij meer joins accepteert kolommen; expressies worden in de buitenste TupleRow-stap berekend" },
+        { MessageId::SqlselSetIndextxnIsOffSoTheTags, "pt-BR", "SET INDEXTXN está OFF, então as tags podem estar atrasadas em relação à tabela" },
+        { MessageId::SqlselSetIndextxnIsOffSoTheTags, "nl", "SET INDEXTXN is OFF, dus de tags kunnen achterlopen op de tabel" },
+        { MessageId::SqlselTheTableHasNoSelfMaintainingIndex, "pt-BR", "a tabela não tem aberto nenhum índice que se mantenha sozinho" },
+        { MessageId::SqlselTheTableHasNoSelfMaintainingIndex, "nl", "de tabel heeft geen index open die zichzelf bijwerkt" },
+        { MessageId::SqlselTagInKeyS, "pt-BR", "índice={arg1}, in={arg2} chaves" },
+        { MessageId::SqlselTagInKeyS, "nl", "index={arg1}, in={arg2} sleutels" },
+        { MessageId::SqlselTagKey, "pt-BR", "índice={arg1}, chave='{arg2}'" },
+        { MessageId::SqlselTagKey, "nl", "index={arg1}, sleutel='{arg2}'" },
+        { MessageId::SqlselTagKey2, "pt-BR", "índice={arg1}, chave={arg2}" },
+        { MessageId::SqlselTagKey2, "nl", "index={arg1}, sleutel={arg2}" },
+        { MessageId::SqlselTagRange, "pt-BR", "índice={arg1}, intervalo={arg2}{arg3}{arg4}" },
+        { MessageId::SqlselTagRange, "nl", "index={arg1}, bereik={arg2}{arg3}{arg4}" },
+        { MessageId::SqlselHasNoTagNamedAfterIt, "pt-BR", "{arg1} não tem uma tag com seu nome" },
+        { MessageId::SqlselHasNoTagNamedAfterIt, "nl", "{arg1} heeft geen tag met die naam" },
+        { MessageId::SqlselAnOrIsNeverSplitIntoSeeks, "pt-BR", "um OR nunca é dividido em buscas (DOTTALK_SQLSEL_OR_SEEK=0)" },
+        { MessageId::SqlselAnOrIsNeverSplitIntoSeeks, "nl", "een OR wordt nooit in zoekacties gesplitst (DOTTALK_SQLSEL_OR_SEEK=0)" },
+        { MessageId::SqlselANotTermIsNeverSeeked, "pt-BR", "um termo NOT nunca usa o índice" },
+        { MessageId::SqlselANotTermIsNeverSeeked, "nl", "een NOT-term gebruikt nooit de index" },
+        { MessageId::SqlselBetweenOnIsNeverSeekedTwoComparisons, "pt-BR", "BETWEEN em {arg1} nunca usa o índice (duas comparações, sim)" },
+        { MessageId::SqlselBetweenOnIsNeverSeekedTwoComparisons, "nl", "BETWEEN op {arg1} gebruikt nooit de index (twee vergelijkingen wel)" },
+        { MessageId::SqlselBetweenIsNeverSeeked, "pt-BR", "BETWEEN nunca usa o índice" },
+        { MessageId::SqlselBetweenIsNeverSeeked, "nl", "BETWEEN gebruikt nooit de index" },
+        { MessageId::SqlselLikeIsNeverSeeked, "pt-BR", "LIKE nunca usa o índice" },
+        { MessageId::SqlselLikeIsNeverSeeked, "nl", "LIKE gebruikt nooit de index" },
+        { MessageId::SqlselNotInIsNeverSeeked, "pt-BR", "NOT IN nunca usa o índice" },
+        { MessageId::SqlselNotInIsNeverSeeked, "nl", "NOT IN gebruikt nooit de index" },
+        { MessageId::SqlselInOnAnExpressionIsNeverSeeked, "pt-BR", "IN em uma expressão nunca usa o índice" },
+        { MessageId::SqlselInOnAnExpressionIsNeverSeeked, "nl", "IN op een expressie gebruikt nooit de index" },
+        { MessageId::SqlselInOnHasMoreThan1000, "pt-BR", "IN em {arg1} tem mais de 1.000 elementos" },
+        { MessageId::SqlselInOnHasMoreThan1000, "nl", "IN op {arg1} heeft meer dan 1.000 elementen" },
+        { MessageId::SqlselThisKindOfConditionIsNeverSeeked, "pt-BR", "este tipo de condição nunca usa o índice" },
+        { MessageId::SqlselThisKindOfConditionIsNeverSeeked, "nl", "dit soort voorwaarde gebruikt nooit de index" },
+        { MessageId::SqlselOnlyAFieldComparedWithAConstant, "pt-BR", "só um campo comparado com uma constante usa o índice" },
+        { MessageId::SqlselOnlyAFieldComparedWithAConstant, "nl", "alleen een veld dat met een constante wordt vergeleken gebruikt de index" },
+        { MessageId::SqlselIsComparedWithAnExpressionNotA, "pt-BR", "{arg1} é comparado com uma expressão, não com uma constante" },
+        { MessageId::SqlselIsComparedWithAnExpressionNotA, "nl", "{arg1} wordt met een expressie vergeleken, niet met een constante" },
+        { MessageId::SqlselOnIsNeverSeeked, "pt-BR", "<> em {arg1} nunca usa o índice" },
+        { MessageId::SqlselOnIsNeverSeeked, "nl", "<> op {arg1} gebruikt nooit de index" },
+        { MessageId::SqlselIsComparedWithAValueThatIs, "pt-BR", "{arg1} é comparado com um valor que não é um número" },
+        { MessageId::SqlselIsComparedWithAValueThatIs, "nl", "{arg1} wordt vergeleken met een waarde die geen getal is" },
+        { MessageId::SqlselIsComparedWithANegativeNumberNegative, "pt-BR", "{arg1} é comparado com um número negativo; chaves negativas nunca usam o índice" },
+        { MessageId::SqlselIsComparedWithANegativeNumberNegative, "nl", "{arg1} wordt vergeleken met een negatief getal; negatieve sleutels gebruiken nooit de index" },
+        { MessageId::SqlselOnlyIsSeekedOnTheTextField, "pt-BR", "no campo de texto {arg1}, somente = usa o índice" },
+        { MessageId::SqlselOnlyIsSeekedOnTheTextField, "nl", "bij het tekstveld {arg1} gebruikt alleen = de index" },
+        { MessageId::SqlselIsComparedWithAValueThatIs2, "pt-BR", "{arg1} é comparado com um valor que não é texto" },
+        { MessageId::SqlselIsComparedWithAValueThatIs2, "nl", "{arg1} wordt vergeleken met een waarde die geen tekst is" },
+        { MessageId::SqlselABlankTextValueOrOneThat, "pt-BR", "{arg1}: um texto em branco ou que se lê como número (é comparado como número) nunca usa o índice" },
+        { MessageId::SqlselABlankTextValueOrOneThat, "nl", "{arg1}: een lege tekst, of een die als getal leest (en zo wordt vergeleken), gebruikt nooit de index" },
+        { MessageId::SqlselIsComparedWithTextNotDateYyyy, "pt-BR", "{arg1} é comparado com texto, não com DATE 'yyyy-mm-dd' (texto é comparado como texto, OI-080)" },
+        { MessageId::SqlselIsComparedWithTextNotDateYyyy, "nl", "{arg1} wordt vergeleken met tekst, niet met DATE 'yyyy-mm-dd' (tekst wordt als tekst vergeleken, OI-080)" },
+        { MessageId::SqlselIsAFieldOfTypeWhichIs, "pt-BR", "{arg1} é um campo do tipo {arg2}, que nunca usa o índice" },
+        { MessageId::SqlselIsAFieldOfTypeWhichIs, "nl", "{arg1} is een veld van type {arg2}, dat nooit de index gebruikt" },
+        { MessageId::SqlselCouldNotBeUsedFor, "pt-BR", "não foi possível usar a tag {arg1} para {arg2}" },
+        { MessageId::SqlselCouldNotBeUsedFor, "nl", "tag {arg1} kon niet worden gebruikt voor {arg2}" },
+        { MessageId::Sqlsel0IsNeverSeekedABlankCell, "pt-BR", "{arg1} = 0 nunca usa o índice (uma célula em branco é lida como 0, mas não está sob a chave 0)" },
+        { MessageId::Sqlsel0IsNeverSeekedABlankCell, "nl", "{arg1} = 0 gebruikt nooit de index (een lege cel leest als 0 maar staat niet onder sleutel 0)" },
+        { MessageId::SqlselCouldNotBeReadFor, "pt-BR", "não foi possível ler a tag {arg1} para {arg2} = {arg3}" },
+        { MessageId::SqlselCouldNotBeReadFor, "nl", "tag {arg1} kon niet worden gelezen voor {arg2} = {arg3}" },
+        { MessageId::SqlselTheRangeOnHolds0ABlank, "pt-BR", "o intervalo de {arg1} contém 0 (uma célula em branco é lida como 0, mas não está sob a chave 0)" },
+        { MessageId::SqlselTheRangeOnHolds0ABlank, "nl", "het bereik op {arg1} bevat 0 (een lege cel leest als 0 maar staat niet onder sleutel 0)" },
+        { MessageId::SqlselTheRangeOnMatchesMoreThanRows, "pt-BR", "o intervalo de {arg1} abrange mais de {arg2} linhas (o limite é 1.000 ou um quarto da tabela, o que for maior), então ler a tabela custa menos" },
+        { MessageId::SqlselTheRangeOnMatchesMoreThanRows, "nl", "het bereik op {arg1} omvat meer dan {arg2} rijen (de limiet is 1.000 of een kwart van de tabel, wat het grootst is), dus de tabel lezen is goedkoper" },
+        { MessageId::SqlselCouldNotBeReadForTheRange, "pt-BR", "não foi possível ler a tag {arg1} para o intervalo de {arg2}" },
+        { MessageId::SqlselCouldNotBeReadForTheRange, "nl", "tag {arg1} kon niet worden gelezen voor het bereik op {arg2}" },
+        { MessageId::SqlselTagRange2, "pt-BR", "índice={arg1}, intervalo=" },
+        { MessageId::SqlselTagRange2, "nl", "index={arg1}, bereik=" },
+        { MessageId::SqlselHoldsAValueThatStartsWithA, "pt-BR", "a tag {arg1} contém um valor que começa com espaço, então o texto em {arg2} não usa o índice" },
+        { MessageId::SqlselHoldsAValueThatStartsWithA, "nl", "tag {arg1} bevat een waarde die met een spatie begint, dus tekst op {arg2} gebruikt de index niet" },
+        { MessageId::SqlselCouldNotBeReadFor2, "pt-BR", "não foi possível ler a tag {arg1} para {arg2}" },
+        { MessageId::SqlselCouldNotBeReadFor2, "nl", "tag {arg1} kon niet worden gelezen voor {arg2}" },
+        { MessageId::SqlselAnOrIsSeekedOnlyWhenEvery, "pt-BR", "um OR só usa o índice quando todos os lados podem, e um deles não pode" },
+        { MessageId::SqlselAnOrIsSeekedOnlyWhenEvery, "nl", "een OR gebruikt de index alleen als elke kant dat kan, en één kant kan het niet" },
+        { MessageId::SqlselTheOrMatchesMoreThanRowsThe, "pt-BR", "o OR abrange mais de {arg1} linhas (o limite é 1.000 ou um quarto da tabela, o que for maior), então ler a tabela custa menos" },
+        { MessageId::SqlselTheOrMatchesMoreThanRowsThe, "nl", "de OR omvat meer dan {arg1} rijen (de limiet is 1.000 of een kwart van de tabel, wat het grootst is), dus de tabel lezen is goedkoper" },
+        { MessageId::SqlselWhereAccessPathCdxSeekCandidates, "pt-BR", "SQLSEL: caminho de acesso de WHERE -- busca CDX ({arg1}, candidatos={arg2}).\n" },
+        { MessageId::SqlselWhereAccessPathCdxSeekCandidates, "nl", "SQLSEL: WHERE-toegangspad -- CDX-zoekactie ({arg1}, kandidaten={arg2}).\n" },
+        { MessageId::SqlselOptimizeSqlselWhereNoIndexSeek, "pt-BR", "OPTIMIZE: SQLSEL WHERE -- sem busca por índice{arg1}.\n" },
+        { MessageId::SqlselOptimizeSqlselWhereNoIndexSeek, "nl", "OPTIMIZE: SQLSEL WHERE -- geen zoekactie via index{arg1}.\n" },
+        { MessageId::SqlselOptimizeSqlselWhereNotUsed, "pt-BR", "OPTIMIZE: SQLSEL WHERE -- não usado: {arg1}.\n" },
+        { MessageId::SqlselOptimizeSqlselWhereNotUsed, "nl", "OPTIMIZE: SQLSEL WHERE -- niet gebruikt: {arg1}.\n" },
+        { MessageId::SqlselJoinStageAccessPathNestedLoopScan, "pt-BR", "SQLSEL: caminho de acesso {arg1} JOIN, etapa {arg2} -- percurso em laços aninhados" },
+        { MessageId::SqlselJoinStageAccessPathNestedLoopScan, "nl", "SQLSEL: {arg1} JOIN-toegangspad, stap {arg2} -- doorloop met geneste lussen" },
+        { MessageId::SqlselOverHashBucketsOn, "pt-BR", " sobre grupos hash em " },
+        { MessageId::SqlselOverHashBucketsOn, "nl", " over hashgroepen op " },
+        { MessageId::SqlselOuterRowSInnerRowSCandidates, "pt-BR", " (externa={arg1} linhas, interna={arg2} linhas, candidatos={arg3}, saída={arg4}).\n" },
+        { MessageId::SqlselOuterRowSInnerRowSCandidates, "nl", " (buitenste={arg1} rijen, binnenste={arg2} rijen, kandidaten={arg3}, uitvoer={arg4}).\n" },
+        { MessageId::SqlselOuterRowSInnerRowSOutput, "pt-BR", " (externa={arg1} linhas, interna={arg2} linhas, saída={arg3}).\n" },
+        { MessageId::SqlselOuterRowSInnerRowSOutput, "nl", " (buitenste={arg1} rijen, binnenste={arg2} rijen, uitvoer={arg3}).\n" },
+        { MessageId::SqlselTableNotOpen, "pt-BR", "SQLSEL: a tabela '{arg1}' não está aberta.\n" },
+        { MessageId::SqlselTableNotOpen, "nl", "SQLSEL: tabel '{arg1}' is niet geopend.\n" },
+        { MessageId::SqlselEveryTableInAMultiJoinNeeds, "pt-BR", "SQLSEL: cada tabela de uma junção múltipla precisa de um alias diferente.\n" },
+        { MessageId::SqlselEveryTableInAMultiJoinNeeds, "nl", "SQLSEL: elke tabel in een meervoudige join heeft een eigen alias nodig.\n" },
+        { MessageId::SqlselMultiJoinReadTransactionRefused, "pt-BR", "SQLSEL: transação de leitura da junção múltipla recusada -- {arg1}.\n" },
+        { MessageId::SqlselMultiJoinReadTransactionRefused, "nl", "SQLSEL: leestransactie voor meervoudige join geweigerd -- {arg1}.\n" },
+        { MessageId::SqlselMultiJoinReadTransactionTableFence, "pt-BR", "SQLSEL: transação de leitura da junção múltipla -- proteção de tabelas ({arg1}).\n" },
+        { MessageId::SqlselMultiJoinReadTransactionTableFence, "nl", "SQLSEL: leestransactie voor meervoudige join -- tabelbescherming ({arg1}).\n" },
+        { MessageId::SqlselJoinSourceReadByWhereSeekOf, "pt-BR", "SQLSEL: origem da junção lida por busca de WHERE -- {arg1} ({arg2}): {arg3} de {arg4} linhas.\n" },
+        { MessageId::SqlselJoinSourceReadByWhereSeekOf, "nl", "SQLSEL: joinbron gelezen via WHERE-zoekactie -- {arg1} ({arg2}): {arg3} van {arg4} rijen.\n" },
+        { MessageId::SqlselJoinSourceReadByKeyTagKey, "pt-BR", "SQLSEL: origem da junção lida por chave -- {arg1} (tag {arg2}): {arg3} chaves de {arg4}, {arg5} de {arg6} linhas; ON e WHERE completos ainda decidem cada linha unida.\n" },
+        { MessageId::SqlselJoinSourceReadByKeyTagKey, "nl", "SQLSEL: joinbron gelezen via sleutel -- {arg1} (tag {arg2}): {arg3} sleutels uit {arg4}, {arg5} van {arg6} rijen; de volledige ON en WHERE beslissen nog over elke gekoppelde rij.\n" },
+        { MessageId::SqlselWherePushdownOfRowSKeptBefore, "pt-BR", "SQLSEL: WHERE antecipado -- {arg1}: {arg2} de {arg3} linhas mantidas antes das junções ({arg4} condições); o WHERE completo ainda decide cada linha unida.\n" },
+        { MessageId::SqlselWherePushdownOfRowSKeptBefore, "nl", "SQLSEL: WHERE vooraf -- {arg1}: {arg2} van {arg3} rijen behouden vóór de joins ({arg4} voorwaarden); de volledige WHERE beslist nog over elke gekoppelde rij.\n" },
+        { MessageId::SqlselJoinStageOnEvaluationFailed, "pt-BR", "SQLSEL: falha ao avaliar ON na etapa {arg1} de JOIN: {arg2}\n" },
+        { MessageId::SqlselJoinStageOnEvaluationFailed, "nl", "SQLSEL: ON van JOIN-stap {arg1} evalueren mislukt: {arg2}\n" },
+        { MessageId::SqlselCouldNotCompileJoinStageOnPredicate, "pt-BR", "SQLSEL: não foi possível compilar o predicado ON da etapa {arg1} de JOIN: {arg2} ({arg3})\n" },
+        { MessageId::SqlselCouldNotCompileJoinStageOnPredicate, "nl", "SQLSEL: ON-predicaat van JOIN-stap {arg1} kon niet worden gecompileerd: {arg2} ({arg3})\n" },
+        { MessageId::SqlselJoinOrderPlannedBy, "pt-BR", "SQLSEL: ordem das junções planejada por {arg1} -- {arg2} (ordem de FROM {arg3}); as linhas saem na ordem de FROM.\n" },
+        { MessageId::SqlselJoinOrderPlannedBy, "nl", "SQLSEL: joinvolgorde gepland op {arg1} -- {arg2} (FROM-volgorde {arg3}); rijen komen in FROM-volgorde terug.\n" },
+        { MessageId::SqlselEstimatedStageSize, "pt-BR", "tamanho estimado da etapa" },
+        { MessageId::SqlselEstimatedStageSize, "nl", "geschatte stapgrootte" },
+        { MessageId::SqlselFilteredSize, "pt-BR", "tamanho filtrado" },
+        { MessageId::SqlselFilteredSize, "nl", "gefilterde grootte" },
+        { MessageId::SqlselFromOrder, "pt-BR", " (ordem de FROM " },
+        { MessageId::SqlselFromOrder, "nl", " (FROM-volgorde " },
+        { MessageId::SqlselRowsAreReturnedInFromOrder, "pt-BR", "); as linhas saem na ordem de FROM.\n" },
+        { MessageId::SqlselRowsAreReturnedInFromOrder, "nl", "); rijen komen in FROM-volgorde terug.\n" },
+        { MessageId::SqlselEqualKeyTermSImpliedByThe, "pt-BR", "SQLSEL: termos de chave igual deduzidos das igualdades da junção: {arg1}; também limitam as etapas internas; ON e WHERE completos ainda decidem cada linha unida.\n" },
+        { MessageId::SqlselEqualKeyTermSImpliedByThe, "nl", "SQLSEL: termen met gelijke sleutel, afgeleid uit de gelijkheden van de join: {arg1}; ze begrenzen ook de binnenste stappen; de volledige ON en WHERE beslissen nog over elke gekoppelde rij.\n" },
+        { MessageId::SqlselWhereTermSOverTwoOrMore, "pt-BR", "SQLSEL: termos de WHERE sobre duas ou mais tabelas: {arg1}; também limitam as etapas internas; o WHERE completo ainda decide cada linha unida.\n" },
+        { MessageId::SqlselWhereTermSOverTwoOrMore, "nl", "SQLSEL: WHERE-termen over twee of meer tabellen: {arg1}; ze begrenzen ook de binnenste stappen; de volledige WHERE beslist nog over elke gekoppelde rij.\n" },
+        { MessageId::SqlselCouldNotCompileTheWherePredicate, "pt-BR", "SQLSEL: não foi possível compilar o predicado WHERE: {arg1} ({arg2})\n" },
+        { MessageId::SqlselCouldNotCompileTheWherePredicate, "nl", "SQLSEL: het WHERE-predicaat kon niet worden gecompileerd: {arg1} ({arg2})\n" },
+        { MessageId::SqlselPredicateEvaluationFailed, "pt-BR", "SQLSEL: falha ao avaliar o predicado: {arg1}\n" },
+        { MessageId::SqlselPredicateEvaluationFailed, "nl", "SQLSEL: predicaat evalueren mislukt: {arg1}\n" },
+        { MessageId::SqlselLimitReachedMoreRowSAvailable, "pt-BR", "SQLSEL: LIMIT atingido; linhas ainda disponíveis: {arg1}.\n" },
+        { MessageId::SqlselLimitReachedMoreRowSAvailable, "nl", "SQLSEL: LIMIT bereikt; nog beschikbare rijen: {arg1}.\n" },
+        { MessageId::SqlselChooseOneJoinType, "pt-BR", "SQLSEL: escolha um tipo de JOIN.\n" },
+        { MessageId::SqlselChooseOneJoinType, "nl", "SQLSEL: kies één JOIN-type.\n" },
+        { MessageId::SqlselExpectedJoin, "pt-BR", "SQLSEL: esperava-se {arg1} JOIN.\n" },
+        { MessageId::SqlselExpectedJoin, "nl", "SQLSEL: {arg1} JOIN verwacht.\n" },
+        { MessageId::SqlselCrossJoinDoesNotAcceptAnOn, "pt-BR", "SQLSEL: CROSS JOIN não aceita uma cláusula ON.\n" },
+        { MessageId::SqlselCrossJoinDoesNotAcceptAnOn, "nl", "SQLSEL: CROSS JOIN accepteert geen ON-clausule.\n" },
+        { MessageId::SqlselJoinRequiresOnLeftColumnRightColumn, "pt-BR", "SQLSEL: {arg1} JOIN requer ON <left-column> = <right-column>.\n" },
+        { MessageId::SqlselJoinRequiresOnLeftColumnRightColumn, "nl", "SQLSEL: {arg1} JOIN vereist ON <left-column> = <right-column>.\n" },
+        { MessageId::SqlselJoinedTableAliasesMustBeDistinct, "pt-BR", "SQLSEL: os aliases das tabelas unidas devem ser diferentes.\n" },
+        { MessageId::SqlselJoinedTableAliasesMustBeDistinct, "nl", "SQLSEL: aliassen van gekoppelde tabellen moeten verschillen.\n" },
+        { MessageId::SqlselOpenBothJoinedTablesFirstSqlselReads, "pt-BR", "        Abra antes as duas tabelas da junção -- SQLSEL lê as áreas de trabalho abertas.\n" },
+        { MessageId::SqlselOpenBothJoinedTablesFirstSqlselReads, "nl", "        Open eerst beide tabellen van de join -- SQLSEL leest open werkgebieden.\n" },
+        { MessageId::SqlselJoinOverATableWithRowsStaged, "pt-BR", "SQLSEL: {arg1} JOIN sobre uma tabela com linhas preparadas nesta transação ainda não é suportado; use INNER, LEFT ou CROSS, ou execute COMMIT antes.\n" },
+        { MessageId::SqlselJoinOverATableWithRowsStaged, "nl", "SQLSEL: {arg1} JOIN over een tabel met rijen die in deze transactie klaarstaan wordt nog niet ondersteund; gebruik INNER, LEFT of CROSS, of voer eerst COMMIT uit.\n" },
+        { MessageId::SqlselJoinOnMustCompareOneColumnFrom, "pt-BR", "SQLSEL: JOIN ON deve comparar uma coluna de cada tabela.\n" },
+        { MessageId::SqlselJoinOnMustCompareOneColumnFrom, "nl", "SQLSEL: JOIN ON moet één kolom uit elke tabel vergelijken.\n" },
+        { MessageId::SqlselCouldNotCompileJoinOnPredicate, "pt-BR", "SQLSEL: não foi possível compilar o predicado de JOIN ON: {arg1} ({arg2})\n" },
+        { MessageId::SqlselCouldNotCompileJoinOnPredicate, "nl", "SQLSEL: het JOIN ON-predicaat kon niet worden gecompileerd: {arg1} ({arg2})\n" },
+        { MessageId::SqlselOrderByDoesNotApplyToCount, "pt-BR", "SQLSEL: ORDER BY não se aplica a COUNT(*).\n" },
+        { MessageId::SqlselOrderByDoesNotApplyToCount, "nl", "SQLSEL: ORDER BY geldt niet voor COUNT(*).\n" },
+        { MessageId::SqlselJoinReadTransactionRefused, "pt-BR", "SQLSEL: transação de leitura de {arg1} JOIN recusada -- {arg2}.\n" },
+        { MessageId::SqlselJoinReadTransactionRefused, "nl", "SQLSEL: leestransactie van {arg1} JOIN geweigerd -- {arg2}.\n" },
+        { MessageId::SqlselJoinReadTransactionTableFence, "pt-BR", "SQLSEL: transação de leitura de {arg1} JOIN -- proteção de tabelas ({arg2} -> {arg3}).\n" },
+        { MessageId::SqlselJoinReadTransactionTableFence, "nl", "SQLSEL: leestransactie van {arg1} JOIN -- tabelbescherming ({arg2} -> {arg3}).\n" },
+        { MessageId::SqlselJoinOnEvaluationFailed, "pt-BR", "SQLSEL: falha ao avaliar JOIN ON: {arg1}\n" },
+        { MessageId::SqlselJoinOnEvaluationFailed, "nl", "SQLSEL: JOIN ON evalueren mislukt: {arg1}\n" },
+        { MessageId::SqlselJoinAccessPathCdxSeekInnerTag, "pt-BR", "SQLSEL: caminho de acesso {arg1} JOIN -- busca CDX (interna={arg2}, tag={arg3}, buscas={arg4}, candidatos={arg5}).\n" },
+        { MessageId::SqlselJoinAccessPathCdxSeekInnerTag, "nl", "SQLSEL: {arg1} JOIN-toegangspad -- CDX-zoekactie (binnenste={arg2}, tag={arg3}, zoekacties={arg4}, kandidaten={arg5}).\n" },
+        { MessageId::SqlselJoinAccessPathHybridCdxSeekNested, "pt-BR", "SQLSEL: caminho de acesso {arg1} JOIN -- busca CDX combinada com laços aninhados (interna={arg2}, tag={arg3}, buscas por índice={arg4}, buscas por percurso={arg5}).\n" },
+        { MessageId::SqlselJoinAccessPathHybridCdxSeekNested, "nl", "SQLSEL: {arg1} JOIN-toegangspad -- CDX-zoekactie gecombineerd met geneste lussen (binnenste={arg2}, tag={arg3}, via index={arg4}, via doorloop={arg5}).\n" },
+        { MessageId::SqlselJoinAccessPathNestedLoopScanOuter, "pt-BR", "SQLSEL: caminho de acesso {arg1} JOIN -- laços aninhados (externa={arg2} linhas, interna={arg3} linhas).\n" },
+        { MessageId::SqlselJoinAccessPathNestedLoopScanOuter, "nl", "SQLSEL: {arg1} JOIN-toegangspad -- geneste lussen (buitenste={arg2} rijen, binnenste={arg3} rijen).\n" },
+        { MessageId::SqlselWherePushdownOfRowSKeptBefore2, "pt-BR", "SQLSEL: WHERE antecipado -- {arg1}: {arg2} de {arg3} linhas mantidas antes de ler o lado interno ({arg4} condições); o WHERE completo ainda decide cada linha unida.\n" },
+        { MessageId::SqlselWherePushdownOfRowSKeptBefore2, "nl", "SQLSEL: WHERE vooraf -- {arg1}: {arg2} van {arg3} rijen behouden voordat de binnenste kant is gelezen ({arg4} voorwaarden); de volledige WHERE beslist nog over elke gekoppelde rij.\n" },
+        { MessageId::SqlselWherePushdownOfRowSKeptWhen, "pt-BR", "SQLSEL: WHERE antecipado -- {arg1}: {arg2} de {arg3} linhas mantidas ao ler o lado interno uma vez ({arg4} condições); o WHERE completo ainda decide cada linha unida.\n" },
+        { MessageId::SqlselWherePushdownOfRowSKeptWhen, "nl", "SQLSEL: WHERE vooraf -- {arg1}: {arg2} van {arg3} rijen behouden toen de binnenste kant één keer is gelezen ({arg4} voorwaarden); de volledige WHERE beslist nog over elke gekoppelde rij.\n" },
+        { MessageId::SqlselJoinInnerRowsReadOnce, "pt-BR", "SQLSEL: linhas internas de {arg1} JOIN lidas uma vez ({arg2} linhas){arg3} ({arg4} candidatos sobre {arg5} linhas externas).\n" },
+        { MessageId::SqlselJoinInnerRowsReadOnce, "nl", "SQLSEL: binnenste rijen van {arg1} JOIN één keer gelezen ({arg2} rijen){arg3} ({arg4} kandidaten over {arg5} buitenste rijen).\n" },
+        { MessageId::SqlselRowS, "pt-BR", " linhas)" },
+        { MessageId::SqlselRowS, "nl", " rijen)" },
+        { MessageId::SqlselScanOfferedOnlyTheOnKeyBucket, "pt-BR", "; o percurso ofereceu somente o grupo da chave de ON" },
+        { MessageId::SqlselScanOfferedOnlyTheOnKeyBucket, "nl", "; de doorloop bood alleen de groep van de ON-sleutel" },
+        { MessageId::SqlselScanOfferedEveryRow, "pt-BR", "; o percurso ofereceu todas as linhas" },
+        { MessageId::SqlselScanOfferedEveryRow, "nl", "; de doorloop bood elke rij" },
+        { MessageId::SqlselCandidateSOverOuterRowS, "pt-BR", " ({arg1} candidatos sobre {arg2} linhas externas).\n" },
+        { MessageId::SqlselCandidateSOverOuterRowS, "nl", " ({arg1} kandidaten over {arg2} buitenste rijen).\n" },
+        { MessageId::SqlselLeftJoinLeftExtendedRowSWith, "pt-BR", "SQLSEL: LEFT JOIN completou {arg1} linhas esquerdas com células direitas {arg2}.\n" },
+        { MessageId::SqlselLeftJoinLeftExtendedRowSWith, "nl", "SQLSEL: LEFT JOIN vulde {arg1} linkerrijen aan met rechtercellen {arg2}.\n" },
+        { MessageId::SqlselRightJoinRightExtendedRowSWith, "pt-BR", "SQLSEL: RIGHT JOIN completou {arg1} linhas direitas com células esquerdas {arg2}.\n" },
+        { MessageId::SqlselRightJoinRightExtendedRowSWith, "nl", "SQLSEL: RIGHT JOIN vulde {arg1} rechterrijen aan met linkercellen {arg2}.\n" },
+        { MessageId::SqlselFullJoinLeftExtendedRowSWith, "pt-BR", "SQLSEL: FULL JOIN completou {arg1} linhas esquerdas com células direitas {arg2}.\n" },
+        { MessageId::SqlselFullJoinLeftExtendedRowSWith, "nl", "SQLSEL: FULL JOIN vulde {arg1} linkerrijen aan met rechtercellen {arg2}.\n" },
+        { MessageId::SqlselFullJoinRightExtendedRowSWith, "pt-BR", "SQLSEL: FULL JOIN completou {arg1} linhas direitas com células esquerdas {arg2}.\n" },
+        { MessageId::SqlselFullJoinRightExtendedRowSWith, "nl", "SQLSEL: FULL JOIN vulde {arg1} rechterrijen aan met linkercellen {arg2}.\n" },
+        { MessageId::SqlselAggregateAliasMustBeAnIdentifier, "pt-BR", "o alias de agregação '{arg1}' deve ser um identificador" },
+        { MessageId::SqlselAggregateAliasMustBeAnIdentifier, "nl", "aggregatie-alias '{arg1}' moet een identifier zijn" },
+        { MessageId::SqlselAggregateAliasHasNoExpression, "pt-BR", "o alias de agregação '{arg1}' não tem expressão" },
+        { MessageId::SqlselAggregateAliasHasNoExpression, "nl", "aggregatie-alias '{arg1}' heeft geen expressie" },
+        { MessageId::SqlselAggregateMustUseColumn, "pt-BR", "a agregação '{arg1}' deve usar {arg2}(<column>)" },
+        { MessageId::SqlselAggregateMustUseColumn, "nl", "aggregatie '{arg1}' moet {arg2}(<column>) gebruiken" },
+        { MessageId::SqlselAggregateRequiresAnArgument, "pt-BR", "a agregação '{arg1}' requer um argumento" },
+        { MessageId::SqlselAggregateRequiresAnArgument, "nl", "aggregatie '{arg1}' vereist een argument" },
+        { MessageId::SqlselIsNotSupportedOnlyCountAccepts, "pt-BR", "(*) não é suportado; somente COUNT(*) aceita '*'" },
+        { MessageId::SqlselIsNotSupportedOnlyCountAccepts, "nl", "(*) wordt niet ondersteund; alleen COUNT(*) accepteert '*'" },
+        { MessageId::SqlselAggregateArgumentMustBeOneColumnOr, "pt-BR", "o argumento de agregação '{arg1}' deve ser uma coluna ou expressão" },
+        { MessageId::SqlselAggregateArgumentMustBeOneColumnOr, "nl", "aggregatie-argument '{arg1}' moet één kolom of expressie zijn" },
+        { MessageId::SqlselAggregateNeedsAnArgumentAfterDistinct, "pt-BR", "a agregação '{arg1}' precisa de um argumento após DISTINCT" },
+        { MessageId::SqlselAggregateNeedsAnArgumentAfterDistinct, "nl", "aggregatie '{arg1}' heeft een argument na DISTINCT nodig" },
+        { MessageId::SqlselColumnWasNotFoundInTheAggregate, "pt-BR", "a coluna '{arg1}' não foi encontrada na origem da agregação" },
+        { MessageId::SqlselColumnWasNotFoundInTheAggregate, "nl", "kolom '{arg1}' is niet gevonden in de aggregatiebron" },
+        { MessageId::SqlselPositionIsOutOfRangeTheSelect, "pt-BR", "a posição {arg1} está fora do intervalo (a lista de seleção tem {arg2} colunas)" },
+        { MessageId::SqlselPositionIsOutOfRangeTheSelect, "nl", "positie {arg1} valt buiten bereik (de selectielijst heeft {arg2} kolommen)" },
+        { MessageId::SqlselOrderByKeyMatchesMoreThanOne, "pt-BR", "a chave de ORDER BY '{arg1}' corresponde a mais de um elemento da seleção" },
+        { MessageId::SqlselOrderByKeyMatchesMoreThanOne, "nl", "ORDER BY-sleutel '{arg1}' past bij meer dan één selectie-element" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryRequiresSelectAggregateFrom, "pt-BR", "a subconsulta de agregação correlacionada requer SELECT <aggregate> FROM ..." },
+        { MessageId::SqlselCorrelatedAggregateSubqueryRequiresSelectAggregateFrom, "nl", "een gecorreleerde aggregatie-subquery vereist SELECT <aggregate> FROM ..." },
+        { MessageId::SqlselCorrelatedAggregateSubqueryWith, "pt-BR", "a subconsulta de agregação correlacionada com {arg1} ainda não é suportada" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryWith, "nl", "een gecorreleerde aggregatie-subquery met {arg1} wordt nog niet ondersteund" },
+        { MessageId::SqlselIsNotSupportedYet, "pt-BR", " ainda não é suportado" },
+        { MessageId::SqlselIsNotSupportedYet, "nl", " wordt nog niet ondersteund" },
+        { MessageId::SqlselScalarSubqueryMustSelectOneValue, "pt-BR", "a subconsulta escalar deve selecionar um valor" },
+        { MessageId::SqlselScalarSubqueryMustSelectOneValue, "nl", "een scalaire subquery moet één waarde selecteren" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryCouldNotReadThe, "pt-BR", "subconsulta de agregação correlacionada: não foi possível ler a cláusula FROM" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryCouldNotReadThe, "nl", "gecorreleerde aggregatie-subquery: de FROM-clausule kon niet worden gelezen" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryTheWhereMustBe, "pt-BR", "subconsulta de agregação correlacionada: WHERE deve ter condições unidas por AND" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryTheWhereMustBe, "nl", "gecorreleerde aggregatie-subquery: WHERE moet uit met AND verbonden voorwaarden bestaan" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryRefersToTheOuter, "pt-BR", "subconsulta de agregação correlacionada: '{arg1}' se refere à consulta externa; somente <inner column> = <outer column> pode" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryRefersToTheOuter, "nl", "gecorreleerde aggregatie-subquery: '{arg1}' verwijst naar de buitenste query; dat mag alleen <inner column> = <outer column>" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryHasNoInnerColumn, "pt-BR", "a subconsulta de agregação correlacionada não tem condição <inner column> = <outer column>" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryHasNoInnerColumn, "nl", "de gecorreleerde aggregatie-subquery heeft geen voorwaarde <inner column> = <outer column>" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryTheGroupedFormFailed, "pt-BR", "subconsulta de agregação correlacionada: a forma agrupada falhou: {arg1}" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryTheGroupedFormFailed, "nl", "gecorreleerde aggregatie-subquery: de gegroepeerde vorm is mislukt: {arg1}" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryUnexpectedGroupedResultShape, "pt-BR", "subconsulta de agregação correlacionada: formato inesperado do resultado agrupado" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryUnexpectedGroupedResultShape, "nl", "gecorreleerde aggregatie-subquery: onverwachte vorm van het gegroepeerde resultaat" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryRunOnceGroupedBy, "pt-BR", "SQLSEL: subconsulta de agregação correlacionada executada uma vez, agrupada por {arg1} chaves -- {arg2} grupos.\n" },
+        { MessageId::SqlselCorrelatedAggregateSubqueryRunOnceGroupedBy, "nl", "SQLSEL: gecorreleerde aggregatie-subquery één keer uitgevoerd, gegroepeerd op {arg1} sleutels -- {arg2} groepen.\n" },
+        { MessageId::SqlselUncorrelatedSubqueryFailed, "pt-BR", "falha na subconsulta não correlacionada" },
+        { MessageId::SqlselUncorrelatedSubqueryFailed, "nl", "ongecorreleerde subquery mislukt" },
+        { MessageId::SqlselCorrelatedSubqueryRequiresSelectColumnFromTable, "pt-BR", "a subconsulta correlacionada requer SELECT <column|*> FROM <table>" },
+        { MessageId::SqlselCorrelatedSubqueryRequiresSelectColumnFromTable, "nl", "een gecorreleerde subquery vereist SELECT <column|*> FROM <table>" },
+        { MessageId::SqlselCorrelatedSubqueryP47AcceptsSelectFrom, "pt-BR", "a subconsulta correlacionada P4.7 aceita somente SELECT/FROM/WHERE" },
+        { MessageId::SqlselCorrelatedSubqueryP47AcceptsSelectFrom, "nl", "gecorreleerde subquery P4.7 accepteert alleen SELECT/FROM/WHERE" },
+        { MessageId::SqlselCouldNotMaterializeCorrelatedSubqueryFrom, "pt-BR", "não foi possível materializar o FROM '{arg1}' da subconsulta correlacionada" },
+        { MessageId::SqlselCouldNotMaterializeCorrelatedSubqueryFrom, "nl", "FROM '{arg1}' van de gecorreleerde subquery kon niet worden gematerialiseerd" },
+        { MessageId::SqlselCouldNotMaterializeCorrelatedSubqueryTable, "pt-BR", "não foi possível materializar a tabela '{arg1}' da subconsulta correlacionada" },
+        { MessageId::SqlselCouldNotMaterializeCorrelatedSubqueryTable, "nl", "tabel '{arg1}' van de gecorreleerde subquery kon niet worden gematerialiseerd" },
+        { MessageId::SqlselCorrelatedSubqueryProjectsBareColumnsOrOnly, "pt-BR", "a subconsulta correlacionada projeta somente colunas simples ou '*'" },
+        { MessageId::SqlselCorrelatedSubqueryProjectsBareColumnsOrOnly, "nl", "een gecorreleerde subquery projecteert alleen gewone kolommen of '*'" },
+        { MessageId::SqlselCouldNotCompilePredicate, "pt-BR", "não foi possível compilar o predicado '{arg1}': {arg2}" },
+        { MessageId::SqlselCouldNotCompilePredicate, "nl", "predicaat '{arg1}' kon niet worden gecompileerd: {arg2}" },
+        { MessageId::SqlselCorrelatedSubqueryReadOnce, "pt-BR", "SQLSEL: subconsulta correlacionada lida uma vez -- {arg1} linhas, {arg2} colunas, {arg3}{arg4}.\n" },
+        { MessageId::SqlselCorrelatedSubqueryReadOnce, "nl", "SQLSEL: gecorreleerde subquery één keer gelezen -- {arg1} rijen, {arg2} kolommen, {arg3}{arg4}.\n" },
+        { MessageId::SqlselRowS2, "pt-BR", " linhas, " },
+        { MessageId::SqlselRowS2, "nl", " rijen, " },
+        { MessageId::SqlselColumnS, "pt-BR", " colunas, " },
+        { MessageId::SqlselColumnS, "nl", " kolommen, " },
+        { MessageId::SqlselHashedOnKeyS, "pt-BR", "com hash por {arg1} chaves" },
+        { MessageId::SqlselHashedOnKeyS, "nl", "gehasht op {arg1} sleutels" },
+        { MessageId::SqlselNotHashed, "pt-BR", "sem hash" },
+        { MessageId::SqlselNotHashed, "nl", "niet gehasht" },
+        { MessageId::SqlselFirstMatch, "pt-BR", ", primeira correspondência" },
+        { MessageId::SqlselFirstMatch, "nl", ", eerste overeenkomst" },
+        { MessageId::SqlselEmptyConditionBeside, "pt-BR", "condição vazia junto a " },
+        { MessageId::SqlselEmptyConditionBeside, "nl", "lege voorwaarde naast " },
+        { MessageId::SqlselIn, "pt-BR", " em '{arg1}'" },
+        { MessageId::SqlselIn, "nl", " in '{arg1}'" },
+        { MessageId::SqlselSubqueryPredicateHasTrailingOrUnbalancedInput, "pt-BR", "o predicado da subconsulta tem texto sobrando ou desequilibrado" },
+        { MessageId::SqlselSubqueryPredicateHasTrailingOrUnbalancedInput, "nl", "subquery-predicaat heeft extra of ongebalanceerde invoer" },
+        { MessageId::SqlselSubqueryPredicateMustBeExistsInOr, "pt-BR", "o predicado da subconsulta deve ser EXISTS, IN ou uma comparação escalar" },
+        { MessageId::SqlselSubqueryPredicateMustBeExistsInOr, "nl", "subquery-predicaat moet EXISTS, IN of een scalaire vergelijking zijn" },
+        { MessageId::SqlselInSubqueryMustReturnExactlyOneColumn, "pt-BR", "a subconsulta IN deve retornar exatamente uma coluna" },
+        { MessageId::SqlselInSubqueryMustReturnExactlyOneColumn, "nl", "IN-subquery moet precies één kolom opleveren" },
+        { MessageId::SqlselInSubqueryComparesIncompatibleTypedColumns, "pt-BR", "a subconsulta IN compara colunas de tipos incompatíveis" },
+        { MessageId::SqlselInSubqueryComparesIncompatibleTypedColumns, "nl", "IN-subquery vergelijkt kolommen van onverenigbare typen" },
+        { MessageId::SqlselScalarSubqueryMustReturnExactlyOneRow, "pt-BR", "a subconsulta escalar deve retornar exatamente uma linha e uma coluna (recebidas {arg1} linhas, {arg2} colunas)" },
+        { MessageId::SqlselScalarSubqueryMustReturnExactlyOneRow, "nl", "een scalaire subquery moet precies één rij en één kolom opleveren (gekregen {arg1} rijen, {arg2} kolommen)" },
+        { MessageId::SqlselScalarSubqueryComparesIncompatibleTypedColumns, "pt-BR", "a subconsulta escalar compara colunas de tipos incompatíveis" },
+        { MessageId::SqlselScalarSubqueryComparesIncompatibleTypedColumns, "nl", "scalaire subquery vergelijkt kolommen van onverenigbare typen" },
+        { MessageId::SqlselCouldNotCompileScalarSubqueryComparison, "pt-BR", "não foi possível compilar a comparação da subconsulta escalar" },
+        { MessageId::SqlselCouldNotCompileScalarSubqueryComparison, "nl", "vergelijking met scalaire subquery kon niet worden gecompileerd" },
+        { MessageId::SqlselNamesNoColumnOfTheSource, "pt-BR", "' não indica nenhuma coluna da origem" },
+        { MessageId::SqlselNamesNoColumnOfTheSource, "nl", "' noemt geen kolom van de bron" },
+        { MessageId::SqlselProjectionAliasMustBeAnIdentifier, "pt-BR", "o alias de projeção '{arg1}' deve ser um identificador" },
+        { MessageId::SqlselProjectionAliasMustBeAnIdentifier, "nl", "projectie-alias '{arg1}' moet een identifier zijn" },
+        { MessageId::SqlselCouldNotCompileProjectionExpression, "pt-BR", "não foi possível compilar a expressão de projeção '{arg1}': {arg2}" },
+        { MessageId::SqlselCouldNotCompileProjectionExpression, "nl", "projectie-expressie '{arg1}' kon niet worden gecompileerd: {arg2}" },
+        { MessageId::SqlselTheSelectListIsEmpty, "pt-BR", "a lista de seleção está vazia" },
+        { MessageId::SqlselTheSelectListIsEmpty, "nl", "de selectielijst is leeg" },
+        { MessageId::SqlselColumn, "pt-BR", "a coluna '{arg1}' não foi encontrada em {arg2}" },
+        { MessageId::SqlselColumn, "nl", "kolom '{arg1}' is niet gevonden in {arg2}" },
+        { MessageId::SqlselWasNotFoundIn, "pt-BR", "' não foi encontrada em " },
+        { MessageId::SqlselWasNotFoundIn, "nl", "' is niet gevonden in " },
+        { MessageId::SqlselTheSource, "pt-BR", "a coluna '{arg1}' não foi encontrada na origem" },
+        { MessageId::SqlselTheSource, "nl", "kolom '{arg1}' is niet gevonden in de bron" },
+        { MessageId::SqlselProjectionEvaluationFailedFor, "pt-BR", "falha ao avaliar a projeção de '{arg1}': {arg2}" },
+        { MessageId::SqlselProjectionEvaluationFailedFor, "nl", "projectie evalueren mislukt voor '{arg1}': {arg2}" },
+        { MessageId::SqlselDistinctReducedRowSToRowS, "pt-BR", "SQLSEL: DISTINCT reduziu {arg1} linhas a {arg2}.\n" },
+        { MessageId::SqlselDistinctReducedRowSToRowS, "nl", "SQLSEL: DISTINCT bracht {arg1} rijen terug tot {arg2}.\n" },
+        { MessageId::SqlselExpectedOrderByResultColumnResultColumn, "pt-BR", "SQLSEL: esperava-se ORDER BY <result-column>[,<result-column>...].\n" },
+        { MessageId::SqlselExpectedOrderByResultColumnResultColumn, "nl", "SQLSEL: ORDER BY <result-column>[,<result-column>...] verwacht.\n" },
+        { MessageId::SqlselInvalidOrderByItem2, "pt-BR", "SQLSEL: elemento de ORDER BY inválido '{arg1}'{arg2}.\n" },
+        { MessageId::SqlselInvalidOrderByItem2, "nl", "SQLSEL: ongeldig ORDER BY-element '{arg1}'{arg2}.\n" },
+        { MessageId::SqlselOrderByResultColumnSMaterializedSort, "pt-BR", "SQLSEL: ORDER BY por {arg1} colunas do resultado -- ordenação materializada de {arg2} linhas.\n" },
+        { MessageId::SqlselOrderByResultColumnSMaterializedSort, "nl", "SQLSEL: ORDER BY op {arg1} resultaatkolommen -- gematerialiseerde sortering van {arg2} rijen.\n" },
+        { MessageId::SqlselLimitExpectsANonNegativeIntegerGot, "pt-BR", "SQLSEL: LIMIT requer um inteiro não negativo (recebido '{arg1}').\n" },
+        { MessageId::SqlselLimitExpectsANonNegativeIntegerGot, "nl", "SQLSEL: LIMIT verwacht een niet-negatief geheel getal (gekregen '{arg1}').\n" },
+        { MessageId::SqlselExpressionProjectionEvaluatedTypedTuplerowSourceRow, "pt-BR", "SQLSEL: a projeção de expressões avaliou {arg1} linhas de origem TupleRow tipadas.\n" },
+        { MessageId::SqlselExpressionProjectionEvaluatedTypedTuplerowSourceRow, "nl", "SQLSEL: expressieprojectie evalueerde {arg1} getypeerde TupleRow-bronrijen.\n" },
+        { MessageId::SqlselReadFromTheColumnCopyOfBlocks, "pt-BR", "lido da cópia de colunas ({arg1} de {arg2} blocos omitidos" },
+        { MessageId::SqlselReadFromTheColumnCopyOfBlocks, "nl", "gelezen uit de kolomkopie ({arg1} van {arg2} blokken overgeslagen" },
+        { MessageId::SqlselDecidedRowByRow, "pt-BR", " decididos linha a linha" },
+        { MessageId::SqlselDecidedRowByRow, "nl", " rij voor rij beslist" },
+        { MessageId::SqlselGroupS, "pt-BR", " grupos" },
+        { MessageId::SqlselGroupS, "nl", " groepen" },
+        { MessageId::SqlselChangedBlockSAndNewRowS, "pt-BR", " blocos alterados e {arg1} linhas novas lidos da tabela" },
+        { MessageId::SqlselChangedBlockSAndNewRowS, "nl", " gewijzigde blokken en {arg1} nieuwe rijen uit de tabel gelezen" },
+        { MessageId::SqlselNoCliSession, "pt-BR", "nenhuma sessão da CLI" },
+        { MessageId::SqlselNoCliSession, "nl", "geen CLI-sessie" },
+        { MessageId::SqlselSetParallelIsOn, "pt-BR", "SET PARALLEL está ativado" },
+        { MessageId::SqlselSetParallelIsOn, "nl", "SET PARALLEL staat aan" },
+        { MessageId::SqlselNotOneTable, "pt-BR", "não é uma única tabela" },
+        { MessageId::SqlselNotOneTable, "nl", "niet één tabel" },
+        { MessageId::SqlselADerivedTable, "pt-BR", "uma tabela derivada" },
+        { MessageId::SqlselADerivedTable, "nl", "een afgeleide tabel" },
+        { MessageId::SqlselTableNotOpen2, "pt-BR", "tabela não aberta" },
+        { MessageId::SqlselTableNotOpen2, "nl", "tabel niet geopend" },
+        { MessageId::SqlselThisTransactionHasStagedRows, "pt-BR", "esta transação tem linhas preparadas" },
+        { MessageId::SqlselThisTransactionHasStagedRows, "nl", "deze transactie heeft klaarstaande rijen" },
+        { MessageId::SqlselAGroupByKeyTheCopyDoes, "pt-BR", "uma chave de GROUP BY que a cópia não atende ({arg1})" },
+        { MessageId::SqlselAGroupByKeyTheCopyDoes, "nl", "een GROUP BY-sleutel die de kopie niet kan leveren ({arg1})" },
+        { MessageId::SqlselAGroupByKeyTheCopyDoes2, "pt-BR", "uma chave de GROUP BY que a cópia não atende ({arg1}: tipo {arg2})" },
+        { MessageId::SqlselAGroupByKeyTheCopyDoes2, "nl", "een GROUP BY-sleutel die de kopie niet kan leveren ({arg1}: type {arg2})" },
+        { MessageId::SqlselAnItemTheCopyDoesNotAnswer, "pt-BR", "um elemento que a cópia não atende ({arg1})" },
+        { MessageId::SqlselAnItemTheCopyDoesNotAnswer, "nl", "een element dat de kopie niet kan leveren ({arg1})" },
+        { MessageId::SqlselAnItemTheCopyDoesNotAnswer2, "pt-BR", "um elemento que a cópia não atende ({arg1}{arg2})" },
+        { MessageId::SqlselAnItemTheCopyDoesNotAnswer2, "nl", "een element dat de kopie niet kan leveren ({arg1}{arg2})" },
+        { MessageId::SqlselUnknownColumn, "pt-BR", "coluna desconhecida {arg1}" },
+        { MessageId::SqlselUnknownColumn, "nl", "onbekende kolom {arg1}" },
+        { MessageId::SqlselASubqueryInWhere, "pt-BR", "uma subconsulta em WHERE" },
+        { MessageId::SqlselASubqueryInWhere, "nl", "een subquery in WHERE" },
+        { MessageId::SqlselWhereDoesNotCompile, "pt-BR", "WHERE não compila" },
+        { MessageId::SqlselWhereDoesNotCompile, "nl", "WHERE kan niet worden gecompileerd" },
+        { MessageId::SqlselAnUnknownNameInWhere, "pt-BR", "um nome desconhecido em WHERE" },
+        { MessageId::SqlselAnUnknownNameInWhere, "nl", "een onbekende naam in WHERE" },
+        { MessageId::SqlselAnIndexSeekAnswersWhere, "pt-BR", "uma busca por índice atende WHERE" },
+        { MessageId::SqlselAnIndexSeekAnswersWhere, "nl", "een zoekactie via index beantwoordt WHERE" },
+        { MessageId::SqlselWhereIsUndecidedForBlockOf, "pt-BR", "WHERE não foi decidido para o bloco {arg1} de {arg2}" },
+        { MessageId::SqlselWhereIsUndecidedForBlockOf, "nl", "WHERE is onbeslist voor blok {arg1} van {arg2}" },
+        { MessageId::SqlselTheCopyChangedWhileItWasRead, "pt-BR", "a cópia mudou durante a leitura" },
+        { MessageId::SqlselTheCopyChangedWhileItWasRead, "nl", "de kopie veranderde tijdens het lezen" },
+        { MessageId::SqlselNoWhereFieldTheCopyHolds, "pt-BR", "nenhum campo de WHERE está na cópia" },
+        { MessageId::SqlselNoWhereFieldTheCopyHolds, "nl", "geen WHERE-veld dat de kopie bevat" },
+        { MessageId::SqlselReadLeaseRefused, "pt-BR", "concessão de leitura recusada" },
+        { MessageId::SqlselReadLeaseRefused, "nl", "leeslease geweigerd" },
+        { MessageId::SqlselAValueOfMoreThan15Digits, "pt-BR", "um valor de mais de 15 dígitos, que a cópia guarda arredondado (campo {arg1}, registro {arg2})" },
+        { MessageId::SqlselAValueOfMoreThan15Digits, "nl", "een waarde van meer dan 15 cijfers, die de kopie afgerond bewaart (veld {arg1}, record {arg2})" },
+        { MessageId::SqlselAGroupByValueTheCopyDoes, "pt-BR", "um valor de GROUP BY que a cópia não contém (campo {arg1}, registro {arg2})" },
+        { MessageId::SqlselAGroupByValueTheCopyDoes, "nl", "een GROUP BY-waarde die de kopie niet bevat (veld {arg1}, record {arg2})" },
+        { MessageId::SqlselAGroupByTextTheCopyDoes, "pt-BR", "um texto de GROUP BY que a cópia não compara como as linhas (campo " },
+        { MessageId::SqlselAGroupByTextTheCopyDoes, "nl", "een GROUP BY-tekst die de kopie anders vergelijkt dan de rijen (veld " },
+        { MessageId::SqlselRecord, "pt-BR", ", registro {arg1})" },
+        { MessageId::SqlselRecord, "nl", ", record {arg1})" },
+        { MessageId::SqlselMoreThanGroups, "pt-BR", "mais de {arg1} grupos" },
+        { MessageId::SqlselMoreThanGroups, "nl", "meer dan {arg1} groepen" },
+        { MessageId::SqlselAValueTheCopyDoesNotHold, "pt-BR", "um valor que a cópia não guarda como número (campo {arg1}, registro {arg2})" },
+        { MessageId::SqlselAValueTheCopyDoesNotHold, "nl", "een waarde die de kopie niet als getal bewaart (veld {arg1}, record {arg2})" },
+        { MessageId::SqlselAValuePast38Digits, "pt-BR", "um valor de mais de 38 dígitos" },
+        { MessageId::SqlselAValuePast38Digits, "nl", "een waarde van meer dan 38 cijfers" },
+        { MessageId::SqlselWhereIsUndecidedForRecordBlockOf, "pt-BR", "WHERE não foi decidido para o registro {arg1} (bloco {arg2} de {arg3})" },
+        { MessageId::SqlselWhereIsUndecidedForRecordBlockOf, "nl", "WHERE is onbeslist voor record {arg1} (blok {arg2} van {arg3})" },
+        { MessageId::SqlselASumPast38Digits, "pt-BR", "um SUM de mais de 38 dígitos" },
+        { MessageId::SqlselASumPast38Digits, "nl", "een SUM van meer dan 38 cijfers" },
+        { MessageId::SqlselCouldNotReadRecord, "pt-BR", "não foi possível ler o registro {arg1}" },
+        { MessageId::SqlselCouldNotReadRecord, "nl", "record {arg1} kon niet worden gelezen" },
+        { MessageId::SqlselAGroupByValueReadBackDifferently, "pt-BR", "um valor de GROUP BY relido de forma diferente (registro {arg1})" },
+        { MessageId::SqlselAGroupByValueReadBackDifferently, "nl", "een GROUP BY-waarde die anders werd teruggelezen (record {arg1})" },
+        { MessageId::SqlselAWhereClause, "pt-BR", "uma cláusula WHERE" },
+        { MessageId::SqlselAWhereClause, "nl", "een WHERE-clausule" },
+        { MessageId::SqlselNoSelfMaintainingTag, "pt-BR", "nenhuma tag que se mantenha sozinha" },
+        { MessageId::SqlselNoSelfMaintainingTag, "nl", "geen tag die zichzelf bijwerkt" },
+        { MessageId::SqlselAnItemATagDoesNotAnswer, "pt-BR", "um elemento que uma tag não atende ({arg1})" },
+        { MessageId::SqlselAnItemATagDoesNotAnswer, "nl", "een element dat een tag niet kan leveren ({arg1})" },
+        { MessageId::SqlselFieldIsWiderThan15Digits, "pt-BR", "o campo {arg1} tem mais de 15 dígitos" },
+        { MessageId::SqlselFieldIsWiderThan15Digits, "nl", "veld {arg1} is breder dan 15 cijfers" },
+        { MessageId::SqlselNoTagOn, "pt-BR", "nenhuma tag em {arg1}" },
+        { MessageId::SqlselNoTagOn, "nl", "geen tag op {arg1}" },
+        { MessageId::SqlselNoMinOrMaxItem, "pt-BR", "nenhum elemento MIN ou MAX" },
+        { MessageId::SqlselNoMinOrMaxItem, "nl", "geen MIN- of MAX-element" },
+        { MessageId::SqlselCouldNotReadTheDeletedFlags, "pt-BR", "não foi possível ler as marcas de exclusão" },
+        { MessageId::SqlselCouldNotReadTheDeletedFlags, "nl", "de wismarkeringen konden niet worden gelezen" },
+        { MessageId::SqlselIsNotUsable, "pt-BR", "a tag {arg1} não pode ser usada" },
+        { MessageId::SqlselIsNotUsable, "nl", "tag {arg1} is niet bruikbaar" },
+        { MessageId::SqlselGaveNoCursor, "pt-BR", "a tag {arg1} não forneceu um cursor" },
+        { MessageId::SqlselGaveNoCursor, "nl", "tag {arg1} gaf geen cursor" },
+        { MessageId::SqlselTooManyDeletedEntriesInTag, "pt-BR", "entradas excluídas demais na tag {arg1}" },
+        { MessageId::SqlselTooManyDeletedEntriesInTag, "nl", "te veel verwijderde items in tag {arg1}" },
+        { MessageId::SqlselChangedWhileItWasRead, "pt-BR", "a tag {arg1} mudou durante a leitura" },
+        { MessageId::SqlselChangedWhileItWasRead, "nl", "tag {arg1} veranderde tijdens het lezen" },
+        { MessageId::SqlselTagReadFailed, "pt-BR", "falha ao ler o índice: " },
+        { MessageId::SqlselTagReadFailed, "nl", "index lezen mislukt: " },
+        { MessageId::SqlselTagReadFailed2, "pt-BR", "falha ao ler o índice" },
+        { MessageId::SqlselTagReadFailed2, "nl", "index lezen mislukt" },
+        { MessageId::SqlselTagCountsDoNotFitTheTable, "pt-BR", "as contagens do índice não correspondem à tabela" },
+        { MessageId::SqlselTagCountsDoNotFitTheTable, "nl", "de aantallen in de index kloppen niet met de tabel" },
+        { MessageId::SqlselRecordHoldsNotAPlainNumber, "pt-BR", "o registro {arg1} contém '{arg2}', não um número simples" },
+        { MessageId::SqlselRecordHoldsNotAPlainNumber, "nl", "record {arg1} bevat '{arg2}', geen gewoon getal" },
+        { MessageId::SqlselRecordHoldsADateTheTagCannot, "pt-BR", "o registro {arg1} contém uma data que a tag não consegue ordenar" },
+        { MessageId::SqlselRecordHoldsADateTheTagCannot, "nl", "record {arg1} bevat een datum die de tag niet kan ordenen" },
+        { MessageId::SqlselExpectedATableAfterFrom, "pt-BR", "SQLSEL: esperava-se uma tabela após FROM.\n" },
+        { MessageId::SqlselExpectedATableAfterFrom, "nl", "SQLSEL: tabel verwacht na FROM.\n" },
+        { MessageId::SqlselExpectedGroupByColumnColumn, "pt-BR", "SQLSEL: esperava-se GROUP BY <column>[,<column>...].\n" },
+        { MessageId::SqlselExpectedGroupByColumnColumn, "nl", "SQLSEL: GROUP BY <column>[,<column>...] verwacht.\n" },
+        { MessageId::SqlselWhereRequiresAPredicate, "pt-BR", "SQLSEL: WHERE requer um predicado.\n" },
+        { MessageId::SqlselWhereRequiresAPredicate, "nl", "SQLSEL: WHERE vereist een predicaat.\n" },
+        { MessageId::SqlselGroupByRequiresAtLeastOneColumn, "pt-BR", "SQLSEL: GROUP BY requer pelo menos uma coluna.\n" },
+        { MessageId::SqlselGroupByRequiresAtLeastOneColumn, "nl", "SQLSEL: GROUP BY vereist minstens één kolom.\n" },
+        { MessageId::SqlselHavingRequiresAPredicate, "pt-BR", "SQLSEL: HAVING requer um predicado.\n" },
+        { MessageId::SqlselHavingRequiresAPredicate, "nl", "SQLSEL: HAVING vereist een predicaat.\n" },
+        { MessageId::SqlselTheHavingSubqueryFailedOnlyAnUncorrelated, "pt-BR", "SQLSEL: a subconsulta de HAVING falhou (ali só se aceita uma subconsulta escalar não correlacionada).\n" },
+        { MessageId::SqlselTheHavingSubqueryFailedOnlyAnUncorrelated, "nl", "SQLSEL: de HAVING-subquery is mislukt (daar kan alleen een ongecorreleerde scalaire subquery).\n" },
+        { MessageId::SqlselAHavingSubqueryMustReturnOneColumn, "pt-BR", "SQLSEL: uma subconsulta de HAVING deve retornar uma coluna e no máximo uma linha (recebidas {arg1} colunas, {arg2} linhas).\n" },
+        { MessageId::SqlselAHavingSubqueryMustReturnOneColumn, "nl", "SQLSEL: een HAVING-subquery moet één kolom en hoogstens één rij opleveren (gekregen {arg1} kolommen, {arg2} rijen).\n" },
+        { MessageId::SqlselHavingSubqueryEvaluatedOnce, "pt-BR", "SQLSEL: subconsulta de HAVING avaliada uma vez -- {arg1}.\n" },
+        { MessageId::SqlselHavingSubqueryEvaluatedOnce, "nl", "SQLSEL: HAVING-subquery één keer geëvalueerd -- {arg1}.\n" },
+        { MessageId::SqlselExpectedOrderByResultColumnAscDesc, "pt-BR", "SQLSEL: esperava-se ORDER BY <result-column> [ASC|DESC] [NULLS FIRST|NULLS LAST].\n" },
+        { MessageId::SqlselExpectedOrderByResultColumnAscDesc, "nl", "SQLSEL: ORDER BY <result-column> [ASC|DESC] [NULLS FIRST|NULLS LAST] verwacht.\n" },
+        { MessageId::SqlselTheSelectListIsEmpty2, "pt-BR", "SQLSEL: a lista de seleção está vazia.\n" },
+        { MessageId::SqlselTheSelectListIsEmpty2, "nl", "SQLSEL: de selectielijst is leeg.\n" },
+        { MessageId::SqlselGroupByHavingOrderByLimitOr, "pt-BR", "GROUP BY, HAVING, ORDER BY, LIMIT ou DISTINCT" },
+        { MessageId::SqlselGroupByHavingOrderByLimitOr, "nl", "GROUP BY, HAVING, ORDER BY, LIMIT of DISTINCT" },
+        { MessageId::SqlselXcolSqlselAggregate, "pt-BR", "XCOL: agregação SQLSEL " },
+        { MessageId::SqlselXcolSqlselAggregate, "nl", "XCOL: SQLSEL-aggregatie " },
+        { MessageId::SqlselNotReadFromTheColumnCopy, "pt-BR", "não lida da cópia de colunas ({arg1})" },
+        { MessageId::SqlselNotReadFromTheColumnCopy, "nl", "niet uit de kolomkopie gelezen ({arg1})" },
+        { MessageId::SqlselIndexSqlselAggregate, "pt-BR", "INDEX: agregação SQLSEL " },
+        { MessageId::SqlselIndexSqlselAggregate, "nl", "INDEX: SQLSEL-aggregatie " },
+        { MessageId::SqlselReadFromTagS, "pt-BR", "INDEX: agregação SQLSEL lida das tags {arg1}\n" },
+        { MessageId::SqlselReadFromTagS, "nl", "INDEX: SQLSEL-aggregatie gelezen uit tags {arg1}\n" },
+        { MessageId::SqlselNotReadFromATag, "pt-BR", "INDEX: agregação SQLSEL não lida de uma tag ({arg1})\n" },
+        { MessageId::SqlselNotReadFromATag, "nl", "INDEX: SQLSEL-aggregatie niet uit een tag gelezen ({arg1})\n" },
+        { MessageId::SqlselCouldNotCompileAggregateArgument, "pt-BR", "SQLSEL: não foi possível compilar o argumento de agregação '{arg1}': {arg2}.\n" },
+        { MessageId::SqlselCouldNotCompileAggregateArgument, "nl", "SQLSEL: aggregatie-argument '{arg1}' kon niet worden gecompileerd: {arg2}.\n" },
+        { MessageId::SqlselTheAggregateSource, "pt-BR", "a coluna '{arg1}' não foi encontrada na origem da agregação" },
+        { MessageId::SqlselTheAggregateSource, "nl", "kolom '{arg1}' is niet gevonden in de aggregatiebron" },
+        { MessageId::SqlselAggregateArgumentFailed, "pt-BR", "SQLSEL: o argumento de agregação '{arg1}' falhou: {arg2}.\n" },
+        { MessageId::SqlselAggregateArgumentFailed, "nl", "SQLSEL: aggregatie-argument '{arg1}' mislukt: {arg2}.\n" },
+        { MessageId::SqlselGroupByItemMayNotContainAn, "pt-BR", "SQLSEL: o elemento de GROUP BY '{arg1}' não pode conter uma agregação.\n" },
+        { MessageId::SqlselGroupByItemMayNotContainAn, "nl", "SQLSEL: GROUP BY-element '{arg1}' mag geen aggregatie bevatten.\n" },
+        { MessageId::SqlselSelectedColumnMustAppearInGroupBy, "pt-BR", "SQLSEL: a coluna selecionada '{arg1}' deve aparecer em GROUP BY.\n" },
+        { MessageId::SqlselSelectedColumnMustAppearInGroupBy, "nl", "SQLSEL: geselecteerde kolom '{arg1}' moet in GROUP BY staan.\n" },
+        { MessageId::SqlselRequiresANumericColumnGotType, "pt-BR", "SQLSEL: {arg1} requer uma coluna numérica (tipo recebido '{arg2}').\n" },
+        { MessageId::SqlselRequiresANumericColumnGotType, "nl", "SQLSEL: {arg1} vereist een numerieke kolom (gekregen type '{arg2}').\n" },
+        { MessageId::SqlselUnsupportedHavingAggregate, "pt-BR", "SQLSEL: agregação de HAVING não suportada '{arg1}'.\n" },
+        { MessageId::SqlselUnsupportedHavingAggregate, "nl", "SQLSEL: HAVING-aggregatie '{arg1}' wordt niet ondersteund.\n" },
+        { MessageId::SqlselUnsupportedAggregateIn, "pt-BR", "SQLSEL: agregação não suportada '{arg1}' em '{arg2}'{arg3}.\n" },
+        { MessageId::SqlselUnsupportedAggregateIn, "nl", "SQLSEL: aggregatie '{arg1}' wordt niet ondersteund in '{arg2}'{arg3}.\n" },
+        { MessageId::SqlselInternalErrorTheColumnCopySGroup, "pt-BR", "SQLSEL: erro interno: as chaves de GROUP BY da cópia de colunas não coincidem.\n" },
+        { MessageId::SqlselInternalErrorTheColumnCopySGroup, "nl", "SQLSEL: interne fout: de GROUP BY-sleutels van de kolomkopie komen niet overeen.\n" },
+        { MessageId::SqlselFailed, "pt-BR", "SQLSEL: {arg1} falhou: {arg2}.\n" },
+        { MessageId::SqlselFailed, "nl", "SQLSEL: {arg1} mislukt: {arg2}.\n" },
+        { MessageId::SqlselCouldNotCompileSelectItem, "pt-BR", "SQLSEL: não foi possível compilar o elemento da seleção '{arg1}': {arg2}.\n" },
+        { MessageId::SqlselCouldNotCompileSelectItem, "nl", "SQLSEL: selectie-element '{arg1}' kon niet worden gecompileerd: {arg2}.\n" },
+        { MessageId::SqlselSelectItemFailed, "pt-BR", "SQLSEL: o elemento da seleção '{arg1}' falhou: {arg2}.\n" },
+        { MessageId::SqlselSelectItemFailed, "nl", "SQLSEL: selectie-element '{arg1}' mislukt: {arg2}.\n" },
+        { MessageId::SqlselSelectItemFailedAColumnUsedOutside, "pt-BR", "SQLSEL: o elemento da seleção '{arg1}' falhou: {arg2} (uma coluna usada fora de uma agregação deve aparecer em GROUP BY).\n" },
+        { MessageId::SqlselSelectItemFailedAColumnUsedOutside, "nl", "SQLSEL: selectie-element '{arg1}' mislukt: {arg2} (een kolom buiten een aggregatie moet in GROUP BY staan).\n" },
+        { MessageId::SqlselCouldNotCompileTheHavingPredicate, "pt-BR", "SQLSEL: não foi possível compilar o predicado HAVING: {arg1} ({arg2})\n" },
+        { MessageId::SqlselCouldNotCompileTheHavingPredicate, "nl", "SQLSEL: het HAVING-predicaat kon niet worden gecompileerd: {arg1} ({arg2})\n" },
+        { MessageId::SqlselHavingEvaluationFailed, "pt-BR", "SQLSEL: falha ao avaliar HAVING: {arg1}\n" },
+        { MessageId::SqlselHavingEvaluationFailed, "nl", "SQLSEL: HAVING evalueren mislukt: {arg1}\n" },
+        { MessageId::SqlselAggregateOrderByMaterializedSortOverGroup, "pt-BR", "SQLSEL: ORDER BY de agregação {arg1}{arg2}{arg3} -- ordenação materializada de {arg4} grupos.\n" },
+        { MessageId::SqlselAggregateOrderByMaterializedSortOverGroup, "nl", "SQLSEL: aggregatie-ORDER BY {arg1}{arg2}{arg3} -- gematerialiseerde sortering van {arg4} groepen.\n" },
+        { MessageId::SqlselAggregateOrderByKeysMaterializedSortOver, "pt-BR", "SQLSEL: ORDER BY de agregação por {arg1} chaves -- ordenação materializada de {arg2} grupos.\n" },
+        { MessageId::SqlselAggregateOrderByKeysMaterializedSortOver, "nl", "SQLSEL: aggregatie-ORDER BY op {arg1} sleutels -- gematerialiseerde sortering van {arg2} groepen.\n" },
+        { MessageId::SqlselBlank, "pt-BR", " em branco" },
+        { MessageId::SqlselBlank, "nl", " leeg" },
+        { MessageId::SqlselAggregateOfRowSCarriedAValue, "pt-BR", "SQLSEL: agregação {arg1} -- {arg2} de {arg3} linhas tinham valor; {arg4}.\n" },
+        { MessageId::SqlselAggregateOfRowSCarriedAValue, "nl", "SQLSEL: aggregatie {arg1} -- {arg2} van {arg3} rijen hadden een waarde; {arg4}.\n" },
+        { MessageId::SqlselAggregationProducedGroupRowSFromSource, "pt-BR", "SQLSEL: a agregação produziu {arg1} linhas de grupo a partir de {arg2} linhas de origem.\n" },
+        { MessageId::SqlselAggregationProducedGroupRowSFromSource, "nl", "SQLSEL: de aggregatie leverde {arg1} groepsrijen op uit {arg2} bronrijen.\n" },
+        { MessageId::SqlselUsage, "pt-BR",
+            "Uso das instruções SQLSEL:\n"
+            "  SQLSEL <col>[,<col>...] FROM <table> [[AS] <alias>]\n"
+            "         [WHERE <predicate>] [ORDER BY <field> [ASC|DESC]] [LIMIT <n>]\n"
+            "  SQLSEL * FROM <table>\n"
+            "  SQLSEL COUNT(*) FROM <table> [WHERE <predicate>]\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> [INNER] JOIN\n"
+            "         <table> [AS] <b> ON <a.field> = <b.field>\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> LEFT JOIN\n"
+            "         <table> [AS] <b> ON <a.field> = <b.field>\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> RIGHT JOIN\n"
+            "         <table> [AS] <b> ON <a.field> = <b.field>\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> FULL JOIN\n"
+            "         <table> [AS] <b> ON <a.field> = <b.field>\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> CROSS JOIN <table> [AS] <b>\n"
+            "  SQLSEL DISTINCT <list> FROM <table>\n"
+            "  SQLSEL <select> UNION [ALL] <select>\n"
+            "  SQLSEL <select> INTERSECT <select> | <select> EXCEPT <select>\n"
+            "  SQLSEL <group-list>,<aggregate-list> FROM <source>\n"
+            "         [WHERE <predicate>] [GROUP BY <list>] [HAVING <predicate>]\n"
+            "  SQLSEL <list> FROM <table> WHERE <value> IN (<select>)\n"
+            "  SQLSEL <list> FROM <table> WHERE [NOT] EXISTS (<select>)\n"
+            "  SQLSEL INSERT INTO <table> (<fields>) VALUES (<values>)[,(<values>)...]\n"
+            "  SQLSEL UPDATE <table> [[AS] <alias>] SET <field>=<expr>[,...]\n"
+            "         WHERE <predicate>\n"
+            "  SQLSEL DELETE FROM <table> [[AS] <alias>] WHERE <predicate>\n"
+            "  SET MODE SQL; BEGIN [TRANSACTION]; <DML>; COMMIT|ROLLBACK\n"
+            "Notas:\n"
+            "  SQLSEL já é o verbo de seleção; a palavra-chave SELECT é OPCIONAL\n"
+            "  (SQLSEL SELECT ... também é aceito). Não confundir com o xBase\n"
+            "  SELECT <area>, que troca a área de trabalho ativa.\n"
+            "  A tabela deve estar ABERTA (USE <table>) -- SQLSEL lê as áreas de trabalho abertas.\n"
+            "  INNER, LEFT, RIGHT e FULL unem duas tabelas abertas; INNER/LEFT/CROSS\n"
+            "  podem ser encadeados em três ou mais. CROSS gera um produto cartesiano\n"
+            "  sem ON. O WHERE de um JOIN é avaliado\n"
+            "  após a extensão externa; comparações com ausências produzidas dão UNKNOWN, e\n"
+            "  WHERE mantém somente TRUE. Nenhum estado REL ou SET RELATION é lido.\n"
+            "  A ausência em junções externas aparece como {arg1}; brancos reais do DBF continuam em branco.\n"
+            "  JOIN usa uma proteção de leitura sem espera em duas tabelas; um bloqueio alheio\n"
+            "  faz a instrução ser recusada antes de ler qualquer uma delas.\n"
+            "  As funções de agregação são COUNT, SUM, AVG, MIN e MAX. As agregações\n"
+            "  numéricas omitem células em branco e NULL e informam a divisão com valor/em branco/NULL.\n"
+            "  Os operandos de conjunto requerem o mesmo número de colunas e tipos compatíveis.\n"
+            "  As subconsultas correlacionadas informam seu número real de avaliações. Uma consulta\n"
+            "  externa com junção aplica na junção suas condições simples e depois as da\n"
+            "  subconsulta, por linha unida.\n"
+            "  SELECT restaura a área atual e o ponteiro de registro de cada origem.\n"
+            "  DML usa gravações tipadas TableBuffer + TBJ2 WAL. As transações explícitas\n"
+            "  requerem o modo SQL e podem abranger VÁRIAS tabelas: todas se preparam, uma\n"
+            "  única linha do diário de grupo decide todas, e uma queda antes dessa\n"
+            "  linha não deixa nenhuma aplicada. Dentro de uma transação, SELECT\n"
+            "  vê as linhas que essa transação preparou.\n"
+            "  NULL só é guardado em um campo declarado NULL; nos demais é recusado.\n"
+            "  Os memos de texto em tabelas x64 (M(8)) são gravados como nova cópia; memos\n"
+            "  token (M(16)), contêineres do motor e memos não x64 são recusados com 0A000.\n"
+            "  Um número com mais decimais do que seu campo N ou F comporta é arredondado,\n"
+            "  com a metade para longe do zero, sem mensagem; com SET VERBOSE ON, a\n"
+            "  nota 01S07 aparece uma vez por coluna arredondada após a saída.\n" },
+        { MessageId::SqlselUsage, "nl",
+            "Gebruik van SQLSEL-instructies:\n"
+            "  SQLSEL <col>[,<col>...] FROM <table> [[AS] <alias>]\n"
+            "         [WHERE <predicate>] [ORDER BY <field> [ASC|DESC]] [LIMIT <n>]\n"
+            "  SQLSEL * FROM <table>\n"
+            "  SQLSEL COUNT(*) FROM <table> [WHERE <predicate>]\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> [INNER] JOIN\n"
+            "         <table> [AS] <b> ON <a.field> = <b.field>\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> LEFT JOIN\n"
+            "         <table> [AS] <b> ON <a.field> = <b.field>\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> RIGHT JOIN\n"
+            "         <table> [AS] <b> ON <a.field> = <b.field>\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> FULL JOIN\n"
+            "         <table> [AS] <b> ON <a.field> = <b.field>\n"
+            "  SQLSEL <list> FROM <table> [AS] <a> CROSS JOIN <table> [AS] <b>\n"
+            "  SQLSEL DISTINCT <list> FROM <table>\n"
+            "  SQLSEL <select> UNION [ALL] <select>\n"
+            "  SQLSEL <select> INTERSECT <select> | <select> EXCEPT <select>\n"
+            "  SQLSEL <group-list>,<aggregate-list> FROM <source>\n"
+            "         [WHERE <predicate>] [GROUP BY <list>] [HAVING <predicate>]\n"
+            "  SQLSEL <list> FROM <table> WHERE <value> IN (<select>)\n"
+            "  SQLSEL <list> FROM <table> WHERE [NOT] EXISTS (<select>)\n"
+            "  SQLSEL INSERT INTO <table> (<fields>) VALUES (<values>)[,(<values>)...]\n"
+            "  SQLSEL UPDATE <table> [[AS] <alias>] SET <field>=<expr>[,...]\n"
+            "         WHERE <predicate>\n"
+            "  SQLSEL DELETE FROM <table> [[AS] <alias>] WHERE <predicate>\n"
+            "  SET MODE SQL; BEGIN [TRANSACTION]; <DML>; COMMIT|ROLLBACK\n"
+            "Opmerkingen:\n"
+            "  SQLSEL is zelf het selectiecommando; het sleutelwoord SELECT is OPTIONEEL\n"
+            "  (SQLSEL SELECT ... werkt ook). Niet te verwarren met het xBase-commando\n"
+            "  SELECT <area>, dat van werkgebied wisselt.\n"
+            "  De tabel moet OPEN zijn (USE <table>) -- SQLSEL leest open werkgebieden.\n"
+            "  INNER, LEFT, RIGHT en FULL koppelen twee open tabellen; INNER/LEFT/CROSS\n"
+            "  zijn te schakelen over drie of meer. CROSS geeft een cartesisch product\n"
+            "  zonder ON. WHERE bij een JOIN wordt berekend\n"
+            "  na de buitenste aanvulling; vergelijken met ontstane leegtes geeft UNKNOWN, en\n"
+            "  WHERE houdt alleen TRUE. De status van REL of SET RELATION wordt niet gelezen.\n"
+            "  Ontbrekend in een buitenste join verschijnt als {arg1}; echte lege DBF-velden blijven leeg.\n"
+            "  JOIN neemt zonder te wachten een leesbescherming op twee tabellen; een andere\n"
+            "  vergrendeling laat de instructie weigeren voordat er iets is gelezen.\n"
+            "  Aggregatiefuncties zijn COUNT, SUM, AVG, MIN en MAX. Numerieke\n"
+            "  aggregaties slaan lege en NULL-cellen over en melden de verdeling waarde/leeg/NULL.\n"
+            "  Set-operanden vereisen evenveel kolommen en passende typen.\n"
+            "  Gecorreleerde subquery's melden hoe vaak ze echt zijn geëvalueerd. Een buitenste\n"
+            "  query met een join past haar gewone voorwaarden toe in de join, daarna die van de\n"
+            "  subquery, per gekoppelde rij.\n"
+            "  SELECT herstelt het huidige gebied en de recordwijzer van elke bron.\n"
+            "  DML gebruikt getypeerde schrijfacties via TableBuffer + TBJ2 WAL. Expliciete\n"
+            "  transacties vereisen SQL-modus en kunnen over MEER tabellen gaan: elke bereidt voor, één\n"
+            "  enkele rij in het groepslogboek beslist voor allemaal, en een crash vóór die rij\n"
+            "  laat geen ervan doorgevoerd achter. Binnen een transactie ziet SELECT\n"
+            "  de rijen die in die transactie klaarstaan.\n"
+            "  NULL wordt alleen bewaard in een veld dat als NULL is gedeclareerd; elders geweigerd.\n"
+            "  Tekstmemo's op x64-tabellen (M(8)) worden als nieuwe kopie geschreven; token-\n"
+            "  memo's (M(16)), enginecontainers en niet-x64-memo's worden geweigerd met 0A000.\n"
+            "  Een getal met meer decimalen dan het N- of F-veld bevat, wordt afgerond,\n"
+            "  de helft van nul af, zonder bericht; met SET VERBOSE ON verschijnt de\n"
+            "  opmerking 01S07 één keer per afgeronde kolom na de uitvoer.\n" },
+        { MessageId::SqlselEmptyConditionBesideAndInTheWhere, "pt-BR", "SQLSEL: condição vazia junto a AND em WHERE.\n" },
+        { MessageId::SqlselEmptyConditionBesideAndInTheWhere, "nl", "SQLSEL: lege voorwaarde naast AND in WHERE.\n" },
+        { MessageId::SqlselInSubqueryRunOnceValueSFiltered, "pt-BR", "SQLSEL: subconsulta IN executada uma vez -- valores: {arg1}, linhas filtradas com a lista IN antes da junção.\n" },
+        { MessageId::SqlselInSubqueryRunOnceValueSFiltered, "nl", "SQLSEL: IN-subquery één keer uitgevoerd -- waarden: {arg1}, rijen met de IN-lijst gefilterd vóór de join.\n" },
+        { MessageId::SqlselSubqueryPredicateFailed, "pt-BR", "SQLSEL: o predicado da subconsulta falhou: {arg1}.\n" },
+        { MessageId::SqlselSubqueryPredicateFailed, "nl", "SQLSEL: subquery-predicaat mislukt: {arg1}.\n" },
+        { MessageId::SqlselSubqueryPredicateOverAJoinedQueryJoined, "pt-BR", "SQLSEL: predicado de subconsulta sobre uma consulta com junção -- {arg1} linhas unidas, {arg2} mantidas; subconsultas executadas uma vez: {arg3}, por linha: {arg4}.\n" },
+        { MessageId::SqlselSubqueryPredicateOverAJoinedQueryJoined, "nl", "SQLSEL: subquery-predicaat over een query met join -- {arg1} gekoppelde rijen, {arg2} behouden; subquery's één keer uitgevoerd: {arg3}, per rij: {arg4}.\n" },
+        { MessageId::SqlselNamesColumnSButItsQueryReturns, "pt-BR", "' indica {arg1} colunas, mas sua consulta retorna {arg2}" },
+        { MessageId::SqlselNamesColumnSButItsQueryReturns, "nl", "' noemt {arg1} kolommen, maar de query levert er {arg2}" },
+        { MessageId::SqlselIsAnOpenTableAndAlsoA, "pt-BR", "SQLSEL: {arg1} é uma tabela aberta e também uma visão; a tabela é lida.\n" },
+        { MessageId::SqlselIsAnOpenTableAndAlsoA, "nl", "SQLSEL: {arg1} is een open tabel en ook een weergave; de tabel wordt gelezen.\n" },
+        { MessageId::SqlselView, "pt-BR", "visão {arg1}" },
+        { MessageId::SqlselView, "nl", "weergave {arg1}" },
+        { MessageId::SqlselReadsItself, "pt-BR", "SQLSEL: {arg1} lê a si mesma ({arg2}{arg3}).\n" },
+        { MessageId::SqlselReadsItself, "nl", "SQLSEL: {arg1} leest zichzelf ({arg2}{arg3}).\n" },
+        { MessageId::SqlselFailed2, "pt-BR", "SQLSEL: {arg1} falhou.\n" },
+        { MessageId::SqlselFailed2, "nl", "SQLSEL: {arg1} mislukt.\n" },
+        { MessageId::SqlselRunOnceRowSKeptInMemory, "pt-BR", "SQLSEL: {arg1} executada uma vez -- {arg2} linhas, mantidas em memória para a instrução.\n" },
+        { MessageId::SqlselRunOnceRowSKeptInMemory, "nl", "SQLSEL: {arg1} één keer uitgevoerd -- {arg2} rijen, in het geheugen bewaard voor de instructie.\n" },
+        { MessageId::SqlselReadsItselfRecursiveWithIsNotSupported, "pt-BR", "SQLSEL: {arg1} lê a si mesma; WITH recursivo não é suportado.\n" },
+        { MessageId::SqlselReadsItselfRecursiveWithIsNotSupported, "nl", "SQLSEL: {arg1} leest zichzelf; recursieve WITH wordt niet ondersteund.\n" },
+        { MessageId::SqlselWithRecursiveIsNotSupportedOnlyNon, "pt-BR", "SQLSEL: WITH RECURSIVE não é suportado; somente nomes WITH não recursivos.\n" },
+        { MessageId::SqlselWithRecursiveIsNotSupportedOnlyNon, "nl", "SQLSEL: WITH RECURSIVE wordt niet ondersteund; alleen niet-recursieve WITH-namen.\n" },
+        { MessageId::SqlselWithExpectsNameAsQuery, "pt-BR", "SQLSEL: WITH requer <name> AS (<query>).\n" },
+        { MessageId::SqlselWithExpectsNameAsQuery, "nl", "SQLSEL: WITH verwacht <name> AS (<query>).\n" },
+        { MessageId::SqlselWithHasAMalformedColumnList, "pt-BR", "SQLSEL: WITH {arg1} tem uma lista de colunas malformada.\n" },
+        { MessageId::SqlselWithHasAMalformedColumnList, "nl", "SQLSEL: WITH {arg1} heeft een onjuiste kolommenlijst.\n" },
+        { MessageId::SqlselWithExpectsAsQuery, "pt-BR", "SQLSEL: WITH {arg1} requer AS (<query>).\n" },
+        { MessageId::SqlselWithExpectsAsQuery, "nl", "SQLSEL: WITH {arg1} verwacht AS (<query>).\n" },
+        { MessageId::SqlselWithHasAnUnbalanced, "pt-BR", "SQLSEL: WITH {arg1} tem um '(' sem fechar.\n" },
+        { MessageId::SqlselWithHasAnUnbalanced, "nl", "SQLSEL: WITH {arg1} heeft een '(' zonder sluithaakje.\n" },
+        { MessageId::SqlselWithMustBeFollowedByASelect, "pt-BR", "SQLSEL: WITH deve ser seguido de um SELECT.\n" },
+        { MessageId::SqlselWithMustBeFollowedByASelect, "nl", "SQLSEL: op WITH moet een SELECT volgen.\n" },
+        { MessageId::SqlselLateralDerivedTablesAreNotSupportedA, "pt-BR", "SQLSEL: tabelas derivadas LATERAL não são suportadas; uma tabela derivada não pode ler a consulta externa.\n" },
+        { MessageId::SqlselLateralDerivedTablesAreNotSupportedA, "nl", "SQLSEL: afgeleide LATERAL-tabellen worden niet ondersteund; een afgeleide tabel kan de buitenste query niet lezen.\n" },
+        { MessageId::SqlselADerivedTableNeedsAnAliasSelect, "pt-BR", "SQLSEL: uma tabela derivada precisa de um alias: (SELECT ...) AS <name>.\n" },
+        { MessageId::SqlselADerivedTableNeedsAnAliasSelect, "nl", "SQLSEL: een afgeleide tabel heeft een alias nodig: (SELECT ...) AS <name>.\n" },
+        { MessageId::SqlselDerivedTableHasAMalformedColumnList, "pt-BR", "SQLSEL: a tabela derivada {arg1} tem uma lista de colunas malformada.\n" },
+        { MessageId::SqlselDerivedTableHasAMalformedColumnList, "nl", "SQLSEL: afgeleide tabel {arg1} heeft een onjuiste kolommenlijst.\n" },
+        { MessageId::SqlselDerivedTable, "pt-BR", "tabela derivada {arg1}" },
+        { MessageId::SqlselDerivedTable, "nl", "afgeleide tabel {arg1}" },
+        { MessageId::SqlselGroupByIsNotSupportedGroupBy, "pt-BR", "SQLSEL: GROUP BY {arg1} não é suportado; GROUP BY aceita uma lista de colunas ou expressões.\n" },
+        { MessageId::SqlselGroupByIsNotSupportedGroupBy, "nl", "SQLSEL: GROUP BY {arg1} wordt niet ondersteund; GROUP BY accepteert een lijst van kolommen of expressies.\n" },
+        { MessageId::SqlselScalarSubqueryMustReturnExactlyOneRow2, "pt-BR", "SQLSEL: a subconsulta escalar deve retornar exatamente uma linha e uma coluna (recebidas {arg1} linhas, 1 coluna).\n" },
+        { MessageId::SqlselScalarSubqueryMustReturnExactlyOneRow2, "nl", "SQLSEL: een scalaire subquery moet precies één rij en één kolom opleveren (gekregen {arg1} rijen, 1 kolom).\n" },
+        { MessageId::SqlselScalarSubqueryIesInTheSelectList, "pt-BR", "SQLSEL: subconsultas escalares da lista de seleção executadas uma vez: {arg1}; valores inseridos no texto.\n" },
+        { MessageId::SqlselScalarSubqueryIesInTheSelectList, "nl", "SQLSEL: scalaire subquery's in de selectielijst één keer uitgevoerd: {arg1}; waarden ingevuld.\n" },
+        { MessageId::SqlselInSubqueryRunOnce, "pt-BR", "SQLSEL: subconsulta IN executada uma vez -- {arg1} valores, {arg2}\n" },
+        { MessageId::SqlselInSubqueryRunOnce, "nl", "SQLSEL: IN-subquery één keer uitgevoerd -- {arg1} waarden, {arg2}\n" },
+        { MessageId::SqlselValueS, "pt-BR", " valores, " },
+        { MessageId::SqlselValueS, "nl", " waarden, " },
+        { MessageId::SqlselFilteredBeforeTheJoin, "pt-BR", "linhas filtradas com a lista IN antes da junção." },
+        { MessageId::SqlselFilteredBeforeTheJoin, "nl", "rijen met de IN-lijst gefilterd vóór de join." },
+        { MessageId::SqlselWrittenIntoTheWhereAsAList, "pt-BR", "inseridos em WHERE como lista." },
+        { MessageId::SqlselWrittenIntoTheWhereAsAList, "nl", "als lijst in WHERE ingevuld." },
+        { MessageId::SqlselScalarSubqueryRunOnceNullTheWhere, "pt-BR", "SQLSEL: subconsulta escalar executada uma vez -- NULL; o termo de WHERE não mantém nenhuma linha.\n" },
+        { MessageId::SqlselScalarSubqueryRunOnceNullTheWhere, "nl", "SQLSEL: scalaire subquery één keer uitgevoerd -- NULL; de WHERE-term houdt geen enkele rij.\n" },
+        { MessageId::SqlselScalarSubqueryRunOnceWrittenIntoThe, "pt-BR", "SQLSEL: subconsulta escalar executada uma vez -- {arg1}, inserido em WHERE.\n" },
+        { MessageId::SqlselScalarSubqueryRunOnceWrittenIntoThe, "nl", "SQLSEL: scalaire subquery één keer uitgevoerd -- {arg1}, ingevuld in WHERE.\n" },
+        { MessageId::SqlselSubqueryEvaluationCountCorrelated0Uncorrelated, "pt-BR", "SQLSEL: avaliações de subconsultas -- correlacionadas=0, não correlacionadas={arg1}.\n" },
+        { MessageId::SqlselSubqueryEvaluationCountCorrelated0Uncorrelated, "nl", "SQLSEL: aantal subquery-evaluaties -- gecorreleerd=0, ongecorreleerd={arg1}.\n" },
+        { MessageId::SqlselMultiJoinChainsCurrentlyAcceptInnerLeft2, "pt-BR", "as cadeias de várias junções aceitam por ora INNER, LEFT e CROSS; RIGHT e FULL seguem disponíveis como JOIN de duas tabelas" },
+        { MessageId::SqlselMultiJoinChainsCurrentlyAcceptInnerLeft2, "nl", "ketens met meer joins accepteren nu INNER, LEFT en CROSS; RIGHT en FULL blijven beschikbaar als JOIN van twee tabellen" },
+        { MessageId::SqlselCommaJoinItem, "pt-BR", "SQLSEL: elemento de junção por vírgula '" },
+        { MessageId::SqlselCommaJoinItem, "nl", "SQLSEL: element van kommajoin '" },
+        { MessageId::SqlselExpectedTableAsAliasJoin, "pt-BR", "esperava-se <table> [AS] <alias> JOIN ..." },
+        { MessageId::SqlselExpectedTableAsAliasJoin, "nl", "<table> [AS] <alias> JOIN ... verwacht" },
+        { MessageId::SqlselCommaJoinItemSJoinedOnWhere, "pt-BR", "SQLSEL: junção por vírgula -- {arg1} elementos unidos por {arg2} igualdades de WHERE; o WHERE completo ainda decide cada linha.\n" },
+        { MessageId::SqlselCommaJoinItemSJoinedOnWhere, "nl", "SQLSEL: kommajoin -- {arg1} elementen gekoppeld op {arg2} gelijkheden in WHERE; de volledige WHERE beslist nog over elke rij.\n" },
+        { MessageId::SqlselCommaJoinFormedACrossProduct, "pt-BR", "SQLSEL: a junção por vírgula formou um produto cruzado -- {arg1} ({arg2} linhas) não tem igualdade em WHERE com as outras tabelas; {arg3} combinações de linhas antes de WHERE.\n" },
+        { MessageId::SqlselCommaJoinFormedACrossProduct, "nl", "SQLSEL: de kommajoin vormde een kruisproduct -- {arg1} ({arg2} rijen) heeft in WHERE geen gelijkheid met de andere tabellen; {arg3} rijcombinaties vóór WHERE.\n" },
+        { MessageId::SqlselRowSHasNoWhereEqualityWith, "pt-BR", " linhas) não tem igualdade em WHERE com as outras " },
+        { MessageId::SqlselRowSHasNoWhereEqualityWith, "nl", " rijen) heeft in WHERE geen gelijkheid met de andere " },
+        { MessageId::SqlselTableS, "pt-BR", "tabelas; " },
+        { MessageId::SqlselTableS, "nl", "tabellen; " },
+        { MessageId::SqlselVeryMany, "pt-BR", "muitíssimas" },
+        { MessageId::SqlselVeryMany, "nl", "heel veel" },
+        { MessageId::SqlselRowCombinationSBeforeTheWhere, "pt-BR", " combinações de linhas antes de WHERE.\n" },
+        { MessageId::SqlselRowCombinationSBeforeTheWhere, "nl", " rijcombinaties vóór WHERE.\n" },
+        { MessageId::SqlselColumnWasNotFoundIn, "pt-BR", "SQLSEL: a coluna '{arg1}' não foi encontrada em {arg2}.\n" },
+        { MessageId::SqlselColumnWasNotFoundIn, "nl", "SQLSEL: kolom '{arg1}' is niet gevonden in {arg2}.\n" },
+        { MessageId::SqlselSubqueryPredicateFailed2, "pt-BR", "SQLSEL: o predicado da subconsulta falhou: {arg1}\n" },
+        { MessageId::SqlselSubqueryPredicateFailed2, "nl", "SQLSEL: subquery-predicaat mislukt: {arg1}\n" },
+        { MessageId::SqlselColumnWasNotFoundIn2, "pt-BR", "SQLSEL: a coluna '{arg1}' não foi encontrada em {arg2}{arg3}.\n" },
+        { MessageId::SqlselColumnWasNotFoundIn2, "nl", "SQLSEL: kolom '{arg1}' is niet gevonden in {arg2}{arg3}.\n" },
+        { MessageId::SqlselExpectedOver, "pt-BR", "esperava-se OVER" },
+        { MessageId::SqlselExpectedOver, "nl", "OVER verwacht" },
+        { MessageId::SqlselMalformedWindowCall, "pt-BR", "chamada de janela malformada '{arg1}'" },
+        { MessageId::SqlselMalformedWindowCall, "nl", "onjuiste vensteraanroep '{arg1}'" },
+        { MessageId::SqlselMalformedOverClause, "pt-BR", "cláusula OVER malformada" },
+        { MessageId::SqlselMalformedOverClause, "nl", "onjuiste OVER-clausule" },
+        { MessageId::SqlselWindowFunctionIsNotSupportedRankDense, "pt-BR", "a função de janela {arg1} não é suportada; são suportadas RANK, DENSE_RANK, ROW_NUMBER, SUM, AVG, MIN, MAX e COUNT" },
+        { MessageId::SqlselWindowFunctionIsNotSupportedRankDense, "nl", "vensterfunctie {arg1} wordt niet ondersteund; wel RANK, DENSE_RANK, ROW_NUMBER, SUM, AVG, MIN, MAX en COUNT" },
+        { MessageId::SqlselTakesNoArgument, "pt-BR", "() não aceita argumentos" },
+        { MessageId::SqlselTakesNoArgument, "nl", "() accepteert geen argument" },
+        { MessageId::SqlselWindowIsNotSupported, "pt-BR", "a janela {arg1}({arg2}) não é suportada" },
+        { MessageId::SqlselWindowIsNotSupported, "nl", "venster {arg1}({arg2}) wordt niet ondersteund" },
+        { MessageId::SqlselIsNotSupportedWriteOverPartitionBy, "pt-BR", ") não é suportado; escreva OVER ([PARTITION BY ...] [ORDER BY ...])" },
+        { MessageId::SqlselIsNotSupportedWriteOverPartitionBy, "nl", ") wordt niet ondersteund; schrijf OVER ([PARTITION BY ...] [ORDER BY ...])" },
+        { MessageId::SqlselPartitionRequiresBy, "pt-BR", "PARTITION requer BY" },
+        { MessageId::SqlselPartitionRequiresBy, "nl", "PARTITION vereist BY" },
+        { MessageId::SqlselPartitionByRequiresAnExpression, "pt-BR", "PARTITION BY requer uma expressão" },
+        { MessageId::SqlselPartitionByRequiresAnExpression, "nl", "PARTITION BY vereist een expressie" },
+        { MessageId::SqlselOrderRequiresBy, "pt-BR", "ORDER requer BY" },
+        { MessageId::SqlselOrderRequiresBy, "nl", "ORDER vereist BY" },
+        { MessageId::SqlselWindowFrameIsNotSupportedOnlyThe, "pt-BR", "o quadro de janela '{arg1}' não é suportado; somente o padrão e ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW" },
+        { MessageId::SqlselWindowFrameIsNotSupportedOnlyThe, "nl", "vensterkader '{arg1}' wordt niet ondersteund; alleen het standaardkader en ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW" },
+        { MessageId::SqlselRequiresOverOrderBy, "pt-BR", "() requer OVER (... ORDER BY ...)" },
+        { MessageId::SqlselRequiresOverOrderBy, "nl", "() vereist OVER (... ORDER BY ...)" },
+        { MessageId::SqlselAWindowFunctionMayNotStandIn, "pt-BR", "SQLSEL: uma função de janela não pode ficar em {arg1}; selecione-a em uma tabela derivada e filtre essa.\n" },
+        { MessageId::SqlselAWindowFunctionMayNotStandIn, "nl", "SQLSEL: een vensterfunctie mag niet in {arg1} staan; selecteer haar in een afgeleide tabel en filter die.\n" },
+        { MessageId::SqlselWindowFunctions, "pt-BR", "SQLSEL: funções de janela: {arg1}.\n" },
+        { MessageId::SqlselWindowFunctions, "nl", "SQLSEL: vensterfuncties: {arg1}.\n" },
+        { MessageId::SqlselWindowFunctionsItemSOverRowS, "pt-BR", "SQLSEL: funções de janela -- {arg1} elementos sobre {arg2} linhas, {arg3} partições.\n" },
+        { MessageId::SqlselWindowFunctionsItemSOverRowS, "nl", "SQLSEL: vensterfuncties -- {arg1} elementen over {arg2} rijen, {arg3} partities.\n" },
+        { MessageId::SqlselGroupByRollupSourceRunOnceRow, "pt-BR", "SQLSEL: origem de GROUP BY ROLLUP executada uma vez -- {arg1} linhas, {arg2} colunas, mantidas em memória para os níveis.\n" },
+        { MessageId::SqlselGroupByRollupSourceRunOnceRow, "nl", "SQLSEL: bron van GROUP BY ROLLUP één keer uitgevoerd -- {arg1} rijen, {arg2} kolommen, in het geheugen bewaard voor de niveaus.\n" },
+        { MessageId::SqlselGroupByRollupSourceRunsPerLevel, "pt-BR", "SQLSEL: a origem de GROUP BY ROLLUP é executada por nível (a instrução não é simples o bastante para executá-la uma vez).\n" },
+        { MessageId::SqlselGroupByRollupSourceRunsPerLevel, "nl", "SQLSEL: de bron van GROUP BY ROLLUP wordt per niveau uitgevoerd (de instructie is niet eenvoudig genoeg voor één keer).\n" },
+        { MessageId::SqlselGroupByRollupLevelReturnedColumnS, "pt-BR", "SQLSEL: o nível {arg1} de GROUP BY ROLLUP retornou {arg2} colunas; esperavam-se {arg3}.\n" },
+        { MessageId::SqlselGroupByRollupLevelReturnedColumnS, "nl", "SQLSEL: niveau {arg1} van GROUP BY ROLLUP leverde {arg2} kolommen, verwacht {arg3}.\n" },
+        { MessageId::SqlselGroupByRollupGroupingLevelSRun, "pt-BR", "SQLSEL: GROUP BY ROLLUP -- {arg1} níveis de agrupamento executados, {arg2} linhas no total.\n" },
+        { MessageId::SqlselGroupByRollupGroupingLevelSRun, "nl", "SQLSEL: GROUP BY ROLLUP -- {arg1} groepeerniveaus uitgevoerd, {arg2} rijen in totaal.\n" },
+        { MessageId::SqlselExpectedFromAfterTheSelectList, "pt-BR", "SQLSEL: esperava-se FROM após a lista de seleção.\n" },
+        { MessageId::SqlselExpectedFromAfterTheSelectList, "nl", "SQLSEL: FROM verwacht na de selectielijst.\n" },
+        { MessageId::SqlselDistinctRequiresASelectList, "pt-BR", "SQLSEL: DISTINCT requer uma lista de seleção.\n" },
+        { MessageId::SqlselDistinctRequiresASelectList, "nl", "SQLSEL: DISTINCT vereist een selectielijst.\n" },
+        { MessageId::SqlselExpectedOrderByFieldAscDesc, "pt-BR", "SQLSEL: esperava-se ORDER BY <field> [ASC|DESC].\n" },
+        { MessageId::SqlselExpectedOrderByFieldAscDesc, "nl", "SQLSEL: ORDER BY <field> [ASC|DESC] verwacht.\n" },
+        { MessageId::SqlselOrderByRequiresAFieldName, "pt-BR", "SQLSEL: ORDER BY requer um nome de campo.\n" },
+        { MessageId::SqlselOrderByRequiresAFieldName, "nl", "SQLSEL: ORDER BY vereist een veldnaam.\n" },
+        { MessageId::SqlselOrderByAcceptsABareFieldName, "pt-BR", "SQLSEL: ORDER BY aceita um nome de campo simples (recebido '{arg1}').\n" },
+        { MessageId::SqlselOrderByAcceptsABareFieldName, "nl", "SQLSEL: ORDER BY accepteert een gewone veldnaam (gekregen '{arg1}').\n" },
+        { MessageId::SqlselOrderByQualifierDoesNotNameTable, "pt-BR", "SQLSEL: o qualificador de ORDER BY '{arg1}' não é o alias de tabela '{arg2}'.\n" },
+        { MessageId::SqlselOrderByQualifierDoesNotNameTable, "nl", "SQLSEL: ORDER BY-kwalificatie '{arg1}' is niet de tabelalias '{arg2}'.\n" },
+        { MessageId::SqlselOpenItFirstUseSqlselReadsOpen, "pt-BR", "        Abra-a antes (USE {arg1}) -- SQLSEL lê as áreas de trabalho abertas.\n" },
+        { MessageId::SqlselOpenItFirstUseSqlselReadsOpen, "nl", "        Open haar eerst (USE {arg1}) -- SQLSEL leest open werkgebieden.\n" },
+        { MessageId::SqlselReadRefused, "pt-BR", "SQLSEL: leitura recusada -- {arg1}.\n" },
+        { MessageId::SqlselReadRefused, "nl", "SQLSEL: lezen geweigerd -- {arg1}.\n" },
+        { MessageId::SqlselCouldNotDetermineTheResolvedTableS, "pt-BR", "SQLSEL: não foi possível determinar o slot da área de trabalho da tabela.\n" },
+        { MessageId::SqlselCouldNotDetermineTheResolvedTableS, "nl", "SQLSEL: het werkgebiedslot van de tabel kon niet worden bepaald.\n" },
+        { MessageId::SqlselIsNotABareColumnName, "pt-BR", "SQLSEL: '{arg1}' não é um nome de coluna simples.\n" },
+        { MessageId::SqlselIsNotABareColumnName, "nl", "SQLSEL: '{arg1}' is geen gewone kolomnaam.\n" },
+        { MessageId::SqlselV1ProjectsBareColumnsOnlyExpressionProjection, "pt-BR", "        v1 projeta somente colunas simples; a projeção de expressões\n" },
+        { MessageId::SqlselV1ProjectsBareColumnsOnlyExpressionProjection, "nl", "        v1 projecteert alleen gewone kolommen; expressies projecteren\n" },
+        { MessageId::SqlselIsNotYetSupportedItWouldReport, "pt-BR", "        ainda não é suportada (mostraria valores vazios).\n" },
+        { MessageId::SqlselIsNotYetSupportedItWouldReport, "nl", "        wordt nog niet ondersteund (dat zou lege waarden tonen).\n" },
+        { MessageId::SqlselSelectQualifierDoesNotNameTableAlias, "pt-BR", "SQLSEL: o qualificador da seleção '{arg1}' não é o alias de tabela '{arg2}'.\n" },
+        { MessageId::SqlselSelectQualifierDoesNotNameTableAlias, "nl", "SQLSEL: selectiekwalificatie '{arg1}' is niet de tabelalias '{arg2}'.\n" },
+        { MessageId::SqlselOrderByFieldIsNotIn, "pt-BR", "o campo de ORDER BY '{arg1}' não está em {arg2}." },
+        { MessageId::SqlselOrderByFieldIsNotIn, "nl", "ORDER BY-veld '{arg1}' staat niet in {arg2}." },
+        { MessageId::SqlselSubqueryPredicateFailed3, "pt-BR", "o predicado da subconsulta falhou: {arg1}" },
+        { MessageId::SqlselSubqueryPredicateFailed3, "nl", "subquery-predicaat mislukt: {arg1}" },
+        { MessageId::SqlselPredicateEvaluationFailed2, "pt-BR", "falha ao avaliar o predicado: {arg1}" },
+        { MessageId::SqlselPredicateEvaluationFailed2, "nl", "predicaat evalueren mislukt: {arg1}" },
+        { MessageId::SqlselPredicateRowBuildFailed, "pt-BR", "falha ao montar a linha do predicado: {arg1}" },
+        { MessageId::SqlselPredicateRowBuildFailed, "nl", "rij voor het predicaat opbouwen mislukt: {arg1}" },
+        { MessageId::SqlselSubqueryPredicateSharedSubqueryRuntime, "pt-BR", "predicado de subconsulta (execução compartilhada de subconsultas)" },
+        { MessageId::SqlselSubqueryPredicateSharedSubqueryRuntime, "nl", "subquery-predicaat (gedeelde subquery-runtime)" },
+        { MessageId::SqlselMemoColumnInTheRowBackendNot, "pt-BR", "coluna memo na linha (backend não verificado para leitores simultâneos)" },
+        { MessageId::SqlselMemoColumnInTheRowBackendNot, "nl", "memokolom in de rij (backend niet gecontroleerd voor gelijktijdige lezers)" },
+        { MessageId::SqlselTableTooSmallToPartition2000Rows, "pt-BR", "tabela pequena demais para dividir (< 2000 linhas)" },
+        { MessageId::SqlselTableTooSmallToPartition2000Rows, "nl", "tabel te klein om te verdelen (< 2000 rijen)" },
+        { MessageId::SqlselSourcePathUnavailableForPrivateOpens, "pt-BR", "caminho de origem não disponível para aberturas privadas" },
+        { MessageId::SqlselSourcePathUnavailableForPrivateOpens, "nl", "bronpad niet beschikbaar voor privé openen" },
+        { MessageId::SqlselPrivateOpenFailedFor, "pt-BR", "falha na abertura privada de '" },
+        { MessageId::SqlselPrivateOpenFailedFor, "nl", "privé openen mislukt voor '" },
+        { MessageId::SqlselPerWorkerPredicateCompileFailed, "pt-BR", "falha ao compilar o predicado por thread de trabalho" },
+        { MessageId::SqlselPerWorkerPredicateCompileFailed, "nl", "predicaat per werkthread compileren mislukt" },
+        { MessageId::SqlselParallelDeclinedScanningSerial, "pt-BR", "SQLSEL: execução paralela não usada -- {arg1}; percorrendo em série.\n" },
+        { MessageId::SqlselParallelDeclinedScanningSerial, "nl", "SQLSEL: parallel niet gebruikt -- {arg1}; doorloop in serie.\n" },
+        { MessageId::SqlselParallelWorkerFailed, "pt-BR", "falha em uma thread de trabalho: " },
+        { MessageId::SqlselParallelWorkerFailed, "nl", "parallelle werkthread mislukt: " },
+        { MessageId::SqlselParallelWorkerFailedUnknownError, "pt-BR", "falha em uma thread de trabalho: erro desconhecido" },
+        { MessageId::SqlselParallelWorkerFailedUnknownError, "nl", "parallelle werkthread mislukt: onbekende fout" },
+        { MessageId::SqlselSingleTableScanAccessPathParallelWorkers, "pt-BR", "SQLSEL: caminho de acesso a uma tabela -- paralelo (threads={arg1}, linhas={arg2}, partições por intervalo de recno).\n" },
+        { MessageId::SqlselSingleTableScanAccessPathParallelWorkers, "nl", "SQLSEL: toegangspad voor één tabel -- parallel (threads={arg1}, rijen={arg2}, partities op recnobereik).\n" },
+        { MessageId::SqlselIndexRide, "pt-BR", "percurso pelo índice" },
+        { MessageId::SqlselIndexRide, "nl", "doorloop via index" },
+        { MessageId::SqlselRowAtATimeScan, "pt-BR", "percurso linha a linha" },
+        { MessageId::SqlselRowAtATimeScan, "nl", "doorloop rij voor rij" },
+        { MessageId::SqlselProjectionFailed, "pt-BR", "falha na projeção: {arg1}" },
+        { MessageId::SqlselProjectionFailed, "nl", "projectie mislukt: {arg1}" },
+        { MessageId::SqlselSubqueryEvaluationCountCorrelatedUncorrelated, "pt-BR", "SQLSEL: avaliações de subconsultas -- correlacionadas={arg1}, não correlacionadas={arg2}.\n" },
+        { MessageId::SqlselSubqueryEvaluationCountCorrelatedUncorrelated, "nl", "SQLSEL: aantal subquery-evaluaties -- gecorreleerd={arg1}, ongecorreleerd={arg2}.\n" },
+        { MessageId::SqlselLimitReachedRowsPastTheLimitWere, "pt-BR", "SQLSEL: LIMIT atingido; as linhas além do limite não foram lidas.\n" },
+        { MessageId::SqlselLimitReachedRowsPastTheLimitWere, "nl", "SQLSEL: LIMIT bereikt; rijen voorbij de limiet zijn niet gelezen.\n" },
+        { MessageId::SqlselIndexRideOnTag, "pt-BR", "SQLSEL: ORDER BY {arg1} {arg2} -- percurso pelo índice da tag {arg3}{arg4} ({arg5}), {arg6} linhas lidas para LIMIT {arg7}; sem ordenação.\n" },
+        { MessageId::SqlselIndexRideOnTag, "nl", "SQLSEL: ORDER BY {arg1} {arg2} -- doorloop via index op tag {arg3}{arg4} ({arg5}), {arg6} rijen gelezen voor LIMIT {arg7}; geen sortering.\n" },
+        { MessageId::SqlselNotTheActiveOrder, "pt-BR", " (não é a ordem ativa)" },
+        { MessageId::SqlselNotTheActiveOrder, "nl", " (niet de actieve volgorde)" },
+        { MessageId::SqlselBackward, "pt-BR", "para trás" },
+        { MessageId::SqlselBackward, "nl", "achteruit" },
+        { MessageId::SqlselForward, "pt-BR", "para a frente" },
+        { MessageId::SqlselForward, "nl", "vooruit" },
+        { MessageId::SqlselRowSReadForLimitNoSort, "pt-BR", "), {arg1} linhas lidas para LIMIT {arg2}; sem ordenação.\n" },
+        { MessageId::SqlselRowSReadForLimitNoSort, "nl", "), {arg1} rijen gelezen voor LIMIT {arg2}; geen sortering.\n" },
+        { MessageId::SqlselOrderByMaterializedSortOverMatchingRow, "pt-BR", "SQLSEL: ORDER BY {arg1}{arg2}{arg3} -- ordenação materializada de {arg4} linhas correspondentes.\n" },
+        { MessageId::SqlselOrderByMaterializedSortOverMatchingRow, "nl", "SQLSEL: ORDER BY {arg1}{arg2}{arg3} -- gematerialiseerde sortering van {arg4} passende rijen.\n" },
+        { MessageId::SqlselAllIsNotPartOfTheSqlsel, "pt-BR", " ALL não faz parte das operações de conjunto do SQLsel P4.5" },
+        { MessageId::SqlselAllIsNotPartOfTheSqlsel, "nl", " ALL hoort niet bij de set-bewerkingen van SQLsel P4.5" },
+        { MessageId::SqlselEverySetOperatorRequiresASelectOperand, "pt-BR", "cada operador de conjunto requer um operando SELECT dos dois lados" },
+        { MessageId::SqlselEverySetOperatorRequiresASelectOperand, "nl", "elke set-operator vereist aan beide kanten een SELECT-operand" },
+        { MessageId::SqlselSetOperandsHaveAndColumnsCountsMust, "pt-BR", "os operandos de conjunto têm {arg1} e {arg2} colunas; os números devem coincidir" },
+        { MessageId::SqlselSetOperandsHaveAndColumnsCountsMust, "nl", "de set-operanden hebben {arg1} en {arg2} kolommen; de aantallen moeten gelijk zijn" },
+        { MessageId::SqlselSetOperandColumnHasIncompatibleTypesAnd, "pt-BR", "a coluna {arg1} do operando de conjunto tem tipos incompatíveis '{arg2}' e '{arg3}'" },
+        { MessageId::SqlselSetOperandColumnHasIncompatibleTypesAnd, "nl", "kolom {arg1} van de set-operand heeft onverenigbare typen '{arg2}' en '{arg3}'" },
+        { MessageId::SqlselIsAViewAndAViewIs, "pt-BR", "SQLSEL: '{arg1}' é uma visão, e uma visão é somente leitura. Altere a tabela que ela lê.\n" },
+        { MessageId::SqlselIsAViewAndAViewIs, "nl", "SQLSEL: '{arg1}' is een weergave, en een weergave is alleen-lezen. Wijzig de tabel die ze leest.\n" },
+        { MessageId::SqlselHeldAutocommit, "pt-BR", "um autocommit anterior falhou e sua transação continua aberta; encerre-a antes com COMMIT (tenta de novo a alteração retida) ou ROLLBACK no modo SQL" },
+        { MessageId::SqlselHeldAutocommit, "nl", "een eerdere autocommit is mislukt en de transactie staat nog open; sluit haar eerst af met COMMIT (probeert de vastgehouden wijziging opnieuw) of ROLLBACK in SQL-modus" },
+        { MessageId::SqlselValuesExpectsOneOrMoreParenthesizedRows, "pt-BR", "VALUES requer uma ou mais linhas entre parênteses" },
+        { MessageId::SqlselValuesExpectsOneOrMoreParenthesizedRows, "nl", "VALUES verwacht een of meer rijen tussen haakjes" },
+        { MessageId::SqlselValuesRowHasUnbalancedParentheses, "pt-BR", "a linha de VALUES tem parênteses desequilibrados" },
+        { MessageId::SqlselValuesRowHasUnbalancedParentheses, "nl", "VALUES-rij heeft ongebalanceerde haakjes" },
+        { MessageId::SqlselUnexpectedInputAfterValuesRow, "pt-BR", "entrada inesperada após a linha de VALUES" },
+        { MessageId::SqlselUnexpectedInputAfterValuesRow, "nl", "onverwachte invoer na de VALUES-rij" },
+        { MessageId::SqlselValuesRequiresAtLeastOneRow, "pt-BR", "VALUES requer pelo menos uma linha" },
+        { MessageId::SqlselValuesRequiresAtLeastOneRow, "nl", "VALUES vereist minstens één rij" },
+        { MessageId::SqlselTransactionRolledBack, "pt-BR", "SQLSEL: transação revertida -- {arg1}.\n" },
+        { MessageId::SqlselTransactionRolledBack, "nl", "SQLSEL: transactie teruggedraaid -- {arg1}.\n" },
+        { MessageId::SqlselInternalTransactionStateWasNotStarted, "pt-BR", "o estado interno da transação não foi iniciado" },
+        { MessageId::SqlselInternalTransactionStateWasNotStarted, "nl", "de interne transactiestatus is niet gestart" },
+        { MessageId::SqlselCouldNotDetermineTheTargetWorkArea, "pt-BR", "não foi possível determinar a área de trabalho de destino" },
+        { MessageId::SqlselCouldNotDetermineTheTargetWorkArea, "nl", "het doelwerkgebied kon niet worden bepaald" },
+        { MessageId::SqlselTargetTableAlreadyHasBufferedChangesOutside, "pt-BR", "a tabela de destino já tem alterações em buffer fora desta transação SQL" },
+        { MessageId::SqlselTargetTableAlreadyHasBufferedChangesOutside, "nl", "de doeltabel heeft al gebufferde wijzigingen buiten deze SQL-transactie" },
+        { MessageId::SqlselCouldNotOpenTheTableBufferWrite, "pt-BR", "não foi possível abrir o diário de gravação antecipada do buffer" },
+        { MessageId::SqlselCouldNotOpenTheTableBufferWrite, "nl", "het write-ahead-journaal van de tabelbuffer kon niet worden geopend" },
+        { MessageId::SqlselAnotherWriterSCommittedJournalHasNot, "pt-BR", "o diário confirmado de outro escritor ainda não foi recuperado (" },
+        { MessageId::SqlselAnotherWriterSCommittedJournalHasNot, "nl", "het vastgelegde journaal van een andere schrijver is nog niet hersteld (" },
+        { MessageId::SqlselCloseAndUseTheTableToReplay, "pt-BR", "feche a tabela e use USE para aplicá-lo" },
+        { MessageId::SqlselCloseAndUseTheTableToReplay, "nl", "sluit de tabel en open haar met USE om het toe te passen" },
+        { MessageId::SqlselThisConnectionSNextStatementOnThe, "pt-BR", "a próxima instrução desta conexão sobre a tabela o aplica" },
+        { MessageId::SqlselThisConnectionSNextStatementOnThe, "nl", "de volgende instructie van deze verbinding op de tabel past het toe" },
+        { MessageId::SqlselCommitRefused, "pt-BR", ": confirmação recusada -- {arg1}" },
+        { MessageId::SqlselCommitRefused, "nl", ": commit geweigerd -- {arg1}" },
+        { MessageId::SqlselTheTransactionWasRolledBack, "pt-BR", "; a transação foi revertida" },
+        { MessageId::SqlselTheTransactionWasRolledBack, "nl", "; de transactie is teruggedraaid" },
+        { MessageId::SqlselTransactionHeld, "pt-BR", "; a transação continua aberta -- tente de novo com COMMIT ou descarte-a com ROLLBACK, no modo SQL" },
+        { MessageId::SqlselTransactionHeld, "nl", "; de transactie staat nog open -- probeer opnieuw met COMMIT of verwerp haar met ROLLBACK, in SQL-modus" },
+        { MessageId::SqlselAnotherTransactionIsCommitting, "pt-BR", "outra transação está sendo confirmada" },
+        { MessageId::SqlselAnotherTransactionIsCommitting, "nl", "een andere transactie wordt vastgelegd" },
+        { MessageId::SqlselCommitRefused2, "pt-BR", ": confirmação recusada -- " },
+        { MessageId::SqlselCommitRefused2, "nl", ": commit geweigerd -- " },
+        { MessageId::SqlselReadersHoldTheTable, "pt-BR", "há leitores usando a tabela" },
+        { MessageId::SqlselReadersHoldTheTable, "nl", "lezers houden de tabel bezet" },
+        { MessageId::SqlselTheGroupDidNotReachADecision, "pt-BR", "o grupo não chegou a uma decisão" },
+        { MessageId::SqlselTheGroupDidNotReachADecision, "nl", "de groep kwam niet tot een beslissing" },
+        { MessageId::SqlselTheTransactionCommitted, "pt-BR", "SQLSEL: a transação foi CONFIRMADA; {arg1}.\n" },
+        { MessageId::SqlselTheTransactionCommitted, "nl", "SQLSEL: de transactie is VASTGELEGD; {arg1}.\n" },
+        { MessageId::SqlselTablesCommittedAsOneDecisionGroupCommit, "pt-BR", "SQLSEL: {arg1} tabelas confirmadas como UMA decisão (confirmação em grupo).\n" },
+        { MessageId::SqlselTablesCommittedAsOneDecisionGroupCommit, "nl", "SQLSEL: {arg1} tabellen vastgelegd als ÉÉN beslissing (groepscommit).\n" },
+        { MessageId::SqlselASqlTransactionIsAlreadyActive, "pt-BR", "já há uma transação SQL ativa" },
+        { MessageId::SqlselASqlTransactionIsAlreadyActive, "nl", "er is al een SQL-transactie actief" },
+        { MessageId::SqlselNullCannotBeStoredInAField, "pt-BR", ": NULL não pode ser guardado em um campo não declarado NULL" },
+        { MessageId::SqlselNullCannotBeStoredInAField, "nl", ": NULL kan niet worden bewaard in een veld dat niet als NULL is gedeclareerd" },
+        { MessageId::SqlselATokenMemoM16TheWorkspace, "pt-BR", ": um memo token (M(16), o do catálogo de espaços de trabalho) não é gravado por SQL" },
+        { MessageId::SqlselATokenMemoM16TheWorkspace, "nl", ": een tokenmemo (M(16), de soort van de werkruimtecatalogus) wordt niet door SQL geschreven" },
+        { MessageId::SqlselSqlWritesMemoFieldsOnlyOnX64, "pt-BR", ": SQL grava campos memo somente em tabelas x64 (memo com id de objeto, M(8))" },
+        { MessageId::SqlselSqlWritesMemoFieldsOnlyOnX64, "nl", ": SQL schrijft memovelden alleen op x64-tabellen (memo met object-id, M(8))" },
+        { MessageId::SqlselCouldNotCompileValueExpression, "pt-BR", "não foi possível compilar a expressão de valor '{arg1}': {arg2}" },
+        { MessageId::SqlselCouldNotCompileValueExpression, "nl", "waarde-expressie '{arg1}' kon niet worden gecompileerd: {arg2}" },
+        { MessageId::SqlselValueExpressionFailed, "pt-BR", "a expressão de valor '{arg1}' falhou: {arg2}" },
+        { MessageId::SqlselValueExpressionFailed, "nl", "waarde-expressie '{arg1}' mislukt: {arg2}" },
+        { MessageId::SqlselAUnicodeParameterIsStoredOnlyAs, "pt-BR", ": um parâmetro Unicode só é guardado como o valor inteiro de uma coluna" },
+        { MessageId::SqlselAUnicodeParameterIsStoredOnlyAs, "nl", ": een Unicode-parameter wordt alleen bewaard als de hele waarde van een kolom" },
+        { MessageId::SqlselTheValueHasACharacterTheTable, "pt-BR", ": o valor tem um caractere que a página de código da tabela ({arg1}) não comporta; um campo de caracteres guarda essa página de código (use um campo memo para qualquer texto Unicode)" },
+        { MessageId::SqlselTheValueHasACharacterTheTable, "nl", ": de waarde bevat een teken dat de codepagina van de tabel ({arg1}) niet kent; een tekenveld bewaart die codepagina (gebruik een memoveld voor willekeurige Unicode-tekst)" },
+        { MessageId::SqlselIsABlobItIsWrittenFrom, "pt-BR", " é um BLOB: só é gravado a partir de um literal hexadecimal X'..' ou de um parâmetro binário (SQL_C_BINARY); texto não são bytes" },
+        { MessageId::SqlselIsABlobItIsWrittenFrom, "nl", " is een BLOB: het wordt alleen geschreven vanuit een hexadecimale literal X'..' of een binaire parameter (SQL_C_BINARY); tekst is geen bytes" },
+        { MessageId::SqlselABinaryMemoIsWrittenFromA, "pt-BR", ": um memo binário só é gravado a partir de um parâmetro binário (SQL_C_BINARY); o texto SQL não consegue levar seus bytes" },
+        { MessageId::SqlselABinaryMemoIsWrittenFromA, "nl", ": een binair memo wordt alleen geschreven vanuit een binaire parameter (SQL_C_BINARY); SQL-tekst kan die bytes niet bevatten" },
+        { MessageId::SqlselABinaryParameterIsStoredOnlyAs, "pt-BR", ": um parâmetro binário só é guardado como o valor inteiro de uma coluna memo binária" },
+        { MessageId::SqlselABinaryParameterIsStoredOnlyAs, "nl", ": een binaire parameter wordt alleen bewaard als de hele waarde van een binaire memokolom" },
+        { MessageId::SqlselTheValueIsAnEngineContainerMinidb, "pt-BR", ": o valor é um contêiner do motor (MiniDB ou cópia de um espaço de trabalho); SQL não grava contêineres -- use o comando da CLI correspondente" },
+        { MessageId::SqlselTheValueIsAnEngineContainerMinidb, "nl", ": de waarde is een enginecontainer (MiniDB of momentopname van een werkruimte); SQL schrijft geen containers -- gebruik het bijbehorende CLI-commando" },
+        { MessageId::SqlselValueForExceedsItsDeclaredWidth, "pt-BR", "o valor de '{arg1}' excede sua largura declarada {arg2}" },
+        { MessageId::SqlselValueForExceedsItsDeclaredWidth, "nl", "waarde voor '{arg1}' overschrijdt de opgegeven breedte {arg2}" },
+        { MessageId::SqlselAnEmptyValueIsNotADate, "pt-BR", ": um valor vazio não é uma data; uma data em branco é gravada omitindo a coluna" },
+        { MessageId::SqlselAnEmptyValueIsNotADate, "nl", ": een lege waarde is geen datum; een lege datum schrijft u door de kolom weg te laten" },
+        { MessageId::SqlselInvalidDatetimeForField, "pt-BR", ": datetime inválido para o campo ({arg1})" },
+        { MessageId::SqlselInvalidDatetimeForField, "nl", ": ongeldige datetime voor het veld ({arg1})" },
+        { MessageId::SqlselFractionalTruncation, "pt-BR", "Decimais reduzidos: {arg1} arredondado para {arg2}" },
+        { MessageId::SqlselFractionalTruncation, "nl", "Decimalen ingekort: {arg1} afgerond op {arg2}" },
+        { MessageId::SqlselRoundedTo, "pt-BR", " arredondado para " },
+        { MessageId::SqlselRoundedTo, "nl", " afgerond op " },
+        { MessageId::SqlselMilliseconds, "pt-BR", "milissegundos" },
+        { MessageId::SqlselMilliseconds, "nl", "milliseconden" },
+        { MessageId::SqlselDecimalPlaceS, "pt-BR", " casas decimais" },
+        { MessageId::SqlselDecimalPlaceS, "nl", " decimalen" },
+        { MessageId::SqlselTheTableSMemoStoreIsNot, "pt-BR", ": o armazenamento de memos da tabela não está aberto para gravação" },
+        { MessageId::SqlselTheTableSMemoStoreIsNot, "nl", ": de memo-opslag van de tabel is niet geopend om te schrijven" },
+        { MessageId::SqlselRecordHoldsABinaryMemoObjectSql, "pt-BR", ": o registro {arg1} contém um objeto memo binário; SQL não o substitui" },
+        { MessageId::SqlselRecordHoldsABinaryMemoObjectSql, "nl", ": record {arg1} bevat een binair memo-object; SQL vervangt het niet" },
+        { MessageId::SqlselRecordHoldsAnEngineContainerMinidbOr, "pt-BR", ": o registro {arg1} contém um contêiner do motor (MiniDB ou cópia de um espaço de trabalho); SQL não o substitui -- use o comando da CLI correspondente" },
+        { MessageId::SqlselRecordHoldsAnEngineContainerMinidbOr, "nl", ": record {arg1} bevat een enginecontainer (MiniDB of momentopname van een werkruimte); SQL vervangt die niet -- gebruik het bijbehorende CLI-commando" },
+        { MessageId::SqlselTheBlobValueIsBytesOverThe, "pt-BR", ": o valor BLOB tem {arg1} bytes, acima do limite BLOB de {arg2} bytes (SET BLOBMAX)" },
+        { MessageId::SqlselTheBlobValueIsBytesOverThe, "nl", ": de BLOB-waarde is {arg1} bytes, meer dan de BLOB-limiet van {arg2} bytes (SET BLOBMAX)" },
+        { MessageId::SqlselTheBinaryParameterIsNotAvailable, "pt-BR", "o parâmetro binário não está disponível" },
+        { MessageId::SqlselTheBinaryParameterIsNotAvailable, "nl", "de binaire parameter is niet beschikbaar" },
+        { MessageId::SqlselTheMemoObjectCouldNotBeWritten, "pt-BR", ": não foi possível gravar o objeto memo{arg1}" },
+        { MessageId::SqlselTheMemoObjectCouldNotBeWritten, "nl", ": het memo-object kon niet worden geschreven{arg1}" },
+        { MessageId::SqlselInternalStagedRowsForATableThat, "pt-BR", "interno: linhas preparadas para uma tabela que não participa desta transação SQL" },
+        { MessageId::SqlselInternalStagedRowsForATableThat, "nl", "intern: klaarstaande rijen voor een tabel die niet aan deze SQL-transactie meedoet" },
+        { MessageId::SqlselTransactionWouldExceedBufferedChangesForCommit, "pt-BR", "a transação excederia {arg1} alterações em buffer para {arg2}; confirme e continue em uma nova transação" },
+        { MessageId::SqlselTransactionWouldExceedBufferedChangesForCommit, "nl", "de transactie zou {arg1} gebufferde wijzigingen voor {arg2} overschrijden; leg vast en ga verder in een nieuwe transactie" },
+        { MessageId::SqlselTableBufferRefusedAChange, "pt-BR", "o buffer da tabela recusou uma alteração" },
+        { MessageId::SqlselTableBufferRefusedAChange, "nl", "de tabelbuffer weigerde een wijziging" },
+        { MessageId::SqlselWriteAheadJournalRefusedAChange, "pt-BR", "o diário de gravação antecipada recusou uma alteração" },
+        { MessageId::SqlselWriteAheadJournalRefusedAChange, "nl", "het write-ahead-journaal weigerde een wijziging" },
+        { MessageId::SqlselRecordIsBeingChangedByAnotherTransaction, "pt-BR", "o registro {arg1} está sendo alterado por outra transação{arg2}; nada foi preparado -- tente de novo depois que ela confirmar ou reverter" },
+        { MessageId::SqlselRecordIsBeingChangedByAnotherTransaction, "nl", "record {arg1} wordt gewijzigd door een andere transactie{arg2}; er is niets klaargezet -- probeer opnieuw nadat die is vastgelegd of teruggedraaid" },
+        { MessageId::SqlselRefused, "pt-BR", "SQLSEL: {arg1} recusado -- {arg2}.\n" },
+        { MessageId::SqlselRefused, "nl", "SQLSEL: {arg1} geweigerd -- {arg2}.\n" },
+        { MessageId::SqlselTheStatementHadNoEffectTheTransaction, "pt-BR", "SQLSEL: a instrução não teve efeito; a transação continua aberta.\n" },
+        { MessageId::SqlselTheStatementHadNoEffectTheTransaction, "nl", "SQLSEL: de instructie had geen effect; de transactie staat nog open.\n" },
+        { MessageId::SqlselTheStatementWasUndoneTheTransactionIs, "pt-BR", "SQLSEL: a instrução foi desfeita; a transação continua aberta.\n" },
+        { MessageId::SqlselTheStatementWasUndoneTheTransactionIs, "nl", "SQLSEL: de instructie is ongedaan gemaakt; de transactie staat nog open.\n" },
+        { MessageId::SqlselStagedRowSInTheActiveTransaction, "pt-BR", "SQLSEL: {arg1} preparou {arg2} linhas na transação ativa.\n" },
+        { MessageId::SqlselStagedRowSInTheActiveTransaction, "nl", "SQLSEL: {arg1} zette {arg2} rijen klaar in de actieve transactie.\n" },
+        { MessageId::SqlselRefusedTheStatementWasRolledBack, "pt-BR", "SQLSEL: {arg1} recusado -- {arg2}; a instrução foi revertida.\n" },
+        { MessageId::SqlselRefusedTheStatementWasRolledBack, "nl", "SQLSEL: {arg1} geweigerd -- {arg2}; de instructie is teruggedraaid.\n" },
+        { MessageId::SqlselCommitFailed, "pt-BR", "SQLSEL: falha ao confirmar {arg1} -- {arg2}.\n" },
+        { MessageId::SqlselCommitFailed, "nl", "SQLSEL: commit van {arg1} mislukt -- {arg2}.\n" },
+        { MessageId::SqlselTheFailedAutocommitIsHeldOpenFurther, "pt-BR", "SQLSEL: o autocommit que falhou continua aberto; INSERT/UPDATE/DELETE são recusados até que seja encerrado com COMMIT (tenta de novo) ou ROLLBACK no modo SQL.\n" },
+        { MessageId::SqlselTheFailedAutocommitIsHeldOpenFurther, "nl", "SQLSEL: de mislukte autocommit staat nog open; INSERT/UPDATE/DELETE worden geweigerd tot die is afgesloten met COMMIT (probeert opnieuw) of ROLLBACK in SQL-modus.\n" },
+        { MessageId::SqlselAffectedRowSCommittedThroughTableBuffer, "pt-BR", "SQLSEL: {arg1} afetou {arg2} linhas; confirmado por buffer da tabela + WAL.\n" },
+        { MessageId::SqlselAffectedRowSCommittedThroughTableBuffer, "nl", "SQLSEL: {arg1} raakte {arg2} rijen; vastgelegd via tabelbuffer + WAL.\n" },
+        { MessageId::SqlselInsertRequiresIntoTableFieldsValues, "pt-BR", "SQLSEL: INSERT requer INTO <table> (<fields>) VALUES (...).\n" },
+        { MessageId::SqlselInsertRequiresIntoTableFieldsValues, "nl", "SQLSEL: INSERT vereist INTO <table> (<fields>) VALUES (...).\n" },
+        { MessageId::SqlselInsertRequiresAValuesClause, "pt-BR", "SQLSEL: INSERT requer uma cláusula VALUES.\n" },
+        { MessageId::SqlselInsertRequiresAValuesClause, "nl", "SQLSEL: INSERT vereist een VALUES-clausule.\n" },
+        { MessageId::SqlselInsertRequiresAnExplicitParenthesizedFieldList, "pt-BR", "SQLSEL: INSERT requer uma lista explícita de campos entre parênteses.\n" },
+        { MessageId::SqlselInsertRequiresAnExplicitParenthesizedFieldList, "nl", "SQLSEL: INSERT vereist een expliciete veldenlijst tussen haakjes.\n" },
+        { MessageId::SqlselInsertTargetMustBeOneUnaliasedTable, "pt-BR", "SQLSEL: o destino de INSERT deve ser uma tabela sem alias.\n" },
+        { MessageId::SqlselInsertTargetMustBeOneUnaliasedTable, "nl", "SQLSEL: het doel van INSERT moet één tabel zonder alias zijn.\n" },
+        { MessageId::SqlselTableIsNotOpenInTheCurrent, "pt-BR", "SQLSEL: a tabela '{arg1}' não está aberta no espaço de trabalho atual.\n" },
+        { MessageId::SqlselTableIsNotOpenInTheCurrent, "nl", "SQLSEL: tabel '{arg1}' is niet geopend in de huidige werkruimte.\n" },
+        { MessageId::SqlselInsertFieldListIsEmpty, "pt-BR", "SQLSEL: a lista de campos de INSERT está vazia.\n" },
+        { MessageId::SqlselInsertFieldListIsEmpty, "nl", "SQLSEL: de veldenlijst van INSERT is leeg.\n" },
+        { MessageId::SqlselInsertFieldIsNotAnIdentifier, "pt-BR", "SQLSEL: o campo de INSERT '{arg1}' não é um identificador.\n" },
+        { MessageId::SqlselInsertFieldIsNotAnIdentifier, "nl", "SQLSEL: INSERT-veld '{arg1}' is geen identifier.\n" },
+        { MessageId::SqlselInsertColumnWasNotFound, "pt-BR", "SQLSEL: a coluna de INSERT '{arg1}' não foi encontrada.\n" },
+        { MessageId::SqlselInsertColumnWasNotFound, "nl", "SQLSEL: INSERT-kolom '{arg1}' is niet gevonden.\n" },
+        { MessageId::SqlselInsertColumnAppearsMoreThanOnce, "pt-BR", "SQLSEL: a coluna de INSERT '{arg1}' aparece mais de uma vez.\n" },
+        { MessageId::SqlselInsertColumnAppearsMoreThanOnce, "nl", "SQLSEL: INSERT-kolom '{arg1}' komt meer dan één keer voor.\n" },
+        { MessageId::SqlselInsertRefused, "pt-BR", "SQLSEL: INSERT recusado -- {arg1}.\n" },
+        { MessageId::SqlselInsertRefused, "nl", "SQLSEL: INSERT geweigerd -- {arg1}.\n" },
+        { MessageId::SqlselInsertFieldValueCountsDiffer, "pt-BR", "o número de campos e de valores de INSERT não coincide" },
+        { MessageId::SqlselInsertFieldValueCountsDiffer, "nl", "het aantal velden en waarden van INSERT verschilt" },
+        { MessageId::SqlselUpdateRequiresSetAssignmentsAndAnExplicit, "pt-BR", "SQLSEL: UPDATE requer atribuições SET e um predicado WHERE explícito.\n" },
+        { MessageId::SqlselUpdateRequiresSetAssignmentsAndAnExplicit, "nl", "SQLSEL: UPDATE vereist SET-toewijzingen en een expliciet WHERE-predicaat.\n" },
+        { MessageId::SqlselUpdateRequiresANonEmptyWherePredicate, "pt-BR", "SQLSEL: UPDATE requer um predicado WHERE não vazio.\n" },
+        { MessageId::SqlselUpdateRequiresANonEmptyWherePredicate, "nl", "SQLSEL: UPDATE vereist een niet-leeg WHERE-predicaat.\n" },
+        { MessageId::SqlselCouldNotCompileUpdateWhere, "pt-BR", "SQLSEL: não foi possível compilar o WHERE de UPDATE: {arg1}.\n" },
+        { MessageId::SqlselCouldNotCompileUpdateWhere, "nl", "SQLSEL: WHERE van UPDATE kon niet worden gecompileerd: {arg1}.\n" },
+        { MessageId::SqlselUpdateAssignmentNeeds, "pt-BR", "SQLSEL: a atribuição de UPDATE '{arg1}' precisa de '='.\n" },
+        { MessageId::SqlselUpdateAssignmentNeeds, "nl", "SQLSEL: UPDATE-toewijzing '{arg1}' heeft '=' nodig.\n" },
+        { MessageId::SqlselUpdateQualifierDoesNotNameTheTarget, "pt-BR", "SQLSEL: o qualificador de UPDATE '{arg1}' não indica a tabela de destino.\n" },
+        { MessageId::SqlselUpdateQualifierDoesNotNameTheTarget, "nl", "SQLSEL: UPDATE-kwalificatie '{arg1}' noemt niet de doeltabel.\n" },
+        { MessageId::SqlselUpdateColumnWasNotFound, "pt-BR", "SQLSEL: a coluna de UPDATE '{arg1}' não foi encontrada.\n" },
+        { MessageId::SqlselUpdateColumnWasNotFound, "nl", "SQLSEL: UPDATE-kolom '{arg1}' is niet gevonden.\n" },
+        { MessageId::SqlselUpdateColumnAppearsMoreThanOnce, "pt-BR", "SQLSEL: a coluna de UPDATE '{arg1}' aparece mais de uma vez.\n" },
+        { MessageId::SqlselUpdateColumnAppearsMoreThanOnce, "nl", "SQLSEL: UPDATE-kolom '{arg1}' komt meer dan één keer voor.\n" },
+        { MessageId::SqlselUpdateValueForIsEmpty, "pt-BR", "SQLSEL: o valor de UPDATE para '{arg1}' está vazio.\n" },
+        { MessageId::SqlselUpdateValueForIsEmpty, "nl", "SQLSEL: de UPDATE-waarde voor '{arg1}' is leeg.\n" },
+        { MessageId::SqlselUpdateAssignmentListIsEmpty, "pt-BR", "SQLSEL: a lista de atribuições de UPDATE está vazia.\n" },
+        { MessageId::SqlselUpdateAssignmentListIsEmpty, "nl", "SQLSEL: de toewijzingenlijst van UPDATE is leeg.\n" },
+        { MessageId::SqlselUpdateRefused, "pt-BR", "SQLSEL: UPDATE recusado -- {arg1}.\n" },
+        { MessageId::SqlselUpdateRefused, "nl", "SQLSEL: UPDATE geweigerd -- {arg1}.\n" },
+        { MessageId::SqlselDeleteRequiresFromTableWherePredicate, "pt-BR", "SQLSEL: DELETE requer FROM <table> WHERE <predicate>.\n" },
+        { MessageId::SqlselDeleteRequiresFromTableWherePredicate, "nl", "SQLSEL: DELETE vereist FROM <table> WHERE <predicate>.\n" },
+        { MessageId::SqlselDeleteWithoutWhereIsRefused, "pt-BR", "SQLSEL: DELETE sem WHERE é recusado.\n" },
+        { MessageId::SqlselDeleteWithoutWhereIsRefused, "nl", "SQLSEL: DELETE zonder WHERE wordt geweigerd.\n" },
+        { MessageId::SqlselCouldNotCompileDeleteWhere, "pt-BR", "SQLSEL: não foi possível compilar o WHERE de DELETE: {arg1}.\n" },
+        { MessageId::SqlselCouldNotCompileDeleteWhere, "nl", "SQLSEL: WHERE van DELETE kon niet worden gecompileerd: {arg1}.\n" },
+        { MessageId::SqlselDeleteRefused, "pt-BR", "SQLSEL: DELETE recusado -- {arg1}.\n" },
+        { MessageId::SqlselDeleteRefused, "nl", "SQLSEL: DELETE geweigerd -- {arg1}.\n" },
+        { MessageId::SqlselTheHexLiteralXIsABlob, "pt-BR", "SQLSEL: o literal hexadecimal X'..' é um valor BLOB; só é aceito como valor inteiro guardado por INSERT ... VALUES ou UPDATE ... SET (BLOBs não são comparados).\n" },
+        { MessageId::SqlselTheHexLiteralXIsABlob, "nl", "SQLSEL: de hexadecimale literal X'..' is een BLOB-waarde; die mag alleen als hele waarde die een INSERT ... VALUES of UPDATE ... SET bewaart (BLOB's worden niet vergeleken).\n" },
+        { MessageId::SqlselP45SetExpressionsDoNotAccept, "pt-BR", "SQLSEL: as expressões de conjunto P4.5 não aceitam ORDER BY nem LIMIT; materialize ou filtre cada origem antes de combiná-las.\n" },
+        { MessageId::SqlselP45SetExpressionsDoNotAccept, "nl", "SQLSEL: P4.5-set-expressies accepteren geen ORDER BY of LIMIT; materialiseer of filter elke bron voordat u ze combineert.\n" },
+        { MessageId::SqlselIntersectSetOperationLeftRightOutput, "pt-BR", "SQLSEL: operação de conjunto INTERSECT -- esquerda={arg1}, direita={arg2}, saída={arg3}.\n" },
+        { MessageId::SqlselIntersectSetOperationLeftRightOutput, "nl", "SQLSEL: set-bewerking INTERSECT -- links={arg1}, rechts={arg2}, uitvoer={arg3}.\n" },
+        { MessageId::SqlselSetOperationLeftRightOutput, "pt-BR", "SQLSEL: operação de conjunto {arg1} -- esquerda={arg2}, direita={arg3}, saída={arg4}.\n" },
+        { MessageId::SqlselSetOperationLeftRightOutput, "nl", "SQLSEL: set-bewerking {arg1} -- links={arg2}, rechts={arg3}, uitvoer={arg4}.\n" },
+        { MessageId::SqlselOnlySelectIsAcceptedByThisContext, "pt-BR", "Aqui somente SELECT é aceito" },
+        { MessageId::SqlselOnlySelectIsAcceptedByThisContext, "nl", "Hier wordt alleen SELECT geaccepteerd" },
+        { MessageId::SqlselUnknownSelectFailure, "pt-BR", "Falha desconhecida de SELECT" },
+        { MessageId::SqlselUnknownSelectFailure, "nl", "Onbekende SELECT-fout" },
+        { MessageId::SqlselSelectProducedNoResult, "pt-BR", "SELECT não produziu resultado" },
+        { MessageId::SqlselSelectProducedNoResult, "nl", "SELECT leverde geen resultaat op" },
+        { MessageId::SqlselBeginRequiresSetModeSqlSoNative, "pt-BR", "SQLSEL: BEGIN requer SET MODE SQL para que o COMMIT nativo não contorne seu estado.\n" },
+        { MessageId::SqlselBeginRequiresSetModeSqlSoNative, "nl", "SQLSEL: BEGIN vereist SET MODE SQL, zodat de gewone COMMIT de status niet kan omzeilen.\n" },
+        { MessageId::SqlselBeginAcceptsOnlyOptionalTransaction, "pt-BR", "SQLSEL: BEGIN aceita somente TRANSACTION, opcional.\n" },
+        { MessageId::SqlselBeginAcceptsOnlyOptionalTransaction, "nl", "SQLSEL: BEGIN accepteert alleen het optionele TRANSACTION.\n" },
+        { MessageId::SqlselBeginRefused, "pt-BR", "SQLSEL: BEGIN recusado -- {arg1}.\n" },
+        { MessageId::SqlselBeginRefused, "nl", "SQLSEL: BEGIN geweigerd -- {arg1}.\n" },
+        { MessageId::SqlselTransactionBegunTheFirstDmlStatementWill, "pt-BR", "SQLSEL: transação iniciada; a primeira instrução DML protegerá sua tabela.\n" },
+        { MessageId::SqlselTransactionBegunTheFirstDmlStatementWill, "nl", "SQLSEL: transactie begonnen; de eerste DML-instructie neemt haar tabelbescherming.\n" },
+        { MessageId::SqlselCommitTakesNoTrailingInput, "pt-BR", "SQLSEL: COMMIT não aceita texto adicional.\n" },
+        { MessageId::SqlselCommitTakesNoTrailingInput, "nl", "SQLSEL: COMMIT accepteert geen extra invoer.\n" },
+        { MessageId::SqlselNoSqlTransactionIsActive, "pt-BR", "SQLSEL: nenhuma transação SQL ativa.\n" },
+        { MessageId::SqlselNoSqlTransactionIsActive, "nl", "SQLSEL: er is geen SQL-transactie actief.\n" },
+        { MessageId::SqlselCommitFailed2, "pt-BR", "SQLSEL: COMMIT falhou -- {arg1}.\n" },
+        { MessageId::SqlselCommitFailed2, "nl", "SQLSEL: COMMIT mislukt -- {arg1}.\n" },
+        { MessageId::SqlselTransactionCommitted, "pt-BR", "SQLSEL: transação confirmada.\n" },
+        { MessageId::SqlselTransactionCommitted, "nl", "SQLSEL: transactie vastgelegd.\n" },
+        { MessageId::SqlselRollbackTakesNoTrailingInput, "pt-BR", "SQLSEL: ROLLBACK não aceita texto adicional.\n" },
+        { MessageId::SqlselRollbackTakesNoTrailingInput, "nl", "SQLSEL: ROLLBACK accepteert geen extra invoer.\n" },
+        { MessageId::SqlselTransactionRolledBack2, "pt-BR", "SQLSEL: transação revertida.\n" },
+        { MessageId::SqlselTransactionRolledBack2, "nl", "SQLSEL: transactie teruggedraaid.\n" },
+        { MessageId::SqlselReadAsTheColumn, "pt-BR", "SQLSEL: \"{arg1}\" lido como a coluna {arg2}.\n" },
+        { MessageId::SqlselReadAsTheColumn, "nl", "SQLSEL: \"{arg1}\" gelezen als kolom {arg2}.\n" },
+        { MessageId::SqlselALineFailed, "pt-BR", "uma instrução falhou" },
+        { MessageId::SqlselALineFailed, "nl", "een opdracht mislukte" },
+        { MessageId::SqlselTheScriptStopped, "pt-BR", "o script parou" },
+        { MessageId::SqlselTheScriptStopped, "nl", "het script stopte" },
+        { MessageId::SqlselCommitRefusedALineInThisTransaction, "pt-BR",
+            "SQLSEL: COMMIT recusado -- uma instrução desta transação falhou, então ela foi revertida e nada foi salvo.\n"
+            "SQLSEL: primeira falha -- {arg1}\n" },
+        { MessageId::SqlselCommitRefusedALineInThisTransaction, "nl",
+            "SQLSEL: COMMIT geweigerd -- een opdracht in deze transactie mislukte, dus die is teruggedraaid en er is niets opgeslagen.\n"
+            "SQLSEL: eerste fout -- {arg1}\n" },
+        { MessageId::SqlselWarning, "pt-BR", "SQLSEL: aviso {arg1}: {arg2}\n" },
+        { MessageId::SqlselWarning, "nl", "SQLSEL: waarschuwing {arg1}: {arg2}\n" },
+        { MessageId::SqlselUsageNotes, "pt-BR",
+            "Notas:\n"
+            "  - SQLSEL USAGE não requer uma tabela aberta.\n"
+            "  - A instrução SELECT restaura a área atual e os cursores de origem.\n"
+            "  - INSERT, UPDATE e DELETE usam gravações tipadas TableBuffer + WAL.\n"
+            "  - Decimais a mais são arredondados sem aviso; SET VERBOSE ON mostra a nota 01S07.\n"
+            "  - A forma antiga com predicado foi retirada (AIF-074). COUNT faz esse\n"
+            "    trabalho: COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE.\n" },
+        { MessageId::SqlselUsageNotes, "nl",
+            "Opmerkingen:\n"
+            "  - SQLSEL USAGE vereist geen geopende tabel.\n"
+            "  - De SELECT-instructie herstelt het huidige gebied en de broncursors.\n"
+            "  - INSERT, UPDATE en DELETE gebruiken getypeerde schrijfacties via TableBuffer + WAL.\n"
+            "  - Extra decimalen worden stil afgerond; SET VERBOSE ON toont de opmerking 01S07.\n"
+            "  - De oude vorm met predicaat is vervallen (AIF-074). COUNT doet dat\n"
+            "    werk: COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE.\n" },
+        { MessageId::SqlselPredicateRetired, "pt-BR",
+            "SQLSEL: isso não é uma instrução, e a forma antiga com predicado foi retirada.\n"
+            "  SQLSEL é o verbo da instrução: SQLSEL <list> FROM <table> [WHERE ...].\n"
+            "  Para percorrer a área atual com um predicado, use COUNT, que tem\n"
+            "  as formas de lista e detalhe: COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE.\n"
+            "  COUNT respeita SET FILTER e SET DELETED como conjunto lógico de linhas;\n"
+            "  esta forma não respeitava, e por isso foi retirada.\n" },
+        { MessageId::SqlselPredicateRetired, "nl",
+            "SQLSEL: dat is geen instructie, en de oude vorm met predicaat is vervallen.\n"
+            "  SQLSEL is het instructiecommando: SQLSEL <list> FROM <table> [WHERE ...].\n"
+            "  Gebruik voor een doorloop met predicaat over het huidige gebied COUNT, met\n"
+            "  de vormen voor lijst en details: COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE.\n"
+            "  COUNT houdt zich aan SET FILTER en SET DELETED als logische rijenset; deze\n"
+            "  vorm deed dat niet, en daarom is ze weg.\n" },
+        { MessageId::ImportSqlBinaryJson, "pt-BR", "valores binários não são texto JSON" },
+        { MessageId::ImportSqlBinaryJson, "nl", "binaire waarden zijn geen JSON-tekst" },
+        { MessageId::ImportSqlExpectedArray, "pt-BR", "esperava-se um array de objetos" },
+        { MessageId::ImportSqlExpectedArray, "nl", "array van objecten verwacht" },
+        { MessageId::ImportSqlNestedObject, "pt-BR", "um objeto aninhado não é suportado (somente registros planos)" },
+        { MessageId::ImportSqlNestedObject, "nl", "een genest object wordt niet ondersteund (alleen platte records)" },
+        { MessageId::ImportSqlDuplicateKey, "pt-BR", "a chave '{arg1}' aparece duas vezes em um registro" },
+        { MessageId::ImportSqlDuplicateKey, "nl", "sleutel '{arg1}' komt twee keer voor in één record" },
+        { MessageId::ImportSqlEmptyBlob, "pt-BR", "chave '{arg1}': um valor BLOB é {\"base64\": \"...\"}; o objeto está vazio" },
+        { MessageId::ImportSqlEmptyBlob, "nl", "sleutel '{arg1}': een BLOB-waarde is {\"base64\": \"...\"}; het object is leeg" },
+        { MessageId::ImportSqlExpectedObjectLine, "pt-BR", "esperava-se um objeto por linha" },
+        { MessageId::ImportSqlExpectedObjectLine, "nl", "één object per regel verwacht" },
+        { MessageId::ImportSqlArrayValue, "pt-BR", "um valor array não é suportado (somente registros planos)" },
+        { MessageId::ImportSqlArrayValue, "nl", "een array-waarde wordt niet ondersteund (alleen platte records)" },
+        { MessageId::ImportSqlInvalidJson, "pt-BR", "JSON inválido no byte {arg1} ({arg2})" },
+        { MessageId::ImportSqlInvalidJson, "nl", "ongeldige JSON bij byte {arg1} ({arg2})" },
+        { MessageId::ImportSqlBase64String, "pt-BR", "chave '{arg1}': \"base64\" deve conter um texto" },
+        { MessageId::ImportSqlBase64String, "nl", "sleutel '{arg1}': \"base64\" moet een tekst bevatten" },
+        { MessageId::ImportSqlBareValue, "pt-BR", "esperava-se um objeto; encontrado um valor solto" },
+        { MessageId::ImportSqlBareValue, "nl", "object verwacht, losse waarde gevonden" },
+        { MessageId::ImportSqlNestedValue, "pt-BR", "um valor aninhado não é suportado" },
+        { MessageId::ImportSqlNestedValue, "nl", "een geneste waarde wordt niet ondersteund" },
+        { MessageId::ImportSqlStringValue, "pt-BR", "um texto" },
+        { MessageId::ImportSqlStringValue, "nl", "een tekst" },
+        { MessageId::ImportSqlNumberValue, "pt-BR", "um número" },
+        { MessageId::ImportSqlNumberValue, "nl", "een getal" },
+        { MessageId::ImportSqlBlobValue, "pt-BR", "um valor BLOB {\"base64\": ...}" },
+        { MessageId::ImportSqlBlobValue, "nl", "een BLOB-waarde {\"base64\": ...}" },
+        { MessageId::ImportSqlCannotOpen, "pt-BR", "não foi possível abrir {arg1}" },
+        { MessageId::ImportSqlCannotOpen, "nl", "{arg1} kan niet worden geopend" },
+        { MessageId::ImportSqlLine, "pt-BR", "linha " },
+        { MessageId::ImportSqlLine, "nl", "regel " },
+        { MessageId::ImportSqlExpectedObject, "pt-BR", "esperava-se um objeto" },
+        { MessageId::ImportSqlExpectedObject, "nl", "één object verwacht" },
+        { MessageId::ImportSqlRecord, "pt-BR", "registro " },
+        { MessageId::ImportSqlRecord, "nl", "record " },
+        { MessageId::ImportSqlUnknownKey, "pt-BR", ": a chave '{arg1}' não corresponde a nenhum campo da tabela" },
+        { MessageId::ImportSqlUnknownKey, "nl", ": sleutel '{arg1}' past bij geen enkel veld van de tabel" },
+        { MessageId::ImportSqlTypeMismatch, "pt-BR", ": a chave '{arg1}' contém {arg2}, que um campo {arg3} ({arg4}) não aceita" },
+        { MessageId::ImportSqlTypeMismatch, "nl", ": sleutel '{arg1}' bevat {arg2}, en dat accepteert een {arg3}-veld ({arg4}) niet" },
+        { MessageId::ImportSqlSqliteTable, "pt-BR", "FORMAT SQLITE requer TABLE <name>" },
+        { MessageId::ImportSqlSqliteTable, "nl", "FORMAT SQLITE vereist TABLE <name>" },
+        { MessageId::ImportSqlUnknownColumn, "pt-BR", "a coluna '{arg1}' não corresponde a nenhum campo da tabela" },
+        { MessageId::ImportSqlUnknownColumn, "nl", "kolom '{arg1}' past bij geen enkel veld van de tabel" },
+        { MessageId::ImportSqlBlobTarget, "pt-BR", "linha {arg1}, coluna '{arg2}': um valor BLOB só entra em um campo BLOB (tipo W){arg3}" },
+        { MessageId::ImportSqlBlobTarget, "nl", "rij {arg1}, kolom '{arg2}': een BLOB-waarde kan alleen in een BLOB-veld (type W){arg3}" },
+        { MessageId::ImportSqlNotBlobField, "pt-BR", "; o campo {arg1} não é" },
+        { MessageId::ImportSqlNotBlobField, "nl", "; veld {arg1} is dat niet" },
+        { MessageId::ImportSqlExpectedBlob, "pt-BR", "linha {arg1}, coluna '{arg2}': o campo {arg3} é um BLOB e o valor não é (texto não são bytes)" },
+        { MessageId::ImportSqlExpectedBlob, "nl", "rij {arg1}, kolom '{arg2}': veld {arg3} is een BLOB en de waarde niet (tekst is geen bytes)" },
+        { MessageId::ImportSqlMissingTable, "pt-BR", "nenhuma tabela chamada '{arg1}' em {arg2}" },
+        { MessageId::ImportSqlMissingTable, "nl", "geen tabel '{arg1}' in {arg2}" },
+        { MessageId::ImportSqlExpectedFeature, "pt-BR", "esperava-se uma Feature (um objeto com \"type\": \"Feature\")" },
+        { MessageId::ImportSqlExpectedFeature, "nl", "Feature verwacht (een object met \"type\": \"Feature\")" },
+        { MessageId::ImportSqlFeatureLabel, "pt-BR", "uma Feature" },
+        { MessageId::ImportSqlFeatureLabel, "nl", "een Feature" },
+        { MessageId::ImportSqlMissingGeometry, "pt-BR", "falta \"geometry\" em uma Feature (RFC 7946 o exige; null é permitido)" },
+        { MessageId::ImportSqlMissingGeometry, "nl", "een Feature heeft geen \"geometry\" (RFC 7946 vereist het; null mag)" },
+        { MessageId::ImportSqlInvalidProperties, "pt-BR", "\"properties\" deve ser um objeto ou null" },
+        { MessageId::ImportSqlInvalidProperties, "nl", "\"properties\" moet een object of null zijn" },
+        { MessageId::ImportSqlPropertyConflict, "pt-BR", "a propriedade '{arg1}' vai para {arg2}, que o {arg3} desta feature já usa" },
+        { MessageId::ImportSqlPropertyConflict, "nl", "eigenschap '{arg1}' gaat naar {arg2}, dat al door {arg3} van deze feature wordt gebruikt" },
+        { MessageId::ImportSqlNestedProperty, "pt-BR", "a propriedade '{arg1}' é um {arg2} aninhado, o que não é suportado (somente propriedades planas, decisão G-c)" },
+        { MessageId::ImportSqlNestedProperty, "nl", "eigenschap '{arg1}' is een genest {arg2}, en dat wordt niet ondersteund (alleen platte eigenschappen, besluit G-c)" },
+        { MessageId::ImportSqlObjectValue, "pt-BR", "objeto" },
+        { MessageId::ImportSqlObjectValue, "nl", "object" },
+        { MessageId::ImportSqlArrayKind, "pt-BR", "array" },
+        { MessageId::ImportSqlArrayKind, "nl", "array" },
+        { MessageId::ImportSqlInvalidFeatureId, "pt-BR", "o id de uma Feature deve ser um texto ou um número" },
+        { MessageId::ImportSqlInvalidFeatureId, "nl", "een Feature-id moet een tekst of een getal zijn" },
+        { MessageId::ImportSqlJsonSyntax, "pt-BR", "JSON inválido" },
+        { MessageId::ImportSqlJsonSyntax, "nl", "ongeldige JSON" },
+        { MessageId::ImportSqlLineError, "pt-BR", "linha {arg1}: {arg2}" },
+        { MessageId::ImportSqlLineError, "nl", "regel {arg1}: {arg2}" },
+        { MessageId::ImportSqlFirstFeature, "pt-BR", "feature 1: {arg1}" },
+        { MessageId::ImportSqlFirstFeature, "nl", "feature 1: {arg1}" },
+        { MessageId::ImportSqlFeature, "pt-BR", "feature " },
+        { MessageId::ImportSqlFeature, "nl", "feature " },
+        { MessageId::ImportSqlBareGeometry, "pt-BR", "o arquivo é um {arg1} solto; as linhas GeoJSON vêm de uma Feature ou FeatureCollection" },
+        { MessageId::ImportSqlBareGeometry, "nl", "het bestand is een losse {arg1}; GeoJSON-rijen komen uit een Feature of FeatureCollection" },
+        { MessageId::ImportSqlExpectedCollection, "pt-BR", "esperava-se uma FeatureCollection ou Feature de GeoJSON" },
+        { MessageId::ImportSqlExpectedCollection, "nl", "GeoJSON-FeatureCollection of -Feature verwacht" },
+        { MessageId::ImportSqlCollectionLabel, "pt-BR", "a FeatureCollection" },
+        { MessageId::ImportSqlCollectionLabel, "nl", "de FeatureCollection" },
+        { MessageId::ImportSqlMissingFeatures, "pt-BR", "a FeatureCollection não tem o array \"features\"" },
+        { MessageId::ImportSqlMissingFeatures, "nl", "de FeatureCollection heeft geen array \"features\"" },
+        { MessageId::ImportSqlFeatureError, "pt-BR", "feature {arg1}: {arg2}" },
+        { MessageId::ImportSqlFeatureError, "nl", "feature {arg1}: {arg2}" },
+        { MessageId::ImportSqlFormatUnavailable, "pt-BR", "FORMAT {arg1} não está nesta compilação{arg2}" },
+        { MessageId::ImportSqlFormatUnavailable, "nl", "FORMAT {arg1} zit niet in deze build{arg2}" },
+        { MessageId::ImportSqlNoOdbc, "pt-BR", " (compilado sem o cliente ODBC; veja ODBC STATUS)" },
+        { MessageId::ImportSqlNoOdbc, "nl", " (gebouwd zonder de ODBC-client; zie ODBC STATUS)" },
+        { MessageId::ImportSqlSourceRefused, "pt-BR", "origem {arg1} recusada" },
+        { MessageId::ImportSqlSourceRefused, "nl", "bron {arg1} geweigerd" },
+        { MessageId::ImportSqlBinaryTarget, "pt-BR", "linha {arg1}, coluna '{arg2}': um valor binário só entra em um campo BLOB (tipo W){arg3}" },
+        { MessageId::ImportSqlBinaryTarget, "nl", "rij {arg1}, kolom '{arg2}': een binaire waarde kan alleen in een BLOB-veld (type W){arg3}" },
+        { MessageId::ImportSqlExpectedBinary, "pt-BR", "linha {arg1}, coluna '{arg2}': o campo {arg3} é um BLOB e o valor não é binário (texto não são bytes)" },
+        { MessageId::ImportSqlExpectedBinary, "nl", "rij {arg1}, kolom '{arg2}': veld {arg3} is een BLOB en de waarde is niet binair (tekst is geen bytes)" },
+        { MessageId::ImportSqlWarnings, "pt-BR", "Avisos\n" },
+        { MessageId::ImportSqlWarnings, "nl", "Waarschuwingen\n" },
+        { MessageId::ImportSqlEmptyHeader, "pt-BR", "  Cabeçalhos vazios nas colunas: " },
+        { MessageId::ImportSqlEmptyHeader, "nl", "  Lege kopvelden in kolommen: " },
+        { MessageId::ImportSqlDuplicateHeader, "pt-BR", "  Nomes de cabeçalho normalizados repetidos: " },
+        { MessageId::ImportSqlDuplicateHeader, "nl", "  Dubbele genormaliseerde kopnamen: " },
+        { MessageId::ImportSqlColumns, "pt-BR", "Colunas\n" },
+        { MessageId::ImportSqlColumns, "nl", "Kolommen\n" },
+        { MessageId::ImportSqlColumnProfile, "pt-BR", "  {arg1}  máx={arg2}  destino={arg3}" },
+        { MessageId::ImportSqlColumnProfile, "nl", "  {arg1}  max={arg2}  doel={arg3}" },
+        { MessageId::ImportSqlProposedSchema, "pt-BR", "Esquema DBF proposto\n" },
+        { MessageId::ImportSqlProposedSchema, "nl", "Voorgesteld DBF-schema\n" },
+        { MessageId::ImportSqlProposedCreate, "pt-BR", "Comando CREATE proposto\n\n" },
+        { MessageId::ImportSqlProposedCreate, "nl", "Voorgesteld CREATE-commando\n\n" },
+        { MessageId::ImportSqlPathRequired, "pt-BR", "IMPORTSQL requer o caminho de um arquivo\n" },
+        { MessageId::ImportSqlPathRequired, "nl", "IMPORTSQL vereist een bestandspad\n" },
+        { MessageId::ImportSqlOpenFile, "pt-BR", "Não foi possível abrir o arquivo: {arg1}\n" },
+        { MessageId::ImportSqlOpenFile, "nl", "Bestand kan niet worden geopend: {arg1}\n" },
+        { MessageId::ImportSqlRefused, "pt-BR", ": RECUSADO -- {arg1}\n" },
+        { MessageId::ImportSqlRefused, "nl", ": GEWEIGERD -- {arg1}\n" },
+        { MessageId::ImportSqlEmptyFile, "pt-BR", "O arquivo está vazio: {arg1}\n" },
+        { MessageId::ImportSqlEmptyFile, "nl", "Bestand is leeg: {arg1}\n" },
+        { MessageId::ImportSqlDelimiter, "pt-BR", "Separador: {arg1}\n" },
+        { MessageId::ImportSqlDelimiter, "nl", "Scheidingsteken: {arg1}\n" },
+        { MessageId::ImportSqlPreviewReady, "pt-BR", "A análise da prévia de IMPORTSQL está instalada\n" },
+        { MessageId::ImportSqlPreviewReady, "nl", "De analyse voor de IMPORTSQL-voorvertoning is geïnstalleerd\n" },
+        { MessageId::ImportSqlValidation, "pt-BR", "Relatório de validação\n" },
+        { MessageId::ImportSqlValidation, "nl", "Controlerapport\n" },
+        { MessageId::ImportSqlHeaderColumns, "pt-BR", "  Colunas do cabeçalho: {arg1}\n" },
+        { MessageId::ImportSqlHeaderColumns, "nl", "  Kolommen in de kopregel: {arg1}\n" },
+        { MessageId::ImportSqlRowsChecked, "pt-BR", "  Linhas de dados verificadas: {arg1}\n" },
+        { MessageId::ImportSqlRowsChecked, "nl", "  Gecontroleerde gegevensrijen: {arg1}\n" },
+        { MessageId::ImportSqlErrors, "pt-BR", "Erros\n" },
+        { MessageId::ImportSqlErrors, "nl", "Fouten\n" },
+        { MessageId::ImportSqlWrongWidth, "pt-BR", "  Linha {arg1}: colunas esperadas {arg2}, encontradas {arg3}\n" },
+        { MessageId::ImportSqlWrongWidth, "nl", "  Regel {arg1}: verwachte kolommen {arg2}, gevonden {arg3}\n" },
+        { MessageId::ImportSqlValidationOk, "pt-BR", "VALIDAÇÃO: OK\n" },
+        { MessageId::ImportSqlValidationOk, "nl", "CONTROLE: OK\n" },
+        { MessageId::ImportSqlValidationFailed, "pt-BR", "VALIDAÇÃO: FALHOU\n" },
+        { MessageId::ImportSqlValidationFailed, "nl", "CONTROLE: MISLUKT\n" },
+        { MessageId::ImportSqlCharacterOverflow, "pt-BR", "largura do texto excedida" },
+        { MessageId::ImportSqlCharacterOverflow, "nl", "tekstbreedte overschreden" },
+        { MessageId::ImportSqlInvalidNumber, "pt-BR", "valor numérico inválido" },
+        { MessageId::ImportSqlInvalidNumber, "nl", "ongeldige numerieke waarde" },
+        { MessageId::ImportSqlNumericOverflow, "pt-BR", "largura numérica excedida" },
+        { MessageId::ImportSqlNumericOverflow, "nl", "numerieke breedte overschreden" },
+        { MessageId::ImportSqlInvalidDate, "pt-BR", "data inválida" },
+        { MessageId::ImportSqlInvalidDate, "nl", "ongeldige datum" },
+        { MessageId::ImportSqlInvalidLogical, "pt-BR", "valor lógico inválido" },
+        { MessageId::ImportSqlInvalidLogical, "nl", "ongeldige logische waarde" },
+        { MessageId::ImportSqlUnsupportedType, "pt-BR", "tipo de destino não suportado" },
+        { MessageId::ImportSqlUnsupportedType, "nl", "doeltype niet ondersteund" },
+        { MessageId::ImportSqlMatchedHeader, "pt-BR", "IMPORT: colunas associadas aos campos pelo nome do cabeçalho\n" },
+        { MessageId::ImportSqlMatchedHeader, "nl", "IMPORT: kolommen op kopnaam aan velden gekoppeld\n" },
+        { MessageId::ImportSqlImportRefused, "pt-BR", "IMPORT: RECUSADO\n" },
+        { MessageId::ImportSqlImportRefused, "nl", "IMPORT: GEWEIGERD\n" },
+        { MessageId::ImportSqlHeaderMismatch, "pt-BR", "  A coluna {arg1} se chama {arg2}, mas ocupa o lugar do campo {arg3}, e nem todos os nomes do cabeçalho são campos, então os nomes não podem decidir.\n" },
+        { MessageId::ImportSqlHeaderMismatch, "nl", "  Kolom {arg1} heet {arg2} maar staat op de plek van veld {arg3}, en niet elke kopnaam is een veld, dus de namen kunnen niet beslissen.\n" },
+        { MessageId::ImportSqlHeaderRename, "pt-BR", "  Por posição, estas não têm um campo com seu nome: {arg1}. Mude o cabeçalho para os nomes dos campos. Nada foi importado.\n" },
+        { MessageId::ImportSqlHeaderRename, "nl", "  Op positie hebben deze geen veld met hun naam: {arg1}. Geef de kopregel de veldnamen. Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlPositionNote, "pt-BR", "IMPORT: NOTA -- carregadas por posição, sem campo com esse nome: {arg1}\n" },
+        { MessageId::ImportSqlPositionNote, "nl", "IMPORT: OPMERKING -- op positie geladen, geen veld met die naam: {arg1}\n" },
+        { MessageId::ImportSqlNoHeaderMatch, "pt-BR", "  Nenhum nome do cabeçalho corresponde a um campo. A primeira linha é sempre lida como cabeçalho; se eram dados, essa linha não foi importada.\n" },
+        { MessageId::ImportSqlNoHeaderMatch, "nl", "  Geen enkele kopnaam past bij een veld. De eerste regel wordt altijd als kopregel gelezen; waren het gegevens, dan is die rij niet geïmporteerd.\n" },
+        { MessageId::ImportSqlSourceRequired, "pt-BR", "IMPORTSQL FILE requer um arquivo de origem\n" },
+        { MessageId::ImportSqlSourceRequired, "nl", "IMPORTSQL FILE vereist een bronbestand\n" },
+        { MessageId::ImportSqlTargetRequired, "pt-BR", "IMPORTSQL FILE requer o nome da tabela de destino\n" },
+        { MessageId::ImportSqlTargetRequired, "nl", "IMPORTSQL FILE vereist de naam van een doeltabel\n" },
+        { MessageId::ImportSqlTargetNotOpen, "pt-BR", "IMPORTSQL FILE requer que a tabela de destino {arg1} esteja aberta na área atual\n" },
+        { MessageId::ImportSqlTargetNotOpen, "nl", "IMPORTSQL FILE vereist dat doeltabel {arg1} open is in het huidige gebied\n" },
+        { MessageId::ImportSqlUseFirst, "pt-BR", "Abra-a antes com USE {arg1}\n" },
+        { MessageId::ImportSqlUseFirst, "nl", "Open haar eerst met USE {arg1}\n" },
+        { MessageId::ImportSqlNullOption, "pt-BR", "  NULL AS é para texto com separadores; {arg1} já grava null por conta própria. Nada foi importado.\n" },
+        { MessageId::ImportSqlNullOption, "nl", "  NULL AS is voor tekst met scheidingstekens; {arg1} schrijft null zelf. Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlSourceError, "pt-BR", "  {arg1}. Nada foi importado.\n" },
+        { MessageId::ImportSqlSourceError, "nl", "  {arg1}. Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlNullBlank, "pt-BR", "  NULL guardado em branco: {arg1} (campos não declarados NULL; decisão S-c)\n" },
+        { MessageId::ImportSqlNullBlank, "nl", "  NULL leeg opgeslagen: {arg1} (velden niet als NULL gedeclareerd; besluit S-c)\n" },
+        { MessageId::ImportSqlGedPointers, "pt-BR", "  Referências GEDCOM a registros que não estão no arquivo: {arg1} (mantidas; decisão D-e)\n" },
+        { MessageId::ImportSqlGedPointers, "nl", "  GEDCOM-verwijzingen naar records die niet in het bestand staan: {arg1} (behouden; besluit D-e)\n" },
+        { MessageId::ImportSqlErrorBlock, "pt-BR",
+            "\n"
+            "Erros\n" },
+        { MessageId::ImportSqlErrorBlock, "nl",
+            "\n"
+            "Fouten\n" },
+        { MessageId::ImportSqlFailedBlock, "pt-BR",
+            "\n"
+            "IMPORT: FALHOU\n" },
+        { MessageId::ImportSqlFailedBlock, "nl",
+            "\n"
+            "IMPORT: MISLUKT\n" },
+        { MessageId::ImportSqlPrimaryKey, "pt-BR", "  {arg1} é a chave primária desta tabela; as chaves são criadas ao acrescentar, nunca importadas.\n" },
+        { MessageId::ImportSqlPrimaryKey, "nl", "  {arg1} is de primaire sleutel van deze tabel; sleutels ontstaan bij het toevoegen en worden nooit geïmporteerd.\n" },
+        { MessageId::ImportSqlKeySource, "pt-BR", "  A coluna de origem {arg1} iria parar nela.\n" },
+        { MessageId::ImportSqlKeySource, "nl", "  Bronkolom {arg1} zou daarin terechtkomen.\n" },
+        { MessageId::ImportSqlKeyAdvice, "pt-BR", "  Transforme a chave de origem em uma coluna de dados (um campo com nome próprio, ex. SRC_{arg1}) ou retire essa coluna do arquivo.\n" },
+        { MessageId::ImportSqlKeyAdvice, "nl", "  Maak van de bronsleutel een gegevenskolom (een veld met een eigen naam, bijv. SRC_{arg1}) of laat die kolom uit het bestand weg.\n" },
+        { MessageId::ImportSqlNullCell, "pt-BR", " célula NULL)" },
+        { MessageId::ImportSqlNullCell, "nl", " NULL-cel)" },
+        { MessageId::ImportSqlNullCells, "pt-BR", " células NULL)" },
+        { MessageId::ImportSqlNullCells, "nl", " NULL-cellen)" },
+        { MessageId::ImportSqlNullNotAllowed, "pt-BR", "  {arg1}: NULL não pode ser guardado em um campo não declarado NULL. Nada foi importado.\n" },
+        { MessageId::ImportSqlNullNotAllowed, "nl", "  {arg1}: NULL kan niet worden bewaard in een veld dat niet als NULL is gedeclareerd. Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlLocked, "pt-BR", "IMPORTSQL: tabela bloqueada ({arg1})\n" },
+        { MessageId::ImportSqlLocked, "nl", "IMPORTSQL: tabel vergrendeld ({arg1})\n" },
+        { MessageId::ImportSqlFieldCount, "pt-BR", "  O arquivo tem {arg1} colunas e a tabela tem {arg2} campos. Nada foi importado.\n" },
+        { MessageId::ImportSqlFieldCount, "nl", "  Het bestand heeft {arg1} kolommen en de tabel {arg2} velden. Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlImportFailed, "pt-BR", "IMPORT: FALHOU\n" },
+        { MessageId::ImportSqlImportFailed, "nl", "IMPORT: MISLUKT\n" },
+        { MessageId::ImportSqlColumnCount, "pt-BR", "  Linha {arg1}: colunas esperadas {arg2}, encontradas {arg3}. Nada foi importado.\n" },
+        { MessageId::ImportSqlColumnCount, "nl", "  Regel {arg1}: verwachte kolommen {arg2}, gevonden {arg3}. Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlInvalidCell, "pt-BR", "  Linha {arg1}, coluna {arg2} ({arg3} -> campo {arg4}): {arg5}: \"{arg6}\". Nada foi importado.\n" },
+        { MessageId::ImportSqlInvalidCell, "nl", "  Regel {arg1}, kolom {arg2} ({arg3} -> veld {arg4}): {arg5}: \"{arg6}\". Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlCellError, "pt-BR", "  Linha {arg1}, coluna {arg2} ({arg3} -> campo {arg4}): {arg5}. Nada foi importado.\n" },
+        { MessageId::ImportSqlCellError, "nl", "  Regel {arg1}, kolom {arg2} ({arg3} -> veld {arg4}): {arg5}. Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlBlobCell, "pt-BR", "o campo {arg1} é um BLOB e sua célula é {arg2}" },
+        { MessageId::ImportSqlBlobCell, "nl", "veld {arg1} is een BLOB en de cel is {arg2}" },
+        { MessageId::ImportSqlBlobLimit, "pt-BR", "o valor BLOB tem {arg1} bytes, acima do limite BLOB de {arg2} bytes (SET BLOBMAX)" },
+        { MessageId::ImportSqlBlobLimit, "nl", "de BLOB-waarde is {arg1} bytes, meer dan de BLOB-limiet van {arg2} bytes (SET BLOBMAX)" },
+        { MessageId::ImportSqlTextTooLong, "pt-BR", "  Linha {arg1}, coluna {arg2} ({arg3} -> campo {arg4}): o texto tem {arg5} bytes e o campo {arg6} comporta {arg7} (C); um valor nunca é guardado cortado: \"{arg8}\". Nada foi importado.\n" },
+        { MessageId::ImportSqlTextTooLong, "nl", "  Regel {arg1}, kolom {arg2} ({arg3} -> veld {arg4}): de tekst is {arg5} bytes en veld {arg6} bevat er {arg7} (C); een waarde wordt nooit afgekapt bewaard: \"{arg8}\". Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlInvalidDatetime, "pt-BR", "datetime inválido para o campo ({arg1})" },
+        { MessageId::ImportSqlInvalidDatetime, "nl", "ongeldige datetime voor het veld ({arg1})" },
+        { MessageId::ImportSqlFieldRefusal, "pt-BR", "valor recusado pelo campo" },
+        { MessageId::ImportSqlFieldRefusal, "nl", "waarde geweigerd door het veld" },
+        { MessageId::ImportSqlLinePrefix, "pt-BR", "  Linha " },
+        { MessageId::ImportSqlLinePrefix, "nl", "  Regel " },
+        { MessageId::ImportSqlWriteRefusal, "pt-BR", "gravação recusada" },
+        { MessageId::ImportSqlWriteRefusal, "nl", "schrijven geweigerd" },
+        { MessageId::ImportSqlField, "pt-BR", " (campo {arg1})" },
+        { MessageId::ImportSqlField, "nl", " (veld {arg1})" },
+        { MessageId::ImportSqlNothingImported, "pt-BR", ". Nada foi importado.\n" },
+        { MessageId::ImportSqlNothingImported, "nl", ". Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlRowError, "pt-BR", "  Linha {arg1}: {arg2}. Nada foi importado.\n" },
+        { MessageId::ImportSqlRowError, "nl", "  Regel {arg1}: {arg2}. Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlNoMemoStore, "pt-BR", "  A tabela tem uma coluna memo, mas nenhum armazenamento de memos anexado (abra-a com USE). Nada foi importado.\n" },
+        { MessageId::ImportSqlNoMemoStore, "nl", "  De tabel heeft een memokolom, maar er is geen memo-opslag gekoppeld (open haar met USE). Er is niets geïmporteerd.\n" },
+        { MessageId::ImportSqlKeyRegistry, "pt-BR", "não foi possível ler o registro dos campos-chave" },
+        { MessageId::ImportSqlKeyRegistry, "nl", "het register van sleutelvelden kon niet worden gelezen" },
+        { MessageId::ImportSqlMintKey, "pt-BR", "o campo-chave {arg1} não é importado e deve ser criado em cada linha" },
+        { MessageId::ImportSqlMintKey, "nl", "sleutelveld {arg1} wordt niet geïmporteerd en moet per rij worden gemaakt" },
+        { MessageId::ImportSqlKeyCheck, "pt-BR", "não foi possível executar a verificação de chaves: {arg1}" },
+        { MessageId::ImportSqlKeyCheck, "nl", "de sleutelcontrole kon niet worden uitgevoerd: {arg1}" },
+        { MessageId::ImportSqlImportedRecord, "pt-BR", " (o registro {arg1} é uma linha desta importação)" },
+        { MessageId::ImportSqlImportedRecord, "nl", " (record {arg1} is een rij van deze import)" },
+        { MessageId::ImportSqlStartWrite, "pt-BR", "  Não foi possível iniciar a gravação {arg1}; nada foi gravado\n" },
+        { MessageId::ImportSqlStartWrite, "nl", "  De {arg1}-schrijfactie kon niet starten; er is niets geschreven\n" },
+        { MessageId::ImportSqlBulkFailed, "pt-BR", ": falha na gravação em bloco" },
+        { MessageId::ImportSqlBulkFailed, "nl", ": bulk schrijven mislukt" },
+        { MessageId::ImportSqlAppendFailed, "pt-BR", ": appendBlank() falhou" },
+        { MessageId::ImportSqlAppendFailed, "nl", ": appendBlank() mislukt" },
+        { MessageId::ImportSqlWritten, "pt-BR", " após gravar {arg1} linhas\n" },
+        { MessageId::ImportSqlWritten, "nl", " nadat {arg1} rijen waren geschreven\n" },
+        { MessageId::ImportSqlColumnPrefix, "pt-BR", ", coluna " },
+        { MessageId::ImportSqlColumnPrefix, "nl", ", kolom " },
+        { MessageId::ImportSqlNullFailed, "pt-BR", "NULL não guardado" },
+        { MessageId::ImportSqlNullFailed, "nl", "NULL niet opgeslagen" },
+        { MessageId::ImportSqlSetFailed, "pt-BR", "set() falhou" },
+        { MessageId::ImportSqlSetFailed, "nl", "set() mislukt" },
+        { MessageId::ImportSqlCurrentFailed, "pt-BR", ": writeCurrent() falhou" },
+        { MessageId::ImportSqlCurrentFailed, "nl", ": writeCurrent() mislukt" },
+        { MessageId::ImportSqlFinalBulk, "pt-BR", "  A gravação final em bloco falhou após gravar {arg1} linhas\n" },
+        { MessageId::ImportSqlFinalBulk, "nl", "  Laatste bulkschrijfactie mislukt nadat {arg1} rijen waren geschreven\n" },
+        { MessageId::ImportSqlWritePath, "pt-BR", "IMPORT: caminho de gravação {arg1}" },
+        { MessageId::ImportSqlWritePath, "nl", "IMPORT: schrijfpad {arg1}" },
+        { MessageId::ImportSqlIndexWarning, "pt-BR", "IMPORT: AVISO -- {arg1} linhas importadas não estão no índice associado; a ordem foi marcada como desatualizada. Reconstrua-a (BUILDLMDB YES para um CDX, REINDEX nos demais) antes de confiar nela.\n" },
+        { MessageId::ImportSqlIndexWarning, "nl", "IMPORT: WAARSCHUWING -- {arg1} geïmporteerde rijen staan niet in de gekoppelde index; de volgorde is als verouderd gemarkeerd. Bouw haar opnieuw op (BUILDLMDB YES voor een CDX, anders REINDEX) voordat u erop vertrouwt.\n" },
+        { MessageId::ImportSqlImportOk, "pt-BR", "IMPORT: OK\n" },
+        { MessageId::ImportSqlImportOk, "nl", "IMPORT: OK\n" },
+        { MessageId::ImportSqlRowsImported, "pt-BR", "  Linhas importadas: {arg1}\n" },
+        { MessageId::ImportSqlRowsImported, "nl", "  Geïmporteerde rijen: {arg1}\n" },
+        { MessageId::ImportSqlUsage, "pt-BR",
+            "Uso:\n"
+            "  IMPORTSQL USAGE\n"
+            "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+            "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
+            "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
+            "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
+            "  IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
+            "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC TABLE <source-table>\n"
+            "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
+            "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
+            "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
+            "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+            "Exemplos:\n"
+            "  IMPORTSQL PREVIEW data\\students.psv\n"
+            "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
+            "  IMPORTSQL CREATE data\\students.psv TO students\n"
+            "  IMPORTSQL FILE data\\students.psv TO students\n"
+            "Notas:\n"
+            "  - IMPORTSQL USAGE retorna antes de tocar em arquivos ou tabelas.\n"
+            "  - PREVIEW/VALIDATE/SCHEMA leem arquivos de entrada.\n"
+            "  - CREATE/FILE podem criar tabelas e importar registros.\n"
+            "  - A primeira linha de um arquivo COMMA, PIPE ou TAB é seu cabeçalho, e os nomes\n"
+            "    decidem que campo cada coluna alimenta, em qualquer ordem. Um nome que não é\n"
+            "    campo entra por posição com uma NOTA; o arquivo é recusado se então um nome\n"
+            "    conhecido ficar no lugar de outro campo.\n"
+            "  - FORMAT ODBC lê de uma conexão aberta pelo comando ODBC (ODBC CONNECT\n"
+            "    <alias> ...): TABLE <t> ou QUERY <select>, o resto da linha; por isso FORMAT\n"
+            "    vem por último. As colunas se associam pelo nome, como em SQLITE; NULL em um\n"
+            "    campo não declarado NULL fica em branco e é contado. Requer o cliente ODBC.\n"
+            "  - FORMAT SQLITE TABLE <t> lê uma tabela SQLite somente para leitura; as colunas\n"
+            "    se associam aos campos pelo nome, como as chaves JSON; BLOB é recusado; NULL em\n"
+            "    um campo não declarado NULL fica em branco e é contado.\n"
+            "  - FORMAT JSON (um array de objetos planos) ou NDJSON (um objeto por linha)\n"
+            "    associa chaves a campos pelo nome; uma chave desconhecida, um valor aninhado,\n"
+            "    um valor do tipo JSON errado e null em um campo não NULL são recusados.\n"
+            "  - FORMAT GEOJSON (uma FeatureCollection ou uma Feature, RFC 7946) ou\n"
+            "    GEOJSONSEQ (uma Feature por linha, RFC 8142): uma feature é uma linha;\n"
+            "    propriedades planas por chave, o id da feature em ID, a geometria como\n"
+            "    seu próprio texto GeoJSON no memo GEOMETRY (geometria null é NULL). Somente\n"
+            "    WGS84; propriedades aninhadas, outro crs, anéis abertos, posições erradas e\n"
+            "    membros adicionais são recusados; bbox não é guardado.\n"
+            "  - FORMAT VCARD (uma linha por cartão: CARD_ID, VERSION, UID, FN, N_FAMILY,\n"
+            "    N_GIVEN, N_ADDITIONAL, N_PREFIX, N_SUFFIX, ORG, TITLE, BDAY) ou VCARDPROP\n"
+            "    (uma linha por propriedade: CARD_ID, SEQ, GRP, NAME, PARAMS, VALUE) lê\n"
+            "    vCard 2.1, 3.0 e 4.0: linhas desdobradas, sem escapes, QUOTED-PRINTABLE e\n"
+            "    CHARSET decodificados, base64 mantido como texto, propriedades X- mantidas.\n"
+            "    Sem BEGIN/END/VERSION, com uma linha sem dois-pontos ou um cartão 3.0/4.0\n"
+            "    sem FN, é recusado, indicando o cartão e a linha.\n"
+            "  - FORMAT GEDLINE (uma linha por linha GEDCOM: REC_ID, SEQ, LEVEL, XREF, TAG,\n"
+            "    PATH, VALUE), GEDINDI (XREF, NAME, GIVEN, SURNAME, SEX, BIRT_DATE,\n"
+            "    BIRT_PLAC, DEAT_DATE, DEAT_PLAC), GEDFAM (XREF, HUSB, WIFE, MARR_DATE,\n"
+            "    MARR_PLAC) ou GEDCHILD (FAM_XREF, CHIL_XREF, ORD) lê GEDCOM 5.5,\n"
+            "    5.5.1, 5.5.5 e 7.0 em UTF-8, ASCII, UTF-16 ou ANSEL (decodificado para UTF-8):\n"
+            "    CONT/CONC unidos, @@ decodificado, datas como texto, tags próprias mantidas.\n"
+            "    Uma referência a um registro ausente é mantida e contada. Sem HEAD ou TRLR,\n"
+            "    com salto de nível, id repetido ou versão ou CHAR desconhecidos, é\n"
+            "    recusado, indicando a linha.\n"
+            "  - FILE nunca importa para uma chave PRIMARY declarada: uma importação cujas\n"
+            "    colunas cairiam nela é recusada antes da primeira linha, e um\n"
+            "    campo-chave ausente do arquivo é criado ao acrescentar.\n"
+            "    Importe uma chave de origem como uma coluna de dados comum.\n" },
+        { MessageId::ImportSqlUsage, "nl",
+            "Gebruik:\n"
+            "  IMPORTSQL USAGE\n"
+            "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+            "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
+            "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
+            "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
+            "  IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
+            "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC TABLE <source-table>\n"
+            "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
+            "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
+            "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
+            "  IMPORTSQL MAP <subcommand> <mapfile>\n"
+            "Voorbeelden:\n"
+            "  IMPORTSQL PREVIEW data\\students.psv\n"
+            "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
+            "  IMPORTSQL CREATE data\\students.psv TO students\n"
+            "  IMPORTSQL FILE data\\students.psv TO students\n"
+            "Opmerkingen:\n"
+            "  - IMPORTSQL USAGE stopt voordat er bestanden of tabellen worden aangeraakt.\n"
+            "  - PREVIEW/VALIDATE/SCHEMA lezen invoerbestanden.\n"
+            "  - CREATE/FILE kunnen tabellen maken en records importeren.\n"
+            "  - De eerste regel van een COMMA-, PIPE- of TAB-bestand is de kopregel, en de\n"
+            "    namen bepalen welk veld een kolom vult, in elke volgorde. Een naam die geen veld\n"
+            "    is, laadt op positie met een OPMERKING; het bestand wordt geweigerd als een\n"
+            "    bekende naam dan op de plek van een ander veld staat.\n"
+            "  - FORMAT ODBC leest via een verbinding die het ODBC-commando opende (ODBC CONNECT\n"
+            "    <alias> ...): TABLE <t> of QUERY <select>, de rest van de regel; daarom komt\n"
+            "    FORMAT als laatste. Kolommen koppelen op naam zoals bij SQLITE; NULL in een veld\n"
+            "    zonder NULL wordt leeg opgeslagen en geteld. Vereist de ODBC-client in de build.\n"
+            "  - FORMAT SQLITE TABLE <t> leest één SQLite-tabel alleen-lezen; kolommen koppelen\n"
+            "    op naam aan velden zoals JSON-sleutels; BLOB geweigerd; NULL in een veld zonder\n"
+            "    NULL wordt leeg opgeslagen en geteld.\n"
+            "  - FORMAT JSON (één array van platte objecten) of NDJSON (één object per regel)\n"
+            "    koppelt sleutels op naam aan velden; een onbekende sleutel, een geneste waarde,\n"
+            "    een waarde van het verkeerde JSON-type en null in een niet-NULL-veld: geweigerd.\n"
+            "  - FORMAT GEOJSON (een FeatureCollection of één Feature, RFC 7946) of\n"
+            "    GEOJSONSEQ (één Feature per regel, RFC 8142): één feature is één rij;\n"
+            "    platte eigenschappen op sleutel, het feature-id in ID, de geometrie als\n"
+            "    eigen GeoJSON-tekst in memo GEOMETRY (null-geometrie is NULL). Alleen WGS84;\n"
+            "    geneste eigenschappen, andere crs, open ringen, foute posities en extra\n"
+            "    leden worden geweigerd; bbox wordt niet bewaard.\n"
+            "  - FORMAT VCARD (één rij per kaart: CARD_ID, VERSION, UID, FN, N_FAMILY,\n"
+            "    N_GIVEN, N_ADDITIONAL, N_PREFIX, N_SUFFIX, ORG, TITLE, BDAY) of VCARDPROP\n"
+            "    (één rij per eigenschap: CARD_ID, SEQ, GRP, NAME, PARAMS, VALUE) leest\n"
+            "    vCard 2.1, 3.0 en 4.0: regels samengevoegd, escapes weg, QUOTED-PRINTABLE en\n"
+            "    CHARSET gedecodeerd, base64 blijft tekst, X--eigenschappen blijven. Een\n"
+            "    ontbrekend BEGIN/END/VERSION, een regel zonder dubbelepunt of een kaart 3.0/4.0\n"
+            "    zonder FN wordt geweigerd, met vermelding van kaart en regel.\n"
+            "  - FORMAT GEDLINE (één rij per GEDCOM-regel: REC_ID, SEQ, LEVEL, XREF, TAG,\n"
+            "    PATH, VALUE), GEDINDI (XREF, NAME, GIVEN, SURNAME, SEX, BIRT_DATE,\n"
+            "    BIRT_PLAC, DEAT_DATE, DEAT_PLAC), GEDFAM (XREF, HUSB, WIFE, MARR_DATE,\n"
+            "    MARR_PLAC) of GEDCHILD (FAM_XREF, CHIL_XREF, ORD) leest GEDCOM 5.5,\n"
+            "    5.5.1, 5.5.5 en 7.0 in UTF-8, ASCII, UTF-16 of ANSEL (omgezet naar UTF-8):\n"
+            "    CONT/CONC samengevoegd, @@ gedecodeerd, datums als tekst, eigen tags blijven.\n"
+            "    Een verwijzing naar een ontbrekend record blijft en wordt geteld. Geen HEAD of\n"
+            "    TRLR, een sprong in niveau, een dubbel id of een onbekende versie of CHAR wordt\n"
+            "    geweigerd, met vermelding van de regel.\n"
+            "  - FILE importeert nooit in een gedeclareerde PRIMARY-sleutel: een import waarvan\n"
+            "    kolommen daarin zouden komen, wordt vóór de eerste rij geweigerd, en een\n"
+            "    sleutelveld dat het bestand niet heeft, ontstaat bij het toevoegen.\n"
+            "    Importeer een bronsleutel als gewone gegevenskolom.\n" },
+        { MessageId::ExportSqlUsage, "pt-BR",
+            "Uso:\n"
+            "  EXPORTSQL USAGE\n"
+            "  EXPORTSQL PREVIEW <table>\n"
+            "  EXPORTSQL FILE <table> TO <file>\n"
+            "Exemplos:\n"
+            "  EXPORTSQL PREVIEW students\n"
+            "  EXPORTSQL FILE students TO tmp\\students.sql\n"
+            "Notas:\n"
+            "  - EXPORTSQL USAGE retorna antes de tocar em arquivos ou tabelas.\n" },
+        { MessageId::ExportSqlUsage, "nl",
+            "Gebruik:\n"
+            "  EXPORTSQL USAGE\n"
+            "  EXPORTSQL PREVIEW <table>\n"
+            "  EXPORTSQL FILE <table> TO <file>\n"
+            "Voorbeelden:\n"
+            "  EXPORTSQL PREVIEW students\n"
+            "  EXPORTSQL FILE students TO tmp\\students.sql\n"
+            "Opmerkingen:\n"
+            "  - EXPORTSQL USAGE stopt voordat er bestanden of tabellen worden aangeraakt.\n" },
+        { MessageId::ImportSqlInvoked, "pt-BR", "Comando IMPORTSQL chamado\n" },
+        { MessageId::ImportSqlInvoked, "nl", "IMPORTSQL-commando aangeroepen\n" },
+        { MessageId::ImportSqlShortUsage, "pt-BR",
+            "Uso:\n"
+            "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+            "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+        { MessageId::ImportSqlShortUsage, "nl",
+            "Gebruik:\n"
+            "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
+            "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+            "  IMPORTSQL MAP <subcommand> <mapfile>\n" },
+        { MessageId::ImportSqlPreviewMode, "pt-BR", "Modo: PREVIEW\n" },
+        { MessageId::ImportSqlPreviewMode, "nl", "Modus: PREVIEW\n" },
+        { MessageId::ImportSqlFile, "pt-BR", "Arquivo: {arg1}\n" },
+        { MessageId::ImportSqlFile, "nl", "Bestand: {arg1}\n" },
+        { MessageId::ImportSqlValidateMode, "pt-BR", "Modo: VALIDATE\n" },
+        { MessageId::ImportSqlValidateMode, "nl", "Modus: VALIDATE\n" },
+        { MessageId::ImportSqlSchemaMode, "pt-BR", "Modo: SCHEMA\n" },
+        { MessageId::ImportSqlSchemaMode, "nl", "Modus: SCHEMA\n" },
+        { MessageId::ImportSqlSchemaFailed, "pt-BR",
+            "\n"
+            "SCHEMA: FALHOU\n" },
+        { MessageId::ImportSqlSchemaFailed, "nl",
+            "\n"
+            "SCHEMA: MISLUKT\n" },
+        { MessageId::ImportSqlSchemaOk, "pt-BR",
+            "\n"
+            "SCHEMA: OK\n" },
+        { MessageId::ImportSqlSchemaOk, "nl",
+            "\n"
+            "SCHEMA: OK\n" },
+        { MessageId::ImportSqlCreateMode, "pt-BR", "Modo: CREATE\n" },
+        { MessageId::ImportSqlCreateMode, "nl", "Modus: CREATE\n" },
+        { MessageId::ImportSqlTarget, "pt-BR", "Destino: {arg1}\n" },
+        { MessageId::ImportSqlTarget, "nl", "Doel: {arg1}\n" },
+        { MessageId::ImportSqlCreateFailed, "pt-BR",
+            "\n"
+            "CREATE: FALHOU\n" },
+        { MessageId::ImportSqlCreateFailed, "nl",
+            "\n"
+            "CREATE: MISLUKT\n" },
+        { MessageId::ImportSqlCreateSyntax, "pt-BR", "  Sintaxe esperada: IMPORTSQL CREATE <file> TO <table>\n" },
+        { MessageId::ImportSqlCreateSyntax, "nl", "  Verwachte syntaxis: IMPORTSQL CREATE <file> TO <table>\n" },
+        { MessageId::ImportSqlCreateOk, "pt-BR",
+            "\n"
+            "CREATE: OK\n" },
+        { MessageId::ImportSqlCreateOk, "nl",
+            "\n"
+            "CREATE: OK\n" },
+        { MessageId::ImportSqlFileMode, "pt-BR", "Modo: FILE\n" },
+        { MessageId::ImportSqlFileMode, "nl", "Modus: FILE\n" },
+        { MessageId::ImportSqlFileSyntax, "pt-BR", "  Sintaxe esperada: IMPORTSQL FILE <file> TO <table>\n" },
+        { MessageId::ImportSqlFileSyntax, "nl", "  Verwachte syntaxis: IMPORTSQL FILE <file> TO <table>\n" },
+        { MessageId::ImportSqlNullToken, "pt-BR", "Marca NULL: '{arg1}'\n" },
+        { MessageId::ImportSqlNullToken, "nl", "NULL-teken: '{arg1}'\n" },
+        { MessageId::ImportSqlMapMode, "pt-BR", "Modo: MAP\n" },
+        { MessageId::ImportSqlMapMode, "nl", "Modus: MAP\n" },
+        { MessageId::ImportSqlMapCommand, "pt-BR", "Subcomando de MAP: {arg1}\n" },
+        { MessageId::ImportSqlMapCommand, "nl", "MAP-subcommando: {arg1}\n" },
+        { MessageId::ImportSqlMapFile, "pt-BR", "Arquivo MAP: {arg1}\n" },
+        { MessageId::ImportSqlMapFile, "nl", "MAP-bestand: {arg1}\n" },
+        { MessageId::ImportSqlMapPending, "pt-BR", "O ponto de entrada de MAP está instalado (implementação pendente)\n" },
+        { MessageId::ImportSqlMapPending, "nl", "Het MAP-aansluitpunt is geïnstalleerd (implementatie volgt nog)\n" },
+        { MessageId::ImportSqlUnknownCommand, "pt-BR", "Subcomando IMPORTSQL desconhecido: {arg1}\n" },
+        { MessageId::ImportSqlUnknownCommand, "nl", "Onbekend IMPORTSQL-subcommando: {arg1}\n" },
+        { MessageId::ExportSqlInvoked, "pt-BR", "Comando EXPORTSQL chamado\n" },
+        { MessageId::ExportSqlInvoked, "nl", "EXPORTSQL-commando aangeroepen\n" },
+        { MessageId::ImportSqlTable, "pt-BR", "Tabela: {arg1}\n" },
+        { MessageId::ImportSqlTable, "nl", "Tabel: {arg1}\n" },
+        { MessageId::ExportSqlPreviewPending, "pt-BR", "O ponto de entrada de EXPORTSQL PREVIEW está instalado (implementação pendente)\n" },
+        { MessageId::ExportSqlPreviewPending, "nl", "Het EXPORTSQL PREVIEW-aansluitpunt is geïnstalleerd (implementatie volgt nog)\n" },
+        { MessageId::ImportSqlKeyword, "pt-BR", "Palavra-chave: {arg1}\n" },
+        { MessageId::ImportSqlKeyword, "nl", "Sleutelwoord: {arg1}\n" },
+        { MessageId::ExportSqlFilePending, "pt-BR", "O ponto de entrada de EXPORTSQL FILE está instalado (implementação pendente)\n" },
+        { MessageId::ExportSqlFilePending, "nl", "Het EXPORTSQL FILE-aansluitpunt is geïnstalleerd (implementatie volgt nog)\n" },
+        { MessageId::ExportSqlUnknownCommand, "pt-BR", "Subcomando EXPORTSQL desconhecido: {arg1}\n" },
+        { MessageId::ExportSqlUnknownCommand, "nl", "Onbekend EXPORTSQL-subcommando: {arg1}\n" },
+        { MessageId::ExportSqlShortUsage, "pt-BR",
+            "Uso:\n"
+            "  EXPORTSQL PREVIEW <table>\n"
+            "  EXPORTSQL FILE <table> TO <file>\n" },
+        { MessageId::ExportSqlShortUsage, "nl",
+            "Gebruik:\n"
+            "  EXPORTSQL PREVIEW <table>\n"
+            "  EXPORTSQL FILE <table> TO <file>\n" },
+        { MessageId::UserUsage, "pt-BR",
+            "Uso:\n"
+            "  USER LIST | ROLES | PERMS | WHOAMI\n"
+            "  USER PERMS BACKFILL   (proprietário) acrescenta as permissões padrão que faltam\n"
+            "  USER CAN <permission.key> [FOR <member.key>]\n"
+            "                      verifica antes a validade da concessão: uma vencida responde DENY\n"
+            "  USER STORE          mostra a origem (SEED/DBF/DEGRADED), se é gravável e contagens\n"
+            "  USER ORGS           lista as organizações e quais membros pertencem a cada uma\n"
+            "  USER ORG ADD <org.key> [TYPE <type>] [PARENT <org.key>] [name]\n"
+            "  USER ORG BIND <member.key> TO <org.key> | RETIRE <org.key> [TREE] | BACKFILL\n"
+            "  USER ADD <key> [HUMAN|AI|SERVICE] [role.key]   admite um membro (fica salvo)\n"
+            "  USER REQUEST <permission.key> FOR <member.key> [reason]   pede uma permissão limitada\n"
+            "  USER REQUESTS | GRANTS                         lista pendentes / todas as autorizações\n"
+            "  USER APPROVE <id> [HOURS n] | DENY <id> | REVOKE <id>   decisões do proprietário\n"
+            "  USER GRANT <perm> TO <member> [HOURS n] | UNGRANT <perm> FROM <member>   concessão direta do proprietário\n"
+            "  USER DELETE <member.key>   remove um membro (+ seus papéis/exceções/concessões)\n"
+            "  USER LOGIN <member.key> [secret] | LOGOUT | PASSWD <member.key> [secret]\n"
+            "                      no console, omita o segredo: ele é pedido sem aparecer na tela\n"
+            "  USER TOKEN <member.key> [SHOW]   o proprietário renova um token em seu arquivo (SHOW o mostra)\n"
+            "  USER INVITE <member.key> [HOURS n] [MAIL <address>] [HOST <bbs-host>]   proprietário: código\n"
+            "                      de uso único (72h por padrão); no primeiro USER LOGIN com ele, o membro escolhe\n"
+            "                      sua própria senha. HOST: um membro remoto o usa com BBS REMOTE SETUP\n"
+            "                      O e-mail usa o idioma da sessão do remetente.\n"
+            "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   suas próprias preferências\n"
+            "                      salvas (LANGUAGE, COLOR); um login no console as aplica\n"
+            "  USER AS [member.key]   o proprietário atua como um membro (vazio = volta a si mesmo)\n"
+            "  USER ENFORCE <permission.key>   decisão de permissão para o membro que atua\n"
+            "  USER SAVE           proprietário: grava o catálogo de identidades em seu DBF\n"
+            "  USER LOAD [dir]     lê o catálogo de identidades do DBF (somente informa)\n"
+            "  USER VERIFY         proprietário: prova APH-5 de ida e volta em uma pasta temporária privada\n"
+            "Exemplos:\n"
+            "  USER CAN git.push FOR member.derald\n"
+            "  USER CAN source.mutate FOR member.ai.claude.cowork\n" },
+        { MessageId::UserUsage, "nl",
+            "Gebruik:\n"
+            "  USER LIST | ROLES | PERMS | WHOAMI\n"
+            "  USER PERMS BACKFILL   (eigenaar) voegt ontbrekende standaardrechten toe\n"
+            "  USER CAN <permission.key> [FOR <member.key>]\n"
+            "                      controleert eerst de geldigheid: een verlopen toekenning geeft DENY\n"
+            "  USER STORE          toont herkomst (SEED/DBF/DEGRADED), schrijfbaarheid en aantallen\n"
+            "  USER ORGS           toont de organisaties en welke leden erbij horen\n"
+            "  USER ORG ADD <org.key> [TYPE <type>] [PARENT <org.key>] [name]\n"
+            "  USER ORG BIND <member.key> TO <org.key> | RETIRE <org.key> [TREE] | BACKFILL\n"
+            "  USER ADD <key> [HUMAN|AI|SERVICE] [role.key]   laat een lid toe (opgeslagen)\n"
+            "  USER REQUEST <permission.key> FOR <member.key> [reason]   vraagt een beperkt recht aan\n"
+            "  USER REQUESTS | GRANTS                         toont openstaande / alle toestemmingen\n"
+            "  USER APPROVE <id> [HOURS n] | DENY <id> | REVOKE <id>   beslissingen van de eigenaar\n"
+            "  USER GRANT <perm> TO <member> [HOURS n] | UNGRANT <perm> FROM <member>   directe toekenning door de eigenaar\n"
+            "  USER DELETE <member.key>   verwijdert een lid (+ rollen/uitzonderingen/toekenningen)\n"
+            "  USER LOGIN <member.key> [secret] | LOGOUT | PASSWD <member.key> [secret]\n"
+            "                      laat het geheim weg in een console: het wordt gevraagd zonder weergave\n"
+            "  USER TOKEN <member.key> [SHOW]   de eigenaar vernieuwt een token in het tokenbestand (SHOW toont het)\n"
+            "  USER INVITE <member.key> [HOURS n] [MAIL <address>] [HOST <bbs-host>]   eigenaar: eenmalige\n"
+            "                      instelcode (standaard 72h); bij de eerste USER LOGIN daarmee kiest het lid een\n"
+            "                      eigen wachtwoord. HOST: een lid op afstand gebruikt hem met BBS REMOTE SETUP\n"
+            "                      De mail gebruikt de taal van de sessie van de afzender.\n"
+            "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   uw eigen bewaarde\n"
+            "                      voorkeuren (LANGUAGE, COLOR); aanmelden op de console past ze toe\n"
+            "  USER AS [member.key]   de eigenaar handelt als een lid (leeg = terug naar zichzelf)\n"
+            "  USER ENFORCE <permission.key>   beslissing over het recht van het handelende lid\n"
+            "  USER SAVE           eigenaar: schrijft de identiteitscatalogus naar de DBF\n"
+            "  USER LOAD [dir]     leest de identiteitscatalogus uit de DBF (alleen melding)\n"
+            "  USER VERIFY         eigenaar: APH-5-controle heen en terug in een eigen tijdelijke map\n"
+            "Voorbeelden:\n"
+            "  USER CAN git.push FOR member.derald\n"
+            "  USER CAN source.mutate FOR member.ai.claude.cowork\n" },
+        { MessageId::UserCounts, "pt-BR", "  {label}: usuários={users} membros={members} papéis={roles} permissões={perms} permissões_papel={rolePerms} papéis_membro={memberRoles} exceções={overrides} atribuições={assignments} concessões={grants}\n" },
+        { MessageId::UserCounts, "nl", "  {label}: gebruikers={users} leden={members} rollen={roles} rechten={perms} rolrechten={rolePerms} lidrollen={memberRoles} uitzonderingen={overrides} toewijzingen={assignments} toekenningen={grants}\n" },
+        { MessageId::UserSaved, "pt-BR", "salvo" },
+        { MessageId::UserSaved, "nl", "opgeslagen" },
+        { MessageId::UserLoaded, "pt-BR", "carregado" },
+        { MessageId::UserLoaded, "nl", "geladen" },
+        { MessageId::UserActive, "pt-BR", "ativo" },
+        { MessageId::UserActive, "nl", "actief" },
+        { MessageId::UserSavePath, "pt-BR", "USER SAVE: recusado: não aceita um caminho (o catálogo tem um único lugar: {path})\n" },
+        { MessageId::UserSavePath, "nl", "USER SAVE: geweigerd: accepteert geen pad (de catalogus heeft één plaats: {path})\n" },
+        { MessageId::UserSaveRefused, "pt-BR", "USER SAVE: recusado: {detail}\n" },
+        { MessageId::UserSaveRefused, "nl", "USER SAVE: geweigerd: {detail}\n" },
+        { MessageId::UserResult, "pt-BR", "USER {command}: {detail}\n" },
+        { MessageId::UserResult, "nl", "USER {command}: {detail}\n" },
+        { MessageId::UserLoadOk, "pt-BR", "USER LOAD: lido o catálogo de identidades de {path}\n" },
+        { MessageId::UserLoadOk, "nl", "USER LOAD: identiteitscatalogus gelezen uit {path}\n" },
+        { MessageId::UserLoadFailed, "pt-BR", "USER LOAD: FALHOU: {detail}\n" },
+        { MessageId::UserLoadFailed, "nl", "USER LOAD: MISLUKT: {detail}\n" },
+        { MessageId::UserStore, "pt-BR",
+            "Catálogo de identidades\n"
+            "  origem   : {origin}\n"
+            "  gravável : {writable}\n"
+            "  lugar    : {path}\n" },
+        { MessageId::UserStore, "nl",
+            "Identiteitsopslag\n"
+            "  herkomst : {origin}\n"
+            "  schrijven: {writable}\n"
+            "  plaats   : {path}\n" },
+        { MessageId::UserReadOnly, "pt-BR", "não (modo reduzido, somente leitura)" },
+        { MessageId::UserReadOnly, "nl", "nee (beperkte modus, alleen-lezen)" },
+        { MessageId::UserWritable, "pt-BR", "sim" },
+        { MessageId::UserWritable, "nl", "ja" },
+        { MessageId::UserRequested, "pt-BR", "pedida" },
+        { MessageId::UserRequested, "nl", "aangevraagd" },
+        { MessageId::UserGranted, "pt-BR", "concedida" },
+        { MessageId::UserGranted, "nl", "toegekend" },
+        { MessageId::UserDenied, "pt-BR", "negada" },
+        { MessageId::UserDenied, "nl", "afgewezen" },
+        { MessageId::UserExpired, "pt-BR", "vencida" },
+        { MessageId::UserExpired, "nl", "verlopen" },
+        { MessageId::UserRevoked, "pt-BR", "revogada" },
+        { MessageId::UserRevoked, "nl", "ingetrokken" },
+        { MessageId::UserAddUsage, "pt-BR", "USER ADD <member.key> [HUMAN|AI|SERVICE] [role.key]\n" },
+        { MessageId::UserAddUsage, "nl", "USER ADD <member.key> [HUMAN|AI|SERVICE] [role.key]\n" },
+        { MessageId::UserUnknownRole, "pt-BR", "USER ADD: papel desconhecido '{role}'\n" },
+        { MessageId::UserUnknownRole, "nl", "USER ADD: onbekende rol '{role}'\n" },
+        { MessageId::UserOrgsEmpty, "pt-BR",
+            "Sem organizações. Este catálogo é anterior à lista de organizações: execute USER ORG BACKFILL\n"
+            "(somente o proprietário) para aplicar a lista padrão sem tocar nas linhas existentes.\n" },
+        { MessageId::UserOrgsEmpty, "nl",
+            "Geen organisaties. Deze catalogus is ouder dan de organisatielijst: voer USER ORG BACKFILL\n"
+            "uit (alleen de eigenaar) om de standaardlijst toe te passen zonder bestaande rijen te raken.\n" },
+        { MessageId::UserOrgsHeading, "pt-BR", "Organizações:\n" },
+        { MessageId::UserOrgsHeading, "nl", "Organisaties:\n" },
+        { MessageId::UserOrgRow, "pt-BR", "  {key}  ({name})  tipo={type}  id={id}" },
+        { MessageId::UserOrgRow, "nl", "  {key}  ({name})  type={type}  id={id}" },
+        { MessageId::UserOrgParent, "pt-BR", "  acima={parent}" },
+        { MessageId::UserOrgParent, "nl", "  ouder={parent}" },
+        { MessageId::UserOrgRetired, "pt-BR", "  estado=RETIRED" },
+        { MessageId::UserOrgRetired, "nl", "  status=RETIRED" },
+        { MessageId::UserOrgSuspended, "pt-BR", "  estado=SUSPENDED" },
+        { MessageId::UserOrgSuspended, "nl", "  status=SUSPENDED" },
+        { MessageId::UserMemberships, "pt-BR", "Vínculos (org_unit na atribuição sem trabalho):\n" },
+        { MessageId::UserMemberships, "nl", "Lidmaatschappen (org_unit bij de toewijzing zonder werk):\n" },
+        { MessageId::UserUnbound, "pt-BR", "(não vinculado)" },
+        { MessageId::UserUnbound, "nl", "(niet gebonden)" },
+        { MessageId::UserNoneBound, "pt-BR", "  ninguém vinculado; as verificações de independência recusam até vincular membros.\n" },
+        { MessageId::UserNoneBound, "nl", "  niemand gebonden; onafhankelijkheidscontroles weigeren tot er leden zijn gebonden.\n" },
+        { MessageId::UserOrgUsage, "pt-BR",
+            "  USER ORG ADD <org.key> [TYPE <type>] [PARENT <org.key>] [display name]\n"
+            "  USER ORG BIND <member.key> TO <org.key>\n"
+            "  USER ORG RETIRE <org.key> [TREE]\n"
+            "  USER ORG BACKFILL\n" },
+        { MessageId::UserOrgUsage, "nl",
+            "  USER ORG ADD <org.key> [TYPE <type>] [PARENT <org.key>] [display name]\n"
+            "  USER ORG BIND <member.key> TO <org.key>\n"
+            "  USER ORG RETIRE <org.key> [TREE]\n"
+            "  USER ORG BACKFILL\n" },
+        { MessageId::UserOrgAddUsage, "pt-BR", "USER ORG ADD <org.key> [TYPE <type>] [PARENT <org.key>] [display name]\n" },
+        { MessageId::UserOrgAddUsage, "nl", "USER ORG ADD <org.key> [TYPE <type>] [PARENT <org.key>] [display name]\n" },
+        { MessageId::UserOrgType, "pt-BR", "USER ORG ADD: TYPE requer um destes: ORGANIZATION DIVISION DEPARTMENT TEAM COMMITTEE CLASS LAB PARTNER\n" },
+        { MessageId::UserOrgType, "nl", "USER ORG ADD: TYPE vereist een van ORGANIZATION DIVISION DEPARTMENT TEAM COMMITTEE CLASS LAB PARTNER\n" },
+        { MessageId::UserOrgParentMissing, "pt-BR", "USER ORG ADD: PARENT requer a chave de uma organização\n" },
+        { MessageId::UserOrgParentMissing, "nl", "USER ORG ADD: PARENT vereist de sleutel van een organisatie\n" },
+        { MessageId::UserOrgBindUsage, "pt-BR", "USER ORG BIND <member.key> TO <org.key>\n" },
+        { MessageId::UserOrgBindUsage, "nl", "USER ORG BIND <member.key> TO <org.key>\n" },
+        { MessageId::UserOrgRetireUsage, "pt-BR", "USER ORG RETIRE <org.key> [TREE]\n" },
+        { MessageId::UserOrgRetireUsage, "nl", "USER ORG RETIRE <org.key> [TREE]\n" },
+        { MessageId::UserOrgUnknown, "pt-BR", "USER ORG: subcomando desconhecido '{command}'\n" },
+        { MessageId::UserOrgUnknown, "nl", "USER ORG: onbekend subcommando '{command}'\n" },
+        { MessageId::UserRequestUsage, "pt-BR", "USER REQUEST <permission.key> FOR <member.key> [reason]\n" },
+        { MessageId::UserRequestUsage, "nl", "USER REQUEST <permission.key> FOR <member.key> [reason]\n" },
+        { MessageId::UserPending, "pt-BR", "Pedidos pendentes:\n" },
+        { MessageId::UserPending, "nl", "Openstaande aanvragen:\n" },
+        { MessageId::UserGrants, "pt-BR", "Concessões:\n" },
+        { MessageId::UserGrants, "nl", "Toekenningen:\n" },
+        { MessageId::UserExpires, "pt-BR", "  vence@{time}" },
+        { MessageId::UserExpires, "nl", "  verloopt@{time}" },
+        { MessageId::UserNone, "pt-BR", "  (nenhum)\n" },
+        { MessageId::UserNone, "nl", "  (geen)\n" },
+        { MessageId::UserApproveUsage, "pt-BR", "USER APPROVE <grant.id> [HOURS n]\n" },
+        { MessageId::UserApproveUsage, "nl", "USER APPROVE <grant.id> [HOURS n]\n" },
+        { MessageId::UserDecisionUsage, "pt-BR", "USER {command} <grant.id>\n" },
+        { MessageId::UserDecisionUsage, "nl", "USER {command} <grant.id>\n" },
+        { MessageId::UserGrantUsage, "pt-BR", "USER GRANT <permission.key> TO <member.key> [HOURS n]\n" },
+        { MessageId::UserGrantUsage, "nl", "USER GRANT <permission.key> TO <member.key> [HOURS n]\n" },
+        { MessageId::UserUngrantUsage, "pt-BR", "USER UNGRANT <permission.key> FROM <member.key>\n" },
+        { MessageId::UserUngrantUsage, "nl", "USER UNGRANT <permission.key> FROM <member.key>\n" },
+        { MessageId::UserDeleteUsage, "pt-BR", "USER DELETE <member.key>\n" },
+        { MessageId::UserDeleteUsage, "nl", "USER DELETE <member.key>\n" },
+        { MessageId::UserActing, "pt-BR", "WHOAMI: atuando como {member}" },
+        { MessageId::UserActing, "nl", "WHOAMI: handelt als {member}" },
+        { MessageId::UserMemberKind, "pt-BR", "  [{kind}]  papel={role}" },
+        { MessageId::UserMemberKind, "nl", "  [{kind}]  rol={role}" },
+        { MessageId::UserNoRole, "pt-BR", "(nenhum)" },
+        { MessageId::UserNoRole, "nl", "(geen)" },
+        { MessageId::UserUnknownActor, "pt-BR", "  (membro desconhecido)" },
+        { MessageId::UserUnknownActor, "nl", "  (onbekend lid)" },
+        { MessageId::UserOwner, "pt-BR", "  OWNER" },
+        { MessageId::UserOwner, "nl", "  OWNER" },
+        { MessageId::UserLimited, "pt-BR", "  (precisa pedir permissão limitada)" },
+        { MessageId::UserLimited, "nl", "  (moet een beperkt recht aanvragen)" },
+        { MessageId::UserPrincipal, "pt-BR", "  principal : {member}{authentication}" },
+        { MessageId::UserPrincipal, "nl", "  hoofdlid  : {member}{authentication}" },
+        { MessageId::UserAuthenticated, "pt-BR", "  (autenticado)" },
+        { MessageId::UserAuthenticated, "nl", "  (aangemeld)" },
+        { MessageId::UserUnauthenticated, "pt-BR", "  (não autenticado)" },
+        { MessageId::UserUnauthenticated, "nl", "  (niet aangemeld)" },
+        { MessageId::UserInlineWarning, "pt-BR",
+            "  nota: esse segredo ficou no histórico deste console. Da próxima vez, digite\n"
+            "        USER {verb} <member.key> e informe-o no pedido que não o mostra.\n" },
+        { MessageId::UserInlineWarning, "nl",
+            "  opmerking: dat geheim staat nu in de geschiedenis van deze console. Typ voortaan\n"
+            "        USER {verb} <member.key> en voer het in bij de vraag zonder weergave.\n" },
+        { MessageId::UserLoginUsage, "pt-BR", "USER LOGIN <member.key> [secret]\n" },
+        { MessageId::UserLoginUsage, "nl", "USER LOGIN <member.key> [secret]\n" },
+        { MessageId::UserPasswordPrompt, "pt-BR", "Senha: " },
+        { MessageId::UserPasswordPrompt, "nl", "Wachtwoord: " },
+        { MessageId::UserLoginCancelled, "pt-BR", "USER LOGIN: cancelado (não foi possível ler um segredo sem mostrá-lo)\n" },
+        { MessageId::UserLoginCancelled, "nl", "USER LOGIN: geannuleerd (kon geen geheim lezen zonder weergave)\n" },
+        { MessageId::UserChoosePassword, "pt-BR", "Escolha sua senha: " },
+        { MessageId::UserChoosePassword, "nl", "Kies uw wachtwoord: " },
+        { MessageId::UserRepeatPassword, "pt-BR", "Digite-a de novo:        " },
+        { MessageId::UserRepeatPassword, "nl", "Typ het nog eens:        " },
+        { MessageId::UserLoginConsole, "pt-BR", "USER LOGIN: sessão encerrada -- a senha deve ser escolhida no console; o código de configuração ainda vale\n" },
+        { MessageId::UserLoginConsole, "nl", "USER LOGIN: afgemeld -- het wachtwoord moet op de console worden gekozen; de instelcode werkt nog\n" },
+        { MessageId::UserLoginEmpty, "pt-BR", "USER LOGIN: sessão encerrada -- as duas entradas estavam vazias; execute de novo USER LOGIN {member} com o código de configuração\n" },
+        { MessageId::UserLoginEmpty, "nl", "USER LOGIN: afgemeld -- beide invoeren waren leeg; voer USER LOGIN {member} opnieuw uit met de instelcode\n" },
+        { MessageId::UserLoginMismatch, "pt-BR", "USER LOGIN: sessão encerrada -- as duas entradas são diferentes; execute de novo USER LOGIN {member} com o código de configuração\n" },
+        { MessageId::UserLoginMismatch, "nl", "USER LOGIN: afgemeld -- de twee invoeren verschillen; voer USER LOGIN {member} opnieuw uit met de instelcode\n" },
+        { MessageId::UserPasswordSet, "pt-BR", "USER PASSWD: {detail} (o código de configuração não vale mais)\n" },
+        { MessageId::UserPasswordSet, "nl", "USER PASSWD: {detail} (de instelcode werkt niet meer)\n" },
+        { MessageId::UserNoConsole, "pt-BR",
+            "  (nenhum segredo informado, e isto é um script ou uma execução sem console, então\n"
+            "   não havia a quem perguntar; entre pelo prompt interativo)\n" },
+        { MessageId::UserNoConsole, "nl",
+            "  (geen geheim opgegeven, en dit is een script of een uitvoering zonder console, dus er\n"
+            "   was niemand om het te vragen; meld u aan bij de interactieve prompt)\n" },
+        { MessageId::UserPasswdUsage, "pt-BR", "USER PASSWD <member.key> [secret]\n" },
+        { MessageId::UserPasswdUsage, "nl", "USER PASSWD <member.key> [secret]\n" },
+        { MessageId::UserNewSecret, "pt-BR", "Novo segredo: " },
+        { MessageId::UserNewSecret, "nl", "Nieuw geheim: " },
+        { MessageId::UserRepeatSecret, "pt-BR", "Repita-o:  " },
+        { MessageId::UserRepeatSecret, "nl", "Herhaal het:  " },
+        { MessageId::UserPasswdCancelled, "pt-BR", "USER PASSWD: cancelado (não foi possível ler um segredo sem mostrá-lo)\n" },
+        { MessageId::UserPasswdCancelled, "nl", "USER PASSWD: geannuleerd (kon geen geheim lezen zonder weergave)\n" },
+        { MessageId::UserPasswdMismatch, "pt-BR", "USER PASSWD: cancelado (as duas entradas são diferentes; nada mudou)\n" },
+        { MessageId::UserPasswdMismatch, "nl", "USER PASSWD: geannuleerd (de twee invoeren verschillen; er is niets gewijzigd)\n" },
+        { MessageId::UserPasswdEmpty, "pt-BR", "USER PASSWD: cancelado (segredo vazio; nada mudou)\n" },
+        { MessageId::UserPasswdEmpty, "nl", "USER PASSWD: geannuleerd (leeg geheim; er is niets gewijzigd)\n" },
+        { MessageId::UserPasswdConsole, "pt-BR", "USER PASSWD <member.key> [secret]   (nenhum segredo informado nem console para pedi-lo)\n" },
+        { MessageId::UserPasswdConsole, "nl", "USER PASSWD <member.key> [secret]   (geen geheim opgegeven en geen console om het te vragen)\n" },
+        { MessageId::UserRemoteIntro, "pt-BR",
+            "Conectar-se à BBS do DotTalk++\n"
+            "\n"
+            "A BBS funciona no computador do proprietário. Você a acessa pelo Tailscale, uma\n"
+            "rede privada que só você e as máquinas compartilhadas com você podem ver. Nada\n"
+            "fica aberto à internet pública.\n"
+            "\n" },
+        { MessageId::UserRemoteIntro, "nl",
+            "Verbinding maken met de DotTalk++ BBS\n"
+            "\n"
+            "De BBS draait op de computer van de eigenaar. U bereikt haar via Tailscale, een\n"
+            "privénetwerk dat alleen u en de met u gedeelde machines kunnen zien. Er wordt\n"
+            "niets opengezet naar het openbare internet.\n"
+            "\n" },
+        { MessageId::UserRemoteInstall, "pt-BR",
+            "Passo 1 -- Instale o Tailscale\n"
+            "  Acesse https://tailscale.com/download, instale o Tailscale para Windows, inicie-o\n"
+            "  e entre com uma conta sua, usando o endereço para o qual este e-mail foi enviado.\n"
+            "\n" },
+        { MessageId::UserRemoteInstall, "nl",
+            "Stap 1 -- Installeer Tailscale\n"
+            "  Ga naar https://tailscale.com/download, installeer Tailscale voor Windows, start\n"
+            "  het en meld u aan met een eigen account, met het adres waarnaar deze mail ging.\n"
+            "\n" },
+        { MessageId::UserRemoteShare, "pt-BR",
+            "Passo 2 -- Aceite a máquina compartilhada\n"
+            "  O Tailscale avisará por e-mail que uma máquina foi compartilhada com você. Aceite.\n"
+            "  É a única máquina do proprietário que você pode ver, e nela só a BBS é acessível.\n"
+            "  Verifique no PowerShell:\n"
+            "      Test-NetConnection {host} -Port {port}\n"
+            "  \"TcpTestSucceeded : True\" significa que você está conectado. Se o nome não for\n"
+            "  resolvido, use o endereço 100.x.y.z que o Tailscale mostra para essa máquina.\n"
+            "\n" },
+        { MessageId::UserRemoteShare, "nl",
+            "Stap 2 -- Accepteer de gedeelde machine\n"
+            "  Tailscale mailt u dat er een machine met u is gedeeld. Accepteer dat. Het is de\n"
+            "  enige machine van de eigenaar die u kunt zien, en alleen de BBS is er bereikbaar.\n"
+            "  Controleer het in PowerShell:\n"
+            "      Test-NetConnection {host} -Port {port}\n"
+            "  \"TcpTestSucceeded : True\" betekent dat u verbonden bent. Wordt de naam niet\n"
+            "  gevonden, gebruik dan het adres 100.x.y.z dat Tailscale voor die machine toont.\n"
+            "\n" },
+        { MessageId::UserRemoteDownload, "pt-BR",
+            "Passo 3 -- Instale o DotTalk++\n"
+            "  Baixe o ...-windows-x64.zip da beta mais recente e seu .sha256 de\n"
+            "  https://github.com/deraldg/x64base/releases . Verifique no PowerShell com\n"
+            "  Get-FileHash e compare com o arquivo .sha256, descompacte em uma pasta como\n"
+            "  C:\\DotTalkpp e execute dottalkpp.exe.\n"
+            "\n" },
+        { MessageId::UserRemoteDownload, "nl",
+            "Stap 3 -- Installeer DotTalk++\n"
+            "  Download de ...-windows-x64.zip van de nieuwste bèta en de .sha256 van\n"
+            "  https://github.com/deraldg/x64base/releases . Controleer in PowerShell met\n"
+            "  Get-FileHash en vergelijk met het .sha256-bestand, pak uit in een map zoals\n"
+            "  C:\\DotTalkpp en start dottalkpp.exe.\n"
+            "\n" },
+        { MessageId::UserRemotePassword, "pt-BR",
+            "Passo 4 -- Defina sua senha (uma vez)\n"
+            "  No prompt do dottalkpp, digite:\n"
+            "      BBS REMOTE SETUP {host} {member}\n"
+            "  Digite o código de configuração acima (maiúsculas e o hífen não importam) e escolha\n"
+            "  sua própria senha: pelo menos 8 caracteres, sem espaços. Nada do que digitar aparece.\n"
+            "\n" },
+        { MessageId::UserRemotePassword, "nl",
+            "Stap 4 -- Stel uw wachtwoord in (één keer)\n"
+            "  Typ bij de dottalkpp-prompt:\n"
+            "      BBS REMOTE SETUP {host} {member}\n"
+            "  Typ de instelcode hierboven (hoofdletters en het streepje maken niet uit) en kies\n"
+            "  een eigen wachtwoord: minstens 8 tekens, geen spaties. Wat u typt is niet zichtbaar.\n"
+            "\n" },
+        { MessageId::UserRemoteCommands, "pt-BR",
+            "Passo 5 -- Use a BBS\n"
+            "  Da próxima vez, entre com:  BBS REMOTE LOGIN {host} {member}\n"
+            "      BBS REMOTE BOARDS                     lista os quadros\n"
+            "      BBS REMOTE READ <board> LAST 20       lê as últimas mensagens\n"
+            "      BBS REMOTE POST <board> SUBJECT <subject> BODY <text>\n"
+            "  BBS REMOTE sozinho lista todos os comandos. Cada mensagem deve ter uma linha.\n"
+            "\n" },
+        { MessageId::UserRemoteCommands, "nl",
+            "Stap 5 -- Gebruik de BBS\n"
+            "  Meld u de volgende keer aan met:  BBS REMOTE LOGIN {host} {member}\n"
+            "      BBS REMOTE BOARDS                     toont de borden\n"
+            "      BBS REMOTE READ <board> LAST 20       leest de nieuwste berichten\n"
+            "      BBS REMOTE POST <board> SUBJECT <subject> BODY <text>\n"
+            "  BBS REMOTE alleen toont alle commando's. Houd elk bericht op één regel.\n"
+            "\n" },
+        { MessageId::UserRemoteBugs, "pt-BR",
+            "Comunicar erros\n"
+            "  Escreva na BBS ou abra um issue em https://github.com/deraldg/x64base/issues .\n"
+            "  Diga o que digitou, o que esperava, o que aconteceu e a versão que aparece ao\n"
+            "  iniciar o dottalkpp. Nunca publique sua senha.\n"
+            "\n" },
+        { MessageId::UserRemoteBugs, "nl",
+            "Fouten melden\n"
+            "  Schrijf op de BBS, of open een issue op https://github.com/deraldg/x64base/issues .\n"
+            "  Vermeld wat u typte, wat u verwachtte, wat er gebeurde en de versie die bij het\n"
+            "  starten van dottalkpp verschijnt. Plaats nooit uw wachtwoord.\n"
+            "\n" },
+        { MessageId::UserInviteBody, "pt-BR",
+            "Você foi convidado para a beta do x64base / DotTalk++ como {member}.\n"
+            "\n"
+            "Seu código de configuração de uso único: {code}\n"
+            "Funciona uma vez e vence em {hours} horas.\n"
+            "\n" },
+        { MessageId::UserInviteBody, "nl",
+            "U bent uitgenodigd voor de bèta van x64base / DotTalk++ als {member}.\n"
+            "\n"
+            "Uw eenmalige instelcode: {code}\n"
+            "Hij werkt één keer en verloopt over {hours} uur.\n"
+            "\n" },
+        { MessageId::UserLocalSteps, "pt-BR",
+            "Para entrar pela primeira vez:\n"
+            "  1. Inicie o DotTalk++ (datarun.ps1) na máquina que o proprietário preparou para você.\n"
+            "  2. Digite:  USER LOGIN {member}\n"
+            "  3. No pedido de senha, digite o código (maiúsculas e o hífen não importam).\n"
+            "  4. Escolha sua própria senha e digite-a de novo. Ninguém mais a conhece.\n"
+            "\n" },
+        { MessageId::UserLocalSteps, "nl",
+            "De eerste keer aanmelden:\n"
+            "  1. Start DotTalk++ (datarun.ps1) op de machine die de eigenaar voor u heeft ingesteld.\n"
+            "  2. Typ:  USER LOGIN {member}\n"
+            "  3. Typ bij de vraag om het wachtwoord de instelcode (hoofdletters en het streepje maken niet uit).\n"
+            "  4. Kies een eigen wachtwoord en typ het nog eens. Niemand anders kent het.\n"
+            "\n" },
+        { MessageId::UserInviteExpired, "pt-BR", "Se o código vencer ou não funcionar, peça ao proprietário um novo convite.\n" },
+        { MessageId::UserInviteExpired, "nl", "Verloopt de code of werkt hij niet, vraag de eigenaar dan om een nieuwe uitnodiging.\n" },
+        { MessageId::UserInviteSubject, "pt-BR", "Convite para a beta do x64base para {member}" },
+        { MessageId::UserInviteSubject, "nl", "Uitnodiging voor de x64base-bèta voor {member}" },
+        { MessageId::UserInviteUsage, "pt-BR",
+            "USER INVITE <member.key> [HOURS n] [MAIL <address>] [HOST <bbs-host>]\n"
+            "  O e-mail usa o idioma da sessão do remetente.\n" },
+        { MessageId::UserInviteUsage, "nl",
+            "USER INVITE <member.key> [HOURS n] [MAIL <address>] [HOST <bbs-host>]\n"
+            "  De mail gebruikt de taal van de sessie van de afzender.\n" },
+        { MessageId::UserInviteSent, "pt-BR", "USER INVITE: código de configuração enviado por e-mail para {address} (não mostrado aqui)\n" },
+        { MessageId::UserInviteSent, "nl", "USER INVITE: instelcode gemaild naar {address} (hier niet getoond)\n" },
+        { MessageId::UserInviteFailed, "pt-BR", "USER INVITE: o e-mail NÃO foi enviado. Veja a linha SMTP acima. Entregue você mesmo o código ao membro:\n" },
+        { MessageId::UserInviteFailed, "nl", "USER INVITE: de mail is NIET verzonden. Zie de SMTP-regel hierboven. Geef het lid zelf de code:\n" },
+        { MessageId::UserInviteCode, "pt-BR", "  código de configuração: {code}   (mostrado uma única vez; entregue-o ao membro)\n" },
+        { MessageId::UserInviteCode, "nl", "  instelcode: {code}   (wordt één keer getoond; geef hem aan het lid)\n" },
+        { MessageId::UserInviteRemote, "pt-BR", "  ele executa:   BBS REMOTE SETUP {host} {member}   em sua própria máquina, digita o código e escolhe uma senha\n" },
+        { MessageId::UserInviteRemote, "nl", "  het lid voert uit:   BBS REMOTE SETUP {host} {member}   op de eigen machine, typt de code en kiest een wachtwoord\n" },
+        { MessageId::UserInviteLocal, "pt-BR", "  ele executa:   USER LOGIN {member}   , digita o código e escolhe uma senha\n" },
+        { MessageId::UserInviteLocal, "nl", "  het lid voert uit:   USER LOGIN {member}   , typt de code en kiest een wachtwoord\n" },
+        { MessageId::UserTokenUsage, "pt-BR", "USER TOKEN <member.key> [SHOW]\n" },
+        { MessageId::UserTokenUsage, "nl", "USER TOKEN <member.key> [SHOW]\n" },
+        { MessageId::UserTokenOnce, "pt-BR", "  (guarde-o agora; é mostrado uma única vez)\n" },
+        { MessageId::UserTokenOnce, "nl", "  (bewaar het nu; het wordt maar één keer getoond)\n" },
+        { MessageId::UserTokenShow, "pt-BR", "  token: {token}   (login: USER LOGIN {member} {token})\n" },
+        { MessageId::UserTokenShow, "nl", "  token: {token}   (login: USER LOGIN {member} {token})\n" },
+        { MessageId::UserTokenWriteFailed, "pt-BR", "USER TOKEN: recusado: não é possível gravar {path} (nada mudou; o token antigo ainda vale)\n" },
+        { MessageId::UserTokenWriteFailed, "nl", "USER TOKEN: geweigerd: {path} kan niet worden geschreven (niets vernieuwd; het oude token werkt nog)\n" },
+        { MessageId::UserTokenSaveFailed, "pt-BR",
+            "  FALHA ao salvá-lo em {path}. O token antigo do membro não\n"
+            "  vale mais; execute USER TOKEN {member} de novo.\n" },
+        { MessageId::UserTokenSaveFailed, "nl",
+            "  OPSLAAN MISLUKT in {path}. Het oude token van het lid werkt\n"
+            "  niet meer; voer USER TOKEN {member} opnieuw uit.\n" },
+        { MessageId::UserTokenSaved, "pt-BR", "  salvo em {path} ({count} caracteres, sem quebra de linha; não mostrado -- USER TOKEN <member> SHOW o mostra)\n" },
+        { MessageId::UserTokenSaved, "nl", "  opgeslagen in {path} ({count} tekens, geen regeleinde; niet getoond -- USER TOKEN <member> SHOW toont het)\n" },
+        { MessageId::UserEnforceUsage, "pt-BR", "USER ENFORCE <permission.key>\n" },
+        { MessageId::UserEnforceUsage, "nl", "USER ENFORCE <permission.key>\n" },
+        { MessageId::UserEnforce, "pt-BR", "ENFORCE {permission} como {member} : {decision}  ({reason})\n" },
+        { MessageId::UserEnforce, "nl", "ENFORCE {permission} als {member} : {decision}  ({reason})\n" },
+        { MessageId::UserVerifyPath, "pt-BR", "USER VERIFY: recusado: não aceita um caminho (faz ida e volta em uma pasta temporária privada)\n" },
+        { MessageId::UserVerifyPath, "nl", "USER VERIFY: geweigerd: accepteert geen pad (de controle loopt via een eigen tijdelijke map)\n" },
+        { MessageId::UserVerifyRefused, "pt-BR", "USER VERIFY: recusado: {detail}\n" },
+        { MessageId::UserVerifyRefused, "nl", "USER VERIFY: geweigerd: {detail}\n" },
+        { MessageId::UserVerifySaveFailed, "pt-BR", "USER VERIFY: FALHA ao salvar: {detail}\n" },
+        { MessageId::UserVerifySaveFailed, "nl", "USER VERIFY: OPSLAAN MISLUKT: {detail}\n" },
+        { MessageId::UserVerifyLoadFailed, "pt-BR", "USER VERIFY: FALHA ao carregar de novo: {detail}\n" },
+        { MessageId::UserVerifyLoadFailed, "nl", "USER VERIFY: OPNIEUW LADEN MISLUKT: {detail}\n" },
+        { MessageId::UserCountMismatch, "pt-BR", "  DIFERENTE {kind}: {before} != {after}\n" },
+        { MessageId::UserCountMismatch, "nl", "  AFWIJKING {kind}: {before} != {after}\n" },
+        { MessageId::UserProfileMismatch, "pt-BR", "  DIFERENTE usuário {member}: id/chave/perfil não conservados\n" },
+        { MessageId::UserProfileMismatch, "nl", "  AFWIJKING gebruiker {member}: id/sleutel/profiel niet behouden\n" },
+        { MessageId::UserDecisionMismatch, "pt-BR", "  DIFERENTE decisão {member} / {permission}: original={seed} volta={back}\n" },
+        { MessageId::UserDecisionMismatch, "nl", "  AFWIJKING beslissing {member} / {permission}: begin={seed} terug={back}\n" },
+        { MessageId::UserVerifySummary, "pt-BR", "USER VERIFY: {result}  (pasta temporária privada, removida; decisões iguais {agree}/{total})\n" },
+        { MessageId::UserVerifySummary, "nl", "USER VERIFY: {result}  (eigen tijdelijke map, verwijderd; beslissingen gelijk {agree}/{total})\n" },
+        { MessageId::UserMembers, "pt-BR", "Membros ({count}):\n" },
+        { MessageId::UserMembers, "nl", "Leden ({count}):\n" },
+        { MessageId::UserMemberRow, "pt-BR", "  {member}   [{kind}]   papel={role}   perfil={profile}\n" },
+        { MessageId::UserMemberRow, "nl", "  {member}   [{kind}]   rol={role}   profiel={profile}\n" },
+        { MessageId::UserRoles, "pt-BR", "Papéis ({count}):\n" },
+        { MessageId::UserRoles, "nl", "Rollen ({count}):\n" },
+        { MessageId::UserPermissions, "pt-BR", "Permissões ({count}):\n" },
+        { MessageId::UserPermissions, "nl", "Rechten ({count}):\n" },
+        { MessageId::UserApproval, "pt-BR", "   [requer aprovação]" },
+        { MessageId::UserApproval, "nl", "   [vereist goedkeuring]" },
+        { MessageId::UserUnknownPermission, "pt-BR", "USER CAN: permissão desconhecida '{permission}'\n" },
+        { MessageId::UserUnknownPermission, "nl", "USER CAN: onbekend recht '{permission}'\n" },
+        { MessageId::UserUnknownMember, "pt-BR", "USER CAN: membro desconhecido '{member}'\n" },
+        { MessageId::UserUnknownMember, "nl", "USER CAN: onbekend lid '{member}'\n" },
+        { MessageId::UserCan, "pt-BR", "USER CAN {permission} FOR {member} : {decision}  ({reason})\n" },
+        { MessageId::UserCan, "nl", "USER CAN {permission} FOR {member} : {decision}  ({reason})\n" },
+        { MessageId::MaintDocsText, "pt-BR",
+            "MAINT DOCS - Documentação de manutenção\n"
+            "  docs/maintenance/DOCUMENT_INFORMATION_CLASSES_FOR_AI_MAINTENANCE_V1.md\n"
+            "  Os contratos registram regras. Os documentos de arquitetura indicam responsáveis e limites.\n"
+            "  Conserve os comentários do código e @dottalk.usage como evidência da ajuda.\n"
+            "  Registre procedimentos, resultados de testes, riscos restantes e próximas verificações.\n"
+            "  Mantenha os contratos ativos registrados, o estado em dia e as chaves de mensagens estáveis." },
+        { MessageId::MaintDocsText, "nl",
+            "MAINT DOCS - Documentatie voor onderhoud\n"
+            "  docs/maintenance/DOCUMENT_INFORMATION_CLASSES_FOR_AI_MAINTENANCE_V1.md\n"
+            "  Contracten leggen regels vast. Architectuurdocumenten noemen eigenaren en grenzen.\n"
+            "  Bewaar broncommentaar en @dottalk.usage als bewijs voor de commandohulp.\n"
+            "  Leg procedures, testresultaten, resterende risico's en volgende controles vast.\n"
+            "  Houd actieve contracten geregistreerd, de status actueel en berichtsleutels stabiel." },
+        { MessageId::MaintGuiText, "pt-BR",
+            "MAINT GUI - Motor compartilhado DotTalk++ / x64base\n"
+            "  wxWidgets - Área de trabalho nativa\n"
+            "  Python/Tkinter - Protótipos e inspeção\n"
+            "  ArcticTalk/FoxTalk - Interface de terminal (TUI)\n"
+            "  docs/gui/GUI_SYNC_DEVELOPMENT_WORKFLOW_V1.md\n"
+            "  docs/gui/UNIFIED_GUI_CORE_V1.md\n"
+            "  docs/gui/GUI_LOCALIZATION_MESSAGE_CONTRACT_V1.md\n"
+            "  docs/ui/CORE_UI_PRINCIPLES_V1.md\n"
+            "  docs/ui/GUI_THREADING_RAII_CONTRACT_V1.md\n"
+            "  Mensagens da GUI: dottalkpp/data/messaging/gui_messages.csv\n"
+            "  Gerador dos adaptadores C++ e Python: tools/gui/generate_gui_messages.py" },
+        { MessageId::MaintGuiText, "nl",
+            "MAINT GUI - Gedeelde DotTalk++ / x64base-runtime\n"
+            "  wxWidgets - Systeemeigen desktop\n"
+            "  Python/Tkinter - Prototypen en inspectie\n"
+            "  ArcticTalk/FoxTalk - Terminalinterface (TUI)\n"
+            "  docs/gui/GUI_SYNC_DEVELOPMENT_WORKFLOW_V1.md\n"
+            "  docs/gui/UNIFIED_GUI_CORE_V1.md\n"
+            "  docs/gui/GUI_LOCALIZATION_MESSAGE_CONTRACT_V1.md\n"
+            "  docs/ui/CORE_UI_PRINCIPLES_V1.md\n"
+            "  docs/ui/GUI_THREADING_RAII_CONTRACT_V1.md\n"
+            "  GUI-berichten: dottalkpp/data/messaging/gui_messages.csv\n"
+            "  Generator voor C++- en Python-adapters: tools/gui/generate_gui_messages.py" },
+        { MessageId::MaintAiUsageText, "pt-BR",
+            "MAINT AI - Guia somente leitura do AI Portal\n"
+            "  MAINT AI\n"
+            "  MAINT AI USAGE\n"
+            "  MAINT AI STATUS\n"
+            "  MAINT AI DASHBOARD\n"
+            "  MAINT AI ASSIMILATE\n"
+            "  MAINT AI BOOK = MAINT AI ASSIMILATE\n"
+            "  MAINT AI INTAKE\n"
+            "  MAINT AI GATES\n"
+            "  MAINT AI VISIBILITY\n"
+            "  MAINT AI lista referências. Não pode iniciar o portal nem autorizar alterações.\n"
+            "  Nunca importa conversas, varre arquivos, muda filas, edita HELP nem publica manuais." },
+        { MessageId::MaintAiUsageText, "nl",
+            "MAINT AI - Alleen-lezen gids voor AI Portal\n"
+            "  MAINT AI\n"
+            "  MAINT AI USAGE\n"
+            "  MAINT AI STATUS\n"
+            "  MAINT AI DASHBOARD\n"
+            "  MAINT AI ASSIMILATE\n"
+            "  MAINT AI BOOK = MAINT AI ASSIMILATE\n"
+            "  MAINT AI INTAKE\n"
+            "  MAINT AI GATES\n"
+            "  MAINT AI VISIBILITY\n"
+            "  MAINT AI toont verwijzingen. Het kan het portaal niet starten of wijzigingen toestaan.\n"
+            "  Het importeert nooit chats, scant geen bestanden, wijzigt geen wachtrijen of HELP en publiceert geen handleidingen." },
+        { MessageId::MaintAiStatusText, "pt-BR",
+            "MAINT AI STATUS\n"
+            "  AI Portal / AI Friendly\n"
+            "  Instruções iniciais: {readme}\n"
+            "  Visão geral do portal: {portal}\n"
+            "  Python: {portal_script}\n"
+            "  Registro: {registry}\n"
+            "  Orientação: {guidance}\n"
+            "  Material de referência: {reference}\n"
+            "  MAINT AI ASSIMILATE - Ordem de início e passagem\n"
+            "  MAINT AI DASHBOARD - Progresso e revisão" },
+        { MessageId::MaintAiStatusText, "nl",
+            "MAINT AI STATUS\n"
+            "  AI Portal / AI Friendly\n"
+            "  Startinstructies: {readme}\n"
+            "  Portaaloverzicht: {portal}\n"
+            "  Python: {portal_script}\n"
+            "  Register: {registry}\n"
+            "  Richtlijnen: {guidance}\n"
+            "  Naslagmateriaal: {reference}\n"
+            "  MAINT AI ASSIMILATE - Startvolgorde en overdracht\n"
+            "  MAINT AI DASHBOARD - Voortgang en beoordeling" },
+        { MessageId::MaintAiDashboardText, "pt-BR",
+            "MAINT AI DASHBOARD\n"
+            "  Registro de trabalho e revisões: {dashboard}\n"
+            "  Cópia do repositório: {snapshot}\n"
+            "  Verifique a cópia antes de usá-la.\n"
+            "  python {verify} --check\n"
+            "  Verifique datas, revisões abertas, evidências ausentes e diferenças em relação à árvore de trabalho.\n"
+            "  MAINT mostra estas referências sem executar a verificação." },
+        { MessageId::MaintAiDashboardText, "nl",
+            "MAINT AI DASHBOARD\n"
+            "  Werklogboek en beoordelingen: {dashboard}\n"
+            "  Momentopname van de repository: {snapshot}\n"
+            "  Controleer de momentopname voor gebruik.\n"
+            "  python {verify} --check\n"
+            "  Controleer datums, open beoordelingen, ontbrekend bewijs en verschillen met de werkmap.\n"
+            "  MAINT toont deze verwijzingen zonder de controle uit te voeren." },
+        { MessageId::MaintAiAssimilateText, "pt-BR",
+            "MAINT AI ASSIMILATE\n"
+            "  Comece ou retome a partir da base de desenvolvimento.\n"
+            "  1. {readme}\n"
+            "  2. {seed}\n"
+            "  3. {laws}\n"
+            "  4. {snapshot}\n"
+            "  Verifique a cópia e leia a passagem atual de sua tarefa.\n"
+            "  Siga na ordem dada em {readme}. Verifique as evidências e os contratos locais.\n"
+            "  Antes de escrever: {checklist}\n"
+            "  Visão geral do portal: {portal}" },
+        { MessageId::MaintAiAssimilateText, "nl",
+            "MAINT AI ASSIMILATE\n"
+            "  Begin of hervat op de ontwikkelbasis.\n"
+            "  1. {readme}\n"
+            "  2. {seed}\n"
+            "  3. {laws}\n"
+            "  4. {snapshot}\n"
+            "  Controleer de momentopname en lees de huidige overdracht voor uw taak.\n"
+            "  Ga verder in de volgorde van {readme}. Controleer lokaal bewijs en contracten.\n"
+            "  Voor het schrijven: {checklist}\n"
+            "  Portaaloverzicht: {portal}" },
+        { MessageId::MaintAiIntakeText, "pt-BR",
+            "MAINT AI INTAKE\n"
+            "  Fila de revisão: {queue}\n"
+            "  ID, Source, Classification, Candidate route, Evidence anchor, Status, Notes\n"
+            "  Veja as entradas atuais na fila. Resuma os achados reutilizáveis e cite as evidências.\n"
+            "  Prefira destinos existentes. Não ponha conversas completas na fila." },
+        { MessageId::MaintAiIntakeText, "nl",
+            "MAINT AI INTAKE\n"
+            "  Beoordelingslijst: {queue}\n"
+            "  ID, Source, Classification, Candidate route, Evidence anchor, Status, Notes\n"
+            "  Bekijk de actuele items in de lijst. Vat herbruikbare bevindingen samen en noem het bewijs.\n"
+            "  Kies liever bestaande bestemmingen. Zet geen volledige gesprekken in de lijst." },
+        { MessageId::MaintAiGatesText, "pt-BR",
+            "MAINT AI GATES\n"
+            "  1. Anote os achados reutilizáveis.\n"
+            "  2. Identifique o destino e o tipo de evidência.\n"
+            "  3. Resuma o achado para uso futuro.\n"
+            "  4. Cite código, testes ou documentação.\n"
+            "  5. Use um destino existente sempre que possível.\n"
+            "  6. Diga o que a evidência prova antes de aceitar o achado." },
+        { MessageId::MaintAiGatesText, "nl",
+            "MAINT AI GATES\n"
+            "  1. Leg herbruikbare bevindingen vast.\n"
+            "  2. Bepaal de bestemming en het soort bewijs.\n"
+            "  3. Vat de bevinding samen voor later gebruik.\n"
+            "  4. Noem code, tests of documentatie.\n"
+            "  5. Gebruik waar mogelijk een bestaande bestemming.\n"
+            "  6. Zeg wat het bewijs aantoont voordat u de bevinding accepteert." },
+        { MessageId::MaintAiVisibilityText, "pt-BR",
+            "MAINT AI VISIBILITY\n"
+            "  Informe a tarefa, as evidências consultadas e os arquivos ou sistemas usados.\n"
+            "  Separe as alterações propostas do trabalho concluído. Registre onde ficaram os achados.\n"
+            "  Indique o nível de evidência, os testes restantes, as revisões e os passos de publicação.\n"
+            "  {dashboard}" },
+        { MessageId::MaintAiVisibilityText, "nl",
+            "MAINT AI VISIBILITY\n"
+            "  Meld de taak, het geraadpleegde bewijs en de gebruikte bestanden of systemen.\n"
+            "  Scheid voorgestelde wijzigingen van voltooid werk. Leg vast waar bevindingen staan.\n"
+            "  Noem het bewijsniveau, resterende tests, beoordelingen en publicatiestappen.\n"
+            "  {dashboard}" },
+        { MessageId::MaintAiUnknownTopic, "pt-BR", "tópico de AI desconhecido: {topic}" },
+        { MessageId::MaintAiUnknownTopic, "nl", "onbekend AI-onderwerp: {topic}" },
+        { MessageId::MaintContractsUsageText, "pt-BR",
+            "MAINT CONTRACTS - Guia somente leitura dos contratos\n"
+            "  MAINT CONTRACTS\n"
+            "  MAINT CONTRACTS USAGE\n"
+            "  MAINT CONTRACTS STATUS\n"
+            "  MAINT CONTRACTS SCAN\n"
+            "  MAINT CONTRACTS REGISTRY\n"
+            "  MAINT CONTRACTS INTAKE\n"
+            "  MAINT CONTRACTS DRIFT\n"
+            "  MAINT CONTRACTS GATES\n"
+            "  Sem varreduras nem edições. Veja BBOX CONTRACTS para o modelo." },
+        { MessageId::MaintContractsUsageText, "nl",
+            "MAINT CONTRACTS - Alleen-lezen gids voor contracten\n"
+            "  MAINT CONTRACTS\n"
+            "  MAINT CONTRACTS USAGE\n"
+            "  MAINT CONTRACTS STATUS\n"
+            "  MAINT CONTRACTS SCAN\n"
+            "  MAINT CONTRACTS REGISTRY\n"
+            "  MAINT CONTRACTS INTAKE\n"
+            "  MAINT CONTRACTS DRIFT\n"
+            "  MAINT CONTRACTS GATES\n"
+            "  Geen scans of bewerkingen. Zie BBOX CONTRACTS voor het model." },
+        { MessageId::MaintContractsStatusText, "pt-BR",
+            "MAINT CONTRACTS STATUS\n"
+            "  Guia somente leitura: docs/contracts/README.md\n"
+            "  Registro: docs/contracts/CONTRACT_REGISTRY_V1.md\n"
+            "  Ciclo de vida: docs/contracts/CONTRACT_LIFECYCLE_V1.md\n"
+            "  Entrada: docs/contracts/CONTRACT_INTAKE_QUEUE_V1.md\n"
+            "  Varredor: tools/contracts/contract_scan.py" },
+        { MessageId::MaintContractsStatusText, "nl",
+            "MAINT CONTRACTS STATUS\n"
+            "  Alleen-lezen gids: docs/contracts/README.md\n"
+            "  Register: docs/contracts/CONTRACT_REGISTRY_V1.md\n"
+            "  Levenscyclus: docs/contracts/CONTRACT_LIFECYCLE_V1.md\n"
+            "  Intake: docs/contracts/CONTRACT_INTAKE_QUEUE_V1.md\n"
+            "  Scanner: tools/contracts/contract_scan.py" },
+        { MessageId::MaintContractsScanText, "pt-BR",
+            "MAINT CONTRACTS SCAN\n"
+            "  Execute-o à parte, na raiz do repositório, para ver as contagens atuais.\n"
+            "  python tools/contracts/contract_scan.py --summary\n"
+            "  Relatório de referência: docs/contracts/reports/CONTRACT_SCAN_BASELINE_V1.md\n"
+            "  MAINT não executa o varredor." },
+        { MessageId::MaintContractsScanText, "nl",
+            "MAINT CONTRACTS SCAN\n"
+            "  Voer hem apart uit vanuit de hoofdmap van de repository voor actuele aantallen.\n"
+            "  python tools/contracts/contract_scan.py --summary\n"
+            "  Referentierapport: docs/contracts/reports/CONTRACT_SCAN_BASELINE_V1.md\n"
+            "  MAINT voert de scanner niet uit." },
+        { MessageId::MaintContractsRegistryText, "pt-BR",
+            "MAINT CONTRACTS REGISTRY\n"
+            "  docs/contracts/CONTRACT_REGISTRY_V1.md\n"
+            "  Este índice lista os contratos que regem o trabalho futuro.\n"
+            "  Cite um relatório de teste ou de execução antes de afirmar uma verificação em execução." },
+        { MessageId::MaintContractsRegistryText, "nl",
+            "MAINT CONTRACTS REGISTRY\n"
+            "  docs/contracts/CONTRACT_REGISTRY_V1.md\n"
+            "  Deze index toont de contracten die voor toekomstig werk gelden.\n"
+            "  Noem een test- of uitvoeringsrapport voordat u controle tijdens uitvoering claimt." },
+        { MessageId::MaintContractsIntakeText, "pt-BR",
+            "MAINT CONTRACTS INTAKE\n"
+            "  docs/contracts/CONTRACT_INTAKE_QUEUE_V1.md\n"
+            "  Registre aqui os contratos implícitos ou ausentes, para revisão antes do registro." },
+        { MessageId::MaintContractsIntakeText, "nl",
+            "MAINT CONTRACTS INTAKE\n"
+            "  docs/contracts/CONTRACT_INTAKE_QUEUE_V1.md\n"
+            "  Leg impliciete of ontbrekende contracten hier vast, ter beoordeling vóór registratie." },
+        { MessageId::MaintContractsDriftText, "pt-BR",
+            "MAINT CONTRACTS DRIFT\n"
+            "  Procure documentos sem entrada no registro.\n"
+            "  Procure entradas cuja origem o varredor não encontra.\n"
+            "  Contagens atuais: python tools/contracts/contract_scan.py --summary\n"
+            "  Referência: docs/contracts/reports/CONTRACT_SCAN_BASELINE_V1.md" },
+        { MessageId::MaintContractsDriftText, "nl",
+            "MAINT CONTRACTS DRIFT\n"
+            "  Zoek naar documenten zonder item in het register.\n"
+            "  Zoek naar items waarvan de scanner de bron niet vindt.\n"
+            "  Actuele aantallen: python tools/contracts/contract_scan.py --summary\n"
+            "  Referentie: docs/contracts/reports/CONTRACT_SCAN_BASELINE_V1.md" },
+        { MessageId::MaintContractsGatesText, "pt-BR",
+            "MAINT CONTRACTS GATES\n"
+            "  1. Faça o inventário de documentos e marcadores no código.\n"
+            "  2. Relacione os contratos de uso com metacollect e SRCUSAGE.\n"
+            "  3. Classifique cada candidato como ativo, histórico, substituído, recusado ou informativo.\n"
+            "  4. Registre os contratos ativos com seu nível de evidência.\n"
+            "  5. Quando couber, documente os contratos verificados em HELP, SelfDoc ou manualgen." },
+        { MessageId::MaintContractsGatesText, "nl",
+            "MAINT CONTRACTS GATES\n"
+            "  1. Inventariseer documenten en bronmarkeringen.\n"
+            "  2. Breng gebruikscontracten in kaart met metacollect en SRCUSAGE.\n"
+            "  3. Deel elke kandidaat in als actief, historisch, vervangen, afgewezen of informatief.\n"
+            "  4. Registreer actieve contracten met hun bewijsniveau.\n"
+            "  5. Documenteer gecontroleerde contracten waar passend in HELP, SelfDoc of manualgen." },
+        { MessageId::MaintContractsUnknownTopic, "pt-BR", "tópico de CONTRACTS desconhecido: {topic}" },
+        { MessageId::MaintContractsUnknownTopic, "nl", "onbekend CONTRACTS-onderwerp: {topic}" },
+        { MessageId::BBoxContractsLaneText, "pt-BR",
+            "BBOX CONTRACTS\n"
+            "  Entrada: decisões, contratos de uso e regras\n"
+            "    @dottalk.contract, HELP/CMDHELP\n"
+            "  Processo: classificar, registrar, ligar, verificar, adotar e substituir\n"
+            "  Saída: registro, ciclo de vida, fila de entrada, relatórios de varredura e divergências\n"
+            "  MAINT CONTRACTS - Guia somente leitura" },
+        { MessageId::BBoxContractsLaneText, "nl",
+            "BBOX CONTRACTS\n"
+            "  Invoer: besluiten, gebruikscontracten en regels\n"
+            "    @dottalk.contract, HELP/CMDHELP\n"
+            "  Proces: indelen, registreren, koppelen, controleren, aannemen en vervangen\n"
+            "  Uitvoer: register, levenscyclus, intakelijst, scanrapporten en afwijkingen\n"
+            "  MAINT CONTRACTS - Alleen-lezen gids" },
+        { MessageId::TableReadOnlyReason, "pt-BR", "a tabela é somente leitura" },
+        { MessageId::TableReadOnlyReason, "nl", "tabel is alleen-lezen" },
+        { MessageId::PackFileSizeError, "pt-BR", "falha ao obter o tamanho do arquivo: {detail}" },
+        { MessageId::PackFileSizeError, "nl", "bestandsgrootte opvragen mislukt: {detail}" },
+        { MessageId::PackShortFile, "pt-BR", "o arquivo é menor que o cabeçalho" },
+        { MessageId::PackShortFile, "nl", "bestand is kleiner dan de headerlengte" },
+        { MessageId::PackMissingSidecar, "pt-BR", "arquivo memo x64 não encontrado: {path}" },
+        { MessageId::PackMissingSidecar, "nl", "x64-memobestand niet gevonden: {path}" },
+        { MessageId::PackOpenDtxError, "pt-BR", "falha ao abrir o DTX original" },
+        { MessageId::PackOpenDtxError, "nl", "origineel DTX-bestand openen mislukt" },
+        { MessageId::PackCreateDtxError, "pt-BR", "falha ao criar o DTX temporário" },
+        { MessageId::PackCreateDtxError, "nl", "tijdelijk DTX-bestand maken mislukt" },
+        { MessageId::PackMemoOffsetError, "pt-BR", "a posição do campo memo excede o tamanho do registro" },
+        { MessageId::PackMemoOffsetError, "nl", "positie van het memoveld overschrijdt de recordlengte" },
+        { MessageId::PackMemoCreateError, "pt-BR", "falha ao criar o novo objeto memo para o id antigo {id}" },
+        { MessageId::PackMemoCreateError, "nl", "nieuw memo-object maken mislukt voor oud id {id}" },
+        { MessageId::PackFlushError, "pt-BR", "falha ao gravar o {file} compactado" },
+        { MessageId::PackFlushError, "nl", "ingepakte {file} wegschrijven mislukt" },
+        { MessageId::PackPairError, "pt-BR", "falha ao substituir o DBF/DTX original pelo par compactado" },
+        { MessageId::PackPairError, "nl", "originele DBF/DTX vervangen door het ingepakte paar mislukt" },
+        { MessageId::PackUnsupportedMemo, "pt-BR", "recusado -- esta tabela tem campos memo que PACK não consegue decodificar: {fields}. São M(n) com n != 8: o caminho com memos não os vê, e o caminho simples regravaria o DBF sem tocar no arquivo memo -- isso deixaria órfãos os dados das linhas removidas: inacessíveis, ainda no disco e fora do alcance de MEMO GC. Nada foi alterado." },
+        { MessageId::PackUnsupportedMemo, "nl", "geweigerd -- deze tabel heeft memovelden die PACK niet kan decoderen: {fields}. Dat zijn M(n) met n != 8: het pad met memo's ziet ze niet, en het gewone pad zou de DBF herschrijven zonder het memobestand aan te raken -- de gegevens van de verwijderde rijen zouden verweesd raken: onbereikbaar, nog op schijf en niet op te ruimen met MEMO GC. Er is niets gewijzigd." },
+        { MessageId::DeleteReadOnly, "pt-BR", "a tabela é somente leitura." },
+        { MessageId::DeleteReadOnly, "nl", "tabel is alleen-lezen." },
+        { MessageId::DeleteForFailure, "pt-BR", "Erro de DELETE FOR: {detail} (linhas que não puderam ser avaliadas: {count}) - recusado; nada foi excluído." },
+        { MessageId::DeleteForFailure, "nl", "DELETE FOR-fout: {detail} (rijen die niet konden worden geëvalueerd: {count}) - geweigerd; er is niets verwijderd." },
+        { MessageId::RecallForFailure, "pt-BR", "Erro de RECALL FOR: {detail} (linhas que não puderam ser avaliadas: {count}) - recusado; nada foi recuperado." },
+        { MessageId::RecallForFailure, "nl", "RECALL FOR-fout: {detail} (rijen die niet konden worden geëvalueerd: {count}) - geweigerd; er is niets hersteld." },
+        { MessageId::ReplaceLockFailed, "pt-BR", "falha no bloqueio" },
+        { MessageId::ReplaceLockFailed, "nl", "vergrendelen mislukt" },
+        { MessageId::ReplaceBefore, "pt-BR", "WITH requer um valor antes de {word}" },
+        { MessageId::ReplaceBefore, "nl", "WITH heeft een waarde nodig vóór {word}" },
+        { MessageId::ReplaceTwice, "pt-BR", "{word} foi informado duas vezes" },
+        { MessageId::ReplaceTwice, "nl", "{word} is twee keer opgegeven" },
+        { MessageId::ReplaceCondition, "pt-BR", "{word} requer uma condição" },
+        { MessageId::ReplaceCondition, "nl", "{word} heeft een voorwaarde nodig" },
+        { MessageId::ReplaceOneScope, "pt-BR", "só se pode informar um escopo (ALL, REST, NEXT n, RECORD n)" },
+        { MessageId::ReplaceOneScope, "nl", "er mag maar één bereik worden opgegeven (ALL, REST, NEXT n, RECORD n)" },
+        { MessageId::ReplaceNoArgument, "pt-BR", "{word} não aceita argumentos (recebido '{arg}')" },
+        { MessageId::ReplaceNoArgument, "nl", "{word} accepteert geen argument (gekregen '{arg}')" },
+        { MessageId::ReplacePositive, "pt-BR", "{word} requer um número inteiro de 1 ou mais" },
+        { MessageId::ReplacePositive, "nl", "{word} heeft een geheel getal van 1 of meer nodig" },
+        { MessageId::ReplaceRefusal, "pt-BR", "{detail} - recusado; nada foi gravado." },
+        { MessageId::ReplaceRefusal, "nl", "{detail} - geweigerd; er is niets geschreven." },
+        { MessageId::ReplaceMemoScope, "pt-BR", "o campo {field} é um memo ou BLOB, que REPLACE com escopo (ALL/REST/NEXT/RECORD/FOR/WHILE) ainda não grava; use REPLACE em um registro por vez" },
+        { MessageId::ReplaceMemoScope, "nl", "veld {field} is een memo- of BLOB-veld, en REPLACE met bereik (ALL/REST/NEXT/RECORD/FOR/WHILE) schrijft dat nog niet; gebruik REPLACE op één record tegelijk" },
+        { MessageId::ReplaceForFailure, "pt-BR", "Erro de REPLACE FOR: {detail} (linhas que não puderam ser avaliadas: {count}) - recusado; nada foi gravado." },
+        { MessageId::ReplaceForFailure, "nl", "REPLACE FOR-fout: {detail} (rijen die niet konden worden geëvalueerd: {count}) - geweigerd; er is niets geschreven." },
+        { MessageId::ReplaceScopeError, "pt-BR", "erro de escopo: {detail}" },
+        { MessageId::ReplaceScopeError, "nl", "bereikfout: {detail}" },
+        { MessageId::ReplaceForError, "pt-BR", "erro de FOR: {detail}" },
+        { MessageId::ReplaceForError, "nl", "FOR-fout: {detail}" },
+        { MessageId::ReplaceCannotRead, "pt-BR", "não foi possível ler o registro {rn}" },
+        { MessageId::ReplaceCannotRead, "nl", "record {rn} kon niet worden gelezen" },
+        { MessageId::ReplacePredicateError, "pt-BR", "Erro de REPLACE {word}: {detail} (no registro {rn}) - recusado; nada foi gravado." },
+        { MessageId::ReplacePredicateError, "nl", "REPLACE {word}-fout: {detail} (bij record {rn}) - geweigerd; er is niets geschreven." },
+        { MessageId::ReplaceConditionError, "pt-BR", "erro de condição no registro {rn}: {detail}" },
+        { MessageId::ReplaceConditionError, "nl", "voorwaardefout bij record {rn}: {detail}" },
+        { MessageId::ReplaceRecordError, "pt-BR", "registro {rn}: {detail}" },
+        { MessageId::ReplaceRecordError, "nl", "record {rn}: {detail}" },
+        { MessageId::ReplaceNullDenied, "pt-BR", "{field}: o valor é NULL em algumas linhas e o campo não permite NULL" },
+        { MessageId::ReplaceNullDenied, "nl", "{field}: de waarde is NULL in sommige rijen en het veld staat geen NULL toe" },
+        { MessageId::ReplaceNullBuffer, "pt-BR", "{value} não pode ir para o buffer com TABLE ON (execute antes COMMIT ou ROLLBACK)" },
+        { MessageId::ReplaceNullBuffer, "nl", "{value} kan niet worden gebufferd terwijl TABLE-buffering ON is (eerst COMMIT of ROLLBACK)" },
+        { MessageId::ReplaceNullValue, "pt-BR", "um valor NULL" },
+        { MessageId::ReplaceNullValue, "nl", "een NULL-waarde" },
+        { MessageId::ReplaceCapacity, "pt-BR", "{rows} linhas não caberiam no buffer da tabela ({held} de {limit} registros ocupados); execute antes COMMIT ou reduza o escopo" },
+        { MessageId::ReplaceCapacity, "nl", "{rows} rijen passen niet in de tabelbuffer ({held} van {limit} records bezet); eerst COMMIT of een kleiner bereik" },
+        { MessageId::ReplaceWriteReason, "pt-BR", "falha ao gravar" },
+        { MessageId::ReplaceWriteReason, "nl", "schrijven mislukt" },
+        { MessageId::ReplaceStopped, "pt-BR", "parado no registro {rn}: {detail}; registros já gravados: {count}." },
+        { MessageId::ReplaceStopped, "nl", "gestopt bij record {rn}: {detail}; al geschreven records: {count}." },
+        { MessageId::ReplaceStaged, "pt-BR", "parado no registro {rn}: {detail}; registros já preparados: {count} (ROLLBACK os desfaz)." },
+        { MessageId::ReplaceStaged, "nl", "gestopt bij record {rn}: {detail}; al klaargezette records: {count} (ROLLBACK maakt ze ongedaan)." },
+        { MessageId::ReplaceIndexWarning, "pt-BR", "registros gravados, mas {detail}; é preciso REINDEX/REBUILD." },
+        { MessageId::ReplaceIndexWarning, "nl", "records geschreven, maar {detail}; REINDEX/REBUILD nodig." },
+        { MessageId::ReplaceOneIndexWarning, "pt-BR", "registro gravado, mas {detail}; é preciso REINDEX/REBUILD." },
+        { MessageId::ReplaceOneIndexWarning, "nl", "record geschreven, maar {detail}; REINDEX/REBUILD nodig." },
+        { MessageId::ReplaceTotal, "pt-BR", "substituídos: {count}" },
+        { MessageId::ReplaceTotal, "nl", "vervangen: {count}" },
+        { MessageId::ReplaceTotalBuffered, "pt-BR", "substituídos: {count} (no buffer)" },
+        { MessageId::ReplaceTotalBuffered, "nl", "vervangen: {count} (gebufferd)" },
+        { MessageId::ReplaceNullWarning, "pt-BR", "NULL gravado, mas o índice não foi atualizado: {detail}. Considere o índice desatualizado para este campo." },
+        { MessageId::ReplaceNullWarning, "nl", "NULL geschreven, maar de index is niet bijgewerkt: {detail}. Beschouw de index voor dit veld als verouderd." },
+        { MessageId::ReplaceNullDone, "pt-BR", "campo {field} definido como NULL" },
+        { MessageId::ReplaceNullDone, "nl", "veld {field} op NULL gezet" },
+        { MessageId::ReplaceNothing, "pt-BR", "{detail}; nada foi gravado." },
+        { MessageId::ReplaceNothing, "nl", "{detail}; er is niets geschreven." },
+        { MessageId::ReplaceBlobFailure, "pt-BR", "não foi possível avaliar o valor BLOB" },
+        { MessageId::ReplaceBlobFailure, "nl", "de BLOB-waarde kon niet worden geëvalueerd" },
+        { MessageId::ReplaceBlobRefused, "pt-BR", "recusado: {detail}; nada foi gravado." },
+        { MessageId::ReplaceBlobRefused, "nl", "geweigerd: {detail}; er is niets geschreven." },
+        { MessageId::DeleteBufferFull, "pt-BR", "o buffer da tabela está cheio ({limit} registros); execute COMMIT e continue" },
+        { MessageId::DeleteBufferFull, "nl", "tabelbuffer is vol ({limit} records); voer COMMIT uit en ga verder" },
+        { MessageId::CommitSqlActive, "pt-BR", "há uma transação SQL ativa; encerre-a com COMMIT ou ROLLBACK no modo SQL (SET MODE SQL). Um COMMIT nativo aplicaria o buffer e deixaria a transação aberta." },
+        { MessageId::CommitSqlActive, "nl", "er is een SQL-transactie actief; sluit haar af met COMMIT of ROLLBACK in SQL-modus (SET MODE SQL). Een gewone COMMIT zou de buffer doorvoeren en de transactie open laten." },
+        { MessageId::GroupCommitSqlActive, "pt-BR", "há uma transação SQL ativa; encerre-a com COMMIT ou ROLLBACK no modo SQL (SET MODE SQL)." },
+        { MessageId::GroupCommitSqlActive, "nl", "er is een SQL-transactie actief; sluit haar af met COMMIT of ROLLBACK in SQL-modus (SET MODE SQL)." },
+        { MessageId::GroupCommitEngine, "pt-BR", "motor não disponível." },
+        { MessageId::GroupCommitEngine, "nl", "engine niet beschikbaar." },
+        { MessageId::GroupCommitArgument, "pt-BR", "argumento não reconhecido '{arg}'. GROUPCOMMIT USAGE mostra a ajuda." },
+        { MessageId::GroupCommitArgument, "nl", "onbekend argument '{arg}'. GROUPCOMMIT USAGE toont de hulp." },
+        { MessageId::GroupCommitEmpty, "pt-BR", "nenhuma alteração em buffer em nenhuma área." },
+        { MessageId::GroupCommitEmpty, "nl", "geen gebufferde wijzigingen in enig gebied." },
+        { MessageId::GroupCommitRefused, "pt-BR",
+            "RECUSADO -- {detail}.\n"
+            "  NADA foi aplicado e nenhuma decisão de grupo foi gravada. Todos os buffers seguem intactos." },
+        { MessageId::GroupCommitRefused, "nl",
+            "GEWEIGERD -- {detail}.\n"
+            "  Er is NIETS doorgevoerd en er is geen groepsbeslissing geschreven. Elke buffer is ongewijzigd." },
+        { MessageId::GroupCommitDone, "pt-BR", "tabelas confirmadas como um grupo: {tables}, registros aplicados: {ok}{failed}." },
+        { MessageId::GroupCommitDone, "nl", "tabellen als één groep vastgelegd: {tables}, doorgevoerde records: {ok}{failed}." },
+        { MessageId::GroupCommitFailedCount, "pt-BR", ", falhas: {count}" },
+        { MessageId::GroupCommitFailedCount, "nl", ", mislukt: {count}" },
+        { MessageId::GroupCommitNote, "pt-BR", "  NOTA: {detail}." },
+        { MessageId::GroupCommitNote, "nl", "  OPMERKING: {detail}." },
+        { MessageId::CommitDefaultFailed, "pt-BR", "não foi possível pôr um valor DEFAULT no buffer ou no diário" },
+        { MessageId::CommitDefaultFailed, "nl", "een DEFAULT-waarde kon niet worden gebufferd of in het journaal gezet" },
+        { MessageId::CommitInsertLock, "pt-BR", "recusado -- não foi possível bloquear a tabela{detail}; nada foi gravado e o buffer foi mantido." },
+        { MessageId::CommitInsertLock, "nl", "geweigerd -- de tabel kon niet worden vergrendeld{detail}; er is niets geschreven en de buffer blijft." },
+        { MessageId::CommitKeyCheck, "pt-BR", "não foi possível executar a verificação de chaves: {detail}" },
+        { MessageId::CommitKeyCheck, "nl", "de sleutelcontrole kon niet worden uitgevoerd: {detail}" },
+        { MessageId::CommitKeyRefusal, "pt-BR", "recusado -- {detail}; o buffer foi mantido." },
+        { MessageId::CommitKeyRefusal, "nl", "geweigerd -- {detail}; de buffer blijft." },
+        { MessageId::CommitReason, "pt-BR", " (motivo {reason})" },
+        { MessageId::CommitReason, "nl", " (reden {reason})" },
+        { MessageId::CommitFlushFailed, "pt-BR", "falha ao descarregar" },
+        { MessageId::CommitFlushFailed, "nl", "wegschrijven mislukt" },
+        { MessageId::CommitSyncFailed, "pt-BR", "falha ao sincronizar" },
+        { MessageId::CommitSyncFailed, "nl", "synchroniseren mislukt" },
+        { MessageId::CommitMemoRefusal, "pt-BR", "recusado -- não foi possível tornar durável o armazenamento de memos antes da decisão ({detail}); nada foi gravado e o buffer foi mantido." },
+        { MessageId::CommitMemoRefusal, "nl", "geweigerd -- de memo-opslag kon niet duurzaam worden gemaakt vóór de commitbeslissing ({detail}); er is niets geschreven en de buffer blijft." },
+        { MessageId::CommitMemoFlushStep, "pt-BR", "descarga do memo: {detail}" },
+        { MessageId::CommitMemoFlushStep, "nl", "memo wegschrijven: {detail}" },
+        { MessageId::CommitMemoSyncStep, "pt-BR", "sincronização do memo: {detail}" },
+        { MessageId::CommitMemoSyncStep, "nl", "memo synchroniseren: {detail}" },
+        { MessageId::CommitTableSyncStep, "pt-BR", "sincronização da tabela: {detail}" },
+        { MessageId::CommitTableSyncStep, "nl", "tabel synchroniseren: {detail}" },
+        { MessageId::CommitIndexCommitStep, "pt-BR", "confirmação do índice: {detail}" },
+        { MessageId::CommitIndexCommitStep, "nl", "index vastleggen: {detail}" },
+        { MessageId::CommitIndexSaveStep, "pt-BR", "salvamento do índice: {detail}" },
+        { MessageId::CommitIndexSaveStep, "nl", "index opslaan: {detail}" },
+        { MessageId::CommitIndexReopenStep, "pt-BR", "reabertura do índice: {detail}" },
+        { MessageId::CommitIndexReopenStep, "nl", "index opnieuw openen: {detail}" },
+        { MessageId::CommitJournalChunk, "pt-BR", "registro de bloco do diário" },
+        { MessageId::CommitJournalChunk, "nl", "blokrecord in het journaal" },
+        { MessageId::CommitCheckpoint, "pt-BR", "parado após {ok} linhas -- falha no ponto de controle do bloco ({detail}). {left} linhas seguem no buffer e o diário foi mantido: execute COMMIT de novo para terminar, ou USE o aplica." },
+        { MessageId::CommitCheckpoint, "nl", "gestopt na {ok} rijen -- controlepunt van het blok mislukt ({detail}). {left} rijen blijven gebufferd en het journaal blijft: voer opnieuw COMMIT uit om af te ronden, of USE past het toe." },
+        { MessageId::CommitPaused, "pt-BR", "em pausa após o bloco {chunk} -- não foi possível bloquear a tabela de novo{detail}. {left} linhas seguem no buffer e o diário foi mantido: execute COMMIT de novo para terminar." },
+        { MessageId::CommitPaused, "nl", "gepauzeerd na blok {chunk} -- de tabel kon niet opnieuw worden vergrendeld{detail}. {left} rijen blijven gebufferd en het journaal blijft: voer opnieuw COMMIT uit om af te ronden." },
+        { MessageId::CommitKeepJournal, "pt-BR", "o diário desta confirmação em blocos foi mantido, então esta área segue com diário até ela terminar (COMMIT de novo, ou USE da tabela para aplicá-lo)." },
+        { MessageId::CommitKeepJournal, "nl", "het journaal van deze commit in blokken blijft, dus dit gebied houdt een journaal tot de commit klaar is (opnieuw COMMIT, of USE de tabel om het toe te passen)." },
+        { MessageId::CommitSingleChunk, "pt-BR", "nota -- não foi possível abrir o diário para confirmar em blocos; aplicando em um só bloco." },
+        { MessageId::CommitSingleChunk, "nl", "opmerking -- het journaal voor een commit in blokken kon niet worden geopend; alles wordt als één blok doorgevoerd." },
+        { MessageId::GroupCommitPassOne, "pt-BR", "grupo interrompido na passagem 1 -- um membro recusou antes de qualquer gravação durável" },
+        { MessageId::GroupCommitPassOne, "nl", "groep afgebroken in ronde 1 -- een lid weigerde vóór enige duurzame schrijfactie" },
+        { MessageId::GroupCommitMarker, "pt-BR", "confirmação interrompida -- não foi possível tornar durável a marca de gravação antecipada da tabela" },
+        { MessageId::GroupCommitMarker, "nl", "commit afgebroken -- het write-ahead-commitmerk van de tabel kon niet duurzaam worden gemaakt" },
+        { MessageId::GroupCommitReplay, "pt-BR", "a confirmação é durável e a tabela não terminou de ser aplicada; seu diário se aplica no próximo USE" },
+        { MessageId::GroupCommitReplay, "nl", "de commit is duurzaam en de tabel is niet volledig doorgevoerd; het journaal wordt bij de volgende USE toegepast" },
+        { MessageId::GroupCommitPassTwo, "pt-BR", "grupo interrompido na passagem 2 -- um membro não conseguiu se preparar de forma durável; nenhuma decisão foi gravada" },
+        { MessageId::GroupCommitPassTwo, "nl", "groep afgebroken in ronde 2 -- een lid kon zich niet duurzaam voorbereiden; er is geen beslissing geschreven" },
+        { MessageId::GroupCommitDecision, "pt-BR", "grupo interrompido na decisão -- {detail}" },
+        { MessageId::GroupCommitDecision, "nl", "groep afgebroken bij de beslissing -- {detail}" },
+        { MessageId::GroupCommitMemberReplay, "pt-BR", "o grupo foi CONFIRMADO e um membro não terminou de ser aplicado; seu diário se aplica no próximo USE" },
+        { MessageId::GroupCommitMemberReplay, "nl", "de groep is VASTGELEGD en een lid is niet volledig doorgevoerd; het journaal wordt bij de volgende USE toegepast" },
+        { MessageId::CommitFlushWarning, "pt-BR", "aviso -- {ok} registros aplicados, mas não foi possível descarregar os memos ({detail}); o diário foi MANTIDO e se aplica no próximo USE" },
+        { MessageId::CommitFlushWarning, "nl", "waarschuwing -- {ok} records doorgevoerd, maar de memo-opslag kon niet worden weggeschreven ({detail}); het herstellogboek BLIJFT en wordt bij de volgende USE toegepast" },
+        { MessageId::CommitMemoSyncWarning, "pt-BR", "aviso -- {ok} registros aplicados, mas os memos não foram sincronizados com o disco ({detail}); o diário foi MANTIDO e se aplica no próximo USE" },
+        { MessageId::CommitMemoSyncWarning, "nl", "waarschuwing -- {ok} records doorgevoerd, maar de memo-opslag is niet naar schijf gesynchroniseerd ({detail}); het herstellogboek BLIJFT en wordt bij de volgende USE toegepast" },
+        { MessageId::CommitTableSyncWarning, "pt-BR", "aviso -- {ok} registros aplicados, mas a tabela não foi sincronizada com o disco ({detail}); o diário foi MANTIDO e se aplica no próximo USE" },
+        { MessageId::CommitTableSyncWarning, "nl", "waarschuwing -- {ok} records doorgevoerd, maar de tabel is niet naar schijf gesynchroniseerd ({detail}); het herstellogboek BLIJFT en wordt bij de volgende USE toegepast" },
+        { MessageId::GroupCommitUsageText, "pt-BR",
+            "GROUPCOMMIT -- confirma todas as áreas com buffer como UMA decisão atômica.\n"
+            "  GROUPCOMMIT              confirma todas as áreas alteradas como um grupo\n"
+            "  GROUPCOMMIT AUTO         reconstrói índices sem perguntar (padrão)\n"
+            "  GROUPCOMMIT MANUAL       pergunta antes de reconstruir índices\n"
+            "  GROUPCOMMIT USAGE        este texto\n"
+            "\n"
+            "Os argumentos podem vir em qualquer ordem; o ÚLTIMO entre AUTO e MANUAL vale. Um\n"
+            "argumento não reconhecido é RECUSADO e nada é confirmado.\n"
+            "\n"
+            "Diferente de COMMIT ALL, que confirma cada área por separado, uma queda\n"
+            "durante GROUPCOMMIT deixa TODOS os membros aplicados ou NENHUM.\n"
+            "\n"
+            "REQUER 'TABLE BUFFER ON PERSISTENT' para que essa garantia resista a uma\n"
+            "queda de energia, e o ON é essencial: 'TABLE BUFFER PERSISTENT' sozinho\n"
+            "escolhe o modo SEM ativar o buffer, então nenhum diário é aberto e\n"
+            "não há nada para recuperar. No RamOnly padrão não há diário.\n"
+            "\n"
+            "SE UM MEMBRO NÃO TERMINA DE SER APLICADO, o grupo ainda assim foi CONFIRMADO, e\n"
+            "o diário desse membro se aplica no próximo USE de sua tabela. Seu buffer fica\n"
+            "com uma cópia de uma transação JÁ confirmada, por isso COMMIT é recusado,\n"
+            "e CLOSE, USE e QUIT perguntam e cancelam.\n"
+            "ROLLBACK é a saída: descarta o buffer antigo e MANTÉM o\n"
+            "diário, que é o que permite ao próximo USE terminar a transação." },
+        { MessageId::GroupCommitUsageText, "nl",
+            "GROUPCOMMIT -- legt elk gebufferd gebied vast als ÉÉN ondeelbare beslissing.\n"
+            "  GROUPCOMMIT              legt alle gewijzigde gebieden als één groep vast\n"
+            "  GROUPCOMMIT AUTO         bouwt indexen opnieuw op zonder te vragen (standaard)\n"
+            "  GROUPCOMMIT MANUAL       vraagt vóór het opnieuw opbouwen van indexen\n"
+            "  GROUPCOMMIT USAGE        deze tekst\n"
+            "\n"
+            "Argumenten mogen in elke volgorde; de LAATSTE van AUTO/MANUAL telt. Een\n"
+            "onbekend argument wordt GEWEIGERD en er wordt niets vastgelegd.\n"
+            "\n"
+            "Anders dan bij COMMIT ALL, dat elk gebied apart vastlegt, laat een crash\n"
+            "tijdens GROUPCOMMIT ofwel ALLE leden doorgevoerd achter, of GEEN.\n"
+            "\n"
+            "VEREIST 'TABLE BUFFER ON PERSISTENT' om die garantie een stroomuitval te laten\n"
+            "doorstaan, en ON is wezenlijk: 'TABLE BUFFER PERSISTENT' alleen kiest de\n"
+            "modus ZONDER de buffer in te schakelen, dus er gaat geen journaal open en\n"
+            "er valt niets te herstellen. In het standaard RamOnly is er geen logboek.\n"
+            "\n"
+            "ALS EEN LID NIET VOLLEDIG IS DOORGEVOERD, is de groep toch VASTGELEGD, en het\n"
+            "journaal van dat lid wordt bij de volgende USE van de tabel toegepast. De buffer\n"
+            "houdt een kopie van een transactie die AL is vastgelegd, dus COMMIT wordt\n"
+            "geweigerd, en CLOSE, USE en QUIT vragen elk om bevestiging en annuleren.\n"
+            "ROLLBACK is de uitweg: het verwerpt de oude buffer en BEWAART het\n"
+            "journaal, waardoor de volgende USE de transactie kan afronden." },
+        { MessageId::CommitVerdictComplete, "pt-BR", "as alterações em buffer foram confirmadas" },
+        { MessageId::CommitVerdictComplete, "nl", "de gebufferde wijzigingen zijn vastgelegd" },
+        { MessageId::CommitVerdictEmpty, "pt-BR", "não havia alterações em buffer para confirmar" },
+        { MessageId::CommitVerdictEmpty, "nl", "er waren geen gebufferde wijzigingen om vast te leggen" },
+        { MessageId::CommitVerdictPartial, "pt-BR", "COMMIT aplicou {ok} registros e não conseguiu aplicar {fail}; as alterações não aplicadas seguem no buffer" },
+        { MessageId::CommitVerdictPartial, "nl", "COMMIT voerde {ok} records door en kon er {fail} niet doorvoeren; die wijzigingen zijn nog gebufferd" },
+        { MessageId::CommitVerdictFinalize, "pt-BR", "COMMIT aplicou os registros, mas uma etapa final falhou (memo, índice ou diário); as alterações voltaram ao buffer" },
+        { MessageId::CommitVerdictFinalize, "nl", "COMMIT voerde de records door, maar een afrondende stap mislukte (memo, index of journaal); de gebufferde wijzigingen zijn hersteld" },
+        { MessageId::CommitVerdictTrigger, "pt-BR", "um gatilho BEFORE recusou a confirmação; nada foi aplicado e as alterações seguem no buffer" },
+        { MessageId::CommitVerdictTrigger, "nl", "een BEFORE-trigger weigerde de commit; er is niets doorgevoerd en de wijzigingen zijn nog gebufferd" },
+        { MessageId::CommitVerdictRule, "pt-BR", "uma linha nova deixa um campo REQUIRED sem valor; nada foi aplicado e as alterações seguem no buffer" },
+        { MessageId::CommitVerdictRule, "nl", "een nieuwe rij laat een REQUIRED-veld zonder waarde; er is niets doorgevoerd en de wijzigingen zijn nog gebufferd" },
+        { MessageId::CommitVerdictArea, "pt-BR", "não foi possível determinar a área de trabalho com as alterações em buffer; nada foi tentado" },
+        { MessageId::CommitVerdictArea, "nl", "het werkgebied met de gebufferde wijzigingen kon niet worden bepaald; er is niets geprobeerd" },
+        { MessageId::CommitVerdictUnknown, "pt-BR", "COMMIT informou um resultado desconhecido" },
+        { MessageId::CommitVerdictUnknown, "nl", "COMMIT meldde een onbekend resultaat" },
+        { MessageId::SqlDmlNoFile, "pt-BR", "Nenhum arquivo aberto" },
+        { MessageId::SqlDmlNoFile, "nl", "Geen bestand geopend" },
+        { MessageId::SqlDmlUnknownField, "pt-BR", "campo desconhecido {field}" },
+        { MessageId::SqlDmlUnknownField, "nl", "onbekend veld {field}" },
+        { MessageId::SqlDmlKeyCheck, "pt-BR", "não foi possível executar a verificação de chaves: {detail}" },
+        { MessageId::SqlDmlKeyCheck, "nl", "de sleutelcontrole kon niet worden uitgevoerd: {detail}" },
+        { MessageId::SqlDmlDetail, "pt-BR", "{detail}" },
+        { MessageId::SqlDmlDetail, "nl", "{detail}" },
+        { MessageId::SqlInsertSyntax, "pt-BR", "sintaxe de INSERT" },
+        { MessageId::SqlInsertSyntax, "nl", "INSERT-syntaxis" },
+        { MessageId::SqlInsertFields, "pt-BR", "lista de campos incorreta" },
+        { MessageId::SqlInsertFields, "nl", "onjuiste veldenlijst" },
+        { MessageId::SqlInsertValues, "pt-BR", "esperava-se VALUES" },
+        { MessageId::SqlInsertValues, "nl", "VALUES verwacht" },
+        { MessageId::SqlInsertTuple, "pt-BR", "tupla de VALUES incorreta" },
+        { MessageId::SqlInsertTuple, "nl", "onjuiste VALUES-tuple" },
+        { MessageId::SqlInsertMismatch, "pt-BR", "o número de campos e de valores não coincide" },
+        { MessageId::SqlInsertMismatch, "nl", "het aantal velden en waarden verschilt" },
+        { MessageId::SqlInsertAssignment, "pt-BR", "esperava-se nome=valor" },
+        { MessageId::SqlInsertAssignment, "nl", "naam=waarde verwacht" },
+        { MessageId::SqlInsertLocked, "pt-BR", "tabela bloqueada ({detail})" },
+        { MessageId::SqlInsertLocked, "nl", "tabel vergrendeld ({detail})" },
+        { MessageId::SqlInsertLockExists, "pt-BR", "já existe um bloqueio" },
+        { MessageId::SqlInsertLockExists, "nl", "vergrendeling bestaat al" },
+        { MessageId::SqlInsertAppend, "pt-BR", "APPEND falhou" },
+        { MessageId::SqlInsertAppend, "nl", "APPEND mislukt" },
+        { MessageId::SqlInsertWrite, "pt-BR", "falha ao gravar" },
+        { MessageId::SqlInsertWrite, "nl", "schrijven mislukt" },
+        { MessageId::SqlInsertCount, "pt-BR", "linhas inseridas: {count}" },
+        { MessageId::SqlInsertCount, "nl", "ingevoegde rijen: {count}" },
+        { MessageId::SqlUpdateSyntax, "pt-BR", "Sintaxe de UPDATE: UPDATE SET f=v[,..] [WHERE expr]" },
+        { MessageId::SqlUpdateSyntax, "nl", "UPDATE-syntaxis: UPDATE SET f=v[,..] [WHERE expr]" },
+        { MessageId::SqlUpdateExpectedSet, "pt-BR", "esperava-se SET" },
+        { MessageId::SqlUpdateExpectedSet, "nl", "SET verwacht" },
+        { MessageId::SqlUpdateBadSet, "pt-BR", "lista SET incorreta" },
+        { MessageId::SqlUpdateBadSet, "nl", "onjuiste SET-lijst" },
+        { MessageId::SqlUpdateRead, "pt-BR", "não foi possível ler o registro {recno}" },
+        { MessageId::SqlUpdateRead, "nl", "record {recno} kon niet worden gelezen" },
+        { MessageId::SqlUpdateWrite, "pt-BR", "falha ao gravar no registro {recno}" },
+        { MessageId::SqlUpdateWrite, "nl", "schrijven mislukt bij record {recno}" },
+        { MessageId::SqlUpdateCount, "pt-BR", "linhas atualizadas: {count} (lidas {scanned})" },
+        { MessageId::SqlUpdateCount, "nl", "bijgewerkte rijen: {count} (gelezen {scanned})" },
+        { MessageId::SqlEraseSyntax, "pt-BR", "Sintaxe de SQLERASE: SQLERASE FROM <table> WHERE <expr>" },
+        { MessageId::SqlEraseSyntax, "nl", "SQLERASE-syntaxis: SQLERASE FROM <table> WHERE <expr>" },
+        { MessageId::SqlEraseWhere, "pt-BR", "SQLERASE requer WHERE" },
+        { MessageId::SqlEraseWhere, "nl", "SQLERASE vereist WHERE" },
+        { MessageId::SqlEraseCount, "pt-BR", "linhas excluídas: {count} (lidas {scanned})" },
+        { MessageId::SqlEraseCount, "nl", "verwijderde rijen: {count} (gelezen {scanned})" },
+        { MessageId::SqlInsertUsageText, "pt-BR",
+            "Uso:\n"
+            "  INSERT USAGE\n"
+            "  INSERT (<field-list>) VALUES (<value-list>)\n"
+            "  INSERT <field>=<value> [, <field>=<value> ...]\n"
+            "Exemplos:\n"
+            "  INSERT (SID,LNAME,FNAME) VALUES (999,\"SMITH\",\"JANE\")\n"
+            "  INSERT SID=999, LNAME=\"SMITH\", FNAME=\"JANE\"\n"
+            "Notas:\n"
+            "  - INSERT USAGE não requer uma tabela aberta.\n"
+            "  - INSERT acrescenta um registro novo." },
+        { MessageId::SqlInsertUsageText, "nl",
+            "Gebruik:\n"
+            "  INSERT USAGE\n"
+            "  INSERT (<field-list>) VALUES (<value-list>)\n"
+            "  INSERT <field>=<value> [, <field>=<value> ...]\n"
+            "Voorbeelden:\n"
+            "  INSERT (SID,LNAME,FNAME) VALUES (999,\"SMITH\",\"JANE\")\n"
+            "  INSERT SID=999, LNAME=\"SMITH\", FNAME=\"JANE\"\n"
+            "Opmerkingen:\n"
+            "  - INSERT USAGE vereist geen geopende tabel.\n"
+            "  - INSERT voegt een nieuw record toe." },
+        { MessageId::SqlUpdateUsageText, "pt-BR",
+            "Uso:\n"
+            "  UPDATE USAGE\n"
+            "  UPDATE SET <field>=<value>[, ...] [WHERE <expr>]\n"
+            "Exemplos:\n"
+            "  UPDATE SET GPA=3.5 WHERE SID = 1001\n"
+            "  UPDATE SET MAJOR=\"CSCI\" WHERE MAJOR = \"CS\"\n"
+            "Notas:\n"
+            "  - UPDATE USAGE não requer uma tabela aberta.\n"
+            "  - UPDATE altera os dados da tabela; use WHERE com intenção." },
+        { MessageId::SqlUpdateUsageText, "nl",
+            "Gebruik:\n"
+            "  UPDATE USAGE\n"
+            "  UPDATE SET <field>=<value>[, ...] [WHERE <expr>]\n"
+            "Voorbeelden:\n"
+            "  UPDATE SET GPA=3.5 WHERE SID = 1001\n"
+            "  UPDATE SET MAJOR=\"CSCI\" WHERE MAJOR = \"CS\"\n"
+            "Opmerkingen:\n"
+            "  - UPDATE USAGE vereist geen geopende tabel.\n"
+            "  - UPDATE wijzigt tabelgegevens; gebruik WHERE bewust." },
+        { MessageId::SqlEraseUsageText, "pt-BR",
+            "Uso:\n"
+            "  SQLERASE USAGE\n"
+            "  SQLERASE FROM <table> WHERE <expr>\n"
+            "Exemplos:\n"
+            "  SQLERASE FROM STUDENTS WHERE SID = 1001\n"
+            "  SQLERASE FROM STUDENTS WHERE GPA < 1.0\n"
+            "Notas:\n"
+            "  - SQLERASE USAGE não requer uma tabela aberta.\n"
+            "  - SQLERASE requer WHERE e marca os registros correspondentes como excluídos.\n"
+            "  - FROM deve indicar a tabela aberta, com ou sem .dbf. Maiúsculas e minúsculas não importam. Caminhos e aliases não são aceitos." },
+        { MessageId::SqlEraseUsageText, "nl",
+            "Gebruik:\n"
+            "  SQLERASE USAGE\n"
+            "  SQLERASE FROM <table> WHERE <expr>\n"
+            "Voorbeelden:\n"
+            "  SQLERASE FROM STUDENTS WHERE SID = 1001\n"
+            "  SQLERASE FROM STUDENTS WHERE GPA < 1.0\n"
+            "Opmerkingen:\n"
+            "  - SQLERASE USAGE vereist geen geopende tabel.\n"
+            "  - SQLERASE vereist WHERE en markeert passende records als verwijderd.\n"
+            "  - FROM moet de open tabel noemen, met of zonder .dbf. Hoofdletters maken niet uit. Paden en aliassen worden niet geaccepteerd." },
+        { MessageId::SqlEraseTargetMismatch, "pt-BR", "ERASE: recusado -- FROM indica {target}, mas a tabela aberta é {open}; nada foi excluído." },
+        { MessageId::SqlEraseTargetMismatch, "nl", "ERASE: geweigerd -- FROM noemt {target}, maar de open tabel is {open}; er is niets verwijderd." },
+        { MessageId::AppendRuleRefusal, "pt-BR", "recusado -- {detail}. Nada foi acrescentado." },
+        { MessageId::AppendRuleRefusal, "nl", "geweigerd -- {detail}. Er is niets toegevoegd." },
+        { MessageId::AppendRuleHint, "pt-BR", "  Use TABLE ON, APPEND, REPLACE, COMMIT, ou SQLSEL INSERT com um valor." },
+        { MessageId::AppendRuleHint, "nl", "  Gebruik TABLE ON, APPEND, REPLACE, COMMIT, of SQLSEL INSERT met een waarde." },
+        { MessageId::AppendKeyRefusal, "pt-BR", "recusado -- {detail}." },
+        { MessageId::AppendKeyRefusal, "nl", "geweigerd -- {detail}." },
+        { MessageId::AppendKeyFailure, "pt-BR", "recusado -- não foi possível executar a verificação de chaves: {detail}; nada foi acrescentado." },
+        { MessageId::AppendKeyFailure, "nl", "geweigerd -- de sleutelcontrole kon niet worden uitgevoerd: {detail}; er is niets toegevoegd." },
+        { MessageId::AppendKeyHint, "pt-BR", "  Use TABLE ON, APPEND, REPLACE nos campos-chave, COMMIT, ou SQLSEL INSERT com os valores." },
+        { MessageId::AppendKeyHint, "nl", "  Gebruik TABLE ON, APPEND, REPLACE op de sleutelvelden, COMMIT, of SQLSEL INSERT met de waarden." },
+        { MessageId::AppendBufferCapacity, "pt-BR", "recusado -- {count} linhas não caberiam no buffer da tabela ({held} de {limit} registros ocupados); execute antes COMMIT ou acrescente menos. Nada foi acrescentado." },
+        { MessageId::AppendBufferCapacity, "nl", "geweigerd -- {count} rijen passen niet in de tabelbuffer ({held} van {limit} records bezet); eerst COMMIT of voeg er minder toe. Er is niets toegevoegd." },
+        { MessageId::AppendBufferedStop, "pt-BR", "parado após {count} linhas -- {detail}. ROLLBACK as remove." },
+        { MessageId::AppendBufferedStop, "nl", "gestopt na {count} rijen -- {detail}. ROLLBACK haalt ze weg." },
+        { MessageId::AppendBuffered, "pt-BR", "linhas novas aguardando COMMIT (no buffer): {count}; na linha {row}" },
+        { MessageId::AppendBuffered, "nl", "nieuwe rijen die op COMMIT wachten (gebufferd): {count}; bij rij {row}" },
+        { MessageId::AppendMemoUsage, "pt-BR", "uso: APPEND MEMO <field> FROM <file> [OVERWRITE]" },
+        { MessageId::AppendMemoUsage, "nl", "gebruik: APPEND MEMO <field> FROM <file> [OVERWRITE]" },
+        { MessageId::AppendMemoNoTable, "pt-BR", "nenhuma tabela está aberta" },
+        { MessageId::AppendMemoNoTable, "nl", "er is geen tabel geopend" },
+        { MessageId::AppendMemoNoRecord, "pt-BR", "nenhum registro atual" },
+        { MessageId::AppendMemoNoRecord, "nl", "geen huidig record" },
+        { MessageId::AppendMemoUnknownField, "pt-BR", "campo desconhecido '{field}'" },
+        { MessageId::AppendMemoUnknownField, "nl", "onbekend veld '{field}'" },
+        { MessageId::AppendMemoUnsupported, "pt-BR", "a gravação de memos FoxPro/VFP não é suportada (lane AIF-180); APPEND MEMO grava em campos BLOB (W) x64" },
+        { MessageId::AppendMemoUnsupported, "nl", "FoxPro/VFP-memo's schrijven wordt niet ondersteund (lane AIF-180); APPEND MEMO schrijft x64-BLOB-velden (W)" },
+        { MessageId::AppendMemoWrongField, "pt-BR", "o campo '{field}' não é um BLOB; APPEND MEMO grava em campos BLOB (W) x64 (para um memo de texto x64, use REPLACE)" },
+        { MessageId::AppendMemoWrongField, "nl", "veld '{field}' is geen BLOB; APPEND MEMO schrijft x64-BLOB-velden (W) (gebruik REPLACE voor een x64-tekstmemo)" },
+        { MessageId::AppendMemoNoStore, "pt-BR", "recusado: backend memo não anexado" },
+        { MessageId::AppendMemoNoStore, "nl", "geweigerd: memobackend niet gekoppeld" },
+        { MessageId::AppendMemoMissing, "pt-BR", "arquivo de origem não encontrado: {path}" },
+        { MessageId::AppendMemoMissing, "nl", "bronbestand niet gevonden: {path}" },
+        { MessageId::AppendMemoSize, "pt-BR", "não foi possível ler o tamanho de {path}" },
+        { MessageId::AppendMemoSize, "nl", "grootte van {path} kon niet worden gelezen" },
+        { MessageId::AppendMemoRefused, "pt-BR", "recusado: {detail}; nada foi gravado" },
+        { MessageId::AppendMemoRefused, "nl", "geweigerd: {detail}; er is niets geschreven" },
+        { MessageId::AppendMemoLimit, "pt-BR", "o valor teria {size}, acima do limite BLOB de {limit} (SET BLOBMAX)" },
+        { MessageId::AppendMemoLimit, "nl", "de waarde zou {size} zijn, meer dan de BLOB-limiet van {limit} (SET BLOBMAX)" },
+        { MessageId::AppendMemoByte, "pt-BR", "{count} byte" },
+        { MessageId::AppendMemoByte, "nl", "{count} byte" },
+        { MessageId::AppendMemoBytes, "pt-BR", "{count} bytes" },
+        { MessageId::AppendMemoBytes, "nl", "{count} bytes" },
+        { MessageId::AppendMemoOpen, "pt-BR", "não foi possível abrir {path}" },
+        { MessageId::AppendMemoOpen, "nl", "{path} kon niet worden geopend" },
+        { MessageId::AppendMemoRead, "pt-BR", "não foi possível ler {path} por completo; nada foi gravado" },
+        { MessageId::AppendMemoRead, "nl", "{path} kon niet helemaal worden gelezen; er is niets geschreven" },
+        { MessageId::AppendMemoWrite, "pt-BR", "recusado: {detail}" },
+        { MessageId::AppendMemoWrite, "nl", "geweigerd: {detail}" },
+        { MessageId::AppendMemoWriteFailed, "pt-BR", "falha ao gravar" },
+        { MessageId::AppendMemoWriteFailed, "nl", "schrijven mislukt" },
+        { MessageId::AppendMemoStoreFailed, "pt-BR", "falha ao gravar no armazenamento BLOB" },
+        { MessageId::AppendMemoStoreFailed, "nl", "schrijven naar de BLOB-opslag mislukt" },
+        { MessageId::AppendMemoStored, "pt-BR", "guardados {size} no BLOB {field}, registro {recno} (sha256 {hash}){detail}" },
+        { MessageId::AppendMemoStored, "nl", "{size} opgeslagen in BLOB {field}, record {recno} (sha256 {hash}){detail}" },
+        { MessageId::AppendTraceKey, "pt-BR", "tam={length} texto=\"{text}\"" },
+        { MessageId::AppendTraceKey, "nl", "len={length} tekst=\"{text}\"" },
+        { MessageId::AppendTraceFields, "pt-BR", "[APPEND TRACE] recno={recno} atual={current} valores{fields}" },
+        { MessageId::AppendTraceFields, "nl", "[APPEND TRACE] recno={recno} huidig={current} waarden{fields}" },
+        { MessageId::AppendTraceReadError, "pt-BR", "<erro-leitura>" },
+        { MessageId::AppendTraceReadError, "nl", "<leesfout>" },
+        { MessageId::AppendTraceSnapshot, "pt-BR", "[APPEND TRACE] entradas da cópia={count}" },
+        { MessageId::AppendTraceSnapshot, "nl", "[APPEND TRACE] items in momentopname={count}" },
+        { MessageId::AppendTraceTag, "pt-BR", "[APPEND TRACE]   tag={tag} chave {key}" },
+        { MessageId::AppendTraceTag, "nl", "[APPEND TRACE]   tag={tag} sleutel {key}" },
+        { MessageId::AppendTraceBackend, "pt-BR", "[APPEND TRACE] índice backend={backend} tipo={type} contêiner=\"{container}\" tagAtiva=\"{tag}\"" },
+        { MessageId::AppendTraceBackend, "nl", "[APPEND TRACE] index backend={backend} type={type} container=\"{container}\" actieveTag=\"{tag}\"" },
+        { MessageId::AppendTraceYes, "pt-BR", "sim" },
+        { MessageId::AppendTraceYes, "nl", "ja" },
+        { MessageId::AppendTraceNo, "pt-BR", "não" },
+        { MessageId::AppendTraceNo, "nl", "nee" },
+        { MessageId::AppendTraceOther, "pt-BR", "OTHER" },
+        { MessageId::AppendTraceOther, "nl", "OTHER" },
+        { MessageId::AppendTraceResult, "pt-BR", "[APPEND TRACE] apply_insert_snapshot resultado={result}" },
+        { MessageId::AppendTraceResult, "nl", "[APPEND TRACE] apply_insert_snapshot resultaat={result}" },
+        { MessageId::AppendTraceException, "pt-BR", "[APPEND TRACE] exceção ao inserir no índice: {detail}" },
+        { MessageId::AppendTraceException, "nl", "[APPEND TRACE] uitzondering bij invoegen in de index: {detail}" },
+        { MessageId::AppendTraceUnknown, "pt-BR", "desconhecido" },
+        { MessageId::AppendTraceUnknown, "nl", "onbekend" },
+        { MessageId::AppendKeyWarning, "pt-BR", "AVISO -- {count} valores do campo-chave não puderam ser lidos como número e foram omitidos ao calcular a próxima chave (o primeiro no registro {recno}: \"{value}\"). A chave gerada pode coincidir com um deles." },
+        { MessageId::AppendKeyWarning, "nl", "WAARSCHUWING -- {count} waarden in het sleutelveld konden niet als getal worden gelezen en zijn overgeslagen bij het bepalen van de volgende sleutel (de eerste bij record {recno}: \"{value}\"). De nieuwe sleutel kan met een ervan samenvallen." },
+        { MessageId::AppendTracePrimary, "pt-BR", "[APPEND TRACE] campo numerado #{field} próximo={next} ({source})" },
+        { MessageId::AppendTracePrimary, "nl", "[APPEND TRACE] genummerd veld #{field} volgende={next} ({source})" },
+        { MessageId::AppendTraceScan, "pt-BR", "percurso da tabela" },
+        { MessageId::AppendTraceScan, "nl", "doorloop van de tabel" },
+        { MessageId::AppendTraceCounter, "pt-BR", "contador do cabeçalho" },
+        { MessageId::AppendTraceCounter, "nl", "teller in de header" },
+        { MessageId::AppendTraceRaised, "pt-BR", "contador do cabeçalho, elevado acima das linhas" },
+        { MessageId::AppendTraceRaised, "nl", "teller in de header, verhoogd tot boven de rijen" },
+        { MessageId::AppendTraceUnique, "pt-BR", "[APPEND TRACE] campo único {name} (#{field}) próximo={next}" },
+        { MessageId::AppendTraceUnique, "nl", "[APPEND TRACE] uniek veld {name} (#{field}) volgende={next}" },
+        { MessageId::ReplaceMultiNullDeniedText, "pt-BR", "{field}: o valor é NULL e o campo não permite NULL. Nada foi gravado." },
+        { MessageId::ReplaceMultiNullDeniedText, "nl", "{field}: de waarde is NULL en het veld staat geen NULL toe. Er is niets geschreven." },
+        { MessageId::ReplaceMultiKeyCheckText, "pt-BR", "não foi possível executar a verificação de chaves: {detail}" },
+        { MessageId::ReplaceMultiKeyCheckText, "nl", "de sleutelcontrole kon niet worden uitgevoerd: {detail}" },
+        { MessageId::CalcWriteInvalidDateTime, "pt-BR", "datetime inválido para o campo." },
+        { MessageId::CalcWriteInvalidDateTime, "nl", "ongeldige datetime voor het veld." },
+        { MessageId::CalcWriteMemoUpdateFailed, "pt-BR", "falha ao atualizar o armazenamento de memos." },
+        { MessageId::CalcWriteMemoUpdateFailed, "nl", "memo-opslag bijwerken mislukt." },
+        { MessageId::CalcWriteNullFailed, "pt-BR", "{field}: {detail}." },
+        { MessageId::CalcWriteNullFailed, "nl", "{field}: {detail}." },
+        { MessageId::AutoDbfFailedTitle, "pt-BR", "AUTODBF falhou" },
+        { MessageId::AutoDbfFailedTitle, "nl", "AUTODBF mislukt" },
+        { MessageId::AutoDbfUnterminatedQuote, "pt-BR", "campo CSV entre aspas sem fechar" },
+        { MessageId::AutoDbfUnterminatedQuote, "nl", "CSV-veld met niet-gesloten aanhalingsteken" },
+        { MessageId::AutoDbfAfterQuote, "pt-BR", "CSV malformado: caracteres após as aspas de fechamento" },
+        { MessageId::AutoDbfAfterQuote, "nl", "onjuiste CSV: tekens na het sluitende aanhalingsteken" },
+        { MessageId::AutoDbfUnexpectedQuote, "pt-BR", "CSV malformado: aspas em um campo sem aspas" },
+        { MessageId::AutoDbfUnexpectedQuote, "nl", "onjuiste CSV: aanhalingsteken in een veld zonder aanhalingstekens" },
+        { MessageId::AutoDbfUnclosedField, "pt-BR", "CSV malformado: campo entre aspas sem fechar" },
+        { MessageId::AutoDbfUnclosedField, "nl", "onjuiste CSV: veld met niet-gesloten aanhalingsteken" },
+        { MessageId::AutoDbfMalformedRecord, "pt-BR", "registro CSV malformado" },
+        { MessageId::AutoDbfMalformedRecord, "nl", "onjuist CSV-record" },
+        { MessageId::AutoDbfLineDetail, "pt-BR", "linha {line}: {detail}" },
+        { MessageId::AutoDbfLineDetail, "nl", "regel {line}: {detail}" },
+        { MessageId::AutoDbfUsageRequest, "pt-BR", "  AUTODBF USAGE" },
+        { MessageId::AutoDbfUsageRequest, "nl", "  AUTODBF USAGE" },
+        { MessageId::CnxWalkDepth, "pt-BR", "(profundidade máxima atingida em off={off})" },
+        { MessageId::CnxWalkDepth, "nl", "(maximale diepte bereikt bij off={off})" },
+        { MessageId::CnxWalkVisited, "pt-BR", "(já visitado off={off})" },
+        { MessageId::CnxWalkVisited, "nl", "(al bezocht off={off})" },
+        { MessageId::CnxWalkReadError, "pt-BR", "FALHA AO LER off={off}" },
+        { MessageId::CnxWalkReadError, "nl", "LEZEN MISLUKT off={off}" },
+        { MessageId::CnxWalkNode, "pt-BR", "NODE off={off}  hex={hex}  ascii=\"{ascii}\"" },
+        { MessageId::CnxWalkNode, "nl", "NODE off={off}  hex={hex}  ascii=\"{ascii}\"" },
+        { MessageId::CnxWalkRun, "pt-BR", "RUN1 NODE off={off} ver={ver} tag_id={tag_id} flags={flags} recs={recs} run_bytes={run_bytes}" },
+        { MessageId::CnxWalkRun, "nl", "RUN1 NODE off={off} ver={ver} tag_id={tag_id} flags={flags} recs={recs} run_bytes={run_bytes}" },
+        { MessageId::CnxWalkBody, "pt-BR", "BODY first_u32={values}" },
+        { MessageId::CnxWalkBody, "nl", "BODY first_u32={values}" },
+        { MessageId::CnxWalkNoChildren, "pt-BR", "plausible_children=(nenhum)" },
+        { MessageId::CnxWalkNoChildren, "nl", "plausible_children=(geen)" },
+        { MessageId::CnxWalkChildren, "pt-BR", "plausible_children={values}" },
+        { MessageId::CnxWalkChildren, "nl", "plausible_children={values}" },
+        { MessageId::BuildLmdbDiscardFailed, "pt-BR", "não foi possível remover o ambiente LMDB antigo: {detail}. Reconstrução interrompida." },
+        { MessageId::BuildLmdbDiscardFailed, "nl", "de oude LMDB-omgeving kon niet worden verwijderd: {detail}. Opnieuw opbouwen afgebroken." },
+        { MessageId::BuildLmdbDiscarded, "pt-BR", "descartado o ambiente LMDB anterior. Use CLEAN ARCHIVE para guardar uma cópia antes de reconstruir." },
+        { MessageId::BuildLmdbDiscarded, "nl", "de vorige LMDB-omgeving is weggegooid. Gebruik CLEAN ARCHIVE om vóór het opnieuw opbouwen een kopie te bewaren." },
+        { MessageId::BuildLmdbUnknownField, "pt-BR", "não é um campo desta tabela" },
+        { MessageId::BuildLmdbUnknownField, "nl", "geen veld van deze tabel" },
+        { MessageId::BuildLmdbKeyTooLong, "pt-BR", "sua chave é mais longa do que o LMDB permite" },
+        { MessageId::BuildLmdbKeyTooLong, "nl", "de sleutel is langer dan LMDB toestaat" },
+        { MessageId::BuildLmdbBulkDisabled, "pt-BR", "DOTTALK_BULK=0 ou DOTTALK_BUILDLMDB_BULK=0" },
+        { MessageId::BuildLmdbBulkDisabled, "nl", "DOTTALK_BULK=0 of DOTTALK_BUILDLMDB_BULK=0" },
+        { MessageId::BuildLmdbUnbuildable, "pt-BR", "não é possível construir a tag {tag} em LMDB ({why}). {outcome}" },
+        { MessageId::BuildLmdbUnbuildable, "nl", "tag {tag} kan niet in LMDB worden gebouwd ({why}). {outcome}" },
+        { MessageId::BuildLmdbTagRemoved, "pt-BR", "Seus dados LMDB foram removidos. SET ORDER não pode selecionar esta tag." },
+        { MessageId::BuildLmdbTagRemoved, "nl", "De LMDB-gegevens ervan zijn verwijderd. SET ORDER kan deze tag niet kiezen." },
+        { MessageId::BuildLmdbTagRetained, "pt-BR", "Não foi possível remover os dados LMDB antigos desta tag." },
+        { MessageId::BuildLmdbTagRetained, "nl", "De oude LMDB-gegevens van deze tag konden niet worden verwijderd." },
+        { MessageId::BuildLmdbLayoutFailed, "pt-BR", "não foi possível registrar a estrutura da tabela: {detail}" },
+        { MessageId::BuildLmdbLayoutFailed, "nl", "de tabelindeling kon niet worden vastgelegd: {detail}" },
+        { MessageId::BuildLmdbClearMarkFailed, "pt-BR", "não foi possível retirar a marca de reconstrução pendente: {detail}" },
+        { MessageId::BuildLmdbClearMarkFailed, "nl", "het teken 'herbouw nodig' kon niet worden gewist: {detail}" },
+        { MessageId::BuildLmdbKeyFormatFailed, "pt-BR", "não foi possível registrar o formato das chaves: {detail}" },
+        { MessageId::BuildLmdbKeyFormatFailed, "nl", "het sleutelformaat kon niet worden vastgelegd: {detail}" },
+        { MessageId::BuildLmdbDeletedKeysFailed, "pt-BR", "não foi possível registrar que as linhas excluídas têm chave: {detail}" },
+        { MessageId::BuildLmdbDeletedKeysFailed, "nl", "kon niet vastleggen dat verwijderde rijen een sleutel hebben: {detail}" },
+        { MessageId::CdxInfoLmdbNote, "pt-BR", "Somente uma reconstrução NATIVE grava root_off e recs para cada tag. Existe um ambiente LMDB. Use LMDB INFO para ver as chaves ativas." },
+        { MessageId::CdxInfoLmdbNote, "nl", "Alleen een NATIVE-herbouw schrijft root_off en recs voor elke tag. Er bestaat een LMDB-omgeving. Gebruik LMDB INFO om de actieve sleutels te bekijken." },
+        { MessageId::WorkspaceFlavorLine, "pt-BR", "  FLAVOR: {flavor}\n" },
+        { MessageId::WorkspaceFlavorLine, "nl", "  FLAVOR: {flavor}\n" },
+        { MessageId::WorkspaceDbfRootLine, "pt-BR", "  DBFROOT: {root}\n" },
+        { MessageId::WorkspaceDbfRootLine, "nl", "  DBFROOT: {root}\n" },
+        { MessageId::WorkspaceIndexRootLine, "pt-BR", "  IDXROOT: {root}\n" },
+        { MessageId::WorkspaceIndexRootLine, "nl", "  IDXROOT: {root}\n" },
+        { MessageId::WorkspaceIdLine, "pt-BR", "  WSID: {id}\n" },
+        { MessageId::WorkspaceIdLine, "nl", "  WSID: {id}\n" },
+        { MessageId::WorkspacePayloadShaLine, "pt-BR", "  PAYLOAD_SHA: {hash}\n" },
+        { MessageId::WorkspacePayloadShaLine, "nl", "  PAYLOAD_SHA: {hash}\n" },
+        { MessageId::WorkspacePrimaryKeyLine, "pt-BR", "  KEY: {table}.{field} PRIMARY\n" },
+        { MessageId::WorkspacePrimaryKeyLine, "nl", "  KEY: {table}.{field} PRIMARY\n" },
+        { MessageId::WorkspaceUniqueKeyLine, "pt-BR", "  KEY: {table}.{field} UNIQUE\n" },
+        { MessageId::WorkspaceUniqueKeyLine, "nl", "  KEY: {table}.{field} UNIQUE\n" },
+        { MessageId::TableTempFinalizeFailed, "pt-BR", "Não foi possível gravar ou fechar o arquivo temporário \"{path}\". A tabela original não mudou." },
+        { MessageId::TableTempFinalizeFailed, "nl", "Tijdelijk bestand \"{path}\" kon niet worden weggeschreven of gesloten. De oorspronkelijke tabel is ongewijzigd." },
+        { MessageId::CommitRefusedKept, "pt-BR", "recusado -- {detail}; o buffer foi mantido." },
+        { MessageId::CommitRefusedKept, "nl", "geweigerd -- {detail}; de buffer blijft." },
+        { MessageId::CommitRecordChanged, "pt-BR", "recusado -- o registro {rn} foi alterado por outro depois de ser alterado aqui; nada foi gravado e o buffer foi mantido. Execute ROLLBACK e faça a alteração de novo." },
+        { MessageId::CommitRecordChanged, "nl", "geweigerd -- record {rn} is door iets anders gewijzigd nadat het hier was gewijzigd; er is niets geschreven en de buffer blijft. Voer ROLLBACK uit en maak de wijziging opnieuw." },
+        { MessageId::SqlUpdateWhereField, "pt-BR", "recusado -- campo desconhecido {field} em WHERE; nada foi gravado." },
+        { MessageId::SqlUpdateWhereField, "nl", "geweigerd -- onbekend veld {field} in WHERE; er is niets geschreven." },
+        { MessageId::SqlEraseWhereField, "pt-BR", "recusado -- campo desconhecido {field} em WHERE; nada foi excluído." },
+        { MessageId::SqlEraseWhereField, "nl", "geweigerd -- onbekend veld {field} in WHERE; er is niets verwijderd." },
+        { MessageId::SqlEraseRefused, "pt-BR", "recusado -- {detail}." },
+        { MessageId::SqlEraseRefused, "nl", "geweigerd -- {detail}." },
+        { MessageId::SqlEraseRowFailed, "pt-BR", "não foi possível excluir o registro {rn}" },
+        { MessageId::SqlEraseRowFailed, "nl", "record {rn} kon niet worden verwijderd" }
     };
     return texts;
 }
@@ -34123,8 +44072,42 @@ std::string normalize_locale(const std::string& locale)
         lower.rfind("de-", 0) == 0) {
         return "de";
     }
+    if (lower == "pt" || lower == "portuguese" || lower == "portugues" ||
+        lower.rfind("pt-", 0) == 0) {
+        return "pt-BR";
+    }
+    if (lower == "nl" || lower == "dutch" || lower == "nederlands" ||
+        lower.rfind("nl-", 0) == 0) {
+        return "nl";
+    }
+    if (lower == "zh-tw" || lower == "zh-hk" || lower == "zh-mo" ||
+        lower.rfind("zh-hant", 0) == 0) {
+        return "zh-TW";
+    }
+    if (lower == "zh" || lower.rfind("zh-", 0) == 0) {
+        return "zh-CN";
+    }
+    for (const char* code : {"ru", "uk", "ja", "ko"}) {
+        if (lower == code || lower.rfind(std::string(code) + "-", 0) == 0) {
+            return code;
+        }
+    }
 
     return s;
+}
+
+const std::vector<std::string>& reserved_locales()
+{
+    static const std::vector<std::string> locales = {
+        "ru", "uk", "ja", "zh-CN", "zh-TW", "ko"
+    };
+    return locales;
+}
+
+bool is_reserved_locale(const std::string& locale)
+{
+    const auto& reserved = reserved_locales();
+    return std::find(reserved.begin(), reserved.end(), normalize_locale(locale)) != reserved.end();
 }
 
 bool is_supported_locale(const std::string& locale)

@@ -36,6 +36,7 @@ enum class MessageId {
     SetMessageCatalogValidationIssuesFoundLabel,
     SetMessageCatalogValidationStatusText,
     SetLanguageStatusText,
+    SetLanguageReservedText,
     SetMessageCatalogProviderStatusText,
     SetLanguageActiveMessageEmissionText,
     SetLanguageActiveCatalogCheckText,
@@ -2840,7 +2841,7 @@ struct MessageDef {
 
 struct MessageTextDef {
     MessageId   id;
-    const char* locale;   // Normalized locale key: en-US, it, es, fr, de.
+    const char* locale;   // Normalized locale key: en-US, es, fr, de, it, pt-BR, nl.
     const char* text;     // Localized template. May contain {placeholders}.
 };
 
@@ -2863,6 +2864,13 @@ const char* message_key(MessageId id);
 std::vector<std::string> available_locales();
 std::string normalize_locale(const std::string& locale);
 bool is_supported_locale(const std::string& locale);
+
+// Languages SET LANGUAGE accepts before they have texts. A missing text falls
+// back to en-US, so rows can be added in pieces. Take a language off this list
+// (and add it to the supported lists) once its texts are complete.
+const std::vector<std::string>& reserved_locales();
+bool is_reserved_locale(const std::string& locale);
+
 std::vector<std::string> locale_fallback_chain(const std::string& locale);
 
 const char* find_message_text(MessageId id, const std::string& locale = "en-US");

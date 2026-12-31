@@ -224,7 +224,9 @@ int main(int argc, char** argv) {
                  Sample{"es", "Comandos activos de la interfaz:", "Uso: workspace open"},
                  Sample{"fr", "Commandes actives de l’interface :", "Syntaxe : workspace open"},
                  Sample{"de", "Aktive GUI-Befehle:", "Syntax: workspace open"},
-                 Sample{"it", "Comandi attivi dell’interfaccia:", "Uso: workspace open"}}) {
+                 Sample{"it", "Comandi attivi dell’interfaccia:", "Uso: workspace open"},
+                 Sample{"pt-BR", "Comandos ativos da interface:", "Uso: workspace open"},
+                 Sample{"nl", "Actieve interfacecommando's:", "Gebruik: workspace open"}}) {
             const auto locale = dottalk::gui::locale_context_from_message_locale(sample.locale);
             session.set_locale(locale);
             const auto help = session.run_command(CommandRequest{"help"});

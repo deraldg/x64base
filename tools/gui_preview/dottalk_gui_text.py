@@ -29,6 +29,10 @@ def normalize_locale(locale: str) -> str:
         return "de"
     if lowered in {"it", "it-it"}:
         return "it"
+    if lowered in {"pt", "pt-br", "pt-pt"}:
+        return "pt-BR"
+    if lowered in {"nl", "nl-nl", "nl-be"}:
+        return "nl"
     return "en-US"
 
 

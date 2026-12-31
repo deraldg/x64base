@@ -74,8 +74,8 @@ def require(condition: bool, message: str) -> None:
 
 def test_workspace_scan_languages() -> None:
     markers = backend.WORKSPACE_SCAN_MARKERS
-    require(set(markers) == {"en-US", "es", "fr", "de", "it"}, "missing CLI scan locales")
-    require(len({prefix for prefix, _ in markers.values()}) == 5, "scan prefixes fell back to English")
+    require(set(markers) == {"en-US", "es", "fr", "de", "it", "pt-BR", "nl"}, "missing CLI scan locales")
+    require(len({prefix for prefix, _ in markers.values()}) == 7, "scan prefixes fell back to English")
     target = pathlib.Path("tables with spaces [2026]")
     for locale, (prefix, recursive) in markers.items():
         for option, mode in (("CNX", "CNX"), ("CDX(LMDB)", "CDX"), ("INX/IDX", "INX"),

@@ -50,6 +50,8 @@ GUI_MESSAGE_LOCALES = {
     "fr",
     "de",
     "it",
+    "pt-BR",
+    "nl",
 }
 
 GUI_TEXT_KEYS = {
@@ -80,6 +82,8 @@ GUI_TEXT_KEYS = {
     "gui.locale.fr",
     "gui.locale.de",
     "gui.locale.it",
+    "gui.locale.pt_br",
+    "gui.locale.nl",
     "gui.tab.browse",
     "gui.tab.structure",
     "gui.task.queued",
