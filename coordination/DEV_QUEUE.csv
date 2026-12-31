@@ -370,3 +370,4 @@ DQ-0396,The BBS checker also pings Grok and Codex when Claude or the owner hands
 DQ-0397,ODBC driver ends cleanly when a Windows program exits with a connection open,fix,AIF-177,P1,S,,done,claude,,,2026-12-30,PR 1232,Reaches users with a 0.3.17 release; that needs the owner's own yes,
 DQ-0398,APPEND n and IMPORT keep the fast path after a single APPEND or SET ORDER TO 0 on a table without an index,fix,AIF-156,P3,S,,open,,,,2026-12-30,PR 1233,Done once Check-APPENDFAST passes on Grimwood,
 DQ-0399,"LIST, COPY and SORT work past 2,147,483,647 rows; REINDEX INX and CNX refuse instead of damaging the index; COPY TO AS about 29 times faster",fix,AIF-027,P2,M,,open,,,,2026-12-30,PR 1234,Done once built on Grimwood,
+DQ-0400,TURBOPACK writes the end-of-file mark at the end of the file,fix,AIF-177,P2,S,,open,,,,2026-12-30,PR 1237,,
