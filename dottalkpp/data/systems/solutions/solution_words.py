@@ -15,7 +15,7 @@
     - say: "{title} is lent"
 
 Evaluations and processing (find, choose, total, calculate, decide, check) write nothing. The tasks (store, save, transfer, remove, run) are
-noted, seen by every step after them, and written at the end, all of them or none. repeat does steps for each row of a table, and split
+noted, seen by every step after them, and written at the end, all of them or none. export makes a file, which gets its name at the end too. repeat does steps for each row of a table, and split
 spreads an amount over rows. say comes last. README.md has a table of them.
 
 Every name is looked up in the tables of the solution, and every value must be of its column's kind, so a slip is named before anything runs.
@@ -26,14 +26,15 @@ import ast
 import re
 
 from company_kit.steps import literal
+from solution_export import SHAPE, shape_of
 from solution_work import COMPARE, HOLE, day_of, tree_of
 
 FIRST = ("find", "choose", "total", "calculate", "decide", "check")
-TASKS = ("store", "save", "transfer", "remove", "run")
+TASKS = ("store", "save", "transfer", "remove", "export", "run")
 AGAIN = ("repeat", "split")
 WORDS = (*FIRST, *TASKS, *AGAIN, "say")
 ELSEWHERE = {"pick": "a person picks in a box: write pick in the box, under input", "sort": "rows are sorted in a choice or an output, with ORDER BY",
-             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("send", "approve", "export")} | {
+             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("send", "approve")} | {
     "import": "a form cannot read a file. Write import under a kept table, in place of its rows"}
 NUMBERS = ("whole", "number", "money")
 SIDES = re.compile(r"(.+?) (is not|is|before|after|less than|more than|at least|at most) (.+)")
@@ -486,6 +487,34 @@ class Rules:
                 if parent == table:
                     self.steps.append(dict(when=self.select(t["pk"][0], child, f"{col} = {gone}"), say=f"It is still used in {child}, so it stays"))
         self.steps.append(dict(run=f"DELETE FROM {table} WHERE {rows}", rows=1))
+
+    def export(self, about):
+        """Rows of a table or an output in a file. solution_export.py knows the shapes."""
+        if extra := self.names(about, ("from", "file"), ("columns", "where", "first by", "last by", "else", *SHAPE)):
+            raise Slip(f"does not know {', '.join(extra)}")
+        table = about["from"]
+        name, columns, key = self.source(table)
+        if not isinstance(about["file"], str):
+            raise Slip("file must be a name, such as loans_{today}.csv")
+        file = self.text(about["file"])
+        if wrong := shape_of(about, columns, HOLE.sub("x", file)):
+            raise Slip(wrong)
+        rows = self.rows(about, table, columns, None)[0]
+        by = [w for w in ("first by", "last by") if w in about]
+        if len(by) > 1:
+            raise Slip("takes first by or last by, not both")
+        order = about[by[0]] if by else key
+        if order:
+            self.column(columns, order, table)
+        theirs = about.get("columns") or {c: c for c in columns}
+        if rows or by or key:
+            shown = list(dict.fromkeys([*theirs, *([order] if order else []), *([key] if key else [])]))
+            order = f" ORDER BY {order}{' DESC' if by == ['last by'] else ''}" + (f", {key}" if key and key != order else "") if order else ""
+            select = self.select(", ".join(shown), name, rows, order)
+        else:                                   # an output keeps the order it has
+            shown, select = list(columns), self.s.expanded(next(r["sql"] for r in self.s.lists if r["name"] == name))
+        self.steps.append(dict(export=file, select=select, columns=[[c, t, columns[c]] for c, t in theirs.items()], shown=shown,
+                               shape={k: about[k] for k in SHAPE if k in about}, none=self.text(about["else"]) if "else" in about else None))
 
     def run(self, about):
         """A statement of SQL, for what the words cannot say."""
