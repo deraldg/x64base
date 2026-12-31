@@ -12942,6 +12942,7 @@ struct SqlEnlistment {
     xbase::DbArea* area = nullptr;
     int area0 = -1;
     bool lock_acquired_here = false;
+    bool lock_leaned_here = false;   // another work area's lock, borrowed
     // Record-level writers (DQ-0161, owner 2026-12-19 PT). `shared`: enlisted
     // with a shared writer intent and row locks instead of the table-wide
     // intent lock. `fence_here`: this commit took the per-commit table fence.
@@ -13378,6 +13379,8 @@ void release_sql_transaction(bool restore_buffer_policy) noexcept {
             std::string ignored;
             (void)xbase::locks::unlock_table(
                 *m.area, current_dml_context().owner(), &ignored);
+        } else if (m.lock_leaned_here) {
+            xbase::locks::forget_table_borrow(*m.area);
         }
     }
     state = SqlTransactionState{};
@@ -13490,6 +13493,7 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     // and each commit takes the table only for its apply (the fence). Off --
     // the default for now -- nothing below changes.
     const bool shared = !borrowed && row_write_locks_enabled();
+    const bool leaned = borrowed && !xbase::locks::holds_table_lock(area);
     if (shared) {
         if (!xbase::locks::try_lock_table_writer(area, owner, &lock_error)) {
             failure.code = DiagnosticCode::LockConflict;   // owner ruling D2
@@ -13515,6 +13519,7 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     m.area = &area;
     m.area0 = area0;
     m.lock_acquired_here = !borrowed && !shared;
+    m.lock_leaned_here = leaned;
     m.shared = shared;
     m.escalate_at = shared ? xbase::locks::row_lock_escalation() : 0;   // SET LOCKESCALATE (R5)
     m.prior_buffer_enabled = dottalk::table::is_enabled(area0);

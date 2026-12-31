@@ -62,6 +62,8 @@ struct TableFence {
     std::string error;
 
     bool  pending_here    = false;
+    bool  leaned_here     = false;   // borrowed from another work area of this program
+    bool  beside_others   = false;   // the commit fence: others may hold rows of their own
 
     // beside_waiting_rows (2026-12-28 PT): the caller writes no row another
     // program has waiting for its COMMIT (it appends, or it holds every row it
@@ -74,6 +76,7 @@ struct TableFence {
         const bool borrowed = xbase::locks::table_lock_holder(value, &holder) &&
                               holder.owner_id == xbase::locks::current_owner().id;
         const auto& me = xbase::locks::current_owner();
+        const bool held_already = xbase::locks::holds_table_lock(value);
         if (!xbase::locks::try_lock_table(value, &error)) {
             if (borrowed || !beside_waiting_rows) { ready = false; return; }
             if (!xbase::locks::try_lock_table_commit_fence(value, me, &error)) { ready = false; return; }
@@ -84,11 +87,17 @@ struct TableFence {
                 return;
             }
             error.clear();
-        } else if (borrowed && holder.intent && !holder.pending) {
-            // A table lock kept for waiting changes admits readers. Shut them
-            // out while the table is written.
-            if (!xbase::locks::try_mark_commit_pending(value, me, &error)) { ready = false; return; }
-            pending_here = true;
+            beside_others = true;
+        } else {
+            // Another area's lock, borrowed for one write. Counting it as this
+            // area's own let CLOSE here give the other area's lock away.
+            leaned_here = borrowed && !held_already;
+            if (borrowed && holder.intent && !holder.pending) {
+                // A table lock kept for waiting changes admits readers. Shut them
+                // out while the table is written.
+                if (!xbase::locks::try_mark_commit_pending(value, me, &error)) { ready = false; return; }
+                pending_here = true;
+            }
         }
         acquired_here = !borrowed;
     }
@@ -98,6 +107,7 @@ struct TableFence {
         std::string ignored;
         if (pending_here)
             (void)xbase::locks::clear_commit_pending(*area, xbase::locks::current_owner(), &ignored);
+        if (leaned_here) xbase::locks::forget_table_borrow(*area);
         if (!acquired_here) return;
         (void)xbase::locks::unlock_table(
             *area, xbase::locks::current_owner(), &ignored);

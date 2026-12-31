@@ -145,7 +145,13 @@ void cmd_UNLOCK(xbase::DbArea& a, std::istringstream& iss) {
         }
         xbase::locks::unlock_table(a);
         xbase::locks::LockHolder h;
-        if (xbase::locks::table_lock_holder(a, &h) && held_by_another("The table", h)) return;
+        if (xbase::locks::table_lock_holder(a, &h)) {
+            if (held_by_another("The table", h)) return;
+            if (h.owner_id == xbase::locks::current_owner().id) {   // another work area needs it
+                cli::cmdout::print_line(std::string("UNLOCK:") + kTableStays);
+                return;
+            }
+        }
         cli::cmdout::print_message(dottalk::helpdata::MessageId::UnlockTableUnlockedText);
         return;
     }

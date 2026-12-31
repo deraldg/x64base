@@ -2,9 +2,8 @@
 ; GROUP NATIVE FAILURE -- GROUPCOMMIT, THE RETRY, AND THE REOPEN (AIF-160)
 ;
 ; Commits the two dirty native buffers the stage script left open, as ONE
-; group. On the armed pass a live foreign record lock sits on GRPFAIL1 row 1,
-; planted between the scripts, so the group DECIDES and GRPFAIL1's apply is
-; what fails.
+; group. On the armed pass the first write of a GRPFAIL1 row fails, as on a full
+; disk, so the group DECIDES and GRPFAIL1's apply is what fails.
 ;
 ;   CONTROL   both members apply, both journals deleted, the retry is a no-op.
 ;   ARMED     GRPFAIL2 applies, GRPFAIL1 does not, GRPFAIL1's journal survives
@@ -35,8 +34,10 @@ GROUPCOMMIT
 SELECT 2
 ? "GN_G1_member_two_applied:" + (ALLTRIM(MARK) = "AFTER")
 
-; The failing member. .T. on control, .F. on armed.
+; The failing member. .T. on control, .F. on armed. GO reads the row from the
+; file: a write that failed leaves the new value in memory.
 SELECT 1
+GO 1
 ? "GN_T1_member_one_applied:" + (ALLTRIM(MARK) = "AFTER")
 
 ; .F. on control -- nothing marked that journal decided, so it was deleted on

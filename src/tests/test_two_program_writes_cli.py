@@ -142,7 +142,11 @@ HELD = r"record is locked \(lock exists \(held by .*process \d+\)\)"
 REFUSED = "COMMIT: refused -- record 1 was changed"
 
 # name, the steps (who, what they type, what must be printed or None), the three rows (A, B) that must be on disk.
-# Who is 1 or 2; "raw" writes A of record 1 past every lock, "kill" ends program 1 the hard way.
+# Who is 1 or 2; "lost" deletes the lock file named; "raw" writes A of record 1 past every lock, "kill" ends program 1 the hard way.
+TWICE = ["SELECT 2", "USE LU AGAIN", "GO 1"]   # the same table in a second work area of the program
+LEAN = [*TWICE[:2], "APPEND", "CLOSE", "SELECT 1"]   # and it leans on the first one's table lock for one APPEND
+BOTH = [BUFFERED, "GO 2", ADD, "GO 1", ADD]
+ALL = "REPLACE ALL A WITH A + 1"
 LOCKS = [
     ("the second program is refused until COMMIT",
      [(1, [BUFFERED, ADD], "buffered"), (2, [ADD], HELD), (1, ["COMMIT"], "complete"), (2, [ADD], "Replaced")], [(12, 100), *UNTOUCHED[1:]]),
@@ -180,6 +184,59 @@ LOCKS = [
     ("calculations before COMMIT count on",
      [(1, [BUFFERED, ADD, ADD, "CALCWRITE A = A + 1", "MULTIREP A WITH A + 1", "REPLACE ALL A WITH A + 1", "COMMIT"], None)],
      [(15, 100), (21, 200), (31, 300)]),
+    ("ROLLBACK in a second work area keeps the first one's lock",
+     [(1, BOTH + TWICE + [BUFFERED, ADD, "ROLLBACK", "SELECT 1"], "discarded 1"), (2, [ADD], HELD), (1, ["COMMIT"], "complete"), (2, [ADD], "Replaced")],
+     [(12, 100), (21, 200), UNTOUCHED[2]]),
+    ("and ROLLBACK in the first keeps the second's",
+     [(1, BOTH + TWICE + [BUFFERED, ADD, "SELECT 1", "ROLLBACK"], "discarded 2"), (2, [ADD], HELD), (2, ["GO 2", ADD], "Replaced"),
+      (1, ["SELECT 2", "COMMIT"], "complete"), (2, ["GO 1", ADD], "Replaced")], [(12, 100), (21, 200), UNTOUCHED[2]]),
+    ("COMMIT in a second work area keeps it too, and the first is refused",
+     [(1, BOTH + TWICE + [BUFFERED, "REPLACE B WITH 101", "COMMIT", "SELECT 1"], "complete"), (2, [ADD], HELD), (1, ["COMMIT"], REFUSED),
+      (1, ["ROLLBACK"], None), (2, [ADD], "Replaced")], [(11, 101), *UNTOUCHED[1:]]),
+    ("SQL in a second work area keeps it as well",
+     [(1, BOTH + TWICE[:1] + ["USE LU AGAIN ALIAS LUB", "SQLSEL UPDATE LUB SET B = 101 WHERE A = 10", "SELECT 1"], "1 row"),
+      (2, [ADD], HELD), (1, ["COMMIT"], REFUSED), (1, ["ROLLBACK"], None), (2, [ADD], "Replaced")], [(11, 101), *UNTOUCHED[1:]]),
+    ("closing a second work area keeps it",
+     [(1, BOTH + TWICE + [BUFFERED, ADD, "ROLLBACK", "CLOSE", "SELECT 1"], None), (2, [ADD], HELD), (1, ["COMMIT"], "complete")],
+     [(11, 100), (21, 200), UNTOUCHED[2]]),
+    ("so does the user's LOCK in the first",
+     [(1, ["LOCK", *TWICE, BUFFERED, ADD, "ROLLBACK", "SELECT 1"], None), (2, [ADD], HELD), (1, ["UNLOCK"], None), (2, [ADD], "Replaced")],
+     [(11, 100), *UNTOUCHED[1:]]),
+    ("ROLLBACK in a second work area keeps the table lock",
+     [(1, ["SET LOCKESCALATE TO 2", BUFFERED, ALL, *TWICE, BUFFERED, ALL, "ROLLBACK", "SELECT 1"], "discarded 3"), (2, [ADD], "table locked"),
+      (1, ["COMMIT"], "complete"), (2, [ADD], "Replaced")], [(12, 100), (21, 200), (31, 300)]),
+    ("UNLOCK TABLE in a second work area waits for the first",
+     [(1, ["LOCK TABLE", BUFFERED, ADD, *TWICE, "UNLOCK TABLE", "SELECT 1"], "stays until COMMIT"), (2, [ADD], "table locked"),
+      (1, ["COMMIT"], "complete"), (2, [ADD], "Replaced")], [(12, 100), *UNTOUCHED[1:]]),
+    ("COMMIT refuses a record whose lock was lost and taken",
+     [(1, BOTH, None), ("lost", ".1", None), (2, [BUFFERED, "REPLACE A WITH A + 5"], "buffered"), (1, ["COMMIT"], "rec 1 locked"),
+      (2, ["COMMIT"], "complete"), (1, ["COMMIT"], REFUSED), (1, ["ROLLBACK"], None)], [(15, 100), *UNTOUCHED[1:]]),
+    ("and of many records the same",
+     [(1, ["SET LOCKESCALATE TO 2", BUFFERED, ALL], None), ("lost", "", None), (2, [BUFFERED, "REPLACE A WITH A + 5"], "buffered"),
+      (1, ["COMMIT"], "rec 1 locked"), (2, ["COMMIT"], "complete"), (1, ["ROLLBACK"], None)], [(15, 100), *UNTOUCHED[1:]]),
+    ("a lost lock is taken again by COMMIT, even one that is refused",
+     [(1, BOTH, None), ("lost", ".2", None), ("raw", 55, None), (1, ["COMMIT"], REFUSED), (2, ["GO 2", ADD], HELD), (1, ["ROLLBACK"], None),
+      (2, [ADD], "Replaced")], [(55, 100), (21, 200), UNTOUCHED[2]]),
+    ("a lost table lock as well",
+     [(1, ["SET LOCKESCALATE TO 2", BUFFERED, ALL], None), ("lost", "", None), ("raw", 55, None), (1, ["COMMIT"], REFUSED),
+      (2, ["GO 2", ADD], "table locked"), (1, ["ROLLBACK"], None), (2, [ADD], "Replaced")], [(55, 100), (21, 200), UNTOUCHED[2]]),
+    ("LOCK TABLE outlasts a second work area that appended, and COMMIT",
+     [(1, ["LOCK TABLE", BUFFERED, ADD, *LEAN], "Appended"), (2, [ADD], "table locked"), (1, ["COMMIT"], "complete"), (2, [ADD], "table locked"),
+      (1, ["UNLOCK TABLE"], None), (2, [ADD], "Replaced")], [(12, 100), *UNTOUCHED[1:]]),
+    ("and ROLLBACK",
+     [(1, ["LOCK TABLE", BUFFERED, ADD, *LEAN, "ROLLBACK"], "discarded 1"), (2, [ADD], "table locked"), (1, ["UNLOCK TABLE"], None),
+      (2, [ADD], "Replaced")], [(11, 100), *UNTOUCHED[1:]]),
+    ("and with no change waiting",
+     [(1, ["LOCK TABLE", *LEAN], "Appended"), (2, [ADD], "table locked"), (1, ["UNLOCK TABLE"], None), (2, [ADD], "Replaced")],
+     [(11, 100), *UNTOUCHED[1:]]),
+    ("a second work area with its own LOCK TABLE leaves the first one's",
+     [(1, ["LOCK TABLE", *TWICE, "LOCK TABLE", "CLOSE", "SELECT 1"], None), (2, [ADD], "table locked"), (1, ["UNLOCK TABLE"], None),
+      (2, [ADD], "Replaced")], [(11, 100), *UNTOUCHED[1:]]),
+    ("a second work area that only appended does not keep the table",
+     [(1, ["LOCK TABLE", *TWICE, "APPEND", "SELECT 1", "CLOSE"], "Appended"), (2, [ADD], "Replaced")], [(11, 100), *UNTOUCHED[1:]]),
+    ("LOCK TABLE beside a big job says when the lock ends",
+     [(1, ["SET LOCKESCALATE TO 2", BUFFERED, ALL, *TWICE, "LOCK TABLE", "SELECT 1"], "until COMMIT or ROLLBACK"), (2, [ADD], "table locked"),
+      (1, ["COMMIT"], "complete"), (2, [ADD], "Replaced")], [(12, 100), (21, 200), (31, 300)]),
     ("and with the history kept", [(1, [BUFFERED, "TABLE BUFFER HISTORY ON", ADD, ADD, "COMMIT"], None)], [(12, 100), *UNTOUCHED[1:]]),
 ]
 
@@ -201,6 +258,8 @@ def lock_case(engine, steps, want):
         for who, what, expected in steps:
             if who == "raw":
                 write_raw(folder, what)
+            elif who == "lost":
+                (Path(folder) / "dbf" / f"LU.dbf.lock{what}").unlink()
             elif who == "kill":
                 programs[1].process.kill()
                 programs.pop(1).process.communicate()
