@@ -37,10 +37,7 @@
 * changes, and a refusal rolls back what waits in the four ledger tables.
 * NOT PROTECTED: a direct INSERT or REPLACE into the journal is still accepted. GLCHECK
 * finds it afterwards when the entry does not match its header.
-* AFTER A CRASH, RUN GLCHECK(). A posting cut off is there whole or not at all, with one
-* exception: a kill in the moment the commit is writing can leave rows of that one entry
-* there twice (the engine adds the new rows again when it opens the table). GLCHECK names
-* it.
+* AFTER A CRASH, RUN GLCHECK(). A posting cut off is there whole or not at all.
 *
 * WHY IT READS BACK. A REPLACE that fails, and a LOCK that is not granted, do not stop a
 * function, so each line is compared after it is stored and again after the commit.

@@ -767,6 +767,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_append_after_append_cli.py"
               ${_two_program_args})
     set_tests_properties(dottalkpp_append_after_append_test PROPERTIES TIMEOUT 180)
+    # A COMMIT given again after it failed at the index adds no row twice (2026-12-31).
+    add_test(NAME dottalkpp_commit_again_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_commit_again_cli.py"
+              ${_two_program_args})
+    set_tests_properties(dottalkpp_commit_again_test PROPERTIES TIMEOUT 180)
     # AUTOINC plan, step A2: a VFP field the table numbers, checked in the file's bytes.
     add_test(NAME dottalkpp_vfp_autoinc_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vfp_autoinc_cli.py"

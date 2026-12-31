@@ -15,14 +15,7 @@
 2. The same tables with their CDX files: a posting is found through its index.
 3. A second program holds the journal: GLPOST refuses, then posts once it is free.
 4. The program is killed many times while it posts entry after entry. Each time the
-   ledger is opened again, every entry is whole or absent (but see below), and a new one can be posted.
-
-KNOWN ENGINE GAP, met by case 4 now and then (4 of 240 kills on Linux, 2026-12-31). A
-kill after GROUPCOMMIT began to write the new rows, and before it removed the .tbj
-journal, makes the next USE append those rows again: an insert redo is not idempotent
-(src/cli/table_state.cpp, recover_journal_at). Some or all rows of the entry
-being written are then there twice. The case accepts that only when USE said it recovered a journal
-and GLCHECK names that one entry and nothing else, and it prints how often it happened.
+   ledger is opened again, every entry is whole or absent, and a new one can be posted.
 
     python3 src/tests/test_cascade_glpost_cli.py <dottalkpp program>
 
@@ -142,11 +135,9 @@ def held(engine, home):
 
 def killed(engine, home):
     """Kills spread over the time a run takes, so they fall before, in and between commits."""
-    ledger, entries, cut, twice, bad = None, 0, 0, 0, ""
+    ledger, entries, cut, bad = Ledger(engine, home, "killed"), 9, 0, ""
+    ledger.run('? "SAID " + GLSETUP()', opened=False)
     for k in range(KILLS):
-        if ledger is None:   # at the start, and after a kill that met the engine gap
-            ledger, entries = Ledger(engine, home, f"killed{k}"), 9
-            ledger.run('? "SAID " + GLSETUP()', opened=False)
         running = ledger.start(ledger.file(*(post(f"K{k}-{i}") for i in range(400))))
         # Wait until it has begun posting, then a little longer each time.
         for line in running.stdout:
@@ -164,17 +155,9 @@ def killed(engine, home):
         if whole and found[0][0] > entries and found[1][0] == found[0][0] + 1:
             entries = found[1][0]
             continue
-        faults = re.findall(r"^GLCHECK: .*$", said, re.M)
-        named = {re.search(r"\(SALES (\S+)\)", f).group(1) if "(SALES " in f else f for f in faults}
-        if "recovered a committed table-buffer journal" in said and len(named) == 1 \
-                and min(named).startswith(f"K{k}-") and "SAID POSTED" in said:
-            twice, ledger = twice + 1, None
-            continue
         bad = f"kill {k}: {found}\n{said}"
         break
     case(f"killed {KILLS} times while posting: earlier entries intact, and posting goes on", not bad, bad)
-    if twice:
-        print(f"     KNOWN GAP: {twice} of them left rows of the entry being written there twice; GLCHECK named it")
     case("every kill met a running program", cut == KILLS or bool(bad), f"{cut} of {KILLS}")
 
 

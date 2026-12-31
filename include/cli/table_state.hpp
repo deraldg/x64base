@@ -94,6 +94,9 @@ public:
 
     bool                            history_enabled = false;  // true = keep full history, false = keep only latest
     std::multimap<std::uint64_t, ChangeEntry> changes;
+    // Buffered new rows an unfinished COMMIT already appended: buffer key -> recno.
+    // The next COMMIT writes them there instead of appending them again.
+    std::map<std::uint64_t, std::uint64_t> landed;
     std::uint64_t                   next_priority = 0;   // next write sequence; never wraps (WM-4a)
 
     // SAVEPOINT, oldest first. A savepoint needs every write kept apart, so the
@@ -106,6 +109,7 @@ public:
 
     void clear() {
         changes.clear();
+        landed.clear();
         next_priority = 0;
         savepoints.clear();
         if (history_for_savepoints) history_enabled = false;
