@@ -27,62 +27,64 @@ table 'Stock Levels'
 
 	column 'Stock ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: 83dae6c8-060e-57de-bd8d-99902978dac6
-		sourceColumn: Stock_ID
 		summarizeBy: none
+		sourceColumn: Stock_ID
 
 	column 'Item ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: 36ac71e3-aede-5620-bb66-8bf96623dd17
-		sourceColumn: Item_ID
 		summarizeBy: none
+		sourceColumn: Item_ID
 
 	column 'Warehouse ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: 1b243a54-343d-5701-afca-23245fbc7c94
-		sourceColumn: Warehouse_ID
 		summarizeBy: none
+		sourceColumn: Warehouse_ID
 
 	column 'Bin location'
 		dataType: string
 		lineageTag: 9b61367e-004f-5608-b9de-c6e892e1c9ba
-		sourceColumn: Bin_Location
 		summarizeBy: none
+		sourceColumn: Bin_Location
 
 	column 'Qty on hand'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: 8ad28827-8444-5f8a-b172-51e7ae0b37cf
-		sourceColumn: Qty_OnHand
 		summarizeBy: none
+		sourceColumn: Qty_OnHand
 
 	column 'Qty committed'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: e6b8dcd9-a5de-52ea-a292-b7e5a86864e7
-		sourceColumn: Qty_Committed
 		summarizeBy: none
+		sourceColumn: Qty_Committed
 
 	column 'Qty on order'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: 5a46c2ae-62e3-585e-9010-fce778cae8e1
-		sourceColumn: Qty_OnOrder
 		summarizeBy: none
+		sourceColumn: Qty_OnOrder
 
 	column 'Last count date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: e03ae0cc-bbe9-50a4-bf77-7a85e5802d46
-		sourceColumn: Last_Count_Date
 		summarizeBy: none
+		sourceColumn: Last_Count_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column 'Reorder at' = RELATED(Items[Reorder point])
 		dataType: decimal
@@ -102,3 +104,4 @@ table 'Stock Levels'
 				    Rows = CascadeTable("CASCADE_Stock_Levels", {{"Stock_ID", "int"}, {"Item_ID", "int"}, {"Warehouse_ID", "int"}, {"Bin_Location", "text"}, {"Qty_OnHand", "number"}, {"Qty_Committed", "number"}, {"Qty_OnOrder", "number"}, {"Last_Count_Date", "date"}})
 				in
 				    Rows
+

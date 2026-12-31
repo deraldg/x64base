@@ -1,6 +1,8 @@
 expression DSN = "x64base_cascade_lmdb" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 	lineageTag: c274bb59-90ec-55f3-92d4-793b374e2556
 
+	annotation PBI_ResultType = Text
+
 expression CascadeTable =
 		(tableName as text, spec as list) as table =>
 		let
@@ -16,3 +18,4 @@ expression CascadeTable =
 		in
 		    Typed
 	lineageTag: 16aac4ef-c329-568c-a9fe-4d4fb75b9af1
+

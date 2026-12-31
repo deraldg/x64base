@@ -6,7 +6,11 @@ model Model
 		legacyRedirects
 		returnErrorValuesAsNull
 
-	annotation __PBI_TimeIntelligenceEnabled = 0
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["Customers","Vendors","Employees","Items","Warehouses","Stock Levels","Sales Orders","AR Invoices","AP Invoices","Purchase Orders","PO Lines","Receiving","Work Orders","BOM Headers","BOM Details","GL Accounts","GL Journal","Saved Open Sales Orders","Saved AR Aging","Saved AP Aging","Saved Available Stock","Saved Reorder Alert","Saved Three Way Match","Saved Trial Balance","Saved Work Order Status","Saved BOM Explosion","DSN","CascadeTable"]
+
+annotation PBI_ProTooling = ["DevMode"]
 
 ref table Customers
 ref table Vendors
@@ -35,3 +39,6 @@ ref table 'Saved Three Way Match'
 ref table 'Saved Trial Balance'
 ref table 'Saved Work Order Status'
 ref table 'Saved BOM Explosion'
+
+ref cultureInfo en-US
+

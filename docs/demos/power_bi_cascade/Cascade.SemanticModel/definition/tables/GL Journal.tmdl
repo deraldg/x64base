@@ -7,72 +7,74 @@ table 'GL Journal'
 
 	column 'Journal ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: c71061d2-1455-54f9-b952-c3a21e1c58fa
-		sourceColumn: Journal_ID
 		summarizeBy: none
+		sourceColumn: Journal_ID
 
 	column 'Entry date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: adb16ed7-18d6-57c2-adfd-0b418fa6891e
-		sourceColumn: Entry_Date
 		summarizeBy: none
+		sourceColumn: Entry_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column 'Account ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: 84d3323c-cf3e-5169-92ed-bab3e3af76c8
-		sourceColumn: Account_ID
 		summarizeBy: none
+		sourceColumn: Account_ID
 
 	column Description
 		dataType: string
 		lineageTag: 03519790-cc67-55ba-bfd6-a8efc37f17bd
-		sourceColumn: Description
 		summarizeBy: none
+		sourceColumn: Description
 
 	column Debit
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: 46bbbc5b-33f1-5084-b8b6-47f46f57a7c4
-		sourceColumn: Debit
 		summarizeBy: none
+		sourceColumn: Debit
 
 	column Credit
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: a6674333-c6a6-59c5-9b5f-b7f9a5105b5b
-		sourceColumn: Credit
 		summarizeBy: none
+		sourceColumn: Credit
 
 	column 'Source module'
 		dataType: string
 		lineageTag: 782da91f-c48b-542a-92cc-55433d7e1067
-		sourceColumn: Source_Module
 		summarizeBy: none
+		sourceColumn: Source_Module
 
 	column 'Source ref'
 		dataType: string
 		lineageTag: 1f22a9af-0057-5cb2-b9c2-10165f1c1758
-		sourceColumn: Source_Ref
 		summarizeBy: none
+		sourceColumn: Source_Ref
 
 	column Period
 		dataType: string
 		lineageTag: 120242e5-fe2f-56a9-bacd-86cec1068d29
-		sourceColumn: Period
 		summarizeBy: none
+		sourceColumn: Period
 
 	column Posted
 		dataType: int64
 		formatString: 0
 		lineageTag: 8a23ca0f-4257-5756-a59b-f1ebfe1ecc4e
-		sourceColumn: Posted
 		summarizeBy: none
+		sourceColumn: Posted
 
 	partition 'GL Journal' = m
 		mode: import
@@ -81,3 +83,4 @@ table 'GL Journal'
 				    Rows = CascadeTable("CASCADE_GL_Journal", {{"Journal_ID", "int"}, {"Entry_Date", "date"}, {"Account_ID", "int"}, {"Description", "text"}, {"Debit", "number"}, {"Credit", "number"}, {"Source_Module", "text"}, {"Source_Ref", "text"}, {"Period", "text"}, {"Posted", "int"}})
 				in
 				    Rows
+

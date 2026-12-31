@@ -53,3 +53,4 @@ relationship 80b87023-475f-5e23-be06-e5151e0c00fd
 relationship b83102f9-0944-558e-bcc5-267b44e50b75
 	fromColumn: 'GL Journal'.'Account ID'
 	toColumn: 'GL Accounts'.'Account ID'
+

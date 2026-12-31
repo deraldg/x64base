@@ -15,51 +15,51 @@ table 'GL Accounts'
 
 	column 'Account ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: 0cf5f825-ced1-513a-a942-a8da3e6489bf
-		sourceColumn: Account_ID
 		summarizeBy: none
+		sourceColumn: Account_ID
 
 	column 'Account code'
 		dataType: string
 		lineageTag: 51247d30-5066-5954-a01c-40422956a5c7
-		sourceColumn: Account_Code
 		summarizeBy: none
+		sourceColumn: Account_Code
 
 	column 'Account name'
 		dataType: string
 		lineageTag: 0fbf0df8-a162-5bb2-a170-6b16e08784ca
-		sourceColumn: Account_Name
 		summarizeBy: none
+		sourceColumn: Account_Name
 
 	column 'Account type'
 		dataType: string
 		lineageTag: 8761c20b-c7ec-5a30-9d1e-73aff10b9b72
-		sourceColumn: Account_Type
 		summarizeBy: none
+		sourceColumn: Account_Type
 
 	column 'Normal balance'
 		dataType: string
 		lineageTag: 38853e10-d192-5620-862d-577163c17f3d
-		sourceColumn: Normal_Balance
 		summarizeBy: none
+		sourceColumn: Normal_Balance
 
 	column 'Parent ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: ff27127b-fa88-51e0-a8e6-a78cea46dbef
-		sourceColumn: Parent_ID
 		summarizeBy: none
+		sourceColumn: Parent_ID
 
 	column Active
 		dataType: int64
 		formatString: 0
 		lineageTag: 6a4d9a39-2560-509e-98c2-ceef5a184f9a
-		sourceColumn: Active
 		summarizeBy: none
+		sourceColumn: Active
 
 	partition 'GL Accounts' = m
 		mode: import
@@ -68,3 +68,4 @@ table 'GL Accounts'
 				    Rows = CascadeTable("CASCADE_GL_Accounts", {{"Account_ID", "int"}, {"Account_Code", "text"}, {"Account_Name", "text"}, {"Account_Type", "text"}, {"Normal_Balance", "text"}, {"Parent_ID", "int"}, {"Active", "int"}})
 				in
 				    Rows
+

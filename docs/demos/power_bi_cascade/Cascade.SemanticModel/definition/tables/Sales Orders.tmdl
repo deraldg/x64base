@@ -11,94 +11,100 @@ table 'Sales Orders'
 
 	column 'SO ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: 4133b383-a0aa-5680-a52c-b3985231dcb8
-		sourceColumn: SO_ID
 		summarizeBy: none
+		sourceColumn: SO_ID
 
 	column 'SO number'
 		dataType: string
 		lineageTag: 05859f41-1eb6-57c0-9eda-56e32a85cf82
-		sourceColumn: SO_Number
 		summarizeBy: none
+		sourceColumn: SO_Number
 
 	column 'Customer ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: 6fdfc312-2634-55b0-8b1d-f6e4edeca94e
-		sourceColumn: Customer_ID
 		summarizeBy: none
+		sourceColumn: Customer_ID
 
 	column 'Order date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: bd42b4f4-6a1a-5f4a-9cdd-bfa312660f1a
-		sourceColumn: Order_Date
 		summarizeBy: none
+		sourceColumn: Order_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column 'Required date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: afd990d1-1806-591e-9e7f-03bee6ffaf19
-		sourceColumn: Required_Date
 		summarizeBy: none
+		sourceColumn: Required_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column 'Ship date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: 55d80cf9-265c-5aca-a0a0-b1e1eaf5be95
-		sourceColumn: Ship_Date
 		summarizeBy: none
+		sourceColumn: Ship_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column Status
 		dataType: string
 		lineageTag: d2a12ba9-0333-5535-b3e9-7c0b4d982dbc
-		sourceColumn: Status
 		summarizeBy: none
+		sourceColumn: Status
 
 	column Subtotal
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: b83bb975-d560-5677-8ec6-3737bb80dd01
-		sourceColumn: Subtotal
 		summarizeBy: none
+		sourceColumn: Subtotal
 
 	column 'Tax amount'
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: 30d0e76e-d17f-56e6-b412-fa709a161733
-		sourceColumn: Tax_Amount
 		summarizeBy: none
+		sourceColumn: Tax_Amount
 
 	column 'Total amount'
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: 4af79eeb-0c1e-56a1-b5a9-97b614a28d0e
-		sourceColumn: Total_Amount
 		summarizeBy: none
+		sourceColumn: Total_Amount
 
 	column 'Sales rep ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: a71b4f58-8866-5b0d-a0e4-e34da587c6be
-		sourceColumn: Sales_Rep_ID
 		summarizeBy: none
+		sourceColumn: Sales_Rep_ID
 
 	column 'Ship to address'
 		dataType: string
 		lineageTag: ec723128-a07e-56da-a33a-b64105f96690
-		sourceColumn: Ship_To_Address
 		summarizeBy: none
+		sourceColumn: Ship_To_Address
 
 	column Notes
 		dataType: string
 		lineageTag: a567c020-c46b-574a-9229-d7ed14e9dd4c
-		sourceColumn: Notes
 		summarizeBy: none
+		sourceColumn: Notes
 
 	partition 'Sales Orders' = m
 		mode: import
@@ -107,3 +113,4 @@ table 'Sales Orders'
 				    Rows = CascadeTable("CASCADE_Sales_Orders", {{"SO_ID", "int"}, {"SO_Number", "text"}, {"Customer_ID", "int"}, {"Order_Date", "date"}, {"Required_Date", "date"}, {"Ship_Date", "date"}, {"Status", "text"}, {"Subtotal", "number"}, {"Tax_Amount", "number"}, {"Total_Amount", "number"}, {"Sales_Rep_ID", "int"}, {"Ship_To_Address", "text"}, {"Notes", "text"}})
 				in
 				    Rows
+

@@ -3,45 +3,47 @@ table 'BOM Headers'
 
 	column 'BOM ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: ec409ea2-352d-5d88-9731-c78b659c1527
-		sourceColumn: BOM_ID
 		summarizeBy: none
+		sourceColumn: BOM_ID
 
 	column 'Item ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: f243a361-b436-596f-bcc0-1843826cf6f5
-		sourceColumn: Item_ID
 		summarizeBy: none
+		sourceColumn: Item_ID
 
 	column 'BOM name'
 		dataType: string
 		lineageTag: ffc1bf0a-cd0f-5c5f-b076-7d5b11e3647a
-		sourceColumn: BOM_Name
 		summarizeBy: none
+		sourceColumn: BOM_Name
 
 	column Revision
 		dataType: string
 		lineageTag: 7ac7011c-2fba-5c07-b085-24bfe7375a81
-		sourceColumn: Revision
 		summarizeBy: none
+		sourceColumn: Revision
 
 	column 'Effective date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: 5405cc23-8452-5f14-9940-8dcc04e091ac
-		sourceColumn: Effective_Date
 		summarizeBy: none
+		sourceColumn: Effective_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column Status
 		dataType: string
 		lineageTag: 4f2c6659-b840-5862-92d9-87a1d72942e5
-		sourceColumn: Status
 		summarizeBy: none
+		sourceColumn: Status
 
 	partition 'BOM Headers' = m
 		mode: import
@@ -50,3 +52,4 @@ table 'BOM Headers'
 				    Rows = CascadeTable("CASCADE_BOM_Headers", {{"BOM_ID", "int"}, {"Item_ID", "int"}, {"BOM_Name", "text"}, {"Revision", "text"}, {"Effective_Date", "date"}, {"Status", "text"}})
 				in
 				    Rows
+

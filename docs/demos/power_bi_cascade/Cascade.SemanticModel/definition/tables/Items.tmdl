@@ -3,90 +3,90 @@ table Items
 
 	column 'Item ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: 0c57a6d6-76ad-5e00-b7f5-73285a9f7b39
-		sourceColumn: Item_ID
 		summarizeBy: none
+		sourceColumn: Item_ID
 
 	column SKU
 		dataType: string
 		lineageTag: d1ebad34-09e9-5cc5-939e-f9a8bc821f90
-		sourceColumn: SKU
 		summarizeBy: none
+		sourceColumn: SKU
 
 	column Description
 		dataType: string
 		lineageTag: ac7554df-84d7-5ec3-be53-d8798f19c6bf
-		sourceColumn: Description
 		summarizeBy: none
+		sourceColumn: Description
 
 	column UOM
 		dataType: string
 		lineageTag: 3427563a-512f-5db6-9f82-83eedbe5dadd
-		sourceColumn: UOM
 		summarizeBy: none
+		sourceColumn: UOM
 
 	column 'Item type'
 		dataType: string
 		lineageTag: 03b0cd73-c754-5c9e-8440-6b4818cec7f0
-		sourceColumn: Item_Type
 		summarizeBy: none
+		sourceColumn: Item_Type
 
 	column 'Cost method'
 		dataType: string
 		lineageTag: bba13f4a-84a4-5957-9f68-acaaa0a6f1af
-		sourceColumn: Cost_Method
 		summarizeBy: none
+		sourceColumn: Cost_Method
 
 	column 'Standard cost'
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: 60f3f896-5ad8-5a95-aa69-5a11272fc7c8
-		sourceColumn: Standard_Cost
 		summarizeBy: none
+		sourceColumn: Standard_Cost
 
 	column 'List price'
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: d61b1ee2-1527-55db-b5fd-9f341d830d80
-		sourceColumn: List_Price
 		summarizeBy: none
+		sourceColumn: List_Price
 
 	column 'Reorder point'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: 4f7cbbf8-1e68-5916-8a72-94b2ee379540
-		sourceColumn: Reorder_Point
 		summarizeBy: none
+		sourceColumn: Reorder_Point
 
 	column 'Reorder qty'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: c818f970-f36b-556d-92f1-3e99982bece0
-		sourceColumn: Reorder_Qty
 		summarizeBy: none
+		sourceColumn: Reorder_Qty
 
 	column 'Lead time (days)'
 		dataType: int64
 		formatString: 0
 		lineageTag: 3129c1cd-c99a-57ec-bac8-3e7d015588d1
-		sourceColumn: Lead_Days
 		summarizeBy: none
+		sourceColumn: Lead_Days
 
 	column Category
 		dataType: string
 		lineageTag: 3230e191-31c4-55c8-b6e3-10b04e7ade9f
-		sourceColumn: Category
 		summarizeBy: none
+		sourceColumn: Category
 
 	column Active
 		dataType: int64
 		formatString: 0
 		lineageTag: 73f85063-a5ac-5c25-b50f-96b545b7c6df
-		sourceColumn: Active
 		summarizeBy: none
+		sourceColumn: Active
 
 	partition Items = m
 		mode: import
@@ -95,3 +95,4 @@ table Items
 				    Rows = CascadeTable("CASCADE_Items", {{"Item_ID", "int"}, {"SKU", "text"}, {"Description", "text"}, {"UOM", "text"}, {"Item_Type", "text"}, {"Cost_Method", "text"}, {"Standard_Cost", "number"}, {"List_Price", "number"}, {"Reorder_Point", "number"}, {"Reorder_Qty", "number"}, {"Lead_Days", "int"}, {"Category", "text"}, {"Active", "int"}})
 				in
 				    Rows
+

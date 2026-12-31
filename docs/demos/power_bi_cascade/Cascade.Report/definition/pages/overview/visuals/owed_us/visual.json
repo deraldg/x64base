@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.8.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "owed_us",
   "position": {
     "x": 440,
@@ -27,7 +27,8 @@
                 }
               },
               "queryRef": "Customers.Customer",
-              "nativeQueryRef": "Customer"
+              "nativeQueryRef": "Customer",
+              "active": true
             }
           ]
         },
@@ -68,7 +69,6 @@
         ]
       }
     },
-    "drillFilterOtherVisuals": true,
     "objects": {
       "labels": [
         {
@@ -165,6 +165,7 @@
           }
         }
       ]
-    }
+    },
+    "drillFilterOtherVisuals": true
   }
 }

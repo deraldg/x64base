@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.8.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "progress",
   "position": {
     "x": 840,
@@ -27,7 +27,8 @@
                 }
               },
               "queryRef": "Work Orders.WO number",
-              "nativeQueryRef": "WO number"
+              "nativeQueryRef": "WO number",
+              "active": true
             }
           ]
         },
@@ -82,7 +83,6 @@
         ]
       }
     },
-    "drillFilterOtherVisuals": true,
     "objects": {
       "labels": [
         {
@@ -179,6 +179,7 @@
           }
         }
       ]
-    }
+    },
+    "drillFilterOtherVisuals": true
   }
 }

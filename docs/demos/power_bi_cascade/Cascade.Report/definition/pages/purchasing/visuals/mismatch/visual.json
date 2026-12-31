@@ -6,7 +6,7 @@
     "y": 92,
     "z": 3000,
     "height": 110,
-    "width": 220,
+    "width": 148,
     "tabOrder": 3000
   },
   "visual": {
@@ -83,7 +83,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Purchase orders not matching'"
+                  "Value": "'POs not matching'"
                 }
               }
             }

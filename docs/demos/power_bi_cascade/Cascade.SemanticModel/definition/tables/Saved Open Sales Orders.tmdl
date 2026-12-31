@@ -4,68 +4,72 @@ table 'Saved Open Sales Orders'
 
 	column 'SO ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: aa16de6e-8c6d-5145-a0c1-ae2b1d9749ff
-		sourceColumn: SO_ID
 		summarizeBy: none
+		sourceColumn: SO_ID
 
 	column 'SO number'
 		dataType: string
 		lineageTag: 0315a5ee-4e45-5a77-a053-4e3f25ae95fd
-		sourceColumn: SO_Number
 		summarizeBy: none
+		sourceColumn: SO_Number
 
 	column 'Order date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: e5131ab5-33e4-59b6-b606-802ed350726d
-		sourceColumn: Order_Date
 		summarizeBy: none
+		sourceColumn: Order_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column 'Required date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: 4d719b78-dfed-508b-b0ba-41e0115bc7af
-		sourceColumn: Required_Date
 		summarizeBy: none
+		sourceColumn: Required_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column Status
 		dataType: string
 		lineageTag: e76d25f3-d231-585c-8b8a-f4cb4e211247
-		sourceColumn: Status
 		summarizeBy: none
+		sourceColumn: Status
 
 	column 'Customer code'
 		dataType: string
 		lineageTag: 11401abb-c5e1-5c27-bcbb-25f106af4dec
-		sourceColumn: Customer_Code
 		summarizeBy: none
+		sourceColumn: Customer_Code
 
 	column Customer
 		dataType: string
 		lineageTag: 55ac87b9-0d2e-58b6-9491-6c7481b4eb78
-		sourceColumn: Customer_Name
 		summarizeBy: none
+		sourceColumn: Customer_Name
 
 	column 'Sales rep code'
 		dataType: string
 		lineageTag: c697f610-11cd-5479-a1de-e21f31d7edfe
-		sourceColumn: Sales_Rep_Code
 		summarizeBy: none
+		sourceColumn: Sales_Rep_Code
 
 	column 'Sales rep'
 		dataType: string
 		lineageTag: 17ac9d66-80f4-5180-9144-e2e8e4449cbd
-		sourceColumn: Sales_Rep
 		summarizeBy: none
+		sourceColumn: Sales_Rep
 
 	column 'Total amount'
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: 2ecd163b-160a-5022-b1cd-d120893fb5a7
-		sourceColumn: Total_Amount
 		summarizeBy: none
+		sourceColumn: Total_Amount
 
 	partition 'Saved Open Sales Orders' = m
 		mode: import
@@ -74,3 +78,4 @@ table 'Saved Open Sales Orders'
 				    Rows = CascadeTable("CASCADE_v_Open_Sales_Orders", {{"SO_ID", "int"}, {"SO_Number", "text"}, {"Order_Date", "date"}, {"Required_Date", "date"}, {"Status", "text"}, {"Customer_Code", "text"}, {"Customer_Name", "text"}, {"Sales_Rep_Code", "text"}, {"Sales_Rep", "text"}, {"Total_Amount", "number"}})
 				in
 				    Rows
+

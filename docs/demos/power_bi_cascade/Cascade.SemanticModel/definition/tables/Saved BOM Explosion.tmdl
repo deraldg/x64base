@@ -4,68 +4,68 @@ table 'Saved BOM Explosion'
 
 	column 'BOM ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: 646e2f23-4a95-5c82-935a-4b04f7882278
-		sourceColumn: BOM_ID
 		summarizeBy: none
+		sourceColumn: BOM_ID
 
 	column 'Parent SKU'
 		dataType: string
 		lineageTag: b679e4fd-3e58-5f91-a2a2-3a65404fbcb4
-		sourceColumn: Parent_SKU
 		summarizeBy: none
+		sourceColumn: Parent_SKU
 
 	column 'Parent description'
 		dataType: string
 		lineageTag: 25497449-3b78-5194-a36c-a3136e4590b7
-		sourceColumn: Parent_Description
 		summarizeBy: none
+		sourceColumn: Parent_Description
 
 	column Revision
 		dataType: string
 		lineageTag: 0d047de8-ae1c-5b3f-b93b-068c0d21f6cd
-		sourceColumn: Revision
 		summarizeBy: none
+		sourceColumn: Revision
 
 	column Sequence
 		dataType: int64
 		formatString: 0
 		lineageTag: 0af238f5-6f87-5024-a86f-0287048b4a4b
-		sourceColumn: Sequence
 		summarizeBy: none
+		sourceColumn: Sequence
 
 	column 'Component SKU'
 		dataType: string
 		lineageTag: 1dd74be0-200a-53e1-8c2e-a5566450bfc1
-		sourceColumn: Component_SKU
 		summarizeBy: none
+		sourceColumn: Component_SKU
 
 	column 'Component description'
 		dataType: string
 		lineageTag: b31159f8-e606-5d38-9bb8-8c0a4eae0434
-		sourceColumn: Component_Description
 		summarizeBy: none
+		sourceColumn: Component_Description
 
 	column 'Qty per'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: 4d627bee-6b2f-5944-bc25-6b3e430ea66f
-		sourceColumn: Qty_Per
 		summarizeBy: none
+		sourceColumn: Qty_Per
 
 	column UOM
 		dataType: string
 		lineageTag: 73fc2332-464d-5f30-8e1f-a846db4c74c5
-		sourceColumn: UOM
 		summarizeBy: none
+		sourceColumn: UOM
 
 	column 'Scrap %'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: 3ffaafc7-cfc8-544d-88f8-7bcf16fca8db
-		sourceColumn: Scrap_Pct
 		summarizeBy: none
+		sourceColumn: Scrap_Pct
 
 	partition 'Saved BOM Explosion' = m
 		mode: import
@@ -74,3 +74,4 @@ table 'Saved BOM Explosion'
 				    Rows = CascadeTable("CASCADE_v_BOM_Explosion", {{"BOM_ID", "int"}, {"Parent_SKU", "text"}, {"Parent_Description", "text"}, {"Revision", "text"}, {"Sequence", "int"}, {"Component_SKU", "text"}, {"Component_Description", "text"}, {"Qty_Per", "number"}, {"UOM", "text"}, {"Scrap_Pct", "number"}})
 				in
 				    Rows
+

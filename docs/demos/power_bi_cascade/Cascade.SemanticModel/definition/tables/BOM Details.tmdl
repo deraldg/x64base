@@ -7,61 +7,61 @@ table 'BOM Details'
 
 	column 'BOM detail ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: 86d84da8-006a-5582-a629-9aeac1d57e14
-		sourceColumn: BOM_Detail_ID
 		summarizeBy: none
+		sourceColumn: BOM_Detail_ID
 
 	column 'BOM ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: 1c3fa37d-9147-5c12-a4cf-eb1ac32d16a3
-		sourceColumn: BOM_ID
 		summarizeBy: none
+		sourceColumn: BOM_ID
 
 	column 'Component item ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: b7fed48c-65a8-5faa-a907-1261f836fca1
-		sourceColumn: Component_Item_ID
 		summarizeBy: none
+		sourceColumn: Component_Item_ID
 
 	column 'Qty per'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: 61241f04-f7f2-5ba3-94d5-eca48b9b4e14
-		sourceColumn: Qty_Per
 		summarizeBy: none
+		sourceColumn: Qty_Per
 
 	column UOM
 		dataType: string
 		lineageTag: 30294022-a25d-5a73-bdc0-42937bb46d66
-		sourceColumn: UOM
 		summarizeBy: none
+		sourceColumn: UOM
 
 	column Sequence
 		dataType: int64
 		formatString: 0
 		lineageTag: 5fadbae9-1683-5994-ba9a-750a1c335ec8
-		sourceColumn: Sequence
 		summarizeBy: none
+		sourceColumn: Sequence
 
 	column 'Scrap %'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: be9a7c12-ccfd-52da-897f-21d109728063
-		sourceColumn: Scrap_Pct
 		summarizeBy: none
+		sourceColumn: Scrap_Pct
 
 	column Notes
 		dataType: string
 		lineageTag: 9384746d-2b53-5aba-9839-be0012a33fc0
-		sourceColumn: Notes
 		summarizeBy: none
+		sourceColumn: Notes
 
 	column 'Component SKU' = LOOKUPVALUE(Items[SKU], Items[Item ID], 'BOM Details'[Component item ID])
 		dataType: string
@@ -80,3 +80,4 @@ table 'BOM Details'
 				    Rows = CascadeTable("CASCADE_BOM_Details", {{"BOM_Detail_ID", "int"}, {"BOM_ID", "int"}, {"Component_Item_ID", "int"}, {"Qty_Per", "number"}, {"UOM", "text"}, {"Sequence", "int"}, {"Scrap_Pct", "number"}, {"Notes", "text"}})
 				in
 				    Rows
+

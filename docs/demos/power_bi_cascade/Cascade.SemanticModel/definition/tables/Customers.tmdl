@@ -3,99 +3,101 @@ table Customers
 
 	column 'Customer ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: 7daee2aa-7d62-5984-860f-6aecaf03e0d6
-		sourceColumn: Customer_ID
 		summarizeBy: none
+		sourceColumn: Customer_ID
 
 	column 'Customer code'
 		dataType: string
 		lineageTag: bf4b23a3-11c1-5e83-83d2-1bc5b49e3942
-		sourceColumn: Customer_Code
 		summarizeBy: none
+		sourceColumn: Customer_Code
 
 	column Customer
 		dataType: string
 		lineageTag: dd85c021-dc4d-5acd-93e7-6719993bcdb9
-		sourceColumn: Customer_Name
 		summarizeBy: none
+		sourceColumn: Customer_Name
 
 	column 'Contact name'
 		dataType: string
 		lineageTag: 7237cc99-272b-5db9-bc48-7ac2e9418b18
-		sourceColumn: Contact_Name
 		summarizeBy: none
+		sourceColumn: Contact_Name
 
 	column Phone
 		dataType: string
 		lineageTag: 8f7a027e-2fc1-5f96-a099-b0d6f4520d0d
-		sourceColumn: Phone
 		summarizeBy: none
+		sourceColumn: Phone
 
 	column Email
 		dataType: string
 		lineageTag: 9c29838a-f22a-5727-9c3a-91e3f8ad138d
-		sourceColumn: Email
 		summarizeBy: none
+		sourceColumn: Email
 
 	column Address
 		dataType: string
 		lineageTag: 30466d4b-c1b5-551a-8d29-0fba861967ae
-		sourceColumn: Address
 		summarizeBy: none
+		sourceColumn: Address
 
 	column City
 		dataType: string
 		lineageTag: 29411c4b-7115-5b69-a7a5-2aede74e27a6
-		sourceColumn: City
 		summarizeBy: none
+		sourceColumn: City
 
 	column State
 		dataType: string
 		lineageTag: 90b44096-bb45-545f-8156-16e0153f682a
-		sourceColumn: State
 		summarizeBy: none
+		sourceColumn: State
 
 	column Zip
 		dataType: string
 		lineageTag: 595eb0ad-9a63-551f-b0df-25d3a4fc634c
-		sourceColumn: Zip
 		summarizeBy: none
+		sourceColumn: Zip
 
 	column 'Credit limit'
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: cc48882e-1dff-5399-994a-1ed8d6b8d861
-		sourceColumn: Credit_Limit
 		summarizeBy: none
+		sourceColumn: Credit_Limit
 
 	column 'Payment terms'
 		dataType: string
 		lineageTag: 304f9f67-a672-54f8-8cc0-de523e181639
-		sourceColumn: Payment_Terms
 		summarizeBy: none
+		sourceColumn: Payment_Terms
 
 	column 'Tax exempt'
 		dataType: int64
 		formatString: 0
 		lineageTag: d5d6f97f-7ec7-59d2-9233-f35dd3c76cc1
-		sourceColumn: Tax_Exempt
 		summarizeBy: none
+		sourceColumn: Tax_Exempt
 
 	column Status
 		dataType: string
 		lineageTag: 00ace5f1-62d6-534a-8f13-fcf49be8fd9c
-		sourceColumn: Status
 		summarizeBy: none
+		sourceColumn: Status
 
 	column 'Customer since'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: 6ef4cc06-796e-5c44-ad4b-2a615c4e42bd
-		sourceColumn: Since_Date
 		summarizeBy: none
+		sourceColumn: Since_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	partition Customers = m
 		mode: import
@@ -104,3 +106,4 @@ table Customers
 				    Rows = CascadeTable("CASCADE_Customers", {{"Customer_ID", "int"}, {"Customer_Code", "text"}, {"Customer_Name", "text"}, {"Contact_Name", "text"}, {"Phone", "text"}, {"Email", "text"}, {"Address", "text"}, {"City", "text"}, {"State", "text"}, {"Zip", "text"}, {"Credit_Limit", "number"}, {"Payment_Terms", "text"}, {"Tax_Exempt", "int"}, {"Status", "text"}, {"Since_Date", "date"}})
 				in
 				    Rows
+

@@ -51,9 +51,9 @@ the day of the refresh; the saved aging copies hold the day they were built.
 | Work orders | 6 orders, 22 ordered, 11 completed |
 
 Measured 2026-12-30: after the refresh, the Checks table said "Same" on all
-ten rows, read from the loaded model with a DAX query. The Production page
-was seen on screen by Derald Grimwood. The other six pages were not looked
-at that day.
+ten rows, read from the loaded model with a DAX query. All seven pages
+were seen on screen by Derald Grimwood the same day, and the numbers on them
+are the expected values above.
 
 ## How the files are made
 
@@ -62,8 +62,13 @@ except this file. Column headings and number kinds come from the captions in
 `dottalkpp/data/systems/cascade_erp/display/`. IDs become whole numbers,
 amounts fixed decimals, and the text dates real dates, inside Power BI only.
 
-Power BI rewrites these files when the project is saved. Either change the
-generator and run it again, or save from Power BI and stop using the
-generator.
+The files here are as Power BI Desktop saved them on 2026-12-30, after the
+generator wrote them. The save changed no report or table design. It put the
+lines of each file in its own order, moved the format versions up, and added
+a phone layout for every page (the `mobile.json` files).
+
+Running the generator again writes its own form back and drops the phone
+layout. So either change the generator and run it again, or change the
+report in Power BI and save.
 
 Power BI Desktop is a Microsoft product. It is used here, not shipped.

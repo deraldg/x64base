@@ -3,85 +3,85 @@ table Vendors
 
 	column 'Vendor ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: 31f6c3da-1eed-56cc-83d3-3f7a4627cc7b
-		sourceColumn: Vendor_ID
 		summarizeBy: none
+		sourceColumn: Vendor_ID
 
 	column 'Vendor code'
 		dataType: string
 		lineageTag: a06db467-46b3-53de-9af9-c92dca759959
-		sourceColumn: Vendor_Code
 		summarizeBy: none
+		sourceColumn: Vendor_Code
 
 	column Vendor
 		dataType: string
 		lineageTag: f88aae0f-6153-5e2d-95bf-98d8a63505cc
-		sourceColumn: Vendor_Name
 		summarizeBy: none
+		sourceColumn: Vendor_Name
 
 	column 'Contact name'
 		dataType: string
 		lineageTag: 2cf1ed67-63fa-5310-a3e8-109612de6343
-		sourceColumn: Contact_Name
 		summarizeBy: none
+		sourceColumn: Contact_Name
 
 	column Phone
 		dataType: string
 		lineageTag: 339c92c5-3032-54f6-8991-886229204227
-		sourceColumn: Phone
 		summarizeBy: none
+		sourceColumn: Phone
 
 	column Email
 		dataType: string
 		lineageTag: 01542da3-8288-5474-aa0d-6374e64d8ca5
-		sourceColumn: Email
 		summarizeBy: none
+		sourceColumn: Email
 
 	column Address
 		dataType: string
 		lineageTag: a2f48f7a-8f18-55c8-af32-00c05c0893d8
-		sourceColumn: Address
 		summarizeBy: none
+		sourceColumn: Address
 
 	column City
 		dataType: string
 		lineageTag: 4f89684a-9e2f-5988-935b-3a7b2ac96992
-		sourceColumn: City
 		summarizeBy: none
+		sourceColumn: City
 
 	column State
 		dataType: string
 		lineageTag: 8b5d9873-fc0b-50db-b37a-de20e7705a89
-		sourceColumn: State
 		summarizeBy: none
+		sourceColumn: State
 
 	column Zip
 		dataType: string
 		lineageTag: 215811be-2619-5f7e-935f-f33035bfe710
-		sourceColumn: Zip
 		summarizeBy: none
+		sourceColumn: Zip
 
 	column 'Payment terms'
 		dataType: string
 		lineageTag: dfc69ca9-0a45-5680-a6b0-19589fad9034
-		sourceColumn: Payment_Terms
 		summarizeBy: none
+		sourceColumn: Payment_Terms
 
 	column Rating
 		dataType: string
 		lineageTag: 9ec08728-73ea-540e-89fd-72235244612b
-		sourceColumn: Rating
 		summarizeBy: none
+		sourceColumn: Rating
 
 	column Active
 		dataType: int64
 		formatString: 0
 		lineageTag: c250e483-5001-595c-a8f9-ed9b15bf79e6
-		sourceColumn: Active
 		summarizeBy: none
+		sourceColumn: Active
 
 	partition Vendors = m
 		mode: import
@@ -90,3 +90,4 @@ table Vendors
 				    Rows = CascadeTable("CASCADE_Vendors", {{"Vendor_ID", "int"}, {"Vendor_Code", "text"}, {"Vendor_Name", "text"}, {"Contact_Name", "text"}, {"Phone", "text"}, {"Email", "text"}, {"Address", "text"}, {"City", "text"}, {"State", "text"}, {"Zip", "text"}, {"Payment_Terms", "text"}, {"Rating", "text"}, {"Active", "int"}})
 				in
 				    Rows
+

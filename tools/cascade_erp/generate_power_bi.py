@@ -419,7 +419,7 @@ def report():
     p = page('overview', 'Overview', 'Cascade Precision Mfg', live)
     tiles = [((SO, 'Open order value'), 'Open sales orders ($)'), ((AR, 'Customers owe'), 'Customers owe us ($)'),
              ((AP, 'We owe vendors'), 'We owe vendors ($)'), ((ST, 'Stock lines to reorder'), 'Stock lines to reorder'),
-             ((PO, 'Orders not matching'), 'Purchase orders not matching'), ((GA, 'Net'), 'Debits minus credits ($)')]
+             ((PO, 'Orders not matching'), 'POs not matching'), ((GA, 'Net'), 'Debits minus credits ($)')]
     for i, (ref, t) in enumerate(tiles):
         card(p, f'tile{i + 1}', (24 + i * 207, 92, 195, 110), ref, t)
     bars(p, 'orders', (24, 218, 400, 480), 'Open orders by customer ($)', ('Customers', 'Customer'), [(SO, 'Open order value')])
@@ -442,7 +442,7 @@ def report():
     p = page('purchasing', 'Purchasing', 'Purchasing and payables', 'Unpaid vendor invoices, and the three-way match: ordered, received and invoiced should be equal.')
     slicer(p, 'vendor', (24, 92, 300, 70), 'Vendor', ('Vendors', 'Vendor'))
     card(p, 'owed', (340, 92, 220, 110), (AP, 'We owe vendors'), 'We owe vendors ($)')
-    card(p, 'mismatch', (576, 92, 220, 110), (PO, 'Orders not matching'), 'Purchase orders not matching')
+    card(p, 'mismatch', (576, 92, 148, 110), (PO, 'Orders not matching'), 'POs not matching')
     three = [(PO, 'Ordered'), (PO, 'Received'), (PO, 'Invoiced')]
     grid(p, 'match', (24, 218, 700, 250), 'Three-way match', [(PO, 'PO number'), ('Vendors', 'Vendor')] + three + [(PO, 'Match')], (PO, 'PO number'))
     bars(p, 'match_chart', (740, 92, 516, 376), 'Ordered, received and invoiced by purchase order ($)', (PO, 'PO number'), three,

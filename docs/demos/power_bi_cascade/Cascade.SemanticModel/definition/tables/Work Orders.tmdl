@@ -15,103 +15,109 @@ table 'Work Orders'
 
 	column 'WO ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: a364b1f5-fc47-5c4f-8759-ba72b4168ae6
-		sourceColumn: WO_ID
 		summarizeBy: none
+		sourceColumn: WO_ID
 
 	column 'WO number'
 		dataType: string
 		lineageTag: e72466f1-57dc-52c1-9cf1-23d55aeb8ea9
-		sourceColumn: WO_Number
 		summarizeBy: none
+		sourceColumn: WO_Number
 
 	column 'Item ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: 6943494a-fee2-5a7f-a471-6a8a6eda9b6b
-		sourceColumn: Item_ID
 		summarizeBy: none
+		sourceColumn: Item_ID
 
 	column 'BOM ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: ea88c5fc-fdf0-5011-94d8-65e731130021
-		sourceColumn: BOM_ID
 		summarizeBy: none
+		sourceColumn: BOM_ID
 
 	column 'Qty ordered'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: 97b6b5a9-60f9-5c0d-9d18-0ae36d5cc9f8
-		sourceColumn: Qty_Ordered
 		summarizeBy: none
+		sourceColumn: Qty_Ordered
 
 	column 'Qty completed'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: b22dd047-3ae9-5275-ad09-12235d734573
-		sourceColumn: Qty_Completed
 		summarizeBy: none
+		sourceColumn: Qty_Completed
 
 	column 'Qty scrapped'
 		dataType: decimal
 		formatString: #,0.##
 		lineageTag: 90261bfc-aded-5383-a39a-2581e227e1a8
-		sourceColumn: Qty_Scrapped
 		summarizeBy: none
+		sourceColumn: Qty_Scrapped
 
 	column Status
 		dataType: string
 		lineageTag: 935c77c5-d464-5e98-8cb4-99c01bff958a
-		sourceColumn: Status
 		summarizeBy: none
+		sourceColumn: Status
 
 	column Priority
 		dataType: int64
 		formatString: 0
 		lineageTag: 4991d919-cd36-551a-958a-19f66a48c2d4
-		sourceColumn: Priority
 		summarizeBy: none
+		sourceColumn: Priority
 
 	column 'Start date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: bd8c05d3-9223-52ea-862b-bc0f2bc261c0
-		sourceColumn: Start_Date
 		summarizeBy: none
+		sourceColumn: Start_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column 'Due date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: 6b63a546-823b-57c4-b376-1636b1289085
-		sourceColumn: Due_Date
 		summarizeBy: none
+		sourceColumn: Due_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column 'Completion date'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
 		lineageTag: 0edba5f9-d468-56a6-b495-9674e3329b34
-		sourceColumn: Completion_Date
 		summarizeBy: none
+		sourceColumn: Completion_Date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	column 'SO ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: 3efa7806-e0b8-590b-b353-00c94bccbc2a
-		sourceColumn: SO_ID
 		summarizeBy: none
+		sourceColumn: SO_ID
 
 	column Notes
 		dataType: string
 		lineageTag: 490d6fe6-854a-59ed-b5b0-4e06c95fc029
-		sourceColumn: Notes
 		summarizeBy: none
+		sourceColumn: Notes
 
 	partition 'Work Orders' = m
 		mode: import
@@ -120,3 +126,4 @@ table 'Work Orders'
 				    Rows = CascadeTable("CASCADE_Work_Orders", {{"WO_ID", "int"}, {"WO_Number", "text"}, {"Item_ID", "int"}, {"BOM_ID", "int"}, {"Qty_Ordered", "number"}, {"Qty_Completed", "number"}, {"Qty_Scrapped", "number"}, {"Status", "text"}, {"Priority", "int"}, {"Start_Date", "date"}, {"Due_Date", "date"}, {"Completion_Date", "date"}, {"SO_ID", "int"}, {"Notes", "text"}})
 				in
 				    Rows
+

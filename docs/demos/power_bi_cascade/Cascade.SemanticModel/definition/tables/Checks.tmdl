@@ -4,55 +4,55 @@ table Checks
 	column Report
 		dataType: string
 		lineageTag: 6e5e172f-241a-561d-940b-fb7db0da47c6
+		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Report]
-		summarizeBy: none
 
 	column Compared
 		dataType: string
 		lineageTag: d9c6a374-0e7d-5e91-a94c-daddccc85512
+		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Compared]
-		summarizeBy: none
 
 	column 'Rows here'
 		dataType: int64
 		formatString: 0
 		lineageTag: 2623cd49-2d11-5f6d-b119-a688e19bf3b9
+		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Rows here]
-		summarizeBy: none
 
 	column 'Rows saved'
 		dataType: int64
 		formatString: 0
 		lineageTag: 08cf58d4-325d-5b59-8bc5-49fb3deed355
+		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Rows saved]
-		summarizeBy: none
 
 	column 'Total here'
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: 54934b60-f01d-597e-a94e-18532ede7b95
+		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Total here]
-		summarizeBy: none
 
 	column 'Total saved'
 		dataType: decimal
 		formatString: #,0.00
 		lineageTag: 029a372d-28fb-56a5-8072-9ff8df14255c
+		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Total saved]
-		summarizeBy: none
 
 	column Result
 		dataType: string
 		lineageTag: 73b7bee8-587a-5ca4-a790-895a05b0a219
+		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Result]
-		summarizeBy: none
 
 	partition Checks = calculated
 		mode: import
@@ -72,3 +72,4 @@ table Checks
 				    ),
 				    "Result", IF([Rows here] = [Rows saved] && [Total here] = [Total saved], "Same", "DIFFERENT")
 				)
+

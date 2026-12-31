@@ -3,38 +3,38 @@ table Warehouses
 
 	column 'Warehouse ID'
 		dataType: int64
-		formatString: 0
-		isKey
 		isHidden
+		isKey
+		formatString: 0
 		lineageTag: e580fb4a-bed9-583c-925b-f799d14d6566
-		sourceColumn: Warehouse_ID
 		summarizeBy: none
+		sourceColumn: Warehouse_ID
 
 	column 'Warehouse code'
 		dataType: string
 		lineageTag: 6770fb11-a6b7-58de-8563-f014a82e4d9d
-		sourceColumn: Warehouse_Code
 		summarizeBy: none
+		sourceColumn: Warehouse_Code
 
 	column 'Warehouse name'
 		dataType: string
 		lineageTag: 455e6d47-f9c1-5647-8dbc-6d1c40cdbb80
-		sourceColumn: Warehouse_Name
 		summarizeBy: none
+		sourceColumn: Warehouse_Name
 
 	column Location
 		dataType: string
 		lineageTag: d63c9f94-9dbf-5171-919a-3c61c1aea9c5
-		sourceColumn: Location
 		summarizeBy: none
+		sourceColumn: Location
 
 	column 'Manager ID'
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: d6702639-a5cd-51bf-be59-00a6d8f84310
-		sourceColumn: Manager_ID
 		summarizeBy: none
+		sourceColumn: Manager_ID
 
 	partition Warehouses = m
 		mode: import
@@ -43,3 +43,4 @@ table Warehouses
 				    Rows = CascadeTable("CASCADE_Warehouses", {{"Warehouse_ID", "int"}, {"Warehouse_Code", "text"}, {"Warehouse_Name", "text"}, {"Location", "text"}, {"Manager_ID", "int"}})
 				in
 				    Rows
+
