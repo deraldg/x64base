@@ -106,7 +106,7 @@ The same program draws the boat company's and the creamery's apps. The drawing i
 3. An AI can write the whole file, the cases too. If it misunderstood the teacher, what will the cases say?
    Who can notice?
 4. Which rule in step 5 is checked first when Ana already has two books? Does it matter?
-5. Which steps of LEND only ask, and which one writes? Why must the asking come first?
+5. Which steps of LEND only ask, and which one writes? What is written when a check refuses?
 6. Write the four lists for another problem: a sign-up sheet, a tool shed, a pet's medicine.
 
 ## Where the comparison stops

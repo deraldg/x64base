@@ -341,31 +341,32 @@ class Solution:
         # its rules
         where = f"process, {name}"
         if isinstance(rules, list):
-            self.checks += sum(isinstance(x, dict) and ("check" in x or "transfer" in x) for x in rules)
-            self.plan[name] = dict(boxes=boxes, rules=Rules(self, name, boxes).read(rules))
+            words = Rules(self, name, boxes)
+            self.plan[name] = dict(boxes=boxes, rules=words.read(rules))
+            self.checks += words.checks
             return
         if not isinstance(rules, dict):
             self.say(where, "is missing: every form needs what it does")
             return
         self.only(rules, ("find", "refuse", "do", "say"), where)
-        known, before, do = list(boxes), [], []
+        known, steps = list(boxes), []
         for word, sql in self.part(rules, "find", where).items():
             if not re.fullmatch(r"[a-z][a-z0-9_]*", word):
                 self.say(where, f"find: write {word} in small letters, so that it is not taken for a box")
-            before.append(dict(word=word, kind="any", select=self.expanded(self.select(sql, known, f"{where}, find {word}"))))
+            steps.append(dict(word=word, kind="any", select=self.expanded(self.select(sql, known, f"{where}, find {word}"))))
             known.append(word)
         for rule in self.part(rules, "refuse", where, list):
             if not isinstance(rule, dict) or set(rule) != {"when", "say"}:
                 self.say(where, "each refuse needs a when and a say")
                 continue
             self.checks += 1
-            before.append(dict(when=self.expanded(self.select(rule["when"], known, f"{where}, refuse")), say=self.filled(rule["say"], known, f"{where}, refuse")))
+            steps.append(dict(when=self.expanded(self.select(rule["when"], known, f"{where}, refuse")), say=self.filled(rule["say"], known, f"{where}, refuse")))
         for step in self.part(rules, "do", where, list):
             if done := self.statement(step, known, f"{where}, do"):
-                do.append(done)
+                steps.append(done)
         if not rules.get("say"):
             self.say(where, "has no say: what the form tells when it is done")
-        self.plan[name] = dict(boxes=boxes, rules=dict(before=before, do=do, say=self.filled(rules.get("say") or "", known, f"{where}, say"), kinds={}))
+        self.plan[name] = dict(boxes=boxes, rules=dict(steps=steps, say=self.filled(rules.get("say") or "", known, f"{where}, say"), kinds={}))
 
     def expanded(self, sql):
         """A rule can read an output. The engine knows tables only, so the output's SELECT goes in its place, as uidef.py does for a screen."""

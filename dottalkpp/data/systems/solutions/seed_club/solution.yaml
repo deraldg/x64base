@@ -1,0 +1,188 @@
+# The third example: an order has many lines, and one line can be filled from several bags.
+# Look at SEND below: it repeats for each line, and splits a line over the bags.
+#   .\solution.run.ps1 seed_club
+
+name: Seed club
+
+problem: >
+  Our garden club sends seeds to its members. An order lists several kinds of seed. We keep packets
+  in bags, each with a use-by day, and the bag that must be used first goes first. When one bag is not enough,
+  we take the rest from the next. An order goes out whole or not at all.
+
+kept:
+  SEEDS:
+    about: The kinds of seed
+    columns:
+      SEED:  [text 4, Seed]
+      NAME:  [text 30, Name]
+      PRICE: [money, Price]
+    rows:
+      - [BEAN, Green beans, 1.50]
+      - [PEAS, Snow peas, 2.25]
+      - [KALE, Kale, 1.75]
+  BAGS:
+    about: Bags of packets, each with its use-by day
+    columns:
+      BAG:     [whole, Bag]
+      SEED:    [text 4, Seed, from SEEDS]
+      USE_BY:  [date, Use by]
+      PACKETS: [whole, Packets]
+    rows:
+      - [1, BEAN, today+200, 6]
+      - [2, BEAN, today+40, 5]
+      - [3, PEAS, today+90, 4]
+      - [4, KALE, today-5, 9]
+  ORDERS:
+    about: Orders of the members (made up)
+    columns:
+      ORDER_NO: [whole, Order]
+      MEMBER:   [text 30, Member]
+      SENT:     [date, Sent, may be empty]
+      AMOUNT:   [money, Amount, may be empty]
+    rows:
+      - [1, Ana Example, "", ""]
+      - [2, Ben Example, "", ""]
+      - [3, Cora Example, "", ""]
+  LINES:
+    about: What each order asks for
+    columns:
+      LINE:     [whole, Line]
+      ORDER_NO: [whole, Order, from ORDERS]
+      SEED:     [text 4, Seed, from SEEDS]
+      QTY:      [whole, Packets]
+    rows:
+      - [1, 1, BEAN, 8]
+      - [2, 1, PEAS, 1]
+      - [3, 2, PEAS, 2]
+      - [4, 2, PEAS, 2]
+  PARCELS:
+    about: Which bag each line was filled from
+    columns:
+      PARCEL: [whole, Number]
+      LINE:   [whole, Line, from LINES]
+      BAG:    [whole, Bag, from BAGS]
+      QTY:    [whole, Packets]
+
+input:
+  ASK:
+    title: New order
+    button: Write it down
+    about: The order and its first line. Add the other lines with Add a line.
+    boxes:
+      MEMBER: {ask: Member, type: text}
+      SEED:   {ask: Seed, pick: ALL_SEEDS}
+      QTY:    {ask: Packets, type: whole}
+  ADD:
+    title: Add a line
+    button: Add it
+    boxes:
+      ORDER_NO: {ask: Order, pick: WAITING}
+      SEED:     {ask: Seed, pick: ALL_SEEDS}
+      QTY:      {ask: Packets, type: whole}
+  SEND:
+    title: Send an order
+    button: Send it
+    about: Fills every line, from the bag that must be used first. The order goes out whole or not at all.
+    boxes:
+      ORDER_NO: {ask: Order, pick: WAITING}
+
+choices:
+  ALL_SEEDS: SELECT SEED, NAME FROM SEEDS ORDER BY NAME
+  WAITING: SELECT ORDER_NO, MEMBER FROM ORDERS WHERE SENT IS NULL ORDER BY ORDER_NO
+
+process:
+  ASK:
+    - check: {that: "{QTY} more than 0", else: Ask for at least one packet}
+    - store: {in: ORDERS, ORDER_NO: new, MEMBER: "{MEMBER}"}
+    # the order was given its number in the step above, and its line needs the same one
+    - store: {in: LINES, LINE: new, ORDER_NO: "{new ORDERS.ORDER_NO}", SEED: "{SEED}", QTY: "{QTY}"}
+    - say:   "Order {new ORDERS.ORDER_NO} for {MEMBER}"
+  ADD:
+    - check: {that: "{QTY} more than 0", else: Ask for at least one packet}
+    - check: {some in: ORDERS, where: {ORDER_NO: "{ORDER_NO}", SENT: empty}, else: That order is already sent}
+    - store: {in: LINES, LINE: new, ORDER_NO: "{ORDER_NO}", SEED: "{SEED}", QTY: "{QTY}"}
+    - say:   "Order {ORDER_NO} also asks for {QTY} {SEED}"
+  SEND:
+    - find:  {member: ORDERS.MEMBER, sent: ORDERS.SENT}
+    - check: {that: "{sent} is empty", else: That order is already sent}
+    - save:  {in: ORDERS, SENT: today, AMOUNT: 0}
+    - repeat:
+        for each: LINES
+        where: {ORDER_NO: "{ORDER_NO}"}
+        words: {line: LINE, seed: SEED, qty: QTY}
+        else: "Order {ORDER_NO} has no lines"
+        do:
+          - find: {name: SEEDS.NAME, price: SEEDS.PRICE, where: {SEED: "{seed}"}}
+          - split:
+              amount: "{qty}"
+              over: BAGS
+              column: PACKETS
+              where: {SEED: "{seed}", USE_BY: "at least today", PACKETS: more than 0}
+              first by: USE_BY
+              words: {bag: BAG}
+              else: "There are fewer than {qty} packets of {name} left, so nothing is sent"
+              do:
+                - save:  {in: BAGS, where: {BAG: "{bag}"}, PACKETS: "PACKETS - {part}"}
+                - store: {in: PARCELS, PARCEL: new, LINE: "{line}", BAG: "{bag}", QTY: "{part}"}
+          - save: {in: ORDERS, AMOUNT: "AMOUNT + {qty} * {price}"}
+    - find:  {amount: ORDERS.AMOUNT}
+    - say:   "Order {ORDER_NO} is sent to {member}: {amount}"
+
+output:
+  OPEN:
+    title: Orders
+    about: Every order, the ones still to send at the top
+    buttons: [ASK, ADD, SEND]
+    columns:
+      ORDER_NO: [whole, Order]
+      MEMBER:   [text 30, Member]
+      LINES:    [whole, Lines]
+      SENT:     [date, Sent]
+      AMOUNT:   [money, Amount]
+    select: >
+      SELECT o.ORDER_NO AS ORDER_NO, o.MEMBER AS MEMBER, COUNT(l.LINE) AS LINES, o.SENT AS SENT, o.AMOUNT AS AMOUNT
+      FROM ORDERS o LEFT JOIN LINES l ON l.ORDER_NO = o.ORDER_NO
+      GROUP BY o.ORDER_NO, o.MEMBER, o.SENT, o.AMOUNT ORDER BY SENT, ORDER_NO
+  LEFT_OVER:
+    title: Packets left
+    about: What is in each bag
+    columns:
+      BAG:     [whole, Bag]
+      NAME:    [text 30, Seed]
+      USE_BY:  [date, Use by]
+      PACKETS: [whole, Packets]
+    select: SELECT b.BAG AS BAG, s.NAME AS NAME, b.USE_BY AS USE_BY, b.PACKETS AS PACKETS FROM BAGS b JOIN SEEDS s ON s.SEED = b.SEED ORDER BY USE_BY
+  FROM_BAG:
+    title: Which bag it came from
+    about: For every line that was sent, the bags it was filled from
+    columns:
+      PARCEL: [whole, Number]
+      MEMBER: [text 30, Member]
+      SEED:   [text 4, Seed]
+      BAG:    [whole, Bag]
+      QTY:    [whole, Packets]
+    select: >
+      SELECT p.PARCEL AS PARCEL, o.MEMBER AS MEMBER, l.SEED AS SEED, p.BAG AS BAG, p.QTY AS QTY
+      FROM PARCELS p JOIN LINES l ON l.LINE = p.LINE JOIN ORDERS o ON o.ORDER_NO = l.ORDER_NO ORDER BY PARCEL
+
+try:
+  # 8 beans: 5 from bag 2, which must be used first, and 3 from bag 1. 8 x 1.50 + 1 x 2.25 = 14.25
+  - {do: SEND, with: {ORDER_NO: 1}, get: done, because: "Ana Example: 14.25"}
+  - {see: LEFT_OVER, where: {BAG: 2}, shows: {PACKETS: 0}}
+  - {see: LEFT_OVER, where: {BAG: 1}, shows: {PACKETS: 3}}
+  - {see: FROM_BAG, rows: 3}
+  - {see: FROM_BAG, where: {BAG: 2}, shows: {PARCEL: 1, QTY: 5}}
+  - {see: FROM_BAG, where: {BAG: 1}, shows: {PARCEL: 2, QTY: 3}}
+  - {do: SEND, with: {ORDER_NO: 1}, get: refused, because: already sent}
+  # 3 peas are left. Each line of order 2 asks for 2: one alone would fit, both do not, so nothing is sent
+  - {do: SEND, with: {ORDER_NO: 2}, get: refused, because: fewer than 2 packets of Snow peas}
+  - {see: LEFT_OVER, where: {BAG: 3}, shows: {PACKETS: 3}}
+  - {see: OPEN, where: {ORDER_NO: 2}, shows: {SENT: "", AMOUNT: "", LINES: 2}}
+  - {do: SEND, with: {ORDER_NO: 3}, get: refused, because: has no lines}
+  # the kale is past its day
+  - {do: ADD, with: {ORDER_NO: 3, SEED: KALE, QTY: 1}, get: done}
+  - {do: SEND, with: {ORDER_NO: 3}, get: refused, because: packets of Kale}
+  - {do: ASK, with: {MEMBER: Dev Example, SEED: BEAN, QTY: 2}, get: done, because: Order 4 for Dev Example}
+  - {do: ADD, with: {ORDER_NO: 4, SEED: PEAS, QTY: 3}, get: done}
+  - {do: SEND, with: {ORDER_NO: 4}, get: done, because: "9.75"}
+  - {do: ADD, with: {ORDER_NO: 4, SEED: PEAS, QTY: 1}, get: refused, because: already sent}

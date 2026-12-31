@@ -9,8 +9,8 @@
 # invoked_by: app/work/work.py of each solution, which solution.py writes
 """The process part of a solution. The rules are the solution's own, in solution.yaml; this only carries them out.
 
-    before   in the file's order: values that are looked up or worked out, and reasons to refuse. Nothing is written yet
-    do       the statements, all of them or none
+    steps    in the file's order: values that are looked up or worked out, reasons to refuse, statements, and steps to repeat for each row.
+             A statement is only noted. Every question after it is answered as if it were done, and at the end all are written, or none
     say      what the form shows when it is done
 
 The file has them as plain words (solution_words.py) or as SQL (find, refuse, do, say). solution.py makes the same steps of both.
@@ -34,6 +34,7 @@ from company_kit.steps import Refused, literal
 HOLE = re.compile(r"\{(new \w+\.\w+|today[+-]\d+|\w+)\}")
 COMPARE = {"is": lambda a, b: a == b, "is not": lambda a, b: a != b, "before": lambda a, b: a < b, "less than": lambda a, b: a < b, "fewer than": lambda a, b: a < b,
            "after": lambda a, b: a > b, "more than": lambda a, b: a > b, "at least": lambda a, b: a >= b, "at most": lambda a, b: a <= b}
+MOST_ROWS = 500
 RELATIVE = re.compile(r"today(?:([+-])(\d+))?")
 
 
@@ -126,7 +127,8 @@ class Desk(app_desk.Desk):
 
     def follow(self, form):
         boxes, rules, office = self.plan["forms"][form]["boxes"], self.plan["forms"][form]["rules"], self.office
-        known, kinds = {}, rules["kinds"]
+        known, kinds, noted = {}, rules["kinds"], []
+        ask = lambda select: office.data.ask(select, [q for q, _rows in noted])  # noqa: E731
         for name, box in boxes.items():
             typed = self[name].strip() or box["if_empty"]
             if not typed and box["needed"]:
@@ -137,7 +139,7 @@ class Desk(app_desk.Desk):
             name = m[1]
             if name.startswith("new ") and name not in known:
                 table, column = name[4:].split(".")
-                known[name] = int(float(office.ask(f"SELECT MAX({column}) FROM {table}")[0][0] or 0)) + 1
+                known[name] = int(float(ask(f"SELECT MAX({column}) FROM {table}")[0][0] or 0)) + 1
             return f"{day_of(name):%Y%m%d}" if name.startswith("today") else known[name]
 
         def work_out(tree):
@@ -173,27 +175,65 @@ class Desk(app_desk.Desk):
 
         sql = lambda text: HOLE.sub(lambda m: literal(hole(m)), text)  # noqa: E731
         words = lambda text: HOLE.sub(lambda m: spoken(hole(m), kinds.get(m[1])), text)  # noqa: E731
-        for step in rules["before"]:
-            if "unless" in step:                                        # a reason to refuse, from two values
+
+        def go(steps):
+            for step in steps:
+                one(step)
+
+        def rows_of(step):
+            """The rows to repeat for, with a word for each value."""
+            rows = ask(sql(step["select"]))
+            if len(rows) > MOST_ROWS:
+                raise Refused(f"That is {len(rows)} rows, and a form can go through {MOST_ROWS}")
+            return [{w: got if kinds[w] == "any" else value(got or "", kinds[w], w, 1e15) for w, got in zip(step["words"], row)} for row in rows]
+
+        def one(step):
+            if "run" in step:                                           # a statement
+                if step.get("fresh"):
+                    known.pop("new " + step["fresh"], None)             # a new row takes the next number, also when this form gave one before
+                noted.append((sql(step["run"]), step["rows"]))
+            elif "repeat" in step:
+                rows = rows_of(step)
+                if not rows:
+                    raise Refused(words(step["none"]))
+                for row in rows:
+                    known.update(row)
+                    go(step["repeat"])
+            elif "split" in step:
+                left, rows = work_out(tree_of(step["amount"])), rows_of(step)
+                if left <= 0:
+                    raise Refused("The amount must be more than 0")
+                there = [work_out(tree_of(f"{{{step['words'][0]}}}")) if row[step["words"][0]] is not None else Decimal(0) for row in rows if known.update(row) is None]
+                if sum(there) < left:
+                    raise Refused(words(step["none"]))
+                for row, have in zip(rows, there):
+                    if left > 0:
+                        known.update(row)
+                        known["part"] = as_kind(min(left, have), kinds["part"])
+                        left -= min(left, have)
+                        go(step["split"])
+            elif "unless" in step:                                      # a reason to refuse, from two values
                 if not any(known[x] is None for x in step.get("empty_is_fine", ())) and not holds(*step["unless"]):
                     raise Refused(words(step["say"]))
             elif "when" in step:                                        # a reason to refuse, when there is such a row
-                if office.ask(sql(step["when"])):
+                if ask(sql(step["when"])):
                     raise Refused(words(step["say"]))
             elif "decide" in step:
                 known[step["word"]] = step["then"] if holds(*step["decide"]) else step["otherwise"]
             elif "work_out" in step:
                 known[step["word"]] = as_kind(work_out(tree_of(step["work_out"])), step["kind"])
             else:
-                found = office.ask(sql(step["select"]))
+                found = ask(sql(step["select"]))
                 if not found:
                     raise Refused(words(step["none"]) if step.get("none") else f"There is no {step['word']} for what was picked")
                 got = found[0][0]
                 known[step["word"]] = got if step["kind"] == "any" else value(got or ("0" if step.get("total") else ""), step["kind"], step["word"], 1e15)
+
+        go(rules["steps"])
         said = words(rules["say"])
-        if rules["do"]:
+        if noted:
             try:
-                office.data.write([(sql(d["run"]), d["rows"]) for d in rules["do"]])
+                office.data.write(noted)
             except RuntimeError as e:
                 if twice := re.search(r"would repeat unique key \w+ \(\w+\) = ([^,]+),", str(e)):      # the engine's own check of a table's key
                     raise Refused(f"There is already one with the number {twice[1]}") from None
