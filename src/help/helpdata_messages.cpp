@@ -18599,14 +18599,14 @@ const std::vector<MessageTextDef>& all_message_texts()
         ,{ MessageId::DbareaOwningWorkspaceLineText, "en-US", "Owning workspace" }
         ,{ MessageId::DbareaCurrentWorkspaceLineText, "en-US", "Current workspace" }
         ,{ MessageId::GpsWorkspaceLineText, "en-US", "  Workspace: owning {owner} (handle {owner_handle}) ... current {current} (handle {current_handle})" }
-        ,{ MessageId::DbareaOwningWorkspaceLineText, "es", "Espacio de trabajo propietario" }
-        ,{ MessageId::DbareaOwningWorkspaceLineText, "fr", "Espace de travail propriétaire" }
-        ,{ MessageId::DbareaOwningWorkspaceLineText, "de", "Besitzender Arbeitsbereich" }
-        ,{ MessageId::DbareaOwningWorkspaceLineText, "it", "Spazio di lavoro proprietario" }
-        ,{ MessageId::DbareaCurrentWorkspaceLineText, "es", "Espacio de trabajo actual" }
-        ,{ MessageId::DbareaCurrentWorkspaceLineText, "fr", "Espace de travail actuel" }
-        ,{ MessageId::DbareaCurrentWorkspaceLineText, "de", "Aktueller Arbeitsbereich" }
-        ,{ MessageId::DbareaCurrentWorkspaceLineText, "it", "Spazio di lavoro corrente" }
+        ,{ MessageId::DbareaOwningWorkspaceLineText, "es", "Espacio propietario" }
+        ,{ MessageId::DbareaOwningWorkspaceLineText, "fr", "Espace propriétaire" }
+        ,{ MessageId::DbareaOwningWorkspaceLineText, "de", "Arbeitsber. Besitzer" }
+        ,{ MessageId::DbareaOwningWorkspaceLineText, "it", "Spazio proprietario" }
+        ,{ MessageId::DbareaCurrentWorkspaceLineText, "es", "Espacio actual" }
+        ,{ MessageId::DbareaCurrentWorkspaceLineText, "fr", "Espace actuel" }
+        ,{ MessageId::DbareaCurrentWorkspaceLineText, "de", "Arbeitsber. aktuell" }
+        ,{ MessageId::DbareaCurrentWorkspaceLineText, "it", "Spazio corrente" }
         ,{ MessageId::GpsWorkspaceLineText, "es", "  Espacio de trabajo: propietario {owner} (handle {owner_handle}) ... actual {current} (handle {current_handle})" }
         ,{ MessageId::GpsWorkspaceLineText, "fr", "  Espace de travail : propriétaire {owner} (handle {owner_handle}) ... actuel {current} (handle {current_handle})" }
         ,{ MessageId::GpsWorkspaceLineText, "de", "  Arbeitsbereich: Besitzer {owner} (handle {owner_handle}) ... aktuell {current} (handle {current_handle})" }
@@ -28475,7 +28475,5587 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ExportSqlShortUsage, "it",
           "Uso:\n"
           "  EXPORTSQL PREVIEW <table>\n"
-          "  EXPORTSQL FILE <table> TO <file>\n" }
+          "  EXPORTSQL FILE <table> TO <file>\n" },
+
+        // AIF-060, 2026-12-31: the last 634 ids without es/fr/de/it. Machine
+        // translated, not read by a native speaker. Command words, syntax,
+        // {placeholders} and status codes stay as in en-US.
+        { MessageId::SetLanguageActiveCatalogCheckText, "es",
+            "Comprobación del catálogo activo con SET LANGUAGE:\n"
+            "  idioma actual: {locale}\n"
+            "  modo del catálogo de mensajes: {mode}\n"
+            "  catálogo activo presente: {present}\n"
+            "  catálogo activo cargado: {loaded}\n"
+            "  número de mensajes: {message_count}\n"
+            "  número de filas de texto: {text_row_count}\n"
+            "  símbolo buscado: MESSAGE_LOCALE_SET\n"
+            "  idioma buscado: {locale}\n"
+            "  texto encontrado: {text}\n"
+            "  prueba de consulta del catálogo activo: {proof}\n"
+            "  límite: consulta de solo lectura; no modifica DBF/CDX/LMDB; no se escribe nada en ejecución" },
+        { MessageId::SetLanguageActiveCatalogCheckText, "fr",
+            "Contrôle du catalogue actif par SET LANGUAGE :\n"
+            "  langue courante : {locale}\n"
+            "  mode du catalogue de messages : {mode}\n"
+            "  catalogue actif présent : {present}\n"
+            "  catalogue actif chargé : {loaded}\n"
+            "  nombre de messages : {message_count}\n"
+            "  nombre de lignes de texte : {text_row_count}\n"
+            "  symbole recherché : MESSAGE_LOCALE_SET\n"
+            "  langue recherchée : {locale}\n"
+            "  texte trouvé : {text}\n"
+            "  preuve de consultation du catalogue actif : {proof}\n"
+            "  limite : consultation en lecture seule ; aucune modification DBF/CDX/LMDB ; aucune réécriture à l’exécution" },
+        { MessageId::SetLanguageActiveCatalogCheckText, "de",
+            "SET LANGUAGE, Prüfung des aktiven Katalogs:\n"
+            "  aktuelle Sprache: {locale}\n"
+            "  Modus des Meldungskatalogs: {mode}\n"
+            "  aktiver Katalog vorhanden: {present}\n"
+            "  aktiver Katalog geladen: {loaded}\n"
+            "  Anzahl der Meldungen: {message_count}\n"
+            "  Anzahl der Textzeilen: {text_row_count}\n"
+            "  gesuchtes Symbol: MESSAGE_LOCALE_SET\n"
+            "  gesuchte Sprache: {locale}\n"
+            "  gefundener Text: {text}\n"
+            "  Nachweis der Abfrage des aktiven Katalogs: {proof}\n"
+            "  Grenze: nur lesende Abfrage; keine Änderung an DBF/CDX/LMDB; kein Zurückschreiben zur Laufzeit" },
+        { MessageId::SetLanguageActiveCatalogCheckText, "it",
+            "Controllo del catalogo attivo con SET LANGUAGE:\n"
+            "  lingua corrente: {locale}\n"
+            "  modalità del catalogo messaggi: {mode}\n"
+            "  catalogo attivo presente: {present}\n"
+            "  catalogo attivo caricato: {loaded}\n"
+            "  numero di messaggi: {message_count}\n"
+            "  numero di righe di testo: {text_row_count}\n"
+            "  simbolo cercato: MESSAGE_LOCALE_SET\n"
+            "  lingua cercata: {locale}\n"
+            "  testo trovato: {text}\n"
+            "  prova di consultazione del catalogo attivo: {proof}\n"
+            "  limite: consultazione in sola lettura; nessuna modifica a DBF/CDX/LMDB; nessuna riscrittura in esecuzione" },
+        { MessageId::TableBufferUsageText, "es",
+            "Uso:\n"
+            "  TABLE\n"
+            "  TABLE ALL\n"
+            "  TABLE STATUS [ALL]\n"
+            "  TABLE BUFFER ON [PERSISTENT|RAM] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER OFF [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER PERSISTENT [ON|OFF] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER DIRTY [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER CLEAN [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STALE [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STATUS [area|ALL]\n"
+            "  TABLE BUFFER DUMP [area|ALL]\n"
+            "  TABLE BUFFER TESTADD <recno> [flags] [field1] [value]\n"
+            "  TABLE BUFFER RESET\n"
+            "Compatibilidad con versiones anteriores:\n"
+            "  TABLE ON|OFF|DIRTY|CLEAN|STALE|FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE ONALL|OFFALL|DIRTYALL|CLEANALL|STALEALL|FRESHALL" },
+        { MessageId::TableBufferUsageText, "fr",
+            "Utilisation :\n"
+            "  TABLE\n"
+            "  TABLE ALL\n"
+            "  TABLE STATUS [ALL]\n"
+            "  TABLE BUFFER ON [PERSISTENT|RAM] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER OFF [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER PERSISTENT [ON|OFF] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER DIRTY [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER CLEAN [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STALE [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STATUS [area|ALL]\n"
+            "  TABLE BUFFER DUMP [area|ALL]\n"
+            "  TABLE BUFFER TESTADD <recno> [flags] [field1] [value]\n"
+            "  TABLE BUFFER RESET\n"
+            "Compatibilité avec les anciennes versions :\n"
+            "  TABLE ON|OFF|DIRTY|CLEAN|STALE|FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE ONALL|OFFALL|DIRTYALL|CLEANALL|STALEALL|FRESHALL" },
+        { MessageId::TableBufferUsageText, "de",
+            "Verwendung:\n"
+            "  TABLE\n"
+            "  TABLE ALL\n"
+            "  TABLE STATUS [ALL]\n"
+            "  TABLE BUFFER ON [PERSISTENT|RAM] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER OFF [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER PERSISTENT [ON|OFF] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER DIRTY [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER CLEAN [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STALE [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STATUS [area|ALL]\n"
+            "  TABLE BUFFER DUMP [area|ALL]\n"
+            "  TABLE BUFFER TESTADD <recno> [flags] [field1] [value]\n"
+            "  TABLE BUFFER RESET\n"
+            "Kompatibilität mit älteren Versionen:\n"
+            "  TABLE ON|OFF|DIRTY|CLEAN|STALE|FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE ONALL|OFFALL|DIRTYALL|CLEANALL|STALEALL|FRESHALL" },
+        { MessageId::TableBufferUsageText, "it",
+            "Uso:\n"
+            "  TABLE\n"
+            "  TABLE ALL\n"
+            "  TABLE STATUS [ALL]\n"
+            "  TABLE BUFFER ON [PERSISTENT|RAM] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER OFF [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER PERSISTENT [ON|OFF] [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER DIRTY [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER CLEAN [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STALE [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE BUFFER STATUS [area|ALL]\n"
+            "  TABLE BUFFER DUMP [area|ALL]\n"
+            "  TABLE BUFFER TESTADD <recno> [flags] [field1] [value]\n"
+            "  TABLE BUFFER RESET\n"
+            "Compatibilità con le versioni precedenti:\n"
+            "  TABLE ON|OFF|DIRTY|CLEAN|STALE|FRESH [<n>|ALL|n,m,...]\n"
+            "  TABLE ONALL|OFFALL|DIRTYALL|CLEANALL|STALEALL|FRESHALL" },
+        { MessageId::TableBufferTestAddUsageText, "es", "Uso: TABLE BUFFER TESTADD <recno> [flags] [field1] [value]" },
+        { MessageId::TableBufferTestAddUsageText, "fr", "Utilisation : TABLE BUFFER TESTADD <recno> [flags] [field1] [value]" },
+        { MessageId::TableBufferTestAddUsageText, "de", "Verwendung: TABLE BUFFER TESTADD <recno> [flags] [field1] [value]" },
+        { MessageId::TableBufferTestAddUsageText, "it", "Uso: TABLE BUFFER TESTADD <recno> [flags] [field1] [value]" },
+        { MessageId::TableBufferAreasAllTitleText, "es", "áreas 0..{last}" },
+        { MessageId::TableBufferAreasAllTitleText, "fr", "zones 0..{last}" },
+        { MessageId::TableBufferAreasAllTitleText, "de", "Bereiche 0..{last}" },
+        { MessageId::TableBufferAreasAllTitleText, "it", "aree 0..{last}" },
+        { MessageId::TableBufferOccupiedAreasTitleText, "es", "solo áreas ocupadas" },
+        { MessageId::TableBufferOccupiedAreasTitleText, "fr", "zones occupées uniquement" },
+        { MessageId::TableBufferOccupiedAreasTitleText, "de", "nur belegte Bereiche" },
+        { MessageId::TableBufferOccupiedAreasTitleText, "it", "solo aree occupate" },
+        { MessageId::TableBufferAreasUpdatedText, "es", "Áreas actualizadas: {count}." },
+        { MessageId::TableBufferAreasUpdatedText, "fr", "Zones mises à jour : {count}." },
+        { MessageId::TableBufferAreasUpdatedText, "de", "Aktualisierte Bereiche: {count}." },
+        { MessageId::TableBufferAreasUpdatedText, "it", "Aree aggiornate: {count}." },
+        { MessageId::TableBufferPersistenceUpdatedText, "es", "Áreas con persistencia actualizada: {count}." },
+        { MessageId::TableBufferPersistenceUpdatedText, "fr", "Zones dont la persistance a été mise à jour : {count}." },
+        { MessageId::TableBufferPersistenceUpdatedText, "de", "Bereiche mit aktualisierter Persistenz: {count}." },
+        { MessageId::TableBufferPersistenceUpdatedText, "it", "Aree con persistenza aggiornata: {count}." },
+        { MessageId::TableBufferInvalidAreaText, "es", "área no válida." },
+        { MessageId::TableBufferInvalidAreaText, "fr", "zone non valide." },
+        { MessageId::TableBufferInvalidAreaText, "de", "ungültiger Bereich." },
+        { MessageId::TableBufferInvalidAreaText, "it", "area non valida." },
+        { MessageId::TableBufferStatusHeaderText, "es", "Búfer del área {area}:" },
+        { MessageId::TableBufferStatusHeaderText, "fr", "Tampon de la zone {area} :" },
+        { MessageId::TableBufferStatusHeaderText, "de", "Puffer von Bereich {area}:" },
+        { MessageId::TableBufferStatusHeaderText, "it", "Buffer dell’area {area}:" },
+        { MessageId::TableBufferDumpHeaderText, "es", "Volcado del búfer del área {area}:" },
+        { MessageId::TableBufferDumpHeaderText, "fr", "Vidage du tampon de la zone {area} :" },
+        { MessageId::TableBufferDumpHeaderText, "de", "Pufferinhalt von Bereich {area}:" },
+        { MessageId::TableBufferDumpHeaderText, "it", "Dump del buffer dell’area {area}:" },
+        { MessageId::TableBufferEmptyBufferText, "es", "Búfer del área {area}: vacío" },
+        { MessageId::TableBufferEmptyBufferText, "fr", "Tampon de la zone {area} : vide" },
+        { MessageId::TableBufferEmptyBufferText, "de", "Puffer von Bereich {area}: leer" },
+        { MessageId::TableBufferEmptyBufferText, "it", "Buffer dell’area {area}: vuoto" },
+        { MessageId::TableBufferNoCurrentEnabledAreaText, "es", "no hay ningún área actual activada." },
+        { MessageId::TableBufferNoCurrentEnabledAreaText, "fr", "aucune zone courante activée." },
+        { MessageId::TableBufferNoCurrentEnabledAreaText, "de", "kein aktivierter aktueller Bereich." },
+        { MessageId::TableBufferNoCurrentEnabledAreaText, "it", "nessuna area corrente attivata." },
+        { MessageId::TableBufferNoCurrentAreaSelectedOrEnabledText, "es", "no hay un área actual seleccionada o no está activada." },
+        { MessageId::TableBufferNoCurrentAreaSelectedOrEnabledText, "fr", "aucune zone courante sélectionnée, ou zone non activée." },
+        { MessageId::TableBufferNoCurrentAreaSelectedOrEnabledText, "de", "kein aktueller Bereich ausgewählt oder Bereich nicht aktiviert." },
+        { MessageId::TableBufferNoCurrentAreaSelectedOrEnabledText, "it", "nessuna area corrente selezionata o area non attivata." },
+        { MessageId::TableBufferInvalidRecnoText, "es", "número de registro no válido." },
+        { MessageId::TableBufferInvalidRecnoText, "fr", "numéro d’enregistrement non valide." },
+        { MessageId::TableBufferInvalidRecnoText, "de", "ungültige Datensatznummer." },
+        { MessageId::TableBufferInvalidRecnoText, "it", "numero di record non valido." },
+        { MessageId::TableBufferCannotDetermineCurrentAreaSpecifyText, "es", "no se puede determinar el área actual. Indique un número de área." },
+        { MessageId::TableBufferCannotDetermineCurrentAreaSpecifyText, "fr", "impossible de déterminer la zone courante. Indiquez un numéro de zone." },
+        { MessageId::TableBufferCannotDetermineCurrentAreaSpecifyText, "de", "aktueller Bereich nicht ermittelbar. Geben Sie eine Bereichsnummer an." },
+        { MessageId::TableBufferCannotDetermineCurrentAreaSpecifyText, "it", "impossibile determinare l’area corrente. Indicare un numero di area." },
+        { MessageId::TableBufferResetAllText, "es", "se restablecieron todas las áreas." },
+        { MessageId::TableBufferResetAllText, "fr", "toutes les zones ont été réinitialisées." },
+        { MessageId::TableBufferResetAllText, "de", "alle Bereiche zurückgesetzt." },
+        { MessageId::TableBufferResetAllText, "it", "tutte le aree sono state reimpostate." },
+        { MessageId::TableBufferUnknownSubcommandText, "es", "subcomando desconocido '{subcommand}'." },
+        { MessageId::TableBufferUnknownSubcommandText, "fr", "sous-commande inconnue « {subcommand} »." },
+        { MessageId::TableBufferUnknownSubcommandText, "de", "unbekannter Unterbefehl „{subcommand}“." },
+        { MessageId::TableBufferUnknownSubcommandText, "it", "sottocomando sconosciuto '{subcommand}'." },
+        { MessageId::EchoUsageText, "es",
+            "Uso:\n"
+            "  ECHO\n"
+            "  ECHO USAGE\n"
+            "  ECHO <text>\n"
+            "Notas:\n"
+            "  - ECHO ON no activa ni desactiva el eco. Use SET ECHO ON o SET ECHO OFF." },
+        { MessageId::EchoUsageText, "fr",
+            "Utilisation :\n"
+            "  ECHO\n"
+            "  ECHO USAGE\n"
+            "  ECHO <text>\n"
+            "Remarques :\n"
+            "  - ECHO ON n’active pas l’écho. Utilisez SET ECHO ON ou SET ECHO OFF." },
+        { MessageId::EchoUsageText, "de",
+            "Verwendung:\n"
+            "  ECHO\n"
+            "  ECHO USAGE\n"
+            "  ECHO <text>\n"
+            "Hinweise:\n"
+            "  - ECHO ON schaltet das Echo nicht um. Verwenden Sie SET ECHO ON oder SET ECHO OFF." },
+        { MessageId::EchoUsageText, "it",
+            "Uso:\n"
+            "  ECHO\n"
+            "  ECHO USAGE\n"
+            "  ECHO <text>\n"
+            "Note:\n"
+            "  - ECHO ON non attiva l’eco. Usare SET ECHO ON o SET ECHO OFF." },
+        { MessageId::AreaUsageText, "es",
+            "Uso:\n"
+            "  AREA                   (Muestra el estado del área de trabajo actual)\n"
+            "  AREA USAGE             (Muestra esta ayuda)\n"
+            "Notas:\n"
+            "  - AREA es de solo lectura; muestra la posición, el archivo y el orden del área actual." },
+        { MessageId::AreaUsageText, "fr",
+            "Utilisation :\n"
+            "  AREA                   (Affiche l’état de la zone de travail courante)\n"
+            "  AREA USAGE             (Affiche cette aide)\n"
+            "Remarques :\n"
+            "  - AREA est en lecture seule ; elle affiche l’emplacement, le fichier et l’ordre de la zone courante." },
+        { MessageId::AreaUsageText, "de",
+            "Verwendung:\n"
+            "  AREA                   (Zeigt den Zustand des aktuellen Arbeitsbereichs)\n"
+            "  AREA USAGE             (Zeigt diese Hilfe)\n"
+            "Hinweise:\n"
+            "  - AREA liest nur; der Befehl zeigt Platz, Datei und Sortierung des aktuellen Bereichs." },
+        { MessageId::AreaUsageText, "it",
+            "Uso:\n"
+            "  AREA                   (Mostra lo stato dell’area di lavoro corrente)\n"
+            "  AREA USAGE             (Mostra questa guida)\n"
+            "Note:\n"
+            "  - AREA è di sola lettura; mostra posizione, file e ordinamento dell’area corrente." },
+        { MessageId::DisplayUsageText, "es",
+            "Uso:\n"
+            "  DISPLAY\n"
+            "  DISPLAY USAGE\n"
+            "  DISPLAY <recno>" },
+        { MessageId::DisplayUsageText, "fr",
+            "Utilisation :\n"
+            "  DISPLAY\n"
+            "  DISPLAY USAGE\n"
+            "  DISPLAY <recno>" },
+        { MessageId::DisplayUsageText, "de",
+            "Verwendung:\n"
+            "  DISPLAY\n"
+            "  DISPLAY USAGE\n"
+            "  DISPLAY <recno>" },
+        { MessageId::DisplayUsageText, "it",
+            "Uso:\n"
+            "  DISPLAY\n"
+            "  DISPLAY USAGE\n"
+            "  DISPLAY <recno>" },
+        { MessageId::DisplayRecordHeaderText, "es", "Registro {recno}{deleted_suffix}" },
+        { MessageId::DisplayRecordHeaderText, "fr", "Enregistrement {recno}{deleted_suffix}" },
+        { MessageId::DisplayRecordHeaderText, "de", "Datensatz {recno}{deleted_suffix}" },
+        { MessageId::DisplayRecordHeaderText, "it", "Record {recno}{deleted_suffix}" },
+        { MessageId::DisplayRecordDeletedSuffixText, "es", " [ELIMINADO]" },
+        { MessageId::DisplayRecordDeletedSuffixText, "fr", " [SUPPRIMÉ]" },
+        { MessageId::DisplayRecordDeletedSuffixText, "de", " [GELÖSCHT]" },
+        { MessageId::DisplayRecordDeletedSuffixText, "it", " [ELIMINATO]" },
+        { MessageId::DisplayFieldLineText, "es", "  {field} = {value}" },
+        { MessageId::DisplayFieldLineText, "fr", "  {field} = {value}" },
+        { MessageId::DisplayFieldLineText, "de", "  {field} = {value}" },
+        { MessageId::DisplayFieldLineText, "it", "  {field} = {value}" },
+        { MessageId::RelDiagAddFailedNoFieldsText, "es", "no se pudo añadir (no se indicaron campos)" },
+        { MessageId::RelDiagAddFailedNoFieldsText, "fr", "échec de l’ajout (aucun champ indiqué)" },
+        { MessageId::RelDiagAddFailedNoFieldsText, "de", "Hinzufügen fehlgeschlagen (keine Felder angegeben)" },
+        { MessageId::RelDiagAddFailedNoFieldsText, "it", "aggiunta non riuscita (nessun campo indicato)" },
+        { MessageId::RelDiagAddFailedFieldCountMismatchText, "es", "no se pudo añadir (el número de campos difiere entre la tabla principal y la hija)" },
+        { MessageId::RelDiagAddFailedFieldCountMismatchText, "fr", "échec de l’ajout (nombre de champs différent entre parent et enfant)" },
+        { MessageId::RelDiagAddFailedFieldCountMismatchText, "de", "Hinzufügen fehlgeschlagen (unterschiedliche Feldanzahl in Eltern- und Kindtabelle)" },
+        { MessageId::RelDiagAddFailedFieldCountMismatchText, "it", "aggiunta non riuscita (numero di campi diverso tra padre e figlia)" },
+        { MessageId::RelDiagAddFailedNotOpenText, "es", "no se pudo añadir (la tabla principal o la hija no está abierta)" },
+        { MessageId::RelDiagAddFailedNotOpenText, "fr", "échec de l’ajout (parent ou enfant non ouvert)" },
+        { MessageId::RelDiagAddFailedNotOpenText, "de", "Hinzufügen fehlgeschlagen (Eltern- oder Kindtabelle nicht geöffnet)" },
+        { MessageId::RelDiagAddFailedNotOpenText, "it", "aggiunta non riuscita (padre o figlia non aperta)" },
+        { MessageId::RelDiagParentFieldNotFoundText, "es", "campo de la tabla principal no encontrado: {field}" },
+        { MessageId::RelDiagParentFieldNotFoundText, "fr", "champ parent introuvable : {field}" },
+        { MessageId::RelDiagParentFieldNotFoundText, "de", "Feld der Elterntabelle nicht gefunden: {field}" },
+        { MessageId::RelDiagParentFieldNotFoundText, "it", "campo padre non trovato: {field}" },
+        { MessageId::RelDiagChildFieldNotFoundText, "es", "campo de la tabla hija no encontrado: {field}" },
+        { MessageId::RelDiagChildFieldNotFoundText, "fr", "champ enfant introuvable : {field}" },
+        { MessageId::RelDiagChildFieldNotFoundText, "de", "Feld der Kindtabelle nicht gefunden: {field}" },
+        { MessageId::RelDiagChildFieldNotFoundText, "it", "campo figlio non trovato: {field}" },
+        { MessageId::RelDiagAddedText, "es", "{parent} -> {child} ON {fields}" },
+        { MessageId::RelDiagAddedText, "fr", "{parent} -> {child} ON {fields}" },
+        { MessageId::RelDiagAddedText, "de", "{parent} -> {child} ON {fields}" },
+        { MessageId::RelDiagAddedText, "it", "{parent} -> {child} ON {fields}" },
+        { MessageId::RelDiagNoRelationsDefinedText, "es", "no hay relaciones definidas para {parent}" },
+        { MessageId::RelDiagNoRelationsDefinedText, "fr", "aucune relation définie pour {parent}" },
+        { MessageId::RelDiagNoRelationsDefinedText, "de", "keine Relationen für {parent} definiert" },
+        { MessageId::RelDiagNoRelationsDefinedText, "it", "nessuna relazione definita per {parent}" },
+        { MessageId::RelDiagRelationNotFoundText, "es", "relación no encontrada: {parent} -> {child}" },
+        { MessageId::RelDiagRelationNotFoundText, "fr", "relation introuvable : {parent} -> {child}" },
+        { MessageId::RelDiagRelationNotFoundText, "de", "Relation nicht gefunden: {parent} -> {child}" },
+        { MessageId::RelDiagRelationNotFoundText, "it", "relazione non trovata: {parent} -> {child}" },
+        { MessageId::RelDiagRemovedText, "es", "se eliminó {parent} -> {child}" },
+        { MessageId::RelDiagRemovedText, "fr", "{parent} -> {child} supprimée" },
+        { MessageId::RelDiagRemovedText, "de", "{parent} -> {child} entfernt" },
+        { MessageId::RelDiagRemovedText, "it", "rimossa {parent} -> {child}" },
+        { MessageId::RelDiagClearedForText, "es", "relaciones de {parent} eliminadas" },
+        { MessageId::RelDiagClearedForText, "fr", "relations de {parent} supprimées" },
+        { MessageId::RelDiagClearedForText, "de", "Relationen von {parent} gelöscht" },
+        { MessageId::RelDiagClearedForText, "it", "relazioni di {parent} rimosse" },
+        { MessageId::RelDiagClearedAllText, "es", "se eliminaron todas" },
+        { MessageId::RelDiagClearedAllText, "fr", "toutes supprimées" },
+        { MessageId::RelDiagClearedAllText, "de", "alle gelöscht" },
+        { MessageId::RelDiagClearedAllText, "it", "rimosse tutte" },
+        { MessageId::SetRelationsUsageText, "es",
+            "Uso:\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...]\n"
+            "  SET RELATIONS ADD <parent> <child> ON parent_f1[,parent_f2...] TO child_f1[,child_f2...]\n"
+            "  SET RELATIONS CLEAR <parent>\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Ejemplos:\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR STUDENTS\n"
+            "  SET RELATIONS CLEAR ALL" },
+        { MessageId::SetRelationsUsageText, "fr",
+            "Utilisation :\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...]\n"
+            "  SET RELATIONS ADD <parent> <child> ON parent_f1[,parent_f2...] TO child_f1[,child_f2...]\n"
+            "  SET RELATIONS CLEAR <parent>\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Exemples :\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR STUDENTS\n"
+            "  SET RELATIONS CLEAR ALL" },
+        { MessageId::SetRelationsUsageText, "de",
+            "Verwendung:\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...]\n"
+            "  SET RELATIONS ADD <parent> <child> ON parent_f1[,parent_f2...] TO child_f1[,child_f2...]\n"
+            "  SET RELATIONS CLEAR <parent>\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Beispiele:\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR STUDENTS\n"
+            "  SET RELATIONS CLEAR ALL" },
+        { MessageId::SetRelationsUsageText, "it",
+            "Uso:\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...]\n"
+            "  SET RELATIONS ADD <parent> <child> ON parent_f1[,parent_f2...] TO child_f1[,child_f2...]\n"
+            "  SET RELATIONS CLEAR <parent>\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Esempi:\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR STUDENTS\n"
+            "  SET RELATIONS CLEAR ALL" },
+        { MessageId::RelationsUsageText, "es",
+            "Uso:\n"
+            "  RELATIONS\n"
+            "  RELATIONS USAGE\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...] [TO child_f1[,child_f2...]]\n"
+            "  SET RELATIONS CLEAR <parent|ALL>\n"
+            "Ejemplos:\n"
+            "  RELATIONS\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Notas:\n"
+            "  - RELATIONS USAGE no consulta ni modifica el estado de las relaciones.\n"
+            "  - SET RELATIONS USAGE no modifica las definiciones de relaciones." },
+        { MessageId::RelationsUsageText, "fr",
+            "Utilisation :\n"
+            "  RELATIONS\n"
+            "  RELATIONS USAGE\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...] [TO child_f1[,child_f2...]]\n"
+            "  SET RELATIONS CLEAR <parent|ALL>\n"
+            "Exemples :\n"
+            "  RELATIONS\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Remarques :\n"
+            "  - RELATIONS USAGE ne consulte ni ne modifie l’état des relations.\n"
+            "  - SET RELATIONS USAGE ne modifie pas les définitions de relations." },
+        { MessageId::RelationsUsageText, "de",
+            "Verwendung:\n"
+            "  RELATIONS\n"
+            "  RELATIONS USAGE\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...] [TO child_f1[,child_f2...]]\n"
+            "  SET RELATIONS CLEAR <parent|ALL>\n"
+            "Beispiele:\n"
+            "  RELATIONS\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Hinweise:\n"
+            "  - RELATIONS USAGE liest und ändert den Zustand der Relationen nicht.\n"
+            "  - SET RELATIONS USAGE ändert keine Relationsdefinitionen." },
+        { MessageId::RelationsUsageText, "it",
+            "Uso:\n"
+            "  RELATIONS\n"
+            "  RELATIONS USAGE\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS\n"
+            "  SET RELATIONS USAGE\n"
+            "  SET RELATIONS ADD <parent> <child> ON f1[,f2...] [TO child_f1[,child_f2...]]\n"
+            "  SET RELATIONS CLEAR <parent|ALL>\n"
+            "Esempi:\n"
+            "  RELATIONS\n"
+            "  RELATIONS ALL\n"
+            "  SET RELATIONS ADD STUDENTS ENROLL ON SID\n"
+            "  SET RELATIONS CLEAR ALL\n"
+            "Note:\n"
+            "  - RELATIONS USAGE non consulta né modifica lo stato delle relazioni.\n"
+            "  - SET RELATIONS USAGE non modifica le definizioni delle relazioni." },
+        { MessageId::RelationsFileUsageText, "es",
+            "Sintaxis de REL SAVE/LOAD\n"
+            "  REL SAVE [<file>|DEFAULT|DATASET <name>]\n"
+            "  REL LOAD [<file>|DEFAULT|DATASET <name>]" },
+        { MessageId::RelationsFileUsageText, "fr",
+            "Syntaxe de REL SAVE/LOAD\n"
+            "  REL SAVE [<file>|DEFAULT|DATASET <name>]\n"
+            "  REL LOAD [<file>|DEFAULT|DATASET <name>]" },
+        { MessageId::RelationsFileUsageText, "de",
+            "Syntax von REL SAVE/LOAD\n"
+            "  REL SAVE [<file>|DEFAULT|DATASET <name>]\n"
+            "  REL LOAD [<file>|DEFAULT|DATASET <name>]" },
+        { MessageId::RelationsFileUsageText, "it",
+            "Sintassi di REL SAVE/LOAD\n"
+            "  REL SAVE [<file>|DEFAULT|DATASET <name>]\n"
+            "  REL LOAD [<file>|DEFAULT|DATASET <name>]" },
+        { MessageId::SetRelationsAddUsageText, "es", "Uso: SET RELATIONS ADD <parent> <child> ON f1,f2" },
+        { MessageId::SetRelationsAddUsageText, "fr", "Utilisation : SET RELATIONS ADD <parent> <child> ON f1,f2" },
+        { MessageId::SetRelationsAddUsageText, "de", "Verwendung: SET RELATIONS ADD <parent> <child> ON f1,f2" },
+        { MessageId::SetRelationsAddUsageText, "it", "Uso: SET RELATIONS ADD <parent> <child> ON f1,f2" },
+        { MessageId::SetRelationsAddUsageWithToText, "es", "Uso: SET RELATIONS ADD <parent> <child> ON f1,f2 [TO child_f1,child_f2]" },
+        { MessageId::SetRelationsAddUsageWithToText, "fr", "Utilisation : SET RELATIONS ADD <parent> <child> ON f1,f2 [TO child_f1,child_f2]" },
+        { MessageId::SetRelationsAddUsageWithToText, "de", "Verwendung: SET RELATIONS ADD <parent> <child> ON f1,f2 [TO child_f1,child_f2]" },
+        { MessageId::SetRelationsAddUsageWithToText, "it", "Uso: SET RELATIONS ADD <parent> <child> ON f1,f2 [TO child_f1,child_f2]" },
+        { MessageId::SetRelationsNoFieldsText, "es", "no se indicaron campos" },
+        { MessageId::SetRelationsNoFieldsText, "fr", "aucun champ indiqué" },
+        { MessageId::SetRelationsNoFieldsText, "de", "keine Felder angegeben" },
+        { MessageId::SetRelationsNoFieldsText, "it", "nessun campo indicato" },
+        { MessageId::SetRelationsFieldCountMismatchText, "es", "el número de campos difiere entre la tabla principal y la hija" },
+        { MessageId::SetRelationsFieldCountMismatchText, "fr", "nombre de champs différent entre parent et enfant" },
+        { MessageId::SetRelationsFieldCountMismatchText, "de", "unterschiedliche Feldanzahl in Eltern- und Kindtabelle" },
+        { MessageId::SetRelationsFieldCountMismatchText, "it", "numero di campi diverso tra padre e figlia" },
+        { MessageId::SetRelationsClearUsageText, "es", "Uso: SET RELATIONS CLEAR <parent>|ALL" },
+        { MessageId::SetRelationsClearUsageText, "fr", "Utilisation : SET RELATIONS CLEAR <parent>|ALL" },
+        { MessageId::SetRelationsClearUsageText, "de", "Verwendung: SET RELATIONS CLEAR <parent>|ALL" },
+        { MessageId::SetRelationsClearUsageText, "it", "Uso: SET RELATIONS CLEAR <parent>|ALL" },
+        { MessageId::SetRelationsUnknownOpText, "es", "operación desconocida. Pruebe: ADD / CLEAR" },
+        { MessageId::SetRelationsUnknownOpText, "fr", "opération inconnue. Essayez : ADD / CLEAR" },
+        { MessageId::SetRelationsUnknownOpText, "de", "unbekannte Operation. Versuchen Sie: ADD / CLEAR" },
+        { MessageId::SetRelationsUnknownOpText, "it", "operazione sconosciuta. Provare: ADD / CLEAR" },
+        { MessageId::RelListNoCurrentParentText, "es", "no hay tabla principal actual" },
+        { MessageId::RelListNoCurrentParentText, "fr", "aucun parent courant" },
+        { MessageId::RelListNoCurrentParentText, "de", "keine aktuelle Elterntabelle" },
+        { MessageId::RelListNoCurrentParentText, "it", "nessun padre corrente" },
+        { MessageId::RelListTreeRootedAtText, "es", "Relaciones (árbol) desde la raíz: {parent}" },
+        { MessageId::RelListTreeRootedAtText, "fr", "Relations (arbre) à partir de la racine : {parent}" },
+        { MessageId::RelListTreeRootedAtText, "de", "Relationen (Baum) ab Wurzel: {parent}" },
+        { MessageId::RelListTreeRootedAtText, "it", "Relazioni (albero) dalla radice: {parent}" },
+        { MessageId::RelListNoneText, "es", "  (ninguno)" },
+        { MessageId::RelListNoneText, "fr", "  (aucun)" },
+        { MessageId::RelListNoneText, "de", "  (keine)" },
+        { MessageId::RelListNoneText, "it", "  (nessuno)" },
+        { MessageId::RelListParentHeaderText, "es", "Relaciones de la tabla principal: {parent}" },
+        { MessageId::RelListParentHeaderText, "fr", "Relations du parent : {parent}" },
+        { MessageId::RelListParentHeaderText, "de", "Relationen der Elterntabelle: {parent}" },
+        { MessageId::RelListParentHeaderText, "it", "Relazioni del padre: {parent}" },
+        { MessageId::RelListMatchLineText, "es", "  -> {child}  (coincidencias: {count})" },
+        { MessageId::RelListMatchLineText, "fr", "  -> {child}  (correspondances : {count})" },
+        { MessageId::RelListMatchLineText, "de", "  -> {child}  (Treffer: {count})" },
+        { MessageId::RelListMatchLineText, "it", "  -> {child}  (corrispondenze: {count})" },
+        { MessageId::RelSaveCannotWriteText, "es", "no se puede escribir el archivo: {path}" },
+        { MessageId::RelSaveCannotWriteText, "fr", "écriture du fichier impossible : {path}" },
+        { MessageId::RelSaveCannotWriteText, "de", "Datei nicht beschreibbar: {path}" },
+        { MessageId::RelSaveCannotWriteText, "it", "impossibile scrivere il file: {path}" },
+        { MessageId::RelSaveOkText, "es", "OK (relaciones guardadas en {path}: {count})" },
+        { MessageId::RelSaveOkText, "fr", "OK (relations enregistrées dans {path} : {count})" },
+        { MessageId::RelSaveOkText, "de", "OK (Relationen in {path} gespeichert: {count})" },
+        { MessageId::RelSaveOkText, "it", "OK (relazioni salvate in {path}: {count})" },
+        { MessageId::RelLoadCannotReadText, "es", "no se puede leer el archivo o está vacío: {path}" },
+        { MessageId::RelLoadCannotReadText, "fr", "fichier illisible ou vide : {path}" },
+        { MessageId::RelLoadCannotReadText, "de", "Datei nicht lesbar oder leer: {path}" },
+        { MessageId::RelLoadCannotReadText, "it", "file non leggibile o vuoto: {path}" },
+        { MessageId::RelLoadNoRelationsFoundText, "es", "no se encontraron relaciones en el archivo" },
+        { MessageId::RelLoadNoRelationsFoundText, "fr", "aucune relation trouvée dans le fichier" },
+        { MessageId::RelLoadNoRelationsFoundText, "de", "keine Relationen in der Datei gefunden" },
+        { MessageId::RelLoadNoRelationsFoundText, "it", "nessuna relazione trovata nel file" },
+        { MessageId::RelLoadOkText, "es", "OK (relaciones cargadas de {path}: {count})" },
+        { MessageId::RelLoadOkText, "fr", "OK (relations chargées depuis {path} : {count})" },
+        { MessageId::RelLoadOkText, "de", "OK (Relationen aus {path} geladen: {count})" },
+        { MessageId::RelLoadOkText, "it", "OK (relazioni caricate da {path}: {count})" },
+        { MessageId::RelJoinUsageText, "es",
+            "Sintaxis de REL JOIN\n"
+            "  REL JOIN [ONE] [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Opciones\n"
+            "  ONE       devuelve exactamente una fila con el contexto de relaciones actual (comportamiento histórico)\n"
+            "  DISTINCT  elimina las tuplas duplicadas (solo listas de campos)\n"
+            "  ALL       admite duplicados (predeterminado; prevalece sobre DISTINCT)" },
+        { MessageId::RelJoinUsageText, "fr",
+            "Syntaxe de REL JOIN\n"
+            "  REL JOIN [ONE] [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Options\n"
+            "  ONE       produit exactement une ligne avec le contexte de relations courant (comportement historique)\n"
+            "  DISTINCT  élimine les tuples en double (listes de champs uniquement)\n"
+            "  ALL       autorise les doublons (par défaut ; l’emporte sur DISTINCT)" },
+        { MessageId::RelJoinUsageText, "de",
+            "Syntax von REL JOIN\n"
+            "  REL JOIN [ONE] [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Optionen\n"
+            "  ONE       gibt genau eine Zeile im aktuellen Relationskontext aus (früheres Verhalten)\n"
+            "  DISTINCT  entfernt doppelte Tupel (nur Feldlisten)\n"
+            "  ALL       erlaubt Duplikate (Standard; hat Vorrang vor DISTINCT)" },
+        { MessageId::RelJoinUsageText, "it",
+            "Sintassi di REL JOIN\n"
+            "  REL JOIN [ONE] [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Opzioni\n"
+            "  ONE       produce esattamente una riga con il contesto di relazioni corrente (comportamento storico)\n"
+            "  DISTINCT  elimina le tuple duplicate (solo elenchi di campi)\n"
+            "  ALL       ammette duplicati (predefinito; prevale su DISTINCT)" },
+        { MessageId::RelJoinLimitRequiresNumberText, "es", "LIMIT requiere un número" },
+        { MessageId::RelJoinLimitRequiresNumberText, "fr", "LIMIT nécessite un nombre" },
+        { MessageId::RelJoinLimitRequiresNumberText, "de", "LIMIT erfordert eine Zahl" },
+        { MessageId::RelJoinLimitRequiresNumberText, "it", "LIMIT richiede un numero" },
+        { MessageId::RelJoinMissingTupleText, "es", "falta TUPLE" },
+        { MessageId::RelJoinMissingTupleText, "fr", "TUPLE manquant" },
+        { MessageId::RelJoinMissingTupleText, "de", "TUPLE fehlt" },
+        { MessageId::RelJoinMissingTupleText, "it", "TUPLE mancante" },
+        { MessageId::RelJoinTupleRequiresExpressionText, "es", "TUPLE requiere una expresión" },
+        { MessageId::RelJoinTupleRequiresExpressionText, "fr", "TUPLE nécessite une expression" },
+        { MessageId::RelJoinTupleRequiresExpressionText, "de", "TUPLE erfordert einen Ausdruck" },
+        { MessageId::RelJoinTupleRequiresExpressionText, "it", "TUPLE richiede un’espressione" },
+        { MessageId::RelEnumUsageText, "es",
+            "Sintaxis de REL ENUM\n"
+            "  REL ENUM [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Opciones\n"
+            "  DISTINCT  elimina las tuplas duplicadas (solo listas de campos)\n"
+            "  ALL       admite duplicados (predeterminado; prevalece sobre DISTINCT)" },
+        { MessageId::RelEnumUsageText, "fr",
+            "Syntaxe de REL ENUM\n"
+            "  REL ENUM [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Options\n"
+            "  DISTINCT  élimine les tuples en double (listes de champs uniquement)\n"
+            "  ALL       autorise les doublons (par défaut ; l’emporte sur DISTINCT)" },
+        { MessageId::RelEnumUsageText, "de",
+            "Syntax von REL ENUM\n"
+            "  REL ENUM [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Optionen\n"
+            "  DISTINCT  entfernt doppelte Tupel (nur Feldlisten)\n"
+            "  ALL       erlaubt Duplikate (Standard; hat Vorrang vor DISTINCT)" },
+        { MessageId::RelEnumUsageText, "it",
+            "Sintassi di REL ENUM\n"
+            "  REL ENUM [DISTINCT|ALL] [LIMIT <n>] [<child1> <child2> ...] TUPLE <fields>\n"
+            "Opzioni\n"
+            "  DISTINCT  elimina le tuple duplicate (solo elenchi di campi)\n"
+            "  ALL       ammette duplicati (predefinito; prevale su DISTINCT)" },
+        { MessageId::RelEnumLimitRequiresNumberText, "es", "LIMIT requiere un número" },
+        { MessageId::RelEnumLimitRequiresNumberText, "fr", "LIMIT nécessite un nombre" },
+        { MessageId::RelEnumLimitRequiresNumberText, "de", "LIMIT erfordert eine Zahl" },
+        { MessageId::RelEnumLimitRequiresNumberText, "it", "LIMIT richiede un numero" },
+        { MessageId::RelEnumMissingTupleText, "es", "falta TUPLE" },
+        { MessageId::RelEnumMissingTupleText, "fr", "TUPLE manquant" },
+        { MessageId::RelEnumMissingTupleText, "de", "TUPLE fehlt" },
+        { MessageId::RelEnumMissingTupleText, "it", "TUPLE mancante" },
+        { MessageId::RelEnumTupleRequiresExpressionText, "es", "TUPLE requiere una expresión" },
+        { MessageId::RelEnumTupleRequiresExpressionText, "fr", "TUPLE nécessite une expression" },
+        { MessageId::RelEnumTupleRequiresExpressionText, "de", "TUPLE erfordert einen Ausdruck" },
+        { MessageId::RelEnumTupleRequiresExpressionText, "it", "TUPLE richiede un’espressione" },
+        { MessageId::ErsatzUsageText, "es",
+            "Uso:\n"
+            "  ERSATZ\n"
+            "  ERSATZ USAGE\n"
+            "  ERSATZ SAMPLE\n"
+            "  ERSATZ SHOW\n"
+            "  ERSATZ REFRESH\n"
+            "  ERSATZ TREE\n"
+            "  ERSATZ GRID\n"
+            "  ERSATZ STATUS\n"
+            "  ERSATZ ORDER\n"
+            "  ERSATZ TOP\n"
+            "  ERSATZ BOTTOM\n"
+            "  ERSATZ NEXT [<n>]\n"
+            "  ERSATZ PREV [<n>]\n"
+            "  ERSATZ SKIP <n>\n"
+            "  ERSATZ ROOT [<alias>]\n"
+            "  ERSATZ LIMIT <n>\n"
+            "  ERSATZ PATH <alias>\n"
+            "  ERSATZ CLEARPATH\n"
+            "  ERSATZ BACK\n"
+            "  ERSATZ OPEN <workspace>\n"
+            "  ERSATZ LOAD <name>\n"
+            "  ERSATZ SAVE <name>\n"
+            "  ERSATZ WLOAD <name>\n"
+            "  ERSATZ DELTA MARK [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA SHOW [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA CLEAR <name>\n"
+            "  ERSATZ DELTA CLEAR ALL\n"
+            "  ERSATZ DELTA STATUS\n"
+            "  ERSATZ RESET\n"
+            "Notas:\n"
+            "  - ERSATZ sin argumentos muestra la vista actual del explorador.\n"
+            "  - Las órdenes de navegación mueven el cursor raíz y vuelven a mostrar la vista.\n"
+            "  - LOAD/SAVE/WLOAD trabajan con archivos de espacio de trabajo.\n"
+            "  - SAMPLE muestra una prueba rápida en DotScript de la raíz inteligente de MCC/ERSATZ." },
+        { MessageId::ErsatzUsageText, "fr",
+            "Utilisation :\n"
+            "  ERSATZ\n"
+            "  ERSATZ USAGE\n"
+            "  ERSATZ SAMPLE\n"
+            "  ERSATZ SHOW\n"
+            "  ERSATZ REFRESH\n"
+            "  ERSATZ TREE\n"
+            "  ERSATZ GRID\n"
+            "  ERSATZ STATUS\n"
+            "  ERSATZ ORDER\n"
+            "  ERSATZ TOP\n"
+            "  ERSATZ BOTTOM\n"
+            "  ERSATZ NEXT [<n>]\n"
+            "  ERSATZ PREV [<n>]\n"
+            "  ERSATZ SKIP <n>\n"
+            "  ERSATZ ROOT [<alias>]\n"
+            "  ERSATZ LIMIT <n>\n"
+            "  ERSATZ PATH <alias>\n"
+            "  ERSATZ CLEARPATH\n"
+            "  ERSATZ BACK\n"
+            "  ERSATZ OPEN <workspace>\n"
+            "  ERSATZ LOAD <name>\n"
+            "  ERSATZ SAVE <name>\n"
+            "  ERSATZ WLOAD <name>\n"
+            "  ERSATZ DELTA MARK [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA SHOW [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA CLEAR <name>\n"
+            "  ERSATZ DELTA CLEAR ALL\n"
+            "  ERSATZ DELTA STATUS\n"
+            "  ERSATZ RESET\n"
+            "Remarques :\n"
+            "  - ERSATZ sans argument affiche la vue actuelle du navigateur.\n"
+            "  - Les commandes de navigation déplacent le curseur racine et réaffichent la vue.\n"
+            "  - LOAD/SAVE/WLOAD utilisent des fichiers d’espace de travail.\n"
+            "  - SAMPLE affiche un test rapide DotScript de la racine intelligente de MCC/ERSATZ." },
+        { MessageId::ErsatzUsageText, "de",
+            "Verwendung:\n"
+            "  ERSATZ\n"
+            "  ERSATZ USAGE\n"
+            "  ERSATZ SAMPLE\n"
+            "  ERSATZ SHOW\n"
+            "  ERSATZ REFRESH\n"
+            "  ERSATZ TREE\n"
+            "  ERSATZ GRID\n"
+            "  ERSATZ STATUS\n"
+            "  ERSATZ ORDER\n"
+            "  ERSATZ TOP\n"
+            "  ERSATZ BOTTOM\n"
+            "  ERSATZ NEXT [<n>]\n"
+            "  ERSATZ PREV [<n>]\n"
+            "  ERSATZ SKIP <n>\n"
+            "  ERSATZ ROOT [<alias>]\n"
+            "  ERSATZ LIMIT <n>\n"
+            "  ERSATZ PATH <alias>\n"
+            "  ERSATZ CLEARPATH\n"
+            "  ERSATZ BACK\n"
+            "  ERSATZ OPEN <workspace>\n"
+            "  ERSATZ LOAD <name>\n"
+            "  ERSATZ SAVE <name>\n"
+            "  ERSATZ WLOAD <name>\n"
+            "  ERSATZ DELTA MARK [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA SHOW [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA CLEAR <name>\n"
+            "  ERSATZ DELTA CLEAR ALL\n"
+            "  ERSATZ DELTA STATUS\n"
+            "  ERSATZ RESET\n"
+            "Hinweise:\n"
+            "  - ERSATZ ohne Argumente zeigt die aktuelle Browseransicht.\n"
+            "  - Navigationsbefehle bewegen den Wurzelcursor und zeigen die Ansicht neu an.\n"
+            "  - LOAD/SAVE/WLOAD arbeiten mit Arbeitsbereichsdateien.\n"
+            "  - SAMPLE gibt einen DotScript-Schnelltest für die intelligente Wurzelwahl von MCC/ERSATZ aus." },
+        { MessageId::ErsatzUsageText, "it",
+            "Uso:\n"
+            "  ERSATZ\n"
+            "  ERSATZ USAGE\n"
+            "  ERSATZ SAMPLE\n"
+            "  ERSATZ SHOW\n"
+            "  ERSATZ REFRESH\n"
+            "  ERSATZ TREE\n"
+            "  ERSATZ GRID\n"
+            "  ERSATZ STATUS\n"
+            "  ERSATZ ORDER\n"
+            "  ERSATZ TOP\n"
+            "  ERSATZ BOTTOM\n"
+            "  ERSATZ NEXT [<n>]\n"
+            "  ERSATZ PREV [<n>]\n"
+            "  ERSATZ SKIP <n>\n"
+            "  ERSATZ ROOT [<alias>]\n"
+            "  ERSATZ LIMIT <n>\n"
+            "  ERSATZ PATH <alias>\n"
+            "  ERSATZ CLEARPATH\n"
+            "  ERSATZ BACK\n"
+            "  ERSATZ OPEN <workspace>\n"
+            "  ERSATZ LOAD <name>\n"
+            "  ERSATZ SAVE <name>\n"
+            "  ERSATZ WLOAD <name>\n"
+            "  ERSATZ DELTA MARK [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA SHOW [<name>] [LIMIT <n>]\n"
+            "  ERSATZ DELTA CLEAR <name>\n"
+            "  ERSATZ DELTA CLEAR ALL\n"
+            "  ERSATZ DELTA STATUS\n"
+            "  ERSATZ RESET\n"
+            "Note:\n"
+            "  - ERSATZ senza argomenti mostra la vista corrente del browser.\n"
+            "  - I comandi di navigazione spostano il cursore radice e mostrano di nuovo la vista.\n"
+            "  - LOAD/SAVE/WLOAD usano i file degli spazi di lavoro.\n"
+            "  - SAMPLE mostra un test rapido DotScript della radice intelligente di MCC/ERSATZ." },
+        { MessageId::ErsatzStatusHeaderText, "es", "ERSATZ STATUS" },
+        { MessageId::ErsatzStatusHeaderText, "fr", "ERSATZ STATUS" },
+        { MessageId::ErsatzStatusHeaderText, "de", "ERSATZ STATUS" },
+        { MessageId::ErsatzStatusHeaderText, "it", "ERSATZ STATUS" },
+        { MessageId::ErsatzSessionResetText, "es", "sesión restablecida." },
+        { MessageId::ErsatzSessionResetText, "fr", "session réinitialisée." },
+        { MessageId::ErsatzSessionResetText, "de", "Sitzung zurückgesetzt." },
+        { MessageId::ErsatzSessionResetText, "it", "sessione reimpostata." },
+        { MessageId::ErsatzOrderLine, "es", "ERSATZ ORDER: {value}" },
+        { MessageId::ErsatzOrderLine, "fr", "ERSATZ ORDER: {value}" },
+        { MessageId::ErsatzOrderLine, "de", "ERSATZ ORDER: {value}" },
+        { MessageId::ErsatzOrderLine, "it", "ERSATZ ORDER: {value}" },
+        { MessageId::ErsatzRecnoStatusText, "es", "ERSATZ {verb}: recno {recno} ({order})" },
+        { MessageId::ErsatzRecnoStatusText, "fr", "ERSATZ {verb}: recno {recno} ({order})" },
+        { MessageId::ErsatzRecnoStatusText, "de", "ERSATZ {verb}: recno {recno} ({order})" },
+        { MessageId::ErsatzRecnoStatusText, "it", "ERSATZ {verb}: recno {recno} ({order})" },
+        { MessageId::ErsatzRootLine, "es", "ERSATZ ROOT: {value}" },
+        { MessageId::ErsatzRootLine, "fr", "ERSATZ ROOT: {value}" },
+        { MessageId::ErsatzRootLine, "de", "ERSATZ ROOT: {value}" },
+        { MessageId::ErsatzRootLine, "it", "ERSATZ ROOT: {value}" },
+        { MessageId::ErsatzRootSetText, "es", "ERSATZ ROOT configurado en {value}." },
+        { MessageId::ErsatzRootSetText, "fr", "ERSATZ ROOT réglé sur {value}." },
+        { MessageId::ErsatzRootSetText, "de", "ERSATZ ROOT auf {value} gesetzt." },
+        { MessageId::ErsatzRootSetText, "it", "ERSATZ ROOT impostato su {value}." },
+        { MessageId::ErsatzLimitRequiresNumberText, "es", "LIMIT requiere un número." },
+        { MessageId::ErsatzLimitRequiresNumberText, "fr", "LIMIT nécessite un nombre." },
+        { MessageId::ErsatzLimitRequiresNumberText, "de", "LIMIT erfordert eine Zahl." },
+        { MessageId::ErsatzLimitRequiresNumberText, "it", "LIMIT richiede un numero." },
+        { MessageId::ErsatzLimitSetText, "es", "ERSATZ LIMIT configurado en {value}." },
+        { MessageId::ErsatzLimitSetText, "fr", "ERSATZ LIMIT réglé sur {value}." },
+        { MessageId::ErsatzLimitSetText, "de", "ERSATZ LIMIT auf {value} gesetzt." },
+        { MessageId::ErsatzLimitSetText, "it", "ERSATZ LIMIT impostato su {value}." },
+        { MessageId::ErsatzPathLine, "es", "ERSATZ PATH: {value}" },
+        { MessageId::ErsatzPathLine, "fr", "ERSATZ PATH: {value}" },
+        { MessageId::ErsatzPathLine, "de", "ERSATZ PATH: {value}" },
+        { MessageId::ErsatzPathLine, "it", "ERSATZ PATH: {value}" },
+        { MessageId::ErsatzPathClearedText, "es", "ruta borrada." },
+        { MessageId::ErsatzPathClearedText, "fr", "chemin effacé." },
+        { MessageId::ErsatzPathClearedText, "de", "Pfad geleert." },
+        { MessageId::ErsatzPathClearedText, "it", "percorso cancellato." },
+        { MessageId::ErsatzPathAlreadyEmptyText, "es", "la ruta ya está vacía." },
+        { MessageId::ErsatzPathAlreadyEmptyText, "fr", "chemin déjà vide." },
+        { MessageId::ErsatzPathAlreadyEmptyText, "de", "Pfad ist bereits leer." },
+        { MessageId::ErsatzPathAlreadyEmptyText, "it", "percorso già vuoto." },
+        { MessageId::ErsatzOpenRequiresAliasText, "es", "OPEN requiere el alias de una tabla hija." },
+        { MessageId::ErsatzOpenRequiresAliasText, "fr", "OPEN nécessite l’alias d’un enfant." },
+        { MessageId::ErsatzOpenRequiresAliasText, "de", "OPEN erfordert den Alias einer Kindtabelle." },
+        { MessageId::ErsatzOpenRequiresAliasText, "it", "OPEN richiede l’alias di una tabella figlia." },
+        { MessageId::ErsatzInvalidNextChildText, "es", "el alias '{alias}' no es una hija válida a continuación en la ruta actual." },
+        { MessageId::ErsatzInvalidNextChildText, "fr", "l’alias « {alias} » n’est pas un enfant valide à la suite du chemin courant." },
+        { MessageId::ErsatzInvalidNextChildText, "de", "Alias „{alias}“ ist im aktuellen Pfad keine gültige nächste Kindtabelle." },
+        { MessageId::ErsatzInvalidNextChildText, "it", "l’alias '{alias}' non è una figlia valida successiva nel percorso corrente." },
+        { MessageId::ErsatzLoadFailedText, "es", "falló LOAD ({detail})" },
+        { MessageId::ErsatzLoadFailedText, "fr", "échec de LOAD ({detail})" },
+        { MessageId::ErsatzLoadFailedText, "de", "LOAD fehlgeschlagen ({detail})" },
+        { MessageId::ErsatzLoadFailedText, "it", "LOAD non riuscito ({detail})" },
+        { MessageId::ErsatzSaveFailedText, "es", "falló SAVE ({detail})" },
+        { MessageId::ErsatzSaveFailedText, "fr", "échec de SAVE ({detail})" },
+        { MessageId::ErsatzSaveFailedText, "de", "SAVE fehlgeschlagen ({detail})" },
+        { MessageId::ErsatzSaveFailedText, "it", "SAVE non riuscito ({detail})" },
+        { MessageId::ErsatzPositiveCountRequiredText, "es", "{verb} requiere un número positivo." },
+        { MessageId::ErsatzPositiveCountRequiredText, "fr", "{verb} nécessite un nombre positif." },
+        { MessageId::ErsatzPositiveCountRequiredText, "de", "{verb} erfordert eine positive Anzahl." },
+        { MessageId::ErsatzPositiveCountRequiredText, "it", "{verb} richiede un numero positivo." },
+        { MessageId::ErsatzSignedCountRequiredText, "es", "{verb} requiere un número con signo." },
+        { MessageId::ErsatzSignedCountRequiredText, "fr", "{verb} nécessite un nombre signé." },
+        { MessageId::ErsatzSignedCountRequiredText, "de", "{verb} erfordert eine Anzahl mit Vorzeichen." },
+        { MessageId::ErsatzSignedCountRequiredText, "it", "{verb} richiede un numero con segno." },
+        { MessageId::ErsatzUnknownSubcommandText, "es", "subcomando desconocido: {subcommand}" },
+        { MessageId::ErsatzUnknownSubcommandText, "fr", "sous-commande inconnue : {subcommand}" },
+        { MessageId::ErsatzUnknownSubcommandText, "de", "unbekannter Unterbefehl: {subcommand}" },
+        { MessageId::ErsatzUnknownSubcommandText, "it", "sottocomando sconosciuto: {subcommand}" },
+        { MessageId::ErsatzAutoLoadedProfileText, "es", "se cargó automáticamente el perfil del explorador del espacio de trabajo activo ({status})." },
+        { MessageId::ErsatzAutoLoadedProfileText, "fr", "profil du navigateur chargé automatiquement pour l’espace de travail actif ({status})." },
+        { MessageId::ErsatzAutoLoadedProfileText, "de", "Browserprofil für den aktiven Arbeitsbereich automatisch geladen ({status})." },
+        { MessageId::ErsatzAutoLoadedProfileText, "it", "profilo del browser caricato automaticamente per lo spazio di lavoro attivo ({status})." },
+        { MessageId::ErsatzRootSelectedFallbackText, "es", "la raíz {existing} no tiene relaciones hijas; se usa el alias seleccionado {selected}." },
+        { MessageId::ErsatzRootSelectedFallbackText, "fr", "la racine {existing} n’a aucune relation enfant ; l’alias sélectionné {selected} est utilisé." },
+        { MessageId::ErsatzRootSelectedFallbackText, "de", "Wurzel {existing} hat keine untergeordneten Relationen; der ausgewählte Alias {selected} wird verwendet." },
+        { MessageId::ErsatzRootSelectedFallbackText, "it", "la radice {existing} non ha relazioni figlie; si usa l’alias selezionato {selected}." },
+        { MessageId::ErsatzSelectedAliasRootText, "es", "se usa el alias seleccionado {selected} como raíz del explorador relacional." },
+        { MessageId::ErsatzSelectedAliasRootText, "fr", "l’alias sélectionné {selected} sert de racine au navigateur relationnel." },
+        { MessageId::ErsatzSelectedAliasRootText, "de", "der ausgewählte Alias {selected} dient als Wurzel des relationalen Browsers." },
+        { MessageId::ErsatzSelectedAliasRootText, "it", "l’alias selezionato {selected} è usato come radice del browser relazionale." },
+        { MessageId::ErsatzRootInferredFallbackText, "es", "la raíz {existing} no tiene relaciones hijas; se dedujo la raíz {inferred} del grafo de relaciones activo." },
+        { MessageId::ErsatzRootInferredFallbackText, "fr", "la racine {existing} n’a aucune relation enfant ; racine {inferred} déduite du graphe de relations actif." },
+        { MessageId::ErsatzRootInferredFallbackText, "de", "Wurzel {existing} hat keine untergeordneten Relationen; Wurzel {inferred} aus dem aktiven Relationsgraphen abgeleitet." },
+        { MessageId::ErsatzRootInferredFallbackText, "it", "la radice {existing} non ha relazioni figlie; radice {inferred} dedotta dal grafo di relazioni attivo." },
+        { MessageId::ErsatzInferredRootText, "es", "se dedujo la raíz {inferred} del grafo de relaciones activo." },
+        { MessageId::ErsatzInferredRootText, "fr", "racine {inferred} déduite du graphe de relations actif." },
+        { MessageId::ErsatzInferredRootText, "de", "Wurzel {inferred} aus dem aktiven Relationsgraphen abgeleitet." },
+        { MessageId::ErsatzInferredRootText, "it", "radice {inferred} dedotta dal grafo di relazioni attivo." },
+        { MessageId::ErsatzDeltaLimitRequiresNumberText, "es", "LIMIT requiere un número." },
+        { MessageId::ErsatzDeltaLimitRequiresNumberText, "fr", "LIMIT nécessite un nombre." },
+        { MessageId::ErsatzDeltaLimitRequiresNumberText, "de", "LIMIT erfordert eine Zahl." },
+        { MessageId::ErsatzDeltaLimitRequiresNumberText, "it", "LIMIT richiede un numero." },
+        { MessageId::ErsatzDeltaUsageText, "es",
+            "Sintaxis de ERSATZ DELTA\n"
+            "  ERSATZ DELTA MARK [name] [LIMIT n]   captura la referencia del flujo de tuplas actual\n"
+            "  ERSATZ DELTA SHOW [name] [LIMIT n]   compara el flujo de tuplas actual con la referencia\n"
+            "  ERSATZ DELTA [name] [LIMIT n]        igual que SHOW\n"
+            "  ERSATZ DELTA CLEAR [name|ALL]        borra las referencias guardadas\n"
+            "  ERSATZ DELTA STATUS                  muestra las referencias guardadas\n"
+            "\n"
+            "Notas:\n"
+            "  Las referencias están en memoria y solo valen para esta sesión.\n"
+            "  La identidad usa por ahora el primer valor de la tupla y, si falta, RECNO.\n"
+            "  El flujo de tuplas respeta el orden activo porque usa DbTupleStream." },
+        { MessageId::ErsatzDeltaUsageText, "fr",
+            "Syntaxe de ERSATZ DELTA\n"
+            "  ERSATZ DELTA MARK [name] [LIMIT n]   capture la référence du flux de tuples courant\n"
+            "  ERSATZ DELTA SHOW [name] [LIMIT n]   compare le flux de tuples courant à la référence\n"
+            "  ERSATZ DELTA [name] [LIMIT n]        identique à SHOW\n"
+            "  ERSATZ DELTA CLEAR [name|ALL]        efface les références enregistrées\n"
+            "  ERSATZ DELTA STATUS                  liste les références enregistrées\n"
+            "\n"
+            "Remarques :\n"
+            "  Les références sont en mémoire et propres à la session.\n"
+            "  L’identité repose actuellement sur la première valeur du tuple, à défaut sur RECNO.\n"
+            "  Le flux de tuples respecte l’ordre actif, car il utilise DbTupleStream." },
+        { MessageId::ErsatzDeltaUsageText, "de",
+            "Syntax von ERSATZ DELTA\n"
+            "  ERSATZ DELTA MARK [name] [LIMIT n]   erfasst den Referenzstand des aktuellen Tupelstroms\n"
+            "  ERSATZ DELTA SHOW [name] [LIMIT n]   vergleicht den aktuellen Tupelstrom mit dem Referenzstand\n"
+            "  ERSATZ DELTA [name] [LIMIT n]        wie SHOW\n"
+            "  ERSATZ DELTA CLEAR [name|ALL]        löscht gespeicherte Referenzstände\n"
+            "  ERSATZ DELTA STATUS                  listet gespeicherte Referenzstände auf\n"
+            "\n"
+            "Hinweise:\n"
+            "  Referenzstände liegen im Speicher und gelten nur für diese Sitzung.\n"
+            "  Die Identität beruht derzeit auf dem ersten Tupelwert, ersatzweise auf RECNO.\n"
+            "  Der Tupelstrom folgt der aktiven Sortierung, weil er DbTupleStream verwendet." },
+        { MessageId::ErsatzDeltaUsageText, "it",
+            "Sintassi di ERSATZ DELTA\n"
+            "  ERSATZ DELTA MARK [name] [LIMIT n]   cattura il riferimento del flusso di tuple corrente\n"
+            "  ERSATZ DELTA SHOW [name] [LIMIT n]   confronta il flusso di tuple corrente con il riferimento\n"
+            "  ERSATZ DELTA [name] [LIMIT n]        come SHOW\n"
+            "  ERSATZ DELTA CLEAR [name|ALL]        cancella i riferimenti salvati\n"
+            "  ERSATZ DELTA STATUS                  elenca i riferimenti salvati\n"
+            "\n"
+            "Note:\n"
+            "  I riferimenti sono in memoria e valgono solo per la sessione.\n"
+            "  L’identità usa per ora il primo valore della tupla o, in mancanza, RECNO.\n"
+            "  Il flusso di tuple rispetta l’ordinamento attivo perché usa DbTupleStream." },
+        { MessageId::ErsatzDeltaStatusHeaderText, "es", "ERSATZ DELTA STATUS" },
+        { MessageId::ErsatzDeltaStatusHeaderText, "fr", "ERSATZ DELTA STATUS" },
+        { MessageId::ErsatzDeltaStatusHeaderText, "de", "ERSATZ DELTA STATUS" },
+        { MessageId::ErsatzDeltaStatusHeaderText, "it", "ERSATZ DELTA STATUS" },
+        { MessageId::ErsatzDeltaNoBaselinesText, "es", "  (sin referencias)" },
+        { MessageId::ErsatzDeltaNoBaselinesText, "fr", "  (aucune référence)" },
+        { MessageId::ErsatzDeltaNoBaselinesText, "de", "  (keine Referenzstände)" },
+        { MessageId::ErsatzDeltaNoBaselinesText, "it", "  (nessun riferimento)" },
+        { MessageId::ErsatzDeltaAllBaselinesClearedText, "es", "se borraron todas las referencias." },
+        { MessageId::ErsatzDeltaAllBaselinesClearedText, "fr", "toutes les références ont été effacées." },
+        { MessageId::ErsatzDeltaAllBaselinesClearedText, "de", "alle Referenzstände gelöscht." },
+        { MessageId::ErsatzDeltaAllBaselinesClearedText, "it", "tutti i riferimenti sono stati cancellati." },
+        { MessageId::ErsatzDeltaClearResultText, "es", "{result} {name}." },
+        { MessageId::ErsatzDeltaClearResultText, "fr", "{result} {name}." },
+        { MessageId::ErsatzDeltaClearResultText, "de", "{result} {name}." },
+        { MessageId::ErsatzDeltaClearResultText, "it", "{result} {name}." },
+        { MessageId::ErsatzDeltaCapturedText, "es", "referencia {name} capturada rows={rows} table={table}{limit_suffix}." },
+        { MessageId::ErsatzDeltaCapturedText, "fr", "référence {name} capturée rows={rows} table={table}{limit_suffix}." },
+        { MessageId::ErsatzDeltaCapturedText, "de", "Referenzstand {name} erfasst rows={rows} table={table}{limit_suffix}." },
+        { MessageId::ErsatzDeltaCapturedText, "it", "riferimento {name} acquisito rows={rows} table={table}{limit_suffix}." },
+        { MessageId::ErsatzDeltaNoBaselineNamedText, "es", "no existe la referencia {name}. Use antes ERSATZ DELTA MARK {name}." },
+        { MessageId::ErsatzDeltaNoBaselineNamedText, "fr", "aucune référence nommée {name}. Utilisez d’abord ERSATZ DELTA MARK {name}." },
+        { MessageId::ErsatzDeltaNoBaselineNamedText, "de", "kein Referenzstand namens {name}. Verwenden Sie zuerst ERSATZ DELTA MARK {name}." },
+        { MessageId::ErsatzDeltaNoBaselineNamedText, "it", "nessun riferimento di nome {name}. Usare prima ERSATZ DELTA MARK {name}." },
+        { MessageId::ErsatzDeltaSummaryText, "es", "{name} table={table} baseline_rows={baseline_rows} current_rows={current_rows} changes={changes}" },
+        { MessageId::ErsatzDeltaSummaryText, "fr", "{name} table={table} baseline_rows={baseline_rows} current_rows={current_rows} changes={changes}" },
+        { MessageId::ErsatzDeltaSummaryText, "de", "{name} table={table} baseline_rows={baseline_rows} current_rows={current_rows} changes={changes}" },
+        { MessageId::ErsatzDeltaSummaryText, "it", "{name} table={table} baseline_rows={baseline_rows} current_rows={current_rows} changes={changes}" },
+        { MessageId::ErsatzDeltaNoTupleChangesText, "es", "Sin cambios en las tuplas." },
+        { MessageId::ErsatzDeltaNoTupleChangesText, "fr", "Aucun changement de tuple." },
+        { MessageId::ErsatzDeltaNoTupleChangesText, "de", "Keine Tupeländerungen." },
+        { MessageId::ErsatzDeltaNoTupleChangesText, "it", "Nessuna modifica alle tuple." },
+        { MessageId::UseUsageText, "es",
+            "Uso:\n"
+            "  USE USAGE              (Muestra esta ayuda)\n"
+            "  USE <table>            (Abre <DBF slot>/<table>.dbf en el área actual)\n"
+            "  USE <table.dbf>        (Abre el DBF indicado; los nombres lógicos se buscan en el slot DBF)\n"
+            "  USE <path\\\\table.dbf>   (Abre una ruta explícita)\n"
+            "  USE <table> NOINDEX    (Abre en orden físico; no adjunta índices)\n"
+            "  USE <table> NOIDX      (Alias de NOINDEX)\n"
+            "  USE <table> AGAIN      (Abre una SEGUNDA área de trabajo sobre un DBF ya abierto)\n"
+            "  USE <table> ALIAS <n>  (Da a esta instancia el nombre <n>)\n"
+            "  USE <table> AGAIN ALIAS <n>   (Ambos; la forma habitual para una autocombinación)\n"
+            "Notas:\n"
+            "  - USE cierra y restablece el área actual antes de abrir la tabla de destino.\n"
+            "  - USE impide abrir dos veces la misma ruta DBF en distintas áreas, salvo que se indique AGAIN.\n"
+            "  - AGAIN abre un segundo cursor independiente sobre un archivo: dos punteros de registro, no uno movido por SELECT.\n"
+            "  - AGAIN abre en orden físico (sin adjuntar índices) y RECHAZA las tablas con campos memo.\n"
+            "  - ALIAS da nombre a la instancia. Es el nombre que buscan SELECT <name> y SET RELATION.\n"
+            "  - Sin ALIAS, la instancia toma el nombre del archivo sin extensión; la segunda se llama <table>2 y se avisa de ello.\n"
+            "  - Un ALIAS explícito que ya está en uso se RECHAZA; nunca se cambia sin avisar.\n"
+            "  - Un alias no puede tener solo cifras: SELECT lo leería como un número de área.\n"
+            "  - USE adjunta el archivo memo cuando hay campos memo.\n"
+            "  - USE adjunta los índices adecuados al formato de la tabla, si existen, salvo con NOINDEX/NOIDX.\n"
+            "  - USE busca primero en el slot INDEXES configurado y después en el directorio del DBF.\n"
+            "  - Las tablas x64/v128 usan preferentemente CDX.\n"
+            "  - Las tablas x32 usan preferentemente CNX y después INX." },
+        { MessageId::UseUsageText, "fr",
+            "Utilisation :\n"
+            "  USE USAGE              (Affiche cette aide)\n"
+            "  USE <table>            (Ouvre <DBF slot>/<table>.dbf dans la zone courante)\n"
+            "  USE <table.dbf>        (Ouvre le DBF nommé ; les noms logiques sont cherchés dans l’emplacement DBF)\n"
+            "  USE <path\\\\table.dbf>   (Ouvre un chemin explicite)\n"
+            "  USE <table> NOINDEX    (Ouvre dans l’ordre physique ; n’associe aucun index)\n"
+            "  USE <table> NOIDX      (Alias de NOINDEX)\n"
+            "  USE <table> AGAIN      (Ouvre une SECONDE zone de travail sur un DBF déjà ouvert)\n"
+            "  USE <table> ALIAS <n>  (Nomme cette instance <n>)\n"
+            "  USE <table> AGAIN ALIAS <n>   (Les deux ; forme habituelle d’une auto-jointure)\n"
+            "Remarques :\n"
+            "  - USE ferme et réinitialise la zone courante avant d’ouvrir la table cible.\n"
+            "  - USE empêche d’ouvrir deux fois le même chemin DBF dans plusieurs zones, sauf avec AGAIN.\n"
+            "  - AGAIN ouvre un second curseur indépendant sur un même fichier : deux pointeurs d’enregistrement, et non un seul déplacé par SELECT.\n"
+            "  - AGAIN ouvre dans l’ordre physique (sans associer d’index) et REFUSE une table contenant des mémos.\n"
+            "  - ALIAS nomme l’instance. C’est ce nom que cherchent SELECT <name> et SET RELATION.\n"
+            "  - Sans ALIAS, l’instance prend le nom du fichier sans extension ; la seconde est nommée <table>2 et un message le signale.\n"
+            "  - Un ALIAS explicite déjà pris est REFUSÉ, jamais renommé en silence.\n"
+            "  - Un alias ne peut pas être composé uniquement de chiffres : SELECT le lirait comme un numéro de zone.\n"
+            "  - USE associe le fichier mémo lorsque la table contient des champs mémo.\n"
+            "  - USE associe les index adaptés au format de la table, s’ils existent, sauf avec NOINDEX/NOIDX.\n"
+            "  - USE cherche d’abord dans l’emplacement INDEXES configuré, puis dans le répertoire du DBF.\n"
+            "  - Les tables x64/v128 privilégient CDX.\n"
+            "  - Les tables x32 privilégient CNX, puis INX." },
+        { MessageId::UseUsageText, "de",
+            "Verwendung:\n"
+            "  USE USAGE              (Zeigt diese Hilfe)\n"
+            "  USE <table>            (Öffnet <DBF slot>/<table>.dbf im aktuellen Bereich)\n"
+            "  USE <table.dbf>        (Öffnet die genannte DBF; logische Namen werden über den DBF-Slot aufgelöst)\n"
+            "  USE <path\\\\table.dbf>   (Öffnet einen ausdrücklichen Pfad)\n"
+            "  USE <table> NOINDEX    (Öffnet in physischer Reihenfolge; bindet keine Indizes ein)\n"
+            "  USE <table> NOIDX      (Alias für NOINDEX)\n"
+            "  USE <table> AGAIN      (Öffnet einen ZWEITEN Arbeitsbereich auf einer bereits offenen DBF)\n"
+            "  USE <table> ALIAS <n>  (Nennt diese Instanz <n>)\n"
+            "  USE <table> AGAIN ALIAS <n>   (Beides; die übliche Form für einen Self-Join)\n"
+            "Hinweise:\n"
+            "  - USE schließt und leert den aktuellen Bereich, bevor die Zieltabelle geöffnet wird.\n"
+            "  - USE verhindert, dass derselbe DBF-Pfad in mehreren Bereichen geöffnet wird, außer mit AGAIN.\n"
+            "  - AGAIN öffnet einen zweiten, unabhängigen Cursor auf eine Datei: zwei Datensatzzeiger, nicht einer, den SELECT bewegt.\n"
+            "  - AGAIN öffnet in physischer Reihenfolge (ohne Indexeinbindung) und LEHNT Tabellen mit Memofeldern AB.\n"
+            "  - ALIAS benennt die Instanz. Diesen Namen suchen SELECT <name> und SET RELATION.\n"
+            "  - Ohne ALIAS erhält die Instanz den Dateinamen ohne Endung; eine zweite heißt automatisch <table>2, was gemeldet wird.\n"
+            "  - Ein ausdrücklicher ALIAS, der schon vergeben ist, wird ABGELEHNT und nie stillschweigend umbenannt.\n"
+            "  - Ein Alias darf nicht nur aus Ziffern bestehen: SELECT würde ihn als Bereichsnummer lesen.\n"
+            "  - USE bindet den Memospeicher ein, wenn Memofelder vorhanden sind.\n"
+            "  - USE bindet vorhandene, zum Tabellenformat passende Indizes ein, außer mit NOINDEX/NOIDX.\n"
+            "  - USE sucht zuerst im konfigurierten INDEXES-Slot und dann im DBF-Verzeichnis.\n"
+            "  - x64/v128-Tabellen bevorzugen CDX.\n"
+            "  - x32-Tabellen bevorzugen CNX, dann INX." },
+        { MessageId::UseUsageText, "it",
+            "Uso:\n"
+            "  USE USAGE              (Mostra questa guida)\n"
+            "  USE <table>            (Apre <DBF slot>/<table>.dbf nell’area corrente)\n"
+            "  USE <table.dbf>        (Apre il DBF indicato; i nomi logici si cercano nello slot DBF)\n"
+            "  USE <path\\\\table.dbf>   (Apre un percorso esplicito)\n"
+            "  USE <table> NOINDEX    (Apre in ordine fisico; non collega gli indici)\n"
+            "  USE <table> NOIDX      (Alias di NOINDEX)\n"
+            "  USE <table> AGAIN      (Apre una SECONDA area di lavoro su un DBF già aperto)\n"
+            "  USE <table> ALIAS <n>  (Assegna a questa istanza il nome <n>)\n"
+            "  USE <table> AGAIN ALIAS <n>   (Entrambi; la forma usuale per un self-join)\n"
+            "Note:\n"
+            "  - USE chiude e reimposta l’area corrente prima di aprire la tabella di destinazione.\n"
+            "  - USE impedisce di aprire due volte lo stesso percorso DBF in aree diverse, salvo con AGAIN.\n"
+            "  - AGAIN apre un secondo cursore indipendente sullo stesso file: due puntatori di record, non uno spostato da SELECT.\n"
+            "  - AGAIN apre in ordine fisico (senza collegare indici) e RIFIUTA le tabelle con campi memo.\n"
+            "  - ALIAS dà un nome all’istanza. È il nome cercato da SELECT <name> e SET RELATION.\n"
+            "  - Senza ALIAS l’istanza prende il nome del file senza estensione; la seconda è chiamata <table>2 e viene segnalato.\n"
+            "  - Un ALIAS esplicito già in uso viene RIFIUTATO, mai rinominato senza avviso.\n"
+            "  - Un alias non può essere di sole cifre: SELECT lo leggerebbe come numero di area.\n"
+            "  - USE collega l’archivio memo quando sono presenti campi memo.\n"
+            "  - USE collega gli indici adatti al formato della tabella, se presenti, salvo con NOINDEX/NOIDX.\n"
+            "  - USE cerca prima nello slot INDEXES configurato e poi nella directory del DBF.\n"
+            "  - Le tabelle x64/v128 preferiscono CDX.\n"
+            "  - Le tabelle x32 preferiscono CNX, poi INX." },
+        { MessageId::LocateUsageText, "es",
+            "Uso:\n"
+            "  LOCATE USAGE\n"
+            "  LOCATE FOR <expr>\n"
+            "  LOCATE <field> <op> <value>\n"
+            "Ejemplos:\n"
+            "  LOCATE FOR LNAME = Smith\n"
+            "  LOCATE LNAME = Smith\n"
+            "  LOCATE FOR BALANCE > 100\n"
+            "Notas:\n"
+            "  - LOCATE requiere una tabla abierta, excepto LOCATE USAGE.\n"
+            "  - LOCATE se sitúa en el primer registro que coincide y actualiza el estado de CONTINUE." },
+        { MessageId::LocateUsageText, "fr",
+            "Utilisation :\n"
+            "  LOCATE USAGE\n"
+            "  LOCATE FOR <expr>\n"
+            "  LOCATE <field> <op> <value>\n"
+            "Exemples :\n"
+            "  LOCATE FOR LNAME = Smith\n"
+            "  LOCATE LNAME = Smith\n"
+            "  LOCATE FOR BALANCE > 100\n"
+            "Remarques :\n"
+            "  - LOCATE exige une table ouverte, sauf pour LOCATE USAGE.\n"
+            "  - LOCATE se place sur le premier enregistrement correspondant et met à jour l'état de CONTINUE." },
+        { MessageId::LocateUsageText, "de",
+            "Verwendung:\n"
+            "  LOCATE USAGE\n"
+            "  LOCATE FOR <expr>\n"
+            "  LOCATE <field> <op> <value>\n"
+            "Beispiele:\n"
+            "  LOCATE FOR LNAME = Smith\n"
+            "  LOCATE LNAME = Smith\n"
+            "  LOCATE FOR BALANCE > 100\n"
+            "Hinweise:\n"
+            "  - LOCATE erfordert eine geöffnete Tabelle, außer LOCATE USAGE.\n"
+            "  - LOCATE geht zum ersten passenden Datensatz und aktualisiert den Zustand von CONTINUE." },
+        { MessageId::LocateUsageText, "it",
+            "Uso:\n"
+            "  LOCATE USAGE\n"
+            "  LOCATE FOR <expr>\n"
+            "  LOCATE <field> <op> <value>\n"
+            "Esempi:\n"
+            "  LOCATE FOR LNAME = Smith\n"
+            "  LOCATE LNAME = Smith\n"
+            "  LOCATE FOR BALANCE > 100\n"
+            "Note:\n"
+            "  - LOCATE richiede una tabella aperta, tranne LOCATE USAGE.\n"
+            "  - LOCATE si posiziona sul primo record corrispondente e aggiorna lo stato di CONTINUE." },
+        { MessageId::LocateFoundText, "es", "Encontrado." },
+        { MessageId::LocateFoundText, "fr", "Trouvé." },
+        { MessageId::LocateFoundText, "de", "Gefunden." },
+        { MessageId::LocateFoundText, "it", "Trovato." },
+        { MessageId::LocateNotFoundText, "es", "No encontrado." },
+        { MessageId::LocateNotFoundText, "fr", "Introuvable." },
+        { MessageId::LocateNotFoundText, "de", "Nicht gefunden." },
+        { MessageId::LocateNotFoundText, "it", "Non trovato." },
+        { MessageId::GoUsageText, "es",
+            "Uso:\n"
+            "  GO\n"
+            "  GO USAGE\n"
+            "  GO TOP\n"
+            "  GO BOTTOM\n"
+            "  GO FIRST\n"
+            "  GO LAST\n"
+            "  GO TO <recno>\n"
+            "  GO RECORD <recno>\n"
+            "  GO <recno>\n"
+            "  GO +<n>\n"
+            "  GO -<n>" },
+        { MessageId::GoUsageText, "fr",
+            "Utilisation :\n"
+            "  GO\n"
+            "  GO USAGE\n"
+            "  GO TOP\n"
+            "  GO BOTTOM\n"
+            "  GO FIRST\n"
+            "  GO LAST\n"
+            "  GO TO <recno>\n"
+            "  GO RECORD <recno>\n"
+            "  GO <recno>\n"
+            "  GO +<n>\n"
+            "  GO -<n>" },
+        { MessageId::GoUsageText, "de",
+            "Verwendung:\n"
+            "  GO\n"
+            "  GO USAGE\n"
+            "  GO TOP\n"
+            "  GO BOTTOM\n"
+            "  GO FIRST\n"
+            "  GO LAST\n"
+            "  GO TO <recno>\n"
+            "  GO RECORD <recno>\n"
+            "  GO <recno>\n"
+            "  GO +<n>\n"
+            "  GO -<n>" },
+        { MessageId::GoUsageText, "it",
+            "Uso:\n"
+            "  GO\n"
+            "  GO USAGE\n"
+            "  GO TOP\n"
+            "  GO BOTTOM\n"
+            "  GO FIRST\n"
+            "  GO LAST\n"
+            "  GO TO <recno>\n"
+            "  GO RECORD <recno>\n"
+            "  GO <recno>\n"
+            "  GO +<n>\n"
+            "  GO -<n>" },
+        { MessageId::GotoUsageText, "es",
+            "Uso:\n"
+            "  GOTO USAGE\n"
+            "  GOTO <recno>\n"
+            "  GOTO FIRST\n"
+            "  GOTO LAST" },
+        { MessageId::GotoUsageText, "fr",
+            "Utilisation :\n"
+            "  GOTO USAGE\n"
+            "  GOTO <recno>\n"
+            "  GOTO FIRST\n"
+            "  GOTO LAST" },
+        { MessageId::GotoUsageText, "de",
+            "Verwendung:\n"
+            "  GOTO USAGE\n"
+            "  GOTO <recno>\n"
+            "  GOTO FIRST\n"
+            "  GOTO LAST" },
+        { MessageId::GotoUsageText, "it",
+            "Uso:\n"
+            "  GOTO USAGE\n"
+            "  GOTO <recno>\n"
+            "  GOTO FIRST\n"
+            "  GOTO LAST" },
+        { MessageId::ContinueUsageText, "es",
+            "Uso:\n"
+            "  CONTINUE\n"
+            "  CONTINUE USAGE\n"
+            "  CONTINUE FOR <expr>" },
+        { MessageId::ContinueUsageText, "fr",
+            "Utilisation :\n"
+            "  CONTINUE\n"
+            "  CONTINUE USAGE\n"
+            "  CONTINUE FOR <expr>" },
+        { MessageId::ContinueUsageText, "de",
+            "Verwendung:\n"
+            "  CONTINUE\n"
+            "  CONTINUE USAGE\n"
+            "  CONTINUE FOR <expr>" },
+        { MessageId::ContinueUsageText, "it",
+            "Uso:\n"
+            "  CONTINUE\n"
+            "  CONTINUE USAGE\n"
+            "  CONTINUE FOR <expr>" },
+        { MessageId::FindUsageText, "es",
+            "Uso:\n"
+            "  FIND USAGE\n"
+            "  FIND <text>\n"
+            "  FIND <field> <text>\n"
+            "  FIND <text> IN <field>\n"
+            "Notas:\n"
+            "  - FIND requiere una tabla abierta, excepto FIND USAGE.\n"
+            "  - FIND delega en SEEK cuando el orden activo puede atender la petición.\n"
+            "  - En otro caso, FIND recorre el campo pedido y se sitúa en el registro encontrado." },
+        { MessageId::FindUsageText, "fr",
+            "Utilisation :\n"
+            "  FIND USAGE\n"
+            "  FIND <text>\n"
+            "  FIND <field> <text>\n"
+            "  FIND <text> IN <field>\n"
+            "Remarques :\n"
+            "  - FIND exige une table ouverte, sauf pour FIND USAGE.\n"
+            "  - FIND délègue à SEEK quand l'ordre actif peut traiter la demande.\n"
+            "  - Sinon, FIND parcourt le champ demandé et se place sur l'enregistrement trouvé." },
+        { MessageId::FindUsageText, "de",
+            "Verwendung:\n"
+            "  FIND USAGE\n"
+            "  FIND <text>\n"
+            "  FIND <field> <text>\n"
+            "  FIND <text> IN <field>\n"
+            "Hinweise:\n"
+            "  - FIND erfordert eine geöffnete Tabelle, außer FIND USAGE.\n"
+            "  - FIND gibt an SEEK ab, wenn die aktive Sortierung die Anfrage bedienen kann.\n"
+            "  - Andernfalls durchsucht FIND das angegebene Feld und geht zum gefundenen Datensatz." },
+        { MessageId::FindUsageText, "it",
+            "Uso:\n"
+            "  FIND USAGE\n"
+            "  FIND <text>\n"
+            "  FIND <field> <text>\n"
+            "  FIND <text> IN <field>\n"
+            "Note:\n"
+            "  - FIND richiede una tabella aperta, tranne FIND USAGE.\n"
+            "  - FIND delega a SEEK quando l'ordine attivo può soddisfare la richiesta.\n"
+            "  - Altrimenti FIND scorre il campo richiesto e si posiziona sul record trovato." },
+        { MessageId::SeekUsageText, "es",
+            "Uso:\n"
+            "  SEEK USAGE\n"
+            "  SEEK <value> IN <field> [TRACE ON|OFF]\n"
+            "  SEEK <field> = <value> [TRACE ON|OFF]\n"
+            "  SEEK <field> <value>   [TRACE ON|OFF]\n"
+            "  SEEK <value>           (usa el orden/etiqueta activo si lo hay)\n"
+            "  SEEK TRACE ON|OFF\n"
+            "Notas:\n"
+            "  SEEK requiere una tabla abierta, excepto SEEK USAGE.\n"
+            "  SEEK <value> usa el orden/etiqueta activo cuando hay uno." },
+        { MessageId::SeekUsageText, "fr",
+            "Utilisation :\n"
+            "  SEEK USAGE\n"
+            "  SEEK <value> IN <field> [TRACE ON|OFF]\n"
+            "  SEEK <field> = <value> [TRACE ON|OFF]\n"
+            "  SEEK <field> <value>   [TRACE ON|OFF]\n"
+            "  SEEK <value>           (utilise l'ordre/la balise actif s'il y en a un)\n"
+            "  SEEK TRACE ON|OFF\n"
+            "Remarques :\n"
+            "  SEEK exige une table ouverte, sauf pour SEEK USAGE.\n"
+            "  SEEK <value> utilise l'ordre/la balise actif quand il y en a un." },
+        { MessageId::SeekUsageText, "de",
+            "Verwendung:\n"
+            "  SEEK USAGE\n"
+            "  SEEK <value> IN <field> [TRACE ON|OFF]\n"
+            "  SEEK <field> = <value> [TRACE ON|OFF]\n"
+            "  SEEK <field> <value>   [TRACE ON|OFF]\n"
+            "  SEEK <value>           (nutzt die aktive Sortierung/den aktiven Tag, falls gesetzt)\n"
+            "  SEEK TRACE ON|OFF\n"
+            "Hinweise:\n"
+            "  SEEK erfordert eine geöffnete Tabelle, außer SEEK USAGE.\n"
+            "  SEEK <value> nutzt die aktive Sortierung oder den aktiven Tag, falls gesetzt." },
+        { MessageId::SeekUsageText, "it",
+            "Uso:\n"
+            "  SEEK USAGE\n"
+            "  SEEK <value> IN <field> [TRACE ON|OFF]\n"
+            "  SEEK <field> = <value> [TRACE ON|OFF]\n"
+            "  SEEK <field> <value>   [TRACE ON|OFF]\n"
+            "  SEEK <value>           (usa l'ordine/tag attivo se impostato)\n"
+            "  SEEK TRACE ON|OFF\n"
+            "Note:\n"
+            "  SEEK richiede una tabella aperta, tranne SEEK USAGE.\n"
+            "  SEEK <value> usa l'ordine/tag attivo quando è impostato." },
+        { MessageId::IndexUsageText, "es",
+            "Uso: INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n"
+            "   También se admiten números de campo.\n"
+            "Valores predeterminados: ASC, 2INX\n"
+            "Ejemplos:\n"
+            "  INDEX ON LNAME TAG students\n"
+            "  INDEX ON LNAME TAG students DESC\n"
+            "  INDEX ON LNAME TAG students DESC 2INX\n"
+            "Notas:\n"
+            "  - INDEX requiere una tabla abierta, excepto INDEX USAGE.\n"
+            "  - Los registros eliminados quedan excluidos.\n"
+            "  - TAG se busca en la ruta INDEXES y debe indicar un archivo .inx.\n"
+            "  - En una tabla x64, la etiqueta va al CDX de la tabla: TAG debe ser el nombre del campo y la nueva etiqueta pasa a ser el orden activo." },
+        { MessageId::IndexUsageText, "fr",
+            "Utilisation : INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n"
+            "   Les numéros de champ sont également acceptés.\n"
+            "Valeurs par défaut : ASC, 2INX\n"
+            "Exemples :\n"
+            "  INDEX ON LNAME TAG students\n"
+            "  INDEX ON LNAME TAG students DESC\n"
+            "  INDEX ON LNAME TAG students DESC 2INX\n"
+            "Remarques :\n"
+            "  - INDEX nécessite une table ouverte, sauf INDEX USAGE.\n"
+            "  - Les enregistrements supprimés sont exclus.\n"
+            "  - TAG est cherché dans le chemin INDEXES et doit désigner un fichier .inx.\n"
+            "  - Pour une table x64, la balise va dans le CDX de la table : TAG doit être le nom du champ et la nouvelle balise devient l’ordre actif." },
+        { MessageId::IndexUsageText, "de",
+            "Verwendung: INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n"
+            "   Feldnummern werden ebenfalls akzeptiert.\n"
+            "Standard: ASC, 2INX\n"
+            "Beispiele:\n"
+            "  INDEX ON LNAME TAG students\n"
+            "  INDEX ON LNAME TAG students DESC\n"
+            "  INDEX ON LNAME TAG students DESC 2INX\n"
+            "Hinweise:\n"
+            "  - INDEX erfordert eine geöffnete Tabelle, außer INDEX USAGE.\n"
+            "  - Gelöschte Datensätze werden ausgelassen.\n"
+            "  - TAG wird über den INDEXES-Pfad aufgelöst und muss eine .inx-Datei benennen.\n"
+            "  - Bei einer x64-Tabelle kommt der Tag in die CDX der Tabelle: TAG muss der Feldname sein, und der neue Tag wird zur aktiven Sortierung." },
+        { MessageId::IndexUsageText, "it",
+            "Uso: INDEX ON <field> TAG <name> [ASC|DESC] [1INX|2INX]\n"
+            "   Sono accettati anche i numeri di campo.\n"
+            "Valori predefiniti: ASC, 2INX\n"
+            "Esempi:\n"
+            "  INDEX ON LNAME TAG students\n"
+            "  INDEX ON LNAME TAG students DESC\n"
+            "  INDEX ON LNAME TAG students DESC 2INX\n"
+            "Note:\n"
+            "  - INDEX richiede una tabella aperta, tranne INDEX USAGE.\n"
+            "  - I record eliminati sono esclusi.\n"
+            "  - TAG viene cercato nel percorso INDEXES e deve indicare un file .inx.\n"
+            "  - In una tabella x64 il tag va nel CDX della tabella: TAG deve essere il nome del campo e il nuovo tag diventa l’ordinamento attivo." },
+        { MessageId::IndexInvalidTagPathText, "es", "ruta de TAG no válida '{tag}'." },
+        { MessageId::IndexInvalidTagPathText, "fr", "chemin TAG non valide « {tag} »." },
+        { MessageId::IndexInvalidTagPathText, "de", "ungültiger TAG-Pfad „{tag}“." },
+        { MessageId::IndexInvalidTagPathText, "it", "percorso TAG non valido '{tag}'." },
+        { MessageId::IndexUseBareNameHintText, "es", "Use un nombre simple (TAG students), una ruta absoluta o una ruta de slot:" },
+        { MessageId::IndexUseBareNameHintText, "fr", "Utilisez un nom simple (TAG students), un chemin absolu ou un chemin d’emplacement :" },
+        { MessageId::IndexUseBareNameHintText, "de", "Verwenden Sie einen einfachen Namen (TAG students), einen absoluten Pfad oder einen Slot-Pfad:" },
+        { MessageId::IndexUseBareNameHintText, "it", "Usare un nome semplice (TAG students), un percorso assoluto o un percorso di slot:" },
+        { MessageId::IndexUnknownFieldText, "es", "campo desconocido '{field}'." },
+        { MessageId::IndexUnknownFieldText, "fr", "champ inconnu « {field} »." },
+        { MessageId::IndexUnknownFieldText, "de", "unbekanntes Feld „{field}“." },
+        { MessageId::IndexUnknownFieldText, "it", "campo sconosciuto '{field}'." },
+        { MessageId::IndexAvailableFieldsTitle, "es", "Disponibles:" },
+        { MessageId::IndexAvailableFieldsTitle, "fr", "Disponibles :" },
+        { MessageId::IndexAvailableFieldsTitle, "de", "Verfügbar:" },
+        { MessageId::IndexAvailableFieldsTitle, "it", "Disponibili:" },
+        { MessageId::IndexTipFieldNumberText, "es", "Sugerencia: INDEX ON #3 TAG students" },
+        { MessageId::IndexTipFieldNumberText, "fr", "Astuce : INDEX ON #3 TAG students" },
+        { MessageId::IndexTipFieldNumberText, "de", "Tipp: INDEX ON #3 TAG students" },
+        { MessageId::IndexTipFieldNumberText, "it", "Suggerimento: INDEX ON #3 TAG students" },
+        { MessageId::IndexTagMustNameInxText, "es", "TAG debe indicar un archivo .inx." },
+        { MessageId::IndexTagMustNameInxText, "fr", "TAG doit désigner un fichier .inx." },
+        { MessageId::IndexTagMustNameInxText, "de", "TAG muss eine .inx-Datei benennen." },
+        { MessageId::IndexTagMustNameInxText, "it", "TAG deve indicare un file .inx." },
+        { MessageId::IndexGotPathText, "es", "Recibido: {path}" },
+        { MessageId::IndexGotPathText, "fr", "Reçu : {path}" },
+        { MessageId::IndexGotPathText, "de", "Erhalten: {path}" },
+        { MessageId::IndexGotPathText, "it", "Ricevuto: {path}" },
+        { MessageId::IndexCannotWriteFileText, "es", "no se puede escribir el archivo: {path}" },
+        { MessageId::IndexCannotWriteFileText, "fr", "écriture du fichier impossible : {path}" },
+        { MessageId::IndexCannotWriteFileText, "de", "Datei nicht beschreibbar: {path}" },
+        { MessageId::IndexCannotWriteFileText, "it", "impossibile scrivere il file: {path}" },
+        { MessageId::IndexWrittenText, "es", "escrito: {file} ({format}, expr: {expr}, {direction})" },
+        { MessageId::IndexWrittenText, "fr", "écrit : {file} ({format}, expr : {expr}, {direction})" },
+        { MessageId::IndexWrittenText, "de", "geschrieben: {file} ({format}, Ausdruck: {expr}, {direction})" },
+        { MessageId::IndexWrittenText, "it", "scritto: {file} ({format}, espr: {expr}, {direction})" },
+        { MessageId::IdxUsageText, "es",
+            "IDX es un laboratorio didáctico de índices que trabaja solo en memoria.\n"
+            "Enseña conceptos de ordenación e índices sin escribir archivos .inx.\n"
+            "Use INDEX para crear archivos INX persistentes.\n"
+            "\n"
+            "Uso:\n"
+            "  IDX\n"
+            "  IDX USAGE\n"
+            "  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n"
+            "  IDX LIST\n"
+            "  IDX SHOW <tag> [n]\n"
+            "  IDX SHOW <tag> TREE\n"
+            "  IDX ALGOS\n"
+            "  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n"
+            "  IDX DROP <tag>\n"
+            "  IDX DROP ALL\n"
+            "  IDX HELP\n"
+            "\n"
+            "IDX ALGOS muestra los algoritmos de ordenación (STD, BUBBLE, STABLE, BPTREE).\n"
+            "STABLE es std::stable_sort, el que usan INDEX ON, SORT y CNX.\n"
+            "BPTREE crea un árbol B+ en memoria; ORDER <n> (4-4096, predeterminado 64)\n"
+            "fija su grado y IDX SHOW <tag> TREE lo muestra nivel por nivel.\n"
+            "IDX SHOW muestra el orden resultante: posición, número de registro, clave.\n"
+            "KEYS TYPED (predeterminado) ordena números como números y fechas como fechas,\n"
+            "con las reglas de CNX. KEYS TEXT compara el texto guardado: 9 va tras 100.\n"
+            "Cada IDX ON añade una fila al registro de ejecuciones IDXRUNS (x64, en\n"
+            "<DBF_X64>/edu): algoritmo, n, comparaciones, intercambios, movimientos,\n"
+            "microsegundos y, con BPTREE, el orden, la altura, los nodos y las divisiones.\n"
+            "IDX LOG OFF lo detiene durante la sesión.\n"
+            "\n"
+            "Ejemplos:\n"
+            "  IDX ON LNAME TAG lname_std\n"
+            "  IDX ON LNAME TAG lname_bubble BUBBLE\n"
+            "  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n"
+            "  IDX SHOW lname_bubble 10\n"
+            "  IDX ON AMT TAG amt_text KEYS TEXT\n"
+            "  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n"
+            "  IDX SHOW lname_tree TREE" },
+        { MessageId::IdxUsageText, "fr",
+            "IDX est un laboratoire pédagogique d’index, uniquement en mémoire.\n"
+            "Il enseigne le tri et les index sans écrire de fichiers .inx.\n"
+            "Utilisez INDEX pour des fichiers INX persistants.\n"
+            "\n"
+            "Utilisation :\n"
+            "  IDX\n"
+            "  IDX USAGE\n"
+            "  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n"
+            "  IDX LIST\n"
+            "  IDX SHOW <tag> [n]\n"
+            "  IDX SHOW <tag> TREE\n"
+            "  IDX ALGOS\n"
+            "  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n"
+            "  IDX DROP <tag>\n"
+            "  IDX DROP ALL\n"
+            "  IDX HELP\n"
+            "\n"
+            "IDX ALGOS liste les algorithmes de tri (STD, BUBBLE, STABLE, BPTREE).\n"
+            "STABLE est std::stable_sort, le tri utilisé par INDEX ON, SORT et CNX.\n"
+            "BPTREE construit un arbre B+ en mémoire ; ORDER <n> (4-4096, 64 par défaut)\n"
+            "fixe son degré et IDX SHOW <tag> TREE l’affiche niveau par niveau.\n"
+            "IDX SHOW affiche l’ordre trié : position, numéro d’enregistrement, clé.\n"
+            "KEYS TYPED (par défaut) trie les nombres comme des nombres et les dates comme\n"
+            "des dates, comme CNX. KEYS TEXT compare le texte stocké : 9 vient après 100.\n"
+            "Chaque IDX ON ajoute une ligne au journal d’exécution IDXRUNS (x64, sous\n"
+            "<DBF_X64>/edu) : algorithme, n, comparaisons, échanges, déplacements,\n"
+            "microsecondes et, pour BPTREE, l’ordre, la hauteur, les nœuds et les scissions.\n"
+            "IDX LOG OFF l’arrête pour la session.\n"
+            "\n"
+            "Exemples :\n"
+            "  IDX ON LNAME TAG lname_std\n"
+            "  IDX ON LNAME TAG lname_bubble BUBBLE\n"
+            "  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n"
+            "  IDX SHOW lname_bubble 10\n"
+            "  IDX ON AMT TAG amt_text KEYS TEXT\n"
+            "  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n"
+            "  IDX SHOW lname_tree TREE" },
+        { MessageId::IdxUsageText, "de",
+            "IDX ist ein Lernlabor für Indizes, das nur im Speicher arbeitet.\n"
+            "Es vermittelt Sortier- und Indexkonzepte, ohne .inx-Dateien zu schreiben.\n"
+            "Verwenden Sie INDEX für dauerhafte INX-Dateien.\n"
+            "\n"
+            "Verwendung:\n"
+            "  IDX\n"
+            "  IDX USAGE\n"
+            "  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n"
+            "  IDX LIST\n"
+            "  IDX SHOW <tag> [n]\n"
+            "  IDX SHOW <tag> TREE\n"
+            "  IDX ALGOS\n"
+            "  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n"
+            "  IDX DROP <tag>\n"
+            "  IDX DROP ALL\n"
+            "  IDX HELP\n"
+            "\n"
+            "IDX ALGOS listet die Sortieralgorithmen auf (STD, BUBBLE, STABLE, BPTREE).\n"
+            "STABLE ist std::stable_sort, das auch INDEX ON, SORT und CNX verwenden.\n"
+            "BPTREE baut einen B+-Baum im Speicher auf; ORDER <n> (4-4096, Standard 64)\n"
+            "legt den Verzweigungsgrad fest, IDX SHOW <tag> TREE zeigt ihn Ebene für Ebene.\n"
+            "IDX SHOW zeigt die sortierte Folge: Position, Datensatznummer, Schlüssel.\n"
+            "KEYS TYPED (Standard) sortiert Zahlen als Zahlen und Datumswerte als Datum,\n"
+            "nach den Regeln von CNX. KEYS TEXT vergleicht den gespeicherten Text: 9 nach 100.\n"
+            "Jedes IDX ON hängt eine Zeile an das Laufprotokoll IDXRUNS an (x64, unter\n"
+            "<DBF_X64>/edu): Algorithmus, n, Vergleiche, Tausche, Verschiebungen,\n"
+            "Mikrosekunden und bei BPTREE Ordnung, Höhe, Knoten und Teilungen.\n"
+            "IDX LOG OFF schaltet es für die Sitzung ab.\n"
+            "\n"
+            "Beispiele:\n"
+            "  IDX ON LNAME TAG lname_std\n"
+            "  IDX ON LNAME TAG lname_bubble BUBBLE\n"
+            "  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n"
+            "  IDX SHOW lname_bubble 10\n"
+            "  IDX ON AMT TAG amt_text KEYS TEXT\n"
+            "  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n"
+            "  IDX SHOW lname_tree TREE" },
+        { MessageId::IdxUsageText, "it",
+            "IDX è un laboratorio didattico sugli indici che lavora solo in memoria.\n"
+            "Insegna i concetti di ordinamento e indice senza scrivere file .inx.\n"
+            "Usare INDEX per file INX persistenti.\n"
+            "\n"
+            "Uso:\n"
+            "  IDX\n"
+            "  IDX USAGE\n"
+            "  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n"
+            "  IDX LIST\n"
+            "  IDX SHOW <tag> [n]\n"
+            "  IDX SHOW <tag> TREE\n"
+            "  IDX ALGOS\n"
+            "  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n"
+            "  IDX DROP <tag>\n"
+            "  IDX DROP ALL\n"
+            "  IDX HELP\n"
+            "\n"
+            "IDX ALGOS elenca gli algoritmi di ordinamento (STD, BUBBLE, STABLE, BPTREE).\n"
+            "STABLE è std::stable_sort, quello usato da INDEX ON, SORT e CNX.\n"
+            "BPTREE costruisce un albero B+ in memoria; ORDER <n> (4-4096, predefinito 64)\n"
+            "ne imposta il grado e IDX SHOW <tag> TREE lo mostra livello per livello.\n"
+            "IDX SHOW mostra la sequenza ordinata: posizione, numero di record, chiave.\n"
+            "KEYS TYPED (predefinito) ordina i numeri come numeri e le date come date,\n"
+            "con le regole di CNX. KEYS TEXT confronta il testo memorizzato: 9 dopo 100.\n"
+            "Ogni IDX ON aggiunge una riga al registro delle esecuzioni IDXRUNS (x64, in\n"
+            "<DBF_X64>/edu): algoritmo, n, confronti, scambi, spostamenti, microsecondi\n"
+            "e, per BPTREE, ordine, altezza, nodi e divisioni.\n"
+            "IDX LOG OFF lo ferma per la sessione.\n"
+            "\n"
+            "Esempi:\n"
+            "  IDX ON LNAME TAG lname_std\n"
+            "  IDX ON LNAME TAG lname_bubble BUBBLE\n"
+            "  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n"
+            "  IDX SHOW lname_bubble 10\n"
+            "  IDX ON AMT TAG amt_text KEYS TEXT\n"
+            "  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n"
+            "  IDX SHOW lname_tree TREE" },
+        { MessageId::IdxExpectedOnText, "es", "se esperaba ON." },
+        { MessageId::IdxExpectedOnText, "fr", "ON attendu." },
+        { MessageId::IdxExpectedOnText, "de", "ON erwartet." },
+        { MessageId::IdxExpectedOnText, "it", "atteso ON." },
+        { MessageId::IdxMissingFieldTokenText, "es", "falta el campo." },
+        { MessageId::IdxMissingFieldTokenText, "fr", "champ manquant." },
+        { MessageId::IdxMissingFieldTokenText, "de", "Feld fehlt." },
+        { MessageId::IdxMissingFieldTokenText, "it", "campo mancante." },
+        { MessageId::IdxExpectedTagText, "es", "se esperaba TAG." },
+        { MessageId::IdxExpectedTagText, "fr", "TAG attendu." },
+        { MessageId::IdxExpectedTagText, "de", "TAG erwartet." },
+        { MessageId::IdxExpectedTagText, "it", "atteso TAG." },
+        { MessageId::IdxMissingTagNameText, "es", "falta el nombre de TAG." },
+        { MessageId::IdxMissingTagNameText, "fr", "nom de TAG manquant." },
+        { MessageId::IdxMissingTagNameText, "de", "TAG-Name fehlt." },
+        { MessageId::IdxMissingTagNameText, "it", "nome di TAG mancante." },
+        { MessageId::IdxDuplicateSortOptionText, "es", "opción SORT repetida." },
+        { MessageId::IdxDuplicateSortOptionText, "fr", "option SORT en double." },
+        { MessageId::IdxDuplicateSortOptionText, "de", "SORT-Option doppelt angegeben." },
+        { MessageId::IdxDuplicateSortOptionText, "it", "opzione SORT duplicata." },
+        { MessageId::IdxSortRequiresAlgorithmText, "es", "SORT requiere el nombre de un algoritmo." },
+        { MessageId::IdxSortRequiresAlgorithmText, "fr", "SORT nécessite un nom d’algorithme." },
+        { MessageId::IdxSortRequiresAlgorithmText, "de", "SORT erfordert den Namen eines Algorithmus." },
+        { MessageId::IdxSortRequiresAlgorithmText, "it", "SORT richiede il nome di un algoritmo." },
+        { MessageId::IdxUnknownSortAlgorithmText, "es", "algoritmo SORT desconocido '{algorithm}'. Compatibles: STD, BUBBLE." },
+        { MessageId::IdxUnknownSortAlgorithmText, "fr", "algorithme SORT inconnu « {algorithm} ». Pris en charge : STD, BUBBLE." },
+        { MessageId::IdxUnknownSortAlgorithmText, "de", "unbekannter SORT-Algorithmus „{algorithm}“. Unterstützt: STD, BUBBLE." },
+        { MessageId::IdxUnknownSortAlgorithmText, "it", "algoritmo SORT sconosciuto '{algorithm}'. Supportati: STD, BUBBLE." },
+        { MessageId::IdxDuplicateDirectionOptionText, "es", "opción de dirección repetida." },
+        { MessageId::IdxDuplicateDirectionOptionText, "fr", "option de direction en double." },
+        { MessageId::IdxDuplicateDirectionOptionText, "de", "Richtungsoption doppelt angegeben." },
+        { MessageId::IdxDuplicateDirectionOptionText, "it", "opzione di direzione duplicata." },
+        { MessageId::IdxUnexpectedTokenText, "es", "elemento inesperado '{token}'." },
+        { MessageId::IdxUnexpectedTokenText, "fr", "élément inattendu « {token} »." },
+        { MessageId::IdxUnexpectedTokenText, "de", "unerwartetes Element „{token}“." },
+        { MessageId::IdxUnexpectedTokenText, "it", "elemento imprevisto '{token}'." },
+        { MessageId::IdxBuildCreatedText, "es", "Índice en memoria {verb}: {tag}" },
+        { MessageId::IdxBuildCreatedText, "fr", "Index en mémoire {verb} : {tag}" },
+        { MessageId::IdxBuildCreatedText, "de", "Speicherindex {verb}: {tag}" },
+        { MessageId::IdxBuildCreatedText, "it", "Indice in memoria {verb}: {tag}" },
+        { MessageId::IdxExprLineText, "es", "  expr       : {value}" },
+        { MessageId::IdxExprLineText, "fr", "  expr       : {value}" },
+        { MessageId::IdxExprLineText, "de", "  Ausdruck   : {value}" },
+        { MessageId::IdxExprLineText, "it", "  espr       : {value}" },
+        { MessageId::IdxSortLineText, "es", "  orden      : {value}" },
+        { MessageId::IdxSortLineText, "fr", "  tri        : {value}" },
+        { MessageId::IdxSortLineText, "de", "  Sort.      : {value}" },
+        { MessageId::IdxSortLineText, "it", "  ordin.     : {value}" },
+        { MessageId::IdxDirectionLineText, "es", "  dirección  : {value}" },
+        { MessageId::IdxDirectionLineText, "fr", "  direction  : {value}" },
+        { MessageId::IdxDirectionLineText, "de", "  Richtung   : {value}" },
+        { MessageId::IdxDirectionLineText, "it", "  direzione  : {value}" },
+        { MessageId::IdxRecordsLineText, "es", "  registros  : {indexed} indexados / {scanned} leídos" },
+        { MessageId::IdxRecordsLineText, "fr", "  enreg.     : {indexed} indexés / {scanned} lus" },
+        { MessageId::IdxRecordsLineText, "de", "  Datens.    : {indexed} indiziert / {scanned} gelesen" },
+        { MessageId::IdxRecordsLineText, "it", "  record     : {indexed} indicizzati / {scanned} letti" },
+        { MessageId::IdxDeletedLineText, "es", "  eliminados : {count} omitidos" },
+        { MessageId::IdxDeletedLineText, "fr", "  supprimés  : {count} ignorés" },
+        { MessageId::IdxDeletedLineText, "de", "  gelöscht   : {count} übersprungen" },
+        { MessageId::IdxDeletedLineText, "it", "  eliminati  : {count} ignorati" },
+        { MessageId::IdxBuildElapsedLineText, "es", "  creación   : {value}" },
+        { MessageId::IdxBuildElapsedLineText, "fr", "  création   : {value}" },
+        { MessageId::IdxBuildElapsedLineText, "de", "  Aufbau     : {value}" },
+        { MessageId::IdxBuildElapsedLineText, "it", "  creazione  : {value}" },
+        { MessageId::IdxSortElapsedLineText, "es", "  orden      : {value}" },
+        { MessageId::IdxSortElapsedLineText, "fr", "  tri        : {value}" },
+        { MessageId::IdxSortElapsedLineText, "de", "  Sort.      : {value}" },
+        { MessageId::IdxSortElapsedLineText, "it", "  ordin.     : {value}" },
+        { MessageId::IdxComparisonsLineText, "es", "  comparac.  : {value}" },
+        { MessageId::IdxComparisonsLineText, "fr", "  comparais. : {value}" },
+        { MessageId::IdxComparisonsLineText, "de", "  Vergleiche : {value}" },
+        { MessageId::IdxComparisonsLineText, "it", "  confronti  : {value}" },
+        { MessageId::IdxSwapsLineText, "es", "  intercamb. : {value}" },
+        { MessageId::IdxSwapsLineText, "fr", "  échanges   : {value}" },
+        { MessageId::IdxSwapsLineText, "de", "  Tausche    : {value}" },
+        { MessageId::IdxSwapsLineText, "it", "  scambi     : {value}" },
+        { MessageId::IdxNoMemoryIndexesText, "es", "no hay índices en memoria." },
+        { MessageId::IdxNoMemoryIndexesText, "fr", "aucun index en mémoire." },
+        { MessageId::IdxNoMemoryIndexesText, "de", "keine Speicherindizes." },
+        { MessageId::IdxNoMemoryIndexesText, "it", "nessun indice in memoria." },
+        { MessageId::IdxMemoryIndexesTitle, "es", "Índices en memoria de IDX:" },
+        { MessageId::IdxMemoryIndexesTitle, "fr", "Index en mémoire de IDX :" },
+        { MessageId::IdxMemoryIndexesTitle, "de", "IDX-Speicherindizes:" },
+        { MessageId::IdxMemoryIndexesTitle, "it", "Indici in memoria di IDX:" },
+        { MessageId::IdxListHeaderLineText, "es", "TAG               EXPR        SORT      DIR   ENTRIES   BUILD" },
+        { MessageId::IdxListHeaderLineText, "fr", "TAG               EXPR        SORT      DIR   ENTRIES   BUILD" },
+        { MessageId::IdxListHeaderLineText, "de", "TAG               EXPR        SORT      DIR   ENTRIES   BUILD" },
+        { MessageId::IdxListHeaderLineText, "it", "TAG               EXPR        SORT      DIR   ENTRIES   BUILD" },
+        { MessageId::IdxDropUsageText, "es", "Uso: IDX DROP <tag>|ALL" },
+        { MessageId::IdxDropUsageText, "fr", "Utilisation : IDX DROP <tag>|ALL" },
+        { MessageId::IdxDropUsageText, "de", "Verwendung: IDX DROP <tag>|ALL" },
+        { MessageId::IdxDropUsageText, "it", "Uso: IDX DROP <tag>|ALL" },
+        { MessageId::IdxNoMemoryIndexesToDropText, "es", "no hay índices en memoria que eliminar." },
+        { MessageId::IdxNoMemoryIndexesToDropText, "fr", "aucun index en mémoire à supprimer." },
+        { MessageId::IdxNoMemoryIndexesToDropText, "de", "keine Speicherindizes zum Löschen." },
+        { MessageId::IdxNoMemoryIndexesToDropText, "it", "nessun indice in memoria da eliminare." },
+        { MessageId::IdxDroppedAllText, "es", "se eliminaron todos los índices en memoria." },
+        { MessageId::IdxDroppedAllText, "fr", "tous les index en mémoire ont été supprimés." },
+        { MessageId::IdxDroppedAllText, "de", "alle Speicherindizes gelöscht." },
+        { MessageId::IdxDroppedAllText, "it", "eliminati tutti gli indici in memoria." },
+        { MessageId::IdxDroppedMemoryIndexText, "es", "se eliminó el índice en memoria {tag}." },
+        { MessageId::IdxDroppedMemoryIndexText, "fr", "index en mémoire {tag} supprimé." },
+        { MessageId::IdxDroppedMemoryIndexText, "de", "Speicherindex {tag} gelöscht." },
+        { MessageId::IdxDroppedMemoryIndexText, "it", "eliminato l’indice in memoria {tag}." },
+        { MessageId::IdxMemoryIndexNotFoundText, "es", "índice en memoria no encontrado: {tag}" },
+        { MessageId::IdxMemoryIndexNotFoundText, "fr", "index en mémoire introuvable : {tag}" },
+        { MessageId::IdxMemoryIndexNotFoundText, "de", "Speicherindex nicht gefunden: {tag}" },
+        { MessageId::IdxMemoryIndexNotFoundText, "it", "indice in memoria non trovato: {tag}" },
+        { MessageId::IdxBuildUsageText, "es", "Uso: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]" },
+        { MessageId::IdxBuildUsageText, "fr", "Utilisation : IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]" },
+        { MessageId::IdxBuildUsageText, "de", "Verwendung: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]" },
+        { MessageId::IdxBuildUsageText, "it", "Uso: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]" },
+        { MessageId::IdxUnknownCommandText, "es", "comando desconocido '{command}'." },
+        { MessageId::IdxUnknownCommandText, "fr", "commande inconnue « {command} »." },
+        { MessageId::IdxUnknownCommandText, "de", "unbekannter Befehl „{command}“." },
+        { MessageId::IdxUnknownCommandText, "it", "comando sconosciuto '{command}'." },
+        { MessageId::SkipUsageText, "es",
+            "Uso:\n"
+            "  SKIP\n"
+            "  SKIP USAGE\n"
+            "  SKIP <n>" },
+        { MessageId::SkipUsageText, "fr",
+            "Utilisation :\n"
+            "  SKIP\n"
+            "  SKIP USAGE\n"
+            "  SKIP <n>" },
+        { MessageId::SkipUsageText, "de",
+            "Verwendung:\n"
+            "  SKIP\n"
+            "  SKIP USAGE\n"
+            "  SKIP <n>" },
+        { MessageId::SkipUsageText, "it",
+            "Uso:\n"
+            "  SKIP\n"
+            "  SKIP USAGE\n"
+            "  SKIP <n>" },
+        { MessageId::TopUsageText, "es",
+            "Uso:\n"
+            "  TOP\n"
+            "  TOP USAGE" },
+        { MessageId::TopUsageText, "fr",
+            "Utilisation :\n"
+            "  TOP\n"
+            "  TOP USAGE" },
+        { MessageId::TopUsageText, "de",
+            "Verwendung:\n"
+            "  TOP\n"
+            "  TOP USAGE" },
+        { MessageId::TopUsageText, "it",
+            "Uso:\n"
+            "  TOP\n"
+            "  TOP USAGE" },
+        { MessageId::BottomUsageText, "es",
+            "Uso:\n"
+            "  BOTTOM\n"
+            "  BOTTOM USAGE" },
+        { MessageId::BottomUsageText, "fr",
+            "Utilisation :\n"
+            "  BOTTOM\n"
+            "  BOTTOM USAGE" },
+        { MessageId::BottomUsageText, "de",
+            "Verwendung:\n"
+            "  BOTTOM\n"
+            "  BOTTOM USAGE" },
+        { MessageId::BottomUsageText, "it",
+            "Uso:\n"
+            "  BOTTOM\n"
+            "  BOTTOM USAGE" },
+        { MessageId::CountUsageText, "es",
+            "Uso:\n"
+            "  COUNT\n"
+            "  COUNT USAGE\n"
+            "  COUNT ALL\n"
+            "  COUNT FOR <expr>\n"
+            "  COUNT WHERE <expr>\n"
+            "  COUNT <expr>\n"
+            "  COUNT DELETED\n"
+            "  COUNT NOT DELETED\n"
+            "  COUNT !DELETED\n"
+            "Notas:\n"
+            "  - COUNT sin argumentos cuenta el conjunto lógico de filas actual.\n"
+            "  - Sin una tabla abierta, COUNT mantiene el comportamiento existente e imprime 0.\n"
+            "  - COUNT conserva el cursor activo siempre que puede después de un recorrido." },
+        { MessageId::CountUsageText, "fr",
+            "Utilisation :\n"
+            "  COUNT\n"
+            "  COUNT USAGE\n"
+            "  COUNT ALL\n"
+            "  COUNT FOR <expr>\n"
+            "  COUNT WHERE <expr>\n"
+            "  COUNT <expr>\n"
+            "  COUNT DELETED\n"
+            "  COUNT NOT DELETED\n"
+            "  COUNT !DELETED\n"
+            "Remarques :\n"
+            "  - COUNT sans argument compte l'ensemble logique de lignes courant.\n"
+            "  - Sans table ouverte, COUNT garde le comportement existant et affiche 0.\n"
+            "  - COUNT conserve le curseur actif dans la mesure du possible après un parcours." },
+        { MessageId::CountUsageText, "de",
+            "Verwendung:\n"
+            "  COUNT\n"
+            "  COUNT USAGE\n"
+            "  COUNT ALL\n"
+            "  COUNT FOR <expr>\n"
+            "  COUNT WHERE <expr>\n"
+            "  COUNT <expr>\n"
+            "  COUNT DELETED\n"
+            "  COUNT NOT DELETED\n"
+            "  COUNT !DELETED\n"
+            "Hinweise:\n"
+            "  - COUNT ohne Argumente zählt die aktuelle logische Zeilenmenge.\n"
+            "  - Ohne geöffnete Tabelle gibt COUNT wie bisher 0 aus.\n"
+            "  - COUNT behält den aktiven Cursor nach Durchläufen nach Möglichkeit bei." },
+        { MessageId::CountUsageText, "it",
+            "Uso:\n"
+            "  COUNT\n"
+            "  COUNT USAGE\n"
+            "  COUNT ALL\n"
+            "  COUNT FOR <expr>\n"
+            "  COUNT WHERE <expr>\n"
+            "  COUNT <expr>\n"
+            "  COUNT DELETED\n"
+            "  COUNT NOT DELETED\n"
+            "  COUNT !DELETED\n"
+            "Note:\n"
+            "  - COUNT senza argomenti conta l'insieme logico di righe corrente.\n"
+            "  - Senza una tabella aperta, COUNT mantiene il comportamento esistente e stampa 0.\n"
+            "  - COUNT conserva il cursore attivo quando possibile dopo una scansione." },
+        { MessageId::FirstUsageText, "es",
+            "Uso:\n"
+            "  FIRST\n"
+            "  FIRST USAGE" },
+        { MessageId::FirstUsageText, "fr",
+            "Utilisation :\n"
+            "  FIRST\n"
+            "  FIRST USAGE" },
+        { MessageId::FirstUsageText, "de",
+            "Verwendung:\n"
+            "  FIRST\n"
+            "  FIRST USAGE" },
+        { MessageId::FirstUsageText, "it",
+            "Uso:\n"
+            "  FIRST\n"
+            "  FIRST USAGE" },
+        { MessageId::LastUsageText, "es",
+            "Uso:\n"
+            "  LAST\n"
+            "  LAST USAGE" },
+        { MessageId::LastUsageText, "fr",
+            "Utilisation :\n"
+            "  LAST\n"
+            "  LAST USAGE" },
+        { MessageId::LastUsageText, "de",
+            "Verwendung:\n"
+            "  LAST\n"
+            "  LAST USAGE" },
+        { MessageId::LastUsageText, "it",
+            "Uso:\n"
+            "  LAST\n"
+            "  LAST USAGE" },
+        { MessageId::NextUsageText, "es",
+            "Uso:\n"
+            "  NEXT\n"
+            "  NEXT USAGE" },
+        { MessageId::NextUsageText, "fr",
+            "Utilisation :\n"
+            "  NEXT\n"
+            "  NEXT USAGE" },
+        { MessageId::NextUsageText, "de",
+            "Verwendung:\n"
+            "  NEXT\n"
+            "  NEXT USAGE" },
+        { MessageId::NextUsageText, "it",
+            "Uso:\n"
+            "  NEXT\n"
+            "  NEXT USAGE" },
+        { MessageId::PriorUsageText, "es",
+            "Uso:\n"
+            "  PRIOR\n"
+            "  PRIOR USAGE" },
+        { MessageId::PriorUsageText, "fr",
+            "Utilisation :\n"
+            "  PRIOR\n"
+            "  PRIOR USAGE" },
+        { MessageId::PriorUsageText, "de",
+            "Verwendung:\n"
+            "  PRIOR\n"
+            "  PRIOR USAGE" },
+        { MessageId::PriorUsageText, "it",
+            "Uso:\n"
+            "  PRIOR\n"
+            "  PRIOR USAGE" },
+        { MessageId::UseMissingTableNameText, "es", "falta el nombre de la tabla." },
+        { MessageId::UseMissingTableNameText, "fr", "nom de table manquant." },
+        { MessageId::UseMissingTableNameText, "de", "Tabellenname fehlt." },
+        { MessageId::UseMissingTableNameText, "it", "nome della tabella mancante." },
+        { MessageId::UseAlreadyOpenCurrentAreaText, "es", "'{file}' ya está abierto en el área actual {area}." },
+        { MessageId::UseAlreadyOpenCurrentAreaText, "fr", "« {file} » est déjà ouvert dans la zone courante {area}." },
+        { MessageId::UseAlreadyOpenCurrentAreaText, "de", "„{file}“ ist bereits im aktuellen Bereich {area} geöffnet." },
+        { MessageId::UseAlreadyOpenCurrentAreaText, "it", "'{file}' è già aperto nell’area corrente {area}." },
+        { MessageId::UseAlreadyOpenOtherAreaText, "es", "'{file}' ya está abierto en el área {area}. Ciérrelo antes (WORKSPACE CLOSE {area}) o añada AGAIN para abrir una segunda área de trabajo sobre él." },
+        { MessageId::UseAlreadyOpenOtherAreaText, "fr", "« {file} » est déjà ouvert dans la zone {area}. Fermez-le d’abord (WORKSPACE CLOSE {area}) ou ajoutez AGAIN pour ouvrir une seconde zone de travail dessus." },
+        { MessageId::UseAlreadyOpenOtherAreaText, "de", "„{file}“ ist bereits in Bereich {area} geöffnet. Schließen Sie die Datei zuerst (WORKSPACE CLOSE {area}) oder geben Sie AGAIN für einen zweiten Arbeitsbereich an." },
+        { MessageId::UseAlreadyOpenOtherAreaText, "it", "'{file}' è già aperto nell’area {area}. Chiuderlo prima (WORKSPACE CLOSE {area}) o aggiungere AGAIN per aprire una seconda area di lavoro." },
+        { MessageId::UseOpenFailedWithReasonText, "es", "Error al abrir: {reason}" },
+        { MessageId::UseOpenFailedWithReasonText, "fr", "Échec de l’ouverture : {reason}" },
+        { MessageId::UseOpenFailedWithReasonText, "de", "Öffnen fehlgeschlagen: {reason}" },
+        { MessageId::UseOpenFailedWithReasonText, "it", "Apertura non riuscita: {reason}" },
+        { MessageId::UseOpenFailedText, "es", "Error al abrir." },
+        { MessageId::UseOpenFailedText, "fr", "Échec de l’ouverture." },
+        { MessageId::UseOpenFailedText, "de", "Öffnen fehlgeschlagen." },
+        { MessageId::UseOpenFailedText, "it", "Apertura non riuscita." },
+        { MessageId::UseMemoAttachFailedText, "es", "no se pudo adjuntar el memo: {reason}" },
+        { MessageId::UseMemoAttachFailedText, "fr", "échec de l’association du mémo : {reason}" },
+        { MessageId::UseMemoAttachFailedText, "de", "Memo konnte nicht eingebunden werden: {reason}" },
+        { MessageId::UseMemoAttachFailedText, "it", "impossibile collegare il memo: {reason}" },
+        { MessageId::UseOpenedSummaryText, "es", "Abierta {name} ({version}) : Número de registros {count}" },
+        { MessageId::UseOpenedSummaryText, "fr", "{name} ouverte ({version}) : Nombre d’enregistrements {count}" },
+        { MessageId::UseOpenedSummaryText, "de", "{name} geöffnet ({version}) : Anzahl Datensätze {count}" },
+        { MessageId::UseOpenedSummaryText, "it", "Aperta {name} ({version}) : Numero di record {count}" },
+        { MessageId::UseValidIndexesLineText, "es", "Índices válidos       : {types}" },
+        { MessageId::UseValidIndexesLineText, "fr", "Index valides         : {types}" },
+        { MessageId::UseValidIndexesLineText, "de", "Gültige Indizes       : {types}" },
+        { MessageId::UseValidIndexesLineText, "it", "Indici validi         : {types}" },
+        { MessageId::UseNoIndexSkippedText, "es", "NOINDEX: no se adjuntaron índices (orden físico)." },
+        { MessageId::UseNoIndexSkippedText, "fr", "NOINDEX : aucun index associé (ordre physique)." },
+        { MessageId::UseNoIndexSkippedText, "de", "NOINDEX: keine Indizes eingebunden (physische Reihenfolge)." },
+        { MessageId::UseNoIndexSkippedText, "it", "NOINDEX: nessun indice collegato (ordine fisico)." },
+        { MessageId::UseAutoAttachedOrderTagUniqueText, "es", "Orden adjuntado automáticamente: {file} (etiqueta: {tag} [UNIQUE])" },
+        { MessageId::UseAutoAttachedOrderTagUniqueText, "fr", "Ordre associé automatiquement : {file} (balise : {tag} [UNIQUE])" },
+        { MessageId::UseAutoAttachedOrderTagUniqueText, "de", "Automatisch eingebundene Sortierung: {file} (Tag: {tag} [UNIQUE])" },
+        { MessageId::UseAutoAttachedOrderTagUniqueText, "it", "Ordinamento collegato automaticamente: {file} (tag: {tag} [UNIQUE])" },
+        { MessageId::UseAutoAttachedOrderTagText, "es", "Orden adjuntado automáticamente: {file} (etiqueta: {tag})" },
+        { MessageId::UseAutoAttachedOrderTagText, "fr", "Ordre associé automatiquement : {file} (balise : {tag})" },
+        { MessageId::UseAutoAttachedOrderTagText, "de", "Automatisch eingebundene Sortierung: {file} (Tag: {tag})" },
+        { MessageId::UseAutoAttachedOrderTagText, "it", "Ordinamento collegato automaticamente: {file} (tag: {tag})" },
+        { MessageId::UseAutoAttachedOrderText, "es", "Orden adjuntado automáticamente: {file}" },
+        { MessageId::UseAutoAttachedOrderText, "fr", "Ordre associé automatiquement : {file}" },
+        { MessageId::UseAutoAttachedOrderText, "de", "Automatisch eingebundene Sortierung: {file}" },
+        { MessageId::UseAutoAttachedOrderText, "it", "Ordinamento collegato automaticamente: {file}" },
+        { MessageId::ContinueNoActiveLocateText, "es", "no hay ningún LOCATE activo." },
+        { MessageId::ContinueNoActiveLocateText, "fr", "aucun LOCATE actif." },
+        { MessageId::ContinueNoActiveLocateText, "de", "kein aktives LOCATE." },
+        { MessageId::ContinueNoActiveLocateText, "it", "nessun LOCATE attivo." },
+        { MessageId::ContinueNotFoundText, "es", "no encontrado." },
+        { MessageId::ContinueNotFoundText, "fr", "introuvable." },
+        { MessageId::ContinueNotFoundText, "de", "nicht gefunden." },
+        { MessageId::ContinueNotFoundText, "it", "non trovato." },
+        { MessageId::ContinueFoundAtText, "es", "Encontrado en {recno}." },
+        { MessageId::ContinueFoundAtText, "fr", "Trouvé en {recno}." },
+        { MessageId::ContinueFoundAtText, "de", "Gefunden bei {recno}." },
+        { MessageId::ContinueFoundAtText, "it", "Trovato in {recno}." },
+        { MessageId::NavNoFileOpenText, "es", "no hay ningún archivo abierto." },
+        { MessageId::NavNoFileOpenText, "fr", "aucun fichier ouvert." },
+        { MessageId::NavNoFileOpenText, "de", "keine Datei geöffnet." },
+        { MessageId::NavNoFileOpenText, "it", "nessun file aperto." },
+        { MessageId::NavReadCurrentFailedText, "es", "no se pudo leer el registro." },
+        { MessageId::NavReadCurrentFailedText, "fr", "échec de lecture de l'enregistrement." },
+        { MessageId::NavReadCurrentFailedText, "de", "Datensatz konnte nicht gelesen werden." },
+        { MessageId::NavReadCurrentFailedText, "it", "lettura del record non riuscita." },
+        { MessageId::NavAtTopText, "es", "al principio." },
+        { MessageId::NavAtTopText, "fr", "au début." },
+        { MessageId::NavAtTopText, "de", "am Anfang." },
+        { MessageId::NavAtTopText, "it", "all'inizio." },
+        { MessageId::NavAtEndText, "es", "al final." },
+        { MessageId::NavAtEndText, "fr", "à la fin." },
+        { MessageId::NavAtEndText, "de", "am Ende." },
+        { MessageId::NavAtEndText, "it", "alla fine." },
+        { MessageId::NavFailedText, "es", "falló." },
+        { MessageId::NavFailedText, "fr", "échec." },
+        { MessageId::NavFailedText, "de", "fehlgeschlagen." },
+        { MessageId::NavFailedText, "it", "non riuscito." },
+        { MessageId::NavRecnoLine, "es", "Recno: {recno}" },
+        { MessageId::NavRecnoLine, "fr", "Recno : {recno}" },
+        { MessageId::NavRecnoLine, "de", "Recno: {recno}" },
+        { MessageId::NavRecnoLine, "it", "Recno: {recno}" },
+        { MessageId::GoExpectedPositiveRecordNumberText, "es", "se esperaba un número de registro positivo" },
+        { MessageId::GoExpectedPositiveRecordNumberText, "fr", "numéro d'enregistrement positif attendu" },
+        { MessageId::GoExpectedPositiveRecordNumberText, "de", "positive Datensatznummer erwartet" },
+        { MessageId::GoExpectedPositiveRecordNumberText, "it", "atteso un numero di record positivo" },
+        { MessageId::GoAreaQualifierNotSupportedYetText, "es", "'IN <alias>' aún no se admite (seleccione el área con SELECT y luego GO ...)" },
+        { MessageId::GoAreaQualifierNotSupportedYetText, "fr", "'IN <alias>' n'est pas encore pris en charge (sélectionnez la zone avec SELECT, puis GO ...)" },
+        { MessageId::GoAreaQualifierNotSupportedYetText, "de", "„IN <alias>“ wird noch nicht unterstützt (Bereich mit SELECT wählen, dann GO ...)" },
+        { MessageId::GoAreaQualifierNotSupportedYetText, "it", "'IN <alias>' non ancora supportato (selezionare l'area con SELECT, poi GO ...)" },
+        { MessageId::GoUnrecognizedCommandFormText, "es", "forma no reconocida" },
+        { MessageId::GoUnrecognizedCommandFormText, "fr", "forme non reconnue" },
+        { MessageId::GoUnrecognizedCommandFormText, "de", "unbekannte Form" },
+        { MessageId::GoUnrecognizedCommandFormText, "it", "forma non riconosciuta" },
+        { MessageId::GpsUsageText, "es",
+            "Uso:\n"
+            "  GPS\n"
+            "  GPS USAGE\n"
+            "Notas:\n"
+            "  - Muestra la posición del área, la tabla, el número de registro físico y la fila lógica.\n"
+            "  - Sin una tabla abierta, GPS indica que el cursor no tiene tabla." },
+        { MessageId::GpsUsageText, "fr",
+            "Utilisation :\n"
+            "  GPS\n"
+            "  GPS USAGE\n"
+            "Remarques :\n"
+            "  - Affiche l’emplacement de la zone, la table, le numéro d’enregistrement physique et la ligne logique.\n"
+            "  - Sans table ouverte, GPS signale un curseur sans table." },
+        { MessageId::GpsUsageText, "de",
+            "Verwendung:\n"
+            "  GPS\n"
+            "  GPS USAGE\n"
+            "Hinweise:\n"
+            "  - Zeigt Bereichsplatz, Tabelle, physische Datensatznummer und logische Zeile.\n"
+            "  - Ohne geöffnete Tabelle meldet GPS einen Cursor ohne Tabelle." },
+        { MessageId::GpsUsageText, "it",
+            "Uso:\n"
+            "  GPS\n"
+            "  GPS USAGE\n"
+            "Note:\n"
+            "  - Mostra la posizione dell’area, la tabella, il numero di record fisico e la riga logica.\n"
+            "  - Senza una tabella aperta, GPS segnala un cursore senza tabella." },
+        { MessageId::GpsNoTableCursorLineText, "es", "Cursor: Área {area} de {occupied} ... Ninguna tabla abierta" },
+        { MessageId::GpsNoTableCursorLineText, "fr", "Curseur : Zone {area} sur {occupied} ... Aucune table ouverte" },
+        { MessageId::GpsNoTableCursorLineText, "de", "Cursor: Bereich {area} von {occupied} ... Keine Tabelle geöffnet" },
+        { MessageId::GpsNoTableCursorLineText, "it", "Cursore: Area {area} di {occupied} ... Nessuna tabella aperta" },
+        { MessageId::GpsCursorLineText, "es", "Cursor: Área {area} de {occupied} ... Tabla {table} ... Registro físico {recno}, fila lógica {logical_row}" },
+        { MessageId::GpsCursorLineText, "fr", "Curseur : Zone {area} sur {occupied} ... Table {table} ... Enregistrement physique {recno}, ligne logique {logical_row}" },
+        { MessageId::GpsCursorLineText, "de", "Cursor: Bereich {area} von {occupied} ... Tabelle {table} ... Physischer Datensatz {recno}, logische Zeile {logical_row}" },
+        { MessageId::GpsCursorLineText, "it", "Cursore: Area {area} di {occupied} ... Tabella {table} ... Record fisico {recno}, riga logica {logical_row}" },
+        { MessageId::GpsUnnamedTableText, "es", "(sin nombre)" },
+        { MessageId::GpsUnnamedTableText, "fr", "(sans nom)" },
+        { MessageId::GpsUnnamedTableText, "de", "(unbenannt)" },
+        { MessageId::GpsUnnamedTableText, "it", "(senza nome)" },
+        { MessageId::CalcUsageText, "es",
+            "Uso:\n"
+            "  CALC USAGE             (Muestra esta ayuda)\n"
+            "  CALC <expr>            (Evalúa la expresión y muestra el resultado)\n"
+            "  CALC (<expr>)          (Se admiten paréntesis exteriores)\n"
+            "  CALC <field> = <expr>  (Si <field> existe, pasa a CALCWRITE)\n"
+            "Ejemplos:\n"
+            "  CALC 1 + 2\n"
+            "  CALC DATE()\n"
+            "  CALC UPPER(LNAME)\n"
+            "  CALC BALANCE = BALANCE + 10\n"
+            "Notas:\n"
+            "  - CALC con solo una expresión es de solo lectura.\n"
+            "  - CALC con asignación a un campo modifica datos mediante CALCWRITE.\n"
+            "  - CALC sin argumentos mantiene el comportamiento existente y muestra .F." },
+        { MessageId::CalcUsageText, "fr",
+            "Utilisation :\n"
+            "  CALC USAGE             (Affiche cette aide)\n"
+            "  CALC <expr>            (Évalue l’expression et affiche le résultat)\n"
+            "  CALC (<expr>)          (Les parenthèses extérieures sont admises)\n"
+            "  CALC <field> = <expr>  (Si <field> existe, transmet à CALCWRITE)\n"
+            "Exemples :\n"
+            "  CALC 1 + 2\n"
+            "  CALC DATE()\n"
+            "  CALC UPPER(LNAME)\n"
+            "  CALC BALANCE = BALANCE + 10\n"
+            "Remarques :\n"
+            "  - CALC avec une simple expression est en lecture seule.\n"
+            "  - CALC avec affectation à un champ modifie les données via CALCWRITE.\n"
+            "  - CALC sans argument conserve le comportement existant et affiche .F." },
+        { MessageId::CalcUsageText, "de",
+            "Verwendung:\n"
+            "  CALC USAGE             (Zeigt diese Hilfe)\n"
+            "  CALC <expr>            (Wertet den Ausdruck aus und zeigt das Ergebnis)\n"
+            "  CALC (<expr>)          (Äußere Klammern sind erlaubt)\n"
+            "  CALC <field> = <expr>  (Wenn <field> existiert, Weitergabe an CALCWRITE)\n"
+            "Beispiele:\n"
+            "  CALC 1 + 2\n"
+            "  CALC DATE()\n"
+            "  CALC UPPER(LNAME)\n"
+            "  CALC BALANCE = BALANCE + 10\n"
+            "Hinweise:\n"
+            "  - CALC nur mit einem Ausdruck liest lediglich.\n"
+            "  - CALC mit Feldzuweisung ändert Daten über CALCWRITE.\n"
+            "  - CALC ohne Argumente gibt wie bisher .F. aus" },
+        { MessageId::CalcUsageText, "it",
+            "Uso:\n"
+            "  CALC USAGE             (Mostra questa guida)\n"
+            "  CALC <expr>            (Valuta l’espressione e mostra il risultato)\n"
+            "  CALC (<expr>)          (Le parentesi esterne sono ammesse)\n"
+            "  CALC <field> = <expr>  (Se <field> esiste, passa a CALCWRITE)\n"
+            "Esempi:\n"
+            "  CALC 1 + 2\n"
+            "  CALC DATE()\n"
+            "  CALC UPPER(LNAME)\n"
+            "  CALC BALANCE = BALANCE + 10\n"
+            "Note:\n"
+            "  - CALC con una sola espressione è di sola lettura.\n"
+            "  - CALC con assegnazione a un campo modifica i dati tramite CALCWRITE.\n"
+            "  - CALC senza argomenti mantiene il comportamento esistente e mostra .F." },
+        { MessageId::CopiedFileText, "es", "Archivo copiado en {dst}" },
+        { MessageId::CopiedFileText, "fr", "Fichier copié vers {dst}" },
+        { MessageId::CopiedFileText, "de", "Datei nach {dst} kopiert" },
+        { MessageId::CopiedFileText, "it", "File copiato in {dst}" },
+        { MessageId::CopiedTableText, "es", "Tabla copiada en {dst} [{flavor}]{vector}" },
+        { MessageId::CopiedTableText, "fr", "Table copiée vers {dst} [{flavor}]{vector}" },
+        { MessageId::CopiedTableText, "de", "Tabelle nach {dst} kopiert [{flavor}]{vector}" },
+        { MessageId::CopiedTableText, "it", "Tabella copiata in {dst} [{flavor}]{vector}" },
+        { MessageId::CopiedDbfText, "es", "DBF copiado en {dst}" },
+        { MessageId::CopiedDbfText, "fr", "DBF copié vers {dst}" },
+        { MessageId::CopiedDbfText, "de", "DBF nach {dst} kopiert" },
+        { MessageId::CopiedDbfText, "it", "DBF copiato in {dst}" },
+        { MessageId::MacroUndefinedVariable, "es", "MACRO: variable no definida: {name}" },
+        { MessageId::MacroUndefinedVariable, "fr", "MACRO : variable non définie : {name}" },
+        { MessageId::MacroUndefinedVariable, "de", "MACRO: nicht definierte Variable: {name}" },
+        { MessageId::MacroUndefinedVariable, "it", "MACRO: variabile non definita: {name}" },
+        { MessageId::GlobalSyntaxTitle, "es", "Sintaxis:" },
+        { MessageId::GlobalSyntaxTitle, "fr", "Syntaxe :" },
+        { MessageId::GlobalSyntaxTitle, "de", "Syntax:" },
+        { MessageId::GlobalSyntaxTitle, "it", "Sintassi:" },
+        { MessageId::GlobalExamplesTitle, "es", "Ejemplos:" },
+        { MessageId::GlobalExamplesTitle, "fr", "Exemples :" },
+        { MessageId::GlobalExamplesTitle, "de", "Beispiele:" },
+        { MessageId::GlobalExamplesTitle, "it", "Esempi:" },
+        { MessageId::GlobalDirectAliasTitle, "es", "Alias directo:" },
+        { MessageId::GlobalDirectAliasTitle, "fr", "Alias direct :" },
+        { MessageId::GlobalDirectAliasTitle, "de", "Direkter Alias:" },
+        { MessageId::GlobalDirectAliasTitle, "it", "Alias diretto:" },
+        { MessageId::GlobalWarningsTitle, "es", "Advertencias:" },
+        { MessageId::GlobalWarningsTitle, "fr", "Avertissements :" },
+        { MessageId::GlobalWarningsTitle, "de", "Warnungen:" },
+        { MessageId::GlobalWarningsTitle, "it", "Avvisi:" },
+        { MessageId::GlobalCategoryLine, "es", "Categoría: {value}" },
+        { MessageId::GlobalCategoryLine, "fr", "Catégorie : {value}" },
+        { MessageId::GlobalCategoryLine, "de", "Kategorie: {value}" },
+        { MessageId::GlobalCategoryLine, "it", "Categoria: {value}" },
+        { MessageId::GlobalArgumentsLine, "es", "Argumentos: {min}..{max}" },
+        { MessageId::GlobalArgumentsLine, "fr", "Arguments : {min}..{max}" },
+        { MessageId::GlobalArgumentsLine, "de", "Argumente: {min}..{max}" },
+        { MessageId::GlobalArgumentsLine, "it", "Argomenti: {min}..{max}" },
+        { MessageId::GlobalAliasesLine, "es", "Alias: {value}" },
+        { MessageId::GlobalAliasesLine, "fr", "Alias : {value}" },
+        { MessageId::GlobalAliasesLine, "de", "Aliasse: {value}" },
+        { MessageId::GlobalAliasesLine, "it", "Alias: {value}" },
+        { MessageId::GlobalSubcommandsTitle, "es", "Subcomandos:" },
+        { MessageId::GlobalSubcommandsTitle, "fr", "Sous-commandes :" },
+        { MessageId::GlobalSubcommandsTitle, "de", "Unterbefehle:" },
+        { MessageId::GlobalSubcommandsTitle, "it", "Sottocomandi:" },
+        { MessageId::GlobalDevTransitionalTitle, "es", "Desarrollo / Transición:" },
+        { MessageId::GlobalDevTransitionalTitle, "fr", "Développement / Transition :" },
+        { MessageId::GlobalDevTransitionalTitle, "de", "Entwicklung / Übergang:" },
+        { MessageId::GlobalDevTransitionalTitle, "it", "Sviluppo / Transizione:" },
+        { MessageId::GlobalFunctionFallbackSyntaxLine, "es", "  {name}(...)" },
+        { MessageId::GlobalFunctionFallbackSyntaxLine, "fr", "  {name}(...)" },
+        { MessageId::GlobalFunctionFallbackSyntaxLine, "de", "  {name}(...)" },
+        { MessageId::GlobalFunctionFallbackSyntaxLine, "it", "  {name}(...)" },
+        { MessageId::NoActiveIndex, "es", "No hay índice activo." },
+        { MessageId::NoActiveIndex, "fr", "Aucun index actif." },
+        { MessageId::NoActiveIndex, "de", "Kein aktiver Index." },
+        { MessageId::NoActiveIndex, "it", "Nessun indice attivo." },
+        { MessageId::FindFoundText, "es", "Encontrado." },
+        { MessageId::FindFoundText, "fr", "Trouvé." },
+        { MessageId::FindFoundText, "de", "Gefunden." },
+        { MessageId::FindFoundText, "it", "Trovato." },
+        { MessageId::FindNotFoundText, "es", "No encontrado." },
+        { MessageId::FindNotFoundText, "fr", "Introuvable." },
+        { MessageId::FindNotFoundText, "de", "Nicht gefunden." },
+        { MessageId::FindNotFoundText, "it", "Non trovato." },
+        { MessageId::SeekEmptyText, "es", "(vacío)" },
+        { MessageId::SeekEmptyText, "fr", "(vide)" },
+        { MessageId::SeekEmptyText, "de", "(leer)" },
+        { MessageId::SeekEmptyText, "it", "(vuoto)" },
+        { MessageId::SmartlistUsageText, "es",
+            "Uso:\n"
+            "  SMARTLIST\n"
+            "  SMARTLIST USAGE\n"
+            "  SMARTLIST <fields>\n"
+            "  SMARTLIST ALL\n"
+            "  SMARTLIST <limit>\n"
+            "  SMARTLIST NEXT <n>\n"
+            "  SMARTLIST FIRST <n>\n"
+            "  SMARTLIST DELETED\n"
+            "  SMARTLIST DEBUG\n"
+            "  SMARTLIST TUPLES\n"
+            "  SMARTLIST FOR <pred>" },
+        { MessageId::SmartlistUsageText, "fr",
+            "Utilisation :\n"
+            "  SMARTLIST\n"
+            "  SMARTLIST USAGE\n"
+            "  SMARTLIST <fields>\n"
+            "  SMARTLIST ALL\n"
+            "  SMARTLIST <limit>\n"
+            "  SMARTLIST NEXT <n>\n"
+            "  SMARTLIST FIRST <n>\n"
+            "  SMARTLIST DELETED\n"
+            "  SMARTLIST DEBUG\n"
+            "  SMARTLIST TUPLES\n"
+            "  SMARTLIST FOR <pred>" },
+        { MessageId::SmartlistUsageText, "de",
+            "Verwendung:\n"
+            "  SMARTLIST\n"
+            "  SMARTLIST USAGE\n"
+            "  SMARTLIST <fields>\n"
+            "  SMARTLIST ALL\n"
+            "  SMARTLIST <limit>\n"
+            "  SMARTLIST NEXT <n>\n"
+            "  SMARTLIST FIRST <n>\n"
+            "  SMARTLIST DELETED\n"
+            "  SMARTLIST DEBUG\n"
+            "  SMARTLIST TUPLES\n"
+            "  SMARTLIST FOR <pred>" },
+        { MessageId::SmartlistUsageText, "it",
+            "Uso:\n"
+            "  SMARTLIST\n"
+            "  SMARTLIST USAGE\n"
+            "  SMARTLIST <fields>\n"
+            "  SMARTLIST ALL\n"
+            "  SMARTLIST <limit>\n"
+            "  SMARTLIST NEXT <n>\n"
+            "  SMARTLIST FIRST <n>\n"
+            "  SMARTLIST DELETED\n"
+            "  SMARTLIST DEBUG\n"
+            "  SMARTLIST TUPLES\n"
+            "  SMARTLIST FOR <pred>" },
+        { MessageId::SmartlistUnknownProjectionFieldText, "es", "campo de proyección desconocido '{field}'; se usa la fila completa." },
+        { MessageId::SmartlistUnknownProjectionFieldText, "fr", "champ de projection inconnu « {field} » ; la ligne entière est utilisée." },
+        { MessageId::SmartlistUnknownProjectionFieldText, "de", "unbekanntes Projektionsfeld „{field}“; die ganze Zeile wird verwendet." },
+        { MessageId::SmartlistUnknownProjectionFieldText, "it", "campo di proiezione sconosciuto '{field}'; si usa la riga intera." },
+        { MessageId::SeekTraceStatusText, "es", "SEEK TRACE está {state}." },
+        { MessageId::SeekTraceStatusText, "fr", "SEEK TRACE est {state}." },
+        { MessageId::SeekTraceStatusText, "de", "SEEK TRACE ist {state}." },
+        { MessageId::SeekTraceStatusText, "it", "SEEK TRACE è {state}." },
+        { MessageId::SeekUnknownFieldText, "es", "campo desconocido: {field}" },
+        { MessageId::SeekUnknownFieldText, "fr", "champ inconnu : {field}" },
+        { MessageId::SeekUnknownFieldText, "de", "unbekanntes Feld: {field}" },
+        { MessageId::SeekUnknownFieldText, "it", "campo sconosciuto: {field}" },
+        { MessageId::SeekFoundAtText, "es", "Encontrado en {recno}." },
+        { MessageId::SeekFoundAtText, "fr", "Trouvé en {recno}." },
+        { MessageId::SeekFoundAtText, "de", "Gefunden bei {recno}." },
+        { MessageId::SeekFoundAtText, "it", "Trovato in {recno}." },
+        { MessageId::SeekNearMatchAtText, "es", "Coincidencia aproximada en {recno}." },
+        { MessageId::SeekNearMatchAtText, "fr", "Correspondance approchée en {recno}." },
+        { MessageId::SeekNearMatchAtText, "de", "Ungefähre Übereinstimmung bei {recno}." },
+        { MessageId::SeekNearMatchAtText, "it", "Corrispondenza approssimativa in {recno}." },
+        { MessageId::SeekNotFoundText, "es", "No encontrado." },
+        { MessageId::SeekNotFoundText, "fr", "Introuvable." },
+        { MessageId::SeekNotFoundText, "de", "Nicht gefunden." },
+        { MessageId::SeekNotFoundText, "it", "Non trovato." },
+        { MessageId::AscendUsageText, "es",
+            "Uso:\n"
+            "  ASCEND\n"
+            "  ASCEND USAGE\n" },
+        { MessageId::AscendUsageText, "fr",
+            "Utilisation :\n"
+            "  ASCEND\n"
+            "  ASCEND USAGE\n" },
+        { MessageId::AscendUsageText, "de",
+            "Verwendung:\n"
+            "  ASCEND\n"
+            "  ASCEND USAGE\n" },
+        { MessageId::AscendUsageText, "it",
+            "Uso:\n"
+            "  ASCEND\n"
+            "  ASCEND USAGE\n" },
+        { MessageId::OrderAscendingSet, "es", "Orden: ASCENDENTE." },
+        { MessageId::OrderAscendingSet, "fr", "Ordre : CROISSANT." },
+        { MessageId::OrderAscendingSet, "de", "Sortierung: AUFSTEIGEND." },
+        { MessageId::OrderAscendingSet, "it", "Ordinamento: CRESCENTE." },
+        { MessageId::AreaUsageReadOnlyNote, "es", "AREA es de solo lectura; muestra la posición, el archivo y el orden del área actual." },
+        { MessageId::AreaUsageReadOnlyNote, "fr", "AREA est en lecture seule ; elle affiche l’emplacement, le fichier et l’ordre de la zone courante." },
+        { MessageId::AreaUsageReadOnlyNote, "de", "AREA liest nur; der Befehl zeigt Platz, Datei und Sortierung des aktuellen Bereichs." },
+        { MessageId::AreaUsageReadOnlyNote, "it", "AREA è di sola lettura; mostra posizione, file e ordinamento dell’area corrente." },
+        { MessageId::AreaCurrentAreaLine, "es", "Área actual: {index} de {occupied}" },
+        { MessageId::AreaCurrentAreaLine, "fr", "Zone courante : {index} sur {occupied}" },
+        { MessageId::AreaCurrentAreaLine, "de", "Aktueller Bereich: {index} von {occupied}" },
+        { MessageId::AreaCurrentAreaLine, "it", "Area corrente: {index} di {occupied}" },
+        { MessageId::AreaCurrentAreaUnknownLine, "es", "Área actual: (desconocida)" },
+        { MessageId::AreaCurrentAreaUnknownLine, "fr", "Zone courante : (inconnue)" },
+        { MessageId::AreaCurrentAreaUnknownLine, "de", "Aktueller Bereich: (unbekannt)" },
+        { MessageId::AreaCurrentAreaUnknownLine, "it", "Area corrente: (sconosciuta)" },
+        { MessageId::AreaNoFileOpenLine, "es", "  (ningún archivo abierto en el área)" },
+        { MessageId::AreaNoFileOpenLine, "fr", "  (aucun fichier ouvert dans la zone)" },
+        { MessageId::AreaNoFileOpenLine, "de", "  (keine Datei im Bereich geöffnet)" },
+        { MessageId::AreaNoFileOpenLine, "it", "  (nessun file aperto nell’area)" },
+        { MessageId::AreaFileSummaryLine, "es", "  Archivo: {label}  Regs: {recs}  Recno: {recno}" },
+        { MessageId::AreaFileSummaryLine, "fr", "  Fichier : {label}  Enr. : {recs}  Recno : {recno}" },
+        { MessageId::AreaFileSummaryLine, "de", "  Datei: {label}  Datens.: {recs}  Recno: {recno}" },
+        { MessageId::AreaFileSummaryLine, "it", "  File: {label}  Record: {recs}  Recno: {recno}" },
+        { MessageId::AreaDbfAbsoluteLine, "es", "  DBF (abs)           : {value}" },
+        { MessageId::AreaDbfAbsoluteLine, "fr", "  DBF (abs)           : {value}" },
+        { MessageId::AreaDbfAbsoluteLine, "de", "  DBF (abs)           : {value}" },
+        { MessageId::AreaDbfAbsoluteLine, "it", "  DBF (ass)           : {value}" },
+        { MessageId::AreaDbfFlavorLine, "es", "  Formato DBF         : {value}" },
+        { MessageId::AreaDbfFlavorLine, "fr", "  Format DBF          : {value}" },
+        { MessageId::AreaDbfFlavorLine, "de", "  DBF-Format          : {value}" },
+        { MessageId::AreaDbfFlavorLine, "it", "  Formato DBF         : {value}" },
+        { MessageId::AreaRuntimeKindLine, "es", "  Tipo en ejecución   : {value}" },
+        { MessageId::AreaRuntimeKindLine, "fr", "  Type d’exécution    : {value}" },
+        { MessageId::AreaRuntimeKindLine, "de", "  Laufzeitart         : {value}" },
+        { MessageId::AreaRuntimeKindLine, "it", "  Tipo in esecuzione  : {value}" },
+        { MessageId::AreaLogicalNameLine, "es", "  Nombre lógico       : {value}" },
+        { MessageId::AreaLogicalNameLine, "fr", "  Nom logique         : {value}" },
+        { MessageId::AreaLogicalNameLine, "de", "  Logischer Name      : {value}" },
+        { MessageId::AreaLogicalNameLine, "it", "  Nome logico         : {value}" },
+        { MessageId::AreaLegacyNameLine, "es", "  name() heredado     : {value}" },
+        { MessageId::AreaLegacyNameLine, "fr", "  name() hérité       : {value}" },
+        { MessageId::AreaLegacyNameLine, "de", "  Altes name()        : {value}" },
+        { MessageId::AreaLegacyNameLine, "it", "  name() storico      : {value}" },
+        { MessageId::AreaPathLine, "es", "  Ruta: {value}" },
+        { MessageId::AreaPathLine, "fr", "  Chemin : {value}" },
+        { MessageId::AreaPathLine, "de", "  Pfad: {value}" },
+        { MessageId::AreaPathLine, "it", "  Percorso: {value}" },
+        { MessageId::StatusUsageText, "es",
+            "Uso:\n"
+            "  STATUS                 (Muestra el estado del área de trabajo actual)\n"
+            "  STATUS USAGE           (Muestra esta ayuda)\n"
+            "  STATUS ALL             (Muestra todas las áreas de trabajo abiertas)\n"
+            "  STATUS VERBOSE         (Incluye la estructura de campos del área actual)\n"
+            "  STATUS ALL VERBOSE     (Muestra todas las áreas abiertas con su estructura de campos)\n"
+            "Notas:\n"
+            "  - STATUS es de solo lectura; muestra el estado de las áreas de trabajo y los índices.\n" },
+        { MessageId::StatusUsageText, "fr",
+            "Utilisation :\n"
+            "  STATUS                 (Affiche l’état de la zone de travail courante)\n"
+            "  STATUS USAGE           (Affiche cette aide)\n"
+            "  STATUS ALL             (Affiche toutes les zones de travail ouvertes)\n"
+            "  STATUS VERBOSE         (Inclut la structure des champs de la zone courante)\n"
+            "  STATUS ALL VERBOSE     (Affiche toutes les zones ouvertes avec la structure des champs)\n"
+            "Remarques :\n"
+            "  - STATUS est en lecture seule ; elle affiche l’état des zones de travail et des index.\n" },
+        { MessageId::StatusUsageText, "de",
+            "Verwendung:\n"
+            "  STATUS                 (Zeigt den Status des aktuellen Arbeitsbereichs)\n"
+            "  STATUS USAGE           (Zeigt diese Hilfe)\n"
+            "  STATUS ALL             (Zeigt alle offenen Arbeitsbereiche)\n"
+            "  STATUS VERBOSE         (Mit Feldstruktur des aktuellen Bereichs)\n"
+            "  STATUS ALL VERBOSE     (Zeigt alle offenen Bereiche mit Feldstruktur)\n"
+            "Hinweise:\n"
+            "  - STATUS liest nur; der Befehl zeigt den Zustand von Arbeitsbereichen und Indizes.\n" },
+        { MessageId::StatusUsageText, "it",
+            "Uso:\n"
+            "  STATUS                 (Mostra lo stato dell’area di lavoro corrente)\n"
+            "  STATUS USAGE           (Mostra questa guida)\n"
+            "  STATUS ALL             (Mostra tutte le aree di lavoro aperte)\n"
+            "  STATUS VERBOSE         (Include la struttura dei campi dell’area corrente)\n"
+            "  STATUS ALL VERBOSE     (Mostra tutte le aree aperte con la struttura dei campi)\n"
+            "Note:\n"
+            "  - STATUS è di sola lettura; mostra lo stato delle aree di lavoro e degli indici.\n" },
+        { MessageId::StatusAreaHeaderLine, "es", "Área {slot}: {path}  ({base}){current}" },
+        { MessageId::StatusAreaHeaderLine, "fr", "Zone {slot} : {path}  ({base}){current}" },
+        { MessageId::StatusAreaHeaderLine, "de", "Bereich {slot}: {path}  ({base}){current}" },
+        { MessageId::StatusAreaHeaderLine, "it", "Area {slot}: {path}  ({base}){current}" },
+        { MessageId::StatusWorkspaceLine, "es", "Espacio   : {value}" },
+        { MessageId::StatusWorkspaceLine, "fr", "Espace    : {value}" },
+        { MessageId::StatusWorkspaceLine, "de", "Arbeitsb. : {value}" },
+        { MessageId::StatusWorkspaceLine, "it", "Spazio    : {value}" },
+        { MessageId::StatusDbfFlavorLine, "es", "  Formato DBF  : {value}" },
+        { MessageId::StatusDbfFlavorLine, "fr", "  Format DBF   : {value}" },
+        { MessageId::StatusDbfFlavorLine, "de", "  DBF-Format   : {value}" },
+        { MessageId::StatusDbfFlavorLine, "it", "  Formato DBF  : {value}" },
+        { MessageId::StatusTagsSummaryLine, "es", "  Etiquetas   : {value}" },
+        { MessageId::StatusTagsSummaryLine, "fr", "  Balises     : {value}" },
+        { MessageId::StatusTagsSummaryLine, "de", "  Tags        : {value}" },
+        { MessageId::StatusTagsSummaryLine, "it", "  Tag         : {value}" },
+        { MessageId::StatusTagsTitle, "es", "  Etiquetas" },
+        { MessageId::StatusTagsTitle, "fr", "  Balises" },
+        { MessageId::StatusTagsTitle, "de", "  Tags" },
+        { MessageId::StatusTagsTitle, "it", "  Tag" },
+        { MessageId::StatusTagColumnHeaderText, "es", "  Campo         Tipo    Long  Dec   Dir" },
+        { MessageId::StatusTagColumnHeaderText, "fr", "  Champ         Type    Long  Déc   Dir" },
+        { MessageId::StatusTagColumnHeaderText, "de", "  Feldname      Typ     Länge Dez   Ri." },
+        { MessageId::StatusTagColumnHeaderText, "it", "  Campo         Tipo    Lung  Dec   Dir" },
+        { MessageId::StatusTagDividerText, "es", "  ------------ ------- ------ ------ ----" },
+        { MessageId::StatusTagDividerText, "fr", "  ------------ ------- ------ ------ ----" },
+        { MessageId::StatusTagDividerText, "de", "  ------------ ------- ------ ------ ----" },
+        { MessageId::StatusTagDividerText, "it", "  ------------ ------- ------ ------ ----" },
+        { MessageId::StatusRecordsLine, "es", "  Registros   : {value}" },
+        { MessageId::StatusRecordsLine, "fr", "  Enreg.      : {value}" },
+        { MessageId::StatusRecordsLine, "de", "  Datensätze  : {value}" },
+        { MessageId::StatusRecordsLine, "it", "  Record      : {value}" },
+        { MessageId::StatusLmdbClosedLine, "es", "  LMDB        : (cerrado)" },
+        { MessageId::StatusLmdbClosedLine, "fr", "  LMDB        : (fermé)" },
+        { MessageId::StatusLmdbClosedLine, "de", "  LMDB        : (geschlossen)" },
+        { MessageId::StatusLmdbClosedLine, "it", "  LMDB        : (chiuso)" },
+        { MessageId::StatusLmdbEnvLine, "es", "  LMDB        : envdir={envdir}{tag_clause}" },
+        { MessageId::StatusLmdbEnvLine, "fr", "  LMDB        : envdir={envdir}{tag_clause}" },
+        { MessageId::StatusLmdbEnvLine, "de", "  LMDB        : envdir={envdir}{tag_clause}" },
+        { MessageId::StatusLmdbEnvLine, "it", "  LMDB        : envdir={envdir}{tag_clause}" },
+        { MessageId::StatusFieldsTitle, "es", "Campos ({count})" },
+        { MessageId::StatusFieldsTitle, "fr", "Champs ({count})" },
+        { MessageId::StatusFieldsTitle, "de", "Felder ({count})" },
+        { MessageId::StatusFieldsTitle, "it", "Campi ({count})" },
+        { MessageId::StatusFieldColumnHeaderText, "es", "  #  Nombre      Tipo  Long  Dec" },
+        { MessageId::StatusFieldColumnHeaderText, "fr", "  #  Nom         Type  Long  Déc" },
+        { MessageId::StatusFieldColumnHeaderText, "de", "  #  Name        Typ   Länge Dez" },
+        { MessageId::StatusFieldColumnHeaderText, "it", "  #  Nome        Tipo  Lung  Dec" },
+        { MessageId::StatusOrderPhysicalLine, "es", "Orden       : FÍSICO" },
+        { MessageId::StatusOrderPhysicalLine, "fr", "Ordre       : PHYSIQUE" },
+        { MessageId::StatusOrderPhysicalLine, "de", "Sortierung  : PHYSISCH" },
+        { MessageId::StatusOrderPhysicalLine, "it", "Ordinamento : FISICO" },
+        { MessageId::StructUsageText, "es",
+            "Uso:\n"
+            "  STRUCT                 (Campos del área actual e información de índices)\n"
+            "  STRUCT USAGE           (Muestra esta ayuda)\n"
+            "  STRUCT INDEX           (Modo explícito con información de índices; predeterminado)\n"
+            "  STRUCT FIELDS          (Solo campos)\n"
+            "  STRUCT ALL             (Todas las áreas abiertas)\n"
+            "  STRUCT ALL INDEX       (Todas las áreas abiertas e información de índices)\n"
+            "  STRUCT ALL VERBOSE     (Todas las áreas abiertas y detalle de las etiquetas CNX)\n"
+            "Notas:\n"
+            "  - STRUCT es de solo lectura; muestra la estructura del DBF y los datos de los índices.\n" },
+        { MessageId::StructUsageText, "fr",
+            "Utilisation :\n"
+            "  STRUCT                 (Champs de la zone courante et informations d’index)\n"
+            "  STRUCT USAGE           (Affiche cette aide)\n"
+            "  STRUCT INDEX           (Mode explicite avec informations d’index ; par défaut)\n"
+            "  STRUCT FIELDS          (Champs uniquement)\n"
+            "  STRUCT ALL             (Toutes les zones ouvertes)\n"
+            "  STRUCT ALL INDEX       (Toutes les zones ouvertes et informations d’index)\n"
+            "  STRUCT ALL VERBOSE     (Toutes les zones ouvertes et détail des balises CNX)\n"
+            "Remarques :\n"
+            "  - STRUCT est en lecture seule ; elle affiche la structure du DBF et les métadonnées d’index.\n" },
+        { MessageId::StructUsageText, "de",
+            "Verwendung:\n"
+            "  STRUCT                 (Felder des aktuellen Bereichs und Indexangaben)\n"
+            "  STRUCT USAGE           (Zeigt diese Hilfe)\n"
+            "  STRUCT INDEX           (Ausdrücklich mit Indexangaben; Standard)\n"
+            "  STRUCT FIELDS          (Nur Felder)\n"
+            "  STRUCT ALL             (Alle offenen Bereiche)\n"
+            "  STRUCT ALL INDEX       (Alle offenen Bereiche und Indexangaben)\n"
+            "  STRUCT ALL VERBOSE     (Alle offenen Bereiche und ausführliche CNX-Tagangaben)\n"
+            "Hinweise:\n"
+            "  - STRUCT liest nur; der Befehl zeigt DBF-Struktur und Indexmetadaten.\n" },
+        { MessageId::StructUsageText, "it",
+            "Uso:\n"
+            "  STRUCT                 (Campi dell’area corrente e informazioni sugli indici)\n"
+            "  STRUCT USAGE           (Mostra questa guida)\n"
+            "  STRUCT INDEX           (Modalità esplicita con informazioni sugli indici; predefinita)\n"
+            "  STRUCT FIELDS          (Solo campi)\n"
+            "  STRUCT ALL             (Tutte le aree aperte)\n"
+            "  STRUCT ALL INDEX       (Tutte le aree aperte e informazioni sugli indici)\n"
+            "  STRUCT ALL VERBOSE     (Tutte le aree aperte e dettagli dei tag CNX)\n"
+            "Note:\n"
+            "  - STRUCT è di sola lettura; mostra la struttura del DBF e i metadati degli indici.\n" },
+        { MessageId::StructNoEngineText, "es", "Motor no disponible." },
+        { MessageId::StructNoEngineText, "fr", "Moteur indisponible." },
+        { MessageId::StructNoEngineText, "de", "Keine Engine verfügbar." },
+        { MessageId::StructNoEngineText, "it", "Motore non disponibile." },
+        { MessageId::StructNoOpenAreasText, "es", "No hay áreas abiertas." },
+        { MessageId::StructNoOpenAreasText, "fr", "Aucune zone ouverte." },
+        { MessageId::StructNoOpenAreasText, "de", "Keine offenen Bereiche." },
+        { MessageId::StructNoOpenAreasText, "it", "Nessuna area aperta." },
+        { MessageId::StructNoFileOpenCurrentAreaText, "es", "No hay ningún archivo abierto en el área actual." },
+        { MessageId::StructNoFileOpenCurrentAreaText, "fr", "Aucun fichier ouvert dans la zone courante." },
+        { MessageId::StructNoFileOpenCurrentAreaText, "de", "Keine Datei im aktuellen Bereich geöffnet." },
+        { MessageId::StructNoFileOpenCurrentAreaText, "it", "Nessun file aperto nell’area corrente." },
+        { MessageId::StructAreaHeaderLine, "es", "Área {slot}: {path}  ({base})" },
+        { MessageId::StructAreaHeaderLine, "fr", "Zone {slot} : {path}  ({base})" },
+        { MessageId::StructAreaHeaderLine, "de", "Bereich {slot}: {path}  ({base})" },
+        { MessageId::StructAreaHeaderLine, "it", "Area {slot}: {path}  ({base})" },
+        { MessageId::StructFieldsTitle, "es", "Campos ({count})" },
+        { MessageId::StructFieldsTitle, "fr", "Champs ({count})" },
+        { MessageId::StructFieldsTitle, "de", "Felder ({count})" },
+        { MessageId::StructFieldsTitle, "it", "Campi ({count})" },
+        { MessageId::StructFieldColumnHeaderText, "es", "  #  Nombre        Tipo   Long  Dec" },
+        { MessageId::StructFieldColumnHeaderText, "fr", "  #  Nom           Type   Long  Déc" },
+        { MessageId::StructFieldColumnHeaderText, "de", "  #  Name          Typ    Länge Dez" },
+        { MessageId::StructFieldColumnHeaderText, "it", "  #  Nome          Tipo   Lung  Dec" },
+        { MessageId::StructDbfileLine, "es", "Archivo DBF : {path}  ({base})" },
+        { MessageId::StructDbfileLine, "fr", "Fichier DBF : {path}  ({base})" },
+        { MessageId::StructDbfileLine, "de", "DBF-Datei   : {path}  ({base})" },
+        { MessageId::StructDbfileLine, "it", "File DBF    : {path}  ({base})" },
+        { MessageId::StructIndexFileLine, "es", "Índice      : {value}" },
+        { MessageId::StructIndexFileLine, "fr", "Index       : {value}" },
+        { MessageId::StructIndexFileLine, "de", "Indexdatei  : {value}" },
+        { MessageId::StructIndexFileLine, "it", "Indice      : {value}" },
+        { MessageId::StructTagsSummaryLine, "es", "Etiquetas   : {value}" },
+        { MessageId::StructTagsSummaryLine, "fr", "Balises     : {value}" },
+        { MessageId::StructTagsSummaryLine, "de", "Tags        : {value}" },
+        { MessageId::StructTagsSummaryLine, "it", "Tag         : {value}" },
+        { MessageId::StructActiveTagLine, "es", "Activa      : {value}" },
+        { MessageId::StructActiveTagLine, "fr", "Active      : {value}" },
+        { MessageId::StructActiveTagLine, "de", "Aktiver Tag : {value}" },
+        { MessageId::StructActiveTagLine, "it", "Tag attivo  : {value}" },
+        { MessageId::StructCnxTagsVerboseTitle, "es", "Etiquetas CNX (detalle)" },
+        { MessageId::StructCnxTagsVerboseTitle, "fr", "Balises CNX (détail)" },
+        { MessageId::StructCnxTagsVerboseTitle, "de", "CNX-Tags (ausführlich)" },
+        { MessageId::StructCnxTagsVerboseTitle, "it", "Tag CNX (dettaglio)" },
+        { MessageId::StructCnxMarksActiveNote, "es", "  * indica la activa" },
+        { MessageId::StructCnxMarksActiveNote, "fr", "  * indique la balise active" },
+        { MessageId::StructCnxMarksActiveNote, "de", "  * kennzeichnet den aktiven Tag" },
+        { MessageId::StructCnxMarksActiveNote, "it", "  * indica quello attivo" },
+        { MessageId::StructVerboseCnxColumnHeaderText, "es", "    Etiqueta        Expresión" },
+        { MessageId::StructVerboseCnxColumnHeaderText, "fr", "    Balise          Expression" },
+        { MessageId::StructVerboseCnxColumnHeaderText, "de", "    Tag             Ausdruck" },
+        { MessageId::StructVerboseCnxColumnHeaderText, "it", "    Tag             Espressione" },
+        { MessageId::DbareaUsageText, "es",
+            "Uso:\n"
+            "  DBAREA\n"
+            "  DBAREA USAGE\n"
+            "Notas:\n"
+            "  - DBAREA es de solo lectura; muestra el resumen del área de trabajo actual.\n" },
+        { MessageId::DbareaUsageText, "fr",
+            "Utilisation :\n"
+            "  DBAREA\n"
+            "  DBAREA USAGE\n"
+            "Remarques :\n"
+            "  - DBAREA est en lecture seule ; elle affiche le résumé de la zone de travail courante.\n" },
+        { MessageId::DbareaUsageText, "de",
+            "Verwendung:\n"
+            "  DBAREA\n"
+            "  DBAREA USAGE\n"
+            "Hinweise:\n"
+            "  - DBAREA liest nur; der Befehl zeigt die Übersicht des aktuellen Arbeitsbereichs.\n" },
+        { MessageId::DbareaUsageText, "it",
+            "Uso:\n"
+            "  DBAREA\n"
+            "  DBAREA USAGE\n"
+            "Note:\n"
+            "  - DBAREA è di sola lettura; mostra il riepilogo dell’area di lavoro corrente.\n" },
+        { MessageId::DbareaNoTableOpenText, "es", "DBAREA: no hay ninguna tabla abierta." },
+        { MessageId::DbareaNoTableOpenText, "fr", "DBAREA : aucune table ouverte." },
+        { MessageId::DbareaNoTableOpenText, "de", "DBAREA: Keine Tabelle geöffnet." },
+        { MessageId::DbareaNoTableOpenText, "it", "DBAREA: nessuna tabella aperta." },
+        { MessageId::DbareaBannerTitle, "es", "DBAREA - Resumen del área de trabajo actual" },
+        { MessageId::DbareaBannerTitle, "fr", "DBAREA - Résumé de la zone de travail courante" },
+        { MessageId::DbareaBannerTitle, "de", "DBAREA - Übersicht des aktuellen Arbeitsbereichs" },
+        { MessageId::DbareaBannerTitle, "it", "DBAREA - Riepilogo dell’area di lavoro corrente" },
+        { MessageId::DbareaBannerDividerText, "es", "============================================================" },
+        { MessageId::DbareaBannerDividerText, "fr", "============================================================" },
+        { MessageId::DbareaBannerDividerText, "de", "============================================================" },
+        { MessageId::DbareaBannerDividerText, "it", "============================================================" },
+        { MessageId::DbareaAreaSlotLineText, "es", "Área (posición)" },
+        { MessageId::DbareaAreaSlotLineText, "fr", "Zone (emplacement)" },
+        { MessageId::DbareaAreaSlotLineText, "de", "Bereich (Platz)" },
+        { MessageId::DbareaAreaSlotLineText, "it", "Area (posizione)" },
+        { MessageId::DbareaDbfAbsoluteLineText, "es", "DBF (abs)" },
+        { MessageId::DbareaDbfAbsoluteLineText, "fr", "DBF (abs)" },
+        { MessageId::DbareaDbfAbsoluteLineText, "de", "DBF (abs)" },
+        { MessageId::DbareaDbfAbsoluteLineText, "it", "DBF (ass)" },
+        { MessageId::DbareaLogicalNameLineText, "es", "Nombre lógico" },
+        { MessageId::DbareaLogicalNameLineText, "fr", "Nom logique" },
+        { MessageId::DbareaLogicalNameLineText, "de", "Logischer Name" },
+        { MessageId::DbareaLogicalNameLineText, "it", "Nome logico" },
+        { MessageId::DbareaLegacyNameLineText, "es", "name() heredado" },
+        { MessageId::DbareaLegacyNameLineText, "fr", "name() hérité" },
+        { MessageId::DbareaLegacyNameLineText, "de", "Altes name()" },
+        { MessageId::DbareaLegacyNameLineText, "it", "name() storico" },
+        { MessageId::DbareaRecordsLineText, "es", "Registros" },
+        { MessageId::DbareaRecordsLineText, "fr", "Enregistrements" },
+        { MessageId::DbareaRecordsLineText, "de", "Datensätze" },
+        { MessageId::DbareaRecordsLineText, "it", "Record" },
+        { MessageId::DbareaRecordLengthLineText, "es", "Long. de registro" },
+        { MessageId::DbareaRecordLengthLineText, "fr", "Long. enregistrement" },
+        { MessageId::DbareaRecordLengthLineText, "de", "Datensatzlänge" },
+        { MessageId::DbareaRecordLengthLineText, "it", "Lunghezza record" },
+        { MessageId::DbareaRecordLengthMethodLineText, "es", "recordLength()" },
+        { MessageId::DbareaRecordLengthMethodLineText, "fr", "recordLength()" },
+        { MessageId::DbareaRecordLengthMethodLineText, "de", "recordLength()" },
+        { MessageId::DbareaRecordLengthMethodLineText, "it", "recordLength()" },
+        { MessageId::DbareaFieldsCountLineText, "es", "Campos" },
+        { MessageId::DbareaFieldsCountLineText, "fr", "Champs" },
+        { MessageId::DbareaFieldsCountLineText, "de", "Felder" },
+        { MessageId::DbareaFieldsCountLineText, "it", "Campi" },
+        { MessageId::DbareaRecnoLineText, "es", "Recno" },
+        { MessageId::DbareaRecnoLineText, "fr", "Recno" },
+        { MessageId::DbareaRecnoLineText, "de", "Recno" },
+        { MessageId::DbareaRecnoLineText, "it", "Recno" },
+        { MessageId::DbareaDeletedFlagLineText, "es", "Marca de eliminado" },
+        { MessageId::DbareaDeletedFlagLineText, "fr", "Marque suppression" },
+        { MessageId::DbareaDeletedFlagLineText, "de", "Löschmarkierung" },
+        { MessageId::DbareaDeletedFlagLineText, "it", "Segno eliminazione" },
+        { MessageId::DbareaIndexOrderTitle, "es", "Índice / Orden" },
+        { MessageId::DbareaIndexOrderTitle, "fr", "Index / Ordre" },
+        { MessageId::DbareaIndexOrderTitle, "de", "Index / Sortierung" },
+        { MessageId::DbareaIndexOrderTitle, "it", "Indice / Ordinamento" },
+        { MessageId::DbareaSectionDividerText, "es", "-------------" },
+        { MessageId::DbareaSectionDividerText, "fr", "-------------" },
+        { MessageId::DbareaSectionDividerText, "de", "-------------" },
+        { MessageId::DbareaSectionDividerText, "it", "-------------" },
+        { MessageId::DbareaIndexFileLineText, "es", "Archivo de índice" },
+        { MessageId::DbareaIndexFileLineText, "fr", "Fichier d’index" },
+        { MessageId::DbareaIndexFileLineText, "de", "Indexdatei" },
+        { MessageId::DbareaIndexFileLineText, "it", "File di indice" },
+        { MessageId::DbareaFieldsTitle, "es", "Campos" },
+        { MessageId::DbareaFieldsTitle, "fr", "Champs" },
+        { MessageId::DbareaFieldsTitle, "de", "Felder" },
+        { MessageId::DbareaFieldsTitle, "it", "Campi" },
+        { MessageId::DbareaFieldsNoneText, "es", "(ninguno)" },
+        { MessageId::DbareaFieldsNoneText, "fr", "(aucun)" },
+        { MessageId::DbareaFieldsNoneText, "de", "(keine)" },
+        { MessageId::DbareaFieldsNoneText, "it", "(nessuno)" },
+        { MessageId::DbareaFieldColumnHeaderText, "es", "#    Nombre            Tipo      Long    Dec" },
+        { MessageId::DbareaFieldColumnHeaderText, "fr", "#    Nom               Type      Long    Déc" },
+        { MessageId::DbareaFieldColumnHeaderText, "de", "#    Name              Typ       Länge   Dez" },
+        { MessageId::DbareaFieldColumnHeaderText, "it", "#    Nome              Tipo      Lung    Dec" },
+        { MessageId::DbareaFieldDividerText, "es", "-------------------------------------------------" },
+        { MessageId::DbareaFieldDividerText, "fr", "-------------------------------------------------" },
+        { MessageId::DbareaFieldDividerText, "de", "-------------------------------------------------" },
+        { MessageId::DbareaFieldDividerText, "it", "-------------------------------------------------" },
+        { MessageId::DbareasUsageText, "es",
+            "Uso:\n"
+            "  DBAREAS\n"
+            "  DBAREAS USAGE\n"
+            "  DBAREAS <n>\n"
+            "  DBAREAS ALL\n"
+            "  DBAREAS REL\n"
+            "Notas:\n"
+            "  - DBAREAS sin argumentos muestra el área actual mediante DBAREA.\n"
+            "  - DBAREAS <n> muestra la posición n cuando está abierta.\n"
+            "  - DBAREAS ALL muestra todas las posiciones abiertas; filename() determina si un área está abierta.\n"
+            "  - DBAREAS REL muestra el área actual y añade el resumen y el árbol de relaciones.\n"
+            "  - DBAREAS es de solo lectura; muestra el estado de la sesión y de las áreas, y no modifica los datos de las tablas.\n" },
+        { MessageId::DbareasUsageText, "fr",
+            "Utilisation :\n"
+            "  DBAREAS\n"
+            "  DBAREAS USAGE\n"
+            "  DBAREAS <n>\n"
+            "  DBAREAS ALL\n"
+            "  DBAREAS REL\n"
+            "Remarques :\n"
+            "  - DBAREAS sans argument affiche la zone courante via DBAREA.\n"
+            "  - DBAREAS <n> affiche l’emplacement n lorsqu’il est ouvert.\n"
+            "  - DBAREAS ALL affiche tous les emplacements ouverts ; filename() détermine si une zone est ouverte.\n"
+            "  - DBAREAS REL affiche la zone courante et ajoute le résumé et l’arbre des relations.\n"
+            "  - DBAREAS est en lecture seule ; elle affiche l’état de la session et des zones, sans modifier les données des tables.\n" },
+        { MessageId::DbareasUsageText, "de",
+            "Verwendung:\n"
+            "  DBAREAS\n"
+            "  DBAREAS USAGE\n"
+            "  DBAREAS <n>\n"
+            "  DBAREAS ALL\n"
+            "  DBAREAS REL\n"
+            "Hinweise:\n"
+            "  - DBAREAS ohne Argumente zeigt den aktuellen Bereich über DBAREA.\n"
+            "  - DBAREAS <n> zeigt Platz n, wenn er geöffnet ist.\n"
+            "  - DBAREAS ALL zeigt alle geöffneten Plätze; filename() entscheidet, ob ein Bereich geöffnet ist.\n"
+            "  - DBAREAS REL zeigt den aktuellen Bereich sowie Übersicht und Baum der Relationen.\n"
+            "  - DBAREAS liest nur; der Befehl zeigt den Zustand von Sitzung und Bereichen und ändert keine Tabellendaten.\n" },
+        { MessageId::DbareasUsageText, "it",
+            "Uso:\n"
+            "  DBAREAS\n"
+            "  DBAREAS USAGE\n"
+            "  DBAREAS <n>\n"
+            "  DBAREAS ALL\n"
+            "  DBAREAS REL\n"
+            "Note:\n"
+            "  - DBAREAS senza argomenti mostra l’area corrente tramite DBAREA.\n"
+            "  - DBAREAS <n> mostra la posizione n quando è aperta.\n"
+            "  - DBAREAS ALL mostra tutte le posizioni aperte; filename() stabilisce se un’area è aperta.\n"
+            "  - DBAREAS REL mostra l’area corrente e aggiunge riepilogo e albero delle relazioni.\n"
+            "  - DBAREAS è di sola lettura; mostra lo stato della sessione e delle aree e non modifica i dati delle tabelle.\n" },
+        { MessageId::DbareasNoOpenWorkAreasText, "es", "DBAREAS: no hay áreas de trabajo abiertas." },
+        { MessageId::DbareasNoOpenWorkAreasText, "fr", "DBAREAS : aucune zone de travail ouverte." },
+        { MessageId::DbareasNoOpenWorkAreasText, "de", "DBAREAS: Keine offenen Arbeitsbereiche." },
+        { MessageId::DbareasNoOpenWorkAreasText, "it", "DBAREAS: nessuna area di lavoro aperta." },
+        { MessageId::DbareasSlotOutOfRangeText, "es", "DBAREAS: posición fuera de rango: {slot} (0..{max})" },
+        { MessageId::DbareasSlotOutOfRangeText, "fr", "DBAREAS : emplacement hors limites : {slot} (0..{max})" },
+        { MessageId::DbareasSlotOutOfRangeText, "de", "DBAREAS: Platz außerhalb des gültigen Bereichs: {slot} (0..{max})" },
+        { MessageId::DbareasSlotOutOfRangeText, "it", "DBAREAS: posizione fuori intervallo: {slot} (0..{max})" },
+        { MessageId::DbareasAreaNotOpenText, "es", "DBAREAS: el área {slot} no está abierta." },
+        { MessageId::DbareasAreaNotOpenText, "fr", "DBAREAS : la zone {slot} n’est pas ouverte." },
+        { MessageId::DbareasAreaNotOpenText, "de", "DBAREAS: Bereich {slot} ist nicht geöffnet." },
+        { MessageId::DbareasAreaNotOpenText, "it", "DBAREAS: l’area {slot} non è aperta." },
+        { MessageId::DbareasRelationsModuleMissingText, "es", "Relaciones: (módulo ausente)" },
+        { MessageId::DbareasRelationsModuleMissingText, "fr", "Relations : (module absent)" },
+        { MessageId::DbareasRelationsModuleMissingText, "de", "Relationen: (Modul fehlt)" },
+        { MessageId::DbareasRelationsModuleMissingText, "it", "Relazioni: (modulo assente)" },
+        { MessageId::DbareasRelationsTitleText, "es", "Relaciones" },
+        { MessageId::DbareasRelationsTitleText, "fr", "Relations" },
+        { MessageId::DbareasRelationsTitleText, "de", "Relationen" },
+        { MessageId::DbareasRelationsTitleText, "it", "Relazioni" },
+        { MessageId::DbareasRelationsDividerText, "es", "---------" },
+        { MessageId::DbareasRelationsDividerText, "fr", "---------" },
+        { MessageId::DbareasRelationsDividerText, "de", "---------" },
+        { MessageId::DbareasRelationsDividerText, "it", "---------" },
+        { MessageId::DbareasParentAnchorLineText, "es", "Tabla principal      : {value}" },
+        { MessageId::DbareasParentAnchorLineText, "fr", "Table parente        : {value}" },
+        { MessageId::DbareasParentAnchorLineText, "de", "Elterntabelle        : {value}" },
+        { MessageId::DbareasParentAnchorLineText, "it", "Tabella padre        : {value}" },
+        { MessageId::DbareasChildrenNoneText, "es", "Hijas                : (ninguna configurada)" },
+        { MessageId::DbareasChildrenNoneText, "fr", "Enfants              : (aucun configuré)" },
+        { MessageId::DbareasChildrenNoneText, "de", "Kindtabellen         : (keine konfiguriert)" },
+        { MessageId::DbareasChildrenNoneText, "it", "Figlie               : (nessuna configurata)" },
+        { MessageId::DbareasChildrenDirectTitleText, "es", "Hijas (directas)" },
+        { MessageId::DbareasChildrenDirectTitleText, "fr", "Enfants (directs)" },
+        { MessageId::DbareasChildrenDirectTitleText, "de", "Kindtabellen (direkt)" },
+        { MessageId::DbareasChildrenDirectTitleText, "it", "Figlie (dirette)" },
+        { MessageId::DbareasChildMatchLineText, "es", "  -> {child}  (coincidencias: {count})" },
+        { MessageId::DbareasChildMatchLineText, "fr", "  -> {child}  (correspondances : {count})" },
+        { MessageId::DbareasChildMatchLineText, "de", "  -> {child}  (Treffer: {count})" },
+        { MessageId::DbareasChildMatchLineText, "it", "  -> {child}  (corrispondenze: {count})" },
+        { MessageId::DbareasRelationTreeTitleText, "es", "Árbol de relaciones" },
+        { MessageId::DbareasRelationTreeTitleText, "fr", "Arbre des relations" },
+        { MessageId::DbareasRelationTreeTitleText, "de", "Relationsbaum" },
+        { MessageId::DbareasRelationTreeTitleText, "it", "Albero delle relazioni" },
+        { MessageId::DbareasRelationTreeDividerText, "es", "-------------" },
+        { MessageId::DbareasRelationTreeDividerText, "fr", "-------------" },
+        { MessageId::DbareasRelationTreeDividerText, "de", "-------------" },
+        { MessageId::DbareasRelationTreeDividerText, "it", "-------------" },
+        { MessageId::FieldsUsageText, "es",
+            "Uso:\n"
+            "  FIELDS\n"
+            "  FIELDS CAPTIONS\n"
+            "  FIELDS USAGE\n"
+            "Notas:\n"
+            "  - Muestra el número, nombre, tipo, longitud y decimales de los campos del área actual.\n"
+            "  - CAPTIONS añade el título que la base de datos guarda para cada campo (DESCRIBE indica su origen); \"-\" si no hay ninguno.\n"
+            "  - FIELDS es de solo lectura.\n" },
+        { MessageId::FieldsUsageText, "fr",
+            "Utilisation :\n"
+            "  FIELDS\n"
+            "  FIELDS CAPTIONS\n"
+            "  FIELDS USAGE\n"
+            "Remarques :\n"
+            "  - Affiche le numéro, le nom, le type, la longueur et les décimales des champs de la zone courante.\n"
+            "  - CAPTIONS ajoute le libellé enregistré dans la base pour chaque champ (DESCRIBE indique son origine) ; \"-\" s’il n’y en a pas.\n"
+            "  - FIELDS est en lecture seule.\n" },
+        { MessageId::FieldsUsageText, "de",
+            "Verwendung:\n"
+            "  FIELDS\n"
+            "  FIELDS CAPTIONS\n"
+            "  FIELDS USAGE\n"
+            "Hinweise:\n"
+            "  - Zeigt Nummer, Name, Typ, Länge und Dezimalstellen der Felder im aktuellen Bereich.\n"
+            "  - CAPTIONS ergänzt die in der Datenbank gespeicherte Beschriftung jedes Feldes (DESCRIBE zeigt die Herkunft); \"-\", wenn keine gespeichert ist.\n"
+            "  - FIELDS liest nur.\n" },
+        { MessageId::FieldsUsageText, "it",
+            "Uso:\n"
+            "  FIELDS\n"
+            "  FIELDS CAPTIONS\n"
+            "  FIELDS USAGE\n"
+            "Note:\n"
+            "  - Mostra numero, nome, tipo, lunghezza e decimali dei campi dell’area corrente.\n"
+            "  - CAPTIONS aggiunge l’etichetta che il database conserva per ogni campo (DESCRIBE ne indica l’origine); \"-\" se non ce n’è.\n"
+            "  - FIELDS è di sola lettura.\n" },
+        { MessageId::FieldsNoFieldsText, "es", "(Sin campos)" },
+        { MessageId::FieldsNoFieldsText, "fr", "(Aucun champ)" },
+        { MessageId::FieldsNoFieldsText, "de", "(Keine Felder)" },
+        { MessageId::FieldsNoFieldsText, "it", "(Nessun campo)" },
+        { MessageId::FieldsColumnHeaderText, "es", "# Nombre Tipo Long Dec" },
+        { MessageId::FieldsColumnHeaderText, "fr", "# Nom Type Long Déc" },
+        { MessageId::FieldsColumnHeaderText, "de", "# Name Typ Länge Dez" },
+        { MessageId::FieldsColumnHeaderText, "it", "# Nome Tipo Lung Dec" },
+        { MessageId::FieldsDividerText, "es", "- ---- ---- --- ---" },
+        { MessageId::FieldsDividerText, "fr", "- ---- ---- --- ---" },
+        { MessageId::FieldsDividerText, "de", "- ---- ---- --- ---" },
+        { MessageId::FieldsDividerText, "it", "- ---- ---- --- ---" },
+        { MessageId::DescendUsageText, "es",
+            "Uso:\n"
+            "  DESCEND\n"
+            "  DESCEND USAGE\n" },
+        { MessageId::DescendUsageText, "fr",
+            "Utilisation :\n"
+            "  DESCEND\n"
+            "  DESCEND USAGE\n" },
+        { MessageId::DescendUsageText, "de",
+            "Verwendung:\n"
+            "  DESCEND\n"
+            "  DESCEND USAGE\n" },
+        { MessageId::DescendUsageText, "it",
+            "Uso:\n"
+            "  DESCEND\n"
+            "  DESCEND USAGE\n" },
+        { MessageId::OrderDescendingSet, "es", "Orden: DESCENDENTE." },
+        { MessageId::OrderDescendingSet, "fr", "Ordre : DÉCROISSANT." },
+        { MessageId::OrderDescendingSet, "de", "Sortierung: ABSTEIGEND." },
+        { MessageId::OrderDescendingSet, "it", "Ordinamento: DECRESCENTE." },
+        { MessageId::ColorUsageText, "es",
+            "Uso:\n"
+            "  COLOR\n"
+            "  COLOR USAGE\n"
+            "  COLOR DEFAULT\n"
+            "  COLOR GREEN\n"
+            "  COLOR AMBER\n"
+            "  COLOR TREE ON\n"
+            "  COLOR TREE OFF\n"
+            "  COLOR TREECOLOR ON\n"
+            "  COLOR TREECOLOR OFF\n"
+            "Notas:\n"
+            "  - COLOR sin argumentos muestra el tema actual y el estado de la paleta del árbol.\n"
+            "  - COLOR TREE/TREECOLOR activa o desactiva los colores del árbol.\n" },
+        { MessageId::ColorUsageText, "fr",
+            "Utilisation :\n"
+            "  COLOR\n"
+            "  COLOR USAGE\n"
+            "  COLOR DEFAULT\n"
+            "  COLOR GREEN\n"
+            "  COLOR AMBER\n"
+            "  COLOR TREE ON\n"
+            "  COLOR TREE OFF\n"
+            "  COLOR TREECOLOR ON\n"
+            "  COLOR TREECOLOR OFF\n"
+            "Remarques :\n"
+            "  - COLOR sans argument affiche le thème courant et l’état de la palette de l’arbre.\n"
+            "  - COLOR TREE/TREECOLOR active ou désactive les couleurs de l’arbre.\n" },
+        { MessageId::ColorUsageText, "de",
+            "Verwendung:\n"
+            "  COLOR\n"
+            "  COLOR USAGE\n"
+            "  COLOR DEFAULT\n"
+            "  COLOR GREEN\n"
+            "  COLOR AMBER\n"
+            "  COLOR TREE ON\n"
+            "  COLOR TREE OFF\n"
+            "  COLOR TREECOLOR ON\n"
+            "  COLOR TREECOLOR OFF\n"
+            "Hinweise:\n"
+            "  - COLOR ohne Argumente zeigt das aktuelle Farbschema und den Zustand der Baumpalette.\n"
+            "  - COLOR TREE/TREECOLOR schaltet die Baumfarben ein oder aus.\n" },
+        { MessageId::ColorUsageText, "it",
+            "Uso:\n"
+            "  COLOR\n"
+            "  COLOR USAGE\n"
+            "  COLOR DEFAULT\n"
+            "  COLOR GREEN\n"
+            "  COLOR AMBER\n"
+            "  COLOR TREE ON\n"
+            "  COLOR TREE OFF\n"
+            "  COLOR TREECOLOR ON\n"
+            "  COLOR TREECOLOR OFF\n"
+            "Note:\n"
+            "  - COLOR senza argomenti mostra il tema corrente e lo stato della tavolozza dell’albero.\n"
+            "  - COLOR TREE/TREECOLOR attiva o disattiva i colori dell’albero.\n" },
+        { MessageId::ColorStatusText, "es", "COLOR es {value}" },
+        { MessageId::ColorStatusText, "fr", "COLOR vaut {value}" },
+        { MessageId::ColorStatusText, "de", "COLOR ist {value}" },
+        { MessageId::ColorStatusText, "it", "COLOR è {value}" },
+        { MessageId::ColorTreeColorStatusText, "es", "TREECOLOR está en {value}" },
+        { MessageId::ColorTreeColorStatusText, "fr", "TREECOLOR vaut {value}" },
+        { MessageId::ColorTreeColorStatusText, "de", "TREECOLOR ist {value}" },
+        { MessageId::ColorTreeColorStatusText, "it", "TREECOLOR è {value}" },
+        { MessageId::ColorTreePaletteHeaderText, "es", "La paleta TREE se repite cada {count} niveles:" },
+        { MessageId::ColorTreePaletteHeaderText, "fr", "La palette TREE se répète tous les {count} niveaux :" },
+        { MessageId::ColorTreePaletteHeaderText, "de", "Die TREE-Palette wiederholt sich nach {count} Ebenen:" },
+        { MessageId::ColorTreePaletteHeaderText, "it", "La tavolozza TREE si ripete ogni {count} livelli:" },
+        { MessageId::ColorTreeLevelLineText, "es", "  Nivel {level}: {value}" },
+        { MessageId::ColorTreeLevelLineText, "fr", "  Niveau {level} : {value}" },
+        { MessageId::ColorTreeLevelLineText, "de", "  Ebene {level}: {value}" },
+        { MessageId::ColorTreeLevelLineText, "it", "  Livello {level}: {value}" },
+        { MessageId::ColorTreeSetStatusText, "es", "TREECOLOR configurado en {value}" },
+        { MessageId::ColorTreeSetStatusText, "fr", "TREECOLOR réglé sur {value}" },
+        { MessageId::ColorTreeSetStatusText, "de", "TREECOLOR auf {value} gesetzt" },
+        { MessageId::ColorTreeSetStatusText, "it", "TREECOLOR impostato su {value}" },
+        { MessageId::ColorSetStatusText, "es", "COLOR configurado en {value}" },
+        { MessageId::ColorSetStatusText, "fr", "COLOR réglé sur {value}" },
+        { MessageId::ColorSetStatusText, "de", "COLOR auf {value} gesetzt" },
+        { MessageId::ColorSetStatusText, "it", "COLOR impostato su {value}" },
+        { MessageId::ValidateUsageText, "es",
+            "Uso:\n"
+            "  VALIDATE USAGE\n"
+            "  VALIDATE UNIQUE USAGE\n"
+            "  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n"
+            "  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\n"
+            "  VALIDATE RULES [<field>|ALL] [FOR <condition>]\n"
+            "Ejemplos:\n"
+            "  VALIDATE UNIQUE FIELD SID\n"
+            "  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n"
+            "  VALIDATE UNIQUE FIELD SID REPAIR\n"
+            "  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\n"
+            "Notas:\n"
+            "  - REPAIR puede modificar valores de campos; úselo a propósito.\n"
+            "  - VALIDATE RULES muestra las filas que incumplen una regla de campo; no cambia nada.\n" },
+        { MessageId::ValidateUsageText, "fr",
+            "Utilisation :\n"
+            "  VALIDATE USAGE\n"
+            "  VALIDATE UNIQUE USAGE\n"
+            "  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n"
+            "  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\n"
+            "  VALIDATE RULES [<field>|ALL] [FOR <condition>]\n"
+            "Exemples :\n"
+            "  VALIDATE UNIQUE FIELD SID\n"
+            "  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n"
+            "  VALIDATE UNIQUE FIELD SID REPAIR\n"
+            "  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\n"
+            "Remarques :\n"
+            "  - REPAIR peut modifier des valeurs de champs ; utilisez-la en connaissance de cause.\n"
+            "  - VALIDATE RULES liste les lignes qui enfreignent une règle de champ ; elle ne modifie rien.\n" },
+        { MessageId::ValidateUsageText, "de",
+            "Verwendung:\n"
+            "  VALIDATE USAGE\n"
+            "  VALIDATE UNIQUE USAGE\n"
+            "  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n"
+            "  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\n"
+            "  VALIDATE RULES [<field>|ALL] [FOR <condition>]\n"
+            "Beispiele:\n"
+            "  VALIDATE UNIQUE FIELD SID\n"
+            "  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n"
+            "  VALIDATE UNIQUE FIELD SID REPAIR\n"
+            "  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\n"
+            "Hinweise:\n"
+            "  - REPAIR kann Feldwerte ändern; setzen Sie es bewusst ein.\n"
+            "  - VALIDATE RULES listet die Zeilen auf, die eine Feldregel verletzen; es ändert nichts.\n" },
+        { MessageId::ValidateUsageText, "it",
+            "Uso:\n"
+            "  VALIDATE USAGE\n"
+            "  VALIDATE UNIQUE USAGE\n"
+            "  VALIDATE UNIQUE FIELD <name> [IGNORE DELETED] [REPAIR] [REPORT TO <path>]\n"
+            "  VALIDATE UNIQUE KEY <name>|ALL [FOR <condition>]\n"
+            "  VALIDATE RULES [<field>|ALL] [FOR <condition>]\n"
+            "Esempi:\n"
+            "  VALIDATE UNIQUE FIELD SID\n"
+            "  VALIDATE UNIQUE FIELD EMAIL IGNORE DELETED\n"
+            "  VALIDATE UNIQUE FIELD SID REPAIR\n"
+            "  VALIDATE UNIQUE FIELD SID REPORT TO tmp\\sid_dupes.txt\n"
+            "Note:\n"
+            "  - REPAIR può modificare i valori dei campi; usarlo consapevolmente.\n"
+            "  - VALIDATE RULES elenca le righe che violano una regola di campo; non cambia nulla.\n" },
+        { MessageId::ValidateUnknownSubcommandText, "es", "VALIDATE: subcomando desconocido '{command}'." },
+        { MessageId::ValidateUnknownSubcommandText, "fr", "VALIDATE : sous-commande inconnue « {command} »." },
+        { MessageId::ValidateUnknownSubcommandText, "de", "VALIDATE: Unbekannter Unterbefehl „{command}“." },
+        { MessageId::ValidateUnknownSubcommandText, "it", "VALIDATE: sottocomando sconosciuto '{command}'." },
+        { MessageId::DotHelpUsageText, "es",
+            "Uso:\n"
+            "  DOTHELP\n"
+            "  DOTHELP USAGE\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>\n" },
+        { MessageId::DotHelpUsageText, "fr",
+            "Utilisation :\n"
+            "  DOTHELP\n"
+            "  DOTHELP USAGE\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>\n" },
+        { MessageId::DotHelpUsageText, "de",
+            "Verwendung:\n"
+            "  DOTHELP\n"
+            "  DOTHELP USAGE\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>\n" },
+        { MessageId::DotHelpUsageText, "it",
+            "Uso:\n"
+            "  DOTHELP\n"
+            "  DOTHELP USAGE\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>\n" },
+        { MessageId::DotHelpTitleText, "es", "REFERENCIA DE DOTTALK" },
+        { MessageId::DotHelpTitleText, "fr", "RÉFÉRENCE DOTTALK" },
+        { MessageId::DotHelpTitleText, "de", "DOTTALK-REFERENZ" },
+        { MessageId::DotHelpTitleText, "it", "GUIDA DI RIFERIMENTO DOTTALK" },
+        { MessageId::DotHelpSubtitleText, "es", "Comandos y subsistemas propios del proyecto" },
+        { MessageId::DotHelpSubtitleText, "fr", "Commandes et sous-systèmes propres au projet" },
+        { MessageId::DotHelpSubtitleText, "de", "Projekteigene Befehle und Subsysteme" },
+        { MessageId::DotHelpSubtitleText, "it", "Comandi e sottosistemi propri del progetto" },
+        { MessageId::DotHelpSearchUsageText, "es",
+            "Uso:\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>" },
+        { MessageId::DotHelpSearchUsageText, "fr",
+            "Utilisation :\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>" },
+        { MessageId::DotHelpSearchUsageText, "de",
+            "Verwendung:\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>" },
+        { MessageId::DotHelpSearchUsageText, "it",
+            "Uso:\n"
+            "  DOTHELP <term>\n"
+            "  HELP /DOT <term>" },
+        { MessageId::DotHelpMatchesTitleText, "es", "Temas de DotTalk que coinciden:" },
+        { MessageId::DotHelpMatchesTitleText, "fr", "Rubriques DotTalk correspondantes :" },
+        { MessageId::DotHelpMatchesTitleText, "de", "Passende DotTalk-Themen:" },
+        { MessageId::DotHelpMatchesTitleText, "it", "Argomenti DotTalk corrispondenti:" },
+        { MessageId::DotHelpNoTopicText, "es", "No hay ayuda de DotTalk para: {command}" },
+        { MessageId::DotHelpNoTopicText, "fr", "Aucune aide DotTalk pour : {command}" },
+        { MessageId::DotHelpNoTopicText, "de", "Keine DotTalk-Hilfe gefunden für: {command}" },
+        { MessageId::DotHelpNoTopicText, "it", "Nessuna guida DotTalk trovata per: {command}" },
+        { MessageId::DotHelpTryHelpHintText, "es", "Pruebe HELP /DOT <term> o simplemente HELP <term>." },
+        { MessageId::DotHelpTryHelpHintText, "fr", "Essayez HELP /DOT <term> ou simplement HELP <term>." },
+        { MessageId::DotHelpTryHelpHintText, "de", "Versuchen Sie HELP /DOT <term> oder einfach HELP <term>." },
+        { MessageId::DotHelpTryHelpHintText, "it", "Provare HELP /DOT <term> o semplicemente HELP <term>." },
+        { MessageId::DotHelpUnsupportedNoteText, "es", "  (documentado, pero aún sin soporte completo)" },
+        { MessageId::DotHelpUnsupportedNoteText, "fr", "  (documenté, mais pas encore entièrement pris en charge)" },
+        { MessageId::DotHelpUnsupportedNoteText, "de", "  (dokumentiert, aber noch nicht vollständig unterstützt)" },
+        { MessageId::DotHelpUnsupportedNoteText, "it", "  (documentato, ma non ancora del tutto supportato)" },
+        { MessageId::FoxHelpUsageText, "es",
+            "Uso:\n"
+            "  FOXHELP\n"
+            "  FOXHELP USAGE\n"
+            "  FOXHELP <name>\n"
+            "  FOXHELP <search>\n"
+            "  FH\n"
+            "  FH <name>\n"
+            "  FH <search>\n"
+            "Notas:\n"
+            "  - FOXHELP sin argumentos muestra el subconjunto de comandos de estilo FoxPro.\n"
+            "  - FH es un alias corto de FOXHELP.\n" },
+        { MessageId::FoxHelpUsageText, "fr",
+            "Utilisation :\n"
+            "  FOXHELP\n"
+            "  FOXHELP USAGE\n"
+            "  FOXHELP <name>\n"
+            "  FOXHELP <search>\n"
+            "  FH\n"
+            "  FH <name>\n"
+            "  FH <search>\n"
+            "Remarques :\n"
+            "  - FOXHELP sans argument liste le sous-ensemble de commandes de style FoxPro.\n"
+            "  - FH est un alias court de FOXHELP.\n" },
+        { MessageId::FoxHelpUsageText, "de",
+            "Verwendung:\n"
+            "  FOXHELP\n"
+            "  FOXHELP USAGE\n"
+            "  FOXHELP <name>\n"
+            "  FOXHELP <search>\n"
+            "  FH\n"
+            "  FH <name>\n"
+            "  FH <search>\n"
+            "Hinweise:\n"
+            "  - FOXHELP ohne Argumente listet die Auswahl der FoxPro-artigen Befehle auf.\n"
+            "  - FH ist ein kurzer Alias für FOXHELP.\n" },
+        { MessageId::FoxHelpUsageText, "it",
+            "Uso:\n"
+            "  FOXHELP\n"
+            "  FOXHELP USAGE\n"
+            "  FOXHELP <name>\n"
+            "  FOXHELP <search>\n"
+            "  FH\n"
+            "  FH <name>\n"
+            "  FH <search>\n"
+            "Note:\n"
+            "  - FOXHELP senza argomenti elenca il sottoinsieme di comandi in stile FoxPro.\n"
+            "  - FH è un alias breve di FOXHELP.\n" },
+        { MessageId::FoxHelpSubsetTitleText, "es", "Comandos de estilo FoxPro (subconjunto):" },
+        { MessageId::FoxHelpSubsetTitleText, "fr", "Commandes de style FoxPro (sous-ensemble) :" },
+        { MessageId::FoxHelpSubsetTitleText, "de", "FoxPro-artige Befehle (Auswahl):" },
+        { MessageId::FoxHelpSubsetTitleText, "it", "Comandi in stile FoxPro (sottoinsieme):" },
+        { MessageId::FoxHelpTipText, "es", "Sugerencia: FOXHELP <NAME> para más detalles, p. ej. FOXHELP INDEX" },
+        { MessageId::FoxHelpTipText, "fr", "Astuce : FOXHELP <NAME> pour plus de détails, p. ex. FOXHELP INDEX" },
+        { MessageId::FoxHelpTipText, "de", "Tipp: FOXHELP <NAME> für Einzelheiten, z. B. FOXHELP INDEX" },
+        { MessageId::FoxHelpTipText, "it", "Suggerimento: FOXHELP <NAME> per i dettagli, ad es. FOXHELP INDEX" },
+        { MessageId::FoxHelpMatchesTitleText, "es", "Coincidencias con \"{command}\":" },
+        { MessageId::FoxHelpMatchesTitleText, "fr", "Correspondances pour « {command} » :" },
+        { MessageId::FoxHelpMatchesTitleText, "de", "Treffer für „{command}“:" },
+        { MessageId::FoxHelpMatchesTitleText, "it", "Corrispondenze per \"{command}\":" },
+        { MessageId::FoxHelpNoTopicText, "es", "No hay ayuda para: {command}" },
+        { MessageId::FoxHelpNoTopicText, "fr", "Aucune aide pour : {command}" },
+        { MessageId::FoxHelpNoTopicText, "de", "Keine Hilfe gefunden für: {command}" },
+        { MessageId::FoxHelpNoTopicText, "it", "Nessuna guida trovata per: {command}" },
+        { MessageId::FoxHelpTryListHintText, "es", "Pruebe FOXHELP (sin argumentos) para ver los comandos." },
+        { MessageId::FoxHelpTryListHintText, "fr", "Essayez FOXHELP (sans argument) pour lister les commandes." },
+        { MessageId::FoxHelpTryListHintText, "de", "Versuchen Sie FOXHELP (ohne Argumente), um die Befehle aufzulisten." },
+        { MessageId::FoxHelpTryListHintText, "it", "Provare FOXHELP (senza argomenti) per elencare i comandi." },
+        { MessageId::FoxHelpUnsupportedSuffixText, "es", "[no compatible]" },
+        { MessageId::FoxHelpUnsupportedSuffixText, "fr", "[non pris en charge]" },
+        { MessageId::FoxHelpUnsupportedSuffixText, "de", "[nicht unterstützt]" },
+        { MessageId::FoxHelpUnsupportedSuffixText, "it", "[non supportato]" },
+        { MessageId::FoxStandardUsageText, "es",
+            "Uso:\n"
+            "  FOXSTANDARD USAGE\n"
+            "  FOXSTANDARD <command>\n"
+            "  FOXSTANDARD ALL\n"
+            "  FOXSTANDARD TOPICS\n"
+            "  FOXSTANDARD LIST" },
+        { MessageId::FoxStandardUsageText, "fr",
+            "Utilisation :\n"
+            "  FOXSTANDARD USAGE\n"
+            "  FOXSTANDARD <command>\n"
+            "  FOXSTANDARD ALL\n"
+            "  FOXSTANDARD TOPICS\n"
+            "  FOXSTANDARD LIST" },
+        { MessageId::FoxStandardUsageText, "de",
+            "Verwendung:\n"
+            "  FOXSTANDARD USAGE\n"
+            "  FOXSTANDARD <command>\n"
+            "  FOXSTANDARD ALL\n"
+            "  FOXSTANDARD TOPICS\n"
+            "  FOXSTANDARD LIST" },
+        { MessageId::FoxStandardUsageText, "it",
+            "Uso:\n"
+            "  FOXSTANDARD USAGE\n"
+            "  FOXSTANDARD <command>\n"
+            "  FOXSTANDARD ALL\n"
+            "  FOXSTANDARD TOPICS\n"
+            "  FOXSTANDARD LIST" },
+        { MessageId::PshellUsageText, "es",
+            "Uso:\n"
+            "  PSHELL\n"
+            "  PSHELL USAGE\n"
+            "  PSHELL LIST-CATEGORIES\n"
+            "  PSHELL <category>\n"
+            "  PSHELL <term>\n"
+            "Ejemplos:\n"
+            "  PSHELL PYTHON\n"
+            "  PSHELL PY-VENV-CREATE\n"
+            "  PSHELL CLEAN\n"
+            "Notas:\n"
+            "  - PSHELL es un comando de consulta de solo lectura; no ejecuta PowerShell.\n" },
+        { MessageId::PshellUsageText, "fr",
+            "Utilisation :\n"
+            "  PSHELL\n"
+            "  PSHELL USAGE\n"
+            "  PSHELL LIST-CATEGORIES\n"
+            "  PSHELL <category>\n"
+            "  PSHELL <term>\n"
+            "Exemples :\n"
+            "  PSHELL PYTHON\n"
+            "  PSHELL PY-VENV-CREATE\n"
+            "  PSHELL CLEAN\n"
+            "Remarques :\n"
+            "  - PSHELL est une commande de référence en lecture seule ; elle n’exécute pas PowerShell.\n" },
+        { MessageId::PshellUsageText, "de",
+            "Verwendung:\n"
+            "  PSHELL\n"
+            "  PSHELL USAGE\n"
+            "  PSHELL LIST-CATEGORIES\n"
+            "  PSHELL <category>\n"
+            "  PSHELL <term>\n"
+            "Beispiele:\n"
+            "  PSHELL PYTHON\n"
+            "  PSHELL PY-VENV-CREATE\n"
+            "  PSHELL CLEAN\n"
+            "Hinweise:\n"
+            "  - PSHELL ist ein reiner Nachschlagebefehl; PowerShell wird nicht ausgeführt.\n" },
+        { MessageId::PshellUsageText, "it",
+            "Uso:\n"
+            "  PSHELL\n"
+            "  PSHELL USAGE\n"
+            "  PSHELL LIST-CATEGORIES\n"
+            "  PSHELL <category>\n"
+            "  PSHELL <term>\n"
+            "Esempi:\n"
+            "  PSHELL PYTHON\n"
+            "  PSHELL PY-VENV-CREATE\n"
+            "  PSHELL CLEAN\n"
+            "Note:\n"
+            "  - PSHELL è un comando di consultazione in sola lettura; non esegue PowerShell.\n" },
+        { MessageId::SetVarUsageLine, "es", "Uso: SET VAR <name> = <text>" },
+        { MessageId::SetVarUsageLine, "fr", "Utilisation : SET VAR <name> = <text>" },
+        { MessageId::SetVarUsageLine, "de", "Verwendung: SET VAR <name> = <text>" },
+        { MessageId::SetVarUsageLine, "it", "Uso: SET VAR <name> = <text>" },
+        { MessageId::ShowVarUsageLine, "es", "Uso: SHOW VAR [<name>]" },
+        { MessageId::ShowVarUsageLine, "fr", "Utilisation : SHOW VAR [<name>]" },
+        { MessageId::ShowVarUsageLine, "de", "Verwendung: SHOW VAR [<name>]" },
+        { MessageId::ShowVarUsageLine, "it", "Uso: SHOW VAR [<name>]" },
+        { MessageId::ClearVarUsageLine, "es", "Uso: CLEAR VAR <name|ALL>" },
+        { MessageId::ClearVarUsageLine, "fr", "Utilisation : CLEAR VAR <name|ALL>" },
+        { MessageId::ClearVarUsageLine, "de", "Verwendung: CLEAR VAR <name|ALL>" },
+        { MessageId::ClearVarUsageLine, "it", "Uso: CLEAR VAR <name|ALL>" },
+        { MessageId::VarInvalidName, "es", "nombre no válido: {name}" },
+        { MessageId::VarInvalidName, "fr", "nom non valide : {name}" },
+        { MessageId::VarInvalidName, "de", "ungültiger Name: {name}" },
+        { MessageId::VarInvalidName, "it", "nome non valido: {name}" },
+        { MessageId::VarBangEvalError, "es", "{detail}" },
+        { MessageId::VarBangEvalError, "fr", "{detail}" },
+        { MessageId::VarBangEvalError, "de", "{detail}" },
+        { MessageId::VarBangEvalError, "it", "{detail}" },
+        { MessageId::VarsDefinedCount, "es", "VARS: definidas: {count}." },
+        { MessageId::VarsDefinedCount, "fr", "VARS : définies : {count}." },
+        { MessageId::VarsDefinedCount, "de", "VARS: definiert: {count}." },
+        { MessageId::VarsDefinedCount, "it", "VARS: definite: {count}." },
+        { MessageId::VarNotDefined, "es", "VAR no definida: {name}" },
+        { MessageId::VarNotDefined, "fr", "VAR non définie : {name}" },
+        { MessageId::VarNotDefined, "de", "VAR nicht definiert: {name}" },
+        { MessageId::VarNotDefined, "it", "VAR non definita: {name}" },
+        { MessageId::VarCommandUsageLine, "es", "Uso: SET VAR | SHOW VAR | CLEAR VAR" },
+        { MessageId::VarCommandUsageLine, "fr", "Utilisation : SET VAR | SHOW VAR | CLEAR VAR" },
+        { MessageId::VarCommandUsageLine, "de", "Verwendung: SET VAR | SHOW VAR | CLEAR VAR" },
+        { MessageId::VarCommandUsageLine, "it", "Uso: SET VAR | SHOW VAR | CLEAR VAR" },
+        { MessageId::AggsFamilyTitle, "es", "Verbos de agregación gestionados por AGGS" },
+        { MessageId::AggsFamilyTitle, "fr", "Verbes d’agrégation gérés par AGGS" },
+        { MessageId::AggsFamilyTitle, "de", "Von AGGS verwaltete Aggregatbefehle" },
+        { MessageId::AggsFamilyTitle, "it", "Verbi di aggregazione gestiti da AGGS" },
+        { MessageId::AggsDirectVerbsTitle, "es", "Verbos de agregación directos:" },
+        { MessageId::AggsDirectVerbsTitle, "fr", "Verbes d’agrégation directs :" },
+        { MessageId::AggsDirectVerbsTitle, "de", "Direkte Aggregatbefehle:" },
+        { MessageId::AggsDirectVerbsTitle, "it", "Verbi di aggregazione diretti:" },
+        { MessageId::AggUsageHeading, "es", "uso:" },
+        { MessageId::AggUsageHeading, "fr", "utilisation :" },
+        { MessageId::AggUsageHeading, "de", "Verwendung:" },
+        { MessageId::AggUsageHeading, "it", "uso:" },
+        { MessageId::AggErrorDetail, "es", "error: {detail}" },
+        { MessageId::AggErrorDetail, "fr", "erreur : {detail}" },
+        { MessageId::AggErrorDetail, "de", "Fehler: {detail}" },
+        { MessageId::AggErrorDetail, "it", "errore: {detail}" },
+        { MessageId::AggsOwnerNote, "es", "AGGS se encarga de la ayuda de estos verbos de agregación." },
+        { MessageId::AggsOwnerNote, "fr", "AGGS est responsable de l’aide de ces verbes d’agrégation." },
+        { MessageId::AggsOwnerNote, "de", "AGGS ist für die Hilfe zu diesen Aggregatbefehlen zuständig." },
+        { MessageId::AggsOwnerNote, "it", "AGGS è responsabile della guida di questi verbi di aggregazione." },
+        { MessageId::AggsDirectAliasNote, "es", "SUM, AVG, MIN y MAX directos son alias de comando para el uso normal." },
+        { MessageId::AggsDirectAliasNote, "fr", "SUM, AVG, MIN et MAX en direct sont des alias de commande pour l’usage courant." },
+        { MessageId::AggsDirectAliasNote, "de", "SUM, AVG, MIN und MAX sind Befehlsaliasse für den normalen Gebrauch." },
+        { MessageId::AggsDirectAliasNote, "it", "SUM, AVG, MIN e MAX diretti sono alias di comando per l’uso normale." },
+        { MessageId::AggsForWhereAcceptedNote, "es", "Tanto FOR como WHERE pueden introducir la condición." },
+        { MessageId::AggsForWhereAcceptedNote, "fr", "FOR et WHERE peuvent tous deux introduire la condition." },
+        { MessageId::AggsForWhereAcceptedNote, "de", "Die Bedingung kann mit FOR oder WHERE eingeleitet werden." },
+        { MessageId::AggsForWhereAcceptedNote, "it", "Sia FOR sia WHERE possono introdurre la condizione." },
+        { MessageId::AggsDeletedOnlyNote, "es", "DELETED limita el cálculo a los registros eliminados." },
+        { MessageId::AggsDeletedOnlyNote, "fr", "DELETED limite l’agrégat aux enregistrements supprimés." },
+        { MessageId::AggsDeletedOnlyNote, "de", "DELETED beschränkt das Aggregat auf gelöschte Datensätze." },
+        { MessageId::AggsDeletedOnlyNote, "it", "DELETED limita l’aggregazione ai record eliminati." },
+        { MessageId::AggsNotDeletedOnlyNote, "es", "NOT DELETED y !DELETED limitan el cálculo a los registros visibles, no eliminados." },
+        { MessageId::AggsNotDeletedOnlyNote, "fr", "NOT DELETED et !DELETED limitent l’agrégat aux enregistrements visibles, non supprimés." },
+        { MessageId::AggsNotDeletedOnlyNote, "de", "NOT DELETED und !DELETED beschränken das Aggregat auf sichtbare, nicht gelöschte Datensätze." },
+        { MessageId::AggsNotDeletedOnlyNote, "it", "NOT DELETED e !DELETED limitano l’aggregazione ai record visibili, non eliminati." },
+        { MessageId::AggsCursorRestoreNote, "es", "Tras el recorrido se restaura el cursor siempre que es posible." },
+        { MessageId::AggsCursorRestoreNote, "fr", "Après le parcours, le curseur est rétabli dans la mesure du possible." },
+        { MessageId::AggsCursorRestoreNote, "de", "Nach dem Durchlauf wird der Cursor nach Möglichkeit zurückgesetzt." },
+        { MessageId::AggsCursorRestoreNote, "it", "Dopo la scansione il cursore viene ripristinato quando possibile." },
+        { MessageId::AggsReadOnlyNote, "es", "Las agregaciones muestran valores; no modifican los datos de la tabla." },
+        { MessageId::AggsReadOnlyNote, "fr", "Les agrégats affichent des valeurs ; ils ne modifient pas les données de la table." },
+        { MessageId::AggsReadOnlyNote, "de", "Aggregate zeigen Werte an; sie ändern keine Tabellendaten." },
+        { MessageId::AggsReadOnlyNote, "it", "Le aggregazioni mostrano valori; non modificano i dati della tabella." },
+        { MessageId::AggUsageOwnerNote, "es", "AGGS se encarga de esta ayuda." },
+        { MessageId::AggUsageOwnerNote, "fr", "AGGS est responsable de cette aide." },
+        { MessageId::AggUsageOwnerNote, "de", "AGGS ist für diese Hilfe zuständig." },
+        { MessageId::AggUsageOwnerNote, "it", "AGGS è responsabile di questa guida." },
+        { MessageId::AggUsageDirectVerbNote, "es", "{verb} es el verbo de agregación directo para el uso normal en la línea de comandos." },
+        { MessageId::AggUsageDirectVerbNote, "fr", "{verb} est le verbe d’agrégation direct pour l’usage courant en ligne de commande." },
+        { MessageId::AggUsageDirectVerbNote, "de", "{verb} ist der direkte Aggregatbefehl für den normalen Gebrauch in der Befehlszeile." },
+        { MessageId::AggUsageDirectVerbNote, "it", "{verb} è il verbo di aggregazione diretto per l’uso normale da riga di comando." },
+        { MessageId::AggUsageReadOnlyNote, "es", "Esta agregación muestra un valor y no modifica los datos de la tabla." },
+        { MessageId::AggUsageReadOnlyNote, "fr", "Cet agrégat affiche une valeur et ne modifie pas les données de la table." },
+        { MessageId::AggUsageReadOnlyNote, "de", "Dieses Aggregat zeigt einen Wert an und ändert keine Tabellendaten." },
+        { MessageId::AggUsageReadOnlyNote, "it", "Questa aggregazione mostra un valore e non modifica i dati della tabella." },
+        { MessageId::AboutUsageLine, "es", "ABOUT" },
+        { MessageId::AboutUsageLine, "fr", "ABOUT" },
+        { MessageId::AboutUsageLine, "de", "ABOUT" },
+        { MessageId::AboutUsageLine, "it", "ABOUT" },
+        { MessageId::AboutUsageUsageLine, "es", "ABOUT USAGE" },
+        { MessageId::AboutUsageUsageLine, "fr", "ABOUT USAGE" },
+        { MessageId::AboutUsageUsageLine, "de", "ABOUT USAGE" },
+        { MessageId::AboutUsageUsageLine, "it", "ABOUT USAGE" },
+        { MessageId::AboutPage1Text, "es",
+            "ABOUT - Página 1 de 2\n"
+            "=====================\n"
+            "\n"
+            "DotTalk++\n"
+            "\n"
+            "Autor\n"
+            " Derald Grimwood\n"
+            "\n"
+            "Dedicado a\n"
+            " Kathy Grimwood\n"
+            "\n"
+            "Proyecto\n"
+            " DotTalk++ es un motor de bases de datos y una consola de comandos en C++ moderno, inspirados en xBase.\n"
+            "\n"
+            "Herencia\n"
+            " El modelo de comandos de DotTalk++ se inspira en la familia clásica xBase\n"
+            " de lenguajes de bases de datos:\n"
+            "\n"
+            " dBase - una de las primeras consolas interactivas de bases de datos\n"
+            " Clipper - sistemas xBase compilados\n"
+            " FoxPro - navegación relacional y consultas basadas en índices\n"
+            "\n"
+            " DotTalk++ conserva muchos de los comandos y formas de trabajo conocidos de\n"
+            " esos sistemas y los amplía con:\n"
+            "\n"
+            " catálogos de ayuda modernos\n"
+            " recorrido relacional (REL ENUM)\n"
+            " proyección de tuplas\n"
+            " scripts y automatización\n"
+            "\n"
+            " DotTalk++ combina además el modelo interactivo de xBase con el de las\n"
+            " aplicaciones compiladas. Como dBase y FoxPro, ofrece una consola de\n"
+            " comandos para explorar los datos en vivo. Como Clipper, se puede ampliar\n"
+            " en el código fuente y compilar. También está organizado en bibliotecas\n"
+            " modulares bajo la consola, entre ellas xbase y xindex.\n"
+            "\n"
+            "Historia\n"
+            " El proyecto se remonta a 1993, cuando Derald Grimwood escribió un pequeño\n"
+            " programa de bases de datos en ANSI C como sistema práctico y experimental,\n"
+            " con registros de longitud fija y un árbol B sencillo en memoria.\n"
+            "\n"
+            " En 2025 se retomó aquel trabajo como base conceptual de una reconstrucción\n"
+            " moderna de 64 bits en C++. El resultado fue DotTalk++:\n"
+            " no una adaptación directa, sino una reimplementación más amplia.\n"
+            "\n"
+            "Orientación actual\n"
+            " DotTalk++ quiere conservar la claridad del modelo de interacción de xBase\n"
+            " y hacer que el motor sirva para la experimentación y la enseñanza\n"
+            " modernas.\n"
+            "\n"
+            " Está pensado para servir como:\n"
+            " - motor de bases de datos DBF operativo\n"
+            " - entorno de exploración relacional\n"
+            " - consola de scripts y automatización\n"
+            " - sistema para enseñar conceptos de bases de datos\n"
+            "\n"
+            " Internamente, DotTalk++ está organizado además como un sistema modular:\n"
+            " - xbase : biblioteca central de DBF, tablas y ejecución\n"
+            " - xindex : biblioteca de índices\n"
+            " - dottalk : consola de comandos y entorno interactivo\n"
+            "\n"
+            " En este sentido, DotTalk++ se sitúa entre FoxPro y Clipper:\n"
+            " - interactivo y con estado, como FoxPro\n"
+            " - ampliable y compilable, como Clipper\n"
+            "\n"
+            "Filosofía de diseño\n"
+            " DotTalk++ es interactivo y conserva el estado a propósito.\n"
+            "\n"
+            " Muestra directamente conceptos importantes de la ejecución, entre ellos:\n"
+            " - el área de trabajo actual\n"
+            " - el puntero de registro actual\n"
+            " - el orden o índice activo\n"
+            " - el filtro activo\n"
+            " - el grafo de relaciones\n"
+            " - el estado del búfer\n"
+            "\n"
+            " El objetivo es que el comportamiento de la base de datos se vea y se entienda\n"
+            " mientras se usa, en vez de ocultarlo tras abstracciones.\n"
+            "\n"
+            "Modelo de trabajo\n"
+            " DotTalk++ puede entenderse como cuatro capas que cooperan:\n"
+            "\n"
+            " 1. Capa de comandos - comandos interactivos y scripts\n"
+            " 2. Capa de datos - tablas, registros, campos, índices\n"
+            " 3. Capa de lógica - expresiones, predicados, control de flujo\n"
+            " 4. Capa de proyección - LIST, SMARTLIST, TUPLE, REL ENUM, exploradores\n"
+            "\n"
+            "Entorno de ejecución\n"
+            " Familia SO  : {os_family}\n"
+            " Arquitectura: {arch}\n"
+            " Norma C++   : {cpp_standard}\n"
+            " Compilador  : {compiler}\n"
+            "\n"
+            "Años\n"
+            " Origen: 1993, ANSI C\n"
+            " Recuperación / reconstrucción moderna en C++ x64: 2025-\n"
+            "\n"
+            "Resumen\n"
+            " DotTalk++ honra la tradición de xBase y la lleva a un motor de bases de datos\n"
+            " moderno, útil para enseñar y para experimentar.\n"
+            "\n"
+            " Las interfaces de usuario cambian, los lenguajes cambian, pero los principios fundamentales de las bases de datos permanecen constantes. -- Derald Grimwood" },
+        { MessageId::AboutPage1Text, "fr",
+            "ABOUT - Page 1 sur 2\n"
+            "====================\n"
+            "\n"
+            "DotTalk++\n"
+            "\n"
+            "Auteur\n"
+            " Derald Grimwood\n"
+            "\n"
+            "Dédié à\n"
+            " Kathy Grimwood\n"
+            "\n"
+            "Projet\n"
+            " DotTalk++ est un moteur de base de données et un interpréteur de commandes en C++ moderne, inspirés de xBase.\n"
+            "\n"
+            "Héritage\n"
+            " Le modèle de commandes de DotTalk++ s’inspire de la lignée xBase classique\n"
+            " des langages de base de données :\n"
+            "\n"
+            " dBase - l’un des premiers interpréteurs interactifs de base de données\n"
+            " Clipper - systèmes xBase compilés\n"
+            " FoxPro - navigation relationnelle et requêtes fondées sur les index\n"
+            "\n"
+            " DotTalk++ conserve bon nombre des commandes et méthodes de travail connues de\n"
+            " ces systèmes, tout en les étendant avec :\n"
+            "\n"
+            " des catalogues d’aide modernes\n"
+            " le parcours relationnel (REL ENUM)\n"
+            " la projection de tuples\n"
+            " les scripts et l’automatisation\n"
+            "\n"
+            " DotTalk++ réunit aussi le modèle interactif de xBase et celui des\n"
+            " applications compilées. Comme dBase et FoxPro, il offre un interpréteur\n"
+            " de commandes pour explorer les données en direct. Comme Clipper, il peut\n"
+            " être étendu par le code source et compilé. Sous l’interpréteur, il est\n"
+            " structuré en bibliothèques modulaires, dont xbase et xindex.\n"
+            "\n"
+            "Histoire\n"
+            " Le projet remonte à 1993, lorsque Derald Grimwood écrivit un petit\n"
+            " programme de base de données en ANSI C, système à la fois pratique et\n"
+            " expérimental, avec enregistrements de longueur fixe et arbre B en mémoire.\n"
+            "\n"
+            " En 2025, ce travail fut repris comme base conceptuelle d’une refonte\n"
+            " moderne en C++ 64 bits. Le résultat est devenu DotTalk++ :\n"
+            " non un simple portage, mais une réécriture plus vaste et plus complète.\n"
+            "\n"
+            "Orientation actuelle\n"
+            " DotTalk++ veut conserver la clarté du modèle d’interaction de xBase tout\n"
+            " en rendant le moteur adapté à l’expérimentation et à l’enseignement\n"
+            " d’aujourd’hui.\n"
+            "\n"
+            " Il est conçu pour servir :\n"
+            " - de moteur de base de données DBF opérationnel\n"
+            " - d’environnement d’exploration relationnelle\n"
+            " - d’interpréteur de scripts et d’automatisation\n"
+            " - de système d’enseignement des bases de données\n"
+            "\n"
+            " En interne, DotTalk++ est aussi organisé en système modulaire :\n"
+            " - xbase : bibliothèque centrale DBF, tables et exécution\n"
+            " - xindex : bibliothèque d’indexation\n"
+            " - dottalk : interpréteur de commandes et environnement interactif\n"
+            "\n"
+            " En ce sens, DotTalk++ se situe entre FoxPro et Clipper :\n"
+            " - interactif et avec état, comme FoxPro\n"
+            " - extensible et compilable, comme Clipper\n"
+            "\n"
+            "Philosophie de conception\n"
+            " DotTalk++ est volontairement interactif et avec état.\n"
+            "\n"
+            " Il expose directement des notions importantes de l’exécution, dont :\n"
+            " - la zone de travail courante\n"
+            " - le pointeur d’enregistrement courant\n"
+            " - l’ordre ou l’index actif\n"
+            " - le filtre actif\n"
+            " - le graphe des relations\n"
+            " - l’état des tampons\n"
+            "\n"
+            " Le but est de rendre le comportement de la base visible et compréhensible\n"
+            " pendant l’utilisation, plutôt que de le cacher derrière l’abstraction.\n"
+            "\n"
+            "Modèle de travail\n"
+            " DotTalk++ peut se comprendre comme quatre couches qui coopèrent :\n"
+            "\n"
+            " 1. Couche de commandes - commandes interactives et scripts\n"
+            " 2. Couche de données - tables, enregistrements, champs, index\n"
+            " 3. Couche logique - expressions, prédicats, contrôle de flux\n"
+            " 4. Couche de projection - LIST, SMARTLIST, TUPLE, REL ENUM, navigateurs\n"
+            "\n"
+            "Environnement d’exécution\n"
+            " Famille OS  : {os_family}\n"
+            " Architecture: {arch}\n"
+            " Norme C++   : {cpp_standard}\n"
+            " Compilateur : {compiler}\n"
+            "\n"
+            "Années\n"
+            " Origine : 1993, ANSI C\n"
+            " Reprise / refonte moderne en C++ x64 : 2025-\n"
+            "\n"
+            "Résumé\n"
+            " DotTalk++ honore la tradition xBase et la prolonge en un moteur de base de\n"
+            " données moderne, propice à l’enseignement et à l’expérimentation.\n"
+            "\n"
+            " Les interfaces utilisateur changent, les langages changent, mais les principes fondamentaux des bases de données restent constants. -- Derald Grimwood" },
+        { MessageId::AboutPage1Text, "de",
+            "ABOUT - Seite 1 von 2\n"
+            "=====================\n"
+            "\n"
+            "DotTalk++\n"
+            "\n"
+            "Autor\n"
+            " Derald Grimwood\n"
+            "\n"
+            "Gewidmet\n"
+            " Kathy Grimwood\n"
+            "\n"
+            "Projekt\n"
+            " DotTalk++ ist eine von xBase inspirierte Datenbank-Laufzeit und Befehlsshell in modernem C++.\n"
+            "\n"
+            "Herkunft\n"
+            " Das Befehlsmodell von DotTalk++ ist von der klassischen xBase-Familie der\n"
+            " Datenbanksprachen inspiriert:\n"
+            "\n"
+            " dBase - eine frühe interaktive Datenbank-Shell\n"
+            " Clipper - kompilierte xBase-Systeme\n"
+            " FoxPro - relationale Navigation und indexgestützte Abfragen\n"
+            "\n"
+            " DotTalk++ bewahrt viele vertraute Befehle und Arbeitsweisen dieser Systeme\n"
+            " und erweitert sie um:\n"
+            "\n"
+            " moderne Hilfekataloge\n"
+            " relationales Durchlaufen (REL ENUM)\n"
+            " Tupelprojektion\n"
+            " Skripte und Automatisierung\n"
+            "\n"
+            " DotTalk++ verbindet außerdem das interaktive xBase-Modell mit dem Modell\n"
+            " kompilierter Anwendungen. Wie dBase und FoxPro bietet es eine direkte\n"
+            " Befehlsshell zum Erkunden der Daten. Wie Clipper lässt es sich im Quellcode\n"
+            " erweitern und kompilieren. Unter der Shell ist es zudem in modulare\n"
+            " Laufzeitbibliotheken gegliedert, darunter xbase und xindex.\n"
+            "\n"
+            "Geschichte\n"
+            " Das Projekt geht auf das Jahr 1993 zurück, als Derald Grimwood ein kleines\n"
+            " Datenbankprogramm in ANSI C als praktisches und experimentelles System\n"
+            " schrieb, mit Datensätzen fester Länge und einem einfachen B-Baum im Speicher.\n"
+            "\n"
+            " 2025 wurde diese frühere Arbeit wieder aufgenommen und diente als Grundlage\n"
+            " für eine moderne 64-Bit-Neufassung in C++. Daraus wurde DotTalk++:\n"
+            " keine direkte Portierung, sondern eine breitere Neuimplementierung.\n"
+            "\n"
+            "Aktuelle Ausrichtung\n"
+            " DotTalk++ will die Klarheit des xBase-Bedienmodells bewahren und die Engine\n"
+            " zugleich für modernes Experimentieren und für den Unterricht\n"
+            " geeignet machen.\n"
+            "\n"
+            " Es soll dienen als:\n"
+            " - funktionsfähige DBF-Datenbank-Laufzeit\n"
+            " - Umgebung zum Erkunden von Relationen\n"
+            " - Shell für Skripte und Automatisierung\n"
+            " - Lehrsystem für Datenbankkonzepte\n"
+            "\n"
+            " Intern ist DotTalk++ zudem als modulares System aufgebaut:\n"
+            " - xbase : Kernbibliothek für DBF, Tabellen und Laufzeit\n"
+            " - xindex : Indexbibliothek\n"
+            " - dottalk : Befehlsshell und interaktive Umgebung\n"
+            "\n"
+            " In diesem Sinn steht DotTalk++ zwischen FoxPro und Clipper:\n"
+            " - interaktiv und zustandsbehaftet wie FoxPro\n"
+            " - erweiterbar und kompilierbar wie Clipper\n"
+            "\n"
+            "Entwurfsphilosophie\n"
+            " DotTalk++ ist bewusst zustandsbehaftet und interaktiv.\n"
+            "\n"
+            " Es macht wichtige Laufzeitkonzepte direkt sichtbar, darunter:\n"
+            " - den aktuellen Arbeitsbereich\n"
+            " - den aktuellen Datensatzzeiger\n"
+            " - die aktive Sortierung oder den aktiven Index\n"
+            " - den aktiven Filter\n"
+            " - den Relationsgraphen\n"
+            " - den Pufferzustand\n"
+            "\n"
+            " Ziel ist es, das Verhalten der Datenbank im laufenden Betrieb sichtbar und\n"
+            " verständlich zu machen, statt es hinter Abstraktion zu verbergen.\n"
+            "\n"
+            "Arbeitsmodell\n"
+            " DotTalk++ lässt sich als vier zusammenarbeitende Schichten verstehen:\n"
+            "\n"
+            " 1. Befehlsschicht - interaktive Befehle und Skripte\n"
+            " 2. Datenschicht - Tabellen, Datensätze, Felder, Indizes\n"
+            " 3. Logikschicht - Ausdrücke, Prädikate, Ablaufsteuerung\n"
+            " 4. Projektionsschicht - LIST, SMARTLIST, TUPLE, REL ENUM, Browser\n"
+            "\n"
+            "Laufzeitumgebung\n"
+            " OS-Familie  : {os_family}\n"
+            " Architektur : {arch}\n"
+            " C++-Standard: {cpp_standard}\n"
+            " Compiler    : {compiler}\n"
+            "\n"
+            "Jahre\n"
+            " Ursprung: 1993, ANSI C\n"
+            " Wiederaufnahme / moderne Neufassung in C++ x64: 2025-\n"
+            "\n"
+            "Zusammenfassung\n"
+            " DotTalk++ ehrt die xBase-Tradition und führt sie weiter zu einer modernen,\n"
+            " lehrtauglichen und experimentierfreundlichen Datenbank-Laufzeit.\n"
+            "\n"
+            " Benutzeroberflächen ändern sich, Sprachen ändern sich, doch die zugrunde liegenden Datenbankprinzipien bleiben gleich. -- Derald Grimwood" },
+        { MessageId::AboutPage1Text, "it",
+            "ABOUT - Pagina 1 di 2\n"
+            "=====================\n"
+            "\n"
+            "DotTalk++\n"
+            "\n"
+            "Autore\n"
+            " Derald Grimwood\n"
+            "\n"
+            "Dedicato a\n"
+            " Kathy Grimwood\n"
+            "\n"
+            "Progetto\n"
+            " DotTalk++ è un motore di database e una shell dei comandi in C++ moderno, ispirati a xBase.\n"
+            "\n"
+            "Eredità\n"
+            " Il modello di comandi di DotTalk++ si ispira alla classica famiglia xBase\n"
+            " dei linguaggi per database:\n"
+            "\n"
+            " dBase - una delle prime shell interattive per database\n"
+            " Clipper - sistemi xBase compilati\n"
+            " FoxPro - navigazione relazionale e interrogazioni basate sugli indici\n"
+            "\n"
+            " DotTalk++ conserva molti dei comandi e dei modi di lavorare già noti di\n"
+            " questi sistemi e li estende con:\n"
+            "\n"
+            " cataloghi di guida moderni\n"
+            " attraversamento relazionale (REL ENUM)\n"
+            " proiezione di tuple\n"
+            " script e automazione\n"
+            "\n"
+            " DotTalk++ unisce inoltre il modello interattivo di xBase e quello delle\n"
+            " applicazioni compilate. Come dBase e FoxPro, offre una shell dei comandi\n"
+            " per esplorare i dati dal vivo. Come Clipper, può essere esteso nel codice\n"
+            " sorgente e compilato. Sotto la shell è inoltre strutturato in librerie\n"
+            " modulari, tra cui xbase e xindex.\n"
+            "\n"
+            "Storia\n"
+            " Il progetto risale al 1993, quando Derald Grimwood scrisse un piccolo\n"
+            " programma di database in ANSI C come sistema pratico e sperimentale,\n"
+            " con record a lunghezza fissa e un semplice albero B in memoria.\n"
+            "\n"
+            " Nel 2025 quel lavoro fu ripreso come base concettuale di una ricostruzione\n"
+            " moderna a 64 bit in C++. Il risultato divenne DotTalk++:\n"
+            " non un semplice porting, ma una riscrittura più ampia ed estesa.\n"
+            "\n"
+            "Direzione attuale\n"
+            " DotTalk++ vuole conservare la chiarezza del modello di interazione di xBase\n"
+            " e rendere il motore adatto alla sperimentazione e alla didattica\n"
+            " moderne.\n"
+            "\n"
+            " È pensato per servire come:\n"
+            " - motore di database DBF funzionante\n"
+            " - ambiente di esplorazione relazionale\n"
+            " - shell per script e automazione\n"
+            " - sistema didattico sui concetti dei database\n"
+            "\n"
+            " Internamente, DotTalk++ è anche organizzato come sistema modulare:\n"
+            " - xbase : libreria centrale per DBF, tabelle ed esecuzione\n"
+            " - xindex : libreria di indicizzazione\n"
+            " - dottalk : shell dei comandi e ambiente interattivo\n"
+            "\n"
+            " In questo senso, DotTalk++ si colloca tra FoxPro e Clipper:\n"
+            " - interattivo e con stato, come FoxPro\n"
+            " - estensibile e compilabile, come Clipper\n"
+            "\n"
+            "Filosofia di progettazione\n"
+            " DotTalk++ è volutamente interattivo e con stato.\n"
+            "\n"
+            " Rende direttamente visibili concetti importanti dell’esecuzione, tra cui:\n"
+            " - l’area di lavoro corrente\n"
+            " - il puntatore al record corrente\n"
+            " - l’ordinamento o indice attivo\n"
+            " - il filtro attivo\n"
+            " - il grafo delle relazioni\n"
+            " - lo stato del buffer\n"
+            "\n"
+            " L’obiettivo è rendere visibile e comprensibile il comportamento del database\n"
+            " durante l’uso, invece di nasconderlo dietro l’astrazione.\n"
+            "\n"
+            "Modello di lavoro\n"
+            " DotTalk++ si può intendere come quattro livelli che cooperano:\n"
+            "\n"
+            " 1. Livello dei comandi - comandi interattivi e script\n"
+            " 2. Livello dei dati - tabelle, record, campi, indici\n"
+            " 3. Livello logico - espressioni, predicati, controllo di flusso\n"
+            " 4. Livello di proiezione - LIST, SMARTLIST, TUPLE, REL ENUM, browser\n"
+            "\n"
+            "Ambiente di esecuzione\n"
+            " Famiglia SO : {os_family}\n"
+            " Architettura: {arch}\n"
+            " Standard C++: {cpp_standard}\n"
+            " Compilatore : {compiler}\n"
+            "\n"
+            "Anni\n"
+            " Origine: 1993, ANSI C\n"
+            " Ripresa / ricostruzione moderna in C++ x64: 2025-\n"
+            "\n"
+            "Riepilogo\n"
+            " DotTalk++ onora la tradizione xBase e la estende in un motore di database\n"
+            " moderno, adatto all’insegnamento e alla sperimentazione.\n"
+            "\n"
+            " Le interfacce utente cambiano, i linguaggi cambiano, ma i principi di fondo dei database restano costanti. -- Derald Grimwood" },
+        { MessageId::AboutPage2Title, "es", "ABOUT - Página 2 de 2" },
+        { MessageId::AboutPage2Title, "fr", "ABOUT - Page 2 sur 2" },
+        { MessageId::AboutPage2Title, "de", "ABOUT - Seite 2 von 2" },
+        { MessageId::AboutPage2Title, "it", "ABOUT - Pagina 2 di 2" },
+        { MessageId::AboutSectionApplication, "es", "Aplicación" },
+        { MessageId::AboutSectionApplication, "fr", "Application" },
+        { MessageId::AboutSectionApplication, "de", "Anwendung" },
+        { MessageId::AboutSectionApplication, "it", "Applicazione" },
+        { MessageId::AboutSectionOperatingSystem, "es", "Sistema operativo" },
+        { MessageId::AboutSectionOperatingSystem, "fr", "Système d’exploitation" },
+        { MessageId::AboutSectionOperatingSystem, "de", "Betriebssystem" },
+        { MessageId::AboutSectionOperatingSystem, "it", "Sistema operativo" },
+        { MessageId::AboutSectionHardware, "es", "Hardware" },
+        { MessageId::AboutSectionHardware, "fr", "Matériel" },
+        { MessageId::AboutSectionHardware, "de", "Hardware" },
+        { MessageId::AboutSectionHardware, "it", "Hardware" },
+        { MessageId::AboutSectionStorage, "es", "Almacenamiento" },
+        { MessageId::AboutSectionStorage, "fr", "Stockage" },
+        { MessageId::AboutSectionStorage, "de", "Speicher" },
+        { MessageId::AboutSectionStorage, "it", "Archiviazione" },
+        { MessageId::AboutSectionConsole, "es", "Consola" },
+        { MessageId::AboutSectionConsole, "fr", "Console" },
+        { MessageId::AboutSectionConsole, "de", "Konsole" },
+        { MessageId::AboutSectionConsole, "it", "Console" },
+        { MessageId::AboutSectionNetwork, "es", "Red" },
+        { MessageId::AboutSectionNetwork, "fr", "Réseau" },
+        { MessageId::AboutSectionNetwork, "de", "Netzwerk" },
+        { MessageId::AboutSectionNetwork, "it", "Rete" },
+        { MessageId::AboutSectionCurrentSession, "es", "Sesión actual" },
+        { MessageId::AboutSectionCurrentSession, "fr", "Session courante" },
+        { MessageId::AboutSectionCurrentSession, "de", "Aktuelle Sitzung" },
+        { MessageId::AboutSectionCurrentSession, "it", "Sessione corrente" },
+        { MessageId::AboutKeyName, "es", "Nombre" },
+        { MessageId::AboutKeyName, "fr", "Nom" },
+        { MessageId::AboutKeyName, "de", "Name" },
+        { MessageId::AboutKeyName, "it", "Nome" },
+        { MessageId::AboutKeyBuildMode, "es", "Modo compilación" },
+        { MessageId::AboutKeyBuildMode, "fr", "Mode compilation" },
+        { MessageId::AboutKeyBuildMode, "de", "Build-Modus" },
+        { MessageId::AboutKeyBuildMode, "it", "Modalità build" },
+        { MessageId::AboutKeyBuildDate, "es", "Compilado el" },
+        { MessageId::AboutKeyBuildDate, "fr", "Compilé le" },
+        { MessageId::AboutKeyBuildDate, "de", "Build-Datum" },
+        { MessageId::AboutKeyBuildDate, "it", "Compilato il" },
+        { MessageId::AboutKeyArchitecture, "es", "Arquitectura" },
+        { MessageId::AboutKeyArchitecture, "fr", "Architecture" },
+        { MessageId::AboutKeyArchitecture, "de", "Architektur" },
+        { MessageId::AboutKeyArchitecture, "it", "Architettura" },
+        { MessageId::AboutKeyCompiler, "es", "Compilador" },
+        { MessageId::AboutKeyCompiler, "fr", "Compilateur" },
+        { MessageId::AboutKeyCompiler, "de", "Compiler" },
+        { MessageId::AboutKeyCompiler, "it", "Compilatore" },
+        { MessageId::AboutKeyCppStd, "es", "Norma C++" },
+        { MessageId::AboutKeyCppStd, "fr", "Norme C++" },
+        { MessageId::AboutKeyCppStd, "de", "C++-Standard" },
+        { MessageId::AboutKeyCppStd, "it", "Standard C++" },
+        { MessageId::AboutKeyOs, "es", "SO" },
+        { MessageId::AboutKeyOs, "fr", "OS" },
+        { MessageId::AboutKeyOs, "de", "OS" },
+        { MessageId::AboutKeyOs, "it", "SO" },
+        { MessageId::AboutKeyCpuThreads, "es", "Hilos de CPU" },
+        { MessageId::AboutKeyCpuThreads, "fr", "Threads CPU" },
+        { MessageId::AboutKeyCpuThreads, "de", "CPU-Threads" },
+        { MessageId::AboutKeyCpuThreads, "it", "Thread CPU" },
+        { MessageId::AboutKeyInstalledRam, "es", "RAM instalada" },
+        { MessageId::AboutKeyInstalledRam, "fr", "RAM installée" },
+        { MessageId::AboutKeyInstalledRam, "de", "RAM installiert" },
+        { MessageId::AboutKeyInstalledRam, "it", "RAM installata" },
+        { MessageId::AboutKeyDiskRoot, "es", "Raíz del disco" },
+        { MessageId::AboutKeyDiskRoot, "fr", "Racine disque" },
+        { MessageId::AboutKeyDiskRoot, "de", "Datenträger" },
+        { MessageId::AboutKeyDiskRoot, "it", "Radice disco" },
+        { MessageId::AboutKeyDiskFree, "es", "Espacio libre" },
+        { MessageId::AboutKeyDiskFree, "fr", "Espace libre" },
+        { MessageId::AboutKeyDiskFree, "de", "Freier Speicher" },
+        { MessageId::AboutKeyDiskFree, "it", "Spazio libero" },
+        { MessageId::AboutKeyDiskTotal, "es", "Espacio total" },
+        { MessageId::AboutKeyDiskTotal, "fr", "Espace total" },
+        { MessageId::AboutKeyDiskTotal, "de", "Gesamtspeicher" },
+        { MessageId::AboutKeyDiskTotal, "it", "Spazio totale" },
+        { MessageId::AboutKeySize, "es", "Tamaño" },
+        { MessageId::AboutKeySize, "fr", "Taille" },
+        { MessageId::AboutKeySize, "de", "Größe" },
+        { MessageId::AboutKeySize, "it", "Dimensione" },
+        { MessageId::AboutKeyAnsiVt, "es", "ANSI / VT" },
+        { MessageId::AboutKeyAnsiVt, "fr", "ANSI / VT" },
+        { MessageId::AboutKeyAnsiVt, "de", "ANSI / VT" },
+        { MessageId::AboutKeyAnsiVt, "it", "ANSI / VT" },
+        { MessageId::AboutKeyComputerName, "es", "Nombre de equipo" },
+        { MessageId::AboutKeyComputerName, "fr", "Nom ordinateur" },
+        { MessageId::AboutKeyComputerName, "de", "Computername" },
+        { MessageId::AboutKeyComputerName, "it", "Nome computer" },
+        { MessageId::AboutKeyLocalIpv4, "es", "IPv4 local" },
+        { MessageId::AboutKeyLocalIpv4, "fr", "IPv4 locale" },
+        { MessageId::AboutKeyLocalIpv4, "de", "Lokale IPv4" },
+        { MessageId::AboutKeyLocalIpv4, "it", "IPv4 locale" },
+        { MessageId::AboutKeyFileOpen, "es", "Archivo abierto" },
+        { MessageId::AboutKeyFileOpen, "fr", "Fichier ouvert" },
+        { MessageId::AboutKeyFileOpen, "de", "Datei geöffnet" },
+        { MessageId::AboutKeyFileOpen, "it", "File aperto" },
+        { MessageId::AboutKeyDbfile, "es", "Archivo DBF" },
+        { MessageId::AboutKeyDbfile, "fr", "Fichier DBF" },
+        { MessageId::AboutKeyDbfile, "de", "DBF-Datei" },
+        { MessageId::AboutKeyDbfile, "it", "File DBF" },
+        { MessageId::AboutKeyRecords, "es", "Registros" },
+        { MessageId::AboutKeyRecords, "fr", "Enregistrements" },
+        { MessageId::AboutKeyRecords, "de", "Datensätze" },
+        { MessageId::AboutKeyRecords, "it", "Record" },
+        { MessageId::AboutKeyFields, "es", "Campos" },
+        { MessageId::AboutKeyFields, "fr", "Champs" },
+        { MessageId::AboutKeyFields, "de", "Felder" },
+        { MessageId::AboutKeyFields, "it", "Campi" },
+        { MessageId::AboutEnabled, "es", "activado" },
+        { MessageId::AboutEnabled, "fr", "activé" },
+        { MessageId::AboutEnabled, "de", "aktiviert" },
+        { MessageId::AboutEnabled, "it", "attivato" },
+        { MessageId::AboutDisabled, "es", "desactivado" },
+        { MessageId::AboutDisabled, "fr", "désactivé" },
+        { MessageId::AboutDisabled, "de", "deaktiviert" },
+        { MessageId::AboutDisabled, "it", "disattivato" },
+        { MessageId::AboutUnavailable, "es", "(no disponible)" },
+        { MessageId::AboutUnavailable, "fr", "(indisponible)" },
+        { MessageId::AboutUnavailable, "de", "(nicht verfügbar)" },
+        { MessageId::AboutUnavailable, "it", "(non disponibile)" },
+        { MessageId::ShellStartupBannerLine, "es", "DotTalk++ escriba HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT." },
+        { MessageId::ShellStartupBannerLine, "fr", "DotTalk++ tapez HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT." },
+        { MessageId::ShellStartupBannerLine, "de", "DotTalk++ HELP eingeben. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT." },
+        { MessageId::ShellStartupBannerLine, "it", "DotTalk++ digitare HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT." },
+        { MessageId::ShellStartupDevLine, "es", "Desarrollo: CMDHELPCHK, GPS, WORKSPACE, ERSATZ." },
+        { MessageId::ShellStartupDevLine, "fr", "Développement : CMDHELPCHK, GPS, WORKSPACE, ERSATZ." },
+        { MessageId::ShellStartupDevLine, "de", "Entwicklung: CMDHELPCHK, GPS, WORKSPACE, ERSATZ." },
+        { MessageId::ShellStartupDevLine, "it", "Sviluppo: CMDHELPCHK, GPS, WORKSPACE, ERSATZ." },
+        { MessageId::ShellStartupHelloLine, "es", "¡Hola, mundo!" },
+        { MessageId::ShellStartupHelloLine, "fr", "Bonjour tout le monde !" },
+        { MessageId::ShellStartupHelloLine, "de", "Hallo Welt!" },
+        { MessageId::ShellStartupHelloLine, "it", "Ciao, mondo!" },
+        { MessageId::ShellBlockCancelled, "es", "BLOCK: cancelado" },
+        { MessageId::ShellBlockCancelled, "fr", "BLOCK : annulé" },
+        { MessageId::ShellBlockCancelled, "de", "BLOCK: abgebrochen" },
+        { MessageId::ShellBlockCancelled, "it", "BLOCK: annullato" },
+        { MessageId::ShellLoopBlockCancelled, "es", "LOOP BLOCK: cancelado" },
+        { MessageId::ShellLoopBlockCancelled, "fr", "LOOP BLOCK : annulé" },
+        { MessageId::ShellLoopBlockCancelled, "de", "LOOP BLOCK: abgebrochen" },
+        { MessageId::ShellLoopBlockCancelled, "it", "LOOP BLOCK: annullato" },
+        { MessageId::ShellQuitCanceled, "es", "QUIT cancelado." },
+        { MessageId::ShellQuitCanceled, "fr", "QUIT annulé." },
+        { MessageId::ShellQuitCanceled, "de", "QUIT abgebrochen." },
+        { MessageId::ShellQuitCanceled, "it", "QUIT annullato." },
+        { MessageId::DDictUsageText, "es",
+            "Uso:\n"
+            "  DDICT HELP\n"
+            "  DDICT STATUS\n"
+            "  DDICT TABLES\n"
+            "  DDICT OBJECTS [TYPE <type>] [PROFILE <profile>] [FAMILY LEGACY|X64]\n"
+            "  DDICT FIELDS <table>\n"
+            "  DDICT TAGS <table>\n"
+            "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
+            "  DDICT EVIDENCE <object-id-or-name>\n"
+            "  DDICT FROM <folder> <cualquiera de los anteriores>\n"
+            "  DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF COPY <family> [AS JSON]\n"
+            "  DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]\n"
+            "Notas:\n"
+            "  DDICT solo lee el catálogo activo del diccionario de datos.\n"
+            "  FROM lee otra carpeta, p. ej. una instantánea de harvest\n"
+            "  (datadict/harvest/<date>); una carpeta relativa parte de la raíz DATA.\n"
+            "  DIFF y ANOMALIES leen instantáneas de harvest; sin FROM usan la más\n"
+            "  reciente. Las anomalías son puntos por revisar, no fallos.\n"
+            "  DIFF COPY compara una copia x64 con la base de datos de la que procede." },
+        { MessageId::DDictUsageText, "fr",
+            "Utilisation :\n"
+            "  DDICT HELP\n"
+            "  DDICT STATUS\n"
+            "  DDICT TABLES\n"
+            "  DDICT OBJECTS [TYPE <type>] [PROFILE <profile>] [FAMILY LEGACY|X64]\n"
+            "  DDICT FIELDS <table>\n"
+            "  DDICT TAGS <table>\n"
+            "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
+            "  DDICT EVIDENCE <object-id-or-name>\n"
+            "  DDICT FROM <folder> <l’une des formes ci-dessus>\n"
+            "  DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF COPY <family> [AS JSON]\n"
+            "  DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]\n"
+            "Remarques :\n"
+            "  DDICT ne fait que lire le catalogue actif du dictionnaire de données.\n"
+            "  FROM lit un autre dossier, p. ex. un instantané de harvest\n"
+            "  (datadict/harvest/<date>) ; un dossier relatif part de la racine DATA.\n"
+            "  DIFF et ANOMALIES lisent des instantanés de harvest ; sans FROM, le plus\n"
+            "  récent. Les anomalies sont des points à examiner, pas des échecs.\n"
+            "  DIFF COPY compare une copie x64 avec la base de données dont elle provient." },
+        { MessageId::DDictUsageText, "de",
+            "Verwendung:\n"
+            "  DDICT HELP\n"
+            "  DDICT STATUS\n"
+            "  DDICT TABLES\n"
+            "  DDICT OBJECTS [TYPE <type>] [PROFILE <profile>] [FAMILY LEGACY|X64]\n"
+            "  DDICT FIELDS <table>\n"
+            "  DDICT TAGS <table>\n"
+            "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
+            "  DDICT EVIDENCE <object-id-or-name>\n"
+            "  DDICT FROM <folder> <eine der obigen Formen>\n"
+            "  DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF COPY <family> [AS JSON]\n"
+            "  DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]\n"
+            "Hinweise:\n"
+            "  DDICT liest nur den aktiven Katalog des Data Dictionary.\n"
+            "  FROM liest stattdessen einen anderen Ordner, z. B. einen Harvest-Stand\n"
+            "  (datadict/harvest/<date>); ein relativer Ordner liegt unter der DATA-Wurzel.\n"
+            "  DIFF und ANOMALIES lesen Harvest-Stände, ohne FROM den neuesten.\n"
+            "  Anomalien sind Prüfpunkte, keine Fehler.\n"
+            "  DIFF COPY vergleicht eine x64-Kopie mit der Datenbank, aus der sie stammt." },
+        { MessageId::DDictUsageText, "it",
+            "Uso:\n"
+            "  DDICT HELP\n"
+            "  DDICT STATUS\n"
+            "  DDICT TABLES\n"
+            "  DDICT OBJECTS [TYPE <type>] [PROFILE <profile>] [FAMILY LEGACY|X64]\n"
+            "  DDICT FIELDS <table>\n"
+            "  DDICT TAGS <table>\n"
+            "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
+            "  DDICT EVIDENCE <object-id-or-name>\n"
+            "  DDICT FROM <folder> <una delle forme precedenti>\n"
+            "  DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF COPY <family> [AS JSON]\n"
+            "  DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]\n"
+            "Note:\n"
+            "  DDICT si limita a leggere il catalogo attivo del dizionario dati.\n"
+            "  FROM legge invece un’altra cartella, ad es. un’istantanea di harvest\n"
+            "  (datadict/harvest/<date>); una cartella relativa parte dalla radice DATA.\n"
+            "  DIFF e ANOMALIES leggono istantanee di harvest; senza FROM usano la più\n"
+            "  recente. Le anomalie sono punti da verificare, non errori.\n"
+            "  DIFF COPY confronta una copia x64 con il database da cui proviene." },
+        { MessageId::DDictStatusTitle, "es", "DDICT STATUS" },
+        { MessageId::DDictStatusTitle, "fr", "DDICT STATUS" },
+        { MessageId::DDictStatusTitle, "de", "DDICT STATUS" },
+        { MessageId::DDictStatusTitle, "it", "DDICT STATUS" },
+        { MessageId::DDictActiveCatalogLine, "es", "  Catálogo act.: {path}" },
+        { MessageId::DDictActiveCatalogLine, "fr", "  Cat. actif : {path}" },
+        { MessageId::DDictActiveCatalogLine, "de", "  Aktiv. Katalog: {path}" },
+        { MessageId::DDictActiveCatalogLine, "it", "  Catalogo att.: {path}" },
+        { MessageId::DDictReadModeLine, "es", "  Modo lectura  : SOLO LECTURA" },
+        { MessageId::DDictReadModeLine, "fr", "  Mode          : LECTURE SEULE" },
+        { MessageId::DDictReadModeLine, "de", "  Lesemodus     : SCHREIBGESCHÜTZT" },
+        { MessageId::DDictReadModeLine, "it", "  Modalità      : SOLA LETTURA" },
+        { MessageId::DDictDbfTablesLine, "es", "  Tablas DBF    : {present} / {expected}" },
+        { MessageId::DDictDbfTablesLine, "fr", "  Tables DBF    : {present} / {expected}" },
+        { MessageId::DDictDbfTablesLine, "de", "  DBF-Tabellen  : {present} / {expected}" },
+        { MessageId::DDictDbfTablesLine, "it", "  Tabelle DBF   : {present} / {expected}" },
+        { MessageId::DDictDtxSidecarsLine, "es", "  Archivos DTX  : {present} / {expected}" },
+        { MessageId::DDictDtxSidecarsLine, "fr", "  Fichiers DTX  : {present} / {expected}" },
+        { MessageId::DDictDtxSidecarsLine, "de", "  DTX-Dateien   : {present} / {expected}" },
+        { MessageId::DDictDtxSidecarsLine, "it", "  File DTX      : {present} / {expected}" },
+        { MessageId::DDictDbfBytesLine, "es", "  Bytes DBF     : {bytes}" },
+        { MessageId::DDictDbfBytesLine, "fr", "  Octets DBF    : {bytes}" },
+        { MessageId::DDictDbfBytesLine, "de", "  DBF-Bytes     : {bytes}" },
+        { MessageId::DDictDbfBytesLine, "it", "  Byte DBF      : {bytes}" },
+        { MessageId::DDictCatalogStatePresentLine, "es", "  Estado        : ACTIVE_CATALOG_PRESENT" },
+        { MessageId::DDictCatalogStatePresentLine, "fr", "  État          : ACTIVE_CATALOG_PRESENT" },
+        { MessageId::DDictCatalogStatePresentLine, "de", "  Katalogstatus : ACTIVE_CATALOG_PRESENT" },
+        { MessageId::DDictCatalogStatePresentLine, "it", "  Stato         : ACTIVE_CATALOG_PRESENT" },
+        { MessageId::DDictCatalogStateReviewLine, "es", "  Estado        : ACTIVE_CATALOG_REVIEW" },
+        { MessageId::DDictCatalogStateReviewLine, "fr", "  État          : ACTIVE_CATALOG_REVIEW" },
+        { MessageId::DDictCatalogStateReviewLine, "de", "  Katalogstatus : ACTIVE_CATALOG_REVIEW" },
+        { MessageId::DDictCatalogStateReviewLine, "it", "  Stato         : ACTIVE_CATALOG_REVIEW" },
+        { MessageId::DDictTablesTitle, "es", "DDICT TABLES" },
+        { MessageId::DDictTablesTitle, "fr", "DDICT TABLES" },
+        { MessageId::DDictTablesTitle, "de", "DDICT TABLES" },
+        { MessageId::DDictTablesTitle, "it", "DDICT TABLES" },
+        { MessageId::DDictTablesColumnHeader, "es", "  Table       DBF  DTX  DBF_BYTES" },
+        { MessageId::DDictTablesColumnHeader, "fr", "  Table       DBF  DTX  DBF_BYTES" },
+        { MessageId::DDictTablesColumnHeader, "de", "  Table       DBF  DTX  DBF_BYTES" },
+        { MessageId::DDictTablesColumnHeader, "it", "  Table       DBF  DTX  DBF_BYTES" },
+        { MessageId::DDictTablesDivider, "es", "  ----------  ---  ---  ---------" },
+        { MessageId::DDictTablesDivider, "fr", "  ----------  ---  ---  ---------" },
+        { MessageId::DDictTablesDivider, "de", "  ----------  ---  ---  ---------" },
+        { MessageId::DDictTablesDivider, "it", "  ----------  ---  ---  ---------" },
+        { MessageId::DDictFieldsRequiresTableName, "es", "FIELDS requiere el nombre de una tabla." },
+        { MessageId::DDictFieldsRequiresTableName, "fr", "FIELDS nécessite un nom de table." },
+        { MessageId::DDictFieldsRequiresTableName, "de", "FIELDS erfordert einen Tabellennamen." },
+        { MessageId::DDictFieldsRequiresTableName, "it", "FIELDS richiede il nome di una tabella." },
+        { MessageId::DDictFieldsTitle, "es", "DDICT FIELDS {table}" },
+        { MessageId::DDictFieldsTitle, "fr", "DDICT FIELDS {table}" },
+        { MessageId::DDictFieldsTitle, "de", "DDICT FIELDS {table}" },
+        { MessageId::DDictFieldsTitle, "it", "DDICT FIELDS {table}" },
+        { MessageId::DDictFieldRowsLine, "es", "  Filas campos  : {count}" },
+        { MessageId::DDictFieldRowsLine, "fr", "  Lignes champs : {count}" },
+        { MessageId::DDictFieldRowsLine, "de", "  Feldzeilen    : {count}" },
+        { MessageId::DDictFieldRowsLine, "it", "  Righe campi   : {count}" },
+        { MessageId::DDictMetadataOwnerLine, "es", "  Propietario: {owner}" },
+        { MessageId::DDictMetadataOwnerLine, "fr", "  Propriétaire : {owner}" },
+        { MessageId::DDictMetadataOwnerLine, "de", "  Metadatenbes.: {owner}" },
+        { MessageId::DDictMetadataOwnerLine, "it", "  Proprietario: {owner}" },
+        { MessageId::DDictFieldsNoFieldsLine, "es", "  Resultado     : NO_FIELDS_FOUND" },
+        { MessageId::DDictFieldsNoFieldsLine, "fr", "  Résultat      : NO_FIELDS_FOUND" },
+        { MessageId::DDictFieldsNoFieldsLine, "de", "  Ergebnis      : NO_FIELDS_FOUND" },
+        { MessageId::DDictFieldsNoFieldsLine, "it", "  Risultato     : NO_FIELDS_FOUND" },
+        { MessageId::DDictFieldsExpectedOwnersNote, "es", "  Nota          : se esperaban filas de DDOBJECT con OBJTYPE=CATALOG_FIELD y OWNER en {owners}" },
+        { MessageId::DDictFieldsExpectedOwnersNote, "fr", "  Remarque      : lignes DDOBJECT attendues avec OBJTYPE=CATALOG_FIELD et OWNER parmi {owners}" },
+        { MessageId::DDictFieldsExpectedOwnersNote, "de", "  Hinweis       : erwartet werden DDOBJECT-Zeilen mit OBJTYPE=CATALOG_FIELD und OWNER in {owners}" },
+        { MessageId::DDictFieldsExpectedOwnersNote, "it", "  Nota          : attese righe DDOBJECT con OBJTYPE=CATALOG_FIELD e OWNER in {owners}" },
+        { MessageId::DDictFieldsColumnHeader, "es", "  Field       OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictFieldsColumnHeader, "fr", "  Field       OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictFieldsColumnHeader, "de", "  Field       OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictFieldsColumnHeader, "it", "  Field       OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictFieldsDivider, "es", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictFieldsDivider, "fr", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictFieldsDivider, "de", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictFieldsDivider, "it", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictTagsRequiresTableName, "es", "TAGS requiere el nombre de una tabla." },
+        { MessageId::DDictTagsRequiresTableName, "fr", "TAGS nécessite un nom de table." },
+        { MessageId::DDictTagsRequiresTableName, "de", "TAGS erfordert einen Tabellennamen." },
+        { MessageId::DDictTagsRequiresTableName, "it", "TAGS richiede il nome di una tabella." },
+        { MessageId::DDictTagsTitle, "es", "DDICT TAGS {table}" },
+        { MessageId::DDictTagsTitle, "fr", "DDICT TAGS {table}" },
+        { MessageId::DDictTagsTitle, "de", "DDICT TAGS {table}" },
+        { MessageId::DDictTagsTitle, "it", "DDICT TAGS {table}" },
+        { MessageId::DDictTableDbfLine, "es", "  DBF de tabla  : {value}" },
+        { MessageId::DDictTableDbfLine, "fr", "  DBF de table  : {value}" },
+        { MessageId::DDictTableDbfLine, "de", "  Tabellen-DBF  : {value}" },
+        { MessageId::DDictTableDbfLine, "it", "  DBF tabella   : {value}" },
+        { MessageId::DDictCdxArtifactLine, "es", "  Archivo CDX   : {value}" },
+        { MessageId::DDictCdxArtifactLine, "fr", "  Fichier CDX   : {value}" },
+        { MessageId::DDictCdxArtifactLine, "de", "  CDX-Datei     : {value}" },
+        { MessageId::DDictCdxArtifactLine, "it", "  File CDX      : {value}" },
+        { MessageId::DDictLmdbMirrorLine, "es", "  Copia LMDB    : {value}" },
+        { MessageId::DDictLmdbMirrorLine, "fr", "  Copie LMDB    : {value}" },
+        { MessageId::DDictLmdbMirrorLine, "de", "  LMDB-Spiegel  : {value}" },
+        { MessageId::DDictLmdbMirrorLine, "it", "  Copia LMDB    : {value}" },
+        { MessageId::DDictCatalogTagsLine, "es", "  Etiq. catál.  : {count}" },
+        { MessageId::DDictCatalogTagsLine, "fr", "  Balises cat.  : {count}" },
+        { MessageId::DDictCatalogTagsLine, "de", "  Katalogtags   : {count}" },
+        { MessageId::DDictCatalogTagsLine, "it", "  Tag catalogo  : {count}" },
+        { MessageId::DDictTagsPhysicalNoCatalogLine, "es", "  Resultado     : PHYSICAL_TAGS_FOUND_NO_CATALOG_ROWS" },
+        { MessageId::DDictTagsPhysicalNoCatalogLine, "fr", "  Résultat      : PHYSICAL_TAGS_FOUND_NO_CATALOG_ROWS" },
+        { MessageId::DDictTagsPhysicalNoCatalogLine, "de", "  Ergebnis      : PHYSICAL_TAGS_FOUND_NO_CATALOG_ROWS" },
+        { MessageId::DDictTagsPhysicalNoCatalogLine, "it", "  Risultato     : PHYSICAL_TAGS_FOUND_NO_CATALOG_ROWS" },
+        { MessageId::DDictTagsNoCatalogLine, "es", "  Resultado     : NO_CATALOG_TAGS_FOUND" },
+        { MessageId::DDictTagsNoCatalogLine, "fr", "  Résultat      : NO_CATALOG_TAGS_FOUND" },
+        { MessageId::DDictTagsNoCatalogLine, "de", "  Ergebnis      : NO_CATALOG_TAGS_FOUND" },
+        { MessageId::DDictTagsNoCatalogLine, "it", "  Risultato     : NO_CATALOG_TAGS_FOUND" },
+        { MessageId::DDictTagsPhysicalArtifactsNote, "es", "  Nota          : existen archivos físicos DBF/CDX/LMDB, pero no hay filas CATALOG_TAG en DDOBJECT con OWNER en {owners}" },
+        { MessageId::DDictTagsPhysicalArtifactsNote, "fr", "  Remarque      : des fichiers physiques DBF/CDX/LMDB existent, mais aucune ligne DDOBJECT CATALOG_TAG n’a été trouvée pour OWNER parmi {owners}" },
+        { MessageId::DDictTagsPhysicalArtifactsNote, "de", "  Hinweis       : physische DBF/CDX/LMDB-Dateien sind vorhanden, aber keine DDOBJECT-Zeilen CATALOG_TAG für OWNER in {owners}" },
+        { MessageId::DDictTagsPhysicalArtifactsNote, "it", "  Nota          : esistono file fisici DBF/CDX/LMDB, ma nessuna riga DDOBJECT CATALOG_TAG per OWNER in {owners}" },
+        { MessageId::DDictTagsExpectedOwnersNote, "es", "  Nota          : se esperaban filas de DDOBJECT con OBJTYPE=CATALOG_TAG y OWNER en {owners}" },
+        { MessageId::DDictTagsExpectedOwnersNote, "fr", "  Remarque      : lignes DDOBJECT attendues avec OBJTYPE=CATALOG_TAG et OWNER parmi {owners}" },
+        { MessageId::DDictTagsExpectedOwnersNote, "de", "  Hinweis       : erwartet werden DDOBJECT-Zeilen mit OBJTYPE=CATALOG_TAG und OWNER in {owners}" },
+        { MessageId::DDictTagsExpectedOwnersNote, "it", "  Nota          : attese righe DDOBJECT con OBJTYPE=CATALOG_TAG e OWNER in {owners}" },
+        { MessageId::DDictTagsColumnHeader, "es", "  Tag         OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictTagsColumnHeader, "fr", "  Tag         OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictTagsColumnHeader, "de", "  Tag         OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictTagsColumnHeader, "it", "  Tag         OBJID                     STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictTagsDivider, "es", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictTagsDivider, "fr", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictTagsDivider, "de", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictTagsDivider, "it", "  ----------  ------------------------  ------------------------  ------------  -----" },
+        { MessageId::DDictUnknownSubcommand, "es", "subcomando desconocido '{subcommand}'." },
+        { MessageId::DDictUnknownSubcommand, "fr", "sous-commande inconnue « {subcommand} »." },
+        { MessageId::DDictUnknownSubcommand, "de", "unbekannter Unterbefehl „{subcommand}“." },
+        { MessageId::DDictUnknownSubcommand, "it", "sottocomando sconosciuto '{subcommand}'." },
+        { MessageId::DDictRelRequiresObjectToken, "es", "REL requiere el identificador o el nombre de un objeto." },
+        { MessageId::DDictRelRequiresObjectToken, "fr", "REL nécessite l’identifiant ou le nom d’un objet." },
+        { MessageId::DDictRelRequiresObjectToken, "de", "REL erfordert die Kennung oder den Namen eines Objekts." },
+        { MessageId::DDictRelRequiresObjectToken, "it", "REL richiede l’identificativo o il nome di un oggetto." },
+        { MessageId::DDictRelInvalidDirection, "es", "La dirección de REL debe ser IN, OUT o BOTH." },
+        { MessageId::DDictRelInvalidDirection, "fr", "La direction de REL doit être IN, OUT ou BOTH." },
+        { MessageId::DDictRelInvalidDirection, "de", "Die Richtung von REL muss IN, OUT oder BOTH sein." },
+        { MessageId::DDictRelInvalidDirection, "it", "La direzione di REL deve essere IN, OUT o BOTH." },
+        { MessageId::DDictRelTitle, "es", "DDICT REL {token} {direction}" },
+        { MessageId::DDictRelTitle, "fr", "DDICT REL {token} {direction}" },
+        { MessageId::DDictRelTitle, "de", "DDICT REL {token} {direction}" },
+        { MessageId::DDictRelTitle, "it", "DDICT REL {token} {direction}" },
+        { MessageId::DDictObjectNotFoundLine, "es", "  Resultado     : OBJECT_NOT_FOUND" },
+        { MessageId::DDictObjectNotFoundLine, "fr", "  Résultat      : OBJECT_NOT_FOUND" },
+        { MessageId::DDictObjectNotFoundLine, "de", "  Ergebnis      : OBJECT_NOT_FOUND" },
+        { MessageId::DDictObjectNotFoundLine, "it", "  Risultato     : OBJECT_NOT_FOUND" },
+        { MessageId::DDictObjectLookupNote, "es", "  Nota          : se buscó el texto en OBJID y en NAME/OWNER de DDOBJECT." },
+        { MessageId::DDictObjectLookupNote, "fr", "  Remarque      : le texte a été cherché dans OBJID et dans NAME/OWNER de DDOBJECT." },
+        { MessageId::DDictObjectLookupNote, "de", "  Hinweis       : gesucht wurde in OBJID sowie in NAME/OWNER von DDOBJECT." },
+        { MessageId::DDictObjectLookupNote, "it", "  Nota          : il testo è stato cercato in OBJID e in NAME/OWNER di DDOBJECT." },
+        { MessageId::DDictObjectObjidLine, "es", "  OBJID objeto  : {value}" },
+        { MessageId::DDictObjectObjidLine, "fr", "  OBJID objet   : {value}" },
+        { MessageId::DDictObjectObjidLine, "de", "  Objekt-OBJID  : {value}" },
+        { MessageId::DDictObjectObjidLine, "it", "  OBJID oggetto : {value}" },
+        { MessageId::DDictObjectTypeLine, "es", "  Tipo objeto   : {value}" },
+        { MessageId::DDictObjectTypeLine, "fr", "  Type objet    : {value}" },
+        { MessageId::DDictObjectTypeLine, "de", "  Objekttyp     : {value}" },
+        { MessageId::DDictObjectTypeLine, "it", "  Tipo oggetto  : {value}" },
+        { MessageId::DDictObjectOwnerLine, "es", "  Prop. objeto  : {value}" },
+        { MessageId::DDictObjectOwnerLine, "fr", "  Propr. objet  : {value}" },
+        { MessageId::DDictObjectOwnerLine, "de", "  Objektbes.    : {value}" },
+        { MessageId::DDictObjectOwnerLine, "it", "  Prop. oggetto : {value}" },
+        { MessageId::DDictObjectNameLine, "es", "  Nombre objeto : {value}" },
+        { MessageId::DDictObjectNameLine, "fr", "  Nom objet     : {value}" },
+        { MessageId::DDictObjectNameLine, "de", "  Objektname    : {value}" },
+        { MessageId::DDictObjectNameLine, "it", "  Nome oggetto  : {value}" },
+        { MessageId::DDictIncomingEdgesLine, "es", "  Rel. entrantes: {count}" },
+        { MessageId::DDictIncomingEdgesLine, "fr", "  Liens entr. : {count}" },
+        { MessageId::DDictIncomingEdgesLine, "de", "  Eingehend: {count}" },
+        { MessageId::DDictIncomingEdgesLine, "it", "  Archi entranti: {count}" },
+        { MessageId::DDictOutgoingEdgesLine, "es", "  Rel. salientes: {count}" },
+        { MessageId::DDictOutgoingEdgesLine, "fr", "  Liens sort. : {count}" },
+        { MessageId::DDictOutgoingEdgesLine, "de", "  Ausgehend: {count}" },
+        { MessageId::DDictOutgoingEdgesLine, "it", "  Archi uscenti: {count}" },
+        { MessageId::DDictRowsShownPerDirectionLine, "es", "  Filas visibles: máximo {count} por dirección" },
+        { MessageId::DDictRowsShownPerDirectionLine, "fr", "  Lignes        : {count} au plus par direction" },
+        { MessageId::DDictRowsShownPerDirectionLine, "de", "  Gezeigt       : höchstens {count} je Richtung" },
+        { MessageId::DDictRowsShownPerDirectionLine, "it", "  Righe mostrate: al massimo {count} per direzione" },
+        { MessageId::DDictRelColumnHeader, "es", "  Dir  EdgeType            OtherOBJ                  OtherType          OtherOwner      OtherName       EVID" },
+        { MessageId::DDictRelColumnHeader, "fr", "  Dir  EdgeType            OtherOBJ                  OtherType          OtherOwner      OtherName       EVID" },
+        { MessageId::DDictRelColumnHeader, "de", "  Dir  EdgeType            OtherOBJ                  OtherType          OtherOwner      OtherName       EVID" },
+        { MessageId::DDictRelColumnHeader, "it", "  Dir  EdgeType            OtherOBJ                  OtherType          OtherOwner      OtherName       EVID" },
+        { MessageId::DDictRelDivider, "es", "  ---  ------------------  ------------------------  -----------------  --------------  --------------  --------------------" },
+        { MessageId::DDictRelDivider, "fr", "  ---  ------------------  ------------------------  -----------------  --------------  --------------  --------------------" },
+        { MessageId::DDictRelDivider, "de", "  ---  ------------------  ------------------------  -----------------  --------------  --------------  --------------------" },
+        { MessageId::DDictRelDivider, "it", "  ---  ------------------  ------------------------  -----------------  --------------  --------------  --------------------" },
+        { MessageId::DDictEvidenceRequiresObjectToken, "es", "EVIDENCE requiere el identificador o el nombre de un objeto." },
+        { MessageId::DDictEvidenceRequiresObjectToken, "fr", "EVIDENCE nécessite l’identifiant ou le nom d’un objet." },
+        { MessageId::DDictEvidenceRequiresObjectToken, "de", "EVIDENCE erfordert die Kennung oder den Namen eines Objekts." },
+        { MessageId::DDictEvidenceRequiresObjectToken, "it", "EVIDENCE richiede l’identificativo o il nome di un oggetto." },
+        { MessageId::DDictEvidenceTitle, "es", "DDICT EVIDENCE {token}" },
+        { MessageId::DDictEvidenceTitle, "fr", "DDICT EVIDENCE {token}" },
+        { MessageId::DDictEvidenceTitle, "de", "DDICT EVIDENCE {token}" },
+        { MessageId::DDictEvidenceTitle, "it", "DDICT EVIDENCE {token}" },
+        { MessageId::DDictDirectEvidenceRowsLine, "es", "  Filas de evidencia directa: {count}" },
+        { MessageId::DDictDirectEvidenceRowsLine, "fr", "  Lignes de preuve directe : {count}" },
+        { MessageId::DDictDirectEvidenceRowsLine, "de", "  Direkte Nachweiszeilen: {count}" },
+        { MessageId::DDictDirectEvidenceRowsLine, "it", "  Righe di evidenza diretta: {count}" },
+        { MessageId::DDictAttributeEvidenceRowsLine, "es", "  Filas de evidencia de atributos: {count}" },
+        { MessageId::DDictAttributeEvidenceRowsLine, "fr", "  Lignes de preuve des attributs : {count}" },
+        { MessageId::DDictAttributeEvidenceRowsLine, "de", "  Nachweiszeilen zu Attributen: {count}" },
+        { MessageId::DDictAttributeEvidenceRowsLine, "it", "  Righe di evidenza degli attributi: {count}" },
+        { MessageId::DDictRowsShownPerSectionLine, "es", "  Filas visibles: máximo {count} por sección" },
+        { MessageId::DDictRowsShownPerSectionLine, "fr", "  Lignes        : {count} au plus par section" },
+        { MessageId::DDictRowsShownPerSectionLine, "de", "  Gezeigt       : höchstens {count} je Abschnitt" },
+        { MessageId::DDictRowsShownPerSectionLine, "it", "  Righe mostrate: al massimo {count} per sezione" },
+        { MessageId::DDictEvidenceRowsTitle, "es", "  Filas de evidencia" },
+        { MessageId::DDictEvidenceRowsTitle, "fr", "  Lignes de preuve" },
+        { MessageId::DDictEvidenceRowsTitle, "de", "  Nachweiszeilen" },
+        { MessageId::DDictEvidenceRowsTitle, "it", "  Righe di evidenza" },
+        { MessageId::DDictEvidenceColumnHeader, "es", "  EVID                  KIND                  SRCID                 SOURCE              ARTIFACT" },
+        { MessageId::DDictEvidenceColumnHeader, "fr", "  EVID                  KIND                  SRCID                 SOURCE              ARTIFACT" },
+        { MessageId::DDictEvidenceColumnHeader, "de", "  EVID                  KIND                  SRCID                 SOURCE              ARTIFACT" },
+        { MessageId::DDictEvidenceColumnHeader, "it", "  EVID                  KIND                  SRCID                 SOURCE              ARTIFACT" },
+        { MessageId::DDictEvidenceDivider, "es", "  --------------------  --------------------  --------------------  ------------------  ------------------" },
+        { MessageId::DDictEvidenceDivider, "fr", "  --------------------  --------------------  --------------------  ------------------  ------------------" },
+        { MessageId::DDictEvidenceDivider, "de", "  --------------------  --------------------  --------------------  ------------------  ------------------" },
+        { MessageId::DDictEvidenceDivider, "it", "  --------------------  --------------------  --------------------  ------------------  ------------------" },
+        { MessageId::DDictNoneLine, "es", "  (ninguno)" },
+        { MessageId::DDictNoneLine, "fr", "  (aucun)" },
+        { MessageId::DDictNoneLine, "de", "  (keine)" },
+        { MessageId::DDictNoneLine, "it", "  (nessuno)" },
+        { MessageId::DDictAttributeEvidenceTitle, "es", "  Evidencia de atributos" },
+        { MessageId::DDictAttributeEvidenceTitle, "fr", "  Preuves des attributs" },
+        { MessageId::DDictAttributeEvidenceTitle, "de", "  Attributnachweise" },
+        { MessageId::DDictAttributeEvidenceTitle, "it", "  Evidenza degli attributi" },
+        { MessageId::DDictAttributeEvidenceColumnHeader, "es", "  ATTRNAME            ATTRVAL                         EVID" },
+        { MessageId::DDictAttributeEvidenceColumnHeader, "fr", "  ATTRNAME            ATTRVAL                         EVID" },
+        { MessageId::DDictAttributeEvidenceColumnHeader, "de", "  ATTRNAME            ATTRVAL                         EVID" },
+        { MessageId::DDictAttributeEvidenceColumnHeader, "it", "  ATTRNAME            ATTRVAL                         EVID" },
+        { MessageId::DDictAttributeEvidenceDivider, "es", "  ------------------  ------------------------------  --------------------" },
+        { MessageId::DDictAttributeEvidenceDivider, "fr", "  ------------------  ------------------------------  --------------------" },
+        { MessageId::DDictAttributeEvidenceDivider, "de", "  ------------------  ------------------------------  --------------------" },
+        { MessageId::DDictAttributeEvidenceDivider, "it", "  ------------------  ------------------------------  --------------------" },
+        { MessageId::DDictObjectsTitle, "es", "DDICT OBJECTS" },
+        { MessageId::DDictObjectsTitle, "fr", "DDICT OBJECTS" },
+        { MessageId::DDictObjectsTitle, "de", "DDICT OBJECTS" },
+        { MessageId::DDictObjectsTitle, "it", "DDICT OBJECTS" },
+        { MessageId::DDictTypeFilterLine, "es", "  Filtro tipo   : {value}" },
+        { MessageId::DDictTypeFilterLine, "fr", "  Filtre type   : {value}" },
+        { MessageId::DDictTypeFilterLine, "de", "  Typfilter     : {value}" },
+        { MessageId::DDictTypeFilterLine, "it", "  Filtro tipo   : {value}" },
+        { MessageId::DDictProfileFilterLine, "es", "  Filtro perfil: {value}" },
+        { MessageId::DDictProfileFilterLine, "fr", "  Filtre profil : {value}" },
+        { MessageId::DDictProfileFilterLine, "de", "  Profilfilter: {value}" },
+        { MessageId::DDictProfileFilterLine, "it", "  Filtro profilo: {value}" },
+        { MessageId::DDictObjectRowsLine, "es", "  Filas objetos : {count}" },
+        { MessageId::DDictObjectRowsLine, "fr", "  Lignes objets : {count}" },
+        { MessageId::DDictObjectRowsLine, "de", "  Objektzeilen  : {count}" },
+        { MessageId::DDictObjectRowsLine, "it", "  Righe oggetti : {count}" },
+        { MessageId::DDictRowsShownBoundedLine, "es", "  Filas visibles: máximo {count}" },
+        { MessageId::DDictRowsShownBoundedLine, "fr", "  Lignes        : {count} au plus" },
+        { MessageId::DDictRowsShownBoundedLine, "de", "  Gezeigt       : höchstens {count}" },
+        { MessageId::DDictRowsShownBoundedLine, "it", "  Righe mostrate: al massimo {count}" },
+        { MessageId::DDictObjectsColumnHeader, "es", "  OBJTYPE             NAME              OWNER             STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictObjectsColumnHeader, "fr", "  OBJTYPE             NAME              OWNER             STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictObjectsColumnHeader, "de", "  OBJTYPE             NAME              OWNER             STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictObjectsColumnHeader, "it", "  OBJTYPE             NAME              OWNER             STATUS                    PROFILE       ATTRS" },
+        { MessageId::DDictObjectsDivider, "es", "  ------------------  ----------------  ----------------  ------------------------  ------------  -----" },
+        { MessageId::DDictObjectsDivider, "fr", "  ------------------  ----------------  ----------------  ------------------------  ------------  -----" },
+        { MessageId::DDictObjectsDivider, "de", "  ------------------  ----------------  ----------------  ------------------------  ------------  -----" },
+        { MessageId::DDictObjectsDivider, "it", "  ------------------  ----------------  ----------------  ------------------------  ------------  -----" },
+        { MessageId::MsgMgrUsageText, "es",
+            "Uso:\n"
+            "  MSGMGR                 (Muestra esta ayuda)\n"
+            "  MSGMGR USAGE           (Muestra esta ayuda)\n"
+            "  MSGMGR STATUS          (Muestra el estado del gestor de mensajes)\n"
+            "  MSGMGR CHECK           (Comprobación de solo lectura)\n"
+            "Notas:\n"
+            "  - MSGMGR es de solo lectura en esta fase.\n"
+            "  - La prueba del catálogo de mensajes sigue disponible con SET MESSAGE CATALOG CHECK.\n"
+            "  - La conexión de la estructura de idiomas (locale spine) queda reservada para una fase posterior." },
+        { MessageId::MsgMgrUsageText, "fr",
+            "Utilisation :\n"
+            "  MSGMGR                 (Affiche cette aide)\n"
+            "  MSGMGR USAGE           (Affiche cette aide)\n"
+            "  MSGMGR STATUS          (Affiche l’état du gestionnaire de messages)\n"
+            "  MSGMGR CHECK           (Contrôle en lecture seule)\n"
+            "Remarques :\n"
+            "  - MSGMGR est en lecture seule à ce stade.\n"
+            "  - La preuve du catalogue de messages reste disponible avec SET MESSAGE CATALOG CHECK.\n"
+            "  - Le raccordement de la structure de langues (locale spine) est réservé à une phase ultérieure." },
+        { MessageId::MsgMgrUsageText, "de",
+            "Verwendung:\n"
+            "  MSGMGR                 (Zeigt diese Hilfe)\n"
+            "  MSGMGR USAGE           (Zeigt diese Hilfe)\n"
+            "  MSGMGR STATUS          (Zeigt den Status der Meldungsverwaltung)\n"
+            "  MSGMGR CHECK           (Prüfung ohne Änderungen)\n"
+            "Hinweise:\n"
+            "  - MSGMGR liest in dieser Phase nur.\n"
+            "  - Der Nachweis des Meldungskatalogs bleibt über SET MESSAGE CATALOG CHECK verfügbar.\n"
+            "  - Die Anbindung der Sprachstruktur (locale spine) bleibt einer späteren Phase vorbehalten." },
+        { MessageId::MsgMgrUsageText, "it",
+            "Uso:\n"
+            "  MSGMGR                 (Mostra questa guida)\n"
+            "  MSGMGR USAGE           (Mostra questa guida)\n"
+            "  MSGMGR STATUS          (Mostra lo stato del gestore dei messaggi)\n"
+            "  MSGMGR CHECK           (Controllo in sola lettura)\n"
+            "Note:\n"
+            "  - MSGMGR è di sola lettura in questa fase.\n"
+            "  - La prova del catalogo messaggi resta disponibile con SET MESSAGE CATALOG CHECK.\n"
+            "  - Il collegamento della struttura delle lingue (locale spine) resta riservato a una fase successiva." },
+        { MessageId::MsgMgrStatusBodyText, "es",
+            "  gestor de comandos   : registrado\n"
+            "  modo de lectura      : solo lectura\n"
+            "  comprobar mensajes   : SET MESSAGE CATALOG CHECK\n"
+            "  leer un mensaje      : SET MESSAGE CATALOG GET\n"
+            "  modo del proveedor   : active_dbf\n"
+            "  raíz DBF mensajes    : dottalkpp/data/messaging\n"
+            "  raíz índ. mensajes   : dottalkpp/data/indexes/messaging\n"
+            "  raíz LMDB mensajes   : dottalkpp/data/lmdb/messaging\n"
+            "  locale spine         : estructura presente; conexión en ejecución aplazada\n"
+            "  raíz de esquemas     : dottalkpp/data/schemas\n"
+            "  esquema de idiomas   : dottalkpp/data/schemas/locale/locale_spine.dtschema\n"
+            "  esquema de mensajes  : dottalkpp/data/schemas/messaging/message_catalog.dtschema\n"
+            "  límite               : no modifica DBF/CDX/LMDB; no se escribe nada en ejecución" },
+        { MessageId::MsgMgrStatusBodyText, "fr",
+            "  gestionnaire         : enregistré\n"
+            "  mode de lecture      : lecture seule\n"
+            "  contrôler messages   : SET MESSAGE CATALOG CHECK\n"
+            "  lire un message      : SET MESSAGE CATALOG GET\n"
+            "  mode fournisseur     : active_dbf\n"
+            "  racine DBF messages  : dottalkpp/data/messaging\n"
+            "  racine index mess.   : dottalkpp/data/indexes/messaging\n"
+            "  racine LMDB mess.    : dottalkpp/data/lmdb/messaging\n"
+            "  locale spine         : structure présente ; raccordement à l’exécution différé\n"
+            "  racine des schémas   : dottalkpp/data/schemas\n"
+            "  schéma des langues   : dottalkpp/data/schemas/locale/locale_spine.dtschema\n"
+            "  schéma messages      : dottalkpp/data/schemas/messaging/message_catalog.dtschema\n"
+            "  limite               : aucune modification DBF/CDX/LMDB ; aucune réécriture à l’exécution" },
+        { MessageId::MsgMgrStatusBodyText, "de",
+            "  Befehlsverwaltung    : registriert\n"
+            "  Lesemodus            : nur lesend\n"
+            "  Meldungen prüfen     : SET MESSAGE CATALOG CHECK\n"
+            "  Meldung abrufen      : SET MESSAGE CATALOG GET\n"
+            "  Anbietermodus        : active_dbf\n"
+            "  DBF-Wurzel           : dottalkpp/data/messaging\n"
+            "  Index-Wurzel         : dottalkpp/data/indexes/messaging\n"
+            "  LMDB-Wurzel          : dottalkpp/data/lmdb/messaging\n"
+            "  locale spine         : Gerüst vorhanden; Anbindung zur Laufzeit zurückgestellt\n"
+            "  Schema-Wurzel        : dottalkpp/data/schemas\n"
+            "  Sprachschema         : dottalkpp/data/schemas/locale/locale_spine.dtschema\n"
+            "  Meldungsschema       : dottalkpp/data/schemas/messaging/message_catalog.dtschema\n"
+            "  Grenze               : keine Änderung an DBF/CDX/LMDB; kein Zurückschreiben zur Laufzeit" },
+        { MessageId::MsgMgrStatusBodyText, "it",
+            "  gestore comandi      : registrato\n"
+            "  modalità di lettura  : sola lettura\n"
+            "  controllo messaggi   : SET MESSAGE CATALOG CHECK\n"
+            "  lettura messaggio    : SET MESSAGE CATALOG GET\n"
+            "  modalità fornitore   : active_dbf\n"
+            "  radice DBF messaggi  : dottalkpp/data/messaging\n"
+            "  radice indici mess.  : dottalkpp/data/indexes/messaging\n"
+            "  radice LMDB messaggi : dottalkpp/data/lmdb/messaging\n"
+            "  locale spine         : struttura presente; collegamento in esecuzione rinviato\n"
+            "  radice schemi        : dottalkpp/data/schemas\n"
+            "  schema lingue        : dottalkpp/data/schemas/locale/locale_spine.dtschema\n"
+            "  schema messaggi      : dottalkpp/data/schemas/messaging/message_catalog.dtschema\n"
+            "  limite               : nessuna modifica a DBF/CDX/LMDB; nessuna riscrittura in esecuzione" },
+        { MessageId::HelpUsageText, "es",
+            "Sistema de ayuda de DotTalk++\n"
+            "\n"
+            "  HELP GIANT            - informe completo de HELP DATA\n"
+            "  HELP GIANT USAGE      - ayuda de GIANT\n"
+            "  HELP GIANT TOPICS     - lista los temas actuales de HELP DATA\n"
+            "  HELP GIANT KIND       - agrupa HELP DATA por tipo\n"
+            "  HELP GIANT SOURCE     - agrupa HELP DATA por origen\n"
+            "  HELP /GIANT ...       - alias de la ayuda GIANT\n"
+            "  HELP BETA             - lista de comprobación beta\n"
+            "  HELP PS / PSHELL      - ayudas de PowerShell\n"
+            "  HELP SQL              - referencia SQL (SQLite + MSSQL)\n"
+            "  HELP PREDICATES       - sintaxis de COUNT/LOCATE\n"
+            "  HELP FUNCTION <name>  - ayuda sobre funciones de expresión\n"
+            "  HELP FUNCTIONS        - lista las funciones de expresión documentadas\n"
+            "  HELP /FOX <topic>     - referencia de compatibilidad con FoxPro\n"
+            "  HELP /DOT <topic>     - referencia de comandos propios de DotTalk\n"
+            "  HELP /ED <topic>      - conceptos didácticos y del sistema\n"
+            "  HELP <command>        - búsqueda de temas predeterminada\n"
+            "\n"
+            "  La paginación de las salidas largas de HELP GIANT sigue SET PAGING ON|OFF." },
+        { MessageId::HelpUsageText, "fr",
+            "Système d’aide de DotTalk++\n"
+            "\n"
+            "  HELP GIANT            - rapport HELP DATA complet\n"
+            "  HELP GIANT USAGE      - aide de GIANT\n"
+            "  HELP GIANT TOPICS     - liste les rubriques actuelles de HELP DATA\n"
+            "  HELP GIANT KIND       - regroupe HELP DATA par type\n"
+            "  HELP GIANT SOURCE     - regroupe HELP DATA par source\n"
+            "  HELP /GIANT ...       - alias de l’aide GIANT\n"
+            "  HELP BETA             - liste de contrôle bêta\n"
+            "  HELP PS / PSHELL      - aide-mémoire PowerShell\n"
+            "  HELP SQL              - référence SQL (SQLite + MSSQL)\n"
+            "  HELP PREDICATES       - syntaxe de COUNT/LOCATE\n"
+            "  HELP FUNCTION <name>  - aide des fonctions d’expression\n"
+            "  HELP FUNCTIONS        - liste les fonctions d’expression documentées\n"
+            "  HELP /FOX <topic>     - référence de compatibilité FoxPro\n"
+            "  HELP /DOT <topic>     - référence des commandes propres à DotTalk\n"
+            "  HELP /ED <topic>      - notions pédagogiques et système\n"
+            "  HELP <command>        - recherche de rubrique par défaut\n"
+            "\n"
+            "  La pagination des longues sorties de HELP GIANT suit SET PAGING ON|OFF." },
+        { MessageId::HelpUsageText, "de",
+            "DotTalk++-Hilfesystem\n"
+            "\n"
+            "  HELP GIANT            - vollständiger HELP-DATA-Bericht\n"
+            "  HELP GIANT USAGE      - Hilfe zu GIANT\n"
+            "  HELP GIANT TOPICS     - listet die aktuellen HELP-DATA-Themen auf\n"
+            "  HELP GIANT KIND       - gruppiert HELP DATA nach Art\n"
+            "  HELP GIANT SOURCE     - gruppiert HELP DATA nach Quelle\n"
+            "  HELP /GIANT ...       - Alias für die GIANT-Hilfe\n"
+            "  HELP BETA             - Beta-Checkliste\n"
+            "  HELP PS / PSHELL      - PowerShell-Hilfen\n"
+            "  HELP SQL              - SQL-Referenz (SQLite + MSSQL)\n"
+            "  HELP PREDICATES       - Syntax von COUNT/LOCATE\n"
+            "  HELP FUNCTION <name>  - Hilfe zu Ausdrucksfunktionen\n"
+            "  HELP FUNCTIONS        - listet dokumentierte Ausdrucksfunktionen auf\n"
+            "  HELP /FOX <topic>     - Referenz zur FoxPro-Kompatibilität\n"
+            "  HELP /DOT <topic>     - Referenz der DotTalk-eigenen Befehle\n"
+            "  HELP /ED <topic>      - Lern- und Systemkonzepte\n"
+            "  HELP <command>        - Standard-Themensuche\n"
+            "\n"
+            "  Lange HELP-GIANT-Ausgaben werden gemäß SET PAGING ON|OFF seitenweise angezeigt." },
+        { MessageId::HelpUsageText, "it",
+            "Sistema di guida di DotTalk++\n"
+            "\n"
+            "  HELP GIANT            - rapporto completo di HELP DATA\n"
+            "  HELP GIANT USAGE      - guida di GIANT\n"
+            "  HELP GIANT TOPICS     - elenca gli argomenti correnti di HELP DATA\n"
+            "  HELP GIANT KIND       - raggruppa HELP DATA per tipo\n"
+            "  HELP GIANT SOURCE     - raggruppa HELP DATA per origine\n"
+            "  HELP /GIANT ...       - alias della guida GIANT\n"
+            "  HELP BETA             - lista di controllo beta\n"
+            "  HELP PS / PSHELL      - promemoria PowerShell\n"
+            "  HELP SQL              - riferimento SQL (SQLite + MSSQL)\n"
+            "  HELP PREDICATES       - sintassi di COUNT/LOCATE\n"
+            "  HELP FUNCTION <name>  - guida alle funzioni di espressione\n"
+            "  HELP FUNCTIONS        - elenca le funzioni di espressione documentate\n"
+            "  HELP /FOX <topic>     - riferimento di compatibilità con FoxPro\n"
+            "  HELP /DOT <topic>     - riferimento dei comandi propri di DotTalk\n"
+            "  HELP /ED <topic>      - concetti didattici e di sistema\n"
+            "  HELP <command>        - ricerca predefinita dell’argomento\n"
+            "\n"
+            "  L’impaginazione degli output lunghi di HELP GIANT segue SET PAGING ON|OFF." },
+        { MessageId::CmdHelpCurrentDirectoryLine, "es", "  carpeta   : {dir}" },
+        { MessageId::CmdHelpCurrentDirectoryLine, "fr", "  dossier   : {dir}" },
+        { MessageId::CmdHelpCurrentDirectoryLine, "de", "  Ordner    : {dir}" },
+        { MessageId::CmdHelpCurrentDirectoryLine, "it", "  cartella  : {dir}" },
+        { MessageId::CmdHelpCurrentLineRowsLine, "es", "  filas     : {count}" },
+        { MessageId::CmdHelpCurrentLineRowsLine, "fr", "  lignes    : {count}" },
+        { MessageId::CmdHelpCurrentLineRowsLine, "de", "  Zeilen    : {count}" },
+        { MessageId::CmdHelpCurrentLineRowsLine, "it", "  righe     : {count}" },
+        { MessageId::CmdHelpCurrentTopicsLine, "es", "  temas     : {count}" },
+        { MessageId::CmdHelpCurrentTopicsLine, "fr", "  rubriques : {count}" },
+        { MessageId::CmdHelpCurrentTopicsLine, "de", "  Themen    : {count}" },
+        { MessageId::CmdHelpCurrentTopicsLine, "it", "  argomenti : {count}" },
+        { MessageId::CmdHelpPreviewTopicKeyHeader, "es", "TOPICKEY" },
+        { MessageId::CmdHelpPreviewTopicKeyHeader, "fr", "TOPICKEY" },
+        { MessageId::CmdHelpPreviewTopicKeyHeader, "de", "TOPICKEY" },
+        { MessageId::CmdHelpPreviewTopicKeyHeader, "it", "TOPICKEY" },
+        { MessageId::CmdHelpPreviewKindHeader, "es", "KIND" },
+        { MessageId::CmdHelpPreviewKindHeader, "fr", "KIND" },
+        { MessageId::CmdHelpPreviewKindHeader, "de", "KIND" },
+        { MessageId::CmdHelpPreviewKindHeader, "it", "KIND" },
+        { MessageId::CmdHelpPreviewSourceHeader, "es", "SOURCE" },
+        { MessageId::CmdHelpPreviewSourceHeader, "fr", "SOURCE" },
+        { MessageId::CmdHelpPreviewSourceHeader, "de", "SOURCE" },
+        { MessageId::CmdHelpPreviewSourceHeader, "it", "SOURCE" },
+        { MessageId::CmdHelpPreviewConfidHeader, "es", "CONFID" },
+        { MessageId::CmdHelpPreviewConfidHeader, "fr", "CONFID" },
+        { MessageId::CmdHelpPreviewConfidHeader, "de", "CONFID" },
+        { MessageId::CmdHelpPreviewConfidHeader, "it", "CONFID" },
+        { MessageId::CmdHelpPreviewRoleHeader, "es", "ROLE" },
+        { MessageId::CmdHelpPreviewRoleHeader, "fr", "ROLE" },
+        { MessageId::CmdHelpPreviewRoleHeader, "de", "ROLE" },
+        { MessageId::CmdHelpPreviewRoleHeader, "it", "ROLE" },
+        { MessageId::CmdHelpPreviewTextHeader, "es", "TEXT" },
+        { MessageId::CmdHelpPreviewTextHeader, "fr", "TEXT" },
+        { MessageId::CmdHelpPreviewTextHeader, "de", "TEXT" },
+        { MessageId::CmdHelpPreviewTextHeader, "it", "TEXT" },
+        { MessageId::CmdHelpPreviewDivider, "es", "--------------------------------------------------------------------------------" },
+        { MessageId::CmdHelpPreviewDivider, "fr", "--------------------------------------------------------------------------------" },
+        { MessageId::CmdHelpPreviewDivider, "de", "--------------------------------------------------------------------------------" },
+        { MessageId::CmdHelpPreviewDivider, "it", "--------------------------------------------------------------------------------" },
+        { MessageId::CmdHelpQueryLine, "es", "CMDHELP {qualifier}{query}" },
+        { MessageId::CmdHelpQueryLine, "fr", "CMDHELP {qualifier}{query}" },
+        { MessageId::CmdHelpQueryLine, "de", "CMDHELP {qualifier}{query}" },
+        { MessageId::CmdHelpQueryLine, "it", "CMDHELP {qualifier}{query}" },
+        { MessageId::CmdHelpUsageBodyText, "es",
+            "  CMDHELP\n"
+            "  CMDHELP USAGE\n"
+            "  CMDHELP BUILD\n"
+            "  CMDHELP BUILD . <source-root>\n"
+            "  CMDHELP <topic>\n"
+            "  CMDHELP USAGE <topic>\n"
+            "  CMDHELP <topic> USAGE\n"
+            "  CMDHELP BUILD LEGACY\n"
+            "  CMDHELP LEGACY" },
+        { MessageId::CmdHelpUsageBodyText, "fr",
+            "  CMDHELP\n"
+            "  CMDHELP USAGE\n"
+            "  CMDHELP BUILD\n"
+            "  CMDHELP BUILD . <source-root>\n"
+            "  CMDHELP <topic>\n"
+            "  CMDHELP USAGE <topic>\n"
+            "  CMDHELP <topic> USAGE\n"
+            "  CMDHELP BUILD LEGACY\n"
+            "  CMDHELP LEGACY" },
+        { MessageId::CmdHelpUsageBodyText, "de",
+            "  CMDHELP\n"
+            "  CMDHELP USAGE\n"
+            "  CMDHELP BUILD\n"
+            "  CMDHELP BUILD . <source-root>\n"
+            "  CMDHELP <topic>\n"
+            "  CMDHELP USAGE <topic>\n"
+            "  CMDHELP <topic> USAGE\n"
+            "  CMDHELP BUILD LEGACY\n"
+            "  CMDHELP LEGACY" },
+        { MessageId::CmdHelpUsageBodyText, "it",
+            "  CMDHELP\n"
+            "  CMDHELP USAGE\n"
+            "  CMDHELP BUILD\n"
+            "  CMDHELP BUILD . <source-root>\n"
+            "  CMDHELP <topic>\n"
+            "  CMDHELP USAGE <topic>\n"
+            "  CMDHELP <topic> USAGE\n"
+            "  CMDHELP BUILD LEGACY\n"
+            "  CMDHELP LEGACY" },
+        { MessageId::LmdbUsageText, "es",
+            "Uso:\n"
+            "  LMDB USAGE\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB OPEN <envdir.cdx.d>\n"
+            "  LMDB OPEN <stem>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB DUMP <max>\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE\n"
+            "Notas:\n"
+            "  - LMDB funciona por área y usa el motor IndexManager/CDX del DbArea actual.\n"
+            "  - Los nombres sin extensión se buscan en el slot de ruta INDEXES.\n"
+            "  - LMDB_UTIL está obsoleto y desactivado." },
+        { MessageId::LmdbUsageText, "fr",
+            "Utilisation :\n"
+            "  LMDB USAGE\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB OPEN <envdir.cdx.d>\n"
+            "  LMDB OPEN <stem>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB DUMP <max>\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE\n"
+            "Remarques :\n"
+            "  - LMDB fonctionne par zone et utilise le moteur IndexManager/CDX du DbArea courant.\n"
+            "  - Les noms sans extension sont cherchés dans l’emplacement INDEXES.\n"
+            "  - LMDB_UTIL est obsolète et désactivé." },
+        { MessageId::LmdbUsageText, "de",
+            "Verwendung:\n"
+            "  LMDB USAGE\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB OPEN <envdir.cdx.d>\n"
+            "  LMDB OPEN <stem>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB DUMP <max>\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE\n"
+            "Hinweise:\n"
+            "  - LMDB gilt je Bereich und nutzt das IndexManager/CDX-Backend der aktuellen DbArea.\n"
+            "  - Namen ohne Endung werden über den Pfad-Slot INDEXES aufgelöst.\n"
+            "  - LMDB_UTIL ist veraltet und deaktiviert." },
+        { MessageId::LmdbUsageText, "it",
+            "Uso:\n"
+            "  LMDB USAGE\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB OPEN <envdir.cdx.d>\n"
+            "  LMDB OPEN <stem>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB DUMP <max>\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE\n"
+            "Note:\n"
+            "  - LMDB opera per area e usa il motore IndexManager/CDX della DbArea corrente.\n"
+            "  - I nomi senza estensione si cercano nello slot di percorso INDEXES.\n"
+            "  - LMDB_UTIL è obsoleto e disattivato." },
+        { MessageId::LmdbActionNoTableOpenText, "es", "{action}: no hay ninguna tabla abierta en el área actual" },
+        { MessageId::LmdbActionNoTableOpenText, "fr", "{action} : aucune table ouverte dans la zone courante" },
+        { MessageId::LmdbActionNoTableOpenText, "de", "{action}: keine Tabelle im aktuellen Bereich geöffnet" },
+        { MessageId::LmdbActionNoTableOpenText, "it", "{action}: nessuna tabella aperta nell’area corrente" },
+        { MessageId::LmdbInfoNoneText, "es", "(ninguno)" },
+        { MessageId::LmdbInfoNoneText, "fr", "(aucun)" },
+        { MessageId::LmdbInfoNoneText, "de", "(keine)" },
+        { MessageId::LmdbInfoNoneText, "it", "(nessuno)" },
+        { MessageId::LmdbInfoTitleText, "es", "LMDB INFO" },
+        { MessageId::LmdbInfoTitleText, "fr", "LMDB INFO" },
+        { MessageId::LmdbInfoTitleText, "de", "LMDB INFO" },
+        { MessageId::LmdbInfoTitleText, "it", "LMDB INFO" },
+        { MessageId::LmdbInfoContainerLineText, "es", "  contened.: {path}" },
+        { MessageId::LmdbInfoContainerLineText, "fr", "  conteneur : {path}" },
+        { MessageId::LmdbInfoContainerLineText, "de", "  Container: {path}" },
+        { MessageId::LmdbInfoContainerLineText, "it", "  contenit.: {path}" },
+        { MessageId::LmdbInfoTagLineText, "es", "  etiqueta : {tag}" },
+        { MessageId::LmdbInfoTagLineText, "fr", "  balise   : {tag}" },
+        { MessageId::LmdbInfoTagLineText, "de", "  Tag      : {tag}" },
+        { MessageId::LmdbInfoTagLineText, "it", "  tag      : {tag}" },
+        { MessageId::LmdbOpenMissingPathText, "es", "falta la ruta" },
+        { MessageId::LmdbOpenMissingPathText, "fr", "chemin manquant" },
+        { MessageId::LmdbOpenMissingPathText, "de", "Pfad fehlt" },
+        { MessageId::LmdbOpenMissingPathText, "it", "percorso mancante" },
+        { MessageId::LmdbOpenInvalidPathText, "es", "ruta no válida" },
+        { MessageId::LmdbOpenInvalidPathText, "fr", "chemin non valide" },
+        { MessageId::LmdbOpenInvalidPathText, "de", "ungültiger Pfad" },
+        { MessageId::LmdbOpenInvalidPathText, "it", "percorso non valido" },
+        { MessageId::LmdbOpenFailedText, "es", "falló OPEN: {detail}" },
+        { MessageId::LmdbOpenFailedText, "fr", "échec de OPEN : {detail}" },
+        { MessageId::LmdbOpenFailedText, "de", "OPEN fehlgeschlagen: {detail}" },
+        { MessageId::LmdbOpenFailedText, "it", "OPEN non riuscito: {detail}" },
+        { MessageId::LmdbOpenText, "es", "OPEN: {path}" },
+        { MessageId::LmdbOpenText, "fr", "OPEN: {path}" },
+        { MessageId::LmdbOpenText, "de", "OPEN: {path}" },
+        { MessageId::LmdbOpenText, "it", "OPEN: {path}" },
+        { MessageId::LmdbUseMissingTagText, "es", "falta TAG" },
+        { MessageId::LmdbUseMissingTagText, "fr", "TAG manquant" },
+        { MessageId::LmdbUseMissingTagText, "de", "TAG fehlt" },
+        { MessageId::LmdbUseMissingTagText, "it", "TAG mancante" },
+        { MessageId::LmdbUseFailedText, "es", "falló USE: {detail}" },
+        { MessageId::LmdbUseFailedText, "fr", "échec de USE : {detail}" },
+        { MessageId::LmdbUseFailedText, "de", "USE fehlgeschlagen: {detail}" },
+        { MessageId::LmdbUseFailedText, "it", "USE non riuscito: {detail}" },
+        { MessageId::LmdbUseText, "es", "USE: {tag}" },
+        { MessageId::LmdbUseText, "fr", "USE: {tag}" },
+        { MessageId::LmdbUseText, "de", "USE: {tag}" },
+        { MessageId::LmdbUseText, "it", "USE: {tag}" },
+        { MessageId::LmdbSeekMissingKeyText, "es", "falta la clave" },
+        { MessageId::LmdbSeekMissingKeyText, "fr", "clé manquante" },
+        { MessageId::LmdbSeekMissingKeyText, "de", "Schlüssel fehlt" },
+        { MessageId::LmdbSeekMissingKeyText, "it", "chiave mancante" },
+        { MessageId::LmdbSeekFailedText, "es", "falló SEEK: {detail}" },
+        { MessageId::LmdbSeekFailedText, "fr", "échec de SEEK : {detail}" },
+        { MessageId::LmdbSeekFailedText, "de", "SEEK fehlgeschlagen: {detail}" },
+        { MessageId::LmdbSeekFailedText, "it", "SEEK non riuscito: {detail}" },
+        { MessageId::LmdbSeekRecnoText, "es", "SEEK: recno={recno}" },
+        { MessageId::LmdbSeekRecnoText, "fr", "SEEK: recno={recno}" },
+        { MessageId::LmdbSeekRecnoText, "de", "SEEK: recno={recno}" },
+        { MessageId::LmdbSeekRecnoText, "it", "SEEK: recno={recno}" },
+        { MessageId::LmdbDumpNoneText, "es", "DUMP: (ninguno)" },
+        { MessageId::LmdbDumpNoneText, "fr", "DUMP : (aucun)" },
+        { MessageId::LmdbDumpNoneText, "de", "DUMP: (keine)" },
+        { MessageId::LmdbDumpNoneText, "it", "DUMP: (nessuno)" },
+        { MessageId::LmdbDumpNoTagSelectedText, "es", "DUMP: no hay ningún TAG seleccionado. Pruebe: LMDB USE <TAG>" },
+        { MessageId::LmdbDumpNoTagSelectedText, "fr", "DUMP : aucun TAG sélectionné. Essayez : LMDB USE <TAG>" },
+        { MessageId::LmdbDumpNoTagSelectedText, "de", "DUMP: kein TAG ausgewählt. Versuchen Sie: LMDB USE <TAG>" },
+        { MessageId::LmdbDumpNoTagSelectedText, "it", "DUMP: nessun TAG selezionato. Provare: LMDB USE <TAG>" },
+        { MessageId::LmdbDumpCursorOpenFailedText, "es", "DUMP: no se pudo abrir el cursor" },
+        { MessageId::LmdbDumpCursorOpenFailedText, "fr", "DUMP : échec de l’ouverture du curseur" },
+        { MessageId::LmdbDumpCursorOpenFailedText, "de", "DUMP: Cursor konnte nicht geöffnet werden" },
+        { MessageId::LmdbDumpCursorOpenFailedText, "it", "DUMP: impossibile aprire il cursore" },
+        { MessageId::LmdbDumpPrintedText, "es", "DUMP: impresos: {count}" },
+        { MessageId::LmdbDumpPrintedText, "fr", "DUMP : affichés : {count}" },
+        { MessageId::LmdbDumpPrintedText, "de", "DUMP: ausgegeben: {count}" },
+        { MessageId::LmdbDumpPrintedText, "it", "DUMP: stampati: {count}" },
+        { MessageId::LmdbScanUsageText, "es", "Uso de SCAN: LMDB SCAN <low> <high>" },
+        { MessageId::LmdbScanUsageText, "fr", "Utilisation de SCAN : LMDB SCAN <low> <high>" },
+        { MessageId::LmdbScanUsageText, "de", "Verwendung von SCAN: LMDB SCAN <low> <high>" },
+        { MessageId::LmdbScanUsageText, "it", "Uso di SCAN: LMDB SCAN <low> <high>" },
+        { MessageId::LmdbScanNoneText, "es", "SCAN: (ninguno)" },
+        { MessageId::LmdbScanNoneText, "fr", "SCAN : (aucun)" },
+        { MessageId::LmdbScanNoneText, "de", "SCAN: (keine)" },
+        { MessageId::LmdbScanNoneText, "it", "SCAN: (nessuno)" },
+        { MessageId::LmdbScanNoTagSelectedText, "es", "SCAN: no hay ningún TAG seleccionado. Pruebe: LMDB USE <TAG>" },
+        { MessageId::LmdbScanNoTagSelectedText, "fr", "SCAN : aucun TAG sélectionné. Essayez : LMDB USE <TAG>" },
+        { MessageId::LmdbScanNoTagSelectedText, "de", "SCAN: kein TAG ausgewählt. Versuchen Sie: LMDB USE <TAG>" },
+        { MessageId::LmdbScanNoTagSelectedText, "it", "SCAN: nessun TAG selezionato. Provare: LMDB USE <TAG>" },
+        { MessageId::LmdbScanCursorOpenFailedText, "es", "SCAN: no se pudo abrir el cursor" },
+        { MessageId::LmdbScanCursorOpenFailedText, "fr", "SCAN : échec de l’ouverture du curseur" },
+        { MessageId::LmdbScanCursorOpenFailedText, "de", "SCAN: Cursor konnte nicht geöffnet werden" },
+        { MessageId::LmdbScanCursorOpenFailedText, "it", "SCAN: impossibile aprire il cursore" },
+        { MessageId::LmdbScanShownText, "es", "SCAN: mostrados: {count}" },
+        { MessageId::LmdbScanShownText, "fr", "SCAN : affichés : {count}" },
+        { MessageId::LmdbScanShownText, "de", "SCAN: angezeigt: {count}" },
+        { MessageId::LmdbScanShownText, "it", "SCAN: mostrati: {count}" },
+        { MessageId::LmdbCloseText, "es", "CLOSE" },
+        { MessageId::LmdbCloseText, "fr", "CLOSE" },
+        { MessageId::LmdbCloseText, "de", "CLOSE" },
+        { MessageId::LmdbCloseText, "it", "CLOSE" },
+        { MessageId::LmdbUtilDisabledText, "es",
+            "LMDB_UTIL está obsoleto y desactivado.\n"
+            "Use: LMDB (por área)\n"
+            "Uso:\n"
+            "  LMDB_UTIL\n"
+            "  LMDB_UTIL USAGE\n"
+            "Relacionado:\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE" },
+        { MessageId::LmdbUtilDisabledText, "fr",
+            "LMDB_UTIL est obsolète et désactivé.\n"
+            "Utilisez : LMDB (par zone)\n"
+            "Utilisation :\n"
+            "  LMDB_UTIL\n"
+            "  LMDB_UTIL USAGE\n"
+            "Voir aussi :\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE" },
+        { MessageId::LmdbUtilDisabledText, "de",
+            "LMDB_UTIL ist veraltet und deaktiviert.\n"
+            "Verwenden Sie: LMDB (je Bereich)\n"
+            "Verwendung:\n"
+            "  LMDB_UTIL\n"
+            "  LMDB_UTIL USAGE\n"
+            "Verwandt:\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE" },
+        { MessageId::LmdbUtilDisabledText, "it",
+            "LMDB_UTIL è obsoleto e disattivato.\n"
+            "Usare: LMDB (per area)\n"
+            "Uso:\n"
+            "  LMDB_UTIL\n"
+            "  LMDB_UTIL USAGE\n"
+            "Correlati:\n"
+            "  LMDB INFO\n"
+            "  LMDB OPEN <container.cdx>\n"
+            "  LMDB USE <tag>\n"
+            "  LMDB SEEK <key>\n"
+            "  LMDB DUMP\n"
+            "  LMDB SCAN <low> <high>\n"
+            "  LMDB CLOSE" },
+        { MessageId::ManualSectionsTitle, "es", "SECCIONES DEL MANUAL" },
+        { MessageId::ManualSectionsTitle, "fr", "SECTIONS DU MANUEL" },
+        { MessageId::ManualSectionsTitle, "de", "HANDBUCHABSCHNITTE" },
+        { MessageId::ManualSectionsTitle, "it", "SEZIONI DEL MANUALE" },
+        { MessageId::ManualMediaTitle, "es", "MEDIOS DEL MANUAL" },
+        { MessageId::ManualMediaTitle, "fr", "MÉDIAS DU MANUEL" },
+        { MessageId::ManualMediaTitle, "de", "HANDBUCHMEDIEN" },
+        { MessageId::ManualMediaTitle, "it", "ELEMENTI MULTIMEDIALI DEL MANUALE" },
+        { MessageId::ManualMediaAnchorsTitle, "es", "ANCLAS DE MEDIOS DEL MANUAL" },
+        { MessageId::ManualMediaAnchorsTitle, "fr", "ANCRES DES MÉDIAS DU MANUEL" },
+        { MessageId::ManualMediaAnchorsTitle, "de", "ANKER DER HANDBUCHMEDIEN" },
+        { MessageId::ManualMediaAnchorsTitle, "it", "ANCORAGGI MULTIMEDIALI DEL MANUALE" },
+        { MessageId::ManualReviewTitle, "es", "REVISIÓN DEL MANUAL" },
+        { MessageId::ManualReviewTitle, "fr", "RÉVISION DU MANUEL" },
+        { MessageId::ManualReviewTitle, "de", "HANDBUCHPRÜFUNG" },
+        { MessageId::ManualReviewTitle, "it", "REVISIONE DEL MANUALE" },
+        { MessageId::ManualStatusModeLine, "es", "  mode: read-only" },
+        { MessageId::ManualStatusModeLine, "fr", "  mode: read-only" },
+        { MessageId::ManualStatusModeLine, "de", "  mode: read-only" },
+        { MessageId::ManualStatusModeLine, "it", "  mode: read-only" },
+        { MessageId::ManualStatusRepoRootLine, "es", "  repo_root: {value}" },
+        { MessageId::ManualStatusRepoRootLine, "fr", "  repo_root: {value}" },
+        { MessageId::ManualStatusRepoRootLine, "de", "  repo_root: {value}" },
+        { MessageId::ManualStatusRepoRootLine, "it", "  repo_root: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirLine, "es", "  accepted_dbf_dir: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirLine, "fr", "  accepted_dbf_dir: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirLine, "de", "  accepted_dbf_dir: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirLine, "it", "  accepted_dbf_dir: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirExistsLine, "es", "  accepted_dbf_dir_exists: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirExistsLine, "fr", "  accepted_dbf_dir_exists: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirExistsLine, "de", "  accepted_dbf_dir_exists: {value}" },
+        { MessageId::ManualStatusAcceptedDbfDirExistsLine, "it", "  accepted_dbf_dir_exists: {value}" },
+        { MessageId::ManualStatusExpectedTablesLine, "es", "  expected_MAN_tables: {value}" },
+        { MessageId::ManualStatusExpectedTablesLine, "fr", "  expected_MAN_tables: {value}" },
+        { MessageId::ManualStatusExpectedTablesLine, "de", "  expected_MAN_tables: {value}" },
+        { MessageId::ManualStatusExpectedTablesLine, "it", "  expected_MAN_tables: {value}" },
+        { MessageId::ManualStatusPresentTablesLine, "es", "  present_MAN_tables: {value}" },
+        { MessageId::ManualStatusPresentTablesLine, "fr", "  present_MAN_tables: {value}" },
+        { MessageId::ManualStatusPresentTablesLine, "de", "  present_MAN_tables: {value}" },
+        { MessageId::ManualStatusPresentTablesLine, "it", "  present_MAN_tables: {value}" },
+        { MessageId::ManualTableLine, "es", "  {compact} alias={alias} expected={expected} exists={exists} purpose=\"{purpose}\"" },
+        { MessageId::ManualTableLine, "fr", "  {compact} alias={alias} expected={expected} exists={exists} purpose=\"{purpose}\"" },
+        { MessageId::ManualTableLine, "de", "  {compact} alias={alias} expected={expected} exists={exists} purpose=\"{purpose}\"" },
+        { MessageId::ManualTableLine, "it", "  {compact} alias={alias} expected={expected} exists={exists} purpose=\"{purpose}\"" },
+        { MessageId::ManualCountLine, "es", "  {compact} expected={expected} dbf_exists={exists}" },
+        { MessageId::ManualCountLine, "fr", "  {compact} expected={expected} dbf_exists={exists}" },
+        { MessageId::ManualCountLine, "de", "  {compact} expected={expected} dbf_exists={exists}" },
+        { MessageId::ManualCountLine, "it", "  {compact} expected={expected} dbf_exists={exists}" },
+        { MessageId::ManualResolveRequestedTokenLine, "es", "  requested_token: {value}" },
+        { MessageId::ManualResolveRequestedTokenLine, "fr", "  requested_token: {value}" },
+        { MessageId::ManualResolveRequestedTokenLine, "de", "  requested_token: {value}" },
+        { MessageId::ManualResolveRequestedTokenLine, "it", "  requested_token: {value}" },
+        { MessageId::ManualResolveResolvedLine, "es", "  resolved: {value}" },
+        { MessageId::ManualResolveResolvedLine, "fr", "  resolved: {value}" },
+        { MessageId::ManualResolveResolvedLine, "de", "  resolved: {value}" },
+        { MessageId::ManualResolveResolvedLine, "it", "  resolved: {value}" },
+        { MessageId::ManualResolveMessageLine, "es", "  message: {value}" },
+        { MessageId::ManualResolveMessageLine, "fr", "  message: {value}" },
+        { MessageId::ManualResolveMessageLine, "de", "  message: {value}" },
+        { MessageId::ManualResolveMessageLine, "it", "  message: {value}" },
+        { MessageId::ManualResolveCompactNameLine, "es", "  compact_name: {value}" },
+        { MessageId::ManualResolveCompactNameLine, "fr", "  compact_name: {value}" },
+        { MessageId::ManualResolveCompactNameLine, "de", "  compact_name: {value}" },
+        { MessageId::ManualResolveCompactNameLine, "it", "  compact_name: {value}" },
+        { MessageId::ManualResolveAliasCandidateLine, "es", "  alias_candidate: {value}" },
+        { MessageId::ManualResolveAliasCandidateLine, "fr", "  alias_candidate: {value}" },
+        { MessageId::ManualResolveAliasCandidateLine, "de", "  alias_candidate: {value}" },
+        { MessageId::ManualResolveAliasCandidateLine, "it", "  alias_candidate: {value}" },
+        { MessageId::ManualResolvePhysicalTableLine, "es", "  physical_table: {value}" },
+        { MessageId::ManualResolvePhysicalTableLine, "fr", "  physical_table: {value}" },
+        { MessageId::ManualResolvePhysicalTableLine, "de", "  physical_table: {value}" },
+        { MessageId::ManualResolvePhysicalTableLine, "it", "  physical_table: {value}" },
+        { MessageId::ManualResolveDbfExistsLine, "es", "  dbf_exists: {value}" },
+        { MessageId::ManualResolveDbfExistsLine, "fr", "  dbf_exists: {value}" },
+        { MessageId::ManualResolveDbfExistsLine, "de", "  dbf_exists: {value}" },
+        { MessageId::ManualResolveDbfExistsLine, "it", "  dbf_exists: {value}" },
+        { MessageId::ManualFocusCompactNameLine, "es", "  compact_name: {value}" },
+        { MessageId::ManualFocusCompactNameLine, "fr", "  compact_name: {value}" },
+        { MessageId::ManualFocusCompactNameLine, "de", "  compact_name: {value}" },
+        { MessageId::ManualFocusCompactNameLine, "it", "  compact_name: {value}" },
+        { MessageId::ManualFocusAliasCandidateLine, "es", "  alias_candidate: {value}" },
+        { MessageId::ManualFocusAliasCandidateLine, "fr", "  alias_candidate: {value}" },
+        { MessageId::ManualFocusAliasCandidateLine, "de", "  alias_candidate: {value}" },
+        { MessageId::ManualFocusAliasCandidateLine, "it", "  alias_candidate: {value}" },
+        { MessageId::ManualFocusExpectedRecordsLine, "es", "  expected_records: {value}" },
+        { MessageId::ManualFocusExpectedRecordsLine, "fr", "  expected_records: {value}" },
+        { MessageId::ManualFocusExpectedRecordsLine, "de", "  expected_records: {value}" },
+        { MessageId::ManualFocusExpectedRecordsLine, "it", "  expected_records: {value}" },
+        { MessageId::ManualFocusDbfExistsLine, "es", "  dbf_exists: {value}" },
+        { MessageId::ManualFocusDbfExistsLine, "fr", "  dbf_exists: {value}" },
+        { MessageId::ManualFocusDbfExistsLine, "de", "  dbf_exists: {value}" },
+        { MessageId::ManualFocusDbfExistsLine, "it", "  dbf_exists: {value}" },
+        { MessageId::ManualFocusPhysicalTableLine, "es", "  physical_table: {value}" },
+        { MessageId::ManualFocusPhysicalTableLine, "fr", "  physical_table: {value}" },
+        { MessageId::ManualFocusPhysicalTableLine, "de", "  physical_table: {value}" },
+        { MessageId::ManualFocusPhysicalTableLine, "it", "  physical_table: {value}" },
+        { MessageId::ManualFocusDetailFutureNoteLine, "es", "  nota: la vista detallada de filas queda para una mejora futura, de solo lectura." },
+        { MessageId::ManualFocusDetailFutureNoteLine, "fr", "  note : l’affichage détaillé des lignes est prévu dans une évolution future, en lecture seule." },
+        { MessageId::ManualFocusDetailFutureNoteLine, "de", "  Hinweis: Die ausführliche Zeilenansicht folgt in einer späteren, nur lesenden Erweiterung." },
+        { MessageId::ManualFocusDetailFutureNoteLine, "it", "  nota: la visualizzazione dettagliata delle righe è prevista in un miglioramento futuro, in sola lettura." },
+        { MessageId::PrnUsageText, "es",
+            "Uso:\n"
+            "  PRN\n"
+            "  PRN USAGE\n"
+            "  PRN STATUS\n"
+            "  PRN SHOW\n"
+            "  PRN OFF\n"
+            "  PRN TO CONSOLE\n"
+            "  PRN TO SCREEN\n"
+            "  PRN TO FILE <path>\n"
+            "  PRN TO PRINTER\n"
+            "  PRN TO PRINTER <name>\n"
+            "  PRN TO NULL" },
+        { MessageId::PrnUsageText, "fr",
+            "Utilisation :\n"
+            "  PRN\n"
+            "  PRN USAGE\n"
+            "  PRN STATUS\n"
+            "  PRN SHOW\n"
+            "  PRN OFF\n"
+            "  PRN TO CONSOLE\n"
+            "  PRN TO SCREEN\n"
+            "  PRN TO FILE <path>\n"
+            "  PRN TO PRINTER\n"
+            "  PRN TO PRINTER <name>\n"
+            "  PRN TO NULL" },
+        { MessageId::PrnUsageText, "de",
+            "Verwendung:\n"
+            "  PRN\n"
+            "  PRN USAGE\n"
+            "  PRN STATUS\n"
+            "  PRN SHOW\n"
+            "  PRN OFF\n"
+            "  PRN TO CONSOLE\n"
+            "  PRN TO SCREEN\n"
+            "  PRN TO FILE <path>\n"
+            "  PRN TO PRINTER\n"
+            "  PRN TO PRINTER <name>\n"
+            "  PRN TO NULL" },
+        { MessageId::PrnUsageText, "it",
+            "Uso:\n"
+            "  PRN\n"
+            "  PRN USAGE\n"
+            "  PRN STATUS\n"
+            "  PRN SHOW\n"
+            "  PRN OFF\n"
+            "  PRN TO CONSOLE\n"
+            "  PRN TO SCREEN\n"
+            "  PRN TO FILE <path>\n"
+            "  PRN TO PRINTER\n"
+            "  PRN TO PRINTER <name>\n"
+            "  PRN TO NULL" },
+        { MessageId::PrnStatusLineText, "es", "PRN: {dest}" },
+        { MessageId::PrnStatusLineText, "fr", "PRN: {dest}" },
+        { MessageId::PrnStatusLineText, "de", "PRN: {dest}" },
+        { MessageId::PrnStatusLineText, "it", "PRN: {dest}" },
+        { MessageId::PrnFileLineText, "es", "  Archivo    : {path}" },
+        { MessageId::PrnFileLineText, "fr", "  Fichier    : {path}" },
+        { MessageId::PrnFileLineText, "de", "  Datei      : {path}" },
+        { MessageId::PrnFileLineText, "it", "  File       : {path}" },
+        { MessageId::PrnPrinterDefaultLineText, "es", "  Impresora  : (predeterminada del sistema)" },
+        { MessageId::PrnPrinterDefaultLineText, "fr", "  Imprimante : (par défaut du système)" },
+        { MessageId::PrnPrinterDefaultLineText, "de", "  Drucker    : (Systemstandard)" },
+        { MessageId::PrnPrinterDefaultLineText, "it", "  Stampante  : (predefinita di sistema)" },
+        { MessageId::PrnPrinterNamedLineText, "es", "  Impresora  : {name}" },
+        { MessageId::PrnPrinterNamedLineText, "fr", "  Imprimante : {name}" },
+        { MessageId::PrnPrinterNamedLineText, "de", "  Drucker    : {name}" },
+        { MessageId::PrnPrinterNamedLineText, "it", "  Stampante  : {name}" },
+        { MessageId::PrnPrinterJobLineText, "es", "  Trabajo    : solo preparado (envío al sistema operativo desactivado)" },
+        { MessageId::PrnPrinterJobLineText, "fr", "  Tâche      : préparée uniquement (transmission au système désactivée)" },
+        { MessageId::PrnPrinterJobLineText, "de", "  Druckjob   : nur vorbereitet (Übergabe an das Betriebssystem deaktiviert)" },
+        { MessageId::PrnPrinterJobLineText, "it", "  Lavoro     : solo predisposto (invio al sistema operativo disattivato)" },
+        { MessageId::PrnAlternateLineText, "es", "  Alterno    : {value}" },
+        { MessageId::PrnAlternateLineText, "fr", "  Alternatif : {value}" },
+        { MessageId::PrnAlternateLineText, "de", "  Alternativ : {value}" },
+        { MessageId::PrnAlternateLineText, "it", "  Alternato  : {value}" },
+        { MessageId::PrnPagingLineText, "es", "  Paginación : {state}" },
+        { MessageId::PrnPagingLineText, "fr", "  Pagination : {state}" },
+        { MessageId::PrnPagingLineText, "de", "  Seiten     : {state}" },
+        { MessageId::PrnPagingLineText, "it", "  Pagine     : {state}" },
+        { MessageId::PrnFileUsageText, "es", "Uso: PRN TO FILE <path>" },
+        { MessageId::PrnFileUsageText, "fr", "Utilisation : PRN TO FILE <path>" },
+        { MessageId::PrnFileUsageText, "de", "Verwendung: PRN TO FILE <path>" },
+        { MessageId::PrnFileUsageText, "it", "Uso: PRN TO FILE <path>" },
+        { MessageId::PrnFileOpenFailedText, "es", "PRN: no se pudo abrir el archivo: {path}" },
+        { MessageId::PrnFileOpenFailedText, "fr", "PRN : échec de l’ouverture du fichier : {path}" },
+        { MessageId::PrnFileOpenFailedText, "de", "PRN: Datei konnte nicht geöffnet werden: {path}" },
+        { MessageId::PrnFileOpenFailedText, "it", "PRN: impossibile aprire il file: {path}" },
+        { MessageId::PrnPrinterConfigureFailedText, "es", "PRN: no se pudo configurar la impresora de destino." },
+        { MessageId::PrnPrinterConfigureFailedText, "fr", "PRN : échec de la configuration de l’imprimante de destination." },
+        { MessageId::PrnPrinterConfigureFailedText, "de", "PRN: Zieldrucker konnte nicht eingerichtet werden." },
+        { MessageId::PrnPrinterConfigureFailedText, "it", "PRN: impossibile configurare la stampante di destinazione." },
+        { MessageId::BangUsageText, "es",
+            "Uso:\n"
+            "  BANG\n"
+            "  BANG USAGE\n"
+            "  BANG <command>\n"
+            "  !\n"
+            "  ! <command>\n"
+            "Notas:\n"
+            "  - BANG sin argumentos abre una consola interactiva del sistema.\n"
+            "  - BANG <command> ejecuta un comando del sistema." },
+        { MessageId::BangUsageText, "fr",
+            "Utilisation :\n"
+            "  BANG\n"
+            "  BANG USAGE\n"
+            "  BANG <command>\n"
+            "  !\n"
+            "  ! <command>\n"
+            "Remarques :\n"
+            "  - BANG sans argument ouvre un interpréteur interactif du système.\n"
+            "  - BANG <command> exécute une commande du système." },
+        { MessageId::BangUsageText, "de",
+            "Verwendung:\n"
+            "  BANG\n"
+            "  BANG USAGE\n"
+            "  BANG <command>\n"
+            "  !\n"
+            "  ! <command>\n"
+            "Hinweise:\n"
+            "  - BANG ohne Argumente startet eine interaktive System-Shell.\n"
+            "  - BANG <command> führt einen Befehl der System-Shell aus." },
+        { MessageId::BangUsageText, "it",
+            "Uso:\n"
+            "  BANG\n"
+            "  BANG USAGE\n"
+            "  BANG <command>\n"
+            "  !\n"
+            "  ! <command>\n"
+            "Note:\n"
+            "  - BANG senza argomenti avvia una shell interattiva del sistema.\n"
+            "  - BANG <command> esegue un comando della shell di sistema." },
+        { MessageId::BellUsageText, "es",
+            "Uso:\n"
+            "  BELL\n"
+            "  BELL USAGE\n"
+            "  BELL ON\n"
+            "  BELL OFF" },
+        { MessageId::BellUsageText, "fr",
+            "Utilisation :\n"
+            "  BELL\n"
+            "  BELL USAGE\n"
+            "  BELL ON\n"
+            "  BELL OFF" },
+        { MessageId::BellUsageText, "de",
+            "Verwendung:\n"
+            "  BELL\n"
+            "  BELL USAGE\n"
+            "  BELL ON\n"
+            "  BELL OFF" },
+        { MessageId::BellUsageText, "it",
+            "Uso:\n"
+            "  BELL\n"
+            "  BELL USAGE\n"
+            "  BELL ON\n"
+            "  BELL OFF" },
+        { MessageId::BellRungText, "es", "Timbre activado." },
+        { MessageId::BellRungText, "fr", "Signal sonore émis." },
+        { MessageId::BellRungText, "de", "Signalton ausgegeben." },
+        { MessageId::BellRungText, "it", "Segnale acustico emesso." },
+        { MessageId::BellIsOffText, "es", "El timbre está en OFF." },
+        { MessageId::BellIsOffText, "fr", "Le signal sonore est sur OFF." },
+        { MessageId::BellIsOffText, "de", "Der Signalton steht auf OFF." },
+        { MessageId::BellIsOffText, "it", "Il segnale acustico è su OFF." },
+        { MessageId::BellStatusText, "es", "El timbre está en {state}" },
+        { MessageId::BellStatusText, "fr", "Le signal sonore est sur {state}" },
+        { MessageId::BellStatusText, "de", "Der Signalton steht auf {state}" },
+        { MessageId::BellStatusText, "it", "Il segnale acustico è su {state}" },
+        { MessageId::CloseUsageText, "es",
+            "Uso:\n"
+            "  CLOSE USAGE\n"
+            "  CLOSE\n"
+            "  CLOSE ALL\n"
+            "Notas:\n"
+            "  - CLOSE cierra el área de trabajo actual.\n"
+            "  - CLOSE ALL elimina todas las relaciones antes de cerrar el área de trabajo actual.\n"
+            "  - Si el búfer de la tabla tiene cambios pendientes, puede pedirse confirmación o cancelarse el cierre." },
+        { MessageId::CloseUsageText, "fr",
+            "Utilisation :\n"
+            "  CLOSE USAGE\n"
+            "  CLOSE\n"
+            "  CLOSE ALL\n"
+            "Remarques :\n"
+            "  - CLOSE ferme la zone de travail courante.\n"
+            "  - CLOSE ALL supprime toutes les relations avant de fermer la zone de travail courante.\n"
+            "  - Si le tampon de la table contient des modifications en attente, une confirmation peut être demandée ou la fermeture annulée." },
+        { MessageId::CloseUsageText, "de",
+            "Verwendung:\n"
+            "  CLOSE USAGE\n"
+            "  CLOSE\n"
+            "  CLOSE ALL\n"
+            "Hinweise:\n"
+            "  - CLOSE schließt den aktuellen Arbeitsbereich.\n"
+            "  - CLOSE ALL löscht alle Relationen, bevor der aktuelle Arbeitsbereich geschlossen wird.\n"
+            "  - Bei ungespeicherten Änderungen im Tabellenpuffer kann nachgefragt oder das Schließen abgebrochen werden." },
+        { MessageId::CloseUsageText, "it",
+            "Uso:\n"
+            "  CLOSE USAGE\n"
+            "  CLOSE\n"
+            "  CLOSE ALL\n"
+            "Note:\n"
+            "  - CLOSE chiude l’area di lavoro corrente.\n"
+            "  - CLOSE ALL rimuove tutte le relazioni prima di chiudere l’area di lavoro corrente.\n"
+            "  - Se il buffer della tabella ha modifiche in sospeso, può essere chiesta conferma o la chiusura può essere annullata." },
+        { MessageId::CloseCanceledText, "es", "CLOSE cancelado." },
+        { MessageId::CloseCanceledText, "fr", "CLOSE annulé." },
+        { MessageId::CloseCanceledText, "de", "CLOSE abgebrochen." },
+        { MessageId::CloseCanceledText, "it", "CLOSE annullato." },
+        { MessageId::CloseCompletedText, "es", "Cerrado." },
+        { MessageId::CloseCompletedText, "fr", "Fermé." },
+        { MessageId::CloseCompletedText, "de", "Geschlossen." },
+        { MessageId::CloseCompletedText, "it", "Chiuso." },
+        { MessageId::ClearUsageText, "es",
+            "Uso:\n"
+            "  CLEAR USAGE\n"
+            "  CLEAR\n"
+            "  CLS\n"
+            "Notas:\n"
+            "  - Solo borra la pantalla de la consola." },
+        { MessageId::ClearUsageText, "fr",
+            "Utilisation :\n"
+            "  CLEAR USAGE\n"
+            "  CLEAR\n"
+            "  CLS\n"
+            "Remarques :\n"
+            "  - Efface uniquement l’écran de la console." },
+        { MessageId::ClearUsageText, "de",
+            "Verwendung:\n"
+            "  CLEAR USAGE\n"
+            "  CLEAR\n"
+            "  CLS\n"
+            "Hinweise:\n"
+            "  - Löscht nur den Konsolenbildschirm." },
+        { MessageId::ClearUsageText, "it",
+            "Uso:\n"
+            "  CLEAR USAGE\n"
+            "  CLEAR\n"
+            "  CLS\n"
+            "Note:\n"
+            "  - Cancella solo lo schermo della console." },
+        { MessageId::VersionUsageText, "es",
+            "Uso:\n"
+            "  VERSION\n"
+            "  VERSION USAGE" },
+        { MessageId::VersionUsageText, "fr",
+            "Utilisation :\n"
+            "  VERSION\n"
+            "  VERSION USAGE" },
+        { MessageId::VersionUsageText, "de",
+            "Verwendung:\n"
+            "  VERSION\n"
+            "  VERSION USAGE" },
+        { MessageId::VersionUsageText, "it",
+            "Uso:\n"
+            "  VERSION\n"
+            "  VERSION USAGE" },
+        { MessageId::VersionBannerLineText, "es", "dottalk++ {version}  ({stamp})" },
+        { MessageId::VersionBannerLineText, "fr", "dottalk++ {version}  ({stamp})" },
+        { MessageId::VersionBannerLineText, "de", "dottalk++ {version}  ({stamp})" },
+        { MessageId::VersionBannerLineText, "it", "dottalk++ {version}  ({stamp})" },
+        { MessageId::VersionBuildLineText, "es", "DotTalk++ build {stamp}" },
+        { MessageId::VersionBuildLineText, "fr", "DotTalk++ build {stamp}" },
+        { MessageId::VersionBuildLineText, "de", "DotTalk++ build {stamp}" },
+        { MessageId::VersionBuildLineText, "it", "DotTalk++ build {stamp}" },
+        { MessageId::SqlverUsageText, "es",
+            "Uso:\n"
+            "  SQLVER\n"
+            "  SQLVER USAGE" },
+        { MessageId::SqlverUsageText, "fr",
+            "Utilisation :\n"
+            "  SQLVER\n"
+            "  SQLVER USAGE" },
+        { MessageId::SqlverUsageText, "de",
+            "Verwendung:\n"
+            "  SQLVER\n"
+            "  SQLVER USAGE" },
+        { MessageId::SqlverUsageText, "it",
+            "Uso:\n"
+            "  SQLVER\n"
+            "  SQLVER USAGE" },
+        { MessageId::SqlverAvailableLineText, "es", "SQLite disponible: 1, versión: {version}" },
+        { MessageId::SqlverAvailableLineText, "fr", "SQLite disponible : 1, version : {version}" },
+        { MessageId::SqlverAvailableLineText, "de", "SQLite verfügbar: 1, Version: {version}" },
+        { MessageId::SqlverAvailableLineText, "it", "SQLite disponibile: 1, versione: {version}" },
+        { MessageId::SqlverUnavailableLineText, "es", "SQLite disponible: 0" },
+        { MessageId::SqlverUnavailableLineText, "fr", "SQLite disponible : 0" },
+        { MessageId::SqlverUnavailableLineText, "de", "SQLite verfügbar: 0" },
+        { MessageId::SqlverUnavailableLineText, "it", "SQLite disponibile: 0" },
+        { MessageId::ShutdownUsageText, "es",
+            "Uso:\n"
+            "  SHUTDOWN\n"
+            "  SHUTDOWN USAGE\n"
+            "Notas:\n"
+            "  - SHUTDOWN sin argumentos ejecuta shutdown.ini si existe.\n"
+            "  - SHUTDOWN USAGE muestra esta ayuda y no ejecuta shutdown.ini." },
+        { MessageId::ShutdownUsageText, "fr",
+            "Utilisation :\n"
+            "  SHUTDOWN\n"
+            "  SHUTDOWN USAGE\n"
+            "Remarques :\n"
+            "  - SHUTDOWN sans argument exécute shutdown.ini s’il existe.\n"
+            "  - SHUTDOWN USAGE affiche cette aide sans exécuter shutdown.ini." },
+        { MessageId::ShutdownUsageText, "de",
+            "Verwendung:\n"
+            "  SHUTDOWN\n"
+            "  SHUTDOWN USAGE\n"
+            "Hinweise:\n"
+            "  - SHUTDOWN ohne Argumente führt shutdown.ini aus, falls vorhanden.\n"
+            "  - SHUTDOWN USAGE zeigt diese Hilfe und führt shutdown.ini nicht aus." },
+        { MessageId::ShutdownUsageText, "it",
+            "Uso:\n"
+            "  SHUTDOWN\n"
+            "  SHUTDOWN USAGE\n"
+            "Note:\n"
+            "  - SHUTDOWN senza argomenti esegue shutdown.ini, se presente.\n"
+            "  - SHUTDOWN USAGE mostra questa guida e non esegue shutdown.ini." },
+        { MessageId::ShutdownUnableOpenText, "es", "SHUTDOWN: no se puede abrir {path}" },
+        { MessageId::ShutdownUnableOpenText, "fr", "SHUTDOWN : impossible d’ouvrir {path}" },
+        { MessageId::ShutdownUnableOpenText, "de", "SHUTDOWN: {path} kann nicht geöffnet werden" },
+        { MessageId::ShutdownUnableOpenText, "it", "SHUTDOWN: impossibile aprire {path}" },
+        { MessageId::ShutdownProcessingText, "es", "SHUTDOWN: procesando {path}" },
+        { MessageId::ShutdownProcessingText, "fr", "SHUTDOWN : traitement de {path}" },
+        { MessageId::ShutdownProcessingText, "de", "SHUTDOWN: {path} wird verarbeitet" },
+        { MessageId::ShutdownProcessingText, "it", "SHUTDOWN: elaborazione di {path}" },
+        { MessageId::ShutdownLineFailedText, "es", "SHUTDOWN: {file}:{line}: {detail}" },
+        { MessageId::ShutdownLineFailedText, "fr", "SHUTDOWN: {file}:{line}: {detail}" },
+        { MessageId::ShutdownLineFailedText, "de", "SHUTDOWN: {file}:{line}: {detail}" },
+        { MessageId::ShutdownLineFailedText, "it", "SHUTDOWN: {file}:{line}: {detail}" },
+        { MessageId::ShutdownLineUnknownErrorText, "es", "SHUTDOWN: {file}:{line}: error desconocido" },
+        { MessageId::ShutdownLineUnknownErrorText, "fr", "SHUTDOWN: {file}:{line}: erreur inconnue" },
+        { MessageId::ShutdownLineUnknownErrorText, "de", "SHUTDOWN: {file}:{line}: unbekannter Fehler" },
+        { MessageId::ShutdownLineUnknownErrorText, "it", "SHUTDOWN: {file}:{line}: errore sconosciuto" },
+        { MessageId::ShutdownNoIniFoundText, "es", "SHUTDOWN: no se encontró shutdown.ini en {path}" },
+        { MessageId::ShutdownNoIniFoundText, "fr", "SHUTDOWN : shutdown.ini introuvable dans {path}" },
+        { MessageId::ShutdownNoIniFoundText, "de", "SHUTDOWN: keine shutdown.ini in {path} gefunden" },
+        { MessageId::ShutdownNoIniFoundText, "it", "SHUTDOWN: shutdown.ini non trovato in {path}" },
+        { MessageId::ShutdownProcessingFailedText, "es", "SHUTDOWN: error al procesar el archivo ini: {detail}" },
+        { MessageId::ShutdownProcessingFailedText, "fr", "SHUTDOWN : échec du traitement du fichier ini : {detail}" },
+        { MessageId::ShutdownProcessingFailedText, "de", "SHUTDOWN: Verarbeitung der INI-Datei fehlgeschlagen: {detail}" },
+        { MessageId::ShutdownProcessingFailedText, "it", "SHUTDOWN: elaborazione del file ini non riuscita: {detail}" },
+        { MessageId::ShutdownProcessingFailedUnknownText, "es", "SHUTDOWN: error al procesar el archivo ini (error desconocido)" },
+        { MessageId::ShutdownProcessingFailedUnknownText, "fr", "SHUTDOWN : échec du traitement du fichier ini (erreur inconnue)" },
+        { MessageId::ShutdownProcessingFailedUnknownText, "de", "SHUTDOWN: Verarbeitung der INI-Datei fehlgeschlagen (unbekannter Fehler)" },
+        { MessageId::ShutdownProcessingFailedUnknownText, "it", "SHUTDOWN: elaborazione del file ini non riuscita (errore sconosciuto)" },
+        { MessageId::SelectUsageText, "es",
+            "Uso:\n"
+            "  SELECT USAGE\n"
+            "  SELECT <0..{max_slot}>\n"
+            "  SELECT <name>\n"
+            "  SELECT <table.dbf>" },
+        { MessageId::SelectUsageText, "fr",
+            "Utilisation :\n"
+            "  SELECT USAGE\n"
+            "  SELECT <0..{max_slot}>\n"
+            "  SELECT <name>\n"
+            "  SELECT <table.dbf>" },
+        { MessageId::SelectUsageText, "de",
+            "Verwendung:\n"
+            "  SELECT USAGE\n"
+            "  SELECT <0..{max_slot}>\n"
+            "  SELECT <name>\n"
+            "  SELECT <table.dbf>" },
+        { MessageId::SelectUsageText, "it",
+            "Uso:\n"
+            "  SELECT USAGE\n"
+            "  SELECT <0..{max_slot}>\n"
+            "  SELECT <name>\n"
+            "  SELECT <table.dbf>" },
+        { MessageId::SelectEngineUnavailableText, "es", "SELECT: motor no disponible." },
+        { MessageId::SelectEngineUnavailableText, "fr", "SELECT : moteur indisponible." },
+        { MessageId::SelectEngineUnavailableText, "de", "SELECT: Engine nicht verfügbar." },
+        { MessageId::SelectEngineUnavailableText, "it", "SELECT: motore non disponibile." },
+        { MessageId::SelectOutOfRangeText, "es", "SELECT: fuera de rango (válido 0..{max_slot})." },
+        { MessageId::SelectOutOfRangeText, "fr", "SELECT : hors limites (valide : 0..{max_slot})." },
+        { MessageId::SelectOutOfRangeText, "de", "SELECT: außerhalb des gültigen Bereichs (gültig 0..{max_slot})." },
+        { MessageId::SelectOutOfRangeText, "it", "SELECT: fuori intervallo (valido 0..{max_slot})." },
+        { MessageId::SelectNoAreaMatchesText, "es", "SELECT: ningún área coincide con '{name}'. Use SELECT <0..{max_slot}> o un nombre conocido." },
+        { MessageId::SelectNoAreaMatchesText, "fr", "SELECT : aucune zone ne correspond à « {name} ». Utilisez SELECT <0..{max_slot}> ou un nom connu." },
+        { MessageId::SelectNoAreaMatchesText, "de", "SELECT: kein Bereich passt zu „{name}“. Verwenden Sie SELECT <0..{max_slot}> oder einen bekannten Namen." },
+        { MessageId::SelectNoAreaMatchesText, "it", "SELECT: nessuna area corrisponde a '{name}'. Usare SELECT <0..{max_slot}> o un nome noto." },
+        { MessageId::SelectSelectedAreaText, "es", "Área {slot} seleccionada." },
+        { MessageId::SelectSelectedAreaText, "fr", "Zone {slot} sélectionnée." },
+        { MessageId::SelectSelectedAreaText, "de", "Bereich {slot} ausgewählt." },
+        { MessageId::SelectSelectedAreaText, "it", "Area {slot} selezionata." },
+        { MessageId::SelectCurrentAreaText, "es", "Área actual: {slot}" },
+        { MessageId::SelectCurrentAreaText, "fr", "Zone courante : {slot}" },
+        { MessageId::SelectCurrentAreaText, "de", "Aktueller Bereich: {slot}" },
+        { MessageId::SelectCurrentAreaText, "it", "Area corrente: {slot}" },
+        { MessageId::SelectCurrentAreaFileSummaryText, "es", "  Archivo: {path}  Regs: {recs}  Recno: {recno}" },
+        { MessageId::SelectCurrentAreaFileSummaryText, "fr", "  Fichier : {path}  Enr. : {recs}  Recno : {recno}" },
+        { MessageId::SelectCurrentAreaFileSummaryText, "de", "  Datei: {path}  Datens.: {recs}  Recno: {recno}" },
+        { MessageId::SelectCurrentAreaFileSummaryText, "it", "  File: {path}  Record: {recs}  Recno: {recno}" },
+        { MessageId::QuitUsageText, "es",
+            "Uso:\n"
+            "  QUIT\n"
+            "  EXIT\n"
+            "Notas:\n"
+            "  Solicita el cierre normal de DotTalk++." },
+        { MessageId::QuitUsageText, "fr",
+            "Utilisation :\n"
+            "  QUIT\n"
+            "  EXIT\n"
+            "Remarques :\n"
+            "  Demande l’arrêt normal de DotTalk++." },
+        { MessageId::QuitUsageText, "de",
+            "Verwendung:\n"
+            "  QUIT\n"
+            "  EXIT\n"
+            "Hinweise:\n"
+            "  Beendet DotTalk++ auf normalem Weg." },
+        { MessageId::QuitUsageText, "it",
+            "Uso:\n"
+            "  QUIT\n"
+            "  EXIT\n"
+            "Note:\n"
+            "  Richiede la chiusura normale di DotTalk++." },
+        { MessageId::UnlockUsageText, "es",
+            "Uso:\n"
+            "  UNLOCK USAGE\n"
+            "  UNLOCK\n"
+            "  UNLOCK <recno>\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Ejemplos:\n"
+            "  UNLOCK\n"
+            "  UNLOCK 10\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Notas:\n"
+            "  - UNLOCK USAGE no requiere una tabla abierta.\n"
+            "  - UNLOCK sin argumentos libera todos los bloqueos mantenidos sobre esta tabla.\n"
+            "  - Un bloqueo que protege un cambio pendiente con TABLE ON se mantiene hasta COMMIT o ROLLBACK." },
+        { MessageId::UnlockUsageText, "fr",
+            "Utilisation :\n"
+            "  UNLOCK USAGE\n"
+            "  UNLOCK\n"
+            "  UNLOCK <recno>\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Exemples :\n"
+            "  UNLOCK\n"
+            "  UNLOCK 10\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Remarques :\n"
+            "  - UNLOCK USAGE ne nécessite pas de table ouverte.\n"
+            "  - UNLOCK sans argument libère tous les verrous détenus sur cette table.\n"
+            "  - Un verrou qui protège une modification en attente sous TABLE ON est conservé jusqu’à COMMIT ou ROLLBACK." },
+        { MessageId::UnlockUsageText, "de",
+            "Verwendung:\n"
+            "  UNLOCK USAGE\n"
+            "  UNLOCK\n"
+            "  UNLOCK <recno>\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Beispiele:\n"
+            "  UNLOCK\n"
+            "  UNLOCK 10\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Hinweise:\n"
+            "  - UNLOCK USAGE erfordert keine geöffnete Tabelle.\n"
+            "  - UNLOCK ohne Argumente gibt alle gehaltenen Sperren auf dieser Tabelle frei.\n"
+            "  - Eine Sperre, die eine unter TABLE ON wartende Änderung schützt, bleibt bis COMMIT oder ROLLBACK bestehen." },
+        { MessageId::UnlockUsageText, "it",
+            "Uso:\n"
+            "  UNLOCK USAGE\n"
+            "  UNLOCK\n"
+            "  UNLOCK <recno>\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Esempi:\n"
+            "  UNLOCK\n"
+            "  UNLOCK 10\n"
+            "  UNLOCK ALL\n"
+            "  UNLOCK TABLE\n"
+            "Note:\n"
+            "  - UNLOCK USAGE non richiede una tabella aperta.\n"
+            "  - UNLOCK senza argomenti rilascia tutti i blocchi mantenuti su questa tabella.\n"
+            "  - Un blocco che protegge una modifica in attesa con TABLE ON resta fino a COMMIT o ROLLBACK." },
+        { MessageId::UnlockNoTableOpenText, "es", "UNLOCK: no hay ninguna tabla abierta." },
+        { MessageId::UnlockNoTableOpenText, "fr", "UNLOCK : aucune table ouverte." },
+        { MessageId::UnlockNoTableOpenText, "de", "UNLOCK: Keine Tabelle geöffnet." },
+        { MessageId::UnlockNoTableOpenText, "it", "UNLOCK: nessuna tabella aperta." },
+        { MessageId::UnlockNoCurrentRecordText, "es", "UNLOCK: no hay registro actual." },
+        { MessageId::UnlockNoCurrentRecordText, "fr", "UNLOCK : aucun enregistrement courant." },
+        { MessageId::UnlockNoCurrentRecordText, "de", "UNLOCK: Kein aktueller Datensatz." },
+        { MessageId::UnlockNoCurrentRecordText, "it", "UNLOCK: nessun record corrente." },
+        { MessageId::UnlockRecordUnlockedText, "es", "UNLOCK: registro {recno} desbloqueado." },
+        { MessageId::UnlockRecordUnlockedText, "fr", "UNLOCK : enregistrement {recno} déverrouillé." },
+        { MessageId::UnlockRecordUnlockedText, "de", "UNLOCK: Datensatz {recno} entsperrt." },
+        { MessageId::UnlockRecordUnlockedText, "it", "UNLOCK: record {recno} sbloccato." },
+        { MessageId::UnlockTableUnlockedText, "es", "UNLOCK: tabla desbloqueada." },
+        { MessageId::UnlockTableUnlockedText, "fr", "UNLOCK : table déverrouillée." },
+        { MessageId::UnlockTableUnlockedText, "de", "UNLOCK: Tabelle entsperrt." },
+        { MessageId::UnlockTableUnlockedText, "it", "UNLOCK: tabella sbloccata." },
+        { MessageId::RefreshUsageText, "es",
+            "Uso:\n"
+            "  REFRESH\n"
+            "  REFRESH USAGE" },
+        { MessageId::RefreshUsageText, "fr",
+            "Utilisation :\n"
+            "  REFRESH\n"
+            "  REFRESH USAGE" },
+        { MessageId::RefreshUsageText, "de",
+            "Verwendung:\n"
+            "  REFRESH\n"
+            "  REFRESH USAGE" },
+        { MessageId::RefreshUsageText, "it",
+            "Uso:\n"
+            "  REFRESH\n"
+            "  REFRESH USAGE" },
+        { MessageId::RefreshNoTableOpenText, "es", "No hay ninguna tabla abierta." },
+        { MessageId::RefreshNoTableOpenText, "fr", "Aucune table ouverte." },
+        { MessageId::RefreshNoTableOpenText, "de", "Keine Tabelle geöffnet." },
+        { MessageId::RefreshNoTableOpenText, "it", "Nessuna tabella aperta." },
+        { MessageId::RefreshMissingFilenameText, "es", "No se pudo actualizar: la tabla actual no tiene filename()." },
+        { MessageId::RefreshMissingFilenameText, "fr", "Échec de l’actualisation : la table courante n’a pas de filename()." },
+        { MessageId::RefreshMissingFilenameText, "de", "Aktualisierung fehlgeschlagen: Die aktuelle Tabelle hat keinen filename()." },
+        { MessageId::RefreshMissingFilenameText, "it", "Aggiornamento non riuscito: la tabella corrente non ha filename()." },
+        { MessageId::RefreshFileNotFoundText, "es", "No se pudo actualizar: archivo no encontrado: {path}" },
+        { MessageId::RefreshFileNotFoundText, "fr", "Échec de l’actualisation : fichier introuvable : {path}" },
+        { MessageId::RefreshFileNotFoundText, "de", "Aktualisierung fehlgeschlagen: Datei nicht gefunden: {path}" },
+        { MessageId::RefreshFileNotFoundText, "it", "Aggiornamento non riuscito: file non trovato: {path}" },
+        { MessageId::RefreshOrderRestoreWarningText, "es", "Advertencia de REFRESH: no se pudo restaurar el orden: {detail}" },
+        { MessageId::RefreshOrderRestoreWarningText, "fr", "Avertissement de REFRESH : échec du rétablissement de l’ordre : {detail}" },
+        { MessageId::RefreshOrderRestoreWarningText, "de", "REFRESH-Warnung: Sortierung konnte nicht wiederhergestellt werden: {detail}" },
+        { MessageId::RefreshOrderRestoreWarningText, "it", "Avviso di REFRESH: impossibile ripristinare l’ordinamento: {detail}" },
+        { MessageId::RefreshSuccessText, "es", "{name} actualizada (registros: {count})." },
+        { MessageId::RefreshSuccessText, "fr", "{name} actualisée (enregistrements : {count})." },
+        { MessageId::RefreshSuccessText, "de", "{name} aktualisiert (Datensätze: {count})." },
+        { MessageId::RefreshSuccessText, "it", "{name} aggiornata (record: {count})." },
+        { MessageId::RefreshFailedText, "es", "No se pudo actualizar: {detail}" },
+        { MessageId::RefreshFailedText, "fr", "Échec de l’actualisation : {detail}" },
+        { MessageId::RefreshFailedText, "de", "Aktualisierung fehlgeschlagen: {detail}" },
+        { MessageId::RefreshFailedText, "it", "Aggiornamento non riuscito: {detail}" },
+        { MessageId::ErrorClearUsageText, "es",
+            "Uso:\n"
+            "  ERROR_CLEAR\n"
+            "  ERROR_CLEAR USAGE" },
+        { MessageId::ErrorClearUsageText, "fr",
+            "Utilisation :\n"
+            "  ERROR_CLEAR\n"
+            "  ERROR_CLEAR USAGE" },
+        { MessageId::ErrorClearUsageText, "de",
+            "Verwendung:\n"
+            "  ERROR_CLEAR\n"
+            "  ERROR_CLEAR USAGE" },
+        { MessageId::ErrorClearUsageText, "it",
+            "Uso:\n"
+            "  ERROR_CLEAR\n"
+            "  ERROR_CLEAR USAGE" },
+        { MessageId::ErrorClearStatusText, "es", "Último error borrado." },
+        { MessageId::ErrorClearStatusText, "fr", "Dernière erreur effacée." },
+        { MessageId::ErrorClearStatusText, "de", "Letzter Fehler gelöscht." },
+        { MessageId::ErrorClearStatusText, "it", "Ultimo errore cancellato." },
+        { MessageId::ErrorStatusUsageText, "es",
+            "Uso:\n"
+            "  ERROR_STATUS\n"
+            "  ERROR_STATUS USAGE" },
+        { MessageId::ErrorStatusUsageText, "fr",
+            "Utilisation :\n"
+            "  ERROR_STATUS\n"
+            "  ERROR_STATUS USAGE" },
+        { MessageId::ErrorStatusUsageText, "de",
+            "Verwendung:\n"
+            "  ERROR_STATUS\n"
+            "  ERROR_STATUS USAGE" },
+        { MessageId::ErrorStatusUsageText, "it",
+            "Uso:\n"
+            "  ERROR_STATUS\n"
+            "  ERROR_STATUS USAGE" },
+        { MessageId::ErrorStatusHeaderText, "es", "Último error:" },
+        { MessageId::ErrorStatusHeaderText, "fr", "Dernière erreur :" },
+        { MessageId::ErrorStatusHeaderText, "de", "Letzter Fehler:" },
+        { MessageId::ErrorStatusHeaderText, "it", "Ultimo errore:" },
+        { MessageId::ErrorStatusSeverityLineText, "es", "  Gravedad : {value}" },
+        { MessageId::ErrorStatusSeverityLineText, "fr", "  Gravité  : {value}" },
+        { MessageId::ErrorStatusSeverityLineText, "de", "  Schwere  : {value}" },
+        { MessageId::ErrorStatusSeverityLineText, "it", "  Gravità  : {value}" },
+        { MessageId::ErrorStatusFacilityLineText, "es", "  Origen   : {value} ({hex})" },
+        { MessageId::ErrorStatusFacilityLineText, "fr", "  Source   : {value} ({hex})" },
+        { MessageId::ErrorStatusFacilityLineText, "de", "  Herkunft : {value} ({hex})" },
+        { MessageId::ErrorStatusFacilityLineText, "it", "  Origine  : {value} ({hex})" },
+        { MessageId::ErrorStatusNumberLineText, "es", "  Número   : {value}" },
+        { MessageId::ErrorStatusNumberLineText, "fr", "  Numéro   : {value}" },
+        { MessageId::ErrorStatusNumberLineText, "de", "  Nummer   : {value}" },
+        { MessageId::ErrorStatusNumberLineText, "it", "  Numero   : {value}" },
+        { MessageId::ErrorStatusHresultLineText, "es", "  HRESULT  : {value}" },
+        { MessageId::ErrorStatusHresultLineText, "fr", "  HRESULT  : {value}" },
+        { MessageId::ErrorStatusHresultLineText, "de", "  HRESULT  : {value}" },
+        { MessageId::ErrorStatusHresultLineText, "it", "  HRESULT  : {value}" },
+        { MessageId::ErrorStatusMessageLineText, "es", "  Mensaje  : {value}" },
+        { MessageId::ErrorStatusMessageLineText, "fr", "  Message  : {value}" },
+        { MessageId::ErrorStatusMessageLineText, "de", "  Meldung  : {value}" },
+        { MessageId::ErrorStatusMessageLineText, "it", "  Messagg. : {value}" },
+        { MessageId::ErrorTestUsageText, "es",
+            "Uso:\n"
+            "  ERROR_TEST\n"
+            "  ERROR_TEST USAGE" },
+        { MessageId::ErrorTestUsageText, "fr",
+            "Utilisation :\n"
+            "  ERROR_TEST\n"
+            "  ERROR_TEST USAGE" },
+        { MessageId::ErrorTestUsageText, "de",
+            "Verwendung:\n"
+            "  ERROR_TEST\n"
+            "  ERROR_TEST USAGE" },
+        { MessageId::ErrorTestUsageText, "it",
+            "Uso:\n"
+            "  ERROR_TEST\n"
+            "  ERROR_TEST USAGE" },
+        { MessageId::ErrorTestHeaderText, "es", "Autoprueba del subsistema ERROR:" },
+        { MessageId::ErrorTestHeaderText, "fr", "Autotest du sous-système ERROR :" },
+        { MessageId::ErrorTestHeaderText, "de", "Selbsttest des ERROR-Subsystems:" },
+        { MessageId::ErrorTestHeaderText, "it", "Autotest del sottosistema ERROR:" },
+        { MessageId::ErrorTestResultLineText, "es", "  {name} {result}" },
+        { MessageId::ErrorTestResultLineText, "fr", "  {name} {result}" },
+        { MessageId::ErrorTestResultLineText, "de", "  {name} {result}" },
+        { MessageId::ErrorTestResultLineText, "it", "  {name} {result}" },
+        { MessageId::ErrorTestPassedText, "es", "Todas las pruebas correctas." },
+        { MessageId::ErrorTestPassedText, "fr", "Tous les tests ont réussi." },
+        { MessageId::ErrorTestPassedText, "de", "Alle Tests bestanden." },
+        { MessageId::ErrorTestPassedText, "it", "Tutti i test superati." },
+        { MessageId::ErrorTestFailedText, "es", "FALLARON una o más pruebas." },
+        { MessageId::ErrorTestFailedText, "fr", "Un ou plusieurs tests ont ÉCHOUÉ." },
+        { MessageId::ErrorTestFailedText, "de", "Ein oder mehrere Tests sind FEHLGESCHLAGEN." },
+        { MessageId::ErrorTestFailedText, "it", "Uno o più test NON RIUSCITI." },
+        { MessageId::ErrorTestOkLabel, "es", "OK" },
+        { MessageId::ErrorTestOkLabel, "fr", "OK" },
+        { MessageId::ErrorTestOkLabel, "de", "OK" },
+        { MessageId::ErrorTestOkLabel, "it", "OK" },
+        { MessageId::ErrorTestFailLabel, "es", "FALLO" },
+        { MessageId::ErrorTestFailLabel, "fr", "ÉCHEC" },
+        { MessageId::ErrorTestFailLabel, "de", "FEHLER" },
+        { MessageId::ErrorTestFailLabel, "it", "ERRORE" },
+        { MessageId::LockUsageText, "es",
+            "Uso:\n"
+            "  LOCK USAGE           - muestra esta ayuda\n"
+            "  LOCK                 - bloquea el registro actual\n"
+            "  LOCK <n>             - bloquea el registro <n>\n"
+            "  LOCK ALL             - bloquea toda la tabla\n"
+            "  LOCK TABLE           - bloquea toda la tabla\n"
+            "  LOCK STATUS          - muestra el estado de los bloqueos\n"
+            "  LOCK WHO <n>         - muestra quién bloquea el registro <n>" },
+        { MessageId::LockUsageText, "fr",
+            "Utilisation :\n"
+            "  LOCK USAGE           - affiche cette aide\n"
+            "  LOCK                 - verrouille l’enregistrement courant\n"
+            "  LOCK <n>             - verrouille l’enregistrement <n>\n"
+            "  LOCK ALL             - verrouille toute la table\n"
+            "  LOCK TABLE           - verrouille toute la table\n"
+            "  LOCK STATUS          - affiche l’état des verrous\n"
+            "  LOCK WHO <n>         - affiche le détenteur de l’enregistrement <n>" },
+        { MessageId::LockUsageText, "de",
+            "Verwendung:\n"
+            "  LOCK USAGE           - zeigt diese Hilfe\n"
+            "  LOCK                 - sperrt den aktuellen Datensatz\n"
+            "  LOCK <n>             - sperrt Datensatz <n>\n"
+            "  LOCK ALL             - sperrt die ganze Tabelle\n"
+            "  LOCK TABLE           - sperrt die ganze Tabelle\n"
+            "  LOCK STATUS          - zeigt den Sperrstatus\n"
+            "  LOCK WHO <n>         - zeigt, wer Datensatz <n> gesperrt hat" },
+        { MessageId::LockUsageText, "it",
+            "Uso:\n"
+            "  LOCK USAGE           - mostra questa guida\n"
+            "  LOCK                 - blocca il record corrente\n"
+            "  LOCK <n>             - blocca il record <n>\n"
+            "  LOCK ALL             - blocca l’intera tabella\n"
+            "  LOCK TABLE           - blocca l’intera tabella\n"
+            "  LOCK STATUS          - mostra lo stato dei blocchi\n"
+            "  LOCK WHO <n>         - mostra chi blocca il record <n>" },
+        { MessageId::LockStatusNoTableOpenText, "es", "LOCK STATUS: no hay ninguna tabla abierta." },
+        { MessageId::LockStatusNoTableOpenText, "fr", "LOCK STATUS : aucune table ouverte." },
+        { MessageId::LockStatusNoTableOpenText, "de", "LOCK STATUS: Keine Tabelle geöffnet." },
+        { MessageId::LockStatusNoTableOpenText, "it", "LOCK STATUS: nessuna tabella aperta." },
+        { MessageId::LockStatusTableLineText, "es", "Tabla: {state}{owner_clause}" },
+        { MessageId::LockStatusTableLineText, "fr", "Table : {state}{owner_clause}" },
+        { MessageId::LockStatusTableLineText, "de", "Tabelle: {state}{owner_clause}" },
+        { MessageId::LockStatusTableLineText, "it", "Tabella: {state}{owner_clause}" },
+        { MessageId::LockStatusRecordLineText, "es", "Registro {recno}: {state}{owner_clause}" },
+        { MessageId::LockStatusRecordLineText, "fr", "Enregistrement {recno} : {state}{owner_clause}" },
+        { MessageId::LockStatusRecordLineText, "de", "Datensatz {recno}: {state}{owner_clause}" },
+        { MessageId::LockStatusRecordLineText, "it", "Record {recno}: {state}{owner_clause}" },
+        { MessageId::LockStateLockedText, "es", "BLOQUEO ACTIVO" },
+        { MessageId::LockStateLockedText, "fr", "VERROU ACTIF" },
+        { MessageId::LockStateLockedText, "de", "GESPERRT" },
+        { MessageId::LockStateLockedText, "it", "BLOCCO ATTIVO" },
+        { MessageId::LockStateUnlockedText, "es", "sin bloqueo" },
+        { MessageId::LockStateUnlockedText, "fr", "sans verrou" },
+        { MessageId::LockStateUnlockedText, "de", "nicht gesperrt" },
+        { MessageId::LockStateUnlockedText, "it", "senza blocco" },
+        { MessageId::LockOwnerClauseText, "es", " (titular {owner})" },
+        { MessageId::LockOwnerClauseText, "fr", " (détenteur {owner})" },
+        { MessageId::LockOwnerClauseText, "de", " (Inhaber {owner})" },
+        { MessageId::LockOwnerClauseText, "it", " (titolare {owner})" },
+        { MessageId::LockWhoNoneText, "es", "LOCK WHO: no consta ningún bloqueo para {recno}." },
+        { MessageId::LockWhoNoneText, "fr", "LOCK WHO : aucun verrou enregistré pour {recno}." },
+        { MessageId::LockWhoNoneText, "de", "LOCK WHO: Keine Sperre für {recno} verzeichnet." },
+        { MessageId::LockWhoNoneText, "it", "LOCK WHO: nessun blocco registrato per {recno}." },
+        { MessageId::LockWhoOwnedText, "es", "LOCK WHO: registro {recno} bloqueado por {owner}" },
+        { MessageId::LockWhoOwnedText, "fr", "LOCK WHO : enregistrement {recno} verrouillé par {owner}" },
+        { MessageId::LockWhoOwnedText, "de", "LOCK WHO: Datensatz {recno} gesperrt von {owner}" },
+        { MessageId::LockWhoOwnedText, "it", "LOCK WHO: record {recno} bloccato da {owner}" },
+        { MessageId::LockNoTableOpenText, "es", "LOCK: no hay ninguna tabla abierta." },
+        { MessageId::LockNoTableOpenText, "fr", "LOCK : aucune table ouverte." },
+        { MessageId::LockNoTableOpenText, "de", "LOCK: Keine Tabelle geöffnet." },
+        { MessageId::LockNoTableOpenText, "it", "LOCK: nessuna tabella aperta." },
+        { MessageId::LockNoCurrentRecordText, "es", "LOCK: no hay registro actual." },
+        { MessageId::LockNoCurrentRecordText, "fr", "LOCK : aucun enregistrement courant." },
+        { MessageId::LockNoCurrentRecordText, "de", "LOCK: Kein aktueller Datensatz." },
+        { MessageId::LockNoCurrentRecordText, "it", "LOCK: nessun record corrente." },
+        { MessageId::LockRecordLockedText, "es", "LOCK: registro {recno} bloqueado." },
+        { MessageId::LockRecordLockedText, "fr", "LOCK : enregistrement {recno} verrouillé." },
+        { MessageId::LockRecordLockedText, "de", "LOCK: Datensatz {recno} gesperrt." },
+        { MessageId::LockRecordLockedText, "it", "LOCK: record {recno} bloccato." },
+        { MessageId::LockTableLockedText, "es", "LOCK: tabla bloqueada." },
+        { MessageId::LockTableLockedText, "fr", "LOCK : table verrouillée." },
+        { MessageId::LockTableLockedText, "de", "LOCK: Tabelle gesperrt." },
+        { MessageId::LockTableLockedText, "it", "LOCK: tabella bloccata." },
+        { MessageId::LockFailedText, "es", "LOCK: falló ({detail})." },
+        { MessageId::LockFailedText, "fr", "LOCK : échec ({detail})." },
+        { MessageId::LockFailedText, "de", "LOCK: fehlgeschlagen ({detail})." },
+        { MessageId::LockFailedText, "it", "LOCK: non riuscito ({detail})." },
+        { MessageId::RecnoUsageText, "es",
+            "Uso:\n"
+            "  RECNO\n"
+            "  RECNO USAGE\n"
+            "  RECNO <n>" },
+        { MessageId::RecnoUsageText, "fr",
+            "Utilisation :\n"
+            "  RECNO\n"
+            "  RECNO USAGE\n"
+            "  RECNO <n>" },
+        { MessageId::RecnoUsageText, "de",
+            "Verwendung:\n"
+            "  RECNO\n"
+            "  RECNO USAGE\n"
+            "  RECNO <n>" },
+        { MessageId::RecnoUsageText, "it",
+            "Uso:\n"
+            "  RECNO\n"
+            "  RECNO USAGE\n"
+            "  RECNO <n>" },
+        { MessageId::RecnoOutOfRangeText, "es", "Número de registro fuera de rango (1..{max})." },
+        { MessageId::RecnoOutOfRangeText, "fr", "Numéro d'enregistrement hors limites (1..{max})." },
+        { MessageId::RecnoOutOfRangeText, "de", "Datensatznummer außerhalb des gültigen Bereichs (1..{max})." },
+        { MessageId::RecnoOutOfRangeText, "it", "Numero di record fuori intervallo (1..{max})." },
+        { MessageId::RecnoUnableNavigateText, "es", "No se puede ir al registro {recno}." },
+        { MessageId::RecnoUnableNavigateText, "fr", "Impossible d'aller à l'enregistrement {recno}." },
+        { MessageId::RecnoUnableNavigateText, "de", "Datensatz {recno} kann nicht angesteuert werden." },
+        { MessageId::RecnoUnableNavigateText, "it", "Impossibile spostarsi sul record {recno}." },
+        { MessageId::ShowIniUsageText, "es",
+            "Uso:\n"
+            "  SHOWINI\n"
+            "  SHOWINI USAGE\n"
+            "  SHOWINI <table-or-ini>\n"
+            "  SHOWINI PATH <ini-file>\n"
+            "Ejemplos:\n"
+            "  SHOWINI\n"
+            "  SHOWINI students\n"
+            "  SHOWINI students.ini\n"
+            "  SHOWINI PATH d:\\data\\students.ini" },
+        { MessageId::ShowIniUsageText, "fr",
+            "Utilisation :\n"
+            "  SHOWINI\n"
+            "  SHOWINI USAGE\n"
+            "  SHOWINI <table-or-ini>\n"
+            "  SHOWINI PATH <ini-file>\n"
+            "Exemples :\n"
+            "  SHOWINI\n"
+            "  SHOWINI students\n"
+            "  SHOWINI students.ini\n"
+            "  SHOWINI PATH d:\\data\\students.ini" },
+        { MessageId::ShowIniUsageText, "de",
+            "Verwendung:\n"
+            "  SHOWINI\n"
+            "  SHOWINI USAGE\n"
+            "  SHOWINI <table-or-ini>\n"
+            "  SHOWINI PATH <ini-file>\n"
+            "Beispiele:\n"
+            "  SHOWINI\n"
+            "  SHOWINI students\n"
+            "  SHOWINI students.ini\n"
+            "  SHOWINI PATH d:\\data\\students.ini" },
+        { MessageId::ShowIniUsageText, "it",
+            "Uso:\n"
+            "  SHOWINI\n"
+            "  SHOWINI USAGE\n"
+            "  SHOWINI <table-or-ini>\n"
+            "  SHOWINI PATH <ini-file>\n"
+            "Esempi:\n"
+            "  SHOWINI\n"
+            "  SHOWINI students\n"
+            "  SHOWINI students.ini\n"
+            "  SHOWINI PATH d:\\data\\students.ini" },
+        { MessageId::ShowIniNoTableOpenText, "es", "SHOWINI: no hay ninguna tabla abierta." },
+        { MessageId::ShowIniNoTableOpenText, "fr", "SHOWINI : aucune table ouverte." },
+        { MessageId::ShowIniNoTableOpenText, "de", "SHOWINI: Keine Tabelle geöffnet." },
+        { MessageId::ShowIniNoTableOpenText, "it", "SHOWINI: nessuna tabella aperta." },
+        { MessageId::ShowIniPathRequiresFilenameText, "es", "SHOWINI: PATH requiere un nombre de archivo." },
+        { MessageId::ShowIniPathRequiresFilenameText, "fr", "SHOWINI : PATH nécessite un nom de fichier." },
+        { MessageId::ShowIniPathRequiresFilenameText, "de", "SHOWINI: PATH erfordert einen Dateinamen." },
+        { MessageId::ShowIniPathRequiresFilenameText, "it", "SHOWINI: PATH richiede un nome di file." },
+        { MessageId::ShowIniFileNotFoundText, "es", "SHOWINI: archivo ini no encontrado: {path}" },
+        { MessageId::ShowIniFileNotFoundText, "fr", "SHOWINI : fichier ini introuvable : {path}" },
+        { MessageId::ShowIniFileNotFoundText, "de", "SHOWINI: INI-Datei nicht gefunden: {path}" },
+        { MessageId::ShowIniFileNotFoundText, "it", "SHOWINI: file ini non trovato: {path}" },
+        { MessageId::ShowIniLoadFailedText, "es", "SHOWINI: error al cargar: {detail}" },
+        { MessageId::ShowIniLoadFailedText, "fr", "SHOWINI : échec du chargement : {detail}" },
+        { MessageId::ShowIniLoadFailedText, "de", "SHOWINI: Laden fehlgeschlagen: {detail}" },
+        { MessageId::ShowIniLoadFailedText, "it", "SHOWINI: caricamento non riuscito: {detail}" },
+        { MessageId::ShowIniReportTitleText, "es", "INFORME DE AJUSTES INI" },
+        { MessageId::ShowIniReportTitleText, "fr", "RAPPORT DES PARAMÈTRES INI" },
+        { MessageId::ShowIniReportTitleText, "de", "BERICHT DER INI-EINSTELLUNGEN" },
+        { MessageId::ShowIniReportTitleText, "it", "RAPPORTO DELLE IMPOSTAZIONI INI" },
+        { MessageId::ShowIniFileLineText, "es", "Archivo: {path}" },
+        { MessageId::ShowIniFileLineText, "fr", "Fichier : {path}" },
+        { MessageId::ShowIniFileLineText, "de", "Datei: {path}" },
+        { MessageId::ShowIniFileLineText, "it", "File: {path}" },
+        { MessageId::ShowIniSectionHeaderText, "es", "[{name}]" },
+        { MessageId::ShowIniSectionHeaderText, "fr", "[{name}]" },
+        { MessageId::ShowIniSectionHeaderText, "de", "[{name}]" },
+        { MessageId::ShowIniSectionHeaderText, "it", "[{name}]" },
+        { MessageId::ShowIniSectionDividerText, "es", "----------------------------------------" },
+        { MessageId::ShowIniSectionDividerText, "fr", "----------------------------------------" },
+        { MessageId::ShowIniSectionDividerText, "de", "----------------------------------------" },
+        { MessageId::ShowIniSectionDividerText, "it", "----------------------------------------" },
+        { MessageId::ShowIniKeyValueLineText, "es", "{key_padded} = {value}" },
+        { MessageId::ShowIniKeyValueLineText, "fr", "{key_padded} = {value}" },
+        { MessageId::ShowIniKeyValueLineText, "de", "{key_padded} = {value}" },
+        { MessageId::ShowIniKeyValueLineText, "it", "{key_padded} = {value}" },
+        { MessageId::RelDiagAddFailedOpenElsewhereText, "es", "no se pudo añadir ({area} está abierta en el espacio de trabajo {workspace}, no en el actual)" },
+        { MessageId::RelDiagAddFailedOpenElsewhereText, "fr", "échec de l’ajout ({area} est ouverte dans l’espace de travail {workspace}, pas dans l’espace actuel)" },
+        { MessageId::RelDiagAddFailedOpenElsewhereText, "de", "Hinzufügen fehlgeschlagen ({area} ist im Arbeitsbereich {workspace} geöffnet, nicht im aktuellen)" },
+        { MessageId::RelDiagAddFailedOpenElsewhereText, "it", "aggiunta non riuscita ({area} è aperta nello spazio di lavoro {workspace}, non in quello corrente)" },
+        { MessageId::FieldsCaptionHeaderText, "es", "# Nombre Tipo Long Dec Título" },
+        { MessageId::FieldsCaptionHeaderText, "fr", "# Nom Type Long Déc Libellé" },
+        { MessageId::FieldsCaptionHeaderText, "de", "# Name Typ Länge Dez Beschriftung" },
+        { MessageId::FieldsCaptionHeaderText, "it", "# Nome Tipo Lung Dec Etichetta" },
+        { MessageId::IndexUpkeepOpenText, "es", "{file} sigue abierto: las escrituras lo mantienen al día (orden físico)." },
+        { MessageId::IndexUpkeepOpenText, "fr", "{file} reste ouvert : les écritures le tiennent à jour (ordre physique)." },
+        { MessageId::IndexUpkeepOpenText, "de", "{file} bleibt geöffnet: Schreibvorgänge halten die Datei aktuell (physische Reihenfolge)." },
+        { MessageId::IndexUpkeepOpenText, "it", "{file} resta aperto: le scritture lo mantengono aggiornato (ordine fisico)." },
+        { MessageId::IndexUpkeepFailedText, "es", "no se pudo abrir {file} ({detail}); las escrituras de esta sesión no lo actualizarán. Reconstrúyalo con BUILDLMDB (CNX: REBUILD) antes de confiar en su orden o en SEEK." },
+        { MessageId::IndexUpkeepFailedText, "fr", "{file} n’a pas pu être ouvert ({detail}) ; les écritures faites ici ne le mettront pas à jour. Reconstruisez-le avec BUILDLMDB (CNX : REBUILD) avant de vous fier à son ordre ou à SEEK." },
+        { MessageId::IndexUpkeepFailedText, "de", "{file} konnte nicht geöffnet werden ({detail}); Schreibvorgänge hier aktualisieren die Datei nicht. Bauen Sie sie mit BUILDLMDB (CNX: REBUILD) neu auf, bevor Sie sich auf ihre Sortierung oder SEEK verlassen." },
+        { MessageId::IndexUpkeepFailedText, "it", "impossibile aprire {file} ({detail}); le scritture fatte qui non lo aggiorneranno. Ricostruirlo con BUILDLMDB (CNX: REBUILD) prima di fidarsi del suo ordinamento o di SEEK." },
+        { MessageId::FuncDepth, "es", "La llamada a {name} supera la profundidad máxima de {limit}." },
+        { MessageId::FuncDepth, "fr", "L’appel à {name} dépasse la profondeur maximale de {limit}." },
+        { MessageId::FuncDepth, "de", "Der Aufruf von {name} überschreitet die maximale Aufruftiefe von {limit}." },
+        { MessageId::FuncDepth, "it", "La chiamata a {name} supera la profondità massima di {limit}." },
+        { MessageId::FuncParamCount, "es", "Número de argumentos incorrecto para {name}: esperados {expected}, recibidos {actual}." },
+        { MessageId::FuncParamCount, "fr", "Nombre d’arguments incorrect pour {name} : attendu {expected}, reçu {actual}." },
+        { MessageId::FuncParamCount, "de", "Falsche Argumentanzahl für {name}: erwartet {expected}, erhalten {actual}." },
+        { MessageId::FuncParamCount, "it", "Numero di argomenti errato per {name}: attesi {expected}, ricevuti {actual}." },
+        { MessageId::FuncUndefined, "es", "No hay ninguna función definida con el nombre {name}." },
+        { MessageId::FuncUndefined, "fr", "Aucune fonction nommée {name} n’est définie." },
+        { MessageId::FuncUndefined, "de", "Es ist keine Funktion namens {name} definiert." },
+        { MessageId::FuncUndefined, "it", "Nessuna funzione di nome {name} è definita." },
+        { MessageId::FuncRedefineBuiltin, "es", "{name} es una función integrada y no se puede redefinir." },
+        { MessageId::FuncRedefineBuiltin, "fr", "{name} est une fonction intégrée et ne peut pas être redéfinie." },
+        { MessageId::FuncRedefineBuiltin, "de", "{name} ist eine eingebaute Funktion und kann nicht neu definiert werden." },
+        { MessageId::FuncRedefineBuiltin, "it", "{name} è una funzione predefinita e non può essere ridefinita." },
+        { MessageId::LocalOutsideFrame, "es", "LOCAL solo se permite dentro de una función." },
+        { MessageId::LocalOutsideFrame, "fr", "LOCAL n’est autorisé que dans une fonction." },
+        { MessageId::LocalOutsideFrame, "de", "LOCAL ist nur innerhalb einer Funktion erlaubt." },
+        { MessageId::LocalOutsideFrame, "it", "LOCAL è consentito solo all’interno di una funzione." },
+        { MessageId::FuncSyntax, "es", "Definición de función no válida: {reason}." },
+        { MessageId::FuncSyntax, "fr", "Définition de fonction non valide : {reason}." },
+        { MessageId::FuncSyntax, "de", "Ungültige Funktionsdefinition: {reason}." },
+        { MessageId::FuncSyntax, "it", "Definizione di funzione non valida: {reason}." },
+        { MessageId::FuncNameConflict, "es", "{name} ya está definida por {origin}." },
+        { MessageId::FuncNameConflict, "fr", "{name} est déjà définie par {origin}." },
+        { MessageId::FuncNameConflict, "de", "{name} ist bereits durch {origin} definiert." },
+        { MessageId::FuncNameConflict, "it", "{name} è già definita da {origin}." },
+        { MessageId::FuncDefineContext, "es", "No se puede definir una función aquí: {context}." },
+        { MessageId::FuncDefineContext, "fr", "Impossible de définir une fonction ici : {context}." },
+        { MessageId::FuncDefineContext, "de", "Hier kann keine Funktion definiert werden: {context}." },
+        { MessageId::FuncDefineContext, "it", "Impossibile definire una funzione qui: {context}." },
+        { MessageId::FuncCallContext, "es", "No se puede llamar a la función de usuario {name} en este contexto: {context}." },
+        { MessageId::FuncCallContext, "fr", "La fonction utilisateur {name} ne peut pas être appelée dans ce contexte : {context}." },
+        { MessageId::FuncCallContext, "de", "Die Benutzerfunktion {name} kann in diesem Kontext nicht aufgerufen werden: {context}." },
+        { MessageId::FuncCallContext, "it", "La funzione utente {name} non può essere chiamata in questo contesto: {context}." },
+        { MessageId::FuncBlockInBody, "es", "{command} aún no se permite en el cuerpo de una función." },
+        { MessageId::FuncBlockInBody, "fr", "{command} n’est pas encore autorisé dans le corps d’une fonction." },
+        { MessageId::FuncBlockInBody, "de", "{command} ist im Rumpf einer Funktion noch nicht erlaubt." },
+        { MessageId::FuncBlockInBody, "it", "{command} non è ancora consentito nel corpo di una funzione." },
+        { MessageId::LocalRedeclared, "es", "La variable {name} ya está declarada en esta función." },
+        { MessageId::LocalRedeclared, "fr", "La variable {name} est déjà déclarée dans cette fonction." },
+        { MessageId::LocalRedeclared, "de", "Die Variable {name} ist in dieser Funktion bereits deklariert." },
+        { MessageId::LocalRedeclared, "it", "La variabile {name} è già dichiarata in questa funzione." },
+        { MessageId::ReturnOutsideFrame, "es", "RETURN solo se permite dentro de una función." },
+        { MessageId::ReturnOutsideFrame, "fr", "RETURN n’est autorisé que dans une fonction." },
+        { MessageId::ReturnOutsideFrame, "de", "RETURN ist nur innerhalb einer Funktion erlaubt." },
+        { MessageId::ReturnOutsideFrame, "it", "RETURN è consentito solo all’interno di una funzione." },
+        { MessageId::FuncSite, "es", "{message} ({site})" },
+        { MessageId::FuncSite, "fr", "{message} ({site})" },
+        { MessageId::FuncSite, "de", "{message} ({site})" },
+        { MessageId::FuncSite, "it", "{message} ({site})" },
+        { MessageId::FuncListHeader, "es", "Funciones de usuario ({count}):" },
+        { MessageId::FuncListHeader, "fr", "Fonctions utilisateur ({count}) :" },
+        { MessageId::FuncListHeader, "de", "Benutzerfunktionen ({count}):" },
+        { MessageId::FuncListHeader, "it", "Funzioni utente ({count}):" },
+        { MessageId::FuncListEmpty, "es", "No hay funciones de usuario definidas." },
+        { MessageId::FuncListEmpty, "fr", "Aucune fonction utilisateur définie." },
+        { MessageId::FuncListEmpty, "de", "Keine Benutzerfunktionen definiert." },
+        { MessageId::FuncListEmpty, "it", "Nessuna funzione utente definita." },
+        { MessageId::FuncListRow, "es", "  {name}  arity={arity}  lines={lines}  origin={origin}  defined={site}" },
+        { MessageId::FuncListRow, "fr", "  {name}  arity={arity}  lines={lines}  origin={origin}  defined={site}" },
+        { MessageId::FuncListRow, "de", "  {name}  arity={arity}  lines={lines}  origin={origin}  defined={site}" },
+        { MessageId::FuncListRow, "it", "  {name}  arity={arity}  lines={lines}  origin={origin}  defined={site}" },
+        { MessageId::FuncInfoSignature, "es", "  signature={signature}  active={active}" },
+        { MessageId::FuncInfoSignature, "fr", "  signature={signature}  active={active}" },
+        { MessageId::FuncInfoSignature, "de", "  signature={signature}  active={active}" },
+        { MessageId::FuncInfoSignature, "it", "  signature={signature}  active={active}" },
+        { MessageId::FuncUsage, "es",
+            "Uso:\n"
+            "  FUNCTION <name>([$p1[, $p2 ...]])\n"
+            "      <líneas del cuerpo>\n"
+            "  ENDFUNC\n"
+            "  LOCAL $name[, $name ...]\n"
+            "  RETURN [<expression>]\n"
+            "  FUNCTION LIST\n"
+            "  FUNCTION INFO <name>\n"
+            "  FUNCTION USAGE" },
+        { MessageId::FuncUsage, "fr",
+            "Utilisation :\n"
+            "  FUNCTION <name>([$p1[, $p2 ...]])\n"
+            "      <lignes du corps>\n"
+            "  ENDFUNC\n"
+            "  LOCAL $name[, $name ...]\n"
+            "  RETURN [<expression>]\n"
+            "  FUNCTION LIST\n"
+            "  FUNCTION INFO <name>\n"
+            "  FUNCTION USAGE" },
+        { MessageId::FuncUsage, "de",
+            "Verwendung:\n"
+            "  FUNCTION <name>([$p1[, $p2 ...]])\n"
+            "      <Zeilen des Rumpfs>\n"
+            "  ENDFUNC\n"
+            "  LOCAL $name[, $name ...]\n"
+            "  RETURN [<expression>]\n"
+            "  FUNCTION LIST\n"
+            "  FUNCTION INFO <name>\n"
+            "  FUNCTION USAGE" },
+        { MessageId::FuncUsage, "it",
+            "Uso:\n"
+            "  FUNCTION <name>([$p1[, $p2 ...]])\n"
+            "      <righe del corpo>\n"
+            "  ENDFUNC\n"
+            "  LOCAL $name[, $name ...]\n"
+            "  RETURN [<expression>]\n"
+            "  FUNCTION LIST\n"
+            "  FUNCTION INFO <name>\n"
+            "  FUNCTION USAGE" },
+        { MessageId::ArrayExpected, "es", "{target} no es un array." },
+        { MessageId::ArrayExpected, "fr", "{target} n’est pas un tableau." },
+        { MessageId::ArrayExpected, "de", "{target} ist kein Array." },
+        { MessageId::ArrayExpected, "it", "{target} non è un array." },
+        { MessageId::ArrayIndexType, "es", "El índice de array {index} no es un entero exacto." },
+        { MessageId::ArrayIndexType, "fr", "L’indice de tableau {index} n’est pas un entier exact." },
+        { MessageId::ArrayIndexType, "de", "Der Arrayindex {index} ist keine exakte Ganzzahl." },
+        { MessageId::ArrayIndexType, "it", "L’indice di array {index} non è un intero esatto." },
+        { MessageId::ArrayIndexRange, "es", "El índice de array {index} está fuera del rango válido 1..{length}." },
+        { MessageId::ArrayIndexRange, "fr", "L’indice de tableau {index} est hors des limites valides 1..{length}." },
+        { MessageId::ArrayIndexRange, "de", "Der Arrayindex {index} liegt außerhalb des gültigen Bereichs 1..{length}." },
+        { MessageId::ArrayIndexRange, "it", "L’indice di array {index} è fuori dall’intervallo valido 1..{length}." },
+        { MessageId::ArrayIntermediateType, "es", "El elemento {index} de {target} no es un array y no se puede indexar." },
+        { MessageId::ArrayIntermediateType, "fr", "L’élément {index} de {target} n’est pas un tableau et ne peut pas être indexé." },
+        { MessageId::ArrayIntermediateType, "de", "Element {index} von {target} ist kein Array und kann nicht indiziert werden." },
+        { MessageId::ArrayIntermediateType, "it", "L’elemento {index} di {target} non è un array e non può essere indicizzato." },
+        { MessageId::ArrayCycle, "es", "No se puede guardar este array en {target}: el array se contendría a sí mismo." },
+        { MessageId::ArrayCycle, "fr", "Impossible d’enregistrer ce tableau dans {target} : il se contiendrait lui-même." },
+        { MessageId::ArrayCycle, "de", "Dieses Array kann nicht in {target} gespeichert werden: Es würde sich selbst enthalten." },
+        { MessageId::ArrayCycle, "it", "Impossibile memorizzare questo array in {target}: l’array conterrebbe sé stesso." },
+        { MessageId::ScriptUnclosedBlockWarning, "es", "SCRIPT: {file}:{line}: advertencia: el bloque {opener} no está cerrado; falta {closer} antes del final del script." },
+        { MessageId::ScriptUnclosedBlockWarning, "fr", "SCRIPT: {file}:{line}: avertissement : le bloc {opener} n’est pas fermé ; il manque {closer} avant la fin du script." },
+        { MessageId::ScriptUnclosedBlockWarning, "de", "SCRIPT: {file}:{line}: Warnung: Der Block {opener} ist nicht geschlossen; {closer} fehlt vor dem Ende des Skripts." },
+        { MessageId::ScriptUnclosedBlockWarning, "it", "SCRIPT: {file}:{line}: avviso: il blocco {opener} non è chiuso; manca {closer} prima della fine dello script." },
+        { MessageId::ScriptUnclosedBlockError, "es", "SCRIPT: {file}:{line}: error: el bloque {opener} no está cerrado; falta {closer} antes del final del script." },
+        { MessageId::ScriptUnclosedBlockError, "fr", "SCRIPT: {file}:{line}: erreur : le bloc {opener} n’est pas fermé ; il manque {closer} avant la fin du script." },
+        { MessageId::ScriptUnclosedBlockError, "de", "SCRIPT: {file}:{line}: Fehler: Der Block {opener} ist nicht geschlossen; {closer} fehlt vor dem Ende des Skripts." },
+        { MessageId::ScriptUnclosedBlockError, "it", "SCRIPT: {file}:{line}: errore: il blocco {opener} non è chiuso; manca {closer} prima della fine dello script." }
     };
     return texts;
 }
