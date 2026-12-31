@@ -266,16 +266,19 @@ MAP CHECK: OK
 | `DECIMAL` | `POINT` or `COMMA`; takes `$1,234.50` or `1.234,50`, and a minus at either end |
 | `CENTS` | your fields whose amounts leave the point out: `0001299` is 12.99 |
 | `EMPTY` | values that mean there is none, such as `n/a` |
+| `NUMBER` | your field that gets 1, 2, 3, when their rows had no key |
 | `LEFT OUT` | their columns that you agreed not to bring in |
 | `ROWS` | how many rows there must be |
 
+Put a file name with a space in double quotes: `"old books.map"`.
 Under `[COLUMNS]`, a value in single quotes is the same text for every row.
 Under `[CHANGE <field>]`, a code you do not list stays as it is. An empty cell
 is NULL in a field declared `NULL`, and blank elsewhere.
 
 **Nothing is dropped in silence.** A column the map does not name, a day that is
 no day, an amount with more decimals than the field, or another number of rows
-or another total than you wrote refuses the whole file and says which line. So
+or another total than you wrote refuses the whole file and says which line. The
+first eight wrong lines are named at once, and the others counted. So
 ask the customer how many rows there are and for a total they know, and write
 both in the map.
 

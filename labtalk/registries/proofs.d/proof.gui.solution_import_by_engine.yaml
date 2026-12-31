@@ -1,0 +1,15 @@
+id: proof.gui.solution_import_by_engine
+label: A solution hands a customer's old files to DotTalk++, which reads them by a map file made from solution.yaml
+state: runtime_observed
+source: labtalk/proofs/runs/20261231_solution_import_by_engine_cloud.txt
+item_id: dottalkpp/data/systems/solutions/solution_import.py
+return_code: 0
+related:
+- dottalkpp/data/systems/solutions/old_library/solution.yaml
+- dottalkpp/data/systems/solutions/test_solution.py
+- include/cli/import_map.hpp
+notes: 'Linux cloud container, 2026-12-31 UTC. The same made-up library, 15 rows from separated text, lines of fixed
+  lengths and JSON, and in the tests a SQLite file. IMPORTSQL MAP LOAD reads each old file straight into the table of
+  the app. The tests compare what the tables hold with rows written out by hand, and break the solution or an old file
+  in 20 ways: each is refused and its reason reaches the person. It would be false if a value differed or a broken file
+  loaded. NOT covered: Windows, a real customer''s file, and pressing the buttons in the window.'

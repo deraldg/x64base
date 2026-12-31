@@ -1,0 +1,106 @@
+a solution hands its old files to DotTalk++ (IMPORTSQL MAP)
+Date (UTC): 2026-12-31T22:34:45Z (the tests were run again after the last change, 2026-12-31, 27 pass)
+Platform: cloud container, Linux 6.18.44-fc-v5796, Python 3.13.18
+Tree: deraldg/x64base development @ 312d85f66 with this change added; the engine was built from the same tree.
+
+== solution.py old_library --engine dottalkpp
+Library from old files: 3 tables kept, 4 input forms, 3 reasons to refuse, 3 outputs, 12 cases
+  ok    MEMBERS starts with 5 rows, from old/members.csv
+  ok    BOOKS starts with 6 rows, from old/BOOKS.DAT
+  ok    LOANS starts with 4 rows, from old/loans.json
+  ok    MEMBERS: OWES adds up to 1254.25
+  ok    output OUT can be asked: 2 rows
+  ok    output OWING can be asked: 3 rows
+  ok    output SHELF can be asked: 6 rows
+  ok    choices ON_SHELF can be asked: 4 rows
+  ok    choices ALL_MEMBERS can be asked: 5 rows
+  ok    choices OUT_NOW can be asked: 2 rows
+  ok    case 1: OWING shows MEMBER 1003, NAME is Cora Example, OWES is 1250, KIND is child
+  ok    case 2: OWING shows 3 rows
+  ok    case 3: SHELF shows BOOK 000012, TITLE is Charlotte's Web, PRICE is 12.99, BOUGHT is 1999-04-12
+  ok    case 4: SHELF shows BOOK 000041, BOUGHT is empty
+  ok    case 5: OUT shows 2 rows
+  ok    case 6: OUT shows TITLE Hatchet, NAME is Dev Example, LENT is 2025-12-10
+  ok    case 7: LEND 000013, 1001: refused. Hatchet is already out
+  ok    case 8: RETURN 3: done. Loan 3 is back
+  ok    case 9: LEND 000013, 1001: done. Ana Example has Hatchet for 21 days
+  ok    case 10: GIVE_BOOKS: done. The books are ready for the old program. File with 6 rows: BOOKS_2026-12-31.DAT. It is the same as old/BOOKS.DAT
+  ok    case 11: GIVE_OUT 1001: done. What Ana Example has out is in a file. File with 1 row: out_1001.csv
+  ok    case 12: GIVE_OUT 1007: refused. Dev Example has nothing out
+All went as expected
+exit code 0
+
+== old_library/app/tables/MEMBERS.map, made from solution.yaml
+# How old/members.csv fits MEMBERS. Try it by hand in DotTalk++: IMPORTSQL MAP CHECK <this file> <the old file> TO MEMBERS
+[FILE]
+FORMAT=SEMICOLON
+DATES=MM/DD/YYYY
+DECIMAL=POINT
+EMPTY="n/a"
+LEFT OUT="Remarks"
+ROWS=5
+
+[COLUMNS]
+MEMBER="Nr"
+NAME="Full name"
+JOINED="Joined"
+OWES="Owes"
+KIND="Kind"
+
+[CHANGE KIND]
+"A"="adult"
+"C"="child"
+"S"="senior"
+
+[TOTALS]
+OWES=1254.25
+
+== test_solution.py --engine dottalkpp
+A step above export stores a loan, and the file has it. An output keeps its own order. ... ok
+test_a_file_with_one_other_letter_is_caught (__main__.Cases.test_a_file_with_one_other_letter_is_caught) ... ok
+test_a_form_can_go_through_only_so_many_rows (__main__.Cases.test_a_form_can_go_through_only_so_many_rows) ... ok
+test_a_habit_on_every_line_is_said_a_few_times (__main__.Cases.test_a_habit_on_every_line_is_said_a_few_times) ... ok
+test_a_key_that_is_not_there (__main__.Cases.test_a_key_that_is_not_there) ... ok
+test_a_rule_one_off_is_caught (__main__.Cases.test_a_rule_one_off_is_caught) ... ok
+test_a_rule_taken_out_is_caught (__main__.Cases.test_a_rule_taken_out_is_caught) ... ok
+test_a_total_that_the_table_does_not_have_is_caught (__main__.Cases.test_a_total_that_the_table_does_not_have_is_caught) ... ok
+test_a_windows_file (__main__.Cases.test_a_windows_file) ... ok
+test_a_wrong_list_is_caught (__main__.Cases.test_a_wrong_list_is_caught) ... ok
+test_a_wrong_word_is_caught (__main__.Cases.test_a_wrong_word_is_caught) ... ok
+The engine reads the old files and says what is wrong. Its words must reach the person. ... ok
+Written out by hand from old/, so that no program of ours says what is right. ... ok
+EXPORT writes the kept table under our names. The word export must write the same file from the same rows. ... ok
+test_sqlite_and_old_letters (__main__.Cases.test_sqlite_and_old_letters) ... ok
+test_the_engines_reason_is_shown (__main__.Cases.test_the_engines_reason_is_shown) ... ok
+test_the_example_goes_as_expected (__main__.Cases.test_the_example_goes_as_expected) ... ok
+test_what_is_typed_stays_a_value (__main__.Cases.test_what_is_typed_stays_a_value) ... ok
+test_each_mistake_is_named (__main__.Mistakes.test_each_mistake_is_named) ... ok
+test_each_wrong_word_is_named (__main__.Mistakes.test_each_wrong_word_is_named) ... ok
+test_the_examples_are_right (__main__.Mistakes.test_the_examples_are_right) ... ok
+test_a_wrong_step_is_named (__main__.NewFiles.test_a_wrong_step_is_named) ... ok
+test_an_older_file_stays (__main__.NewFiles.test_an_older_file_stays) ... ok
+test_each_shape_reads_back (__main__.NewFiles.test_each_shape_reads_back) ... ok
+test_what_cannot_be_said_is_refused_and_leaves_no_file (__main__.NewFiles.test_what_cannot_be_said_is_refused_and_leaves_no_file) ... ok
+test_the_first_look (__main__.OldFiles.test_the_first_look) ... ok
+test_what_is_wrong_in_the_solution_is_named (__main__.OldFiles.test_what_is_wrong_in_the_solution_is_named) ... ok
+Ran 27 tests in 25.610s
+OK
+
+== REGRESSION RUN IMPORT_MAP
+IM_T1_check_writes_nothing:.T.
+IM_T2_places_days_and_cents:.T.
+IM_T3_code_page_437_became_utf8:.T.
+IM_T4_code_changed_and_fixed_word:.T.
+IM_T5_no_day_is_null:.T.
+IM_T6_quotes_comma_and_century:.T.
+IM_T7_empty_word_and_next_century:.T.
+IM_T8_minus_at_the_end:.T.
+IM_T9_no_line_of_names:.T.
+IM_T10_ndjson_with_a_null:.T.
+IM_T11_sqlite_table:.T.
+IM_T12_nothing_refused_came_in:.T.
+IM_T13_primary_key_refused:.T.
+IM_T14_rows_are_numbered:.T.
+IM_T15_wrong_lines_refused:.T.
+TRUE MARKERS IMPORT_MAP: PASS -- 15 exact marker(s), all true and in order.
+  IMPORT_MAP: PASS

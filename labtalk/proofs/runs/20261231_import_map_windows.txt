@@ -1,0 +1,21 @@
+IMPORTSQL MAP and FORMAT SDF on Windows: Check-IMPORTMAP-Windows.ps1
+Run by: Derald, on Grimwood, started 2026-12-31 14:22:38 local time
+Tree: development @ 312d85f66e (Merge pull request #1271), Release build
+Below: the summary the script printed, as Derald pasted it in the project chat.
+Full logs stay on Grimwood: dottalkpp\data\tmp\importmap_check_20261231_142238.log,
+importmap_suite_20261231_142238.log, importmap_runs_20261231_142238.log
+
+==== IMPORTSQL MAP check summary ====
+MAP PR present                         PASS
+Build folder                           FREE (conch build:ccode lease 172)
+Build (Release)                        PASS
+Data folder                            FREE (conch data:ccode + lock file)
+Runtime exe staged                     PASS
+Spec IMPORT_MAP                        PASS
+Spec SDF_IMPORT                        PASS
+Spec IMPORTSQL_HEADER                  PASS
+Spec IMPORTSQL_CSV                     PASS
+Spec IMPORTSQL_ISO                     PASS
+Spec IMPORT_INDEX                      PASS
+Fixture tables cleaned up              PASS
+Curated suite                          PASS (45/45)
