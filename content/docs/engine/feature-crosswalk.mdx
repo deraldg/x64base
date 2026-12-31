@@ -70,7 +70,8 @@ Status language:
 | Feature | Status | Evidence summary |
 | --- | --- | --- |
 | SET family: session, output, paths, indexes, filters, relations, locale, and buffering | runtime-evidenced | `SET`, `SET INDEX`, `SET ORDER`, `SET FILTER`, `SET RELATION`, `SET UNIQUE`, `SET CDX`, `SET CNX`, `SET LMDB`, `SETPATH` |
-| DotScript command files, variables, control flow, and one-level nesting | runtime-evidenced | `DOTSCRIPT`, `VAR`, `SET VAR`, `IF`, `ELSE`, `ENDIF`, `LOOP`, `ENDLOOP`, `WHILE`, `ENDWHILE`, `UNTIL`, `ENDUNTIL`, `SCAN`, `ENDSCAN`; nesting is main script plus one subscript |
+| DotScript command files, variables, control flow, and nested scripts | runtime-evidenced | `DOTSCRIPT`, `VAR`, `SET VAR`, `IF`, `ELSE`, `ENDIF`, `LOOP`, `ENDLOOP`, `WHILE`, `ENDWHILE`, `UNTIL`, `ENDUNTIL`, `SCAN`, `ENDSCAN`; since DotScript 1.0 (M4) scripts nest up to `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` active runs (default 16, provisional), and a running script cannot call itself |
+| DotScript 1.0 functions, indexed assignment, and error probe | runtime-evidenced | `FUNCTION`, `ENDFUNC`, `LOCAL`, `RETURN`, opt-in `DEFFN` and `DEFCMD`, `VAR a[i] = expr`, `ERROR_STATE()`, `ERROR_GEN()`; proofs `DOTSCRIPT_FUNC`, `DOTSCRIPT_NEST`, `DOTSCRIPT_ARRAY_ASSIGN`, `DOTSCRIPT_ARRAY_CALLS`, `DEFPROMO`, `DOTSCRIPT_UNCLOSED_BLOCKS` (curated) and `DOTSCRIPT_ERRPROBE` (explicit-run) |
 | Messaging, error/status, and output routing | runtime-evidenced | `MSGMGR`, `ERROR STATUS`, `ERROR CLEAR`, message catalog, output router |
 | Location, locale, and language support | runtime-evidenced | locale docs and message-manager integration lanes |
 | Command timing and diagnostics | runtime-evidenced | timing/profile/chrono evidence plus `STATUS`, `BETA`, `CMDHELPCHK` diagnostic surfaces |
