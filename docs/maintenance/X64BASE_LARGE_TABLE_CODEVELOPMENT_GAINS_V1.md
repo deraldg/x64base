@@ -22,7 +22,7 @@ Derald, on the result: "very important ---- glad we are testing".
    search them were not right: section A.
 4. Reading the same commands for the fix found a worse case, further out: A5.
 
-## A. Fixed (PR 1229)
+## A. Fixed (PR 1229 and PR 1234)
 
 | Id | What was wrong past 2,147,483,647 rows | Found by |
 |---|---|---|
@@ -32,7 +32,7 @@ Derald, on the result: "very important ---- glad we are testing".
 | A4 | APPEND into an indexed table failed. USE and SKIP named the row "-1" | test: the sparse table |
 | A5 | DELETE and RECALL cut each selected row number to 32 bits. Past 4,294,967,296 rows, DELETE FOR could have marked row n - 4,294,967,296 instead of row n | code: reading, not a run at that size |
 
-Fixed in the second pull request (LIST, COPY, SORT, REINDEX):
+Fixed in PR 1234 (LIST, COPY, SORT, REINDEX):
 
 | Id | What was wrong past 2,147,483,647 rows | Found by |
 |---|---|---|
