@@ -17,7 +17,7 @@ still get every new row into that index.
 
     python3 src/tests/test_append_after_append_cli.py <dottalkpp program>
 
-Exit 0: every case held. Everything is written to a temporary folder.
+--rows-only leaves the CNX case out, for a build without indexes. Exit 0: every case held. Everything is written to a temporary folder.
 """
 import re
 import sys
@@ -36,7 +36,7 @@ BEFORE = {"APPEND": ["APPEND"], "SET ORDER TO 0": ["APPEND", "CLOSE", "USE T", "
 
 
 def main():
-    engine = str(Path(sys.argv[1]).resolve())
+    engine = str(Path(next(a for a in sys.argv[1:] if a != "--rows-only")).resolve())
     results = []
 
     def check(name, ok, why=""):
@@ -58,14 +58,15 @@ def main():
                 rows = re.search(r"ROWS=(\d+)", said)
                 check(f"{fmt}: APPEND {ROWS} after {what}", took < 0.8 and rows and int(rows[1]) == ROWS + 1,
                       f"{took:.2f} s, {rows and rows[1]} rows")
-        # A real index: the new rows must be in it.
-        p.say("CREATE VFP K (N N(6), C C(8))", "APPEND", "REPLACE N WITH 5", "CNX CREATE", "CNX ADDTAG N", "REBUILD", "SET CNX",
-              "SET ORDER TAG N", "APPEND", "APPEND 3", "GO 4", "REPLACE N WITH 1")
-        said = p.say("LIST ALL")
-        order = re.findall(r"^ +(\d) +(\d?)", said, re.M)
-        check("a table with an index keeps it current",
-              "ORDER" in said and sorted(r for r, _ in order) == list("12345") and
-              order.index(("4", "1")) < order.index(("1", "5")), said[-600:])
+        if "--rows-only" not in sys.argv:
+            # A real index: the new rows must be in it.
+            p.say("CREATE VFP K (N N(6), C C(8))", "APPEND", "REPLACE N WITH 5", "CNX CREATE", "CNX ADDTAG N", "REBUILD", "SET CNX",
+                  "SET ORDER TAG N", "APPEND", "APPEND 3", "GO 4", "REPLACE N WITH 1")
+            said = p.say("LIST ALL")
+            order = re.findall(r"^ +(\d) +(\d?)", said, re.M)
+            check("a table with an index keeps it current",
+                  "ORDER" in said and sorted(r for r, _ in order) == list("12345") and
+                  order.index(("4", "1")) < order.index(("1", "5")), said[-600:])
         p.quit()
     print(f"{sum(results)} of {len(results)} cases held")
     return 0 if all(results) else 1

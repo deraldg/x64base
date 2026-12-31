@@ -756,7 +756,7 @@ if (BUILD_TESTING AND TARGET dottalkpp)
     # APPEND n after a single APPEND or SET ORDER TO 0 stays on the fast path (2026-12-30).
     add_test(NAME dottalkpp_append_after_append_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_append_after_append_cli.py"
-              "$<TARGET_FILE:dottalkpp>")
+              ${_two_program_args})
     set_tests_properties(dottalkpp_append_after_append_test PROPERTIES TIMEOUT 180)
     # AUTOINC plan, step A2: a VFP field the table numbers, checked in the file's bytes.
     add_test(NAME dottalkpp_vfp_autoinc_test
