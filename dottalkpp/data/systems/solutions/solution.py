@@ -39,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE.parents[1]                                  # dottalkpp/data, where the engine runs
 sys.path[:0] = [str(HERE), str(HERE.parent), str(DATA.parents[1] / "gui" / "uidef")]
 import yaml  # noqa: E402
+import solution_diagrams  # noqa: E402
 import uidef  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.app_maker import App, as_json, table_csv  # noqa: E402
@@ -639,6 +640,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Make an app from solution.yaml, and try its cases.")
     ap.add_argument("name", nargs="?", help="a folder in dottalkpp/data/systems/solutions. Without one, the solutions there are listed")
     ap.add_argument("--read", action="store_true", help="only read the file and say what is wrong with it")
+    ap.add_argument("--draw", action="store_true", help="only draw the diagrams, and say where the page is. Needs no dottalkpp")
     ap.add_argument("--look", metavar="FILE", help="show what a customer's old file holds. Writes nothing")
     for word, more in (("table", "of a SQLite file"), ("separator", "comma, semicolon, tab or pipe"), ("encoding", "utf-8, windows-1252, cp437 or cp850")):
         ap.add_argument(f"--{word}", help=f"with --look: {more}")
@@ -671,6 +673,10 @@ def main() -> int:
         return 1
     print(f"{s.name}: {len(s.tables)} tables kept, {len(s.forms)} input forms, {s.checks} reasons to refuse, {len(s.lists)} outputs, {len(s.cases)} cases")
     if a.read:
+        return 0
+    page = solution_diagrams.write(s)
+    print(f"  drawn  {page}")
+    if a.draw:
         return 0
     if not a.engine or not a.engine.is_file():
         print(f"There is no dottalkpp program at {a.engine or '(--engine was not given)'}. Build it first: cmake --build build --config Release --target dottalkpp")

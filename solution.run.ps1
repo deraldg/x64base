@@ -6,13 +6,14 @@
 # lane: AIF-120
 # owner: member.derald
 # status: experimental
-# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset] | -Look <file>
+# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset] [-Draw] | -Look <file>
 # invoked_by: manual
 #
 #   .\solution.run.ps1                      lists the solutions
 #   .\solution.run.ps1 book_shelf           checks solution.yaml, makes the app, tries every case, and opens the app
 #   .\solution.run.ps1 book_shelf -Check    the same without opening it; ends with 0 when all went as expected
 #   .\solution.run.ps1 book_shelf -Reset    opens it on the rows it started with; the old copy is moved aside
+#   .\solution.run.ps1 book_shelf -Draw     draws its diagrams from solution.yaml and opens them in the browser; needs no build
 #   .\solution.run.ps1 -Look C:\old\books.csv    shows what a customer's old file holds, and writes nothing
 #                                           (-Separator semicolon, -Encoding windows-1252, -Table Books for SQLite)
 #
@@ -24,6 +25,7 @@ param(
     [string]$Name = '',
     [switch]$Check,
     [switch]$Reset,
+    [switch]$Draw,
     [string]$Look = '',
     [string]$Table = '',
     [string]$Separator = '',
@@ -48,6 +50,12 @@ if (-not $Name) {
     & $python -I $maker
     Write-Host 'Start one with: .\solution.run.ps1 <its name>'
     return
+}
+if ($Draw) {
+    & $python -I $maker $Name --draw
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Start-Process -FilePath (Join-Path (Join-Path (Join-Path $solutions $Name) 'app') 'diagrams.html')
+    exit 0
 }
 & $python -I $maker $Name --engine (Join-Path $PSScriptRoot 'dottalkpp\bin\dottalkpp.exe')
 $code = $LASTEXITCODE

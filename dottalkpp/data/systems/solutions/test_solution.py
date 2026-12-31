@@ -13,6 +13,7 @@
 import contextlib
 import io
 import json
+import re
 import shutil
 import sqlite3
 import sys
@@ -22,6 +23,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import solution  # noqa: E402
+import solution_diagrams  # noqa: E402
 import solution_export  # noqa: E402
 
 SHELF = (HERE / "book_shelf" / "solution.yaml").read_text(encoding="utf-8")
@@ -188,6 +190,60 @@ class NewFiles(Case):
                 ("same as: old/BOOKS.DAT", "same as: old/BOOKS.TXT", "same as names a file")):
             with self.subTest(new):
                 self.assertIn(words, "\n".join(self.read(broken(old, new, OLD)).problems))
+
+
+class Drawings(Case):
+    """What a person sees is checked by looking. This checks that the drawings keep to the file, and that anchors last."""
+    def drawn(self, text):
+        folder = TRIAL / "book_shelf"
+        folder.mkdir(exist_ok=True)
+        (folder / "solution.yaml").write_text(text, encoding="utf-8")
+        s = solution.Solution(folder / "solution.yaml")
+        self.assertEqual(s.problems, [])
+        page = solution_diagrams.write(s).read_text(encoding="utf-8")
+        return {a: (ours, dev) for a, _t, _q, ours, dev in solution_diagrams.drawings(s)}, (folder / "diagrams.md").read_text(encoding="utf-8"), page
+
+    def test_the_kept_drawings_are_the_ones_of_the_file(self):
+        for name in ("book_shelf", "art_room", "seed_club", "old_library", "tool_shed"):
+            s = solution.Solution(HERE / name / "solution.yaml")
+            kept = (HERE / name / "diagrams.md").read_text(encoding="utf-8")
+            self.assertEqual(solution_diagrams.as_md(s, solution_diagrams.drawings(s), kept), kept, f"{name}/diagrams.md is behind: solution.py {name} --draw")
+
+    def test_a_customer_sees_captions_and_a_developer_names(self):
+        ours, dev = self.drawn(SHELF)[0]["DIAG-BOOKSHELF-LEND"]
+        self.assertIn("is already out", ours)
+        self.assertNotIn("LOANS", ours)
+        self.assertIn("LOANS", dev)
+
+    def test_an_anchor_stays(self):
+        gone = SHELF[:SHELF.index("  RETURN:", SHELF.index("process:"))] + SHELF[SHELF.index("# ---- OUTPUT"):]
+        gone = re.sub(r"(?m)^  RETURN:\n(    .*\n)+", "", gone)
+        gone = re.sub(r"(?m)^.*do: RETURN.*\n", "", gone)
+        gone = gone.replace("buttons: [LEND, RETURN]", "buttons: [LEND]")
+        first = self.drawn(SHELF)[1]
+        _all, second, _page = self.drawn(gone)
+        again = self.drawn(gone)[1]
+        back = self.drawn(SHELF)[1]
+        name = '<a id="DIAG-BOOKSHELF-RETURN"></a>'
+        self.assertNotIn("## Retired", first)
+        self.assertIn(name, second[second.index("## Retired"):])
+        self.assertNotIn(name, second[:second.index("## Retired")])
+        self.assertEqual((again, back), (second, first))
+
+    def test_rules_in_sql_are_drawn_too(self):
+        ours, dev = self.drawn(IN_SQL)[0]["DIAG-BOOKSHELF-LEND"]
+        self.assertIn("is already out", ours)
+        self.assertNotIn("SELECT", ours)
+        self.assertIn("SELECT", dev)
+
+    def test_no_text_can_end_a_label(self):
+        """A quote, bracket or tag in the customer's words is shown, never obeyed."""
+        drawn, _md, page = self.drawn(broken("is already out", 'is <script>x</script> #quot; ""] out', SHELF).replace('else: "{title} is <script>x</script> #quot; ""] out"', "else: '{title} is <script>x</script> #quot; \"\"] out'"))
+        for text in drawn["DIAG-BOOKSHELF-LEND"]:
+            self.assertNotIn("<script>", text)
+            for line in text.splitlines():
+                self.assertIn(line.count('"'), (0, 2), line)
+        self.assertNotIn("<script>x", page)
 
 
 class Mistakes(Case):

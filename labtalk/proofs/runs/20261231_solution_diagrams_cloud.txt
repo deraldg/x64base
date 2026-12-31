@@ -1,0 +1,21 @@
+Solution diagrams, Linux cloud container, 2026-12-31 UTC (AIF-120)
+
+$ python3 test_solution.py -v Drawings
+test_a_customer_sees_captions_and_a_developer_names (__main__.Drawings.test_a_customer_sees_captions_and_a_developer_names) ... ok
+test_an_anchor_stays (__main__.Drawings.test_an_anchor_stays) ... ok
+test_no_text_can_end_a_label (__main__.Drawings.test_no_text_can_end_a_label)
+A quote, bracket or tag in the customer's words is shown, never obeyed. ... ok
+test_rules_in_sql_are_drawn_too (__main__.Drawings.test_rules_in_sql_are_drawn_too) ... ok
+test_the_kept_drawings_are_the_ones_of_the_file (__main__.Drawings.test_the_kept_drawings_are_the_ones_of_the_file) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.194s
+
+OK
+
+$ each example's page opened in Chromium with Mermaid 10.6.1: drawings asked for, drawings made, any 'Syntax error'
+book_shelf [ 10, 10, false ]
+art_room [ 14, 14, false ]
+seed_club [ 12, 12, false ]
+old_library [ 14, 14, false ]
+tool_shed [ 10, 10, false ]
