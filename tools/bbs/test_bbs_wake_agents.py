@@ -165,11 +165,11 @@ class Codex(unittest.TestCase):
         thread = b.read_messages(thread=t)
         self.assertFalse(w.waits_on_us(thread[-1], thread, ME))
 
-    @unittest.skipIf(sys.platform == "win32", "uses a shell script as the fake")
     def test_a_hanging_run_is_stopped_with_its_children(self):
         with tempfile.TemporaryDirectory() as d:
-            exe = Path(d) / "codex"
-            exe.write_text("#!/bin/sh\nsleep 30 &\nwait\n")
+            nt = sys.platform == "win32"
+            exe = Path(d) / ("codex.cmd" if nt else "codex")
+            exe.write_text("@ping -n 30 127.0.0.1\n" if nt else "#!/bin/sh\nsleep 30 &\nwait\n")
             exe.chmod(0o755)
             t0 = time.time()
             with self.assertRaises(subprocess.TimeoutExpired):
