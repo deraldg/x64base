@@ -294,14 +294,14 @@ sections:
         kind: html
         path: ../docs/reports/BBS_ACCESS_REPORT.html
         status: generated
-        sensitivity: private           # DO NOT PUBLISH -- auth-surface map (member keys,
+        sensitivity: restricted        # DO NOT PUBLISH -- auth-surface map (member keys,
                                        # permission matrix, port + protocol). Internal only.
       - id: report.aif_rulings
         label: AI Portal -- Open Rulings
         kind: html
         path: ../docs/reports/AIF_RULINGS_REPORT.html
         status: generated
-        sensitivity: private           # DO NOT PUBLISH -- unratified owner decisions, steward
+        sensitivity: restricted        # DO NOT PUBLISH -- unratified owner decisions, steward
                                        # recommendations and declared biases, plus the open
                                        # defect and error ledger. Governance in progress, not
                                        # a published position. Internal only.
@@ -312,7 +312,7 @@ sections:
         kind: html
         path: ../docs/reports/OPEN_ITEMS_REPORT.html
         status: generated
-        sensitivity: private           # DO NOT PUBLISH -- deferred work, internal paths and
+        sensitivity: restricted        # DO NOT PUBLISH -- deferred work, internal paths and
                                        # owner decisions in progress. Local use only.
         generator: ../tools/reports/build_open_items_report.py
         source: coordination/OPEN_ITEMS.md + docs/ai-friendly/R_RULING_REGISTER_V1.md
@@ -325,9 +325,8 @@ sections:
         kind: gateway_page
         path: ../tools/reports/coordination_view.py
         status: live
-        sensitivity: private           # DO NOT PUBLISH -- owner decisions in progress and agent
-                                       # hand-offs (R155). The feed registry says "restricted" for
-                                       # the same thing until its steward picks one word.
+        sensitivity: restricted        # DO NOT PUBLISH -- owner decisions in progress and agent
+                                       # hand-offs (R155).
         source: the feed.coordination.* records in registries/portal_feeds.yaml
         schedule: >-
           Read at request time, never written to docs/reports.
@@ -337,7 +336,7 @@ sections:
         kind: html
         path: ../docs/reports/CONTRACT_INVENTORY_REPORT.html
         status: generated
-        sensitivity: private           # DO NOT PUBLISH -- contract gaps and work in progress.
+        sensitivity: restricted        # DO NOT PUBLISH -- contract gaps and work in progress.
         generator: ../tools/reports/build_contract_inventory_report.py
         source: >-
           @dottalk.usage v1 blocks via tools/fullstack_docs/contract_inventory.py (git ls-files
@@ -354,7 +353,7 @@ sections:
     local_server: ../tools/reports/serve_dynamic_reports.py
     generator: ../tools/reports/build_reports.py
     publication_note: >-
-      Sensitivity is per item, not per section. `private` items must never reach
+      Sensitivity is per item, not per section. `restricted` items must never reach
       x64base.com or public main. See docs/reports/REPORTS_PUBLICATION_NOTE_V1.md.
 
   - id: portal.diagrams

@@ -32,7 +32,7 @@ NOTHING IS RE-PARSED HERE
   file only selects and renders. If either parser is corrected, this page is
   corrected with it, which is the reason it imports them.
 
-PRIVATE -- registered as report.contract_inventory in labtalk/registries/portal.yaml.
+RESTRICTED -- registered as report.contract_inventory in labtalk/registries/portal.yaml.
 
     python tools/reports/build_contract_inventory_report.py
     python tools/reports/build_contract_inventory_report.py --since "14 days ago"
@@ -517,7 +517,7 @@ no.hidden=n>0;}})})();</script>"""
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DotTalk++ AI -- Command Contract Inventory</title>
 <style>{css}{EXTRA_CSS}</style><script>{theme}</script></head><body><div class="wrap" data-pagefind-body>
-<div class="band priv">PRIVATE -- DO NOT PUBLISH. Contract gaps and work in progress. Local use only. See docs/reports/REPORTS_PUBLICATION_NOTE_V1.md</div>
+<div class="band priv">RESTRICTED -- DO NOT PUBLISH. Contract gaps and work in progress. Local use only. See docs/reports/REPORTS_PUBLICATION_NOTE_V1.md</div>
 <h1>Command Contract Inventory</h1>
 <div class="sub">Command contracts whose source was committed since <b>{e(d['since'])}</b>, as of
 <b>{e(today)}</b>, newest first. Usage forms and examples are verbatim from each file's

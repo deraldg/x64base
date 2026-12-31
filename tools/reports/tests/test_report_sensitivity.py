@@ -77,6 +77,21 @@ class TrackedRegistry(unittest.TestCase):
             self.assertIn(name, marks)
             self.assertNotEqual(rs.why_withheld(marks, name), "", name)
 
+    def test_marks_are_the_feed_contract_words(self):
+        # One vocabulary (R155, 213.6): "private" is retired as a mark and refused here.
+        import yaml
+        spec = importlib.util.spec_from_file_location(
+            "validate_portal_feeds", REPO / "labtalk/ai_portal/validate_portal_feeds.py")
+        feeds = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = feeds
+        spec.loader.exec_module(feeds)
+        self.assertEqual(set(feeds.SENSITIVITY_RANK), {"public", "internal", "restricted"})
+        data = yaml.safe_load((REPO / rs.REGISTRY).read_text(encoding="utf-8"))
+        wrong = [f"{i.get('id')}: {i.get('sensitivity')}" for s in data["sections"]
+                 if s.get("id") == "portal.reports" for i in s["items"]
+                 if i.get("sensitivity") not in feeds.SENSITIVITY_RANK]
+        self.assertEqual(wrong, [], "mark each report public, internal or restricted")
+
     def test_withheld_reports_are_not_tracked(self):
         # The repository is public, so a tracked copy is a published copy.
         try:
