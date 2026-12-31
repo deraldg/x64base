@@ -1,0 +1,42 @@
+---
+config:
+  flowchart:
+    wrappingWidth: 300
+    subGraphTitleMargin: {top: 6, bottom: 6}
+  themeVariables:
+    edgeLabelBackground: "#ffffff"
+---
+flowchart TB
+  subgraph A["You write one file, one command does the rest (orange: new, in testing; dashed: planned)"]
+    direction LR
+    IDEA["<b>The problem in your words</b><br/>planned: an AI drafts<br/>the file for you"]:::later
+    FILE["<b>solution.yaml</b><br/>kept, input, process,<br/>output, cases to try"]:::fresh
+    CMD["<b>solution.run.ps1</b><br/>checks it, writes the parts<br/>below, tries the cases"]:::fresh
+    IDEA -.-> FILE --> CMD
+  end
+  subgraph B["What an app is made of: every part is kept in tables"]
+    direction LR
+    DB[("<b>1. Database</b><br/>DBF tables<br/>and indexes<br/><br/><i>LENT is<br/>20261207</i>")]:::data
+    META["<b>2. Metadata</b><br/>types, keys, links,<br/>captions, formats<br/><br/><i>LENT is a date,<br/>shown as 'Lent'</i>"]:::meta
+    GUI["<b>3. GUI objects (UIDEF)</b><br/>screens: page, grid, button<br/>menu: caption, action<br/>forms: box, choice<br/><br/><i>a grid shows LENT,<br/>and DUE = LENT + 14</i>"]:::gui
+    ROW["<b>4. Row in the<br/>table of apps</b><br/>names the tables,<br/>screens, menu,<br/>forms, colors"]:::gui
+    DB -->|described by| META -->|shown by| GUI -->|listed in| ROW
+  end
+  subgraph C["When it runs"]
+    direction LR
+    WIN["<b>5. The window (house_app)</b><br/>reads those rows and draws them<br/><i>Holes, due 2026-12-21, LATE</i>"]:::run
+    RULES["<b>6. The rules</b><br/>refuse, or write all or nothing<br/><i>Ben already has 2 books</i>"]:::run
+    WIN -->|a button is pressed| RULES
+  end
+  A ==>|writes 1 to 4| B ==>|opened as| C
+  C -->|new rows go back to the database| B
+
+  classDef data fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef meta fill:#fef3c7,stroke:#b45309,color:#111
+  classDef gui fill:#dcfce7,stroke:#15803d,color:#111
+  classDef run fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef fresh fill:#ffffff,stroke:#c2410c,stroke-width:3px,color:#111
+  classDef later fill:#ffffff,stroke:#6b7280,stroke-dasharray:5 5,color:#374151
+  style A fill:#fafafa,stroke:#9ca3af,color:#111
+  style B fill:#fafafa,stroke:#9ca3af,color:#111
+  style C fill:#fafafa,stroke:#9ca3af,color:#111

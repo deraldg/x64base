@@ -1,0 +1,593 @@
+#!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: gui
+# layer: tool
+# owns: turning one solution file (what is kept, input, process, output) into an app, and trying its cases
+# project: project.x64base.gui
+# lane: AIF-120
+# owner: member.derald
+# status: experimental
+# entry: python solution.py <name> --engine <dottalkpp> [--read]
+# invoked_by: solution.run.ps1 and solution.run.sh at the repo root
+"""One file in, one app out.
+
+    python solution.py book_shelf --read               reads solution.yaml and says what is wrong with it. Writes nothing
+    python solution.py book_shelf --engine <program>   also makes the app and tries every case on a copy of its rows
+
+Everything it makes is in <name>/app, which git ignores: solution.yaml is the solution. The app's tables, screens, menu and forms are
+written by company_kit/app_maker.py, as for the sample companies, and drawn by house_app. README.md says what a solution file holds.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE.parents[1]                                  # dottalkpp/data, where the engine runs
+sys.path[:0] = [str(HERE), str(HERE.parent), str(DATA.parents[1] / "gui" / "uidef")]
+import yaml  # noqa: E402
+import uidef  # noqa: E402
+from company_kit.app_desk import AppEngine  # noqa: E402
+from company_kit.app_maker import App, as_json, table_csv  # noqa: E402
+from solution_work import HOLE, day_of  # noqa: E402
+
+NAME = re.compile(r"[A-Z][A-Z0-9_]{0,9}")
+PARTS = ("name", "problem", "numbers", "kept", "input", "choices", "process", "output", "try")
+BOX_TYPES = ("text", "whole", "number", "money", "date", "check")
+WORDS_OF_SQL = {"SELECT", "FROM", "WHERE", "GROUP", "ORDER", "BY", "JOIN", "ON", "AS", "AND", "OR", "NOT", "NULL", "CASE", "WHEN", "THEN", "ELSE", "END", "SET", "TABLE",
+                "INDEX", "KEY", "VALUES", "INTO", "IN", "IS", "LIKE", "BETWEEN", "UNION", "HAVING", "DATE", "TIME", "USER", "ALL", "DISTINCT", "LEFT", "RIGHT", "INNER", "OUTER"}
+
+
+class Words(yaml.BaseLoader):
+    """Plain YAML where every value is the text that was typed (NO stays NO, 007 stays 007), and nothing may be there twice."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key, _value in node.value:
+            if key.value in seen:
+                raise yaml.MarkedYAMLError(problem=f"{key.value} is there twice", problem_mark=key.start_mark)
+            seen.add(key.value)
+        return super().construct_mapping(node, deep)
+
+
+Words.add_constructor("tag:yaml.org,2002:map", lambda loader, node: loader.construct_mapping(node, True))
+
+
+class Solution:
+    """solution.yaml, read and checked. problems: a sentence for each thing to fix."""
+
+    def __init__(self, path):
+        self.problems = []
+        try:
+            self.doc = yaml.load(path.read_text(encoding="utf-8"), Words)
+        except yaml.MarkedYAMLError as e:
+            mark = e.problem_mark
+            self.doc = {}
+            self.problems.append(f"line {mark.line + 1 if mark else '?'}: {e.problem}. The file cannot be read past this")
+            return
+        if not isinstance(self.doc, dict):
+            self.doc = {}
+            self.problems.append("the file has no parts")
+            return
+        for part in self.doc:
+            if part not in PARTS:
+                self.say(part, "a solution has no such part. The parts are " + ", ".join(PARTS))
+        for part in ("name", "problem", "kept", "output"):
+            if not self.doc.get(part):
+                self.say(part, "is missing or empty")
+        if self.problems:
+            return
+        try:
+            self.read()
+        except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
+            # a shape nobody foresaw: name it, rather than a trace
+            self.say("the file", f"a part does not have the shape README.md shows ({type(e).__name__}: {e})")
+
+    def say(self, where, what):
+        self.problems.append(f"{where}: {what}")
+
+    def part(self, of, name, where, kind=dict, needed=False):
+        """A part of a mapping, or an empty one of the right shape, with a word about it."""
+        found = of.get(name)
+        if found in (None, ""):
+            if needed:
+                self.say(where, f"has no {name}")
+            return kind()
+        if not isinstance(found, kind):
+            self.say(where, f"{name} must be {'a list' if kind is list else 'text' if kind is str else 'names with something after each'}")
+            return kind()
+        return found
+
+    def only(self, of, allowed, where):
+        for word in of:
+            if word not in allowed:
+                self.say(where, f"does not know {word}. It takes {', '.join(allowed)}")
+
+    def good_name(self, name, where):
+        if not NAME.fullmatch(name) or name in WORDS_OF_SQL:
+            self.say(where, f"{name} cannot be a name. Use 1 to 10 capital letters, digits or _, and no word of SQL")
+
+    def type_of(self, text, where):
+        """text 40, whole, number, money or date, as app_maker.py writes it."""
+        if m := re.fullmatch(r"text (\d+)", text):
+            if 1 <= int(m[1]) <= 250:
+                return f"C{int(m[1])}"
+            self.say(where, "text can be 1 to 250 letters long")
+            return "C10"
+        kinds = {"whole": "I", "number": "N11.3", "money": "N11.2", "date": "D"}
+        if text not in kinds:
+            self.say(where, f"{text} is no kind of column. The kinds are text 40 (or another length), whole, number, money, date")
+        return kinds.get(text, "C10")
+
+    def columns(self, of, where):
+        out = []
+        for name, spec in self.part(of, "columns", where, needed=True).items():
+            here = f"{where}, column {name}"
+            self.good_name(name, here)
+            if not isinstance(spec, list) or len(spec) < 2 or not all(isinstance(x, str) for x in spec):
+                self.say(here, "write it as [kind, caption], such as [text 40, Title]")
+                spec = ["text 10", name]
+            out.append((name, spec[0], self.type_of(spec[0], here), spec[1], spec[2:]))
+        return out
+
+    def filled(self, text, known, where):
+        """The numbers of the solution put in, and every other {NAME} known."""
+        def put(m):
+            if m[1] in self.numbers:
+                return self.numbers[m[1]]
+            if m[1].startswith("new "):
+                table, column = m[1][4:].split(".")
+                if column not in {c[0] for c in self.tables.get(table, {}).get("cols", ()) if c[1] == "I"}:
+                    self.say(where, f"{{{m[1]}}} needs a table and one of its whole-number columns")
+            elif m[1] not in known:
+                self.say(where, f"{{{m[1]}}} is nothing here. It can be " + (", ".join(known) or "one of the numbers"))
+            return m[0]
+        return " ".join(HOLE.sub(put, text).split())
+
+    def select(self, text, known, where):
+        text = self.filled(text, known, where)
+        if not re.match(r"SELECT\s", text, re.I) or ";" in text or "&&" in text:
+            self.say(where, "must be one SELECT, without ; or &&")
+        return re.sub(r"\b(FROM|JOIN) (\w+)", lambda m: f"{m[1]} V_{m[2]}" if m[2] in self.outputs else m[0], text)
+
+    def shapes(self):
+        """Every named thing must hold names of its own. Said before the rest is read, which counts on it."""
+        before = len(self.problems)
+        for part, inner in (("kept", "columns"), ("output", "columns"), ("input", "boxes"), ("process", "find")):
+            for name, thing in self.part(self.doc, part, part).items():
+                if not isinstance(thing, dict):
+                    self.say(f"{part}, {name}", f"must hold names with something after each, such as {inner}")
+                elif thing.get(inner) and not isinstance(thing[inner], dict):
+                    self.say(f"{part}, {name}", f"{inner} must be names with something after each")
+        for part in ("numbers", "choices"):
+            for name, thing in self.part(self.doc, part, part).items():
+                if not isinstance(thing, str):
+                    self.say(f"{part}, {name}", "must be one value")
+        for part in ("name", "problem"):
+            if not isinstance(self.doc[part], str):
+                self.say(part, "must be plain text")
+        return len(self.problems) == before
+
+    def read(self):
+        doc = self.doc
+        if not self.shapes():
+            return
+        self.name, self.problem = doc["name"], " ".join(self.part(doc, "problem", "problem", str).split())
+        if len(self.name) > 60 or any(c in self.name for c in "\"\\|"):
+            self.say("name", 'at most 60 letters, without ", \\ or |')
+        self.numbers = self.part(doc, "numbers", "numbers")
+        for n, v in self.numbers.items():
+            self.good_name(n, "numbers")
+            if not isinstance(v, str) or not re.fullmatch(r"-?\d+(\.\d+)?", v):
+                self.say(f"numbers, {n}", f"{v} is not a number")
+        # ---- kept
+        self.tables, self.rows, self.kinds = {}, {}, {}
+        kept, self.outputs = self.part(doc, "kept", "kept"), self.part(doc, "output", "output")
+        for name, t in kept.items():
+            where = f"kept, {name}"
+            self.good_name(name, where)
+            self.only(t, ("about", "columns", "rows"), where)
+            cols, fks = self.columns(t, where), []
+            for col, kind, typ, _cap, more in cols:
+                self.kinds.setdefault(col, (kind.split()[0], int(typ[1:]) if typ[0] == "C" else 0))
+                for extra in more:
+                    if m := re.fullmatch(r"from (\w+)", extra):
+                        parent = kept.get(m[1])
+                        if not parent or m[1] == name:
+                            self.say(f"{where}, column {col}", f"{extra}: there is no other table {m[1]}")
+                            continue
+                        if list(kept).index(m[1]) > list(kept).index(name):
+                            self.say(f"{where}, column {col}", f"put the table {m[1]} above {name}, so that it is there first")
+                        key, spec = next(iter(parent["columns"].items()))
+                        if self.type_of(spec[0], where) != typ:
+                            self.say(f"{where}, column {col}", f"must be the same kind as {m[1]}'s key {key}, {spec[0]}")
+                        fks.append(([col], m[1], [key]))
+                    elif extra != "may be empty":
+                        self.say(f"{where}, column {col}", f"does not know {extra}. It takes may be empty, or from and a table")
+            if not cols:
+                continue
+            if "may be empty" in cols[0][4]:
+                self.say(where, f"the key {cols[0][0]} cannot be empty")
+            self.tables[name] = dict(desc=t.get("about") or name.capitalize(), pk=[cols[0][0]], fks=fks,
+                                     cols=[(c, typ, "may be empty" in more, cap) for c, _k, typ, cap, more in cols])
+            self.rows[name] = self.start_rows(name, cols, self.part(t, "rows", where, list), where)
+        for name, t in self.tables.items():
+            for (col,), parent, _key in t["fks"]:
+                at, there = [c[0] for c in t["cols"]].index(col), {r[0] for r in self.rows.get(parent, ())}
+                for r in self.rows[name]:
+                    if r[at] and r[at] not in there:
+                        self.say(f"kept, {name}", f"the row {r[0]} has {col} {r[at]}, which is not in {parent}")
+        # ---- output, and what a box offers
+        self.lists, self.pages = [], []
+        for name in self.outputs:
+            if name in self.tables:
+                self.say(f"output, {name}", "a table has that name already")
+        forms = self.part(doc, "input", "input")
+        for name, o in self.outputs.items():
+            where = f"output, {name}"
+            self.good_name(name, where)
+            self.only(o, ("title", "about", "buttons", "columns", "select"), where)
+            cols = self.columns(o, where)
+            buttons = self.part(o, "buttons", where, list)
+            for b in buttons:
+                if b not in forms:
+                    self.say(where, f"has a button {b}, and input has no such form")
+            self.lists.append(dict(name="V_" + name, desc=o.get("about") or o.get("title") or name, cols=[(c, typ, cap, "") for c, _k, typ, cap, _m in cols],
+                                   sql=self.select(self.part(o, "select", where, str, True), (), where)))
+            self.pages.append((name, o.get("title") or name.capitalize(), "V_" + name, buttons))
+        self.choices = {"C_" + n: self.select(s, (), f"choices, {n}") for n, s in self.part(doc, "choices", "choices").items()}
+        # ---- input and process
+        self.forms, self.plan, process = {}, {}, self.part(doc, "process", "process")
+        for name in process:
+            if name not in forms:
+                self.say(f"process, {name}", "input has no such form")
+        for name, f in forms.items():
+            self.form(name, f, process.get(name))
+        # ---- the cases
+        self.cases = self.part(doc, "try", "try", list)
+        for n, case in enumerate(self.cases, 1):
+            self.case(f"try, case {n}", case)
+
+    def start_rows(self, name, cols, rows, where):
+        out = []
+        for n, row in enumerate(rows, 1):
+            here = f"{where}, row {n}"
+            if not isinstance(row, list) or len(row) != len(cols) or not all(isinstance(v, str) for v in row):
+                self.say(here, f"needs {len(cols)} values: {', '.join(c[0] for c in cols)}")
+                continue
+            for (col, kind, typ, _cap, more), v in zip(cols, row):
+                if v == "":
+                    if "may be empty" not in more:
+                        self.say(here, f"{col} is empty")
+                elif kind == "date" and not day_of(v):
+                    self.say(here, f"{v} is not a day. Write 2026-01-15, today or today-7")
+                elif kind == "whole" and not re.fullmatch(r"-?\d{1,9}", v) or kind in ("number", "money") and not re.fullmatch(r"-?\d{1,9}(\.\d+)?", v):
+                    self.say(here, f"{v} is not a number for {col}")
+                elif typ[0] == "C" and (len(v.encode()) > int(typ[1:]) or "|" in v or "\n" in v):
+                    self.say(here, f"{col} holds at most {typ[1:]} letters, without |: {v}")
+            out.append(row)
+        keys = [r[0] for r in out]
+        for k in sorted({k for k in keys if keys.count(k) > 1}):
+            self.say(where, f"the key {k} is there twice")
+        return out
+
+    def form(self, name, f, rules):
+        where = f"input, {name}"
+        self.good_name(name, where)
+        self.only(f, ("title", "button", "about", "boxes"), where)
+        fields, boxes = [], {}
+        for box, spec in self.part(f, "boxes", where).items():
+            here = f"{where}, box {box}"
+            self.good_name(box, here)
+            if box in self.numbers:
+                self.say(here, "one of the numbers has that name already")
+            if not isinstance(spec, dict):
+                self.say(here, "write it as {ask: Book, choose: ON_SHELF} or {ask: Day, type: date}")
+                continue
+            self.only(spec, ("ask", "choose", "type", "if_empty", "optional", "help"), here)
+            choose, kind = spec.get("choose"), spec.get("type")
+            if choose and "C_" + choose not in self.choices:
+                self.say(here, f"choose: choices has no {choose}")
+            if bool(choose) == bool(kind):
+                self.say(here, "needs either choose or type")
+            if kind and kind not in BOX_TYPES:
+                self.say(here, f"{kind} is no type. The types are {', '.join(BOX_TYPES)}")
+            column, wide = self.kinds.get(box, ("text", 0))      # the column with that name says the kind of a choice, and how long a text can be
+            if choose:
+                kind = column
+            holds = 2147483647 if kind == "whole" else 9999999 if kind in ("number", "money") else wide or 250
+            optional = spec.get("optional") == "yes" or kind == "check"
+            boxes[box] = dict(ask=spec.get("ask") or box.capitalize(), kind=kind, choice=bool(choose), needed=not optional, holds=holds, if_empty=spec.get("if_empty", ""))
+            shown = "choice" if choose else {"whole": "number", "money": "number"}.get(kind, kind)
+            help_text = spec.get("help") or (f"Leave it empty for {spec['if_empty']}" if spec.get("if_empty") else "")
+            fields.append((box, boxes[box]["ask"], shown, "C_" + choose if choose else "", box, "", "" if optional or spec.get("if_empty") else "Y", help_text))
+        about = self.filled(f.get("about") or f.get("title") or name, (), where)
+        title = f.get("title") or name.capitalize()
+        self.forms[name] = (title, f.get("button") or title, title, about, fields)
+        # its rules
+        where = f"process, {name}"
+        if not isinstance(rules, dict):
+            self.say(where, "is missing: every form needs what it does")
+            return
+        self.only(rules, ("find", "refuse", "do", "say"), where)
+        known, find, refuse, do = list(boxes), {}, [], []
+        for word, sql in self.part(rules, "find", where).items():
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", word):
+                self.say(where, f"find: write {word} in small letters, so that it is not taken for a box")
+            find[word] = self.expanded(self.select(sql, known, f"{where}, find {word}"))
+            known.append(word)
+        for rule in self.part(rules, "refuse", where, list):
+            if not isinstance(rule, dict) or set(rule) != {"when", "say"}:
+                self.say(where, "each refuse needs a when and a say")
+                continue
+            refuse.append(dict(when=self.expanded(self.select(rule["when"], known, f"{where}, refuse")), say=self.filled(rule["say"], known, f"{where}, refuse")))
+        for step in self.part(rules, "do", where, list):
+            step = step if isinstance(step, dict) else {"run": step}
+            if not all(isinstance(v, str) for v in step.values()) or not set(step) <= {"run", "rows"}:
+                self.say(f"{where}, do", "write a step as one statement, or as {run: a statement, rows: 3}")
+                continue
+            sql, rows = self.filled(step.get("run", ""), known, f"{where}, do"), step.get("rows", "1")
+            target = re.match(r"(?:INSERT INTO|UPDATE|DELETE FROM) (\w+)\b", sql, re.I)
+            if not target or target[1] not in self.tables or ";" in sql or "&&" in sql or not re.fullmatch(r"[1-9]\d*", rows):
+                self.say(f"{where}, do", "must be an INSERT INTO, UPDATE or DELETE FROM one of the kept tables, without ; or &&")
+                continue
+            if not sql.upper().startswith("INSERT") and not re.search(r"\bWHERE\b", sql, re.I):
+                self.say(f"{where}, do", "an UPDATE or DELETE needs a WHERE, or it changes every row")
+            do.append(dict(run=sql, rows=int(rows)))
+        if not rules.get("say"):
+            self.say(where, "has no say: what the form tells when it is done")
+        self.plan[name] = dict(boxes=boxes, rules=dict(find=find, refuse=refuse, do=do, say=self.filled(rules.get("say") or "", known, f"{where}, say")))
+
+    def expanded(self, sql):
+        """A rule can read an output. The engine knows tables only, so the output's SELECT goes in its place, as uidef.py does for a screen."""
+        lines = [f"View = {r['name']} AS {r['sql']}" for r in self.lists] + [f"View = Q_THIS AS {sql}"]
+        try:
+            return uidef.doc_views([{"RECKIND": "DOC", "SOURCE": "\n".join(lines)}])["q_this"][1]
+        except ValueError:
+            return sql              # said already
+
+    def case(self, where, case):
+        if not isinstance(case, dict) or ("do" in case) == ("see" in case):
+            self.say(where, "needs either do (a form) or see (an output)")
+        elif "do" in case:
+            self.only(case, ("do", "with", "get", "because"), where)
+            if case["do"] not in self.plan:
+                self.say(where, f"input has no form {case['do']}")
+            elif extra := set(self.part(case, "with", where)) - set(self.plan[case["do"]]["boxes"]):
+                self.say(where, f"the form {case['do']} has no box {', '.join(sorted(extra))}")
+            if case.get("get") not in ("done", "refused"):
+                self.say(where, "get must be done or refused")
+            if case.get("get") == "refused" and not case.get("because"):
+                self.say(where, "a refusal needs a because: words of the sentence you expect, or it may be refused for another reason")
+        else:
+            self.only(case, ("see", "where", "shows", "rows"), where)
+            r = next((r for r in self.lists if r["name"] == f"V_{case['see']}"), None)
+            if not r:
+                self.say(where, f"there is no output {case['see']}")
+                return
+            if extra := {*self.part(case, "where", where), *self.part(case, "shows", where)} - {c[0] for c in r["cols"]}:
+                self.say(where, f"{case['see']} has no column {', '.join(sorted(extra))}")
+            if not ("rows" in case or "shows" in case):
+                self.say(where, "needs shows or rows: the answer you expect")
+            if "rows" in case and not str(case["rows"]).isdigit():
+                self.say(where, "rows is a count, such as 3")
+
+
+class SolutionApp(App):
+    """The files of the app, by the maker the sample companies use."""
+
+    def __init__(self, s, folder):
+        k = [(f"KEPT{i}", s.tables[t]["desc"] if len(s.tables[t]["desc"]) < 25 else t.capitalize(), t, [], []) for i, t in enumerate(s.tables, 1)]
+        o = [(f"SEE{i}", title, name, buttons, []) for i, (_n, title, name, buttons) in enumerate(s.pages, 1)]
+        kept, more = ("KEPT", "What is kept", k), ("REPORTS", "Reports", o[1:])
+        design = SimpleNamespace(
+            TITLE=s.name, TIES={}, FORMS=s.forms, TODAY=o[0], SECTIONS=[kept, more] if o[1:] else [kept], PLACE="app", LAST_MENU="&Reports" if o[1:] else "&Tables",
+            menus=lambda do, _line: [("&Do", [do(f) for f in s.forms])] if s.forms else [])
+        super().__init__(folder, folder.parent.name.upper()[:16], s.name, s.tables, SimpleNamespace(PARTLY={}, LISTS=s.lists, CHOICES=s.choices), design)
+        self.s = s
+        self.bundle = f"solutions/{folder.parent.name}"
+        self.rel = f"systems/{self.bundle}/app"
+        self.made = f"GENERATED from systems/{self.bundle}/solution.yaml -- change that, not this file."
+
+    def files(self):
+        out, s, app = super().files(), self.s, self.folder
+        plan = dict(solution=s.name, numbers=s.numbers, tables={t: dict(pk=v["pk"]) for t, v in s.tables.items()}, rows=s.rows,
+                    dates={t: [i for i, c in enumerate(v["cols"]) if c[1] == "D"] for t, v in s.tables.items()}, heads={t: [c[0] for c in v["cols"]] for t, v in s.tables.items()},
+                    forms=s.plan)
+        out[app / "plan.json"] = as_json(plan)
+        # the launcher makes a new data copy when tables/ changes, so make.py carries a mark of the rows and the captions too
+        mark = hashlib.sha256(json.dumps([s.rows, sorted((p.name, t) for p, t in out.items() if p.parent.name == "display")]).encode()).hexdigest()[:16]
+        kit = 'sys.path[:0] = [str(APP.parents[1]), str(APP.parents[2])]\n'
+        out[app / "tables" / "make.py"] = (f'"""{self.made}\nThe rows the app starts with. The launcher runs it. Rows and captions: {mark}"""\nimport sys\nfrom pathlib import Path\n\n'
+                                           f"APP = Path(__file__).resolve().parents[1]\n{kit}from solution import write_rows  # noqa: E402\n\nwrite_rows(APP)\n")
+        out[app / "work" / "work.py"] = (f'"""{self.made}\nWhat runs when a form\'s button is pressed."""\nimport sys\nfrom pathlib import Path\n\nAPP = Path(__file__).resolve().parents[1]\n{kit}'
+                                         "from solution_work import main  # noqa: E402\n\nraise SystemExit(main(APP))\n")
+        row = dict(App_ID=self.app_id, Title=s.name, About=s.problem if len(s.problem) <= 160 else s.problem[:157] + "...", Program="house_app", Folder=self.rel, Tables=f"{self.rel}/tables",
+                   Table_List="", Keys="", Indexes=f"{self.rel}/tables", Captions=f"{self.rel}/display", Menu=f"{self.prefix}_App_Menu", Screens=f"{self.prefix}_App_Screens",
+                   Work=f"{self.prefix}_App_Work" if s.forms else "", First_Action="open.screen", First_Target="SEE1", Theme="GREENBAR")
+        out[app / "HOUSE_Apps.csv"] = table_csv(list(row), [list(row.values())])
+        out[app / f"{self.low}_app_design.dts"] += f"DDL CREATE DBF X64 ../{self.rel}/HOUSE_Apps.dbf FROM ../apps/HOUSE_Apps.schema.json OVERWRITE SEED CSV ../{self.rel}/HOUSE_Apps.csv\n"
+        return out
+
+    @property
+    def app_id(self):
+        return self.folder.parent.name
+
+
+def write_rows(app):
+    """feed/<table>.psv from plan.json. today-24 becomes a day here, so an example does not grow old."""
+    plan = json.loads((app / "plan.json").read_text(encoding="utf-8"))
+    (app / "feed").mkdir(exist_ok=True)
+    for name, rows in plan["rows"].items():
+        lines = ["|".join(plan["heads"][name])]
+        for r in rows:
+            lines.append("|".join(r"\N" if v == "" else f"{day_of(v):%Y%m%d}" if i in plan["dates"][name] else v for i, v in enumerate(r)))
+        (app / "feed" / f"{name}.psv").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def run_script(program, lines, folder):
+    script = folder / "run.dts"
+    script.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    done = subprocess.run([str(program), "--script", str(script)], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    return done.stdout + done.stderr
+
+
+def make(s, app, program):
+    """Write the app's files, and build its tables of screens, menu and forms."""
+    maker = SolutionApp(s, app)
+    maker.check()
+    want = maker.files()
+    for d in ("tables", "display", "screens", "menu", "work", "feed"):     # what an older solution.yaml made and this one does not
+        for p in (app / d).glob("*"):
+            if p.is_file() and p not in want and p.suffix in (".json", ".psv", ".csv"):
+                p.unlink()
+    for p, text in want.items():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8", newline="\n")
+    write_rows(app)
+    made = [app / d / f"{t}.dbf" for d, t, _s in maker.names] + [app / "HOUSE_Apps.dbf"]
+    with tempfile.TemporaryDirectory() as tmp:
+        said = run_script(program, [f"DOTSCRIPT {maker.rel}/{maker.low}_app_design.dts"], Path(tmp))
+    if said.count("seeded_rows") != len(made) - (0 if s.forms else 1) or any(not p.is_file() for p in made[:2] + made[3:]):
+        raise SystemExit("STOP: the tables of the app's screens were not built. If the app is open, close it and try again. The engine said:\n" + said[-1500:])
+    shutil.copyfile(DATA / "apps" / "HOUSE_Themes.dbf", app / "HOUSE_Themes.dbf")      # the launcher looks for the colors beside the table of apps
+    menu = app / "data" / "dbf" / made[1].name          # the copy the app reads
+    if menu.is_file():
+        shutil.copyfile(made[1], menu)
+    return maker
+
+
+def short(text):
+    """The engine's last word on a statement, out of all it says on the way."""
+    parts = [" ".join(p.split()) for p in re.split(r"sql> ;[^\n]*?==\w+==|sql>|SQLSEL:", text)]
+    parts = [p for p in parts if p.strip(" ;")]
+    return " ".join(parts[0].split()) + (f"\n         The engine said: {parts[-1]}" if len(parts) > 1 else "")
+
+
+def shown(v):
+    """One spelling for what the engine shows and what a case expects."""
+    v = "" if v is None else str(v).strip()
+    if day := day_of(v):
+        return f"{day:%Y%m%d}"
+    return f"{float(v):g}" if re.fullmatch(r"-?\d{1,15}(\.\d+)?", v) and not re.fullmatch(r"0\d+", v) else v
+
+
+def try_cases(s, maker, program):
+    """Every list, then every case in order, on a copy that is thrown away. Returns how many went wrong."""
+    wrong = 0
+
+    def tell(ok, what, why=""):
+        nonlocal wrong
+        wrong += not ok
+        print(f"  {'ok   ' if ok else 'WRONG'} {what}" + (f"\n         {why}" if why and not ok else ""))
+
+    with tempfile.TemporaryDirectory(prefix="solution-") as tmp:
+        home = Path(tmp)
+        dbf, lmdb = home / "dbf", home
+        dbf.mkdir()
+        (home / "schemas").mkdir()
+        said = run_script(program, [f"SET PATH DBF {dbf}", f"SET PATH INDEXES {dbf}", f"SET PATH LMDB {lmdb}", f"SET PATH TMP {dbf}",
+                                    f"DOTSCRIPT {maker.rel}/tables/{maker.low}_app_tables.dts", *(x for t in s.tables for x in (f"USE {t}", "BUILDLMDB YES QUIET", "CLOSE ALL"))], home)
+        if missing := [t for t in s.tables if not (dbf / f"{t}.dbf").is_file()]:
+            raise SystemExit(f"STOP: these tables were not built: {', '.join(missing)}. The engine said:\n{said[-1500:]}")
+
+        views = uidef.doc_views([{"RECKIND": "DOC", "SOURCE": "\n".join(f"View = {n} AS {q}" for n, q in [*((r["name"], r["sql"]) for r in s.lists), *s.choices.items()])}])
+
+        def ask(*selects):
+            data = AppEngine(s.tables, DATA, program, dbf, lmdb, True)
+            try:
+                return [data.ask(q) for q in selects]
+            finally:
+                data.close()
+
+        counted = ask(*(f"SELECT COUNT(*) FROM {t}" for t in s.tables))
+        for t, n in zip(s.tables, counted):
+            tell(int(float(n[0][0])) == len(s.rows[t]), f"{t} starts with {len(s.rows[t])} rows", f"it has {n[0][0]}. The engine said:\n{said[-800:]}")
+        for name, sql in views.values():
+            label = ("output " if name.startswith("V_") else "choices ") + name[2:]
+            try:
+                rows = ask(sql)[0]
+                want = next((len(r["cols"]) for r in s.lists if r["name"] == name), None)
+                tell(want is None or not rows or len(rows[0]) == want, f"{label} can be asked: {len(rows)} rows", f"it has {len(rows[0]) if rows else 0} columns, and the file names {want}")
+            except RuntimeError as e:
+                tell(False, f"{label} can be asked", short(str(e)))
+        if wrong:
+            return wrong        # a case on a broken list says nothing new
+        for n, case in enumerate(s.cases, 1):
+            if "do" in case:
+                typed = {k: "" for k in s.plan[case["do"]]["boxes"]} | {k: f"{d:%Y-%m-%d}" if (d := day_of(v)) else v for k, v in (case.get("with") or {}).items()}
+                request, answer = home / "request.txt", home / "answer.txt"
+                request.write_text("".join(f"{k}={v}\n" for k, v in {"form": case["do"], "try": 0, "dbf": dbf, "lmdb": lmdb, **typed}.items()), encoding="utf-8")
+                answer.unlink(missing_ok=True)
+                run = subprocess.run([sys.executable, "-I", str(maker.folder / "work" / "work.py"), str(request), str(answer)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                     timeout=120, env={**os.environ, "UIDEF_ENGINE": str(program)})
+                first, _nl, rest = answer.read_text(encoding="utf-8").partition("\n") if answer.is_file() else ("WRONG", "", run.stderr[-800:])
+                got = {"OK": "done", "NO": "refused"}.get(first, "an error")
+                rest = " ".join(rest.replace("Not done: ", "").replace("Nothing was written.", "").split())
+                ok = got == case["get"] and case.get("because", "").lower() in rest.lower()
+                rest = short(rest) if got == "an error" else rest
+                tell(ok, f"case {n}: {case['do']} {', '.join((case.get('with') or {}).values())}: {got}. {rest}", f"you expected {case['get']}" + (f", because: {case['because']}" if case.get("because") else ""))
+            else:
+                heads = [c[0] for c in next(r for r in s.lists if r["name"] == "V_" + case["see"])["cols"]]
+                rows = [dict(zip(heads, map(shown, r))) for r in ask(views["v_" + case["see"].lower()][1])[0]]
+                rows = [r for r in rows if all(r[k] == shown(v) for k, v in (case.get("where") or {}).items())]
+                want, bad = case.get("shows") or {}, []
+                if "rows" in case and len(rows) != int(case["rows"]):
+                    bad.append(f"it shows {len(rows)} rows")
+                if want and not rows:
+                    bad.append("no such row")
+                bad += [f"{k} is {r[k] or 'empty'}" for r in rows for k, v in want.items() if r[k] != shown(v)]
+                about = [f"{k} {v}" for k, v in (case.get("where") or {}).items()] + [f"{k} is {v or 'empty'}" for k, v in want.items()] + ([f"{case['rows']} rows"] if "rows" in case else [])
+                tell(not bad, f"case {n}: {case['see']} shows {', '.join(about)}", "; ".join(bad))
+    return wrong
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Make an app from solution.yaml, and try its cases.")
+    ap.add_argument("name", nargs="?", help="a folder in dottalkpp/data/systems/solutions. Without one, the solutions there are listed")
+    ap.add_argument("--read", action="store_true", help="only read the file and say what is wrong with it")
+    ap.add_argument("--engine", type=Path, help="the dottalkpp program")
+    a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # a name may have letters the console cannot show
+    if not a.name:
+        for p in sorted(HERE.glob("*/solution.yaml")):
+            print(f"{p.parent.name:<20}{Solution(p).doc.get('name', '')}")
+        return 0
+    path = HERE / a.name / "solution.yaml"
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,15}", a.name) or not path.is_file():
+        print(f"There is no {path}. A solution's folder has a name of 1 to 16 small letters, digits or _")
+        return 2
+    s = Solution(path)
+    if s.problems:
+        print(f"{a.name}: {len(s.problems)} to fix in solution.yaml")
+        for p in s.problems:
+            print("  " + p)
+        return 1
+    print(f"{s.name}: {len(s.tables)} tables kept, {len(s.forms)} input forms, {sum(len(p['rules']['refuse']) for p in s.plan.values())} reasons to refuse, {len(s.lists)} outputs, {len(s.cases)} cases")
+    if a.read:
+        return 0
+    if not a.engine or not a.engine.is_file():
+        print(f"There is no dottalkpp program at {a.engine or '(--engine was not given)'}. Build it first: cmake --build build --config Release --target dottalkpp")
+        return 2
+    maker = make(s, path.parent / "app", a.engine.resolve())
+    wrong = try_cases(s, maker, a.engine.resolve())
+    if not s.cases:
+        print("  It has no cases, so nobody has checked its answers. Add a try part.")
+    elif not any(c.get("get") == "refused" for c in s.cases) and s.forms:
+        print("  No case tries something that must be refused.")
+    print(f"{wrong} went wrong" if wrong else "All went as expected" if s.cases else "It was made")
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

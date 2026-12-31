@@ -1,0 +1,126 @@
+One solution file becomes an app; its cases go red when a rule is broken
+Date (UTC): 2026-12-31T06:35:51Z
+Platform: cloud container, Linux 6.18.44-fc-v5796, Python 3.13.18
+Tree: deraldg/x64base development @ ffd3a77 with the solutions folder added
+Steps 4 and 5 were run again minutes after the rest: the first time the script that copied the lesson's lines took one line too many.
+
+== solution.py book_shelf
+Classroom book shelf: 3 tables kept, 2 input forms, 4 reasons to refuse, 2 outputs, 12 cases
+  ok    BOOKS starts with 6 rows
+  ok    READERS starts with 4 rows
+  ok    LOANS starts with 5 rows
+  ok    output OUT can be asked: 3 rows
+  ok    output POPULAR can be asked: 6 rows
+  ok    choices ON_SHELF can be asked: 3 rows
+  ok    choices ALL_READERS can be asked: 4 rows
+  ok    choices OUT_NOW can be asked: 3 rows
+  ok    case 1: OUT shows 3 rows
+  ok    case 2: OUT shows TITLE Holes, STATE is LATE, DUE is today-10
+  ok    case 3: OUT shows TITLE Hatchet, STATE is ok
+  ok    case 4: LEND B004, R003: done. Cora Example has A Wrinkle in Time for 14 days
+  ok    case 5: OUT shows TITLE A Wrinkle in Time, NAME is Cora Example, DUE is today+14
+  ok    case 6: LEND B004, R004: refused. A Wrinkle in Time is already out
+  ok    case 7: LEND B006, R002: refused. Ben Example already has 2 books, and that is the most
+  ok    case 8: RETURN 2, today-40: refused. It cannot come back before it was lent
+  ok    case 9: RETURN 2: done. Loan 2 is back
+  ok    case 10: RETURN 2: refused. That loan is already back
+  ok    case 11: LEND B006, R002: done. Ben Example has Number the Stars for 14 days
+  ok    case 12: POPULAR shows BOOK B001, TIMES is 2
+All went as expected
+return code 0
+
+== lesson step 3: MOST: 3
+Classroom book shelf: 3 tables kept, 2 input forms, 4 reasons to refuse, 2 outputs, 12 cases
+  ok    BOOKS starts with 6 rows
+  ok    READERS starts with 4 rows
+  ok    LOANS starts with 5 rows
+  ok    output OUT can be asked: 3 rows
+  ok    output POPULAR can be asked: 6 rows
+  ok    choices ON_SHELF can be asked: 3 rows
+  ok    choices ALL_READERS can be asked: 4 rows
+  ok    choices OUT_NOW can be asked: 3 rows
+  ok    case 1: OUT shows 3 rows
+  ok    case 2: OUT shows TITLE Holes, STATE is LATE, DUE is today-10
+  ok    case 3: OUT shows TITLE Hatchet, STATE is ok
+  ok    case 4: LEND B004, R003: done. Cora Example has A Wrinkle in Time for 14 days
+  ok    case 5: OUT shows TITLE A Wrinkle in Time, NAME is Cora Example, DUE is today+14
+  ok    case 6: LEND B004, R004: refused. A Wrinkle in Time is already out
+  WRONG case 7: LEND B006, R002: done. Ben Example has Number the Stars for 14 days
+         you expected refused, because: already has 2 books
+  ok    case 8: RETURN 2, today-40: refused. It cannot come back before it was lent
+  ok    case 9: RETURN 2: done. Loan 2 is back
+  ok    case 10: RETURN 2: refused. That loan is already back
+  WRONG case 11: LEND B006, R002: refused. Number the Stars is already out
+         you expected done
+  ok    case 12: POPULAR shows BOOK B001, TIMES is 2
+2 went wrong
+return code 1
+
+== lesson step 4: the case, without the rule
+Classroom book shelf: 3 tables kept, 2 input forms, 4 reasons to refuse, 2 outputs, 13 cases
+  ok    BOOKS starts with 6 rows
+  ok    READERS starts with 4 rows
+  ok    LOANS starts with 5 rows
+  ok    output OUT can be asked: 3 rows
+  ok    output POPULAR can be asked: 6 rows
+  ok    choices ON_SHELF can be asked: 3 rows
+  ok    choices ALL_READERS can be asked: 4 rows
+  ok    choices OUT_NOW can be asked: 3 rows
+  ok    case 1: OUT shows 3 rows
+  ok    case 2: OUT shows TITLE Holes, STATE is LATE, DUE is today-10
+  ok    case 3: OUT shows TITLE Hatchet, STATE is ok
+  ok    case 4: LEND B004, R003: done. Cora Example has A Wrinkle in Time for 14 days
+  ok    case 5: OUT shows TITLE A Wrinkle in Time, NAME is Cora Example, DUE is today+14
+  ok    case 6: LEND B004, R004: refused. A Wrinkle in Time is already out
+  ok    case 7: LEND B006, R002: refused. Ben Example already has 2 books, and that is the most
+  ok    case 8: RETURN 2, today-40: refused. It cannot come back before it was lent
+  ok    case 9: RETURN 2: done. Loan 2 is back
+  ok    case 10: RETURN 2: refused. That loan is already back
+  ok    case 11: LEND B006, R002: done. Ben Example has Number the Stars for 14 days
+  ok    case 12: POPULAR shows BOOK B001, TIMES is 2
+  WRONG case 13: LEND B001, R001: done. Ana Example has Charlotte's Web for 14 days
+         you expected refused, because: had it before
+1 went wrong
+return code 1
+
+== lesson step 5: the rule, as printed in the lesson
+Classroom book shelf: 3 tables kept, 2 input forms, 5 reasons to refuse, 2 outputs, 13 cases
+  ok    BOOKS starts with 6 rows
+  ok    READERS starts with 4 rows
+  ok    LOANS starts with 5 rows
+  ok    output OUT can be asked: 3 rows
+  ok    output POPULAR can be asked: 6 rows
+  ok    choices ON_SHELF can be asked: 3 rows
+  ok    choices ALL_READERS can be asked: 4 rows
+  ok    choices OUT_NOW can be asked: 3 rows
+  ok    case 1: OUT shows 3 rows
+  ok    case 2: OUT shows TITLE Holes, STATE is LATE, DUE is today-10
+  ok    case 3: OUT shows TITLE Hatchet, STATE is ok
+  ok    case 4: LEND B004, R003: done. Cora Example has A Wrinkle in Time for 14 days
+  ok    case 5: OUT shows TITLE A Wrinkle in Time, NAME is Cora Example, DUE is today+14
+  ok    case 6: LEND B004, R004: refused. A Wrinkle in Time is already out
+  ok    case 7: LEND B006, R002: refused. Ben Example already has 2 books, and that is the most
+  ok    case 8: RETURN 2, today-40: refused. It cannot come back before it was lent
+  ok    case 9: RETURN 2: done. Loan 2 is back
+  ok    case 10: RETURN 2: refused. That loan is already back
+  ok    case 11: LEND B006, R002: done. Ben Example has Number the Stars for 14 days
+  ok    case 12: POPULAR shows BOOK B001, TIMES is 2
+  ok    case 13: LEND B001, R001: refused. Ana Example had it before. Let someone else read it
+All went as expected
+return code 0
+
+== test_solution.py --engine
+test_a_rule_one_off_is_caught (__main__.Cases.test_a_rule_one_off_is_caught) ... ok
+test_a_rule_taken_out_is_caught (__main__.Cases.test_a_rule_taken_out_is_caught) ... ok
+test_a_wrong_list_is_caught (__main__.Cases.test_a_wrong_list_is_caught) ... ok
+test_the_engines_reason_is_shown (__main__.Cases.test_the_engines_reason_is_shown) ... ok
+test_the_example_goes_as_expected (__main__.Cases.test_the_example_goes_as_expected) ... ok
+test_what_is_typed_stays_a_value (__main__.Cases.test_what_is_typed_stays_a_value) ... ok
+test_each_mistake_is_named (__main__.Mistakes.test_each_mistake_is_named) ... ok
+test_the_example_is_right (__main__.Mistakes.test_the_example_is_right) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.554s
+
+OK
+return code 0

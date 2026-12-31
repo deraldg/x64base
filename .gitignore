@@ -98,6 +98,8 @@ DartConfiguration.tcl
 /dottalkpp/data/systems/s4style_erp/app/data/
 /dottalkpp/data/systems/s4style_erp/app/client/
 /dottalkpp/data/systems/s4style_erp/app/data.old-*/
+# everything solution.py makes from solution.yaml
+/dottalkpp/data/systems/solutions/*/app/
 /dottalkpp/data/lms/
 /dottalkpp/data/m365/
 /dottalkpp/data/logfile.txt
