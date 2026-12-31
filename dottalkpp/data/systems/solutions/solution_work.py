@@ -30,6 +30,7 @@ from pathlib import Path
 
 from company_kit import app_desk
 from company_kit.steps import Refused, literal
+from solution_export import Files, rows_in
 
 HOLE = re.compile(r"\{(new \w+\.\w+|today[+-]\d+|\w+)\}")
 COMPARE = {"is": lambda a, b: a == b, "is not": lambda a, b: a != b, "before": lambda a, b: a < b, "less than": lambda a, b: a < b, "fewer than": lambda a, b: a < b,
@@ -121,6 +122,7 @@ def spoken(v, kind=""):
 
 class Desk(app_desk.Desk):
     plan: dict = {}
+    app = Path()
 
     def steps(self, _today):
         return {form: (lambda form=form: self.follow(form)) for form in self.plan["forms"]}
@@ -128,6 +130,8 @@ class Desk(app_desk.Desk):
     def follow(self, form):
         boxes, rules, office = self.plan["forms"][form]["boxes"], self.plan["forms"][form]["rules"], self.office
         known, kinds, noted = {}, rules["kinds"], []
+        home = self.papers.parent
+        files = Files((self.app if home.is_relative_to(self.app) else home) / "out")       # a case is tried on a copy, and its files go away with it
         ask = lambda select: office.data.ask(select, [q for q, _rows in noted])  # noqa: E731
         for name, box in boxes.items():
             typed = self[name].strip() or box["if_empty"]
@@ -192,6 +196,13 @@ class Desk(app_desk.Desk):
                 if step.get("fresh"):
                     known.pop("new " + step["fresh"], None)             # a new row takes the next number, also when this form gave one before
                 noted.append((sql(step["run"]), step["rows"]))
+            elif "export" in step:
+                rows, at = ask(sql(step["select"])), [step["shown"].index(c) for c, _t, _k in step["columns"]]
+                if not rows and step["none"]:
+                    raise Refused(words(step["none"]))
+                if any(len(row) != len(step["shown"]) for row in rows):
+                    raise RuntimeError("a row has a | in it, so its columns cannot be told apart")
+                files.add(words(step["export"]), [[row[i] for i in at] for row in rows], step["columns"], step["shape"])
             elif "repeat" in step:
                 rows = rows_of(step)
                 if not rows:
@@ -229,16 +240,21 @@ class Desk(app_desk.Desk):
                 got = found[0][0]
                 known[step["word"]] = got if step["kind"] == "any" else value(got or ("0" if step.get("total") else ""), step["kind"], step["word"], 1e15)
 
-        go(rules["steps"])
-        said = words(rules["say"])
-        if noted:
-            try:
-                office.data.write(noted)
-            except RuntimeError as e:
-                if twice := re.search(r"would repeat unique key \w+ \(\w+\) = ([^,]+),", str(e)):      # the engine's own check of a table's key
-                    raise Refused(f"There is already one with the number {twice[1]}") from None
-                raise
-        return ["Only tried. Nothing was written. It would do this:", "", said] if office.data.only_try else [said]
+        try:
+            go(rules["steps"])
+            said = [words(rules["say"])]
+            if noted:
+                try:
+                    office.data.write(noted)
+                except RuntimeError as e:
+                    if twice := re.search(r"would repeat unique key \w+ \(\w+\) = ([^,]+),", str(e)):      # the engine's own check of a table's key
+                        raise Refused(f"There is already one with the number {twice[1]}") from None
+                    raise
+            if office.data.only_try:
+                return ["Only tried. Nothing was written. It would do this:", "", *said, *(f"{rows_in(n)}: {name}" for _part, name, n in files.made)]
+            return said + files.finish()
+        finally:
+            files.drop()
 
 
 def main(app: Path) -> int:
@@ -246,5 +262,5 @@ def main(app: Path) -> int:
     plan = json.loads((app / "plan.json").read_text(encoding="utf-8"))
     typed = tuple(name for f in plan["forms"].values() for name, box in f["boxes"].items() if box["kind"] == "text" and not box["choice"])
     office = type("ThisOffice", (Office,), {"T": plan["tables"]})
-    desk = type("ThisDesk", (Desk,), {"plan": plan, "free_text": typed})
+    desk = type("ThisDesk", (Desk,), {"plan": plan, "free_text": typed, "app": app})
     return app_desk.main(desk, office, Path(__file__).resolve().parents[2])
