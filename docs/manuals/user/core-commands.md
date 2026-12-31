@@ -282,6 +282,29 @@ first eight wrong lines are named at once, and the others counted. So
 ask the customer how many rows there are and for a total they know, and write
 both in the map.
 
+### Give a file back by the same map
+
+`EXPORT MAP` writes the file the other program expects, by the map that reads
+it (new on 2026-12-31):
+
+```text
+USE BOOKS
+EXPORT MAP books.map TO BOOKS.DAT
+EXPORT MAP books.map TO CHEAP.DAT SELECT * FROM BOOKS WHERE PRICE < 10
+```
+
+The first line writes the open table. The second writes the answer to a question,
+so the rows can come from more than one table, in the order you ask for. Every
+row is read back by the map before it is written. One that would come back
+different refuses the export, and no file is left: a title that needs more places
+than its column has, a letter the code page lacks, a code with two ways back.
+
+- A column under `LEFT OUT` is written empty.
+- The first word under `EMPTY` is written where you have no value.
+- `DECIMALS=PRICE 2` writes 12.5 as 12.50.
+- `ROWS` and `TOTALS` are for a file that comes in, and are not asked here.
+- A file of that name is replaced.
+
 ## Remove deleted records for good
 
 ```text

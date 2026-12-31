@@ -1,0 +1,7 @@
+[FILE]
+FORMAT=CSV
+[COLUMNS]
+STATE=state
+[CHANGE STATE]
+O=open
+P=open

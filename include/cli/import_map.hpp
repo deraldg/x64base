@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: the map file of IMPORTSQL MAP: how somebody else's file fits one of our tables
+// owns: the map file of IMPORTSQL MAP and EXPORT MAP: how somebody else's file fits one of our tables
 // project: project.x64base.runtime
 // lane: AIF-206
 // owner: member.derald
@@ -23,6 +23,7 @@
 //   DATES=MM/DD/YYYY        how a day is written; without it YYYY-MM-DD
 //   CENTURY=1950            for a YY year: 50 is 1950, and 49 is 2049
 //   DECIMAL=COMMA           or POINT: takes 1.234,50 with $ and thousands too
+//   DECIMALS=PRICE 2        EXPORT: at least this many places after the point
 //   CENTS=PRICE, OWES       our fields whose amounts leave the point out
 //   EMPTY=n/a, 00000000     values that mean there is none
 //   NUMBER=LOAN             our field that gets 1, 2, 3: their rows had no key
@@ -41,6 +42,13 @@
 // number of rows or another total each refuse the file, with the line. A file
 // with one wrong habit has it on every line, so the first eight lines that are
 // wrong are named, and the others are counted.
+//
+// THE SAME MAP WRITES THE FILE (EXPORT MAP, 2026-12-31 PT). theirs() turns our
+// values into their cells: days, codes, cents and empty words the other way
+// round. A LEFT OUT column is written empty, because their program may look for
+// it; a constant must be what the row holds; NUMBER is not written. Then the
+// row is read back by row() and compared, so a file never says something the
+// map would not bring in again. ROWS and TOTALS are for a file that comes in.
 //
 // This only turns their cells into ours. IMPORTSQL reads the file and puts the
 // cells through its own gates, and the one row writer stores them.
@@ -93,6 +101,7 @@ public:
     std::string places;          // SDF
     std::string sqlite_table;
     bool header = true;
+    std::string subject = "the table";     // EXPORT MAP of a SELECT: "the answer"
 
     bool load(const std::string& path, std::vector<Field> fields, std::string& err)
     {
@@ -114,7 +123,7 @@ public:
                 target.clear();
                 if (section.compare(0, 7, "CHANGE ") == 0) {
                     target = textio::trim(section.substr(7));
-                    if (!field(target)) return bad("the table has no field " + target);
+                    if (!field(target)) return bad(subject + " has no field " + target);
                     section = "CHANGE";
                 }
                 else if (section != "FILE" && section != "COLUMNS" && section != "TOTALS")
@@ -130,12 +139,12 @@ public:
             if (section == "CHANGE") fresh = change_[target].emplace(unquoted(key), unquoted(value)).second;
             else if (section == "FILE") {
                 static const std::set<std::string> known{"FORMAT", "PLACES", "TABLE", "HEADER", "ENCODING", "DATES", "CENTURY",
-                                                         "DECIMAL", "CENTS", "EMPTY", "NUMBER", "LEFT OUT", "ROWS"};
+                                                         "DECIMAL", "DECIMALS", "CENTS", "EMPTY", "NUMBER", "LEFT OUT", "ROWS"};
                 if (!known.count(name)) return bad("[FILE] has no " + key);
                 fresh = file.emplace(name, value).second;
             }
             else {
-                if (!field(name)) return bad("the table has no field " + key);
+                if (!field(name)) return bad(subject + " has no field " + key);
                 if (value.empty()) return bad(key + " needs a value");
                 if (section == "TOTALS") {
                     Total t;
@@ -256,7 +265,7 @@ public:
     }
 
     // Our fields, theirs, and the first row, for a person to look at.
-    std::vector<std::string> report(const std::string& none) const
+    std::vector<std::string> report(const std::string& none, const char* arrow = " <- ") const
     {
         std::vector<std::string> out;
         std::size_t a = 0, b = 0;
@@ -265,7 +274,7 @@ public:
             std::string l = columns_[i].field.name, s = shown(columns_[i]);
             l.resize(a, ' ');
             s.resize(b, ' ');
-            l += " <- " + s;
+            l += arrow + s;
             if (i < first_.size()) l += "  " + (first_[i] == none ? "NULL" : first_[i].substr(0, 60));
             l.erase(l.find_last_not_of(' ') + 1);
             out.push_back(std::move(l));
@@ -283,17 +292,108 @@ public:
         return joined(out);
     }
 
+    // ---- the way out
+    struct Place { std::string name; std::size_t first = 0, last = 0; bool right = false, zeros = false; };
+    struct Ours { std::string value; char type = 'C'; bool none = false; };     // text is UTF-8, a day YYYYMMDD or ISO
+
+    int page() const { return page_; }
+    bool asks_totals() const { return rows_ >= 0 || !totals_.empty(); }
+
+    // Their columns in the order of the file, and where ours come in `names`.
+    // `unused`: ours that no line of the map speaks of.
+    bool bind_out(const std::vector<std::string>& names, std::vector<Place>& out, std::string& unused, std::string& err)
+    {
+        for (const auto& c : change_) {
+            std::map<std::string, std::string> back;
+            for (const auto& a : c.second)
+                if (!back.emplace(a.second, a.first).second) {
+                    err = "[CHANGE " + c.first + "] turns both " + back[a.second] + " and " + a.first + " into " + a.second + ", so the way back is not known";
+                    return false;
+                }
+            back_[c.first] = std::move(back);
+        }
+        out.clear();
+        from_.clear();
+        std::vector<std::string> spare;
+        for (Column& c : columns_) {
+            const auto at = std::find(names.begin(), names.end(), c.field.name);
+            if (at == names.end()) {
+                if (c.counted) continue;
+                err = "there is no " + c.field.name + " to write. There is " + joined(names);
+                return false;
+            }
+            c.at = static_cast<std::size_t>(at - names.begin());
+            if (!c.constant && !c.counted) add(out, {c.source, 0, 0, numeric(c.field.type), c.cents}, &c - columns_.data());
+        }
+        for (const std::string& n : names) if (!mapped(n)) spare.push_back(n);
+        unused = joined(spare);
+        for (const std::string& l : left_out_) add(out, {l}, kNone);
+        if (out.empty()) { err = "[COLUMNS] names no column of the file"; return false; }
+        if (delim == 'D' && !take_places(out, err)) return false;
+        if (!header && !by_number(out, err)) return false;
+        std::vector<std::string> heads;
+        for (const Place& p : out) heads.push_back(p.name);
+        return bind_names(heads, err);
+    }
+
+    // One row of ours as their cells, read back and compared before it is used.
+    bool theirs(const std::vector<Ours>& in, std::size_t line, std::vector<std::string>& out, std::string& err)
+    {
+        const std::string where = "row " + std::to_string(line) + ", ";
+        out.assign(from_.size(), std::string());
+        std::vector<std::string> ours(columns_.size());
+        for (std::size_t i = 0; i < columns_.size(); ++i) {
+            const Column& c = columns_[i];
+            if (c.counted) continue;
+            const Ours& o = in[c.place];
+            std::string v = o.none ? std::string() : o.value, why;
+            v.erase(v.find_last_not_of(' ') + 1);
+            if (o.type != 'C' && o.type != 'V' && o.type != 'M' && o.type != ' ') v = textio::trim(v);
+            if (o.type == 'D' && v.size() == 8 && digits(v)) v = v.substr(0, 4) + "-" + v.substr(4, 2) + "-" + v.substr(6);
+            ours[i] = v;
+            if (c.constant) {
+                if (v != c.source) { err = where + c.field.name + ": the map file says it is always '" + c.source + "', and this is '" + v.substr(0, 40) + "'"; return false; }
+                continue;
+            }
+            if (!their_value(v, c, o.type, why)) { err = where + c.field.name + ": " + why; return false; }
+            for (std::size_t k = 0; k < from_.size(); ++k) if (from_[k] == static_cast<std::ptrdiff_t>(i)) out[k] = v;
+        }
+        std::vector<std::string> back;
+        const std::string none(1, '\x01');
+        const int page = page_;
+        page_ = xbase::codepage::kUtf8;              // the cells are still UTF-8 here
+        const bool read = row(out, line, none, back, err);
+        page_ = page;
+        if (!read) { err = where + "the map would not bring this in again: " + err; return false; }
+        for (std::size_t i = 0; i < columns_.size(); ++i) {
+            const Column& c = columns_[i];
+            if (c.counted || c.constant) continue;
+            const std::string got = back[i] == none ? std::string() : back[i];
+            dottalk::expr::ExactDecimal a, b;
+            const bool same = got == ours[i] || (numeric(c.field.type) && dottalk::expr::parse_exact_decimal(got, a) &&
+                dottalk::expr::parse_exact_decimal(ours[i], b) && dottalk::expr::exact_sub(a, b).is_zero());
+            if (!same) {
+                err = where + c.field.name + ": '" + ours[i].substr(0, 40) + "' would come back as '" + got.substr(0, 40) + "'";
+                return false;
+            }
+        }
+        return true;
+    }
+
 private:
-    struct Column { Field field; std::string source; bool constant = false, counted = false, cents = false; std::size_t at = 0; };
+    static constexpr std::ptrdiff_t kNone = -1;
+    struct Column { Field field; std::string source; bool constant = false, counted = false, cents = false; std::size_t at = 0, place = 0; int shown = 0; };
     struct Total { dottalk::expr::ExactDecimal want, sum; };
 
     std::vector<Field> fields_;
     std::vector<Column> columns_;
     std::map<std::string, std::map<std::string, std::string>> change_;
+    std::map<std::string, std::map<std::string, std::string>> back_;     // change_, the other way
+    std::vector<std::ptrdiff_t> from_;                                   // the way out: which of columns_ fills each of theirs
     std::map<std::string, Total> totals_;
     std::set<std::string> empty_;
     std::vector<std::string> left_out_, first_;
-    std::string dates_ = "YYYY-MM-DD";
+    std::string dates_ = "YYYY-MM-DD", no_value_;
     int century_ = 0, page_ = xbase::codepage::kUtf8;
     char point_ = 0;                                  // 0: numbers are plain, as SQL writes them
     long rows_ = -1;
@@ -367,7 +467,17 @@ private:
             if (d != "POINT" && d != "COMMA") { err = "DECIMAL is POINT or COMMA"; return false; }
             point_ = d == "COMMA" ? ',' : '.';
         }
-        for (const std::string& s : list(file["EMPTY"])) empty_.insert(s);
+        for (const std::string& s : list(file["EMPTY"])) { empty_.insert(s); if (no_value_.empty()) no_value_ = s; }
+        for (const std::string& s : list(file["DECIMALS"])) {
+            const auto sp = s.find(' ');
+            const std::string many = sp == std::string::npos ? "" : textio::trim(s.substr(sp));
+            const auto c = std::find_if(columns_.begin(), columns_.end(), [&](const Column& x) { return x.field.name == textio::up(s.substr(0, sp)); });
+            if (c == columns_.end() || !numeric(c->field.type) || many.size() != 1 || !digits(many)) {
+                err = "DECIMALS is a field of numbers under [COLUMNS] and how many, such as PRICE 2. This is " + s;
+                return false;
+            }
+            c->shown = many[0] - '0';
+        }
         left_out_ = list(file["LEFT OUT"]);
         for (const std::string& s : list(file["CENTS"])) {
             const auto c = std::find_if(columns_.begin(), columns_.end(), [&](const Column& x) { return x.field.name == textio::up(s); });
@@ -397,6 +507,108 @@ private:
         if (xbase::codepage::is_utf8(v)) return true;
         err = "this is not UTF-8. Older Windows files often need ENCODING=WINDOWS-1252, and DOS files CP437 or CP850";
         return false;
+    }
+
+    void add(std::vector<Place>& out, Place p, std::ptrdiff_t from) { out.push_back(std::move(p)); from_.push_back(from); }
+
+    // bind() keeps where their columns are in `at`; the way out needs ours too.
+    bool bind_names(const std::vector<std::string>& heads, std::string& err)
+    {
+        for (Column& c : columns_) c.place = c.at;
+        return bind(heads, err);
+    }
+
+    // PLACES gives each of their columns its first and last place.
+    bool take_places(std::vector<Place>& out, std::string& err)
+    {
+        std::vector<Place> spans;
+        for (std::string s : split_quoted(places, ',')) {
+            s = textio::trim(s);
+            const auto sp = s.find(' ');
+            Place p;
+            p.name = s.substr(0, sp);
+            const std::string at = sp == std::string::npos ? "" : textio::trim(s.substr(sp));
+            const auto dash = at.find('-');
+            const std::string a = at.substr(0, dash), b = dash == std::string::npos ? a : at.substr(dash + 1);
+            if (!digits(a) || !digits(b) || a.size() > 6 || b.size() > 6 || std::stoul(a) < 1 || std::stoul(b) < std::stoul(a)) {
+                err = "PLACES: '" + s + "' is no name and places, such as TITLE 7-36";
+                return false;
+            }
+            p.first = std::stoul(a) - 1;
+            p.last = std::stoul(b);
+            if (p.name != "-") spans.push_back(std::move(p));
+        }
+        std::sort(spans.begin(), spans.end(), [](const Place& x, const Place& y) { return x.first < y.first; });
+        std::vector<Place> sorted;
+        std::vector<std::ptrdiff_t> from;
+        for (const Place& s : spans) {
+            if (!sorted.empty() && s.first < sorted.back().last) { err = "PLACES: " + sorted.back().name + " and " + s.name + " overlap"; return false; }
+            const auto o = std::find_if(out.begin(), out.end(), [&](const Place& x) { return textio::up(x.name) == textio::up(s.name); });
+            if (o == out.end()) { err = "PLACES names " + s.name + ", which no field fills. Give it one under [COLUMNS], or name it in LEFT OUT"; return false; }
+            sorted.push_back(s);
+            sorted.back().right = o->right;
+            sorted.back().zeros = o->zeros;
+            from.push_back(from_[static_cast<std::size_t>(o - out.begin())]);
+        }
+        if (sorted.size() != out.size()) { err = "PLACES does not name every column under [COLUMNS] and LEFT OUT"; return false; }
+        out = std::move(sorted);
+        from_ = std::move(from);
+        return true;
+    }
+
+    // A file without names calls its columns 1, 2, 3, and has them in that order.
+    bool by_number(std::vector<Place>& out, std::string& err)
+    {
+        std::vector<Place> sorted(out.size());
+        std::vector<std::ptrdiff_t> from(out.size());
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            const std::string& n = out[i].name;
+            const std::size_t k = digits(n) && n.size() < 6 ? std::stoul(n) : 0;
+            if (k < 1 || k > out.size() || !sorted[k - 1].name.empty()) {
+                err = "with HEADER=NO the columns are called 1 to " + std::to_string(out.size()) + ", each once, and the map file has " + n;
+                return false;
+            }
+            sorted[k - 1] = out[i];
+            from[k - 1] = from_[i];
+        }
+        out = std::move(sorted);
+        from_ = std::move(from);
+        return true;
+    }
+
+    // Our value as it stands in their file.
+    bool their_value(std::string& v, const Column& c, char type, std::string& why) const
+    {
+        if (v.empty()) { v = no_value_; return true; }
+        if (const auto ch = back_.find(c.field.name); ch != back_.end())
+            if (const auto to = ch->second.find(textio::trim(v)); to != ch->second.end()) { v = to->second; return true; }
+        if (type == 'D' || type == 'T') {
+            if (v.size() < 10 || v[4] != '-' || v[7] != '-' || !digits(v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2))) { why = "'" + v + "' is no day"; return false; }
+            std::string s = dates_;
+            auto put = [&](const char* mark, const std::string& part) { if (const auto at = s.find(mark); at != std::string::npos) { s.replace(at, std::string(mark).size(), part); return true; } return false; };
+            if (!put("YYYY", v.substr(0, 4))) put("YY", v.substr(2, 2));
+            put("MM", v.substr(5, 2));
+            put("DD", v.substr(8, 2));
+            v = s + v.substr(10);
+            return true;
+        }
+        if (!numeric(type)) return true;
+        dottalk::expr::ExactDecimal d;
+        if (!dottalk::expr::parse_exact_decimal(v, d)) {
+            char* end = nullptr;                     // a double may be shown as 1.5e-05
+            const double x = std::strtod(v.c_str(), &end);
+            if (end != v.c_str() + v.size() || !dottalk::expr::exact_from_double(x, d)) { why = "'" + v + "' is no number"; return false; }
+        }
+        if (c.cents) {
+            const dottalk::expr::ExactDecimal bare = dottalk::expr::exact_detail::stripped(d);
+            if (bare.scale > 2) { why = "'" + v + "' has " + std::to_string(bare.scale) + " decimals, and cents hold 2"; return false; }
+            v = dottalk::expr::exact_to_text(bare, 2);
+            v.erase(v.find('.'), 1);
+            return true;
+        }
+        v = dottalk::expr::exact_to_text(d, std::max(c.shown, static_cast<int>(d.scale)));
+        if (point_ == ',') std::replace(v.begin(), v.end(), '.', ',');
+        return true;
     }
 
     bool date_form() const

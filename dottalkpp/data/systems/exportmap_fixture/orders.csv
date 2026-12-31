@@ -1,0 +1,4 @@
+ORDERNO,NAME,DAY,PAID,STATE,RATE
+1,"Example; Ana",2026-01-05,12.5,open,0.125
+2,Šárka | Example,1999-12-31,1250,closed,1
+3,Ben Example,,,open,

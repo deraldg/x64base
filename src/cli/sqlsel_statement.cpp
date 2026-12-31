@@ -1349,7 +1349,18 @@ using sqlsel::QueryResult;
 
 // Text is shown as UTF-8, each column read in its own table's code page
 // (DQ-0243). Only the printing: WHERE, ORDER BY and joins see stored bytes.
+thread_local QueryResult* g_rows_wanted = nullptr;   // select_rows: the answer goes here, not on the screen
+
 void emit_query_result(const QueryExecution& execution, const QueryResult& result) {
+    if (g_rows_wanted) {
+        *g_rows_wanted = result;
+        for (auto& row : g_rows_wanted->rows)
+            for (std::size_t i = 0; i < row.values.size() && i < result.columns.size(); ++i)
+                if (row.cell_kind(i) == dottalk::TupleCellKind::Present)
+                    row.values[i] = cli::shown_cell(result.columns[i], row.values[i], execution.shown_table);
+        g_rows_wanted->ok = true;
+        return;
+    }
     for (std::size_t i = 0; i < result.columns.size(); ++i) {
         if (i) std::cout << " | ";
         std::cout << result.columns[i].name;
@@ -15350,6 +15361,13 @@ bool try_execute_select(const std::string& statement) {
     for (const auto& d : execution.diagnostics)
         if (d.is_error()) { xbase::error::set_last_error(xbase::error::e_sql_statement_refused()); break; }
     return handled;
+}
+
+bool select_rows(const std::string& statement, QueryResult& out) {
+    struct Wanted { explicit Wanted(QueryResult* to) { g_rows_wanted = to; } ~Wanted() { g_rows_wanted = nullptr; } };
+    out = {};
+    const Wanted wanted(&out);
+    return try_execute_select(statement) && out.ok;
 }
 #endif
 

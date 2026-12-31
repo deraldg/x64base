@@ -2368,6 +2368,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false   // SI_ markers are ? lines on std::cout
     },
     {
+        "EXPORT_MAP",
+        "export_map_regression.dts",
+        "A FILE FOR SOMEBODY ELSE'S PROGRAM (2026-12-31 PT, DQ-0419, AIF-206). EXPORT MAP writes the open table, or the answer to a SELECT, by the map file IMPORTSQL MAP reads with: their names and places, days, codes, cents, code page. Each row is read back by the map before it is written. EM_ markers for files that come in again by the same map: fixed places, semicolons with a decimal comma in Windows-1252, tabs without names, JSON. The grader compares the bytes: BOOKS.DAT of importmap_fixture leaves as it came, and a SUM asked inside a transaction holds the change that is not committed. Refusals, each by its reason: a value that needs more places, a letter the code page lacks, a code with two ways back, a word that means empty, more decimals than cents hold, a separator in a file without quotes, a constant that is not so, a column that is not there, SET FILTER, no map file, wrong words; none leaves a file. Self-contained (dottalkpp/data/systems/exportmap_fixture); mints no catalog row.",
+        false,
+        false,
+        RegressionValidator::RulesDbV1,
+        true    // the refusals are routed
+    },
+    {
         "IMPORT_MAP",
         "import_map_regression.dts",
         "SOMEBODY ELSE'S FILE, BY A MAP FILE (2026-12-31 PT, DQ-0413, AIF-206). IMPORTSQL MAP printed its words and reported success without doing anything (OI-075). Now a map file says which of their columns feeds which field, how days and amounts are written, which codes change, what is left out, and the rows and totals the file must have; MAP CHECK goes through it all and writes nothing, MAP LOAD writes. IM_ markers for fixed places in code page 437, a semicolon file with decimal commas and two-digit years, tabs without a line of names, NDJSON and SQLite, and the refusals, each graded by its reason: a column nobody named, a day that is no day, more decimals than the field, bytes that are not UTF-8, another number of rows, another total, a two-digit year without its century, a word the map file does not have, no map file, the PRIMARY key, and ten wrong lines in one file, of which eight are named. Rows without a key are numbered. Self-contained (dottalkpp/data/systems/importmap_fixture); mints no catalog row.",
@@ -13322,6 +13331,62 @@ bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript
             ok = false;
         }
         return validate_true_marker_contract(transcript, "IMPORT_MAP", "IM_", kExpected) && ok;
+    }
+    if (name == "EXPORT_MAP") {
+        static constexpr std::array<const char*, 8> kExpected = {{
+            "EM_T1_fixed_places_come_back",
+            "EM_T2_code_page_and_cents",
+            "EM_T3_separator_and_comma",
+            "EM_T4_two_digit_year_and_letter",
+            "EM_T5_the_word_for_empty",
+            "EM_T6_tabs_without_names",
+            "EM_T7_json_with_null",
+            "EM_T8_nothing_changed_here"
+        }};
+        bool ok = true;
+        const auto read = [](const std::filesystem::path& p) {
+            std::ostringstream body;
+            std::ifstream in(p, std::ios::binary);
+            if (in) body << in.rdbuf();
+            return body.str();
+        };
+        // What an old program wrote goes back to it as it came, but for the ^Z of DOS.
+        std::string books = read("systems/importmap_fixture/BOOKS.DAT");
+        while (!books.empty() && books.back() == '\x1a') books.pop_back();
+        for (const auto& [file, text] : {
+                 std::pair<std::string, std::string>{"export_map_books.dat", books},
+                 std::pair<std::string, std::string>{"export map orders.csv",
+                     "Order;Customer;Day;Paid;Status;Clerk\r\n1;\"Example; Ana\";05.01.26;12,50;O;\r\n"
+                     "2;\x8A\xE1rka | Example;31.12.99;1250,00;C;\r\n3;Ben Example;-;-;O;\r\n"},
+                 std::pair<std::string, std::string>{"export_map_orders.tab", "1\t20260105\t1250\r\n2\t19991231\t125000\r\n3\t\t\r\n"},
+                 std::pair<std::string, std::string>{"export_map_orders.json",
+                     "[\n{\"order\":1,\"customer\":\"Example; Ana\",\"day\":\"2026-01-05\",\"paid\":12.50},\n"
+                     "{\"order\":2,\"customer\":\"\xC5\xA0\xC3\xA1rka | Example\",\"day\":\"1999-12-31\",\"paid\":1250.00},\n"
+                     "{\"order\":3,\"customer\":\"Ben Example\",\"day\":null,\"paid\":null}\n]\n"},
+                 std::pair<std::string, std::string>{"export_map_sums.csv", "Status,Total\r\nclosed,1262.50\r\nopen,\r\n"},
+                 std::pair<std::string, std::string>{"export_map_sums2.csv", "Status,Total\r\nclosed,1250.00\r\nopen,12.50\r\n"},
+                 std::pair<std::string, std::string>{"export_map_never.csv", ""}}) {
+            const std::filesystem::path p = std::filesystem::path("tmp") / file;
+            const bool there = std::filesystem::exists(p);
+            const std::string body = read(p);
+            std::error_code ec;
+            std::filesystem::remove(p, ec);
+            if (body == text && there == !text.empty()) continue;
+            std::cout << "EXPORT_MAP: FAIL -- tmp/" << file << " differs from the expected bytes\n";
+            ok = false;
+        }
+        for (const char* why : {"row 1, customer has 6 places, and 'Example; Ana' needs 12",
+                                "has no letter for something in", "turns both O and P into open",
+                                "row 2, STATE: 'closed' would come back as ''",
+                                "row 1, RATE: '0.125' has 3 decimals, and cents hold 2",
+                                "such a file has no quotes", "the map file says it is always 'open'",
+                                "the answer has no field TOTAL", "the SELECT gave no answer",
+                                "SET FILTER is on", "there is no map file", "expected EXPORT MAP"}) {
+            if (transcript.find(why) != std::string::npos) continue;
+            std::cout << "EXPORT_MAP: FAIL -- missing words: " << why << "\n";
+            ok = false;
+        }
+        return validate_true_marker_contract(transcript, "EXPORT_MAP", "EM_", kExpected) && ok;
     }
     if (name == "SDF_IMPORT") {
         static constexpr std::array<const char*, 13> kExpected = {{
