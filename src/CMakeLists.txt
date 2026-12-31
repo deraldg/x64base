@@ -777,6 +777,13 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vfp_autoinc_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_vfp_autoinc_test PROPERTIES TIMEOUT 180)
+    # A row write the disk refused is not written later either (2026-12-31). The refusal needs Linux's prlimit.
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      add_test(NAME dottalkpp_failed_row_write_test
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_failed_row_write_cli.py"
+                "$<TARGET_FILE:dottalkpp>")
+      set_tests_properties(dottalkpp_failed_row_write_test PROPERTIES TIMEOUT 180)
+    endif()
     # TURBOPACK writes the end-of-file mark at the end, not over the first record's delete flag.
     add_test(NAME dottalkpp_turbopack_eof_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_turbopack_eof_cli.py"
