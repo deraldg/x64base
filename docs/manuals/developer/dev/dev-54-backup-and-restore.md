@@ -106,6 +106,7 @@ encrypts it. The script adds what restic does not decide by itself:
 | Hold the disk still while reading, so a table and its memo are from one instant | `frozen_view`: restic's `--use-fs-snapshot`, only when run as administrator |
 | Copy from the first store to the others, so every place has the same history | `copy_to`: `restic copy`, into a store made with the same chunking |
 | Notice a wipe | `vanished`: compares the last two copies; 1,000 files gone sets `hold.json` |
+| Say when a drive with backups has under 15 GB free | `low_space`, at the start of each hourly run |
 | Drop nothing while `hold.json` exists | `drop_old`; `release` removes the file |
 | Group copies by machine, not by folder list | `forget --group-by host`, so adding a folder does not start a second history |
 | Read every store completely over 30 nights | `check --read-data-subset=n/30` |
@@ -193,8 +194,8 @@ copy that has already saved the project once.
 
 ## 9. Limits today
 
-The thumb drive had no copy yet when this was last changed (2026-12-30). What no copy covers, and what is not proven,
-is listed in the design record, which is the place to correct when that changes.
+What no copy covers, and what is not proven, is listed in the design record, which is the place
+to correct when that changes.
 
 ## 10. Credits
 

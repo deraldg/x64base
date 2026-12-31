@@ -63,7 +63,7 @@ class Versioned(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.b, onexc=lambda f, p, _: (os.chmod(p, 0o700), f(p)))
         self.mail, self.beats = [], []
         for name, fake in {"alert": lambda s, b: self.mail.append((s, b)), "beat": lambda k, at: self.beats.append(k),
-                           "VANISHED": 5}.items():
+                           "VANISHED": 5, "LOW_SPACE": 0}.items():
             p = mock.patch.object(vb, name, fake)
             p.start()
             self.addCleanup(p.stop)
@@ -115,6 +115,13 @@ class Versioned(unittest.TestCase):
         self.assertIn("nothing dropped", self.quiet(vb.nightly, self.c))
         self.quiet(vb.main, ["release"])
         self.assertNotIn("nothing dropped", self.quiet(vb.nightly, self.c))
+
+    def test_a_nearly_full_drive_is_reported_and_the_copy_is_still_made(self):
+        with mock.patch.object(vb, "LOW_SPACE", 1e18):
+            self.quiet(vb.hourly, self.c)
+        self.assertEqual([s for s, _ in self.mail], ["A drive that holds backups is nearly full"])
+        self.assertIn("GB free", self.mail[0][1])
+        self.assertEqual(len(vb.snapshots(self.c["store"])), 2)
 
     def test_nightly_reaches_every_place(self):
         self.quiet(vb.nightly, self.c)
