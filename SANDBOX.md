@@ -1,9 +1,15 @@
 # Sandbox: streamlined site structure
 
-This branch (`sandbox/site-streamline`) is a sandbox. It is never merged and
-never published: `scripts/publish-github-pages.mjs` refuses every branch but
-the site branch. Accepted stages are re-cut as small pull requests against the
+This branch (`sandbox/site-streamline`) is going to be the new x64base.com, and
+all new web work goes here (owner, 2026-12-30 PT). It is never published from
+this folder: `scripts/publish-github-pages.mjs` refuses every branch but the
 site branch.
+
+The order (owner, 2026-12-30 PT): the current site is backed up and retired, the
+sandbox takes its place in `D:\dev\x64base-site`, and it goes to production when
+the owner is satisfied with it. When the move happens, and how, is not decided:
+ask the owner. The recommended way is one reviewed pull request from this branch
+into the site branch. The full rule is in the engine tree's `AI_PORTAL.md`.
 
 Run it beside the real preview, on its own port:
 
