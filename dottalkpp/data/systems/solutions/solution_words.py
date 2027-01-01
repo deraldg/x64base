@@ -30,11 +30,11 @@ from solution_export import SHAPE, map_file, shape_of
 from solution_work import COMPARE, HOLE, day_of, tree_of
 
 FIRST = ("find", "choose", "total", "calculate", "decide", "check")
-TASKS = ("store", "save", "transfer", "remove", "export", "run")
+TASKS = ("store", "save", "transfer", "remove", "approve", "export", "run")
 AGAIN = ("repeat", "split")                 # these and decide hold steps of their own
 WORDS = (*FIRST, *TASKS, *AGAIN, "say")
 ELSEWHERE = {"pick": "a person picks in a box: write pick in the box, under input", "sort": "rows are sorted in a choice or an output, with ORDER BY",
-             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("send", "approve")} | {
+             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("send",)} | {
     "import": "a form cannot read a file. Write import under a kept table, in place of its rows"}
 NUMBERS = ("whole", "number", "money")
 SIDES = re.compile(r"(.+?) (is not|is|before|after|less than|more than|at least|at most) (.+)")
@@ -60,6 +60,8 @@ class Rules:
         self.boxes, self.kinds = boxes, {b: "text" if v["kind"] == "check" else v["kind"] for b, v in boxes.items()}
         self.every, self.steps, self.said, self.hidden, self.checks = dict(self.kinds), [], None, 0, 0      # every: also the words of steps inside others
         self.deep = 0                           # how many decides we are in
+        if solution.people:                     # {me}: the person who is signed in
+            self.kinds["me"] = self.every["me"] = kind_of(solution.tables[solution.people["table"]]["cols"][0][1])
 
     def read(self, steps):
         self.each(steps, f"{self.where}, step ")
@@ -81,7 +83,7 @@ class Rules:
                     raise Slip("say is the last step")
                 if not isinstance(about, str if word == "say" else (dict, str) if word == "run" else dict):
                     raise Slip("needs a sentence" if word == "say" else "needs names with something after each, in { }")
-                self.checks += word in ("check", "transfer", "split")
+                self.checks += word in ("check", "transfer", "split", "approve")
                 if word in AGAIN or word == "decide" and "if" in about:
                     getattr(self, word)(about, f"{at}, {word}, ")
                 else:
@@ -105,7 +107,7 @@ class Rules:
 
     def new_word(self, word, kind, hidden=False, **step):
         if not hidden:
-            if not re.fullmatch(r"[a-z][a-z0-9_]*", word) or word in ("today", "new", "empty"):
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", word) or word in ("today", "new", "empty", "me"):
                 raise Slip(f"write {word} in small letters, so that it is not taken for a box" if word.lower() != word else f"{word} cannot be a name here")
             if word in self.kinds:
                 raise Slip(f"{word} is there already")
@@ -462,6 +464,7 @@ class Rules:
         for (col,), parent, (key,) in self.s.tables[table]["fks"]:
             if col in values and values[col] != "NULL":
                 self.known_there(col, values[col], parent, key)
+        self.s.changes += [(self.where[9:], "store", table, c, v) for c, v in values.items()]
         fresh = next((f"{table}.{c}" for c, v in values.items() if v == f"{{new {table}.{c}}}"), None)
         self.steps.append(dict(run=f"INSERT INTO {table} ({', '.join(values)}) VALUES ({', '.join(values.values())})", rows=1, fresh=fresh))
 
@@ -479,6 +482,7 @@ class Rules:
             raise Slip("needs a column to change and its new value")
         if key in values:
             raise Slip(f"{key} is the key of {table}, and a key stays as it is")
+        self.s.changes += [(self.where[9:], "save", table, c, v) for c, v in values.items()]
         self.there(table, rows, one, f"There is no such row in {table}")
         for (col,), parent, (parent_key,) in self.s.tables[table]["fks"]:
             if col in values and values[col] != "NULL":
@@ -514,6 +518,38 @@ class Rules:
                     self.steps.append(dict(when=self.select(t["pk"][0], child, f"{col} = {gone}"), say=f"It is still used in {child}, so it stays"))
         self.steps.append(dict(run=f"DELETE FROM {table} WHERE {rows}", rows=1))
 
+    def approve(self, about):
+        """A second person says yes. Not the one who asked, and not twice."""
+        who = self.s.people
+        if not who:
+            raise Slip("needs to know who is at the keyboard. Add a part people, such as people: {in: PEOPLE, account: ACCOUNT}")
+        if extra := self.names(about, ("in", "asked by", "approved by"), ("on", "who", "where", "else")):
+            raise Slip(f"does not know {', '.join(extra)}")
+        table, columns, key = self.source(about["in"], True)
+        asked, approved, day = about["asked by"], about["approved by"], about.get("on")
+        empty = {c[0]: c[2] for c in self.s.tables[table]["cols"]}
+        points = {col: parent for (col,), parent, _key in self.s.tables[table]["fks"]}
+        for col in (asked, approved):
+            self.column(columns, col, table)
+            if points.get(col) != who["table"]:
+                raise Slip(f"{col} must say who it was. Write from {who['table']} after its caption")
+        if asked == approved or empty[asked] or not empty[approved]:
+            raise Slip(f"{asked} must always be filled, and {approved} must be another column that may be empty: nobody has said yes yet")
+        if day and (self.column(columns, day, table) != "date" or not empty[day]):
+            raise Slip(f"{day} must be a date that may be empty")
+        if ("who" in about) != ("else" in about):
+            raise Slip("who says which people may approve, and else what the others are told. Write both or neither")
+        rows, one = self.rows(about, table, columns, key, True)
+        self.there(table, rows, one, f"There is no such row in {table}")
+        if "who" in about:
+            _name, theirs, _key = self.source(who["table"], True)
+            fit = self.rows(about, who["table"], theirs, None, True, "who")[0]
+            self.refuse(self.hide("whole", select=self.select("COUNT(*) AS N", who["table"], f"{who['key']} = {{me}} AND {fit}"), total=True), "at least", "1", self.text(about["else"]))
+        self.refuse(self.hide(columns[approved], select=self.select(approved, table, rows)), "is", "empty", "Somebody approved it already")
+        self.refuse(self.hide(columns[asked], select=self.select(asked, table, rows)), "is not", "{me}", "You asked for it yourself, so somebody else must approve it")
+        self.s.approvals.setdefault(table, set()).add((asked, approved))
+        self.steps.append(dict(run=f"UPDATE {table} SET {approved} = {{me}}{f', {day} = {{today}}' if day else ''} WHERE {rows}", rows=1))
+
     def export(self, about):
         """Rows of a table or an output in a file. solution_export.py knows the shapes."""
         if extra := self.names(about, ("from", "file"), ("columns", "where", "first by", "last by", "else", *SHAPE)):
@@ -546,6 +582,7 @@ class Rules:
         if step := self.s.statement(about, [k for k in self.kinds if k[0] != "_"], self.where):
             m = re.match(r"INSERT INTO (\w+)\b.*?\{new (\1\.\w+)\}", step["run"], re.I)
             self.steps.append(step | dict(fresh=m and m[2]))
+            self.s.changes.append((self.where[9:], "run", re.match(r"\w+(?: INTO| FROM)? (\w+)", step["run"])[1], None, None))
 
     def say(self, text):
         self.said = self.text(text)

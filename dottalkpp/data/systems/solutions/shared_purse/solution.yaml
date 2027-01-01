@@ -1,0 +1,128 @@
+# A solution: the problem, and the app that answers it, in one file.
+# Make it, try it and open it: .\solution.run.ps1 shared_purse -As P1       The guide is ../README.md
+
+name: Shared purse
+problem: >
+  Our choir has one purse, and four of us take money from it. Last year nobody knew who had said yes to what. From now on
+  somebody asks, a second person from the board says yes, and only then does the treasurer pay.
+
+numbers:
+  MOST: 300           # no request can be higher
+
+# ---- KEPT: what must be remembered
+kept:
+  PEOPLE:
+    about: Who sings here
+    columns:
+      PERSON:  [text 4, Number]
+      NAME:    [text 30, Name]
+      JOB:     [text 10, Job]
+      BOARD:   [text 1, On the board]
+      ACCOUNT: [text 40, Account on the computer, may be empty]
+    rows:
+      - [P1, Ana Example, singer, N, ana]
+      - [P2, Ben Example, chair, Y, ben]
+      - [P3, Cora Example, treasurer, Y, cora]
+      - [P4, Dev Example, singer, N, dev]
+  REQUESTS:
+    about: What was asked for
+    columns:
+      REQUEST:   [whole, Number]
+      WHO:       [text 4, Asked by, from PEOPLE]
+      WHAT:      [text 40, What for]
+      AMOUNT:    [money, Amount]
+      ASKED:     [date, Asked on]
+      AGREED_BY: [text 4, Agreed by, may be empty, from PEOPLE]
+      AGREED_ON: [date, Agreed on, may be empty]
+      PAID:      [date, Paid on, may be empty]
+    rows:
+      - [1, P2, Sheet music, 48.50, today-3, "", "", ""]
+
+# ---- who is at the keyboard: {me}. The account is the one you sign in to the computer with
+people:
+  in: PEOPLE
+  account: ACCOUNT
+  practice: yes         # an example: -As P2 plays Ben. Take this line out of a real one
+
+# ---- INPUT: the forms
+input:
+  ASK:
+    title: Ask for money
+    button: Ask
+    boxes:
+      WHAT:   {ask: What for, type: text}
+      AMOUNT: {ask: Amount, type: money}
+  AGREE:
+    title: Agree
+    button: I agree
+    boxes:
+      REQUEST: {ask: Request, pick: OPEN}
+  PAY:
+    title: Pay
+    button: Paid
+    boxes:
+      REQUEST: {ask: Request, pick: AGREED}
+
+choices:
+  OPEN:   SELECT REQUEST, WHAT, NAME FROM REQUESTS r JOIN PEOPLE p ON p.PERSON = r.WHO WHERE AGREED_BY IS NULL ORDER BY REQUEST
+  AGREED: SELECT REQUEST, WHAT, AMOUNT FROM REQUESTS WHERE AGREED_BY IS NOT NULL AND PAID IS NULL ORDER BY REQUEST
+
+# ---- PROCESS: what each form does, one plain word for each step
+process:
+  ASK:
+    - check: {that: "{AMOUNT} more than 0", else: Ask for more than nothing}
+    - check: {that: "{AMOUNT} at most {MOST}", else: "{MOST} is the most for one request"}
+    - store: {in: REQUESTS, REQUEST: new, WHO: "{me}", WHAT: "{WHAT}", AMOUNT: "{AMOUNT}", ASKED: "{today}"}
+    - say:   "Request {new REQUESTS.REQUEST} waits for somebody's yes"
+  AGREE:
+    - approve:
+        in: REQUESTS
+        asked by: WHO
+        approved by: AGREED_BY
+        on: AGREED_ON
+        who: {BOARD: "Y"}
+        else: Only the board can agree
+    - find:  {what: REQUESTS.WHAT, amount: REQUESTS.AMOUNT}
+    - say:   "{what}, {amount}: agreed"
+  PAY:
+    - find:  {job: PEOPLE.JOB, where: {PERSON: "{me}"}}
+    - check: {that: "{job} is treasurer", else: Only the treasurer pays}
+    - find:  {yes: REQUESTS.AGREED_BY, paid: REQUESTS.PAID, amount: REQUESTS.AMOUNT, what: REQUESTS.WHAT}
+    - check: {that: "{yes} is not empty", else: Nobody has agreed to it yet}
+    - check: {that: "{paid} is empty", else: It was paid already}
+    - save:  {in: REQUESTS, PAID: "{today}"}
+    - say:   "{amount} for {what} is paid"
+
+# ---- OUTPUT: what we want to know. The first one is what the app opens on
+output:
+  OPEN:
+    title: Requests
+    about: Everything that was asked for, and how far it is
+    buttons: [ASK, AGREE, PAY]
+    columns:
+      REQUEST: [whole, Number]
+      WHAT:    [text 40, What for]
+      AMOUNT:  [money, Amount]
+      NAME:    [text 30, Asked by]
+      YES:     [text 30, Agreed by]
+      PAID:    [date, Paid on]
+    select: >
+      SELECT r.REQUEST AS REQUEST, r.WHAT AS WHAT, r.AMOUNT AS AMOUNT, p.NAME AS NAME, y.NAME AS YES, r.PAID AS PAID
+      FROM REQUESTS r JOIN PEOPLE p ON p.PERSON = r.WHO LEFT JOIN PEOPLE y ON y.PERSON = r.AGREED_BY ORDER BY REQUEST
+
+# ---- TRY: cases, with the answer we expect. as: who presses the button
+try:
+  - {do: ASK, as: P1, with: {WHAT: Coffee, AMOUNT: 400}, get: refused, because: 300 is the most}
+  - {do: ASK, as: P1, with: {WHAT: Coffee, AMOUNT: 20}, get: done, because: Request 2 waits}
+  - {do: PAY, as: P3, with: {REQUEST: 2}, get: refused, because: Nobody has agreed}
+  # Ana is not on the board. Ben is, but asked for the sheet music
+  - {do: AGREE, as: P1, with: {REQUEST: 1}, get: refused, because: Only the board}
+  - {do: AGREE, as: P2, with: {REQUEST: 1}, get: refused, because: You asked for it yourself}
+  - {do: AGREE, as: P3, with: {REQUEST: 1}, get: done, because: "48.50: agreed"}
+  - {do: AGREE, as: P2, with: {REQUEST: 1}, get: refused, because: approved it already}
+  - {do: AGREE, as: P2, with: {REQUEST: 2}, get: done}
+  - {see: OPEN, where: {REQUEST: 1}, shows: {NAME: Ben Example, YES: Cora Example, PAID: ""}}
+  - {do: PAY, as: P2, with: {REQUEST: 1}, get: refused, because: Only the treasurer}
+  - {do: PAY, as: P3, with: {REQUEST: 1}, get: done, because: 48.50 for Sheet music is paid}
+  - {do: PAY, as: P3, with: {REQUEST: 1}, get: refused, because: paid already}
+  - {see: OPEN, where: {REQUEST: 1}, shows: {PAID: today}}

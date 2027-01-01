@@ -1212,6 +1212,24 @@ proofs:
     Same doctrine as proof.golden_rule_verify_before_assert, now applied across the ai<->ai seam: trust
     the measurement (the schema header), not the proposal. Evidence: the schema enumeration at bbs_schema.hpp
     lines 71-72; the paste-back correction issued the same day.'
+- id: proof.gui.solution_approve
+  label: A second person says yes, known by the account of the computer, and nobody approves their own
+    request
+  state: runtime_observed
+  source: labtalk/proofs/runs/20270101_solution_approve_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_words.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/shared_purse/solution.yaml
+  - dottalkpp/data/systems/solutions/solution_work.py
+  - dottalkpp/data/systems/solutions/test_solution.py
+  notes: 'Linux cloud container, 2027-01-01 UTC. Shared purse, 13 cases: the one who asked, somebody outside
+    the board and a second yes are each refused. Sixteen ways to write a solution in which the yes proves
+    nothing are named before anything is made. The account comes from the computer, and a forged name
+    in the request changes nothing. In the window of the app, on the same machine, a request was agreed
+    to in practice mode. It would be false if the person who asked could approve. It is a rule and not
+    a lock: whoever edits the tables directly is past it. NOT covered: Windows, where another call gives
+    the account.'
 - id: proof.gui.solution_decide
   label: One form goes one way or the other, and a tool that comes back is kept for the first in line
   state: runtime_observed

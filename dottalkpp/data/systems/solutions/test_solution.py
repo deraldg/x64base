@@ -19,17 +19,20 @@ import sqlite3
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import solution  # noqa: E402
 import solution_diagrams  # noqa: E402
+import solution_work  # noqa: E402
 import solution_export  # noqa: E402
 
 SHELF = (HERE / "book_shelf" / "solution.yaml").read_text(encoding="utf-8")
 ART = (HERE / "art_room" / "solution.yaml").read_text(encoding="utf-8")
 SEEDS = (HERE / "seed_club" / "solution.yaml").read_text(encoding="utf-8")
 SHED = (HERE / "tool_shed" / "solution.yaml").read_text(encoding="utf-8")
+PURSE = (HERE / "shared_purse" / "solution.yaml").read_text(encoding="utf-8")
 OLD = (HERE / "old_library" / "solution.yaml").read_text(encoding="utf-8")
 # the same rules as SQL, which a file may hold too
 IN_SQL = SHELF[:SHELF.index("process:")] + """process:
@@ -204,7 +207,7 @@ class Drawings(Case):
         return {a: (ours, dev) for a, _t, _q, ours, dev in solution_diagrams.drawings(s)}, (folder / "diagrams.md").read_text(encoding="utf-8"), page
 
     def test_the_kept_drawings_are_the_ones_of_the_file(self):
-        for name in ("book_shelf", "art_room", "seed_club", "old_library", "tool_shed"):
+        for name in ("book_shelf", "art_room", "seed_club", "old_library", "tool_shed", "shared_purse"):
             s = solution.Solution(HERE / name / "solution.yaml")
             kept = (HERE / name / "diagrams.md").read_text(encoding="utf-8")
             self.assertEqual(solution_diagrams.as_md(s, solution_diagrams.drawings(s), kept), kept, f"{name}/diagrams.md is behind: solution.py {name} --draw")
@@ -255,11 +258,43 @@ class Drawings(Case):
         self.assertNotIn("<script>x", page)
 
 
+class WhoIsWho(unittest.TestCase):
+    """Who is at the keyboard, without the engine: the three ways to know, and that playing somebody is for practice only."""
+    ROWS = [["P1", "Ana", "ana"], ["P2", "Ben", "SHOP\\ben"], ["P3", "Cora", None]]
+
+    def me(self, account, practice=False, trial=False, played="", rows=None):
+        desk = object.__new__(solution_work.Desk)
+        desk.plan = dict(people=dict(table="PEOPLE", key="PERSON", name="NAME", account="ACCOUNT", whole=False, practice=practice))
+        desk.office = mock.Mock()
+        desk.office.data.ask.return_value = rows or self.ROWS
+        with mock.patch.object(solution_work, "account", lambda: account), mock.patch.dict("os.environ", {"SOLUTION_AS": played}):
+            return desk.me(trial)
+
+    def test_the_account_of_the_computer_says_who(self):
+        self.assertEqual(self.me(("SHOP\\Ana", "Ana"))[0], "P1")
+        self.assertEqual(self.me(("SHOP\\ben", "ben")), ("P2", "By Ben (the account SHOP\\ben)"))
+        for other in (("HOME\\ben", "ben"), ("x", "x"), ("", "")):       # a ben of another computer is somebody else
+            with self.assertRaises(solution_work.Refused):
+                self.me(other)
+        with self.assertRaises(solution_work.Refused):
+            self.me(("ana", "ana"), rows=[["P1", "Ana", "ana"], ["P4", "Dev", "ANA"]])
+
+    def test_nobody_plays_somebody_in_a_real_app(self):
+        self.assertEqual(self.me(("ana", "ana"), played="P2")[0], "P1")
+        self.assertEqual(self.me(("ana", "ana"), played="P2", practice=True), ("P2", "By Ben (practice, no sign-in)"))
+        self.assertEqual(self.me(("ana", "ana"), played="P2", trial=True)[0], "P2")
+        with self.assertRaises(solution_work.Refused):
+            self.me(("ana", "ana"), played="P9", practice=True)
+
+    def test_this_computer_gives_an_account(self):
+        self.assertTrue(all(solution_work.account()))
+
+
 class Mistakes(Case):
     """What is wrong in the file is named, in a sentence, before anything is made."""
 
     def test_the_examples_are_right(self):
-        for text in (SHELF, IN_SQL, ART, SEEDS, SHED, OLD):
+        for text in (SHELF, IN_SQL, ART, SEEDS, SHED, OLD, PURSE):
             self.assertEqual(self.read(text).problems, [])
         self.assertEqual(self.read(SHELF).checks, self.read(IN_SQL).checks)
 
@@ -287,10 +322,33 @@ class Mistakes(Case):
                 self.assertIn(words, "\n".join(self.read(broken(old, new)).problems))
 
 
+    def test_a_yes_that_proves_nothing_is_named(self):
+        """Ways in which the person who asks could also approve, or write somebody else's yes."""
+        for old, new, words in (
+                ("people:\n  in: PEOPLE\n  account: ACCOUNT\n  practice: yes", "#", "Add a part people"),
+                ("  in: PEOPLE\n", "  in: PEPLE\n", "no kept table PEPLE"),
+                ("account: ACCOUNT", "account: ACOUNT", "no text column ACOUNT"),
+                ("singer, N, dev]", "singer, N, ANA]", "the account ANA belongs to two people"),
+                ('WHO: "{me}"', "WHO: P2", "Only a store can fill it"),
+                ('ASKED: "{today}"}', 'ASKED: "{today}", AGREED_BY: "{me}"}', "Only approve can fill it"),
+                ('PAID: "{today}"}', 'PAID: "{today}", AGREED_BY: P3}', "Only approve can fill it"),
+                ('PAID: "{today}"}', 'PAID: "{today}", WHO: "{me}"}', "Only a store can fill it"),
+                ('- save:  {in: REQUESTS, PAID: "{today}"}', "- run: UPDATE REQUESTS SET AGREED_BY = 'P3' WHERE REQUEST = {REQUEST}", "not with SQL"),
+                ("asked by: WHO", "asked by: WHAT", "WHAT must say who it was"),
+                ("approved by: AGREED_BY", "approved by: WHO", "must be another column that may be empty"),
+                ("on: AGREED_ON", "on: ASKED", "must be a date that may be empty"),
+                ("        else: Only the board can agree\n", "", "Write both or neither"),
+                ("{do: PAY, as: P3, with: {REQUEST: 2}", "{do: PAY, with: {REQUEST: 2}", "needs as: who presses the button"),
+                ("{do: PAY, as: P3, with: {REQUEST: 2}", "{do: PAY, as: P7, with: {REQUEST: 2}", "starts without P7"),
+                ("- find:  {job: PEOPLE.JOB", "- find:  {me: PEOPLE.JOB", "me cannot be a name here")):
+            with self.subTest(new):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, PURSE)).problems))
+        self.assertEqual(self.read(broken('PAID: "{today}"}', 'PAID: "{today}", AGREED_BY: empty}', PURSE)).problems, [])
+
     def test_each_wrong_word_is_named(self):
         for old, new, words in (
                 ("- find:  {title: BOOKS.TITLE, name", "- fnd:  {title: BOOKS.TITLE, name", "there is no such word"),
-                ("- find:  {title: BOOKS.TITLE, name", "- approve:  {title: BOOKS.TITLE, name", "not built yet"),
+                ("- find:  {title: BOOKS.TITLE, name", "- send:  {title: BOOKS.TITLE, name", "not built yet"),
                 ("title: BOOKS.TITLE, name", "title: BOOKS.TITEL, name", "BOOKS has no column TITEL"),
                 ("title: BOOKS.TITLE, name", "title: BOKS.TITLE, name", "BOKS is no kept table"),
                 ("title: BOOKS.TITLE, name", "Title: BOOKS.TITLE, name", "small letters"),
@@ -367,7 +425,7 @@ class Cases(Case):
         return n, out.getvalue()
 
     def test_the_example_goes_as_expected(self):
-        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (SHED, 15), (OLD, 12):
+        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (SHED, 15), (OLD, 12), (PURSE, 13):
             n, said = self.wrong(text)
             self.assertEqual(n, 0, said)
             self.assertEqual(said.count("ok    case"), cases)
@@ -385,6 +443,8 @@ class Cases(Case):
                 (SHED, '"{out} + {held} more than 0"', '"{out} more than 0"', "WRONG case 10"),
                 (SHED, '"{line} more than 0"', '"{line} is 0"', "WRONG case 7"),
                 (SHED, '"{listed} is 1"', '"{listed} is 5"', "WRONG case 12"),
+                (PURSE, 'who: {BOARD: "Y"}', 'who: {BOARD: "not X"}', "WRONG case 4"),
+                (PURSE, "{job} is treasurer", "{job} is not singer", "WRONG case 10"),
                 (SEEDS, "PACKETS - {part}", "PACKETS - {part} + {part}", "WRONG case 8"),
                 (SEEDS, ', USE_BY: "at least today"', "", "WRONG case 13")):
             with self.subTest(new):

@@ -48,7 +48,7 @@ from solution_words import Rules  # noqa: E402
 from solution_work import HOLE, day_of  # noqa: E402
 
 NAME = re.compile(r"[A-Z][A-Z0-9_]{0,9}")
-PARTS = ("name", "problem", "numbers", "kept", "input", "choices", "process", "output", "try")
+PARTS = ("name", "problem", "numbers", "kept", "people", "input", "choices", "process", "output", "try")
 BOX_TYPES = ("text", "whole", "number", "money", "date", "check")
 WORDS_OF_SQL = {"SELECT", "FROM", "WHERE", "GROUP", "ORDER", "BY", "JOIN", "ON", "AS", "AND", "OR", "NOT", "NULL", "CASE", "WHEN", "THEN", "ELSE", "END", "SET", "TABLE",
                 "INDEX", "KEY", "VALUES", "INTO", "IN", "IS", "LIKE", "BETWEEN", "UNION", "HAVING", "DATE", "TIME", "USER", "ALL", "DISTINCT", "LEFT", "RIGHT", "INNER", "OUTER"}
@@ -265,6 +265,7 @@ class Solution:
                 for r in self.rows[name]:
                     if r[at] and r[at] not in there:
                         self.say(f"kept, {name}", f"the row {r[0]} has {col} {r[at]}, which is not in {parent}")
+        self.people = self.who_is_who(doc.get("people"))
         # ---- output, and what a box offers
         self.lists, self.pages = [], []
         for name in self.outputs:
@@ -287,15 +288,58 @@ class Solution:
         # ---- input and process
         self.checks = 0         # how many reasons to refuse the file gives
         self.forms, self.plan, process = {}, {}, self.part(doc, "process", "process")
+        self.approvals, self.changes = {}, []           # what approve guards, and every other change the words make: (form, word, table, column, value)
         for name in process:
             if name not in forms:
                 self.say(f"process, {name}", "input has no such form")
         for name, f in forms.items():
             self.form(name, f, process.get(name))
+            if self.people and name in self.plan:
+                self.plan[name]["me"] = "{me}" in json.dumps(self.plan[name]["rules"])
+        self.guarded()
         # ---- the cases
         self.cases = self.part(doc, "try", "try", list)
         for n, case in enumerate(self.cases, 1):
             self.case(f"try, case {n}", case)
+
+    def who_is_who(self, spec):
+        """The table of the people who use the app, and the column with the name of their account on the computer."""
+        if not spec:
+            return None
+        if not isinstance(spec, dict) or not all(isinstance(v, str) for v in spec.values()):
+            self.say("people", "write it as {in: PEOPLE, account: ACCOUNT}")
+            return None
+        self.only(spec, ("in", "account", "practice"), "people")
+        cols = self.tables.get(spec.get("in"), {}).get("cols")
+        if not cols:
+            self.say("people", f"in: there is no kept table {spec.get('in')}")
+            return None
+        texts = [c[0] for c in cols if c[1][0] == "C"]
+        if spec.get("account") not in texts:
+            self.say("people", f"account: {spec['in']} has no text column {spec.get('account')}")
+            return None
+        if spec.get("practice", "no") not in ("yes", "no"):
+            self.say("people", "practice can be yes or no")
+        key = cols[0][0]
+        at, seen = [c[0] for c in cols].index(spec["account"]), set()
+        for r in self.rows[spec["in"]]:
+            if r[at] and r[at].casefold() in seen:
+                self.say("people", f"the account {r[at]} belongs to two people")
+            seen.add(r[at].casefold())
+        return dict(table=spec["in"], key=key, account=spec["account"], name=next((c for c in texts if c not in (key, spec["account"])), key), whole=cols[0][1] == "I", practice=spec.get("practice") == "yes")
+
+    def guarded(self):
+        """A second person's yes is worth nothing when a form can write who asked, or the yes itself."""
+        for form, word, table, col, value in self.changes:
+            where = f"process, {form}, {word}"
+            for asked, approved in self.approvals.get(table, ()):
+                if word == "run":
+                    self.say(where, f"{table} needs somebody's yes, so change it with the words, not with SQL")
+                    break
+                if col == asked and not (word == "store" and value == "{me}"):
+                    self.say(where, f'{col} says who asked, and approve counts on it. Only a store can fill it, with "{{me}}"')
+                if col == approved and value != "NULL":
+                    self.say(where, f"{col} says who approved. Only approve can fill it")
 
     def start_rows(self, name, cols, rows, where):
         out = []
@@ -365,7 +409,7 @@ class Solution:
             self.say(where, "is missing: every form needs what it does")
             return
         self.only(rules, ("find", "refuse", "do", "say"), where)
-        known, steps = list(boxes), []
+        known, steps = [*boxes, *(["me"] if self.people else [])], []
         for word, sql in self.part(rules, "find", where).items():
             if not re.fullmatch(r"[a-z][a-z0-9_]*", word):
                 self.say(where, f"find: write {word} in small letters, so that it is not taken for a box")
@@ -380,6 +424,7 @@ class Solution:
         for step in self.part(rules, "do", where, list):
             if done := self.statement(step, known, f"{where}, do"):
                 steps.append(done)
+                self.changes.append((name, "run", re.match(r"\w+(?: INTO| FROM)? (\w+)", done["run"])[1], None, None))
         if not rules.get("say"):
             self.say(where, "has no say: what the form tells when it is done")
         self.plan[name] = dict(boxes=boxes, rules=dict(steps=steps, say=self.filled(rules.get("say") or "", known, f"{where}, say"), kinds={}))
@@ -396,11 +441,18 @@ class Solution:
         if not isinstance(case, dict) or ("do" in case) == ("see" in case):
             self.say(where, "needs either do (a form) or see (an output)")
         elif "do" in case:
-            self.only(case, ("do", "with", "get", "because", "same as"), where)
+            self.only(case, ("do", "as", "with", "get", "because", "same as"), where)
             if case["do"] not in self.plan:
                 self.say(where, f"input has no form {case['do']}")
             elif extra := set(self.part(case, "with", where)) - set(self.plan[case["do"]]["boxes"]):
                 self.say(where, f"the form {case['do']} has no box {', '.join(sorted(extra))}")
+            people = self.people and {r[0] for r in self.rows[self.people["table"]]}
+            if "as" in case and not self.people:
+                self.say(where, "as names a person, and the solution has no people part")
+            elif "as" in case and case["as"] not in people and self.people["table"] not in self.brought:
+                self.say(where, f"as: {self.people['table']} starts without {case['as']}")
+            elif "as" not in case and self.plan.get(case["do"], {}).get("me"):
+                self.say(where, f"needs as: who presses the button, one of {', '.join(sorted(people)) or 'the people'}")
             if case.get("get") not in ("done", "refused"):
                 self.say(where, "get must be done or refused")
             if "same as" in case and (case.get("get") != "done" or not (isinstance(case["same as"], str) and inside(case["same as"]) and (self.folder / case["same as"]).is_file())):
@@ -448,7 +500,7 @@ class SolutionApp(App):
             out[app / "tables" / f"{t}.map"] = s.brought[t]["map"]
         plan = dict(solution=s.name, numbers=s.numbers, tables={t: dict(pk=v["pk"]) for t, v in s.tables.items()}, rows={t: r for t, r in s.rows.items() if t not in old},
                     dates={t: [i for i, c in enumerate(v["cols"]) if c[1] == "D"] for t, v in s.tables.items()}, heads={t: [c[0] for c in v["cols"]] for t, v in s.tables.items()},
-                    forms=s.plan)
+                    forms=s.plan, people=s.people)
         out[app / "plan.json"] = as_json(plan)
         # the launcher makes a new data copy when tables/ changes, so make.py carries a mark of the rows, the old files and the captions too
         mark = hashlib.sha256(json.dumps([s.rows, [hashlib.sha256((s.folder / b["file"]).read_bytes()).hexdigest() for b in s.brought.values()], sorted((p.name, t) for p, t in out.items() if p.parent.name == "display")]).encode()).hexdigest()[:16]
@@ -608,7 +660,7 @@ def try_cases(s, maker, program):
                 request.write_text("".join(f"{k}={v}\n" for k, v in {"form": case["do"], "try": 0, "dbf": dbf, "lmdb": lmdb, **typed}.items()), encoding="utf-8")
                 answer.unlink(missing_ok=True)
                 run = subprocess.run([sys.executable, "-I", str(maker.folder / "work" / "work.py"), str(request), str(answer)], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                     timeout=120, env={**os.environ, "UIDEF_ENGINE": str(program)})
+                                     timeout=120, env={**os.environ, "UIDEF_ENGINE": str(program), "SOLUTION_AS": case.get("as", "")})
                 first, _nl, rest = answer.read_text(encoding="utf-8").partition("\n") if answer.is_file() else ("WRONG", "", run.stderr[-800:])
                 got = {"OK": "done", "NO": "refused"}.get(first, "an error")
                 rest = " ".join(rest.replace(f"{home / 'out'}{os.sep}", "").replace("Not done: ", "").replace("Nothing was written.", "").split())
@@ -620,7 +672,7 @@ def try_cases(s, maker, program):
                     rest += f". It is {'the same as' if ok else 'NOT the same as'} {like}"
                 for p in made:                                  # each case starts with an empty folder
                     p.unlink()
-                tell(ok, f"case {n}: {' '.join(p for p in (case['do'], ', '.join((case.get('with') or {}).values())) if p)}: {got}. {rest}", f"you expected {case['get']}" + (f", because: {case['because']}" if case.get("because") else ""))
+                tell(ok, f"case {n}: {case['as'] + ' does ' if 'as' in case else ''}{' '.join(p for p in (case['do'], ', '.join((case.get('with') or {}).values())) if p)}: {got}. {rest}", f"you expected {case['get']}" + (f", because: {case['because']}" if case.get("because") else ""))
             else:
                 heads = [c[0] for c in next(r for r in s.lists if r["name"] == "V_" + case["see"])["cols"]]
                 rows = [dict(zip(heads, map(shown, r))) for r in ask(views["v_" + case["see"].lower()][1])[0]]
@@ -644,6 +696,7 @@ def main() -> int:
     ap.add_argument("--look", metavar="FILE", help="show what a customer's old file holds. Writes nothing")
     for word, more in (("table", "of a SQLite file"), ("separator", "comma, semicolon, tab or pipe"), ("encoding", "utf-8, windows-1252, cp437 or cp850")):
         ap.add_argument(f"--{word}", help=f"with --look: {more}")
+    ap.add_argument("--as", dest="who", metavar="PERSON", help="only say whether this person can be played. Only an app with practice: yes allows it")
     ap.add_argument("--engine", type=Path, help="the dottalkpp program")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # a name may have letters the console cannot show
@@ -674,6 +727,13 @@ def main() -> int:
     print(f"{s.name}: {len(s.tables)} tables kept, {len(s.forms)} input forms, {s.checks} reasons to refuse, {len(s.lists)} outputs, {len(s.cases)} cases")
     if a.read:
         return 0
+    if a.who:
+        if not s.people or not s.people["practice"]:
+            print("Nobody can be played here. That needs practice: yes under people, in solution.yaml, and is for examples and trials only")
+            return 2
+        if a.who not in (keys := {r[0] for r in s.rows[s.people["table"]]}) and s.people["table"] not in s.brought:
+            print(f"{s.people['table']} starts without {a.who}. It has {', '.join(sorted(keys))}")
+            return 2
     page = solution_diagrams.write(s)
     print(f"  drawn  {page}")
     if a.draw:

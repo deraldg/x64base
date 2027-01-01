@@ -66,6 +66,8 @@ class Rules:
                 return m[0]
             if name in self.boxes:
                 return f"[{self.boxes[name]['ask']}]"
+            if name == "me":
+                return "[you]"
             return "[the new number]" if name.startswith("new ") else f"[{name.replace('_', ' ')}]"
         return " ".join(HOLE.sub(put, str(text)).split())
 
@@ -173,6 +175,13 @@ class Rules:
         if word == "transfer":
             say = f"{self.cap(table, a['column'])}: {t(a['amount'])} from {self.rows(table, a.get('from'))} to {self.rows(table, a.get('to'))}"
             return self.node(self.check(ends, label(f"Is there enough to take, in {self.table(table)}?"), a["else"]), label(say, head=f"Move in {self.table(table)}"), "kept")
+        if word == "approve":
+            who = self.s.people["table"]
+            if a.get("who"):
+                ends = self.check(ends, label(f"Are you in {self.table(who)} with {self.rows(who, a['who'])}?"), a["else"])
+            ends = self.check(ends, label("Has nobody approved it yet?"), "Somebody approved it already")
+            ends = self.check(ends, label(f"Did somebody else ask? {self.cap(table, a['asked by'])} is not {t('{me}')}"), "You asked for it yourself, so somebody else must approve it")
+            return self.node(ends, label(f"{self.cap(table, a['approved by'])} = {t('{me}')}", *([f"{self.cap(table, a['on'])} = today"] if a.get("on") else []), head="Approve in " + self.table(table)), "kept")
         if word == "export":
             return self.node(ends, label(f"rows of {self.table(table)}", self.rows(table, a.get("where")), head=f"Make the file {t(a['file'])}"), "out")
         values = [f"{self.cap(table, c)} = {'the next number' if v == 'new' else self.value(table, v)}" for c, v in a.items() if c not in ("in", "where")]
