@@ -75,7 +75,8 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
   `x64base-web.date-format` (`lib/region.js`; `dottalkpp/data/apps/README.md`, "Region").
 - An app with a language (`UIDEF_WEB_LANGUAGE` for a single app) says the page's own words in it;
   `auto` is the first language the browser asks for that there are words in. The reader's **Language** is the
-  cookie `x64base-web.language` (`lib/words.js`; `dottalkpp/data/apps/README.md`, "Language").
+  cookie `x64base-web.language` (`lib/words.js`; `dottalkpp/data/apps/README.md`, "Language"). Its title, menu,
+  captions and help come from the table that its row names in `Words` (`UIDEF_WEB_WORDS` for a single app).
 - The colors are a theme: the row of `HOUSE_Themes` that the app's row names in `Theme`
   (`dottalkpp/data/apps/README.md`, "Themes"). Help, About this menu names it, and any color
   to fix. With no such table the page has the colors in `app/page.css`.

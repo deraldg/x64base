@@ -27,7 +27,7 @@ export const WITHOUT_APP = [{ source: `/:app((?!(?:${TAKEN.join('|')})(?:/|$))${
 const app = (row, base, database) => ({
   id: row.App_ID ?? '', base, database, title: row.Title || 'x64base', about: row.About ?? '',
   menu: row.Menu ?? '', screens: row.Screens ?? '', theme: row.Theme ?? '', themes: row.Themes ?? 'HOUSE_Themes', prefs: row.Prefs ?? 'HOUSE_Prefs',
-  language: row.Language ?? '', region: row.Region ?? '', regions: row.Regions ?? 'HOUSE_Regions',
+  language: row.Language ?? '', words: row.Words ?? '', region: row.Region ?? '', regions: row.Regions ?? 'HOUSE_Regions',
   pieces: ['Language', 'Region', 'Time_Zone'].filter((p) => row[p]),
   first: row.First_Action === 'open.screen' ? row.First_Target ?? '' : '',
   show: row.Show ?? '', practice: row.Practice ?? '',
@@ -53,7 +53,7 @@ const { env } = process;
 /** Every app, the first one first. */
 export const APPS = env.UIDEF_WEB_APPS ? readApps(readFileSync(env.UIDEF_WEB_APPS, 'utf8')) : [app({
   Title: env.UIDEF_WEB_TITLE, About: env.UIDEF_WEB_ABOUT, Menu: env.UIDEF_WEB_MENU, Screens: env.UIDEF_WEB_SCREENS,
-  Practice: env.UIDEF_WEB_PRACTICE, Theme: env.UIDEF_WEB_THEME, Themes: env.UIDEF_WEB_THEMES ?? '', Prefs: env.UIDEF_WEB_PREFS ?? '', Language: env.UIDEF_WEB_LANGUAGE, Region: env.UIDEF_WEB_REGION, Regions: env.UIDEF_WEB_REGIONS ?? '', First_Action: env.UIDEF_WEB_FIRST_TABLE ? 'open.table' : 'open.screen', First_Target: env.UIDEF_WEB_FIRST_TABLE || env.UIDEF_WEB_FIRST,
+  Practice: env.UIDEF_WEB_PRACTICE, Theme: env.UIDEF_WEB_THEME, Themes: env.UIDEF_WEB_THEMES ?? '', Prefs: env.UIDEF_WEB_PREFS ?? '', Language: env.UIDEF_WEB_LANGUAGE, Words: env.UIDEF_WEB_WORDS, Region: env.UIDEF_WEB_REGION, Regions: env.UIDEF_WEB_REGIONS ?? '', First_Action: env.UIDEF_WEB_FIRST_TABLE ? 'open.table' : 'open.screen', First_Target: env.UIDEF_WEB_FIRST_TABLE || env.UIDEF_WEB_FIRST,
 }, '', '')];
 
 /** The app among `apps` that an address is in, or null when it names one that is not there. */

@@ -23,7 +23,7 @@ import { nativeText, shownText } from './shown.js';
 import { literal, rowsOf } from './sql.js';
 import { THEME_COOKIE, plainTheme, readTheme } from './theme.js';
 import { LANGUAGES, WORDS } from './generated_words.js';
-import { ENGLISH, LANGUAGE_COOKIE, chosenLanguage, speaker } from './words.js';
+import { ENGLISH, LANGUAGE_COOKIE, chosenLanguage, plain, speaker } from './words.js';
 
 /** How many rows a page asks for: at first, then with each "Show more". */
 export const ROW_STEPS = LIMITS.rowSteps;
@@ -74,6 +74,17 @@ export const speech = cache(async () => {
   const { now } = await language();
   if (!SPEAKERS.has(now)) SPEAKERS.set(now, speaker(wordsIn(now), now));
   return SPEAKERS.get(now);
+});
+
+/** own(english): the app's own word for it (its title, menu, captions and help) in the reader's language, from the
+ *  table its row names in Words; dottalkpp/data/apps/README.md, "Language". English when there is no row, or no table. */
+const ownSpeech = cache(async () => {
+  const { words: table, language: app } = await thisApp(), { now } = await language();
+  const real = app && now !== ENGLISH && table && await realTable(table);
+  if (!real) return plain;
+  const { columns, rows } = await select(`SELECT * FROM ${real} WHERE LANGUAGE = '${now}'`);   // now is one of LANGUAGES
+  const english = at(columns, 'ENGLISH'), text = at(columns, 'TRANSLATION');
+  return english < 0 || text < 0 ? plain : speaker(Object.fromEntries(rows.map((r) => [String(r[english]).trim(), String(r[text]).trim()])), now);
 });
 
 const at = (columns, name) => columns.findIndex((c) => c.name.toUpperCase() === name);
@@ -152,18 +163,18 @@ export const loadApp = cache(async () => {
     region: null, regionTable: mine.regions,
   };
   const found = await answer(async () => {
-    const tables = await tableNames();
+    const tables = await tableNames(), own = await ownSpeech();
     if (mine.firstTable) app.firstTable = await realTable(mine.firstTable) ?? '';
     const server = await read(async (db) => `${db.welcome.serverName} ${db.welcome.serverVersion}`);
     const doc = await loadScreens();
     const known = {
-      tables, server, theme: await loadTheme(), region: await loadRegion(), first: doc.screens[0] ? sheetOf(doc, mine.first || doc.screens[0].id)?.id ?? '' : '',
+      tables, server, title: own(mine.title), about: own(mine.about), theme: await loadTheme(), region: await loadRegion(), first: doc.screens[0] ? sheetOf(doc, mine.first || doc.screens[0].id)?.id ?? '' : '',
       screenProblems: screenTable ? [doc.error, ...doc.problems].filter(Boolean) : [],
     };
     const real = await realTable(menuTable);
     if (!real) return { ...known, problems: [menuTable ? `The database has no menu table ${menuTable}.` : 'This app names no menu table.'] };
     try {
-      const rows = menuRows(await select(`SELECT * FROM ${real}`));
+      const rows = menuRows(await select(`SELECT * FROM ${real}`)).map((r) => ({ ...r, caption: own(r.caption), message: own(r.message) }));
       // An app has the Preferences window when its menu asks for it.
       const prefs = rows.some((r) => r.action === 'edit.preferences') ? await loadPrefs() : { rows: [], problems: [] };
       const { bar, problems } = planMenu(rows, tables, doc.screens, app.practice, prefs.rows.length > 0, await speech());
@@ -177,10 +188,10 @@ export const loadApp = cache(async () => {
 
 /** A table's display hints and rules, by field name in capitals: { X64_TYPE, CAPTION, FORMAT, ALIGN, HIDDEN, HELP, ... }. */
 export const hintsOf = cache(async (table) => {
-  const { columns, rows } = await read((db) => db.meta(MetaKind.Display, table));
+  const { columns, rows } = await read((db) => db.meta(MetaKind.Display, table)), own = await ownSpeech();
   const col = ['X64_TYPE', 'CAPTION', 'FORMAT', 'ALIGN', 'HIDDEN', 'HELP', 'FIELD_LENGTH', 'FIELD_DECIMALS', 'REQUIRED', 'DEFAULT_VALUE'].map((n) => [n, at(columns, n)]);
   const name = at(columns, 'COLUMN_NAME'), of = at(columns, 'TABLE_NAME');
-  return new Map(rows.filter((r) => r[of] === table).map((r) => [r[name].toUpperCase(), Object.fromEntries([['NAME', r[name]], ...col.map(([n, i]) => [n, String(r[i] ?? '').trim()])])]));
+  return new Map(rows.filter((r) => r[of] === table).map((r) => [r[name].toUpperCase(), Object.fromEntries([['NAME', r[name]], ...col.map(([n, i]) => [n, n === 'CAPTION' || n === 'HELP' ? own(String(r[i] ?? '').trim()) : String(r[i] ?? '').trim()])])]));
 });
 /** The one field a table's rows are named by, or '' when it declares none. */
 export const keyOf = cache(async (table) => {
@@ -191,7 +202,7 @@ export const keyOf = cache(async (table) => {
 /** Can a visitor change this table's rows? Only on a practice copy, and not what draws the page itself. */
 export const editable = cache(async (table) => {
   const app = await thisApp();
-  return !!app.slot && ![app.menu, app.screens, app.themes, app.prefs, app.regions].some((t) => t.toLowerCase() === table.toLowerCase()) && !!(await keyOf(table));
+  return !!app.slot && ![app.menu, app.screens, app.themes, app.prefs, app.regions, app.words].some((t) => t.toLowerCase() === table.toLowerCase()) && !!(await keyOf(table));
 });
 
 /**

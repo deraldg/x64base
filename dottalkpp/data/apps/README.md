@@ -36,6 +36,7 @@ Chinook sample store by Luis Rocha (MIT): designed screens over the tables of
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
 | `Theme` | `GREENBAR`: its colors, see "Themes" | the same | the same |
 | `Language`, `Region`, `Time_Zone` | empty, see "Language, region and time zone" | `auto`, `auto`, empty | empty |
+| `Words` | empty | `STUDENT_App_Words`: its menu and captions in other languages | empty |
 
 `Title`, `About`, `Keys`, `Indexes`, `Captions` and `Work` are the rest;
 `gui/uidef/uidef_app.hpp` says what every column means.
@@ -227,8 +228,8 @@ one line more, **Language**. The web page changes at once, a desktop app when it
 these that says something counts: the person's pick, the language of the app's row (`auto` is the
 computer's or the browser's own), English.
 
-What stays English: the app's own menus, screens and field names, what the database engine and the SQL
-server answer, and the notes for the person who makes an app (`-Check`, and the lists of rows to fix).
+What stays English: the app's own menus and field names, unless it has `Words` (next section), what the
+database engine and the SQL server answer, and the notes for the person who makes an app (`-Check`, and the lists of rows to fix).
 Windows' own file and print windows follow Windows.
 
 The words are the rows of `dottalkpp/data/messaging/app_messages.csv`, one for each text, with the English
@@ -246,6 +247,29 @@ The first writes `gui/uidef/generated_app_words.hpp` and `gui/web/lib/generated_
 any text that is said but has no row, any row that nothing says, and any sentence, button or hint that is
 still fixed in the code. Code says a text with `tr()` or `trw()` (`gui/uidef/uidef_words.hpp`) on the
 desktop and with `t()` (`gui/web/lib/words.js`) on the web page.
+
+### Language: the app's own words
+
+`Words` in the app's row names a table in `words/` inside its `Folder` (owner "yess" 2027-01-01 PT). It
+translates what only this app says: its `Title` and `About`, its menu with the hints, and its fields'
+captions and help. The student app has one, `STUDENT_App_Words`. Left empty, those words stay English.
+
+| Column | What it holds |
+| --- | --- |
+| `English` | the text exactly as the menu, the caption or the row of the app has it, with its `&` |
+| `Language` | `es`, `fr`, `de`, `it`, `pt-BR` or `nl` |
+| `Translation` | the text in that language; a menu's `&` goes before the letter to underline |
+| `Source` | `machine`: translated by Claude, and no native speaker has checked it |
+
+The English text is the key, so the menu and the captions stay as they are, and a text that is changed
+shows in English until its rows are changed too. `-Check` names every text that has no row in some
+language, every row that is wrong, each row that nothing says, and two items of a translated menu that share
+an underlined letter. Change the CSV, then make the table from the data root:
+`DOTSCRIPT systems/student_app/words/student_app_words.dts`. Like the menu, the app reads its own copy in
+`data/dbf`; a copy without the table gets it at the next start.
+
+Table names, such as STUDENTS, and the data are not translated. Designed screens and input forms are not
+either, yet: no app that has them has a language.
 
 ### Region: how dates and numbers look
 

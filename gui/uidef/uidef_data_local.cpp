@@ -575,6 +575,7 @@ public:
                 ds = cli::fielddisp::describe_fields(*a);
                 std::string src;
                 (void)dottalk::display::overlay_all(*a, ds, src);
+                uidef::words::own_fields(ds);
             }
         } catch (...) { ds.clear(); }
         return ds;

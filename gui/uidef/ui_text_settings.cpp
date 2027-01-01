@@ -336,7 +336,9 @@ void keep_look(const Look& look) {
 
 int view_menu(const wxMenuBar* bar) {
     const int at = bar->FindMenu("View");
-    return at != wxNOT_FOUND ? at : bar->FindMenu(trw("&View"));
+    if (at != wxNOT_FOUND) return at;
+    const int own = bar->FindMenu(wxString::FromUTF8(uidef::words::own("&View").c_str()));   // the app's own word for it
+    return own != wxNOT_FOUND ? own : bar->FindMenu(trw("&View"));
 }
 
 void step(wxFrame* frame, int by) { change(frame, by == 0 ? 0 : std::max(kMin, (g_now.size > 0 ? g_now.size : system_size()) + by)); }
