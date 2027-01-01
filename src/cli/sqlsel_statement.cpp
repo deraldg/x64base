@@ -335,6 +335,8 @@ DiagnosticCode refusal_code(DiagnosticCode code, const std::string& text) {
     return code;
 }
 
+thread_local bool g_quiet_select = false;   // select_result: diagnostics are returned, not printed
+
 class DiagnosticBuilder {
     QueryExecution& execution_;
     DiagnosticCode code_;
@@ -343,7 +345,7 @@ public:
     DiagnosticBuilder(QueryExecution& e, DiagnosticCode c) : execution_(e), code_(c) {}
     template<class T> DiagnosticBuilder& operator<<(const T& value) { text_ << value; return *this; }
     ~DiagnosticBuilder() {
-        if (execution_.cli) std::cout << text_.str();
+        if (execution_.cli && !g_quiet_select) std::cout << text_.str();
         else {
             const std::string text = text_.str();
             execution_.diagnostics.emplace_back(refusal_code(code_, text), text);
@@ -15373,6 +15375,27 @@ bool select_rows(const std::string& statement, QueryResult& out) {
     out = {};
     const Wanted wanted(&out);
     return try_execute_select(statement) && out.ok;
+}
+
+SelectResult select_result(const std::string& statement) {
+    SelectResult out;
+    struct Quiet {
+        explicit Quiet(QueryResult* to) { g_rows_wanted = to; g_quiet_select = true; }
+        ~Quiet() { g_rows_wanted = nullptr; g_quiet_select = false; }
+    };
+    const Quiet quiet(&out.rows);
+    const SqlCliMessages messages;
+    auto execution = cli_execution();
+    execution.all_fields = !statement_field_references(statement, execution.referenced_fields);
+    try {
+        if (!try_execute_select(execution, statement, nullptr) || (!out.rows.ok && execution.diagnostics.empty()))
+            execution.diagnostics.emplace_back(DiagnosticCode::Syntax, sql_message(MessageId::SqlselSelectProducedNoResult));
+    } catch (const std::exception& e) {
+        out.rows = {};
+        execution.diagnostics.emplace_back(DiagnosticCode::Internal, e.what());
+    }
+    out.diagnostics = std::move(execution.diagnostics);
+    return out;
 }
 #endif
 

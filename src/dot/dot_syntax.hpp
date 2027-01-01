@@ -41,7 +41,7 @@ struct Node {
     int line = 0;
     std::string name;                  // upper case
     std::string text;                  // a literal, SQL, or one sign for each kid after the first
-    std::vector<std::string> names;    // parameters, and the parent of a class
+    std::vector<std::string> names;    // parameters, the parent of a class, tables, and SQL cut at each :name
     std::vector<std::unique_ptr<Node>> kids;
     Space space = Space::None;         // where a variable lives; set by the check
     int slot = -1;

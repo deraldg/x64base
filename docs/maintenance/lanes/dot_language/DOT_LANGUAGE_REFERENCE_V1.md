@@ -359,7 +359,8 @@ DOT: <file>:<line>: error <id>: <message>
 ```
 
 - **DL53 [new]** Errors from the engine and from SQL keep the id they already
-  have. Dot adds no second name for them.
+  have. Dot adds no second name for them. For SQL that is the SQLSTATE: a table
+  that is not open gives `err.Code` = `SQL_42S02`.
 
 ## 9. Classes
 
@@ -409,6 +410,10 @@ DOT: <file>:<line>: error <id>: <message>
   it, reading the memo after the workspace has closed is `DOT_CLOSED`. An old
   row never points at a table opened later in the same work area.
 - **DL69 [new]** SQL finds its tables as SQLSEL does, in the current workspace.
+- **DL108 [new]** A value from a row has the kind of its column: `N`, `F`, `I`
+  and `Y` are exact, `B` is a double, a blank date is NULL, and text comes
+  without the blanks that fill up its field (DL19). A worked-out number that the
+  SQL engine calculated as a double stays a double unless it is whole.
 
 ## 11. Workspaces
 
@@ -426,7 +431,11 @@ DOT: <file>:<line>: error <id>: <message>
   table objects give `DOT_CLOSED`.
 - **DL74 [new]** A method of a workspace class runs in its own workspace.
 - **DL75 [new]** `OPEN TABLES` is allowed only inside `USING` (`DOT_CONTEXT`).
-- **DL76 [brief]** Workspaces nest up to 32 deep, the engine's limit.
+- **DL76 [brief]** Workspaces nest up to 32 deep, the engine's limit. One more is
+  `DOT_WORKSPACE_LIMIT`.
+- **DL109 [new]** `OPEN TABLES` opens tables of the DBF folder. A table that is
+  open in another workspace is opened a second time, in record order, as `USE
+  ... AGAIN` does. One with memo fields cannot be (`DOT_TABLE_MEMO_TWICE`).
 
 ## 12. Trees and WALK
 
@@ -547,14 +556,17 @@ a `.prg` is checked.
 | Part of build step 3 | State |
 | --- | --- |
 | The language by itself: variables, functions, loops, arrays, dates, NULL, `TRY`, built-ins, globals | Runs |
-| `QUERY`, `FOR EACH` over a result, `USING WORKSPACE`, `OPEN TABLES` | Next |
-| `DO ... WITH`, `PARAMETERS`, and errors that cross to and from DotScript | After that |
+| `QUERY`, `FOR EACH` over a result, `USING WORKSPACE`, `OPEN TABLES` | Runs |
+| `DO ... WITH`, `PARAMETERS`, and errors that cross to and from DotScript | Next |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
 built yet is refused by the check with `DOT_NOT_BUILT`, and nothing in it runs.
 `?` prints a date in the built-in form of DL105, because the options above it
-are not in the engine yet. The code is in `src/dot`; the engine core is not
+are not in the engine yet. Three limits of queries today: every memo is copied,
+without the budget of DL68; `c.Tables(...)` is refused when it is reached,
+because table objects come with classes; and SQLSEL itself drops blanks at the
+start of a text that the select list works out, as in `SELECT UPPER(:name)`. The code is in `src/dot`; the engine core is not
 changed.
 
 ## 16. Error ids
@@ -596,6 +608,10 @@ that raises them is built:
 | `DOT_THROWN` | run | `{text}` |
 | `DOT_FUNCTION` | run | `{name} failed: {reason}.` |
 | `DOT_NESTING` | check | `More than {limit} levels are nested inside each other.` |
+| `DOT_TABLE_MISSING` | run | `There is no table {table} in {folder}.` |
+| `DOT_TABLE_MEMO_TWICE` | run | `{table} has memo fields and is open in another workspace, so it cannot be opened again. Close it there first.` |
+| `DOT_OPEN_FAILED` | run | `{table} could not be opened: {reason}` |
+| `DOT_WORKSPACE_LIMIT` | run | `No room for another workspace: at most {limit} may be nested, and one free work area is needed.` |
 | `DOT_NOT_BUILT` | check | `{word} is part of Dot, and this build does not include it yet.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
 | `TREE_DEPTH` | run | `The tree is deeper than the limit of {limit}.` |
@@ -655,3 +671,5 @@ copied.
   `DOT_CONTEXT`, because the text of `FUNC_CALL_CONTEXT` speaks of a user
   function, and names `ISNULL`. DL21 says what a date plus 0.5 is. DL106 and
   DL107 are new, with `DOT_FUNCTION`, `DOT_NESTING` and `DOT_NOT_BUILT`.
+- 2027-01-01 PT: added while building queries and workspaces: DL108, DL109, the
+  code of an SQL error in DL53, and four error ids.
