@@ -811,6 +811,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_do_prg_lookup_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_do_prg_lookup_cli_test PROPERTIES TIMEOUT 180)
+    # AIF-224: a .prg that starts with DOT <version> is refused, and nothing in it runs.
+    add_test(NAME dottalkpp_dot_first_line_cli_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dot_first_line_cli.py"
+              "$<TARGET_FILE:dottalkpp>")
+    set_tests_properties(dottalkpp_dot_first_line_cli_test PROPERTIES TIMEOUT 180)
     # A unique key whose data.mdb was lost while its stamp.txt stayed still refuses repeats.
     if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE" AND NOT DOTTALK_INDEX_MODE STREQUAL "LEGACY")
       add_test(NAME dottalkpp_lost_key_index_test

@@ -523,14 +523,15 @@ DOT: <file>:<line>: error <id>: <message>
 | 4 | Who changes an object's `DATA` | Ruled: only its own methods (DL56) |
 | 5 | How `?` prints a date | Ruled: an option, by preference (DL105). The order is a proposal |
 
-### The first engine change should be the first line
+### The first engine change is the first line (AIF-224)
 
-Today's engine does not know `DOT 1.0`. Measured: `DO` on a marked file prints
-`Unknown command: DOT` and then runs every following line as DotScript. So a
-copy of x64base that is older than Dot will run a Dot program as nonsense, and a
-line that is also a DotScript command will act. The check of DL3 is small, needs
-none of the language, and protects more people the earlier it ships. This is a
-recommendation; no code is approved.
+Approved 2027-01-01. An engine without this check prints `Unknown command: DOT`
+for a marked file and then runs every following line as DotScript, and a line
+that is also a DotScript command acts. With the check, `DO`, `RUN`, `TEST` and
+`--script` refuse the file with `DOT_NOT_AVAILABLE` and run nothing in it. No
+build includes Dot yet, so every version gets that message; `DOT_VERSION` comes
+with the language. Only a `.prg` is checked. The approval covers this check and
+no other Dot code.
 
 ## 16. Error ids
 

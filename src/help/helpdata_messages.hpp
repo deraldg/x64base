@@ -2848,7 +2848,9 @@ enum class MessageId {
     DeffnDefineFailed,
     UndeffnBuiltinFunction,
     UndeffnOtherOrigin,
-    UndeffnNoCustom
+    UndeffnNoCustom,
+    // 2027-01-01, AIF-224: a .prg marked as a Dot program is refused. APPENDED.
+    DotNotAvailable
 };
 
 struct MessageDef {
