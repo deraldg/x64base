@@ -9,6 +9,7 @@
 
 #pragma once
 #include <string>
+#include <optional>
 #include <vector>
 #include "xbase.hpp"
 
@@ -16,7 +17,7 @@ struct HierNodeInput {
     std::string node_id;
     std::string name;
     std::string type;
-    int sort_hint = 0;
+    std::optional<int> sort_hint;
     bool active = true;
 };
 

@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cctype>
 #include <map>
+#include <limits>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -57,13 +58,6 @@ int find_field(const xbase::DbArea& area, const std::string& name)
     }
 
     return 0;
-}
-
-bool goto_rec64(xbase::DbArea& area, uint64_t recno)
-{
-    if (recno == 0) return false;
-    if (recno > static_cast<uint64_t>(INT32_MAX)) return false;
-    return area.gotoRec(static_cast<int32_t>(recno));
 }
 
 std::string field_get(xbase::DbArea& area, int fld)
@@ -120,7 +114,20 @@ bool gate_row(const xbase::DbArea& area,
     std::vector<std::pair<int, std::string>> live;
     live.reserve(writes.size());
     for (const auto& w : writes)
-        if (w.first > 0) live.push_back(w);
+    {
+        if (w.first <= 0) continue;
+        const auto& field = area.fields()[w.first - 1];
+        const auto extra = field.type == 'N' && field.decimals ? field.decimals + 1 : 0;
+        if (w.second.size() + extra > field.length)
+        {
+            const auto name = upper_copy(field.name);
+            if (name == "NAME" || name == "SORT_HINT")
+                throw std::invalid_argument(std::string(name == "NAME" ? "NAME" : "SORT") +
+                    " exceeds " + name + " field width " + std::to_string(field.length));
+            if (field.type == 'C') return false;
+        }
+        live.push_back(w);
+    }
     if (live.empty()) return true;
     return xbase::cli::gateFieldWrites(area, live);
 }
@@ -258,10 +265,8 @@ void require_core_fields(const FieldMap& f)
         throw std::runtime_error("HierarchyService: required fields NODE_ID / PARENT_ID / PATH_KEY not found");
 }
 
-bool load_node_by_rec(xbase::DbArea& area, const FieldMap& f, uint64_t recno, HierNode& out)
+void read_node(xbase::DbArea& area, const FieldMap& f, HierNode& out)
 {
-    if (!goto_rec64(area, recno)) return false;
-    area.readCurrent();
 
     out.recno      = area.recno64();
     out.node_id    = field_get(area, f.node_id);
@@ -273,49 +278,57 @@ bool load_node_by_rec(xbase::DbArea& area, const FieldMap& f, uint64_t recno, Hi
 
     const std::string active = upper_copy(field_get(area, f.active));
     out.active = !(active == "F" || active == "N" || active == "0");
-
-    return true;
 }
 
-bool find_node_recno(xbase::DbArea& area, const FieldMap& f, const std::string& node_id, uint64_t& recno)
+// USE caches the row count. Another writer can append before we own the
+// table, so refresh inside the fence, before any validation or ID/path scan.
+// adoptGrownRecordCount returns false for an unchanged count too.
+struct HierarchyWriteFence
 {
-    area.top();
-    while (!area.eof())
+    cli::fence::TableFence lock;
+    const bool ready;
+
+    explicit HierarchyWriteFence(xbase::DbArea& area) : lock(area), ready(lock.ready)
     {
-        area.readCurrent();
-        if (field_get(area, f.node_id) == node_id)
-        {
-            recno = area.recno64();
-            return true;
-        }
-        area.skip(1);
+        if (ready) (void)area.adoptGrownRecordCount();
     }
-    return false;
+};
+
+// skip(1) leaves the cursor on the last record when it returns false.
+// Visit each physical record at most once, regardless of SET DELETED. A
+// failed read must not turn a partial scan into a successful missing-ID test.
+template<class Visit>
+void scan_nodes(xbase::DbArea& area, Visit visit)
+{
+    const auto count = area.recCount64();
+    for (uint64_t i = 0; i < count; ++i)
+    {
+        if (!area.gotoRec64(i + 1))
+            throw std::runtime_error("HIER: cannot read record " + std::to_string(i + 1));
+        if (!area.isDeleted() && !visit()) break;
+    }
 }
 
 bool load_node_by_id(xbase::DbArea& area, const FieldMap& f, const std::string& node_id, HierNode& out)
 {
-    uint64_t recno = 0;
-    if (!find_node_recno(area, f, node_id, recno)) return false;
-    return load_node_by_rec(area, f, recno, out);
+    bool found = false;
+    scan_nodes(area, [&] {
+        if (field_get(area, f.node_id) != node_id) return true;
+        read_node(area, f, out);
+        found = true;
+        return false;
+    });
+    return found;
 }
 
 std::vector<HierNode> fetch_all_nodes(xbase::DbArea& area, const FieldMap& f)
 {
     std::vector<HierNode> out;
-
-    area.top();
-    while (!area.eof())
-    {
-        area.readCurrent();
-
-        HierNode row;
-        if (load_node_by_rec(area, f, area.recno64(), row))
-            out.push_back(row);
-
-        area.skip(1);
-    }
-
+    scan_nodes(area, [&] {
+        out.emplace_back();
+        read_node(area, f, out.back());
+        return true;
+    });
     return out;
 }
 
@@ -384,47 +397,84 @@ int next_available_segment(const std::vector<HierNode>& siblings)
     return n;
 }
 
-bool renumber_children(xbase::DbArea& area, const FieldMap& f, const std::string& parent_id)
+using PathEdit = std::pair<uint64_t, std::vector<std::pair<int, std::string>>>;
+
+// Check every proposed path before changing a parent or a descendant.
+bool apply_paths(xbase::DbArea& area, const std::vector<PathEdit>& edits)
 {
-    std::string parent_pk;
-    if (!parent_id.empty())
+    for (const auto& edit : edits)
+        if (!gate_row(area, edit.second)) return false;
+    for (const auto& [recno, writes] : edits)
+        if (!area.gotoRec64(recno) || !write_row(area, writes) || !area.writeCurrent())
+            return false;
+    return true;
+}
+
+// Insert immediately after the left node. Use the original path order, not
+// NAME or SORT_HINT, and never rescan a branch we just moved onto an old key.
+bool insertion_path(xbase::DbArea& area, const FieldMap& f, const HierNode& left,
+                    const HierNode& right, std::optional<int>& hint,
+                    std::string& path, std::vector<PathEdit>& edits)
+{
+    const auto base = parent_path(left.path_key);
+    if (parent_path(right.path_key) != base) return false;
+    const auto rows = fetch_all_nodes(area, f);
+    std::map<int, const HierNode*> siblings;
+    for (const auto& row : rows)
     {
-        HierNode parent;
-        if (!load_node_by_id(area, f, parent_id, parent)) return false;
-        parent_pk = parent.path_key;
+        if (row.parent_id != left.parent_id) continue;
+        const int segment = parse_int_safe(last_segment(row.path_key));
+        if (segment <= 0 || !siblings.emplace(segment, &row).second) return false;
     }
-
-    auto kids = fetch_children_ordered(area, f, parent_id);
-    int seg = kSegStep;
-
-    for (const auto& child : kids)
+    const auto pos = siblings.find(parse_int_safe(last_segment(left.path_key)));
+    if (pos == siblings.end() || pos->first >= parse_int_safe(last_segment(right.path_key)))
+        return false;
+    int mid = 0;
+    auto next = pos;
+    if (++next == siblings.end()) return false;
+    if (!hint && f.sort_hint > 0)
     {
-        const std::string old_root = child.path_key;
-        const std::string new_root = join_path(parent_pk, format_segment(seg));
-
-        auto affected = fetch_subtree_by_path(area, f, old_root);
-        for (const auto& row : affected)
+        // Use the immediate neighbour, which may be an earlier insertion.
+        // If hints touch, shift only the occupied run. Gate every edit before
+        // applying any of them, including a shift beyond the DBF field width.
+        const int64_t lo = left.sort_hint;
+        const int64_t hi = next->second->sort_hint;
+        int64_t value = lo + std::max<int64_t>(1, (hi - lo) / 2);
+        if (value > (std::numeric_limits<int>::max)()) return false;
+        hint = static_cast<int>(value);
+        for (auto it = next; it != siblings.end() && it->second->sort_hint <= value; ++it)
         {
-            if (!goto_rec64(area, row.recno)) return false;
-            area.readCurrent();
-
-            std::string suffix;
-            if (row.path_key == old_root)
-                suffix = "";
-            else
-                suffix = row.path_key.substr(old_root.size());
-
-            const std::vector<std::pair<int, std::string>> w{
-                {f.path_key, new_root + suffix}};
-            if (!gate_row(area, w)) return false;
-            if (!write_row(area, w)) return false;
-
-            if (!area.writeCurrent()) return false;
+            if (++value > (std::numeric_limits<int>::max)()) return false;
+            edits.push_back({it->second->recno, {{f.sort_hint, std::to_string(value)}}});
         }
-
-        seg += kSegStep;
+    }
+    if (choose_gap(pos->first, next->first, mid))
+    {
+        path = join_path(base, format_segment(mid));
+        return true;
     }
 
+    // Map old prefixes to new prefixes from one immutable snapshot.
+    std::map<std::string, std::string> replacement;
+    const int step = base.empty() ? 100 : kSegStep;
+    int segment = 0;
+    for (const auto& [number, sibling] : siblings)
+    {
+        const auto& old_key = sibling->path_key;
+        segment += step;
+        replacement.emplace(old_key, join_path(base, format_segment(segment)));
+        if (number == pos->first) path = join_path(base, format_segment(segment + step / 2));
+    }
+    if (path.size() > area.fields()[f.path_key - 1].length) return false;
+    for (const auto& row : rows)
+    {
+        if (!base.empty() && !starts_with_path(row.path_key, base)) continue;
+        const auto end = row.path_key.find('.', base.empty() ? 0 : base.size() + 1);
+        const auto prefix = row.path_key.substr(0, end);
+        const auto it = replacement.find(prefix);
+        if (it == replacement.end() || it->second == prefix) continue;
+        edits.push_back({row.recno, {{f.path_key, it->second + row.path_key.substr(prefix.size())}}});
+    }
     return true;
 }
 
@@ -443,36 +493,10 @@ bool would_create_cycle(xbase::DbArea& area, const FieldMap& f,
     {
         if (cur.node_id == moving_id) return true;
         if (!seen.insert(cur.node_id).second) return true;
-        if (!load_node_by_id(area, f, cur.parent_id, cur)) return false;
+        if (!load_node_by_id(area, f, cur.parent_id, cur)) return true;
     }
 
     return cur.node_id == moving_id;
-}
-
-bool rebuild_children(xbase::DbArea& area, const FieldMap& f,
-                      const std::string& parent_id,
-                      const std::string& parent_path)
-{
-    auto kids = fetch_children_ordered(area, f, parent_id);
-    int seg = kSegStep;
-
-    for (const auto& child : kids)
-    {
-        if (!goto_rec64(area, child.recno)) return false;
-        area.readCurrent();
-
-        const std::string new_path = join_path(parent_path, format_segment(seg));
-        const std::vector<std::pair<int, std::string>> w{{f.path_key, new_path}};
-        if (!gate_row(area, w)) return false;
-        if (!write_row(area, w)) return false;
-        if (!area.writeCurrent()) return false;
-
-        if (!rebuild_children(area, f, child.node_id, new_path)) return false;
-
-        seg += kSegStep;
-    }
-
-    return true;
 }
 
 } // namespace
@@ -485,11 +509,13 @@ HierarchyService::HierarchyService(xbase::DbArea& area)
 
 bool HierarchyService::create_root(const HierNodeInput& in)
 {
+    HierarchyWriteFence fence(_area);
+    if (!fence.ready) return false;
     const FieldMap f = get_fields(_area);
     require_core_fields(f);
 
-    uint64_t recno = 0;
-    if (find_node_recno(_area, f, in.node_id, recno)) return false;
+    HierNode existing;
+    if (load_node_by_id(_area, f, in.node_id, existing)) return false;
 
     int max_root = 0;
     const auto roots = fetch_roots_ordered(_area, f);
@@ -505,7 +531,7 @@ bool HierarchyService::create_root(const HierNodeInput& in)
         {f.path_key,  std::to_string(new_root)},
         {f.name,      in.name},
         {f.type,      in.type},
-        {f.sort_hint, std::to_string(in.sort_hint)},
+        {f.sort_hint, std::to_string(in.sort_hint.value_or(0))},
         {f.active,    in.active ? "T" : "F"},
     };
     if (!gate_row(_area, row)) return false;
@@ -522,11 +548,13 @@ bool HierarchyService::create_root(const HierNodeInput& in)
 
 bool HierarchyService::add_child(const std::string& parent_id, const HierNodeInput& in)
 {
+    HierarchyWriteFence fence(_area);
+    if (!fence.ready) return false;
     const FieldMap f = get_fields(_area);
     require_core_fields(f);
 
-    uint64_t recno = 0;
-    if (find_node_recno(_area, f, in.node_id, recno)) return false;
+    HierNode existing;
+    if (load_node_by_id(_area, f, in.node_id, existing)) return false;
 
     HierNode parent;
     if (!load_node_by_id(_area, f, parent_id, parent)) return false;
@@ -541,7 +569,7 @@ bool HierarchyService::add_child(const std::string& parent_id, const HierNodeInp
         {f.path_key,  new_path},
         {f.name,      in.name},
         {f.type,      in.type},
-        {f.sort_hint, std::to_string(in.sort_hint)},
+        {f.sort_hint, std::to_string(in.sort_hint.value_or(0))},
         {f.active,    in.active ? "T" : "F"},
     };
     if (!gate_row(_area, row)) return false;
@@ -560,11 +588,15 @@ bool HierarchyService::insert_between(const std::string& left_id,
                                       const std::string& right_id,
                                       const HierNodeInput& in)
 {
+    HierarchyWriteFence fence(_area);
+    if (!fence.ready) return false;
+    // Path prefixes identify descendants only in a valid tree.
+    if (!validate_hierarchy().empty()) return false;
     const FieldMap f = get_fields(_area);
     require_core_fields(f);
 
-    uint64_t recno = 0;
-    if (find_node_recno(_area, f, in.node_id, recno)) return false;
+    HierNode existing;
+    if (load_node_by_id(_area, f, in.node_id, existing)) return false;
 
     HierNode left;
     HierNode right;
@@ -573,27 +605,11 @@ bool HierarchyService::insert_between(const std::string& left_id,
     if (!load_node_by_id(_area, f, right_id, right)) return false;
     if (left.parent_id != right.parent_id) return false;
 
-    const std::string base_parent_path = parent_path(left.path_key);
-
-    int left_seg  = parse_int_safe(last_segment(left.path_key), 0);
-    int right_seg = parse_int_safe(last_segment(right.path_key), 0);
-
-    if (left_seg >= right_seg) return false;
-
-    int mid = 0;
-    if (!choose_gap(left_seg, right_seg, mid))
-    {
-        if (!renumber_children(_area, f, left.parent_id)) return false;
-        if (!load_node_by_id(_area, f, left_id, left)) return false;
-        if (!load_node_by_id(_area, f, right_id, right)) return false;
-
-        left_seg  = parse_int_safe(last_segment(left.path_key), 0);
-        right_seg = parse_int_safe(last_segment(right.path_key), 0);
-
-        if (!choose_gap(left_seg, right_seg, mid)) return false;
-    }
-
-    const std::string new_path = join_path(base_parent_path, format_segment(mid));
+    std::string new_path;
+    std::vector<PathEdit> edits;
+    auto hint = in.sort_hint;
+    if (!insertion_path(_area, f, left, right, hint, new_path, edits)) return false;
+    const int sort_hint = hint.value_or(0);
 
     const std::vector<std::pair<int, std::string>> row{
         {f.node_id,   in.node_id},
@@ -601,10 +617,10 @@ bool HierarchyService::insert_between(const std::string& left_id,
         {f.path_key,  new_path},
         {f.name,      in.name},
         {f.type,      in.type},
-        {f.sort_hint, std::to_string(in.sort_hint)},
+        {f.sort_hint, std::to_string(sort_hint)},
         {f.active,    in.active ? "T" : "F"},
     };
-    if (!gate_row(_area, row)) return false;
+    if (!gate_row(_area, row) || !apply_paths(_area, edits)) return false;
 
     // OI-043: the hierarchy store is a shared engine table -- another process
     // can hold it -- and _area is a member, so nothing in this file previously
@@ -619,6 +635,10 @@ bool HierarchyService::insert_between(const std::string& left_id,
 bool HierarchyService::move_subtree(const std::string& moving_id,
                                     const std::string& new_parent_id)
 {
+    HierarchyWriteFence fence(_area);
+    if (!fence.ready) return false;
+    // Path prefixes identify descendants only in a valid tree.
+    if (!validate_hierarchy().empty()) return false;
     const FieldMap f = get_fields(_area);
     require_core_fields(f);
 
@@ -636,35 +656,20 @@ bool HierarchyService::move_subtree(const std::string& moving_id,
     const std::string old_root = moving.path_key;
     const std::string new_root = join_path(new_parent.path_key, format_segment(next_seg));
 
-    auto affected = fetch_subtree_by_path(_area, f, old_root);
-
-    for (const auto& row : affected)
+    std::vector<PathEdit> edits;
+    for (const auto& row : fetch_subtree_by_path(_area, f, old_root))
     {
-        if (!goto_rec64(_area, row.recno)) return false;
-        _area.readCurrent();
-
-        std::string suffix;
-        if (row.path_key == old_root)
-            suffix = "";
-        else
-            suffix = row.path_key.substr(old_root.size());
-
-        std::vector<std::pair<int, std::string>> w{
-            {f.path_key, new_root + suffix}};
+        edits.push_back({row.recno, {{f.path_key, new_root + row.path_key.substr(old_root.size())}}});
         if (row.node_id == moving_id)
-            w.push_back({f.parent_id, new_parent_id});
-
-        if (!gate_row(_area, w)) return false;
-        if (!write_row(_area, w)) return false;
-
-        if (!_area.writeCurrent()) return false;
+            edits.back().second.emplace_back(f.parent_id, new_parent_id);
     }
-
-    return true;
+    return !edits.empty() && apply_paths(_area, edits);
 }
 
 bool HierarchyService::delete_node(const std::string& node_id)
 {
+    HierarchyWriteFence fence(_area);
+    if (!fence.ready) return false;
     const FieldMap f = get_fields(_area);
     require_core_fields(f);
 
@@ -672,15 +677,17 @@ bool HierarchyService::delete_node(const std::string& node_id)
 
     HierNode row;
     if (!load_node_by_id(_area, f, node_id, row)) return false;
-    if (!goto_rec64(_area, row.recno)) return false;
+    if (!_area.gotoRec64(row.recno)) return false;
 
-    _area.readCurrent();
-    _area.deleteCurrent();
-    return true;
+    return _area.deleteCurrent();
 }
 
 bool HierarchyService::delete_subtree(const std::string& node_id)
 {
+    HierarchyWriteFence fence(_area);
+    if (!fence.ready) return false;
+    // Path prefixes identify descendants only in a valid tree.
+    if (!validate_hierarchy().empty()) return false;
     const FieldMap f = get_fields(_area);
     require_core_fields(f);
 
@@ -696,9 +703,8 @@ bool HierarchyService::delete_subtree(const std::string& node_id)
 
     for (const auto& row : rows)
     {
-        if (!goto_rec64(_area, row.recno)) return false;
-        _area.readCurrent();
-        _area.deleteCurrent();
+        if (!_area.gotoRec64(row.recno)) return false;
+        if (!_area.deleteCurrent()) return false;
     }
 
     return true;
@@ -706,29 +712,52 @@ bool HierarchyService::delete_subtree(const std::string& node_id)
 
 bool HierarchyService::rebuild_paths()
 {
+    HierarchyWriteFence fence(_area);
+    if (!fence.ready) return false;
     const FieldMap f = get_fields(_area);
     require_core_fields(f);
 
-    auto roots = fetch_roots_ordered(_area, f);
-    int root_num = 100;
-
-    for (const auto& root : roots)
+    // Index one snapshot by parent. With unique, nonblank IDs, a node can
+    // only be reached once from a root. Unreached rows are orphans or cycles.
+    // Check the whole plan before overwriting even the first path.
+    const auto rows = fetch_all_nodes(_area, f);
+    std::set<std::string> ids;
+    std::map<std::string, std::vector<const HierNode*>> children;
+    for (const auto& row : rows)
     {
-        if (!goto_rec64(_area, root.recno)) return false;
-        _area.readCurrent();
-
-        const std::string root_path = std::to_string(root_num);
-        const std::vector<std::pair<int, std::string>> w{{f.path_key, root_path}};
-        if (!gate_row(_area, w)) return false;
-        if (!write_row(_area, w)) return false;
-
-        if (!_area.writeCurrent()) return false;
-        if (!rebuild_children(_area, f, root.node_id, root_path)) return false;
-
-        root_num += 100;
+        if (row.node_id.empty() || !ids.insert(row.node_id).second) return false;
+        children[row.parent_id].push_back(&row);
     }
 
-    return true;
+    using Step = std::pair<const HierNode*, std::string>;
+    std::vector<Step> plan;
+    plan.reserve(rows.size());
+    const auto width = _area.fields()[f.path_key - 1].length;
+    auto plan_children = [&](const std::string& parent, const std::string& path) {
+        auto it = children.find(parent);
+        if (it == children.end()) return true;
+        auto& siblings = it->second;
+        std::sort(siblings.begin(), siblings.end(),
+                  [](const HierNode* a, const HierNode* b) { return node_sort_less(*a, *b); });
+        int segment = 0;
+        for (const auto* child : siblings)
+        {
+            segment += parent.empty() ? 100 : kSegStep;
+            auto key = parent.empty() ? std::to_string(segment) : join_path(path, format_segment(segment));
+            if (key.size() > width) return false;
+            plan.emplace_back(child, std::move(key));
+        }
+        return true;
+    };
+    if (!plan_children("", "")) return false;
+    for (std::size_t i = 0; i < plan.size(); ++i)
+        if (!plan_children(plan[i].first->node_id, plan[i].second)) return false;
+    if (plan.size() != rows.size()) return false;
+
+    std::vector<PathEdit> edits;
+    for (const auto& [row, path] : plan)
+        edits.push_back({row->recno, {{f.path_key, path}}});
+    return apply_paths(_area, edits);
 }
 
 std::vector<std::string> HierarchyService::validate_hierarchy() const
