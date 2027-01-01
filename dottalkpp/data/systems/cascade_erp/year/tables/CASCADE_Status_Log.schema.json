@@ -1,0 +1,48 @@
+{
+ "version": "1.0",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_NULL",
+ "logical_policy": "ZERO_ONE",
+ "name": "CASCADE_Status_Log",
+ "table": "CASCADE_Status_Log",
+ "description": "One row: the day a paper got a status. Paper is SO, WO, PO or SHIP, and Paper_ID is that table's own number.",
+ "primary_key": [
+  "Log_ID"
+ ],
+ "fields": [
+  {
+   "name": "Log_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "required": true
+  },
+  {
+   "name": "Paper",
+   "type": "C",
+   "length": 4,
+   "required": true
+  },
+  {
+   "name": "Paper_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "required": true
+  },
+  {
+   "name": "Status",
+   "type": "C",
+   "length": 11,
+   "required": true
+  },
+  {
+   "name": "Changed_On",
+   "type": "C",
+   "length": 10,
+   "required": true
+  }
+ ],
+ "relations": []
+}
