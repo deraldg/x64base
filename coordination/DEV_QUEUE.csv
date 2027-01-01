@@ -406,3 +406,5 @@ DQ-0432,The house logo on the public page at x64base.ai,feature,AIF-215,P3,S,,op
 DQ-0433,"Solutions: printed papers, a month sheet, and dates can be typed in forms again",feature,AIF-120,P2,M,,open,,,,2027-01-01,PR 1305,Merged 2026-12-31 PT; done once seen on Grimwood,
 DQ-0434,"GOOGLE: sign in and put a table's events on a calendar of its own, and a button for it in solutions",feature,AIF-223,P2,M,,open,,,,2027-01-01,PR 1306 and PR 1307,Built on Grimwood 2027-01-01 PT; done once tried with a real Google account,
 DQ-0435,Cascade V2: Purchasing posts to the books,feature,AIF-105,P2,M,,open,,,,2027-01-01,PR 1308,Done once seen on Grimwood,
+DQ-0436,"Older set-aside copies of an app give up their indexes, never their tables",fix,AIF-120,P2,S,,open,,,,2027-01-01,PR 1312,,
+DQ-0437,"Optional app pieces step 1: columns Language, Region and Time_Zone in HOUSE_Apps, with their check",feature,AIF-120,P3,S,,done,,,,2027-01-01,PR 1321,,
