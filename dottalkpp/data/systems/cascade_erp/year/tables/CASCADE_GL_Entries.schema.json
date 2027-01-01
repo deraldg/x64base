@@ -1,0 +1,74 @@
+{
+ "version": "1.0",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_NULL",
+ "logical_policy": "ZERO_ONE",
+ "name": "CASCADE_GL_Entries",
+ "table": "CASCADE_GL_Entries",
+ "description": "One header for each journal entry, as GLSETUP() of cascade_erp_gl.dts makes it.",
+ "primary_key": [
+  "Entry_ID"
+ ],
+ "fields": [
+  {
+   "name": "Entry_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "required": true
+  },
+  {
+   "name": "Entry_Date",
+   "type": "C",
+   "length": 10,
+   "required": false
+  },
+  {
+   "name": "Period",
+   "type": "C",
+   "length": 7,
+   "required": false
+  },
+  {
+   "name": "Source_Module",
+   "type": "C",
+   "length": 13,
+   "required": false
+  },
+  {
+   "name": "Source_Ref",
+   "type": "C",
+   "length": 12,
+   "required": false
+  },
+  {
+   "name": "Description",
+   "type": "C",
+   "length": 40,
+   "required": false
+  },
+  {
+   "name": "Total",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "required": false
+  },
+  {
+   "name": "Line_Count",
+   "type": "N",
+   "length": 10,
+   "decimals": 0,
+   "required": false
+  },
+  {
+   "name": "Reversal_Of",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "required": false
+  }
+ ],
+ "relations": []
+}

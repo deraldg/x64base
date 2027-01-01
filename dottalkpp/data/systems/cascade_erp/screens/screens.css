@@ -47,3 +47,13 @@ nav { display: flex; overflow-x: auto; scrollbar-width: none; } nav a { flex: no
   #dial { grid-template-columns: auto 1fr; padding: 8px 16px 2px; gap: 4px 12px; } #days { grid-column: 1 / -1; height: 48px; } #fine { padding: 2px 16px 6px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* the year: orders cross a board, and every item has its shelf */
+#board { position: relative; } .col { position: absolute; padding-top: 14px; } .col h2 { font-size: 16px; white-space: nowrap; } .col p { font-size: 14px; }
+.slip { position: absolute; top: 0; left: 0; display: grid; align-content: center; padding: 0 8px; overflow: hidden; background: var(--bar); border: 1px solid var(--edge); border-left: 4px solid var(--go); color: var(--ink); text-decoration: none; font-size: 13px; line-height: 1.25; white-space: nowrap; transition: transform .45s ease-in-out, opacity .3s, background-color .25s; }
+.slip b { font-size: 14px; font-weight: 600; } .slip:hover { background: var(--pick); z-index: 2; } .slip.bad { border-color: var(--flag); } .slip.bad span { color: var(--flag); font-weight: 600; } .slip.off { opacity: 0; pointer-events: none; visibility: hidden; transition: transform .45s ease-in-out, opacity .3s, visibility 0s .45s; }
+.still .slip { transition: none; } .slim .slip { padding: 0 4px; border-left-width: 3px; font-size: 11px; } .slim .slip b { font-size: 12px; }
+.then { margin-top: 24px; } .day { margin-top: 8px; min-height: 9.5em; align-content: start; } .day dd { font-weight: 400; }
+#shelf { padding: 4px 0; } .item { display: grid; grid-template-columns: 236px 1fr 56px 190px; gap: 6px 18px; align-items: center; margin: 0 -1px; padding: 8px 14px; } .item:nth-child(odd) { background: var(--bar); } .item small { display: block; } .item strong { font-size: 20px; } .item.bad strong, .item.bad .lasts { color: var(--flag); }
+.year { position: relative; height: 52px; } .year svg { display: block; width: 100%; height: 100%; } .year i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); } .year .later { fill: var(--edge); opacity: .55; } .year .sofar { fill: var(--go); } .item.bad .sofar { fill: var(--flag); } .year .least { fill: none; stroke: var(--ink); stroke-dasharray: 5 4; }
+@media (max-width: 800px) { .item { grid-template-columns: 1fr auto; padding: 10px 6px; } .year { grid-area: 2 / 1 / 3 / 3; height: 44px; } .lasts { grid-column: 1 / 3; display: flex; flex-wrap: wrap; gap: 0 12px; } .item .lasts small { display: inline; align-self: center; } }

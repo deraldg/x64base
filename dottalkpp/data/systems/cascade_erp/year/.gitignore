@@ -1,0 +1,3 @@
+# everything scripts/cascade_year.py writes; run it again to rebuild
+data/
+data.old-*/
