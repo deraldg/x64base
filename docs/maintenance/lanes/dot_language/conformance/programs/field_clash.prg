@@ -1,0 +1,6 @@
+DOT 1.0
+CLASS Student FOR TABLE STUDENTS
+    PROPERTY Gpa = 4
+ENDCLASS
+
+? Student.Find(1).GPA
