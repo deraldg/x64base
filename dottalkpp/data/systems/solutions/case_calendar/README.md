@@ -45,6 +45,13 @@ Days and times alone can still tell something to a person who knows the family. 
 shows it. The names are wiped first, and a search through the files after a trial found none. The days stay in the files, in rows that are marked as deleted, until the
 tables are packed or the folder `app` is deleted. An older copy (`app/data.old-...`) and a backup of the computer keep everything they had, names too.
 
+The papers you printed are pages in `app/data/papers`. They have trees on them, and they stay until you delete them.
+
+## Hours and miles on paper
+
+"Print my month", under "What I did", asks for the first and the last day and opens a page in the browser: every visit, meeting and court day that was done, with
+minutes and miles, a total for each case and one for all. Ctrl+P prints it or keeps it as a PDF. No name is on it.
+
 ## How it counts
 
 - A child must be seen again within 30 days after the last visit (`VISITS`), or after the day the case began for them. When only one of the children was there, say

@@ -82,7 +82,7 @@ class Rules:
 
     def rows(self, table, where):
         out = []
-        for c, v in (where or {}).items():
+        for c, v in ((c, v) for c, one in (where or {}).items() for v in (one if isinstance(one, list) else [one])):
             cap, text = self.cap(table, c), self.value(table, v)
             out.append(f"this {cap}" if not self.dev and text == f"[{cap}]" else f"{cap} {'' if BESIDE.match(str(v)) else '= '}{text}")
         return ", ".join(out)
@@ -184,6 +184,8 @@ class Rules:
             return self.node(ends, label(f"{self.cap(table, a['approved by'])} = {t('{me}')}", *([f"{self.cap(table, a['on'])} = today"] if a.get("on") else []), head="Approve in " + self.table(table)), "kept")
         if word == "export":
             return self.node(ends, label(f"rows of {self.table(table)}", self.rows(table, a.get("where")), head=f"Make the file {t(a['file'])}"), "out")
+        if word == "paper":
+            return self.node(ends, label(f"rows of {self.table(table)}", self.rows(table, a.get("where")), head=f"Print {t(a['title'])}"), "out")
         if word == "send":
             if "else" in a:
                 ends = self.check(ends, label(f"Is there an address in {t(a['to'])}?"), a["else"])
@@ -259,6 +261,8 @@ def flow(s, dev):
                     reads[(form, table)] = True
             if "export" in step:
                 files.append((form, "File", step["export"]))
+            if "paper" in step:
+                files.append((form, "Paper", step["paper"]["title"]))
             if "send" in step:
                 files.append((form, "Letter", step["subject"]))
     out.append(f"  subgraph IN[{label(head='What goes in')}]")

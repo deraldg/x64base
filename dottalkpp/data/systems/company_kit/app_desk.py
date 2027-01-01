@@ -96,6 +96,7 @@ class OneAtATime:
 class Desk:
     firm, motto, color = "", "", "#1f5c45"      # the head of a paper
     fiction = ""                    # the first words under a paper: that the company is made up
+    small = " PSAP is not affiliated with or endorsed by SAP SE."      # the last words under a paper
     free_text = ()                  # boxes a quote may be typed in. The others hold a key or a number
 
     def __init__(self, office, asked, papers):
@@ -140,7 +141,7 @@ class Desk:
     def page(self, name, title, body, what):
         path = self.papers / f"{name}.html"
         self.papers.mkdir(parents=True, exist_ok=True)
-        path.write_text(PAGE.format(title=html.escape(title), body=body, what=self.fiction + what, firm=html.escape(self.firm), motto=html.escape(self.motto), color=self.color), encoding="utf-8")
+        path.write_text(PAGE.format(title=html.escape(title), body=body, what=self.fiction + what, firm=html.escape(self.firm), motto=html.escape(self.motto), color=self.color, small=self.small), encoding="utf-8")
         self.pages.append(path)
 
 
@@ -161,7 +162,7 @@ h1{{font-size:1.7rem;margin:0 0 1rem}} .firm{{border-bottom:3px solid {color};pa
 th,td{{padding:.35rem .5rem;vertical-align:top}} td{{border-bottom:1px solid #cdd8d2}} .money th:not(:first-child),.money td:not(:first-child),.ends td:last-child{{text-align:right;font-variant-numeric:tabular-nums}}
 .ends{{width:20rem;margin-left:auto}} .big{{font-weight:700}} small{{color:#4a5a53}} @media print{{body{{margin:0}}}}</style>
 <div class=firm><b>{firm}</b><br>{motto}</div>
-<h1>{title}</h1>{body}<p><small>{what} PSAP is not affiliated with or endorsed by SAP SE.</small></html>
+<h1>{title}</h1>{body}<p><small>{what}{small}</small></html>
 """
 
 

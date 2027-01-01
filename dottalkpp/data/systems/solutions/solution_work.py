@@ -32,6 +32,7 @@ from pathlib import Path
 from company_kit import app_desk
 from company_kit.steps import Refused, literal
 from solution_export import Files, rows_in
+from solution_paper import Papers, body_of
 from solution_send import Letters
 
 HOLE = re.compile(r"\{(new \w+\.\w+|today[+-]\d+|\w+)\}")
@@ -138,6 +139,7 @@ def account():
 class Desk(app_desk.Desk):
     plan: dict = {}
     app = Path()
+    small = ""                      # the last words under a sample company's paper are about PSAP, and a solution is not
 
     def steps(self, _today):
         return {form: (lambda form=form: self.follow(form)) for form in self.plan["forms"]}
@@ -166,6 +168,7 @@ class Desk(app_desk.Desk):
         trial = not home.is_relative_to(self.app)
         files = Files((home if trial else self.app) / "out", office.data)       # a case is tried on a copy, and its files go away with it
         letters = Letters((home if trial else self.app) / "outbox")
+        papers = Papers(self)
         ask = lambda select: [[None if v == "<UNMATCHED>" else v for v in row] for row in office.data.ask(select, [q for q, _rows in noted])]  # noqa: E731
         for name, box in boxes.items():
             typed = self[name].strip() or box["if_empty"]
@@ -235,6 +238,12 @@ class Desk(app_desk.Desk):
             elif "export" in step:
                 if not files.add(words(step["export"]), step["map"], sql(step["select"]), [q for q, _rows in noted]) and step["none"]:
                     raise Refused(words(step["none"]))
+            elif "paper" in step:
+                about = step["paper"]
+                rows = [[value(v or "", kind, head, 1e15) for v, kind, head in zip(row, about["kinds"], about["heads"])] for row in ask(sql(step["select"]))]
+                if not rows:
+                    raise Refused(words(step["none"]))
+                papers.add(words(about["title"]), body_of(about | dict(text=words(about["text"])), rows, spoken), len(rows))
             elif "send" in step:
                 to = words(step["send"]) if "{" not in step["send"] or hole(HOLE.fullmatch(step["send"])) else ""
                 if not to:
@@ -292,8 +301,8 @@ class Desk(app_desk.Desk):
                         raise Refused(f"There is already one with the number {twice[1]}") from None
                     raise
             if office.data.only_try:
-                return ["Only tried. Nothing was written. It would do this:", "", *said, *(f"{rows_in(n)}: {name}" for _part, name, n in files.made), *(f"Letter to {to}" for _draft, to in letters.made)]
-            return said + files.finish() + letters.finish()
+                return ["Only tried. Nothing was written. It would do this:", "", *said, *(f"{rows_in(n)}: {name}" for _part, name, n in files.made), *(f"Letter to {to}" for _draft, to in letters.made), *(line for *_, line in papers.made)]
+            return said + files.finish() + letters.finish() + papers.finish()
         finally:
             files.drop()
             letters.drop()
@@ -311,5 +320,5 @@ def main(app: Path) -> int:
     plan = json.loads((app / "plan.json").read_text(encoding="utf-8"))
     typed = tuple(name for f in plan["forms"].values() for name, box in f["boxes"].items() if box["kind"] == "text" and not box["choice"])
     office = type("ThisOffice", (Office,), {"T": plan["tables"]})
-    desk = type("ThisDesk", (Desk,), {"plan": plan, "free_text": typed, "app": app})
+    desk = type("ThisDesk", (Desk,), {"plan": plan, "free_text": typed, "app": app, "firm": plan["solution"]})
     return app_desk.main(desk, office, Path(__file__).resolve().parents[2])
