@@ -825,7 +825,8 @@ are in sec. 9.
   apart, so calls use no script depth. The refusal keeps the words
   "DOTSCRIPT: nesting limit reached", which LabTalk matches. The
   `nesting_limit:` contract line changed in the same commit.
-- **Open for the owner (G6): the value 16.** The build plan asks for the same
+- **The value 16 (G6).** Open for the owner when M4 was written; the owner
+  confirmed 16 as final on 2026-12-31. The build plan asks for the same
   named-constant discipline and gives no number. Subscripts still nest on the
   C++ stack, and so does a call made from a subscript that a body runs. On a
   Linux build without optimization, 16 levels that each passed through a loop

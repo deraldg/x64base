@@ -2838,7 +2838,17 @@ enum class MessageId {
     SqlEraseRowFailed,
     // 2026-12-30, AIF-220: DO prefers .prg; DOTSCRIPT is .dts only. APPENDED.
     DoFallbackToDts,
-    DotscriptPrgRefused
+    DotscriptPrgRefused,
+    // 2026-12-31, AIF-222: DEFCMD/DEFFN refusals that were literal strings. APPENDED.
+    DefcmdProtectedBuiltin,
+    DefcmdExistsNonScratch,
+    DefcmdShortcutName,
+    UndefcmdNoScratch,
+    DeffnBuiltinFunction,
+    DeffnDefineFailed,
+    UndeffnBuiltinFunction,
+    UndeffnOtherOrigin,
+    UndeffnNoCustom
 };
 
 struct MessageDef {

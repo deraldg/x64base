@@ -44,9 +44,11 @@
 //   followed by any trailing arguments.
 //   DEFCMD refuses to shadow a protected built-in and refuses to overwrite any
 //   pre-existing non-scratch command. Redefining your own scratch command is OK.
-//   The opt-in form also refuses a name that is a built-in shortcut, because the
-//   dispatcher expands shortcuts before it looks up a command. The legacy forms
-//   do not make this check.
+//   Every DEFCMD form, opt-in and legacy, refuses a name that is a built-in
+//   shortcut, because the dispatcher expands shortcuts before it looks up a
+//   command (AIF-222).
+//   The DEFCMD and UNDEFCMD refusals are message ids DEFCMD_PROTECTED_BUILTIN,
+//   DEFCMD_EXISTS_NON_SCRATCH, DEFCMD_SHORTCUT_NAME and UNDEFCMD_NO_SCRATCH.
 //   An opt-in body is one command line, so a body that opens SCAN, LOOP, WHILE
 //   or UNTIL is refused at definition.
 //   Nested opt-in DEFCMD runs stop at DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH
@@ -69,6 +71,8 @@
 #include "cli/dotscript_functions.hpp"
 #include "cli/ai_devtools_policy.hpp"   // dormant AI dev-tools permission gate
 #include "shortcut_resolver.hpp"
+#include "cli/command_output.hpp"
+#include "help/helpdata_messages.hpp"
 
 #include <iostream>
 #include <map>
@@ -76,6 +80,8 @@
 #include <string>
 
 namespace {
+
+using dottalk::helpdata::MessageId;
 
 struct ScratchEntry {
     bool opt_in = false;
@@ -162,24 +168,21 @@ void cmd_DEFCMD(xbase::DbArea&, std::istringstream& iss)
 
         // Guard 1: never shadow a protected built-in.
         if (dli::registry().is_protected(key)) {
-            std::cout << "DEFCMD: '" << key
-                      << "' is a protected built-in; cannot redefine.\n";
+            cli::cmdout::print_message(MessageId::DefcmdProtectedBuiltin, {{"name", key}});
             return;
         }
 
         // Guard 2: never clobber a pre-existing command that we did not create.
         const bool ours = scratch_store().count(key) != 0;
         if (!ours && dli::registry().registration_info(key).has_value()) {
-            std::cout << "DEFCMD: '" << key
-                      << "' already exists as a non-scratch command; refusing to overwrite.\n";
+            cli::cmdout::print_message(MessageId::DefcmdExistsNonScratch, {{"name", key}});
             return;
         }
 
-        // Guard 3 (opt-in only): the dispatcher expands shortcuts before it looks
-        // up a command, so an opt-in command named after a shortcut would never run.
+        // Guard 3: the dispatcher expands shortcuts before it looks up a
+        // command, so a command named after a shortcut would never run.
         if (cli::ShortcutResolver::is_shortcut(key)) {
-            std::cout << "DEFCMD: " << key
-                      << " is a built-in shortcut and cannot be redefined.\n";
+            cli::cmdout::print_message(MessageId::DefcmdShortcutName, {{"name", key}});
             return;
         }
 
@@ -218,16 +221,21 @@ void cmd_DEFCMD(xbase::DbArea&, std::istringstream& iss)
 
     // Guard 1: never shadow a protected built-in.
     if (dli::registry().is_protected(key)) {
-        std::cout << "DEFCMD: '" << key
-                  << "' is a protected built-in; cannot redefine.\n";
+        cli::cmdout::print_message(MessageId::DefcmdProtectedBuiltin, {{"name", key}});
         return;
     }
 
     // Guard 2: never clobber a pre-existing command that we did not create.
     const bool ours = scratch_store().count(key) != 0;
     if (!ours && dli::registry().registration_info(key).has_value()) {
-        std::cout << "DEFCMD: '" << key
-                  << "' already exists as a non-scratch command; refusing to overwrite.\n";
+        cli::cmdout::print_message(MessageId::DefcmdExistsNonScratch, {{"name", key}});
+        return;
+    }
+
+    // Guard 3 (AIF-222): the legacy forms make the same shortcut check as the
+    // opt-in form, so no DEFCMD form can define a name a shortcut hides.
+    if (cli::ShortcutResolver::is_shortcut(key)) {
+        cli::cmdout::print_message(MessageId::DefcmdShortcutName, {{"name", key}});
         return;
     }
 
@@ -299,7 +307,7 @@ void cmd_UNDEFCMD(xbase::DbArea&, std::istringstream& iss)
     auto& store = scratch_store();
     const auto it = store.find(key);
     if (it == store.end()) {
-        std::cout << "UNDEFCMD: no scratch command named '" << key << "'.\n";
+        cli::cmdout::print_message(MessageId::UndefcmdNoScratch, {{"name", key}});
         return;
     }
 
