@@ -2,7 +2,7 @@
 # @dottalk.file v1
 # subsystem: gui
 # layer: test
-# owns: proof that Cascade V2's files are the ones its generator writes, and that its tables hold V1's rows and empty stubs
+# owns: proof that Cascade V2's files are the ones its generator writes, and that its tables hold V1's rows, the sample rows and empty stubs
 # project: project.x64base.runtime
 # lane: AIF-105
 # owner: member.derald
@@ -11,7 +11,7 @@
 
     python cascade_modules_test.py               the files are what generate_modules.py writes (1 second)
     python cascade_modules_test.py <dottalkpp>   also builds the app's tables in a temporary folder: every V1 table has
-                                                 V1's values, every stub is empty and takes a row, and the accounting
+                                                 V1's values, every other table is empty or has its sample rows, and takes a row, and the accounting
                                                  periods (cascade_erp_gl.dts) set up beside them
 Nothing is written in the tree.
 """
@@ -85,13 +85,14 @@ if len(sys.argv) > 1:
         check(len(old) == 43 and not wrong, f"{len(old)} tables and reports of V1 have V1's values, keys and all", ", ".join(wrong[:5]))
 
         lines = list(at)
+        have = {t: len(g.ROWS.get(t, ())) for t in g.STUB}
         for t in g.STUB:
             lines += [f"USE CASCADE_{t}", f'? "HAS {t} " + STR(RECCOUNT())', "APPEND BLANK", f'? "NOW {t} " + STR(RECCOUNT()) + " " + STR({g.key_of(t)})', "CLOSE ALL"]
         said = [line.removeprefix(". ").split() for line in run(engine, tmp / "stubs.dts", lines).splitlines()]
-        full = [t for t in g.STUB if ["HAS", t, "0"] not in said]
-        check(not full, f"{len(stubs)} stubs start empty", ", ".join(full[:5]))
-        stuck = [t for t in g.STUB if ["NOW", t, "1", "1"] not in said]
-        check(not stuck, "each takes a row, and gives it the key 1", ", ".join(stuck[:5]))
+        full = [t for t in g.STUB if ["HAS", t, str(have[t])] not in said]
+        check(not full, f"{len(g.EMPTY)} tables start empty, and {len(g.ROWS)} with their sample rows", ", ".join(full[:5]))
+        stuck = [t for t in g.STUB if ["NOW", t, str(have[t] + 1), str(have[t] + 1)] not in said]
+        check(not stuck, "each takes a row, and gives it the next key", ", ".join(stuck[:5]))
 
         (dbf / "CASCADE_GL_COPY.txt").write_text("a copy\n", encoding="utf-8")
         said = run(engine, tmp / "gl.dts", at + ["DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLSETUP()", "? GLCHECK()"])

@@ -20,11 +20,16 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 41,4,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
 42,4,20,&About Cascade V2,,help.about,,The version of the app and the engine
 5,0,40,&Modules,,,,
+6,0,35,&Supply chain,,,,
+601,6,10,Make a supply plan...,,work.form,PLAN,"Works out what to make and buy from the stock, the open orders and a forecast"
+602,6,20,Turn a planned order into a real one...,,work.form,ORDER,What we buy becomes a purchase order to the vendor we prefer
+603,6,30,Send goods to another warehouse...,,work.form,SEND,Takes the goods off one warehouse's stock
+604,6,40,Goods have arrived...,,work.form,ARRIVED,Puts all of a transfer on the shelves of the warehouse it was sent to
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
 52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices and returns (partly a stub)"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, purchase orders and what we owe (partly a stub)"
 54,5,40,Material management,Ctrl+3,open.screen,MATERIALS,"Items, warehouses, bins, lots and stock counts (partly a stub)"
-55,5,50,Supply chain,Ctrl+4,open.screen,SUPPLY,"Forecasts, supply plans, transfers between warehouses and freight (stub)"
+55,5,50,Supply chain,Ctrl+4,open.screen,SUPPLY,"Forecasts, supply plans, transfers between warehouses and freight"
 56,5,60,Production,Ctrl+5,open.screen,PRODUCTION,"Bills of material, work centers, work orders and the shop's schedule (partly a stub)"
 57,5,70,Quality,Ctrl+6,open.screen,QUALITY,"Tests, results, and what is done when something is wrong (partly a stub)"
 58,5,80,Maintenance,Ctrl+7,open.screen,MAINTENANCE,"Machines, the service they need and repairs (stub)"
