@@ -45,6 +45,11 @@
 //   Theme         its colors: a row of HOUSE_Themes, the table beside this one, by its
 //                 Theme_ID; empty = the program's own. The web page and the
 //                 desktop programs read them (gui/web/lib/theme.js, uidef_paint.hpp)
+//   Language, Region, Time_Zone  three optional pieces (owner 2027-01-01 PT): the value
+//                 is where the app starts, and empty = the app has not got the piece.
+//                 auto = from the person's computer or browser; else one such as it,
+//                 de-DE and America/Los_Angeles. They are checked here; no program
+//                 reads them yet. A table made before them is still read
 #pragma once
 
 #include <string>
@@ -56,7 +61,8 @@ namespace uidef::app {
 
 struct App {
     std::string id, title, about, program, folder, tables, table_list, keys, indexes, captions, menu,
-        screens, work, first_action, first_target, theme;
+        screens, work, first_action, first_target, theme,
+        language, region, time_zone;
 };
 
 struct Apps {
@@ -78,6 +84,9 @@ std::string screens_path(const App& app, const std::string& data_root);
 
 // What is wrong with Theme, by the table of themes at path; empty = nothing.
 std::string theme_problem(const App& app, const std::string& path);
+
+// What is wrong with Language, Region and Time_Zone, a sentence each.
+std::vector<std::string> piece_problems(const App& app);
 
 // Where the table of its work forms is; empty when Work is.
 std::string work_path(const App& app, const std::string& data_root);

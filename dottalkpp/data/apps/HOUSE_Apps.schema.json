@@ -23,6 +23,9 @@
     { "name": "Work",         "type": "C", "length": 40,  "required": false },
     { "name": "First_Action", "type": "C", "length": 24,  "required": false },
     { "name": "First_Target", "type": "C", "length": 80,  "required": false },
-    { "name": "Theme",        "type": "C", "length": 16,  "required": false }
+    { "name": "Theme",        "type": "C", "length": 16,  "required": false },
+    { "name": "Language",     "type": "C", "length": 16,  "required": false },
+    { "name": "Region",       "type": "C", "length": 16,  "required": false },
+    { "name": "Time_Zone",    "type": "C", "length": 40,  "required": false }
   ]
 }

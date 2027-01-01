@@ -12,10 +12,13 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <exception>
 #include <iterator>
 #include <sstream>
 #include <utility>
 
+#include "help/helpdata_messages.hpp"
 #include "uidef_rows.hpp"
 
 namespace uidef::app {
@@ -26,7 +29,7 @@ std::string lower(std::string s) {
     return s;
 }
 
-struct Column { const char* name; std::string App::*value; };
+struct Column { const char* name; std::string App::*value; bool optional = false; };   // optional: an older table has not got it
 const Column kColumns[] = {
     {"App_ID", &App::id}, {"Title", &App::title}, {"About", &App::about}, {"Program", &App::program},
     {"Folder", &App::folder}, {"Tables", &App::tables}, {"Table_List", &App::table_list},
@@ -34,6 +37,7 @@ const Column kColumns[] = {
     {"Work", &App::work},
     {"First_Action", &App::first_action}, {"First_Target", &App::first_target},
     {"Theme", &App::theme},
+    {"Language", &App::language, true}, {"Region", &App::region, true}, {"Time_Zone", &App::time_zone, true},
 };
 
 // A folder in the row is inside the data root: no drive, no way out of it.
@@ -44,17 +48,48 @@ bool inside(const std::string& folder) {
     return true;
 }
 
+// de-DE or zh-Hant-TW: a language, maybe a script, and a country.
+bool is_region(const std::string& s) {
+    std::vector<std::string> parts;
+    std::istringstream in(s);
+    for (std::string part; std::getline(in, part, '-');) parts.push_back(part);
+    const auto all = [](const std::string& p, std::size_t from, char a, char z) {
+        return std::all_of(p.begin() + static_cast<std::ptrdiff_t>(from), p.end(), [&](char c) { return c >= a && c <= z; });
+    };
+    if (s.empty() || s.back() == '-' || parts.size() < 2 || parts.size() > 3) return false;
+    const std::string &language = parts.front(), &country = parts.back();
+    if (language.size() < 2 || language.size() > 3 || !all(language, 0, 'a', 'z')) return false;
+    if (country.size() != 2 || !all(country, 0, 'A', 'Z')) return false;
+    return parts.size() == 2 || (parts[1].size() == 4 && parts[1][0] >= 'A' && parts[1][0] <= 'Z' && all(parts[1], 1, 'a', 'z'));
+}
+
+// Is this a zone's IANA name, by the system's own list? A compiler or a system without
+// the list can't say: then only how it is written counts.
+bool is_zone(const std::string& s) {
+#if defined(_MSC_VER) || (defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE >= 13)
+    bool listed = false;
+    try {
+        listed = !std::chrono::get_tzdb().zones.empty();
+        if (listed) return std::chrono::locate_zone(s) != nullptr;
+    } catch (const std::exception&) {
+        if (listed) return false;
+    }
+#endif
+    return s == "UTC" || (s.find('/') != std::string::npos && s.front() != '/' && s.back() != '/' &&
+                          std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isalnum(c) || c == '/' || c == '_' || c == '-' || c == '+'; }));
+}
+
 } // namespace
 
 Apps read(const std::string& path) {
     Apps out;
     std::vector<std::string> need;
-    for (const auto& c : kColumns) need.push_back(lower(c.name));
+    for (const auto& c : kColumns) if (!c.optional) need.push_back(lower(c.name));
     const auto found = uidef::rows::read(path, "table of apps", need);
     out.error = found.error;
     for (const auto& r : found.rows) {
         App a;
-        for (const auto& c : kColumns) a.*(c.value) = r.at(lower(c.name));
+        for (const auto& c : kColumns) if (const auto v = r.find(lower(c.name)); v != r.end()) a.*(c.value) = v->second;
         if (!a.id.empty()) out.all.push_back(std::move(a));
     }
     if (out.error.empty() && out.all.empty()) out.error = "The table of apps " + path + " has no app in it.";
@@ -90,6 +125,29 @@ std::string theme_problem(const App& app, const std::string& path) {
     return "Theme: there is no theme \"" + app.theme + "\". The themes are: " + all + ".";
 }
 
+std::vector<std::string> piece_problems(const App& app) {
+    namespace help = dottalk::helpdata;
+    std::vector<std::string> out;
+    const auto set = [](const std::string& s) { return !s.empty() && s != "auto"; };
+    if (set(app.language)) {
+        const std::string code = help::normalize_locale(app.language);
+        if (help::is_reserved_locale(code)) {
+            out.push_back("Language: there are no texts in \"" + app.language + "\" yet.");
+        } else if (!help::is_supported_locale(code)) {
+            std::string all;
+            for (const auto& l : help::available_locales()) all += ", " + l;
+            out.push_back("Language: there is no language \"" + app.language + "\". It can be auto" + all + ".");
+        } else if (code != app.language) {
+            out.push_back("Language: write \"" + code + "\", not \"" + app.language + "\".");
+        }
+    }
+    if (set(app.region) && !is_region(app.region))
+        out.push_back("Region must be auto, or a language and a country such as de-DE, not \"" + app.region + "\".");
+    if (set(app.time_zone) && !is_zone(app.time_zone))
+        out.push_back("Time_Zone must be auto, UTC or a zone's name such as America/Los_Angeles, not \"" + app.time_zone + "\".");
+    return out;
+}
+
 std::string work_path(const App& app, const std::string& data_root) {
     return app.work.empty() ? std::string() : data_root + "/" + app.folder + "/work/" + app.work + ".dbf";
 }
@@ -123,6 +181,7 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
 
     if (!app.work.empty() && (compiled(app) || app.screens.empty()))
         out.push_back("Work: only a house_app with a table of Screens can have work forms.");
+    for (const auto& s : piece_problems(app)) out.push_back(s);
 
     const std::string action = lower(app.first_action);
     if (action.empty() && has_screens(app)) return out;   // it starts on its form, or first page
