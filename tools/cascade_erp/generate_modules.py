@@ -21,8 +21,8 @@ from V1's own schemas and CSV rows, plus the stub tables below.
 A STUB is an empty table with its key and its links, a tab that shows it, and nothing
 else: no form, no rule, no posting. A table stops being a stub when something uses it:
 then its name goes in BUILT. Supply chain got there first (owner "continue" 2026-12-31),
-then Purchasing ("next", the same day) and Sales' orders, shipments and invoices (2027-01-01):
-their rules are cascade_supply.py, cascade_purchasing.py and cascade_sales.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
+then Purchasing ("next", the same day), and Sales' orders and Production's work orders (2027-01-01):
+their rules are cascade_supply.py, cascade_purchasing.py, cascade_sales.py and cascade_production.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
 
 NAMES. Plain words of the trade: Human resources (HR), Material management, Production.
 No module codes (two-letter short names), and no table or field named after another
@@ -153,9 +153,9 @@ def book_rows():
     """The books V2 starts with: V1's journal, a head for each of its entries, the months, and the accounts that the forms post to.
 
     V1's own books have only some of its purchasing: the goods of one order, and two payments. Of its sales they have two invoices, one payment, and the
-    cost of an order that had not left. So two entries catch up with its other papers, worked out from V1's rows here. From then on the accounts of
-    purchasing and sales can be compared with the papers at any time (v_Books_Match)."""
-    stock, payable, cash, receivable, sales, cost, wait = 3, 6, 1, 2, 8, 9, len(v1_rows("GL_Accounts")) + 1
+    cost of an order that had not left; and of its work orders one round amount of parts. So three entries catch up with its other papers, worked out
+    from V1's rows here. From then on the accounts of purchasing, sales and production can be compared with the papers at any time (v_Books_Match)."""
+    stock, payable, cash, receivable, sales, cost, process, scrap, work, wait = 3, 6, 1, 2, 8, 9, 4, 11, 12, len(v1_rows("GL_Accounts")) + 1
     f = lambda r, n: float(r[n] or 0)  # noqa: E731
     journal, orders, invoices = v1_rows("GL_Journal"), {r["PO_ID"]: r["PO_Number"] for r in v1_rows("Purchase_Orders")}, {r["AP_Invoice_ID"]: r for r in v1_rows("AP_Invoices")}
     price = {r["POLine_ID"]: f(r, "Unit_Price") for r in v1_rows("PO_Lines")}
@@ -172,8 +172,14 @@ def book_rows():
     sold = [(receivable, sum(f(r, "Total_Amount") - f(r, "Amount_Paid") for r in bills.values()) - in_books(receivable)),
             (cash, sum(f(r, "Amount") for r in v1_rows("AR_Payments") if bills[r["AR_Invoice_ID"]]["Invoice_Number"] not in posted)),
             (sales, -sum(f(r, "Total_Amount") for r in bills.values()) - in_books(sales)), (stock, -gone), (cost, gone)]
+    # the parts given to work orders, those that are in no finished or scrapped piece yet (as cascade_production.py counts them), and the pieces
+    jobs, each = {r["WO_ID"]: r for r in v1_rows("Work_Orders")}, lambda r: f(items[r["Item_ID"]], "Standard_Cost")
+    given = sum(f(r, "Qty_Issued") * each(r) for r in v1_rows("WO_Materials"))
+    open_parts = sum(max(0.0, f(r, "Qty_Issued") - f(r, "Qty_Required") * (f(j, "Qty_Completed") + f(j, "Qty_Scrapped")) / f(j, "Qty_Ordered")) * each(r) for r in v1_rows("WO_Materials") for j in [jobs[r["WO_ID"]]])
+    good, bad = (sum(f(j, q) * each(j) for j in jobs.values()) for q in ("Qty_Completed", "Qty_Scrapped"))
+    built = [(process, open_parts - in_books(process)), (stock, good - given - in_books(stock, "MANUFACTURING")), (scrap, bad), (work, given - open_parts - good - bad)]
     day, more = "2026-03-31", []
-    for ref, about, some in (("CATCH-UP", "V1's papers not in its books", lines), ("CATCH-SALES", "V1's sales not in its books", sold)):
+    for ref, about, some in (("CATCH-UP", "V1's papers not in its books", lines), ("CATCH-SALES", "V1's sales not in its books", sold), ("CATCH-MAKE", "V1's work not in its books", built)):
         some = [(a, round(v, 2)) for a, v in some]
         if abs(sum(v for _a, v in some)) > .004:
             raise SystemExit(f"REFUSED: the entry {ref} does not balance: {some}")
@@ -188,7 +194,8 @@ def book_rows():
         "GL_Periods": [[n, f"{m:%Y-%m}", str(m), str((m + dt.timedelta(31)).replace(day=1) - dt.timedelta(1)), "OPEN", "", ""] for n, m in enumerate(months, 1)],
         "Posting_Rules": [[1, "STOCK", "Goods on our shelves", stock], [2, "TO_INVOICE", "Goods we accepted, until the vendor's invoice comes", wait],
                           [3, "PAYABLE", "What we owe vendors", payable], [4, "CASH", "Money we pay with", cash], [5, "RECEIVABLE", "What customers owe us", receivable],
-                          [6, "SALES", "What we invoiced customers for", sales], [7, "COST", "What the goods we shipped had cost us", cost]]}
+                          [6, "SALES", "What we invoiced customers for", sales], [7, "COST", "What the goods we shipped had cost us", cost], [8, "PROCESS", "Parts in work orders that are not finished", process],
+                          [9, "SCRAP", "Pieces that were scrapped", scrap], [10, "WORK", "The work in what we make, and differences", work]]}
 
 
 MORE, _BOOKS = book_rows()      # MORE: rows V2 adds to V1's own in a table of V1's
@@ -199,7 +206,8 @@ ADD_ROWS = {"Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules"}
 _GONE = "(SELECT SO_ID, SUM(Qty_Shipped * Unit_Price * (1 - Discount_Pct / 100)) AS Q FROM CASCADE_SO_Lines GROUP BY SO_ID)"
 _SUM = "(SELECT {0} AS Item_ID, SUM({1}) AS Q FROM {2} GROUP BY {0})"
 _BOOK = "COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END"
-_PAPER = "COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) + COALESCE(c.Q, 0) + COALESCE(s.Q, 0)"
+_PAPER = "COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) + COALESCE(c.Q, 0) + COALESCE(s.Q, 0) + COALESCE(w.Q, 0)"
+_DONE = "(w.Qty_Completed + w.Qty_Scrapped)"
 VIEWS = {
     "v_Supply_Plans": ("The plans, the newest first", [
         ("Plan_ID", "key", "Plan"), ("Plan_Name", "c40", "Name"), ("Status", "c12", "Status"), ("Forecast_ID", "key", "Forecast ID"), ("Forecast_Name", "c40", "Forecast"), ("Run_Date", "d", "First day"),
@@ -230,6 +238,24 @@ VIEWS = {
         "FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID "
         "LEFT JOIN " + _GONE + " l ON l.SO_ID = o.SO_ID "
         "LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID WHERE o.Status <> 'DRAFT' ORDER BY SO_Number"),
+    "v_Production_Runs": ("Each work order: its pieces, its hours, and its money at standard cost", [
+        ("WO_Number", "c9", "Run"), ("SKU", "c13", "SKU"), ("Status", "c11", "Status"), ("Due_Date", "d", "Due"), ("Ordered", "qty", "Ordered"), ("Good", "qty", "Good"), ("Scrapped", "qty", "Scrapped"),
+        ("Hours", "qty", "Hours"), ("Hours_Cost", "money", "Hours at center rates"), ("Parts_Cost", "money", "Parts given"), ("Made_Value", "money", "Value made"), ("Scrap_Value", "money", "Value scrapped")],
+        "SELECT w.WO_Number, i.SKU, w.Status, w.Due_Date, w.Qty_Ordered AS Ordered, w.Qty_Completed AS Good, w.Qty_Scrapped AS Scrapped, COALESCE(o.H, 0) AS Hours, COALESCE(o.C, 0) AS Hours_Cost, "
+        "COALESCE(m.C, 0) AS Parts_Cost, w.Qty_Completed * i.Standard_Cost AS Made_Value, w.Qty_Scrapped * i.Standard_Cost AS Scrap_Value FROM CASCADE_Work_Orders w JOIN CASCADE_Items i ON i.Item_ID = w.Item_ID "
+        "LEFT JOIN (SELECT x.WO_ID, SUM(x.Actual_Hours) AS H, SUM(x.Actual_Hours * c.Hourly_Rate) AS C FROM CASCADE_WO_Operations x JOIN CASCADE_Work_Centers c ON c.Center_ID = x.Center_ID GROUP BY x.WO_ID) o ON o.WO_ID = w.WO_ID "
+        "LEFT JOIN (SELECT x.WO_ID, SUM(x.Qty_Issued * p.Standard_Cost) AS C FROM CASCADE_WO_Materials x JOIN CASCADE_Items p ON p.Item_ID = x.Item_ID GROUP BY x.WO_ID) m ON m.WO_ID = w.WO_ID "
+        "WHERE w.Status <> 'DRAFT' ORDER BY WO_Number"),
+    "v_WO_Materials": ("What a work order needs, with names, and what it was not given yet", [
+        ("WO_Material_ID", "key", "Line ID"), ("WO_ID", "key", "WO ID"), ("WO_Number", "c9", "Work order"), ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Qty_Required", "qty", "Needed"),
+        ("Qty_Issued", "qty", "Given"), ("Missing", "qty", "Still missing"), ("Warehouse_Name", "c20", "From")],
+        "SELECT m.WO_Material_ID, m.WO_ID, w.WO_Number, i.SKU, i.Description, m.Qty_Required, m.Qty_Issued, m.Qty_Required - m.Qty_Issued AS Missing, h.Warehouse_Name FROM CASCADE_WO_Materials m "
+        "JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID LEFT JOIN CASCADE_Warehouses h ON h.Warehouse_ID = m.Warehouse_ID ORDER BY WO_Material_ID"),
+    "v_WO_Operations": ("The steps of a work order, with names", [
+        ("WO_Op_ID", "key", "Line ID"), ("WO_ID", "key", "WO ID"), ("Center_ID", "key", "Center ID"), ("WO_Number", "c9", "Work order"), ("Step_Number", "n", "Step"), ("Operation", "c20", "What is done"),
+        ("Center_Name", "c16", "Work center"), ("Status", "c11", "Status"), ("Actual_Hours", "qty", "Hours"), ("Qty_Good", "qty", "Good"), ("Qty_Scrap", "qty", "Scrapped")],
+        "SELECT o.WO_Op_ID, o.WO_ID, o.Center_ID, w.WO_Number, o.Step_Number, r.Operation, c.Center_Name, o.Status, o.Actual_Hours, o.Qty_Good, o.Qty_Scrap FROM CASCADE_WO_Operations o "
+        "JOIN CASCADE_Work_Orders w ON w.WO_ID = o.WO_ID LEFT JOIN CASCADE_Routings r ON r.Routing_ID = o.Routing_ID LEFT JOIN CASCADE_Work_Centers c ON c.Center_ID = o.Center_ID ORDER BY WO_Op_ID"),
     "v_Request_Lines": ("What was asked for, with names, and the order it is on", [
         ("Request_Line_ID", "key", "Line ID"), ("Request_ID", "key", "Request ID"), ("PO_ID", "key", "PO ID"), ("Request_Number", "c20", "Request"), ("Line_Number", "n", "Line"), ("SKU", "c13", "SKU"),
         ("Description", "c28", "Description"), ("Qty_Requested", "qty", "How many"), ("PO_Number", "c9", "On order")],
@@ -247,7 +273,7 @@ VIEWS = {
         ("Description", "c28", "Description"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit")],
         "SELECT e.Entry_ID, j.Entry_Date, j.Source_Module, j.Source_Ref, a.Account_Code, a.Account_Name, j.Description, j.Debit, j.Credit FROM CASCADE_GL_Journal j "
         "JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref JOIN CASCADE_GL_Accounts a ON a.Account_ID = j.Account_ID ORDER BY Entry_ID DESC, j.Journal_ID"),
-    "v_Books_Match": ("What the books say of purchasing and sales, beside what their papers add up to", [
+    "v_Books_Match": ("What the books say of purchasing, sales and production, beside what their papers add up to", [
         ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"), ("Used_For", "c60", "What it is"), ("In_Books", "money", "In the books"), ("By_Papers", "money", "By the papers"), ("Difference", "money", "Difference")],
         "SELECT a.Account_Code, a.Account_Name, r.Used_For, " + _BOOK + " AS In_Books, " + _PAPER + " AS By_Papers, " + _BOOK + " - (" + _PAPER + ") AS Difference FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID "
         "LEFT JOIN (SELECT Account_ID, SUM(Credit - Debit) AS Q FROM CASCADE_GL_Journal GROUP BY Account_ID) j ON j.Account_ID = r.Account_ID "
@@ -256,7 +282,10 @@ VIEWS = {
         "LEFT JOIN (SELECT 'TO_INVOICE' AS Code, SUM(Total_Amount) AS Q FROM CASCADE_AP_Invoices) i ON i.Code = r.Rule_Code "
         "LEFT JOIN (SELECT 'RECEIVABLE' AS Code, SUM(Total_Amount - Amount_Paid) AS Q FROM CASCADE_AR_Invoices) c ON c.Code = r.Rule_Code "
         "LEFT JOIN (SELECT 'SALES' AS Code, SUM(Total_Amount) AS Q FROM CASCADE_AR_Invoices) s ON s.Code = r.Rule_Code "
-        "WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES') ORDER BY Account_Code"),
+        "LEFT JOIN (SELECT 'PROCESS' AS Code, SUM(CASE WHEN w.Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED') AND m.Qty_Issued * w.Qty_Ordered > m.Qty_Required * " + _DONE + " "
+        "THEN ROUND((m.Qty_Issued - m.Qty_Required * " + _DONE + " / w.Qty_Ordered) * i.Standard_Cost, 2) ELSE 0 END) AS Q FROM CASCADE_WO_Materials m "
+        "JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID) w ON w.Code = r.Rule_Code "
+        "WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'PROCESS') ORDER BY Account_Code"),
     "v_Supply_Outlook": ("What we have, what is coming and what is asked for", [
         ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Usable", "qty", "On hand, not on hold"), ("Buying", "qty", "On purchase orders"), ("Making", "qty", "On work orders"),
         ("Sold", "qty", "Asked for by customers"), ("Planned", "qty", "Planned, not ordered yet"), ("Reorder_Point", "qty", "Reorder point")],
@@ -269,7 +298,7 @@ VIEWS = {
         "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Planned", "CASCADE_Planned_Orders x JOIN CASCADE_Supply_Plans h ON h.Plan_ID = x.Plan_ID WHERE h.Status = 'CURRENT' AND x.Status = 'PLANNED'") + " n ON n.Item_ID = i.Item_ID "
         "WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU"),
 }
-SHOWN_AS = {t: "v_" + t for t in ("Supply_Plans", "Planned_Orders", "PO_Lines", "SO_Lines", "Request_Lines")}      # a table whose lists are shown through a view
+SHOWN_AS = {t: "v_" + t for t in ("Supply_Plans", "Planned_Orders", "PO_Lines", "SO_Lines", "Request_Lines", "WO_Materials", "WO_Operations")}      # a table whose lists are shown through a view
 # What a box on an input form offers: the first column is the value, the others are what is read.
 CHOICES = {
     "C_People": "SELECT CAST(Employee_ID AS INT) AS Employee_ID, First_Name || ' ' || Last_Name AS Name, Position FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Name",
@@ -294,6 +323,14 @@ CHOICES = {
     "C_Due": "SELECT CAST(i.AR_Invoice_ID AS INT) AS AR_Invoice_ID, i.Invoice_Number, c.Customer_Name, i.Due_Date FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID "
              "WHERE i.Status <> 'PAID' ORDER BY Due_Date",
     "C_Paid_By": "SELECT Method FROM CASCADE_AR_Payments UNION SELECT Method FROM CASCADE_AP_Payments",
+    "C_Made": "SELECT DISTINCT CAST(i.Item_ID AS INT) AS Item_ID, i.SKU, i.Description FROM CASCADE_Items i JOIN CASCADE_BOM_Headers b ON b.Item_ID = i.Item_ID WHERE b.Status = 'ACTIVE' ORDER BY SKU",
+    "C_Need_Parts": "SELECT DISTINCT CAST(w.WO_ID AS INT) AS WO_ID, w.WO_Number, CAST(w.Qty_Ordered AS INT) || ' of ' || i.SKU AS Goods, w.Due_Date FROM CASCADE_Work_Orders w "
+                    "JOIN CASCADE_Items i ON i.Item_ID = w.Item_ID JOIN CASCADE_WO_Materials m ON m.WO_ID = w.WO_ID "
+                    "WHERE m.Qty_Required > m.Qty_Issued AND w.Status IN ('PLANNED', 'RELEASED', 'IN_PROGRESS') ORDER BY WO_ID",
+    "C_Steps": "SELECT CAST(o.WO_Op_ID AS INT) AS WO_Op_ID, w.WO_Number, r.Operation, o.Status FROM CASCADE_WO_Operations o JOIN CASCADE_Work_Orders w ON w.WO_ID = o.WO_ID "
+               "LEFT JOIN CASCADE_Routings r ON r.Routing_ID = o.Routing_ID WHERE o.Status <> 'COMPLETED' AND w.Status IN ('RELEASED', 'IN_PROGRESS') ORDER BY WO_Op_ID",
+    "C_Making": "SELECT CAST(w.WO_ID AS INT) AS WO_ID, w.WO_Number, CAST(w.Qty_Ordered - w.Qty_Completed - w.Qty_Scrapped AS INT) || ' of ' || i.SKU AS Goods, w.Due_Date FROM CASCADE_Work_Orders w "
+                "JOIN CASCADE_Items i ON i.Item_ID = w.Item_ID WHERE w.Status IN ('RELEASED', 'IN_PROGRESS') ORDER BY WO_ID",
     "C_Forecasts": "SELECT CAST(Forecast_ID AS INT) AS Forecast_ID, Forecast_Name, From_Date FROM CASCADE_Forecasts WHERE Status = 'ACTIVE' ORDER BY Forecast_ID",
     "C_Planned": "SELECT CAST(o.Planned_Order_ID AS INT) AS Planned_Order_ID, CAST(o.Planned_Order_ID AS INT) || ' ' || o.Make_Or_Buy AS What, CAST(o.Qty_Planned AS INT) || ' of ' || i.SKU AS Goods, o.Start_Date "
                  "FROM CASCADE_Planned_Orders o JOIN CASCADE_Supply_Plans p ON p.Plan_ID = o.Plan_ID JOIN CASCADE_Items i ON i.Item_ID = o.Item_ID "
@@ -321,6 +358,19 @@ FORMS = {
     "PAID": ("A customer has paid", "It is here", "They have paid", "Writes down what came in and posts it.", ["AR_Invoices"], [
         ("INVOICE", "Invoice", "choice", "C_Due", "AR_Invoice_ID", "", "Y", ""), ("AMOUNT", "Dollars", "number", "", "", "", "", "Leave it empty for all that is left"),
         ("METHOD", "How", "choice", "C_Paid_By", "", "", "", "Leave it empty for ACH"), ("NUMBER", "Reference", "text", "", "", "", "", "Leave it empty for the next one"),
+        ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it is due")]),
+    "RUN": ("Start a production run", "Start it", "Start a run", "Makes a work order with the parts and steps of what you make. It names the parts that are missing.", ["BOM_Headers", "Work_Orders"], [
+        ("ITEM", "What", "choice", "C_Made", "Item_ID", "", "Y", ""), ("QTY", "How many", "number", "", "", "", "Y", ""), ("DAY", "First day", "date", "", "", "", "Y", ""),
+        ("READY", "Ready on", "date", "", "", "", "", "Leave it empty for the item's own lead days"), ("SALE", "For order", "choice", "C_To_Ship", "", "", "", "Leave it empty to make it for stock")]),
+    "PARTS": ("Give a work order its parts", "It has them", "Give it its parts", "Takes the parts it still needs off the shelf and posts them. What is not there stays on its list.", ["Work_Orders"], [
+        ("ORDER", "Work order", "choice", "C_Need_Parts", "WO_ID", "", "Y", ""), ("PLACE", "From", "choice", "C_Warehouses", "", "", "", "Leave it empty for the warehouse its materials name"),
+        ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it starts")]),
+    "WORKED": ("Work was done", "Write it down", "Write down work", "Writes the hours and the pieces of one step, and a time card. It posts nothing.", ["Work_Orders"], [
+        ("STEP", "Step", "choice", "C_Steps", "", "", "Y", ""), ("WHO", "Who did it", "choice", "C_People", "", "", "Y", ""), ("HOURS", "Hours", "number", "", "", "", "Y", ""),
+        ("GOOD", "Good pieces", "number", "", "", "", "", "That came out of this step now"), ("SCRAP", "Scrapped", "number", "", "", "", "", ""), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "MADE": ("Goods are finished", "They are finished", "They are finished", "Puts what passed the last step on the shelf, writes off what was scrapped, and posts it.", ["Work_Orders"], [
+        ("ORDER", "Work order", "choice", "C_Making", "WO_ID", "", "Y", ""), ("GOOD", "Good pieces", "number", "", "", "", "", "Leave it empty for all that passed the last step"),
+        ("SCRAP", "Scrapped", "number", "", "", "", "", "Leave it empty for all that its steps scrapped"), ("PLACE", "To", "choice", "C_Warehouses", "", "", "", "Leave it empty for the main warehouse"),
         ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it is due")]),
     "REQUEST": ("Ask for something to be bought", "Ask for it", "Ask for something", "Writes a purchase request. Somebody else approves it, and then it is ordered.", ["Purchase_Requests"], [
         ("WHO", "Who asks", "choice", "C_People", "", "", "Y", ""), ("PART1", "What", "choice", "C_Bought", "", "", "Y", ""), ("QTY1", "How many", "number", "", "", "", "Y", ""),
@@ -355,7 +405,7 @@ FORMS = {
         ("TRANSFER", "Transfer", "choice", "C_On_The_Way", "Transfer_ID", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day they were expected")]),
 }
 
-MENUS = [("Sa&les", ["SELL", "SHIP", "BILL", "PAID"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"])]
+MENUS = [("Sa&les", ["SELL", "SHIP", "BILL", "PAID"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"])]
 
 # (screen id, caption, what it does, [(master, [children])]). A screen id is fixed once shipped.
 MODULES = [
@@ -532,6 +582,7 @@ def screens_csv():
         erp_pages.Report("OUTLOOK", "Supply outlook", v1.alias("v_Supply_Outlook"), "v_Supply_Outlook"),
         erp_pages.Report("ORDER_MATCH", "Orders and invoices", v1.alias("v_Order_Match"), "v_Order_Match"),
         erp_pages.Report("SALES_MATCH", "Customers' orders", v1.alias("v_Sales_Match"), "v_Sales_Match"),
+        erp_pages.Report("RUNS", "Production runs", v1.alias("v_Production_Runs"), "v_Production_Runs"),
         erp_pages.Report("ENTRY_LINES", "Entries in the books", v1.alias("v_Entry_Lines"), "v_Entry_Lines"),
         erp_pages.Report("BOOKS_MATCH", "Books and papers", v1.alias("v_Books_Match"), "v_Books_Match")])
     ids = [p.id for p in pages + [reports]] + [t.id for p in pages + [reports] for t in p.tabs] + [c.id for p in pages for t in p.tabs for c in t.children]

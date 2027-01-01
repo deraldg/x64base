@@ -27,8 +27,10 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
-goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid. **Entries in the books** has every entry line by line, and **Books and papers**
-puts what the books say of purchasing and sales beside what their papers add up to: the difference must be 0.
+goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid.
+**Production runs** has one row for each work order: pieces ordered, good and scrapped, hours and what they cost at the work centers' rates, parts, and the value of what
+was made. **Entries in the books** has every entry line by line, and **Books and papers**
+puts what the books say of purchasing, sales and production beside what their papers add up to: the difference must be 0.
 
 ## Supply chain
 
@@ -85,6 +87,21 @@ shipped, so those have nothing to invoice when their goods leave.
 
     python gui/uidef/cascade_sales_test.py <dottalkpp>     every form on a copy, refusals too (about 10 seconds)
 
+## Production
+
+The fourth (2027-01-01). Its four steps are buttons on its tabs and rows of the **Production** menu. A production run is a work order:
+
+1. **Start a production run** (owner "and production runs", 2027-01-01): what, how many and when, for a customer's order or for stock. It names
+   the parts that are missing. **Order it** in Supply chain makes the same kind of run from a plan.
+2. **Give a work order its parts**: all it still needs, from the warehouse its materials name. What is not there stays on its list.
+3. **Work was done**: somebody's hours on one step, good pieces and scrap. It writes a time card that still has to be approved.
+4. **Goods are finished**: what passed the last step goes on the shelf, and scrap is written off. The last piece completes the run.
+
+The rules are in `scripts/cascade_production.py`. What it does not do: make one run of several items, use other parts than the bill of material says, give
+back parts, stop a run half way, ask for a quality test before goods go on the shelf, or plan the hours of a work center. Hours are kept and shown, and not posted.
+
+    python gui/uidef/cascade_production_test.py <dottalkpp>     every form on a copy, refusals too (about 15 seconds)
+
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
 it: no form does a step with it, no rule checks it, and nothing is posted from it. Its
@@ -94,7 +111,7 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01) and three of Sales post to the ledger, in the same commit as their papers:
+**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales and two of Production post to the ledger, in the same commit as their papers:
 
 | Step | Debit | Credit | How much |
 | --- | --- | --- | --- |
@@ -104,13 +121,16 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | Send a customer's goods | 5000 Cost of Goods Sold | 1200 Inventory | the goods at their standard cost |
 | Invoice a customer | 1100 Accounts Receivable | 4000 Sales Revenue | what we ask |
 | A customer has paid | 1000 Cash | 1100 Accounts Receivable | what came in |
+| Give a work order its parts | 1300 Work In Process | 1200 Inventory | the parts at their standard cost |
+| Goods are finished | 1200 Inventory, and 5200 Materials Expense for scrap | 1300 Work In Process, and the rest 5300 Manufacturing Overhead | the pieces at their standard cost, and the parts in them |
 
 Each goes through `GLPOST()` of `scripts/cascade_erp_gl.dts`, so an entry balances, a closed month refuses it, and a refusal leaves the papers as they
 were. "Try it, save nothing" shows the entry. Finance has the entries, the months (2026 and 2027) and **Posting rules**, which say which account
-each kind of posting uses: change a row there, and the next step uses it. Only Purchasing and Sales post so far.
+each kind of posting uses: change a row there, and the next step uses it. Purchasing, Sales and Production post so far. A standard cost that is changed while a work order is open
+makes a difference in account 1300.
 Goods come in at the order's price and leave at standard cost, so where the two differ account 1200 keeps the difference: nothing settles it yet.
 
-V2 adds to V1's books account 2050 and two entries of March 31, 2026: `CATCH-UP` for purchasing and `CATCH-SALES` for sales. V1's books have only some of
+V2 adds to V1's books account 2050 and three entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales and `CATCH-MAKE` for production. V1's books have only some of
 them, and the entries add the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. `CATCH-SALES` also takes back the cost of V1's order 1, which was in the books
 before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.
@@ -121,7 +141,7 @@ No two-letter module codes, and no table or field named after another vendor's.
 **To change it:** edit `tools/cascade_erp/generate_modules.py`, which holds the whole map, then
 
     python tools/cascade_erp/generate_modules.py --engine <dottalkpp>
-    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the three tests above
+    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the four tests above
 
 Everything here but this page and `work/work.py` is written by the first line. A stub that something uses
 goes in its `BUILT`, and its input forms in `FORMS`.

@@ -312,20 +312,25 @@ class Supply:
             vendor = self.ask(f"SELECT Vendor_Name FROM CASCADE_Vendors WHERE Vendor_ID = {it['vendor']}")[0][0]
             said = [f"Purchase order {no}: {qty:g} of {it['sku']} from {vendor}, ${total:,.2f}", f"Expected {ready}"]
         else:
-            bom, parts = self.recipe(item)
-            if not parts:
-                raise Refused(f"{it['sku']} has no active bill of material with parts in it, so nobody knows what to make it from")
-            main = whole(self.ask("SELECT MIN(Warehouse_ID) FROM CASCADE_Warehouses WHERE Warehouse_Code = 'MAIN'")[0][0])
-            steps = [(whole(r), whole(s), whole(c)) for r, s, c in self.ask(f"SELECT Routing_ID, Step_Number, Center_ID FROM CASCADE_Routings WHERE Item_ID = {item} ORDER BY Step_Number")]
-            no = self.number("Work_Orders", "WO_Number", "WO", day)
-            self.write(("Work_Orders", "WO_ID", dict(WO_Number=no, Item_ID=item, BOM_ID=bom, Qty_Ordered=qty, Qty_Completed=0, Qty_Scrapped=0, Status="PLANNED", Priority=5,
-                                                    Start_Date=str(day), Due_Date=str(ready), Notes=note[:31]), "WO_Number", lambda n: [
-                *self.rows("WO_Materials", [dict(WO_ID=n, Item_ID=p, Qty_Required=round(per * qty, 6), Qty_Issued=0, Warehouse_ID=main) for p, per in parts]),
-                *self.rows("WO_Operations", [dict(WO_ID=n, Routing_ID=r, Step_Number=s, Center_ID=c, Status="PENDING", Actual_Hours=0, Qty_Good=0, Qty_Scrap=0) for r, s, c in steps]), done(no)]))
-            said = [f"Work order {no}: make {qty:g} of {it['sku']}, {len(parts)} materials and {len(steps)} operations", f"Starts {day}, due {ready}"]
+            no, parts, steps = self.work_order(item, it["sku"], qty, day, ready, note, lambda n, no: [done(no)])
+            said = [f"Work order {no}: make {qty:g} of {it['sku']}, {parts} materials and {steps} operations", f"Starts {day}, due {ready}"]
         if ready > as_day(due):
             said.append(f"That is {days((ready - as_day(due)).days)} later than the plan says")
         return said
+
+    def work_order(self, item, sku, qty, day, ready, note="", also=lambda n, no: [], sale=None):
+        """A new work order with its materials and operations. also: what else is written with it. Returns (its number, how many materials, how many operations)."""
+        bom, parts = self.recipe(item)
+        if not parts:
+            raise Refused(f"{sku} has no active bill of material with parts in it, so nobody knows what to make it from")
+        main = whole(self.ask("SELECT MIN(Warehouse_ID) FROM CASCADE_Warehouses WHERE Warehouse_Code = 'MAIN'")[0][0])
+        steps = [(whole(r), whole(s), whole(c)) for r, s, c in self.ask(f"SELECT Routing_ID, Step_Number, Center_ID FROM CASCADE_Routings WHERE Item_ID = {item} ORDER BY Step_Number")]
+        no = self.number("Work_Orders", "WO_Number", "WO", day)
+        self.write(("Work_Orders", "WO_ID", dict(WO_Number=no, Item_ID=item, BOM_ID=bom, Qty_Ordered=qty, Qty_Completed=0, Qty_Scrapped=0, Status="PLANNED", Priority=5,
+                                                Start_Date=str(day), Due_Date=str(ready), SO_ID=sale, Notes=note[:31] or None), "WO_Number", lambda n: [
+            *self.rows("WO_Materials", [dict(WO_ID=n, Item_ID=p, Qty_Required=round(per * qty, 6), Qty_Issued=0, Warehouse_ID=main) for p, per in parts]),
+            *self.rows("WO_Operations", [dict(WO_ID=n, Routing_ID=r, Step_Number=s, Center_ID=c, Status="PENDING", Actual_Hours=0, Qty_Good=0, Qty_Scrap=0) for r, s, c in steps]), *also(n, no)]))
+        return no, len(parts), len(steps)
 
     # ---- goods between warehouses
     def send(self, here, there, goods, day, arrive=None, carrier=None, freight=None):

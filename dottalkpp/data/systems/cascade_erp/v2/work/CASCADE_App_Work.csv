@@ -28,6 +28,29 @@ PAID,20,AMOUNT,Dollars,number,,,,,Leave it empty for all that is left
 PAID,30,METHOD,How,choice,C_Paid_By,,,,Leave it empty for ACH
 PAID,40,NUMBER,Reference,text,,,,,Leave it empty for the next one
 PAID,50,DAY,Day,date,,,,,Leave it empty for the day it is due
+RUN,0,,Start a production run,,,,Start it,,Makes a work order with the parts and steps of what you make. It names the parts that are missing.
+RUN,10,ITEM,What,choice,C_Made,Item_ID,,Y,
+RUN,20,QTY,How many,number,,,,Y,
+RUN,30,DAY,First day,date,,,,Y,
+RUN,40,READY,Ready on,date,,,,,Leave it empty for the item's own lead days
+RUN,50,SALE,For order,choice,C_To_Ship,,,,Leave it empty to make it for stock
+PARTS,0,,Give a work order its parts,,,,It has them,,Takes the parts it still needs off the shelf and posts them. What is not there stays on its list.
+PARTS,10,ORDER,Work order,choice,C_Need_Parts,WO_ID,,Y,
+PARTS,20,PLACE,From,choice,C_Warehouses,,,,Leave it empty for the warehouse its materials name
+PARTS,30,DAY,Day,date,,,,,Leave it empty for the day it starts
+WORKED,0,,Work was done,,,,Write it down,,"Writes the hours and the pieces of one step, and a time card. It posts nothing."
+WORKED,10,STEP,Step,choice,C_Steps,,,Y,
+WORKED,20,WHO,Who did it,choice,C_People,,,Y,
+WORKED,30,HOURS,Hours,number,,,,Y,
+WORKED,40,GOOD,Good pieces,number,,,,,That came out of this step now
+WORKED,50,SCRAP,Scrapped,number,,,,,
+WORKED,60,DAY,Day,date,,,,Y,
+MADE,0,,Goods are finished,,,,They are finished,,"Puts what passed the last step on the shelf, writes off what was scrapped, and posts it."
+MADE,10,ORDER,Work order,choice,C_Making,WO_ID,,Y,
+MADE,20,GOOD,Good pieces,number,,,,,Leave it empty for all that passed the last step
+MADE,30,SCRAP,Scrapped,number,,,,,Leave it empty for all that its steps scrapped
+MADE,40,PLACE,To,choice,C_Warehouses,,,,Leave it empty for the main warehouse
+MADE,50,DAY,Day,date,,,,,Leave it empty for the day it is due
 REQUEST,0,,Ask for something to be bought,,,,Ask for it,,"Writes a purchase request. Somebody else approves it, and then it is ordered."
 REQUEST,10,WHO,Who asks,choice,C_People,,,Y,
 REQUEST,20,PART1,What,choice,C_Bought,,,Y,

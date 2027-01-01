@@ -7,7 +7,7 @@
 # lane: AIF-105
 # owner: member.derald
 # status: experimental
-# invoked_by: cascade_today.py; cascade_purchasing.py; cascade_sales.py
+# invoked_by: cascade_today.py; cascade_purchasing.py; cascade_sales.py; cascade_production.py
 """One step of Cascade: the papers, the shelf and the ledger, all of it or none of it.
 
 script() writes a step as DotScript. It locks the tables, looks that nothing changed since, puts the changes in the buffers and calls GLPOST

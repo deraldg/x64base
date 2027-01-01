@@ -6,3 +6,6 @@ Rule_ID,Rule_Code,Used_For,Account_ID
 5,RECEIVABLE,What customers owe us,2
 6,SALES,What we invoiced customers for,8
 7,COST,What the goods we shipped had cost us,9
+8,PROCESS,Parts in work orders that are not finished,4
+9,SCRAP,Pieces that were scrapped,11
+10,WORK,"The work in what we make, and differences",12
