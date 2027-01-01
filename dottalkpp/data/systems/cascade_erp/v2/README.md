@@ -20,6 +20,7 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Maintenance | | equipment, maintenance plans, maintenance jobs |
 | Human resources (HR) | departments, employees, payroll, time cards | positions, leave, training |
 | Finance | accounts, journal | budgets, bank accounts, fixed assets |
+| Payroll | payroll runs (one row for each person and period) | pay periods, pay slip lines, pay rates, deductions, pay rules, payroll taxes |
 | Projects | | projects, tasks |
 | Customer service | | service cases, service contracts |
 | Company setup | | companies, sites, currencies, exchange rates |

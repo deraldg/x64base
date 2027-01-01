@@ -6,8 +6,9 @@ Module_ID,Module_Name,State,Tables_Ready,Tables_Stub,What_It_Does,Screen_ID
 5,Production,Part stub,8,2,"Bills of material, work centers, work orders and the shop's schedule",PRODUCTION
 6,Quality,Part stub,2,2,"Tests, results, and what is done when something is wrong",QUALITY
 7,Maintenance,Stub,0,3,"Machines, the service they need and repairs",MAINTENANCE
-8,Human resources (HR),Part stub,4,3,"Departments, people, pay, time off and training",HR
+8,Human resources (HR),Part stub,4,5,"Departments, people, pay, time off and training",HR
 9,Finance,Part stub,2,5,"Accounts, the journal, budgets, banks and fixed assets",FINANCE
-10,Projects,Stub,0,2,Projects and their tasks,PROJECTS
-11,Customer service,Stub,0,2,Customers' questions and service contracts,SERVICE
-12,Company setup,Stub,0,4,"Companies, sites, currencies and exchange rates",COMPANY
+10,Payroll,Part stub,1,6,"Pay runs, rates, deductions, and the taxes to pay",PAYROLL
+11,Projects,Stub,0,2,Projects and their tasks,PROJECTS
+12,Customer service,Stub,0,2,Customers' questions and service contracts,SERVICE
+13,Company setup,Stub,0,4,"Companies, sites, currencies and exchange rates",COMPANY

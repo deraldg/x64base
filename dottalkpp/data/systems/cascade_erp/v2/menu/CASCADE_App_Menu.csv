@@ -35,7 +35,8 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 58,5,80,Maintenance,Ctrl+7,open.screen,MAINTENANCE,"Machines, the service they need and repairs (stub)"
 59,5,90,Human resources (HR),Ctrl+8,open.screen,HR,"Departments, people, pay, time off and training (partly a stub)"
 60,5,100,Finance,Ctrl+9,open.screen,FINANCE,"Accounts, the journal, budgets, banks and fixed assets (partly a stub)"
-61,5,110,Projects,,open.screen,PROJECTS,Projects and their tasks (stub)
-62,5,120,Customer service,,open.screen,SERVICE,Customers' questions and service contracts (stub)
-63,5,130,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates (stub)"
-64,5,140,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"
+61,5,110,Payroll,,open.screen,PAYROLL,"Pay runs, rates, deductions, and the taxes to pay (partly a stub)"
+62,5,120,Projects,,open.screen,PROJECTS,Projects and their tasks (stub)
+63,5,130,Customer service,,open.screen,SERVICE,Customers' questions and service contracts (stub)
+64,5,140,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates (stub)"
+65,5,150,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"

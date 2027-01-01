@@ -101,6 +101,13 @@ STUBS = [
     ("Positions", "POS", "a job in a department, filled or open", "Position_ID key, Position_Title c40, Dept_ID >Departments, Employee_ID >Employees, Status c12"),
     ("Leave_Requests", "LVE", "time off", "Leave_ID key, Employee_ID >Employees, Leave_Type c12, From_Date d, To_Date d, Hours qty, Status c12"),
     ("Training_Records", "TRN", "a course or certificate somebody has", "Training_ID key, Employee_ID >Employees, Course_Name c40, Completed_Date d, Expiry_Date d"),
+    # Payroll. V1's Payroll_Runs has one row for each person and period. No Social Security or bank account number is kept, not even a made-up one
+    ("Pay_Periods", "PPD", "the days one payday covers", "Pay_Period_ID key, Period_Start d, Period_End d, Pay_Date d, Status c12"),
+    ("Pay_Lines", "PLN", "one line of a pay slip", "Pay_Line_ID key, Payroll_ID >Payroll_Runs, Line_Number n, Line_Type c12, Description c40, Hours qty, Amount money"),
+    ("Pay_Rates", "PRT", "what somebody is paid, from a day on", "Pay_Rate_ID key, Employee_ID >Employees, Pay_Type c12, Pay_Rate money, From_Date d, Reason c40"),
+    ("Pay_Deductions", "PDD", "what is held back from somebody's pay", "Pay_Deduction_ID key, Employee_ID >Employees, Deduction_Type c20, Amount money, From_Date d, To_Date d"),
+    ("Pay_Rules", "PRU", "a tax rate or a limit that pay is worked out by", "Pay_Rule_ID key, Rule_Code c12, Rule_Name c40, Rate_Pct pct, Limit_Amount money, From_Date d"),
+    ("Payroll_Taxes", "PTX", "tax held back or owed for a payday, and when it was paid", "Payroll_Tax_ID key, Pay_Period_ID >Pay_Periods, Tax_Name c40, Amount money, Due_Date d, Paid_Date d"),
     # Finance
     ("Budgets", "BUD", "a plan for a year's money", "Budget_ID key, Budget_Name c40, Budget_Year n, Status c12"),
     ("Budget_Lines", "BDL", "one account in one month of a budget", "Budget_Line_ID key, Budget_ID >Budgets, Account_ID >GL_Accounts, Period c7, Budget_Amount money"),
@@ -215,10 +222,12 @@ MODULES = [
         ("Equipment", ["Maintenance_Plans", "Maintenance_Jobs"])]),
     ("HR", "Human resources (HR)", "Departments, people, pay, time off and training", [
         ("Departments", ["Employees", "Positions"]),
-        ("Employees", ["Payroll_Runs", "Time_Cards", "Leave_Requests", "Training_Records"])]),
+        ("Employees", ["Payroll_Runs", "Time_Cards", "Leave_Requests", "Training_Records", "Pay_Rates", "Pay_Deductions"])]),
     ("FINANCE", "Finance", "Accounts, the journal, budgets, banks and fixed assets", [
         ("GL_Accounts", ["GL_Journal", "Budget_Lines"]), ("Budgets", ["Budget_Lines"]),
         ("Bank_Accounts", ["Bank_Transactions"]), ("Fixed_Assets", [])]),
+    ("PAYROLL", "Payroll", "Pay runs, rates, deductions, and the taxes to pay", [     # after Finance, so the first nine keep their Ctrl keys
+        ("Payroll_Runs", ["Pay_Lines"]), ("Pay_Periods", ["Payroll_Taxes"]), ("Pay_Rates", []), ("Pay_Deductions", []), ("Pay_Rules", [])]),
     ("PROJECTS", "Projects", "Projects and their tasks", [("Projects", ["Project_Tasks"])]),
     ("SERVICE", "Customer service", "Customers' questions and service contracts", [("Service_Cases", []), ("Service_Contracts", [])]),
     ("COMPANY", "Company setup", "Companies, sites, currencies and exchange rates", [("Companies", ["Sites"]), ("Currencies", ["Exchange_Rates"])]),
@@ -341,7 +350,7 @@ def code(table):
 
 
 def tab_id(table):
-    return code(table) if table in STUB else v1.SCREEN_IDS[table]
+    return code(table) if table in STUB else {"Payroll_Runs": "PAY_RUNS"}.get(table) or v1.SCREEN_IDS[table]
 
 
 def screens_csv():
