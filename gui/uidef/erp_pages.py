@@ -21,7 +21,8 @@ from collections import namedtuple
 import uidef
 
 Page = namedtuple('Page', 'id caption tabs')
-Tab = namedtuple('Tab', 'id caption alias children editable')
+# note: a line above the master's list; '' = none.
+Tab = namedtuple('Tab', 'id caption alias children editable note', defaults=('',))
 Child = namedtuple('Child', 'id caption alias editable', defaults=(False,))
 # view: the SOURCE View line the grid runs; '' = the rows saved in the table.
 Report = namedtuple('Report', 'id caption alias view')
@@ -59,13 +60,15 @@ def write(stem, title, source_file, source, pages, reports, rows=(100, 50)):
         for t, tab in enumerate(page.tabs, 1):
             tp = '%sT%d' % (mp, t)
             obj(tab.id, mp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % tab.caption)])
-            grid(tp + 'G0', tab.id, 1, tab.alias, tab.caption, rows[0], 3, editable=tab.editable)
+            if tab.note:
+                obj(tp + 'L', tab.id, 'label', 1, pairs=[('Caption', '"%s"' % tab.note)])
+            grid(tp + 'G0', tab.id, 2 if tab.note else 1, tab.alias, tab.caption, rows[0], 3, editable=tab.editable)
             # Children as tabs below the master (a wxListCtrl sizes to its
             # columns, so three side by side overlapped -- measured 2026-12-17).
             # The generator's drill scope is page ancestry, so a child on a
             # sub-tab still follows the master's clicked row.
             if tab.children:
-                obj(tp + 'C', tab.id, 'pageset', 2, pairs=[('Weight', '2'), ('Fill', '.T.')])
+                obj(tp + 'C', tab.id, 'pageset', 3 if tab.note else 2, pairs=[('Weight', '2'), ('Fill', '.T.')])
                 for k, c in enumerate(tab.children, 1):
                     obj(c.id, tp + 'C', 'page', k, flow='column', pairs=[('Caption', '"%s"' % c.caption)])
                     grid('%sG%d' % (tp, k), c.id, 1, c.alias, c.caption, rows[1], 1, editable=c.editable)

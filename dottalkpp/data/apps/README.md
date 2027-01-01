@@ -15,6 +15,9 @@ its menu. The launcher reads the row, so starting an app is:
 Both ways follow the same rules (`gui/uidef/uidef_rules.hpp`). What the server needs
 for the student app: `systems/student_app/README.md`.
 
+`cascade2` is Cascade V2: the whole ERP as a map of modules, with stubs for the parts not built yet
+(`systems/cascade_erp/v2/README.md`). It is `house_app` with screens from their table.
+
 One row has the boat company in it (`boats`): input forms that take an order, build a
 boat, send its invoice and take the payment, and reports. See "Input forms that do a
 step" below and `systems/oregon_rain_forest/app/README.md`. Another has the yogurt creamery

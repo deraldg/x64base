@@ -7,9 +7,10 @@
 # owner: member.derald
 # status: candidate
 # entry: .\house_app.run.ps1 [<App_ID>] [-Check] [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]] [-Web | -AsPublic]
-# invoked_by: labtalk/registries/portal.yaml (launcher.student_app, launcher.foxpro_form, launcher.sap_app, launcher.boats_app, launcher.creamery_app, launcher.chinook_app)
+# invoked_by: labtalk/registries/portal.yaml (launcher.cascade2_app, launcher.student_app, launcher.foxpro_form, launcher.sap_app, launcher.boats_app, launcher.creamery_app, launcher.chinook_app)
 #
 #   .\house_app.run.ps1             lists the apps
+#   .\house_app.run.ps1 cascade2    starts Cascade V2: every module, with stubs for the ones not built yet
 #   .\house_app.run.ps1 students    starts the student app
 #   .\house_app.run.ps1 foxpro      starts the FoxPro form over the same records
 #   .\house_app.run.ps1 sap         starts the pseudo-SAP ERP app
