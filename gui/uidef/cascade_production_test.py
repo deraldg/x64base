@@ -24,7 +24,7 @@ DATA = ROOT / "dottalkpp/data"
 ERP = DATA / "systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
-from cascade_production import Shop  # noqa: E402
+from cascade_payroll import Paymaster  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 
 failures = 0
@@ -51,7 +51,7 @@ else:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Shop.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Paymaster.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))
@@ -134,11 +134,11 @@ else:
         refuses("before the step before it", "WORKED", "0 pieces can still come out", STEP=ops[1], WHO=7, HOURS=1, GOOD=1, DAY="2026-05-05")
         refuses("before the run started", "WORKED", "before the order started", STEP=ops[0], WHO=6, HOURS=1, DAY="2026-05-01")
         refuses("no hours", "WORKED", "how many hours", STEP=ops[0], WHO=6, GOOD=1, DAY="2026-05-05")
-        does("two rotors in nine hours", "WORKED", "1 of the hours are overtime", STEP=ops[0], WHO=6, HOURS=9, GOOD=2, DAY="2026-05-05")
+        does("two rotors in nine hours", "WORKED", "2 good, 0 scrapped", STEP=ops[0], WHO=6, HOURS=9, GOOD=2, DAY="2026-05-05")
         refuses("a day has 24 hours", "WORKED", "has 9 hours", STEP=ops[1], WHO=6, HOURS=16, DAY="2026-05-05")
         refuses("the step is done", "WORKED", "is done", STEP=ops[0], WHO=6, HOURS=1, DAY="2026-05-06")
         card = ask("SELECT Employee_ID, Hours_Regular, Hours_OT, WO_ID, Center_ID, Cost_Center, Approved FROM CASCADE_Time_Cards WHERE Work_Date = '2026-05-05'")[0]
-        check(flat(card) == [["6", 8, 1, wo, "1", "300", "0"]], "the time card is there, to be approved", card)
+        check(flat(card) == [["6", 9, 0, wo, "1", "300", "0"]], "the time card is there, to be approved", card)
         does("one pump", "WORKED", "1 piece still to come out", STEP=ops[1], WHO=7, HOURS=2, GOOD=1, DAY="2026-05-06")
         for op in ops[2:]:
             does("on to the next step", "WORKED", "0 pieces still to come out", STEP=op, WHO=8, HOURS=1, GOOD=1, DAY="2026-05-06")
@@ -170,7 +170,7 @@ else:
         (home / "check.dts").write_text("\n".join([f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [
             f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"]) + "\n", encoding="utf-8")
         said = subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
-        check("OK: 18 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
+        check("OK: 19 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
 
         # GLPOST itself says no: a line of the next entry is there already, without a head. The parts must not be gone
         ask(change=[("INSERT INTO CASCADE_GL_Journal (Entry_Date, Account_ID, Debit, Credit, Source_Module, Source_Ref, Period) VALUES ('2026-05-20', 3, 1, 0, 'MANUFACTURING', 'WP-260004', '2026-05')", 1)])

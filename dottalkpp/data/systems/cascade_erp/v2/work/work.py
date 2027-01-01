@@ -10,20 +10,26 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py or cascade_materials.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py or cascade_payroll.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_materials import Keeper  # noqa: E402  (also puts the kit on the path)
+from cascade_payroll import Paymaster  # noqa: E402  (also puts the kit on the path)
 from company_kit import app_desk  # noqa: E402
+from company_kit.app_desk import table, usd  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
 
 
 class Desk(app_desk.Desk):
-    free_text = ("NAME", "NUMBER")
+    firm, motto, small = "Cascade", "A made-up company, for learning", ""
+    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE")
+
+    def __init__(self, office, asked, papers):
+        super().__init__(office, asked, papers)
+        office.folder = papers.parent / "payroll"       # where files for a payroll service are
 
     def key(self, name, otherwise=None):
         """The number of a row a box holds."""
@@ -54,6 +60,23 @@ class Desk(app_desk.Desk):
             raise Refused("Say how much")
         return found
 
+    def slip(self, n):
+        """A pay slip as a page to print, and its lines here."""
+        head, lines, filing = self.office.slip_of(n)
+        hours = lambda x: f"{x['hours']:,.2f}" if x["hours"] else ""  # noqa: E731
+        row = lambda x: (x["text"] + (f", on {x['for']}" if x["for"] else ""), f"{x['rule']['name']} ({x['rule']['law'].capitalize()})" if x["rule"] and x["kind"] == "PREMIUM" else "", hours(x), f"{x['rate']:,.2f}" if x["kind"] in ("WORK", "PREMIUM", "OFF") else "", usd(x["amount"]))  # noqa: E731
+        part = lambda *kinds: [row(x) for x in lines if x["kind"] in kinds]  # noqa: E731
+        pays, held, top = part("WORK", "PREMIUM", "SALARY", "OFF", "SVC WORK"), part("HELD", "SVC HELD"), part("COMPANY", "SVC COMPANY")
+        cut = lambda rows: [(a, e) for a, _b, _c, _d, e in rows]  # noqa: E731
+        name = f"{head['given']} {head['family']}"
+        state = "" if head["state"] == "PAID" else "<p><b>Not paid yet. It can still change.</b>"
+        body = (f"<p>{app_desk.html.escape(name)}, {app_desk.html.escape(head['job'])}<br>{head['first']} to {head['last']}, payday {head['payday']}<br>Taxes as {filing['filing'].lower()}, Oregon allowances: {filing['allowances']}</p>{state}"
+                "<h2>Pay</h2>" + table(("What", "Why", "Hours", "Rate", "Dollars"), [*pays, ("Pay before taxes", "", "", "", usd(float(head["gross"])))])
+                + "<h2>Held back</h2>" + table(("What", "Dollars"), [*cut(held), ("To take home", usd(float(head["net"])))]) + "<h2>What the company pays on top</h2>" + table(("What", "Dollars"), cut(top)))
+        self.page(f"slip-{head['no']}", f"Pay slip {head['no']}", body, "Cascade is a made-up company, and this is not a real pay slip. Not tax advice.")
+        return [f"{name}, {head['first']} to {head['last']}: {usd(float(head['gross']))}, and {usd(float(head['net']))} to take home", *(f"  {a}{': ' + c + ' hours' if c else ''}{' at ' + d if c and d else ''}, {e}" for a, _b, c, d, e in pays),
+                "Held back:", *(f"  {a}: {e}" for a, e in cut(held))]
+
     def steps(self, _today):
         do = self.office
         return {
@@ -81,9 +104,21 @@ class Desk(app_desk.Desk):
             "PUTAWAY": lambda: do.put_away(self.need("ITEM", "item"), self.key("PLACE"), self.number("QTY"), self.key("BIN"), self.key("LOT"), self["NUMBER"], self.date("MADE"), self.date("EXPIRES"), self.day_of("DAY")),
             "MOVE": lambda: do.move(self.need("SPOT", "goods"), self.need("BIN", "bin"), self.number("QTY"), self.day_of("DAY")),
             "HOLD": lambda: do.hold(self.need("LOT", "lot"), bool(self["RELEASE"])),
+            "HIRE": lambda: do.hire(self["FIRST"], self["LAST"], self.need("DEPT", "department"), self["JOB"], self["KIND"], self.amount("RATE"), self["FILING"], self.number("ALLOW", 0.0), self.key("BOSS"), self.need("BY", "person hires them"), self.day_of("DAY")),
+            "CHANGE": lambda: do.change(self.need("WHO", "person"), self.day_of("DAY"), self["JOB"], self.key("DEPT"), self.key("BOSS"), self.number("RATE"), self["KIND"], self["FILING"], self.number("ALLOW"), self["WHY"], self.need("BY", "person approves it")),
+            "TIMEOFF": lambda: do.time_off(self.need("WHO", "person"), self["KIND"], self.day_of("FROM"), self.date("TO"), self.number("HOURS", 8.0), self.need("BY", "person approves it"), bool(self["ANYWAY"])),
+            "HOURS": lambda: do.hours(self.need("WHO", "person"), self.day_of("DAY"), self.amount("HOURS"), self.key("CARD")),
+            "TIMEOK": lambda: do.approve_time(self.need("BY", "person approves them"), self.day_of("UNTIL"), self.key("WHO")),
+            "LEFT": lambda: do.leave(self.need("WHO", "person"), self.day_of("DAY"), self["WHY"], self.key("BOSS"), self.need("BY", "person says so")),
+            "PAYWORK": lambda: do.work_out(self.need("PERIOD", "period"), bool(self["SKIP"])),
+            "HOURSOUT": lambda: do.hours_out(self.need("PERIOD", "period"), self.need("SERVICE", "service")),
+            "RESULTS": lambda: do.results(self.need("PERIOD", "period"), self["FILE"]),
+            "PAYDAY": lambda: do.pay_people(self.need("PERIOD", "period"), self.need("BY", "person approves it"), bool(self["ANYWAY"])),
+            "PAYTAX": lambda: do.pay_tax(self.need("TAX", "tax"), self.date("DAY")),
+            "SLIP": lambda: self.slip(self.need("SLIP", "slip")),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
         }
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Keeper, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Paymaster, ERP.parents[1]))

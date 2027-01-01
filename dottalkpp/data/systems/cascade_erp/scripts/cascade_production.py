@@ -16,7 +16,7 @@
   PARTS       the parts a work order still needs, from the warehouse its materials name or another one, never from the quality hold. What is not on
               the shelf stays on the list. A planned order is released by it.
   WORKED      somebody's hours on one step of a work order, and how many pieces came out good and how many were scrapped. No more than the step
-              before passed on. It writes a time card too: hours over 8 in a day are overtime. A step is done when all that can come to it has come.
+              before passed on. It writes a time card too. What of it is overtime, the whole week decides, in Payroll. A step is done when all that can come to it has come.
   MADE        what passed the last step goes on the shelf, and what was scrapped is written off. What a run makes is a lot with the run's number. Only pieces whose parts were given to the order.
               When every piece ordered is good or scrapped, the work order is completed.
 
@@ -163,18 +163,15 @@ class Shop(Seller):
         had, over = sum(num(r) for r, _o in cards), sum(num(o) for _r, o in cards)
         if had + over + hours > 24 + SMALL:
             raise Refused(f"{name} has {had + over:g} hours on {day} already")
-        normal = round(min(hours, max(0.0, 8 - had)), 6)
         place = self.ask(f"SELECT d.Cost_Center FROM CASCADE_Employees e JOIN CASCADE_Departments d ON d.Dept_ID = e.Dept_ID WHERE e.Employee_ID = {who}")
         done = left - good - bad <= SMALL and (before is None or before["state"] == "COMPLETED")
         step = Step()
-        step.add("Time_Cards", Employee_ID=who, Work_Date=str(day), Hours_Regular=normal, Hours_OT=round(hours - normal, 6), WO_ID=order, Center_ID=here["center"], Cost_Center=(place[0][0] or None) if place else None, Approved=0)
+        step.add("Time_Cards", Employee_ID=who, Work_Date=str(day), Hours_Regular=hours, Hours_OT=0, WO_ID=order, Center_ID=here["center"], Cost_Center=(place[0][0] or None) if place else None, Approved=0)
         step.change("WO_Operations", "WO_Op_ID", op, Actual_Hours=(here["hours"], round(here["hours"] + hours, 6)), Qty_Good=(here["good"], here["good"] + good), Qty_Scrap=(here["bad"], here["bad"] + bad),
                     Status=(here["state"], "COMPLETED" if done else "IN_PROGRESS"))
         step.change("Work_Orders", "WO_ID", order, Status=(job["state"], "IN_PROGRESS"))
         write_step(self.data, step, day)
         said = [f"{name} worked {hours:g} hours on {no}: {good:g} good, {bad:g} scrapped"]
-        if hours - normal > SMALL:
-            said.append(f"{hours - normal:g} of the hours are overtime")
         return [*said, "This step is done" if done else f"{pieces(left - good - bad)} still to come out of it", "The time card still has to be approved"]
 
     # ---- what it made

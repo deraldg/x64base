@@ -37,6 +37,16 @@
    }
   },
   {
+   "name": "Center_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Center ID",
+    "domain": "KEY"
+   }
+  },
+  {
    "name": "Completed_Date",
    "type": "C",
    "length": 10,

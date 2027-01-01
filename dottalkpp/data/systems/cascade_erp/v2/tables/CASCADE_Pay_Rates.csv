@@ -1,0 +1,17 @@
+Pay_Rate_ID,Employee_ID,Pay_Type,Pay_Rate,Filing,Allowances,Overtime_Rule,From_Date,Reason
+1,1,SALARY,142000.0,MARRIED,2,EXEMPT,2026-03-01,As it was when payroll began
+2,2,SALARY,99000.0,MARRIED,0,EXEMPT,2026-03-01,As it was when payroll began
+3,3,SALARY,118000.0,MARRIED,2,EXEMPT,2026-03-01,As it was when payroll began
+4,4,SALARY,104000.0,MARRIED,1,EXEMPT,2026-03-01,As it was when payroll began
+5,5,SALARY,94000.0,SINGLE,1,EXEMPT,2026-03-01,As it was when payroll began
+6,6,HOURLY,36.5,MARRIED,2,FACTORY,2026-03-01,As it was when payroll began
+7,7,HOURLY,29.0,SINGLE,1,FACTORY,2026-03-01,As it was when payroll began
+8,8,HOURLY,31.0,MARRIED,0,FACTORY,2026-03-01,As it was when payroll began
+9,9,HOURLY,28.0,MARRIED,1,FACTORY,2026-03-01,As it was when payroll began
+10,10,HOURLY,30.0,SINGLE,1,FACTORY,2026-03-01,As it was when payroll began
+11,11,HOURLY,29.0,SINGLE,1,FACTORY,2026-03-01,As it was when payroll began
+12,12,SALARY,76000.0,MARRIED,1,EXEMPT,2026-03-01,As it was when payroll began
+13,13,SALARY,72000.0,SINGLE,1,EXEMPT,2026-03-01,As it was when payroll began
+14,14,HOURLY,27.0,SINGLE,1,WEEKLY,2026-03-01,As it was when payroll began
+15,15,HOURLY,27.0,SINGLE,1,WEEKLY,2026-03-01,As it was when payroll began
+16,16,HOURLY,32.0,MARRIED,2,FACTORY,2026-03-01,As it was when payroll began

@@ -71,8 +71,9 @@ if len(sys.argv) > 1:
         run(engine, tmp / "build.dts", at + ["DOTSCRIPT systems/cascade_erp/v2/tables/cascade_v2_tables.dts"])
         old = sorted(p.stem for p in (ERP / "dbf").glob("*.dbf"))
         stubs = [f"CASCADE_{t}" for t in g.STUB]
-        gone = [t for t in old + stubs if not (dbf / f"{t}.dbf").exists()]
-        check(not gone, f"{len(old) + len(stubs)} tables are built", ", ".join(gone[:5]))
+        every = sorted({*old, *stubs, *(p.name.partition(".")[0] for p in (g.V2 / "tables").glob("*.schema.json"))})     # the list of modules and the reports' tables too
+        gone = [t for t in every if not (dbf / f"{t}.dbf").exists()]
+        check(not gone, f"{len(every)} tables are built", ", ".join(gone[:5]))
 
         def export(name, path, tables):
             lines = [f"SET PATH DBF {path}"]
@@ -82,8 +83,16 @@ if len(sys.argv) > 1:
         export("v1", "systems/cascade_erp/dbf", old)
         export("v2", dbf.as_posix(), old)
         more = {t: [[value(str(c)) for c in r] for r in g.MORE.get(t.removeprefix("CASCADE_"), ())] for t in old}
-        wrong = [t for t in old if rows(tmp / "v1" / f"{t}.csv") + more[t] != rows(tmp / "v2" / f"{t}.csv")]
-        check(len(old) == 43 and not wrong, f"{len(old)} tables and reports of V1 have V1's values, keys and all, and {sum(map(bool, more.values()))} have rows of V2's own after them", ", ".join(wrong[:5]))
+
+        def put_right(t):
+            """V1's rows, with the few values V2 says it puts right."""
+            out, now = rows(tmp / "v1" / f"{t}.csv"), g.PUT_RIGHT.get(t.removeprefix("CASCADE_"), {})
+            for r in out[1:]:
+                for f, v in now.get(int(r[0]) if isinstance(r[0], float) else 0, {}).items():
+                    r[out[0].index(f)] = value(str(v))
+            return out
+        wrong = [t for t in old if put_right(t) + more[t] != rows(tmp / "v2" / f"{t}.csv")]
+        check(len(old) == 43 and not wrong, f"{len(old)} tables and reports of V1 have V1's values, keys and all, but for the first payday, and {sum(map(bool, more.values()))} have rows of V2's own after them", ", ".join(wrong[:5]))
 
         said = run(engine, tmp / "gl.dts", at + ["DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"])
         check("OK:" in said and "REFUSED" not in said, "the books are in the same tables, and the ledger's own check finds nothing wrong", said[-400:])
