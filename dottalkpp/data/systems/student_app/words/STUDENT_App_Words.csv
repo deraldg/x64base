@@ -371,6 +371,12 @@ Building number,de,Gebäudenummer,machine
 Building number,it,Numero dell'edificio,machine
 Building number,pt-BR,Número do prédio,machine
 Building number,nl,Gebouwnummer,machine
+Made when the row is saved,es,Se crea al guardar la fila,machine
+Made when the row is saved,fr,Créé quand la ligne est enregistrée,machine
+Made when the row is saved,de,Wird beim Speichern der Zeile erzeugt,machine
+Made when the row is saved,it,Creato quando la riga viene salvata,machine
+Made when the row is saved,pt-BR,Criado quando a linha é salva,machine
+Made when the row is saved,nl,Wordt gemaakt als de rij wordt opgeslagen,machine
 Building code,es,Código de edificio,machine
 Building code,fr,Code du bâtiment,machine
 Building code,de,Gebäudekürzel,machine
@@ -395,6 +401,12 @@ Class ID,de,Klassen-ID,machine
 Class ID,it,ID della classe,machine
 Class ID,pt-BR,ID da turma,machine
 Class ID,nl,Klas-ID,machine
+"The term, the course and the section",es,"El periodo, la asignatura y el grupo",machine
+"The term, the course and the section",fr,"La période, le cours et le groupe",machine
+"The term, the course and the section",de,"Das Semester, der Kurs und die Gruppe",machine
+"The term, the course and the section",it,"Il periodo, il corso e la sezione",machine
+"The term, the course and the section",pt-BR,"O período, a disciplina e a seção",machine
+"The term, the course and the section",nl,"De periode, het vak en de groep",machine
 Term,es,Periodo,machine
 Term,fr,Période,machine
 Term,de,Semester,machine
@@ -425,6 +437,12 @@ Days,de,Tage,machine
 Days,it,Giorni,machine
 Days,pt-BR,Dias,machine
 Days,nl,Dagen,machine
+M T W R F: R is Thursday,es,"M T W R F, de lunes a viernes: R es jueves",machine
+M T W R F: R is Thursday,fr,"M T W R F, du lundi au vendredi: R est jeudi",machine
+M T W R F: R is Thursday,de,"M T W R F, Montag bis Freitag: R ist Donnerstag",machine
+M T W R F: R is Thursday,it,"M T W R F, da lunedì a venerdì: R è giovedì",machine
+M T W R F: R is Thursday,pt-BR,"M T W R F, de segunda a sexta: R é quinta-feira",machine
+M T W R F: R is Thursday,nl,"M T W R F, maandag tot en met vrijdag: R is donderdag",machine
 Time,es,Hora,machine
 Time,fr,Heure,machine
 Time,de,Uhrzeit,machine
@@ -443,6 +461,12 @@ Seats,de,Plätze,machine
 Seats,it,Posti,machine
 Seats,pt-BR,Vagas,machine
 Seats,nl,Plaatsen,machine
+How many students fit,es,Cuántos estudiantes caben,machine
+How many students fit,fr,Combien d'étudiants peuvent y être,machine
+How many students fit,de,Wie viele Studierende hineinpassen,machine
+How many students fit,it,Quanti studenti ci stanno,machine
+How many students fit,pt-BR,Quantos alunos cabem,machine
+How many students fit,nl,Hoeveel studenten erin passen,machine
 Course number,es,Número de asignatura,machine
 Course number,fr,Numéro du cours,machine
 Course number,de,Kursnummer,machine
@@ -461,6 +485,12 @@ Department,de,Abteilung,machine
 Department,it,Dipartimento,machine
 Department,pt-BR,Departamento,machine
 Department,nl,Afdeling,machine
+A code from the list of departments,es,Un código de la lista de departamentos,machine
+A code from the list of departments,fr,Un code de la liste des départements,machine
+A code from the list of departments,de,Ein Kürzel aus der Liste der Abteilungen,machine
+A code from the list of departments,it,Un codice dell'elenco dei dipartimenti,machine
+A code from the list of departments,pt-BR,Um código da lista de departamentos,machine
+A code from the list of departments,nl,Een code uit de lijst van afdelingen,machine
 Credits,es,Créditos,machine
 Credits,fr,Crédits,machine
 Credits,de,Leistungspunkte,machine
@@ -533,6 +563,12 @@ Room number,de,Raumnummer,machine
 Room number,it,Numero dell'aula,machine
 Room number,pt-BR,Número da sala,machine
 Room number,nl,Lokaalnummer,machine
+How many people fit,es,Cuántas personas caben,machine
+How many people fit,fr,Combien de personnes peuvent y être,machine
+How many people fit,de,Wie viele Personen hineinpassen,machine
+How many people fit,it,Quante persone ci stanno,machine
+How many people fit,pt-BR,Quantas pessoas cabem,machine
+How many people fit,nl,Hoeveel mensen erin passen,machine
 Last name,es,Apellido,machine
 Last name,fr,Nom,machine
 Last name,de,Nachname,machine
@@ -557,12 +593,24 @@ Gender,de,Geschlecht,machine
 Gender,it,Sesso,machine
 Gender,pt-BR,Sexo,machine
 Gender,nl,Geslacht,machine
+A code from the list of majors,es,Un código de la lista de especialidades,machine
+A code from the list of majors,fr,Un code de la liste des spécialités,machine
+A code from the list of majors,de,Ein Kürzel aus der Liste der Hauptfächer,machine
+A code from the list of majors,it,Un codice dell'elenco degli indirizzi,machine
+A code from the list of majors,pt-BR,Um código da lista de especializações,machine
+A code from the list of majors,nl,Een code uit de lijst van hoofdvakken,machine
 Grade average,es,Nota media,machine
 Grade average,fr,Moyenne,machine
 Grade average,de,Notendurchschnitt,machine
 Grade average,it,Media dei voti,machine
 Grade average,pt-BR,Média das notas,machine
 Grade average,nl,Gemiddeld cijfer,machine
+From 0.00 to 4.00,es,De 0.00 a 4.00,machine
+From 0.00 to 4.00,fr,De 0.00 à 4.00,machine
+From 0.00 to 4.00,de,Von 0.00 bis 4.00,machine
+From 0.00 to 4.00,it,Da 0.00 a 4.00,machine
+From 0.00 to 4.00,pt-BR,De 0.00 a 4.00,machine
+From 0.00 to 4.00,nl,Van 0.00 tot 4.00,machine
 Email,es,Correo electrónico,machine
 Email,fr,E-mail,machine
 Email,de,E-Mail,machine
@@ -629,51 +677,75 @@ Ends,de,Ende,machine
 Ends,it,Fine,machine
 Ends,pt-BR,Fim,machine
 Ends,nl,Einde,machine
-Made when the row is saved,es,Se crea al guardar la fila,machine
-Made when the row is saved,fr,Créé quand la ligne est enregistrée,machine
-Made when the row is saved,de,Wird beim Speichern der Zeile erzeugt,machine
-Made when the row is saved,it,Creato quando la riga viene salvata,machine
-Made when the row is saved,pt-BR,Criado quando a linha é salva,machine
-Made when the row is saved,nl,Wordt gemaakt als de rij wordt opgeslagen,machine
-"The term, the course and the section",es,"El periodo, la asignatura y el grupo",machine
-"The term, the course and the section",fr,"La période, le cours et le groupe",machine
-"The term, the course and the section",de,"Das Semester, der Kurs und die Gruppe",machine
-"The term, the course and the section",it,"Il periodo, il corso e la sezione",machine
-"The term, the course and the section",pt-BR,"O período, a disciplina e a seção",machine
-"The term, the course and the section",nl,"De periode, het vak en de groep",machine
-M T W R F: R is Thursday,es,"M T W R F, de lunes a viernes: R es jueves",machine
-M T W R F: R is Thursday,fr,"M T W R F, du lundi au vendredi: R est jeudi",machine
-M T W R F: R is Thursday,de,"M T W R F, Montag bis Freitag: R ist Donnerstag",machine
-M T W R F: R is Thursday,it,"M T W R F, da lunedì a venerdì: R è giovedì",machine
-M T W R F: R is Thursday,pt-BR,"M T W R F, de segunda a sexta: R é quinta-feira",machine
-M T W R F: R is Thursday,nl,"M T W R F, maandag tot en met vrijdag: R is donderdag",machine
-How many students fit,es,Cuántos estudiantes caben,machine
-How many students fit,fr,Combien d'étudiants peuvent y être,machine
-How many students fit,de,Wie viele Studierende hineinpassen,machine
-How many students fit,it,Quanti studenti ci stanno,machine
-How many students fit,pt-BR,Quantos alunos cabem,machine
-How many students fit,nl,Hoeveel studenten erin passen,machine
-A code from the list of departments,es,Un código de la lista de departamentos,machine
-A code from the list of departments,fr,Un code de la liste des départements,machine
-A code from the list of departments,de,Ein Kürzel aus der Liste der Abteilungen,machine
-A code from the list of departments,it,Un codice dell'elenco dei dipartimenti,machine
-A code from the list of departments,pt-BR,Um código da lista de departamentos,machine
-A code from the list of departments,nl,Een code uit de lijst van afdelingen,machine
-How many people fit,es,Cuántas personas caben,machine
-How many people fit,fr,Combien de personnes peuvent y être,machine
-How many people fit,de,Wie viele Personen hineinpassen,machine
-How many people fit,it,Quante persone ci stanno,machine
-How many people fit,pt-BR,Quantas pessoas cabem,machine
-How many people fit,nl,Hoeveel mensen erin passen,machine
-A code from the list of majors,es,Un código de la lista de especialidades,machine
-A code from the list of majors,fr,Un code de la liste des spécialités,machine
-A code from the list of majors,de,Ein Kürzel aus der Liste der Hauptfächer,machine
-A code from the list of majors,it,Un codice dell'elenco degli indirizzi,machine
-A code from the list of majors,pt-BR,Um código da lista de especializações,machine
-A code from the list of majors,nl,Een code uit de lijst van hoofdvakken,machine
-From 0.00 to 4.00,es,De 0.00 a 4.00,machine
-From 0.00 to 4.00,fr,De 0.00 à 4.00,machine
-From 0.00 to 4.00,de,Von 0.00 bis 4.00,machine
-From 0.00 to 4.00,it,Da 0.00 a 4.00,machine
-From 0.00 to 4.00,pt-BR,De 0.00 a 4.00,machine
-From 0.00 to 4.00,nl,Van 0.00 tot 4.00,machine
+Students (FoxPro form),es,Estudiantes (formulario de FoxPro),machine
+Students (FoxPro form),fr,Étudiants (formulaire FoxPro),machine
+Students (FoxPro form),de,Studierende (FoxPro-Formular),machine
+Students (FoxPro form),it,Studenti (maschera FoxPro),machine
+Students (FoxPro form),pt-BR,Alunos (formulário do FoxPro),machine
+Students (FoxPro form),nl,Studenten (FoxPro-formulier),machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",es,"El formulario de FoxPro STUDENTS.SCX, como filas de una tabla, dibujado al iniciar la aplicación. Muestra la copia propia de los registros de la aplicación de estudiantes.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",fr,"Le formulaire FoxPro STUDENTS.SCX, sous forme de lignes d'une table, dessiné au démarrage de l'application. Il montre la copie des enregistrements de l'application des étudiants.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",de,"Das FoxPro-Formular STUDENTS.SCX als Zeilen einer Tabelle, gezeichnet beim Start der App. Es zeigt die eigene Kopie der Datensätze der Studierenden-App.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",it,"La maschera FoxPro STUDENTS.SCX, come righe di una tabella, disegnata all'avvio dell'app. Mostra la copia dei record dell'app degli studenti.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",pt-BR,"O formulário do FoxPro STUDENTS.SCX, como linhas de uma tabela, desenhado quando o aplicativo inicia. Mostra a cópia dos registros do aplicativo de alunos.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",nl,"Het FoxPro-formulier STUDENTS.SCX, als rijen in een tabel, getekend als de app start. Het toont de eigen kopie van de records van de studentenapp.",machine
+STUDENTS,es,ESTUDIANTES,machine
+STUDENTS,fr,ÉTUDIANTS,machine
+STUDENTS,de,STUDIERENDE,machine
+STUDENTS,it,STUDENTI,machine
+STUDENTS,pt-BR,ALUNOS,machine
+STUDENTS,nl,STUDENTEN,machine
+Sid:,es,N.º:,machine
+Sid:,fr,N° :,machine
+Sid:,de,Nr.:,machine
+Sid:,it,N.:,machine
+Sid:,pt-BR,N.º:,machine
+Sid:,nl,Nr.:,machine
+Lname:,es,Apellido:,machine
+Lname:,fr,Nom :,machine
+Lname:,de,Nachname:,machine
+Lname:,it,Cognome:,machine
+Lname:,pt-BR,Sobrenome:,machine
+Lname:,nl,Achternaam:,machine
+Fname:,es,Nombre:,machine
+Fname:,fr,Prénom :,machine
+Fname:,de,Vorname:,machine
+Fname:,it,Nome:,machine
+Fname:,pt-BR,Nome:,machine
+Fname:,nl,Voornaam:,machine
+Dob:,es,Nacim.:,machine
+Dob:,fr,Né(e) le :,machine
+Dob:,de,Geboren:,machine
+Dob:,it,Nascita:,machine
+Dob:,pt-BR,Nasc.:,machine
+Dob:,nl,Geboren:,machine
+Gender:,es,Sexo:,machine
+Gender:,fr,Sexe :,machine
+Gender:,de,Geschl.:,machine
+Gender:,it,Sesso:,machine
+Gender:,pt-BR,Sexo:,machine
+Gender:,nl,Geslacht:,machine
+Major:,es,Especial.:,machine
+Major:,fr,Spécialité :,machine
+Major:,de,Hauptfach:,machine
+Major:,it,Indirizzo:,machine
+Major:,pt-BR,Especializ.:,machine
+Major:,nl,Hoofdvak:,machine
+Enroll_d:,es,Matrícula:,machine
+Enroll_d:,fr,Inscrit le :,machine
+Enroll_d:,de,Einschr.:,machine
+Enroll_d:,it,Iscrizione:,machine
+Enroll_d:,pt-BR,Matrícula:,machine
+Enroll_d:,nl,Inschr.:,machine
+Gpa:,es,Promedio:,machine
+Gpa:,fr,Moyenne :,machine
+Gpa:,de,Schnitt:,machine
+Gpa:,it,Media:,machine
+Gpa:,pt-BR,Média:,machine
+Gpa:,nl,Gemidd.:,machine
+Email:,es,Correo:,machine
+Email:,fr,E-mail :,machine
+Email:,de,E-Mail:,machine
+Email:,it,E-mail:,machine
+Email:,pt-BR,E-mail:,machine
+Email:,nl,E-mail:,machine

@@ -9,6 +9,8 @@
 
 #include "dot/dot_query.hpp"
 
+#include "dot/dot_transaction.hpp"
+
 #include "cli/sqlsel_statement.hpp"
 #include "sqlsel/tuple_types.hpp"
 #include "xbase/workspace_membership.hpp"
@@ -64,7 +66,7 @@ std::string text_literal(const std::string& s)
 
 } // namespace
 
-std::string literal(const Value& v)
+std::string literal(const Value& v, const char* word)
 {
     if (is_null(v)) return "NULL";
     if (auto* b = std::get_if<bool>(&v)) return *b ? "TRUE" : "FALSE";
@@ -77,7 +79,7 @@ std::string literal(const Value& v)
     if (auto* s = std::get_if<std::string>(&v)) return text_literal(*s);
     if (std::holds_alternative<Date>(v)) return "DATE '" + show(v) + "'";
     if (std::holds_alternative<DateTime>(v)) return "TIMESTAMP '" + show(v) + "'";
-    wrong_kind("QUERY", v);
+    wrong_kind(word, v);
 }
 
 Value cell(const dottalk::TupleColumn& column, const dottalk::TupleRow& row, std::size_t i)
@@ -260,12 +262,19 @@ sqlsel::QueryResult select_rows(const std::string& sql)
     return std::move(got.rows);
 }
 
+std::string put_together(const std::vector<std::string>& pieces, const std::vector<Value>& values)
+{
+    const std::string first = trimmed(pieces[0]);
+    const std::string word = upper(first.substr(0, first.find(' ')));
+    std::string sql = pieces[0];
+    for (std::size_t i = 0; i < values.size(); ++i)
+        sql += " " + literal(values[i], word == "INSERT" || word == "UPDATE" || word == "DELETE" ? word.c_str() : "QUERY") + " " + pieces[i + 1];
+    return trimmed(sql);
+}
+
 ObjectRef run_query(const std::vector<std::string>& pieces, const std::vector<Value>& values)
 {
-    std::string sql = pieces[0];
-    for (std::size_t i = 0; i < values.size(); ++i) sql += " " + literal(values[i]) + " " + pieces[i + 1];
-    sql = trimmed(sql);
-
+    const std::string sql = put_together(pieces, values);
     auto answer = std::make_shared<Answer>();
     answer->rows = select_rows(sql);
     answer->columns = name_columns(sql, answer->rows.columns);
@@ -339,7 +348,9 @@ bool WorkspaceObject::visit(cli::temporary_workspace::Entered& back) const
 
 void WorkspaceObject::close()
 {
-    if (open_) cli::temporary_workspace::leave(entered_);
+    if (!open_) return;
+    if (transaction::holds_workspace(entered_.handle)) raise(Message::DotTxnWorkspace, {{"name", name_}});
+    cli::temporary_workspace::leave(entered_);
     open_ = false;
 }
 

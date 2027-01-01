@@ -103,6 +103,14 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 1508,1500,80,Start to collect sales tax...,,work.form,COLLECT,A company of ours is registered with a tax office
 1509,1500,90,Write down a sales tax rate...,,work.form,TAXRATE,"A new rate of an area, or only that somebody looked and nothing changed"
 1510,1500,100,Pay sales tax over...,,work.form,TAXOVER,"Adds up what we collected for a tax office until a day, by area and rate, and posts the payment"
+1600,0,42,R&oles,,,,
+1601,1600,10,Say who you are...,,work.form,WHOAMI,"Every step after this is yours, and the app says what you may do"
+1602,1600,20,What waits for me...,,work.form,WAITS,"All that waits for a yes, in every module: yours first, and for the rest who can"
+1603,1600,30,Let somebody stand in...,,work.form,STANDIN,Somebody has another person's roles for some days
+1604,1600,40,Give somebody a role...,,work.form,GIVEROLE,"From a day on, for good or until a day"
+1605,1600,50,Take a role away...,,work.form,TAKEROLE,"At once, for every day"
+1606,1600,60,Change what a role may do...,,work.form,LIMIT,"Gives a role a right or takes it away, and says up to how much"
+1607,1600,70,Add a role...,,work.form,ROLE,A name first
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
 52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices, returns and credits"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, orders, what we owe, returns and credits"
@@ -119,4 +127,5 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 64,5,140,Customer service,,open.screen,SERVICE,Customers' questions and service contracts (stub)
 65,5,150,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates"
 66,5,160,Bank and sales tax,,open.screen,BANK,"Bank statements beside the books, and sales tax by place"
-67,5,170,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"
+67,5,170,Roles and approvals,,open.screen,ROLES,"Who may order, approve and pay, up to how much, and who did what"
+68,5,180,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"

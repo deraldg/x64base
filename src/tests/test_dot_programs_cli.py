@@ -14,7 +14,7 @@
     python3 src/tests/test_dot_programs_cli.py <dottalkpp program>
 
 The programs are those of docs/maintenance/lanes/dot_language/conformance, which
-dot_model.py also runs. LATER lists the parts that the engine does not have yet.
+dot_model.py also runs.
 """
 import csv
 import json
@@ -29,8 +29,6 @@ from pathlib import Path
 SUITE = Path(__file__).resolve().parents[2] / "docs/maintenance/lanes/dot_language/conformance"
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 ERROR = re.compile(r"DOT: (\S+):(\d+): error (\w+): (.+)")
-# Not built yet: the check must refuse these programs and name the part.
-LATER = {"transaction": "TRANSACTION", "transaction_nested": "TRANSACTION"}
 
 
 def main():
@@ -63,7 +61,7 @@ def main():
 
         def between(said):
             part = said.split("MARK1\n", 1)[-1].split("MARK2", 1)[0]
-            return re.sub(r"(?m)^(?:\. )+", "", part).strip("\n").split("\n")
+            return re.sub(r"(?m)^(?:\. |sql> )+", "", part).strip("\n").split("\n")
 
         # ---- the tables of the conformance programs ------------------------------
         lines = []
@@ -131,9 +129,7 @@ def main():
             (scripts / (name + ".prg")).write_text(text, encoding="utf-8", newline="\n")
             got = between(run([*(opened if name != "grades" else ()), '? "MARK" + "1"', "DO " + name, '? "MARK" + "2"']))
             found = [ERROR.fullmatch(line) for line in got]
-            if name in LATER:
-                wrong = [] if found[0] and any(m and m[3] == "DOT_NOT_BUILT" and m[4].startswith(LATER[name]) for m in found) else ["not refused as not built"]
-            elif row["kind"] == "refuse":
+            if row["kind"] == "refuse":
                 ids = [f"{m[3]}:{m[2]}" if m else "?" for m in found]
                 wrong = [] if sorted(ids) == sorted(row["expect"].split()) else ["expected: " + row["expect"], "got: " + " ".join(ids)]
             else:
@@ -795,6 +791,215 @@ g = Good.Find(b.ID)
 ? g.WEIGHT, g.MADE
 g.Delete()
 """ + goods)
+
+        # ---- transactions --------------------------------------------------------------
+        run(["CREATE X64 TILLS (ID N(6,0), N N(6,2), C C(9) NULL)", "SET UNIQUE FIELD ID PRIMARY", "SQLSEL INSERT INTO TILLS (N, C) VALUES (1, 'a'), (2, 'b')",
+             "USE", "CREATE X64 SLIPS (ID N(6,0), C C(9) NULL)", "SET UNIQUE FIELD ID PRIMARY", "SQLSEL INSERT INTO SLIPS (C) VALUES ('s')"])
+        shutil.copytree(data, Path(tmp) / "tills")
+        tills = """CLASS Till FOR TABLE TILLS
+ENDCLASS
+CLASS Slip FOR TABLE SLIPS
+ENDCLASS
+FUNCTION show()
+LOCAL q = QUERY
+SELECT ID, N, C FROM TILLS ORDER BY N
+ENDQUERY
+LOCAL s = ""
+FOR EACH r IN q
+s = s + STR(NVL(r.ID, 0), 1) + "=" + STR(r.N, 4, 1) + " "
+ENDFOR
+? s
+ENDFUNC
+"""
+
+        tables = ("USE TILLS", "SELECT 1", "USE SLIPS")
+
+        def holds(name, want, text, *before):
+            """As gives(), from two tills and a slip."""
+            shutil.rmtree(data)
+            shutil.copytree(Path(tmp) / "tills", data)
+            gives(name, want, text + "\n" + tills, *(before or tables))
+
+        part = "TRANSACTION\n{}\nENDTRANSACTION\n"
+        fails = caught(part.format("UPDATE TILLS SET N = 9 WHERE ID = 1\n{}")) + "show()\n"
+        till = "LOCAL t = Till.Find(1)\n"
+        both = "1= 1.0 2= 2.0 "
+
+        holds("rows of two tables, saved more than once",
+              [".NULL. 3.46", "- new", "1= 1.5 0= 3.5 0= 6.0 2=20.0 ", "3 3.46 newer 1.5 s2", "1= 1.5 3= 3.5 5= 6.0 2=20.0 ", "3 4"], till + """LOCAL n = Till.New(), s = Slip.Find(1)
+LOCAL gone
+TRANSACTION
+n.N = 3.456
+n.C = "new"
+n.Save()
+? n.ID, n.N
+FOR EACH x IN Till.All()
+IF x.ID IS NULL
+? "-", x.C
+x.C = "newer"
+x.Save()
+ENDIF
+ENDFOR
+gone = Till.New()
+gone.N = 4
+gone.Save()
+gone.Delete()
+INSERT INTO TILLS (N) VALUES (6)
+t.N = 9
+t.Save()
+t.N = 1.5
+t.Save()
+UPDATE TILLS SET N = N * 10 WHERE ID = 2
+s.C = "s2"
+s.Save()
+show()
+ENDTRANSACTION
+? n.ID, n.N, Till.Find(3).C, t.N, Slip.Find(1).C
+show()
+n = Till.Find(3)
+n.N = 4
+n.Save()
+? n.ID, n.N
+""")
+        holds("rows after a rollback", ["no", both, "9 .NULL. 5 DOT_ROW_CHANGED", "DOT_ROW_CHANGED", "3= 5.0 1= 9.0 "], till + """LOCAL n = Till.New(), d = Till.Find(2)
+LOCAL seen, code
+TRY
+TRANSACTION
+t.N = 9
+t.Save()
+n.N = 5
+n.Save()
+d.Delete()
+seen = Till.All().Row(2)
+THROW "no"
+ENDTRANSACTION
+CATCH e
+? e.Message
+ENDTRY
+show()
+""" + caught("seen.Save()").replace("? e.Code", "code = e.Code") + "? t.N, n.ID, n.N, code\n" + "t.Save()\nn.Save()\nd.Delete()\n" + caught("d.Save()") + "show()\n")
+        holds("rows that were only read are not touched", ["9 9", "1= 9.0 2= 9.0 "], till + part.format("UPDATE TILLS SET N = 9 WHERE N < 3\nt = Till.Find(1)") + "t.Save()\n? t.N, Till.Find(2).N\nshow()\n")
+
+        holds("a caught error inside undoes its own statement only", ["SQL_23000", "1= 2.0 2= 4.0 "],
+              part.format("UPDATE TILLS SET N = 4 WHERE ID = 2\n" + caught("UPDATE TILLS SET ID = 1 WHERE ID = 2") + "UPDATE TILLS SET N = 2 WHERE ID = 1") + "show()\n")
+        for word in ("EXIT", "CONTINUE"):
+            holds(word + " leaves a transaction", ["2" if word == "EXIT" else "3", both], "LOCAL i = 0\nWHILE i < 3\ni = i + 1\n" +
+                  part.format(f"UPDATE TILLS SET N = 9 WHERE ID = 1\nIF i >= 2 OR i = 1 AND {word == 'CONTINUE'}\n{word}\nENDIF\nTHROW \"x\"").replace("True", "TRUE").replace("False", "FALSE").replace('THROW "x"', "UPDATE TILLS SET N = 1 WHERE ID = 1") + "ENDWHILE\n? i\nshow()\n")
+        holds("RETURN out of a workspace in a transaction", ["r", "s", both], "? f()\n? Slip.Find(1).C\nshow()\nFUNCTION f()\n" + part.format(
+              "UPDATE TILLS SET N = 9 WHERE ID = 1\nUSING WORKSPACE w\nOPEN TABLES SLIPS\nUPDATE SLIPS SET C = 'x' WHERE ID = 1\nRETURN \"r\"\nENDUSING") + "ENDFUNC\n")
+        holds("an error two calls down", ["DOT_DIVIDE_ZERO", both], fails.format("f(0)") + "FUNCTION f(n)\nUPDATE TILLS SET N = 8 WHERE ID = 2\nRETURN g(n)\nENDFUNC\nFUNCTION g(n)\nRETURN 1 / n\nENDFUNC\n")
+        holds("nothing in it", ["ok"], part.format("LOCAL a = 1") + '? "ok"\n')
+        holds("values in lines", ["3 o'n :x", "SQL_22000", "INSERT does not work with array."], """LOCAL name = "o'n :x", n = 7, a = {1}
+INSERT INTO TILLS (N, C) VALUES (:n, :name)
+LOCAL q = QUERY
+SELECT ID, C FROM TILLS WHERE N = :n
+ENDQUERY
+? q.First().ID, q.First().C
+""" + caught("DELETE FROM TILLS WHERE NOFIELD = :n") + caught("INSERT INTO TILLS (N) VALUES (:a)").replace("e.Code", "e.Message"))
+
+        gives("a record by its number", ["0 1 1 0 0 2", "SQL_23000 2.5"], """? two(0), two(2), two(1), two(99), two(1.5), both()
+TRY
+UPDATE TILLS SET ID = 1 WHERE 2 = RECNO() AND N > 0
+CATCH e
+UPDATE TILLS SET N = 2.5 WHERE N > 0 AND 2 = RECNO()
+? e.Code, Till.Find(2).N
+ENDTRY
+FUNCTION two(k)
+LOCAL q = QUERY
+SELECT ID FROM TILLS WHERE RECNO() = :k AND C IN ('a', 'b')
+ENDQUERY
+RETURN q.Count
+ENDFUNC
+FUNCTION both()
+LOCAL q = QUERY
+SELECT ID FROM TILLS WHERE RECNO() = 1 OR RECNO() = 2
+ENDQUERY
+RETURN q.Count
+ENDFUNC
+""" + tills, *tables)
+
+        # A workspace with its changes cannot close before the transaction ends.
+        inner = "USING WORKSPACE w\nOPEN TABLES SLIPS\n{}\nENDUSING"
+        change = "UPDATE SLIPS SET C = 'x' WHERE ID = 1"
+        holds("a workspace inside that only reads", ["s", "2= 2.0 1= 9.0 "], part.format("UPDATE TILLS SET N = 9 WHERE ID = 1\n" + inner.format("? Slip.Find(1).C")) + "show()\n")
+        holds("a workspace inside that writes", ["DOT_TXN_WORKSPACE", both], fails.format(inner.format(change)))
+        holds("a transaction that ended too early", ["x", "DOT_TXN_WORKSPACE", both, "DOT_TXN_WORKSPACE", both, "s"],
+              caught(part.format("UPDATE TILLS SET N = 9 WHERE ID = 1\n" + caught(inner.format(change + '\nTHROW "x"')).replace("e.Code", "e.Message") + caught("UPDATE TILLS SET N = 8 WHERE ID = 1") + "show()")) + "show()\n? Slip.Find(1).C\n")
+        holds("a table that is open twice", ["SQL_25000", "1= 1.0 2= 9.0 "], part.format("UPDATE TILLS SET N = 9 WHERE ID = 2\n" +
+              caught(inner.format("UPDATE TILLS SET N = 8 WHERE ID = 1").replace("SLIPS", "TILLS"))) + "show()\n")
+
+        # Programs and scripts inside each other.
+        holds("DO of a script", ["DOT_CONTEXT DO plain is not allowed inside a transaction.", both, "DOTSCRIPT: running " + str(scripts / "plain.dts"), "plain"],
+              fails.format("DO plain").replace("? e.Code", "? e.Code, e.Message") + "DO plain.dts\n")
+        file("joins.prg", "DOT 1.0\nLOCAL t = Till.Find(2)\nt.N = 7\nt.Save()\nUPDATE SLIPS SET C = 'j' WHERE ID = 1\n" + tills)
+        shutil.copytree(scripts, Path(tmp) / "tills" / "scripts", dirs_exist_ok=True)
+        holds("DO of a program joins", ["7 j"], "LOCAL s = Slip.Find(1)\n" + part.format("DO joins") + "? Till.Find(2).N, Slip.Find(1).C\n", "SELECT 0")
+        holds("DO of a program, rolled back", ["DOT_THROWN", "2 s"], "LOCAL s = Slip.Find(1)\n" + caught(part.format('DO joins\nTHROW "x"')) + "? Till.Find(2).N, Slip.Find(1).C\n", "SELECT 0")
+        (Path(tmp) / "tills" / "scripts" / "nested.prg").write_text("DOT 1.0\n" + part.format("? 1"), encoding="utf-8")
+        holds("TRANSACTION in a program that is called", ["DOT_TXN_NESTED", both], fails.format("DO nested"))
+        at_prompt = ("USE TILLS", "SET MODE SQL", "BEGIN", "UPDATE TILLS SET N = 5 WHERE ID = 2")
+        holds("one that was begun at the prompt", ["1= 1.0 2= 5.0 ", "DOT_TXN_NESTED", "3"],
+              "show()\n" + caught(part.format("? 1")) + "LOCAL n = Till.New()\nn.N = 3\nn.Save()\nn.N = 4\nn.Save()\n? Till.All().Count\n", *at_prompt)
+
+        # Another engine works on the same tables meanwhile. SQL_HY000: see "counting" above.
+        shutil.rmtree(data)
+        shutil.copytree(Path(tmp) / "tills", data)
+        file("slow.prg", """DOT 1.0
+LOCAL n = Till.New(), t = Till.Find(1), i = 0, q
+TRANSACTION
+n.N = 30
+n.Save()
+t.N = t.N + 10
+t.Save()
+? "STAGED"
+WHILE i < 100000
+i = i + 1
+TRY
+q = QUERY
+SELECT ID FROM TILLS WHERE C = 'other'
+ENDQUERY
+IF q.Count > 0
+i = 100001
+ENDIF
+CATCH e
+IF e.Code <> "SQL_40001" AND e.Code <> "SQL_HY000"
+THROW e
+ENDIF
+ENDTRY
+ENDWHILE
+n.N = 31
+n.Save()
+ENDTRANSACTION
+? i, n.ID, n.N, Till.Find(n.ID).N, t.N
+""" + tills)
+        slow = subprocess.Popen([engine], cwd=data, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                errors="replace", env={**os.environ, "DOTTALK_DATA": data.as_posix()})
+        slow.stdin.write("DO slow\nQUIT\n")
+        slow.stdin.close()
+        said = ""
+        while "STAGED" not in said and (line := slow.stdout.readline()):
+            said += line
+        got = dot("show()\n" + caught("UPDATE TILLS SET N = 8 WHERE ID = 1") + """LOCAL done = FALSE
+WHILE NOT done
+TRY
+TRANSACTION
+INSERT INTO TILLS (N) VALUES (20)
+UPDATE TILLS SET C = 'other' WHERE ID = 2
+ENDTRANSACTION
+done = TRUE
+CATCH e
+IF e.Code <> "SQL_40001" AND e.Code <> "SQL_HY000"
+THROW e
+ENDIF
+ENDTRY
+ENDWHILE
+""" + tills, "USE TILLS")
+        said += slow.stdout.read()
+        slow.wait(timeout=120)
+        check("another engine sees nothing, and waits for its rows", [] if got[0] == both and got[1] in ("SQL_HYT00", "SQL_40001") else ["wrong"], "\n".join(got))
+        check("numbers after another engine added a row", [] if "STAGED\n100001 4 31 31 11" in said else ["expected 100001 4 31 31 11"], said)
+        gives("what both left", ["2= 2.0 1=11.0 3=20.0 4=31.0 "], "show()\n" + tills, "USE TILLS")
+        holds("many rows", ["3002 3002"], "LOCAL n, last\n" + part.format("FOR i = 1 TO 3000\nn = Till.New()\nn.N = MOD(i, 900)\nn.Save()\nlast = n\nENDFOR") + "? n.ID, Till.All().Count\n")
 
         # 1,001 calls in both languages together, and 17 files inside each other.
         file("count.dts", "FUNCTION down($n)\nIF $n > 0\nRETURN down($n - 1) + 1\nENDIF\nRETURN 0\nENDFUNC\n")

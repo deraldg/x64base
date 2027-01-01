@@ -1776,7 +1776,8 @@ bool table_has_staged_changes(const xbase::DbArea* area);
 std::vector<std::uint64_t> staged_recnos(const xbase::DbArea* area);
 void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
                          const dottalk::TupleColumns& columns,
-                         std::vector<dottalk::TupleRow>& rows);
+                         std::vector<dottalk::TupleRow>& rows,
+                         std::uint64_t only = 0);   // not 0: the rows are of this record alone
 } // namespace sqlsel
 namespace {
 using sqlsel::table_has_staged_changes;
@@ -2140,6 +2141,7 @@ struct WhereSeek {
     std::string value;
     std::string describe;                // "tag=GRP, key=2; tag=AMT, range=>9"
     std::vector<std::uint64_t> recnos;   // ascending, unique
+    std::uint64_t record = 0;            // not 0: WHERE asks for RECNO() = this, and no tag is used
     // Plan report (DQ-0212, SET OPTIMIZE REPORT ON, CLI only): why a WHERE
     // term or tag was NOT used, in plain words. Filled only while the report
     // is on; never read by the seek itself.
@@ -2737,16 +2739,33 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
 #endif
 }
 
+// RECNO() = <number>, either way round: that number. 0: something else.
+std::uint64_t asked_record(const dottalk::expr::Expr* term) {
+    using namespace dottalk::expr;
+    const auto* compare = dynamic_cast<const Cmp*>(term);
+    if (!compare || compare->op != CmpOp::EQ) return 0;
+    const auto* call = dynamic_cast<const FunctionCall*>(compare->lhs.get());
+    const auto* value = dynamic_cast<const LitNumber*>(compare->rhs.get());
+    if (!call) { call = dynamic_cast<const FunctionCall*>(compare->rhs.get()); value = dynamic_cast<const LitNumber*>(compare->lhs.get()); }
+    if (!call || !value || !call->args.empty() || up(call->name) != "RECNO") return 0;
+    return value->v >= 1 && value->v < 9007199254740992.0 && value->v == std::floor(value->v) ? static_cast<std::uint64_t>(value->v) : 0;
+}
+
 bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dottalk::expr::Expr* where,
                      WhereSeek& out) {
     if (!where) return false;
     std::vector<const dottalk::expr::Expr*> terms;
     collect_and_conjuncts(where, terms);
+    for (const auto* term : terms) {
+        if ((out.record = asked_record(term)) == 0) continue;
+        if (out.record <= table.area->recCount64()) out.recnos = {out.record};
+        return true;
+    }
     return plan_where_seek_terms(execution, table, terms, out);
 }
 
 // INDEX-DRIVEN WHERE: materialize_join_source for one table under a WHERE.
-// When plan_where_seek finds a usable tag, only its candidate records and the
+// WHERE RECNO() = <number> reads that record alone. Else, when plan_where_seek finds a usable tag, only its candidate records and the
 // records this transaction has staged a change to are read (ascending record
 // number, deleted records skipped, as the scan does); staged rows are folded
 // in exactly as materialize_join_source folds them. Otherwise the whole table
@@ -2765,7 +2784,7 @@ bool materialize_where_source(QueryExecution& execution, const TableRef& table,
         return materialize_join_source(execution, table, columns, rows, error, filter);
     }
     std::vector<std::uint64_t> recnos = seek.recnos;
-    const std::vector<std::uint64_t> staged = staged_recnos(table.area);
+    const std::vector<std::uint64_t> staged = seek.record ? std::vector<std::uint64_t>{} : staged_recnos(table.area);
     recnos.insert(recnos.end(), staged.begin(), staged.end());
     std::sort(recnos.begin(), recnos.end());
     recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
@@ -2787,7 +2806,7 @@ bool materialize_where_source(QueryExecution& execution, const TableRef& table,
         rows.push_back(std::move(row));
         if (filter && filter->stopped) break;
     }
-    overlay_staged_rows(execution, table, columns, rows);
+    overlay_staged_rows(execution, table, columns, rows, seek.record);
     return true;
 }
 
@@ -13458,6 +13477,15 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
         return false;
     }
     if (enlistment_for(&area)) return true;
+    // The same table through a second work area: two buffers would number their new
+    // rows alike, and its journal is in use. Until 2027-01-01 the journal's refusal
+    // ended the whole transaction here, and the next statement was saved by itself.
+    for (const auto& m : state.members) {
+        if (m.area->filename() != area.filename()) continue;
+        failure.code = DiagnosticCode::TransactionState;
+        error = sql_message(MessageId::SqlselThisTransactionChangesTheTableInAnotherWorkArea);
+        return false;
+    }
 
     // WHAT STOOD HERE, until 2026-09-11, was the refusal this whole lane
     // existed to remove:
@@ -14505,7 +14533,7 @@ bool reread_locked_rows(const TableRef& table, std::vector<dottalk::TupleRow>& r
             now.push_back(std::move(row));
         }
     }
-    overlay_staged_rows(execution, table, columns, now);
+    overlay_staged_rows(execution, table, columns, now, rows.size() == 1 ? recno_of(rows.front()) : 0);
     now.erase(std::remove_if(now.begin(), now.end(),
                              [&](const dottalk::TupleRow& row) { return wanted.count(recno_of(row)) == 0; }),
               now.end());
@@ -14529,6 +14557,28 @@ std::vector<std::uint64_t> staged_recnos(const xbase::DbArea* area) {
     return out;
 }
 
+bool transaction_adds(const xbase::DbArea& area, std::uint64_t recno) {
+    const SqlEnlistment* enlisted = enlistment_for(&area);
+    dottalk::table::ChangeEntry change;
+    return enlisted && enlisted->area0 >= 0 && dottalk::table::get_tb_const(enlisted->area0).fold_record(recno, change) &&
+           (change.dirty_flags & dottalk::table::CHANGE_INSERT);
+}
+
+std::uint64_t transaction_last_new_row(const xbase::DbArea& area) {
+    const SqlEnlistment* enlisted = enlistment_for(&area);
+    if (!enlisted || enlisted->area0 < 0) return 0;
+    const auto& changes = dottalk::table::get_tb_const(enlisted->area0).changes;
+    for (auto it = changes.rbegin(); it != changes.rend(); ++it)
+        if (it->second.dirty_flags & dottalk::table::CHANGE_INSERT) return it->first;
+    return 0;
+}
+
+std::vector<xbase::DbArea*> transaction_tables() {
+    std::vector<xbase::DbArea*> out;
+    for (const auto& m : sql_transaction_state().members) out.push_back(m.area);
+    return out;
+}
+
 bool table_has_staged_changes(const xbase::DbArea* area) {
     const SqlEnlistment* enlisted = area ? enlistment_for(area) : nullptr;
     return enlisted && enlisted->area0 >= 0 &&
@@ -14537,7 +14587,7 @@ bool table_has_staged_changes(const xbase::DbArea* area) {
 
 void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
                          const dottalk::TupleColumns& columns,
-                         std::vector<dottalk::TupleRow>& rows) {
+                         std::vector<dottalk::TupleRow>& rows, std::uint64_t only) {
     // READ-YOUR-OWN-WRITES, PER TABLE. This used to ask whether the ONE
     // enlisted area was this one. With N enlisted it has to ask which -- and a
     // table that is not enlisted has no staged changes to fold in, which is the
@@ -14580,7 +14630,8 @@ void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
         }
         visible.push_back(std::move(row));
     }
-    for (auto it = changes.begin(); it != changes.end(); it = changes.upper_bound(it->first)) {
+    for (auto it = only ? changes.find(only) : changes.begin(); it != changes.end();
+         it = only ? changes.end() : changes.upper_bound(it->first)) {
         const std::uint64_t recno = it->first;
         dottalk::table::ChangeEntry change;
         (void)buffer.fold_record(recno, change);
@@ -15436,7 +15487,8 @@ bool run_dml_statement(const std::string& statement, const std::string& verb) {
     if (verb == "DELETE") return execute_delete_statement(statement);
 
     if (verb == "BEGIN") {
-        if (current_dml_context().cli && !current_dml_context().cli->sql_mode()) {
+        // SET MODE SQL is a rule for the person at the prompt, not for dml_result.
+        if (!g_dml_objection && current_dml_context().cli && !current_dml_context().cli->sql_mode()) {
             dml_error(DiagnosticCode::TransactionState) << sql_message(MessageId::SqlselBeginRequiresSetModeSqlSoNative);
             return true;
         }
@@ -15611,8 +15663,8 @@ StatementResult dml_result(const std::string& statement, const std::function<std
     } before;
     // Nobody is at the keyboard to end a held autocommit, and the caller still has
     // its values: a statement of its own that cannot commit is rolled back. Inside
-    // somebody's transaction the transaction stays theirs.
-    if (!transaction_active()) before.context.on_commit_failure = DmlContext::CommitFailure::RollBack;
+    // somebody's transaction the transaction stays theirs. A COMMIT that fails ends it.
+    if (!transaction_active() || leading_word(statement) == "COMMIT") before.context.on_commit_failure = DmlContext::CommitFailure::RollBack;
     g_dml_sink = &discard;
     g_quiet_select = true;
     g_dml_objection = &objection;
