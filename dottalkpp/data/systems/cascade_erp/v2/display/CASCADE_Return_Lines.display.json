@@ -39,6 +39,16 @@
    }
   },
   {
+   "name": "SOLine_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "SO line ID",
+    "domain": "KEY"
+   }
+  },
+  {
    "name": "Item_ID",
    "type": "N",
    "length": 20,
@@ -49,12 +59,42 @@
    }
   },
   {
-   "name": "Qty_Returned",
+   "name": "Qty_Agreed",
    "type": "N",
    "length": 20,
    "decimals": 6,
    "display": {
-    "caption": "Qty returned",
+    "caption": "Qty agreed",
+    "domain": "QTY"
+   }
+  },
+  {
+   "name": "Qty_Back",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Qty back",
+    "domain": "QTY"
+   }
+  },
+  {
+   "name": "Qty_Good",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Qty good",
+    "domain": "QTY"
+   }
+  },
+  {
+   "name": "Qty_Scrapped",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Qty scrapped",
     "domain": "QTY"
    }
   },
@@ -64,6 +104,34 @@
    "length": 12,
    "display": {
     "caption": "What next"
+   }
+  },
+  {
+   "name": "No_More",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "No. more",
+    "domain": "FLAG"
+   }
+  },
+  {
+   "name": "Last_Date",
+   "type": "C",
+   "length": 10,
+   "display": {
+    "caption": "Last date"
+   }
+  },
+  {
+   "name": "Employee_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Employee ID",
+    "domain": "KEY"
    }
   }
  ]

@@ -10,7 +10,8 @@ SELL,70,QTY3,How many,number,,,,,
 SELL,80,DAY,Day,date,,,,Y,
 SELL,90,WANTED,Wanted on,date,,,,,Leave it empty for the same day
 SELL,100,REP,Sales person,choice,C_People,,,,
-SELL,110,ANYWAY,Take it anyway,check,,,,,Also when it is over the credit limit
+SELL,110,FIRM,Sold by,choice,C_Companies,,,,Leave it empty for the first company
+SELL,120,ANYWAY,Take it anyway,check,,,,,Also when it is over the credit limit
 SHIP,0,,Send a customer's goods,,,,They have left,,Takes the goods off the shelf and posts what they cost. What is not there stays on the order.
 SHIP,10,ORDER,Order,choice,C_To_Ship,SO_ID,,Y,
 SHIP,20,LINE,Only this line,choice,C_Ship_Lines,,,,Leave it empty for all that is still to go
@@ -24,10 +25,67 @@ BILL,10,ORDER,Order,choice,C_To_Invoice,SO_ID,,Y,Only orders with something to i
 BILL,20,DAY,Day,date,,,,,Leave it empty for the day the last goods left
 PAID,0,,A customer has paid,,,,It is here,,Writes down what came in and posts it.
 PAID,10,INVOICE,Invoice,choice,C_Due,AR_Invoice_ID,,Y,
-PAID,20,AMOUNT,Dollars,number,,,,,Leave it empty for all that is left
+PAID,20,AMOUNT,How much,number,,,,,In the invoice's money. Leave it empty for all that is left
 PAID,30,METHOD,How,choice,C_Paid_By,,,,Leave it empty for ACH
 PAID,40,NUMBER,Reference,text,,,,,Leave it empty for the next one
 PAID,50,DAY,Day,date,,,,,Leave it empty for the day it is due
+AGREE,0,,Agree to take goods back,,,,Agree to it,,Writes down what a customer may send back. The price is the one they paid. Nothing is posted until the goods are here.
+AGREE,10,PART1,What,choice,C_Sent_Lines,,,Y,A line of the order it was sold on
+AGREE,20,QTY1,How many,number,,,,Y,
+AGREE,30,PART2,And,choice,C_Sent_Lines,,,,Of the same order
+AGREE,40,QTY2,How many,number,,,,,
+AGREE,50,PART3,And,choice,C_Sent_Lines,,,,Of the same order
+AGREE,60,QTY3,How many,number,,,,,
+AGREE,70,WHY,Why,choice,C_Return_Reasons,,,Y,
+AGREE,80,DAY,Day,date,,,,Y,
+AGREE,90,INSTEAD,Send new ones instead,check,,,,,"They go back on the order when the old ones are here. No credit, and no new invoice"
+BACK,0,,Returned goods are here,,,,They are here,,Puts good ones on the shelf and takes their cost back. All that is neither good nor scrapped goes to the quality hold.
+BACK,10,LINE,What,choice,C_Coming_Back,,,Y,
+BACK,20,QTY,How many came,number,,,,,Leave it empty for all that should still come
+BACK,30,GOOD,"Of those, good as new",number,,,,,They can be sold again
+BACK,40,SCRAP,"Of those, scrapped",number,,,,,All others go to the quality hold
+BACK,50,WHO,Who looked at them,choice,C_People,,,Y,
+BACK,60,PLACE,Good ones to,choice,C_Warehouses,,,,Leave it empty for the main warehouse
+BACK,70,LOT,Lot,choice,C_Lots,,,,Only when the order was sent from several
+BACK,80,DAY,Day,date,,,,,Leave it empty for the day it was agreed
+BACK,90,LAST,No more will come,check,,,,,"Of this line. With 0 above, none came"
+CREDIT,0,,Give a customer credit,,,,Give it,,"For goods that came back, or for something that was not right. It comes off the order's own open invoices first."
+CREDIT,10,RETURN,For return,choice,C_Returns_Here,Return_ID,,,At the price they paid
+CREDIT,20,FEE,We keep,number,,,,,Leave it empty for the percent of the reason. 0 for nothing
+CREDIT,30,ORDER,Or for order,choice,C_Billed,,,,When they keep the goods
+CREDIT,40,AMOUNT,How much,number,,,,,"Only for an order, in its money"
+CREDIT,50,WHY,Why,text,,,,,Needed for an order
+CREDIT,60,WHO,Who approves it,choice,C_People,,,Y,Not the one who looked at the goods
+CREDIT,70,DAY,Day,date,,,,,Leave it empty for the day the last goods came
+USECREDIT,0,,"Use a credit, or pay it back",,,,Do it,,"Takes a credit off another invoice of the customer, or writes down that it was paid back. It sends no money."
+USECREDIT,10,CREDIT,Credit,choice,C_Our_Credits,Credit_ID,,Y,
+USECREDIT,20,INVOICE,On invoice,choice,C_Due,,,,Leave it empty to pay it back
+USECREDIT,30,AMOUNT,How much,number,,,,,Leave it empty for all that fits
+USECREDIT,40,METHOD,How,choice,C_Paid_By,,,,When it is paid back. Leave it empty for ACH
+USECREDIT,50,NUMBER,Reference,text,,,,,Leave it empty for the next one
+USECREDIT,60,DAY,Day,date,,,,Y,
+SENDBACK,0,,Send goods back to a vendor,,,,They have left,,Takes goods off our stock and off what we owe for them. Or sends back what was rejected when it came.
+SENDBACK,10,LINE,Order line,choice,C_Came_Lines,,,Y,
+SENDBACK,20,QTY,How many,number,,,,,Leave it empty for all that was rejected
+SENDBACK,30,REJECTED,They were rejected at the door,check,,,,,They are not in our stock
+SENDBACK,40,SPOT,From bin or lot,choice,C_Places,,,,A lot on hold can go back too
+SENDBACK,50,PLACE,Or from,choice,C_Warehouses,,,,Leave it empty for the main warehouse
+SENDBACK,60,WHY,Why,choice,C_Return_Reasons,,,Y,
+SENDBACK,70,INSTEAD,They send new ones instead,check,,,,,The order waits for them
+SENDBACK,80,DAY,Day,date,,,,Y,
+VCREDIT,0,,Enter a vendor's credit,,,,Enter it,,"Compares it with what they should give, posts it, and takes it off their open invoices for that order."
+VCREDIT,10,PO,Order,choice,C_Billed_By,PO_ID,,Y,
+VCREDIT,20,RETURN,Only for,choice,C_Sent_Back,,,,Leave it empty for all that went back on the order
+VCREDIT,30,NUMBER,Their number,text,,,,Y,As it is on the credit
+VCREDIT,40,AMOUNT,How much,number,,,,Y,In the order's own money
+VCREDIT,50,DAY,Date on it,date,,,,Y,
+VUSE,0,,Use a vendor's credit,,,,Do it,,"Takes a credit off another invoice of the vendor, or writes down that they paid it back."
+VUSE,10,CREDIT,Credit,choice,C_Their_Credits,Vendor_Credit_ID,,Y,
+VUSE,20,INVOICE,On invoice,choice,C_Owed,,,,Leave it empty when they paid it back
+VUSE,30,AMOUNT,How much,number,,,,,Leave it empty for all that fits
+VUSE,40,METHOD,How,choice,C_Paid_By,,,,When they paid it back. Leave it empty for ACH
+VUSE,50,NUMBER,Reference,text,,,,,Leave it empty for the next one
+VUSE,60,DAY,Day,date,,,,Y,
 RUN,0,,Start a production run,,,,Start it,,Makes a work order with the parts and steps of what you make. It names the parts that are missing.
 RUN,10,ITEM,What,choice,C_Made,Item_ID,,Y,
 RUN,20,QTY,How many,number,,,,Y,
@@ -61,6 +119,7 @@ REQUEST,60,PART3,And,choice,C_Bought,,,,
 REQUEST,70,QTY3,How many,number,,,,,
 REQUEST,80,NEEDED,Needed by,date,,,,,
 REQUEST,90,DAY,Day,date,,,,Y,
+REQUEST,100,FIRM,For,choice,C_Companies,,,,Leave it empty for the first company
 APPROVE,0,,Approve a request and order it,,,,Order it,,"Makes a purchase order for each vendor, from the vendor we prefer for each item."
 APPROVE,10,REQUEST,Request,choice,C_Requests,Request_ID,,Y,
 APPROVE,20,WHO,Who approves it,choice,C_People,,,Y,Not the one who asked
@@ -75,11 +134,11 @@ RECEIVE,60,DAY,Day,date,,,,,Leave it empty for the day they were expected
 INVOICE,0,,Enter a vendor's invoice,,,,Enter it,,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it."
 INVOICE,10,PO,Order,choice,C_Orders,PO_ID,,Y,
 INVOICE,20,NUMBER,Their number,text,,,,Y,As it is on the invoice
-INVOICE,30,AMOUNT,Dollars,number,,,,Y,
+INVOICE,30,AMOUNT,How much,number,,,,Y,In the order's own money
 INVOICE,40,DAY,Date on it,date,,,,Y,
 PAY,0,,Pay a vendor,,,,It is paid,,"Writes down a payment and posts it. It sends no money, and refuses to pay for goods that did not come."
 PAY,10,INVOICE,Invoice,choice,C_Owed,AP_Invoice_ID,,Y,
-PAY,20,AMOUNT,Dollars,number,,,,,Leave it empty for all that is left
+PAY,20,AMOUNT,How much,number,,,,,In the invoice's money. Leave it empty for all that is left
 PAY,30,METHOD,How,choice,C_Methods,,,,Leave it empty for a check
 PAY,40,NUMBER,Its number,text,,,,,Leave it empty for the next one
 PAY,50,DAY,Day,date,,,,,Leave it empty for the day it is due
@@ -192,6 +251,37 @@ PAYTAX,10,TAX,Tax,choice,C_Taxes,,,Y,
 PAYTAX,20,DAY,Day,date,,,,,Leave it empty for the day it is due
 SLIP,0,,Read a pay slip,,,,Show it,,"Every line of somebody's pay, and why it is there, as a page to print."
 SLIP,10,SLIP,Slip,choice,C_Slips,Payroll_ID,,Y,
+JOBS,0,,Schedule the jobs,,,,Schedule them,,"Gives each step of each open work order its time, when somebody trained is there and its parts are here."
+JOBS,10,DAY,From,date,,,,Y,What was planned from that day on is planned again
+MOVEJOB,0,,Move a job,,,,Move it,,Puts one step at a time. The others go around it. Try it first: it says which orders are later then.
+MOVEJOB,10,STEP,Step,choice,C_To_Do,,,Y,
+MOVEJOB,20,DAY,To day,date,,,,,
+MOVEJOB,30,START,At,text,,,,,Such as 07:00
+MOVEJOB,40,BACK,Let it go again,check,,,,,"The rules find its time, as for the others"
+SHIFTS,0,,Plan shifts,,,,Plan them,,"Somebody works at a work center. It says what the week costs, and refuses what Oregon does not allow."
+SHIFTS,10,WHO,Who,choice,C_People,,,Y,
+SHIFTS,20,CENTER,Where,choice,C_Centers,Center_ID,,Y,
+SHIFTS,30,FROM,First day,date,,,,Y,
+SHIFTS,40,TO,Last day,date,,,,,Leave it empty for one day. Weekends are left out
+SHIFTS,50,START,Begins at,text,,,,Y,Such as 07:00
+SHIFTS,60,HOURS,Hours of work,number,,,,,"Leave it empty for 8. From 6 on, half an hour for a meal is added"
+SHIFTS,70,AGREED,They agreed to a long week,check,,,,,"In writing, to more than 55 hours and at most 60"
+OFFSHIFT,0,,Take somebody off their shifts,,,,Take them off,,"Takes shifts away again, and says which jobs that hurts."
+OFFSHIFT,10,WHO,Who,choice,C_People,,,Y,
+OFFSHIFT,20,FROM,First day,date,,,,Y,
+OFFSHIFT,30,TO,Last day,date,,,,,Leave it empty for one day
+OFFSHIFT,40,CENTER,Only at,choice,C_Centers,,,,Leave it empty for everywhere
+COPYWEEK,0,,Copy a week of shifts,,,,Copy it,,The same people at the same times in another week. Who is off then is left out.
+COPYWEEK,10,DAY,A day of the week,date,,,,Y,
+COPYWEEK,20,TO,A day of the new week,date,,,,Y,
+TRAINED,0,,Write down a training,,,,Write it down,,Who may run a work center. Jobs count only on people who are trained for it.
+TRAINED,10,WHO,Who,choice,C_People,,,Y,
+TRAINED,20,COURSE,Training,text,,,,Y,
+TRAINED,30,CENTER,For,choice,C_Centers,,,Y,
+TRAINED,40,DAY,From,date,,,,Y,
+TRAINED,50,UNTIL,Until,date,,,,,Leave it empty when it does not end
+CALENDAR,0,,Show the calendar,,,,Show it,,"Jobs and people of a week side by side, as a page to read or print. Nothing is changed."
+CALENDAR,10,DAY,A day of the week,date,,On_Date,,Y,
 PLAN,0,,Make a supply plan,,,,Make the plan,,"Works out what to make and buy from the stock, the open orders and a forecast. Nothing is ordered yet."
 PLAN,10,FORECAST,Forecast,choice,C_Forecasts,Forecast_ID,,Y,
 PLAN,20,DAY,First day,date,,,,,Leave it empty for the forecast's first day
@@ -216,3 +306,32 @@ SEND,120,FREIGHT,Freight,number,,,,,"What the carrier asks for it, in dollars"
 ARRIVED,0,,Goods have arrived,,,,They are here,,Puts all of a transfer on the shelves of the warehouse it was sent to.
 ARRIVED,10,TRANSFER,Transfer,choice,C_On_The_Way,Transfer_ID,,Y,
 ARRIVED,20,DAY,Day,date,,,,,Leave it empty for the day they were expected
+COMPANY,0,,Add a company,,,,Add it,,"A company whose books we keep, in its own money. All companies share the customers, vendors, items and accounts."
+COMPANY,10,CODE,Short name,text,,,,Y,
+COMPANY,20,NAME,Name,text,,,,Y,
+COMPANY,30,CURRENCY,Its books are in,choice,C_Currencies,,,Y,This cannot be changed later
+COMPANY,40,TAXNO,Tax number,text,,,,,
+SITE,0,,Add a site,,,,Add it,,A place where one of our companies works.
+SITE,10,FIRM,Company,choice,C_Companies,Company_ID,,Y,
+SITE,20,CODE,Short name,text,,,,Y,
+SITE,30,NAME,Name,text,,,,Y,
+SITE,40,CITY,City,text,,,,Y,
+STORE,0,,Add a warehouse,,,,Add it,,A place for goods at a site. What is in it belongs to the site's company.
+STORE,10,SITE,Site,choice,C_Sites,Site_ID,,Y,
+STORE,20,CODE,Short name,text,,,,Y,At most 4 letters
+STORE,30,NAME,Name,text,,,,Y,At most 20 letters
+STORE,40,WHO,Who looks after it,choice,C_People,,,,
+RATE,0,,Write down an exchange rate,,,,Write it down,,What a currency is worth on a day. Papers that are there keep the rate they were written with.
+RATE,10,CURRENCY,How much are,choice,C_Rated,Currency_ID,,Y,
+RATE,20,RATE,"Worth, in our money",number,,,,Y,"In the first company's money, US dollars"
+RATE,30,DAY,Day,date,,,,Y,
+RATE,40,ANYWAY,Write it anyway,check,,,,,Also when it is far from the one before
+RATES,0,,Bring in exchange rates,,,,Read the file,,"Reads the European Central Bank's free list, one day or many, for all our currencies at once."
+RATES,10,FILE,File,text,,,,Y,"eurofxref.zip or eurofxref-hist.zip, as it was downloaded"
+RATES,20,DAY,From,date,,,,,Leave it empty for the newest day in the file only
+RATES,30,ANYWAY,Write them anyway,check,,,,,Also when some are far from the ones before
+MONEY,0,,Choose a customer or vendor currency,,,,Use it,,New orders and invoices are in it. Those that are there keep theirs.
+MONEY,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,,One of these two
+MONEY,20,VENDOR,Or vendor,choice,C_Vendors,Vendor_ID,,,Their prices are put into it
+MONEY,30,CURRENCY,Currency,choice,C_Currencies,,,Y,
+MONEY,40,DAY,From,date,,,,Y,

@@ -55,11 +55,13 @@
    }
   },
   {
-   "name": "Reason",
-   "type": "C",
-   "length": 40,
+   "name": "Return_Reason_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
    "display": {
-    "caption": "Reason"
+    "caption": "Return reason ID",
+    "domain": "KEY"
    }
   },
   {

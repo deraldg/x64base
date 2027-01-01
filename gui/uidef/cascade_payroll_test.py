@@ -125,7 +125,7 @@ else:
         def agrees(when):
             """The books, and what the papers add up to, of every account."""
             got = [r for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if abs(r[5]) > .004]
-            check(not got and len(ask(g.VIEWS["v_Books_Match"][2])[0]) == 9, f"books and papers agree {when}", got)
+            check(not got and len(ask(g.VIEWS["v_Books_Match"][2])[0]) == 12, f"books and papers agree {when}", got)
 
         slip = lambda who, start="2026-03-16": ask(f"SELECT Payroll_ID, Hours_Regular, Hours_OT, Gross_Pay, Net_Pay FROM CASCADE_Payroll_Runs WHERE Employee_ID = {who} AND Period_Start = '{start}'")[0]  # noqa: E731
         agrees("at the start")

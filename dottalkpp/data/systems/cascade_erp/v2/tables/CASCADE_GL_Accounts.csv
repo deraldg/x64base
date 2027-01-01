@@ -15,3 +15,7 @@ Account_ID,Account_Code,Account_Name,Account_Type,Normal_Balance,Parent_ID,Activ
 14,5400,Stock Differences,EXPENSE,DEBIT,,1
 15,2100,Payroll Taxes Owed,LIABILITY,CREDIT,,1
 16,5150,Company Payroll Taxes,EXPENSE,DEBIT,,1
+17,5500,Exchange Differences,EXPENSE,DEBIT,,1
+18,1150,Owed by Our Companies,ASSET,DEBIT,,1
+19,2150,Owed to Our Companies,LIABILITY,CREDIT,,1
+20,4100,Returns and Credits,REVENUE,DEBIT,,1

@@ -43,6 +43,16 @@
     "caption": "Decimals",
     "domain": "COUNT"
    }
+  },
+  {
+   "name": "Rate_For",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Rate for",
+    "domain": "COUNT"
+   }
   }
  ]
 }

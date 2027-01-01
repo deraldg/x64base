@@ -91,7 +91,7 @@ else:
 
         def agrees(when, want):
             """Work In Process, in the books and by the papers."""
-            got = [[round(x, 2) for x in r[3:]] for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if r[0] == "1300"]
+            got = [[round(x, 2) for x in r[3:6]] for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if r[0] == "1300"]
             check(got == [[want, want, 0]], f"books and papers agree {when}", got)
 
         # Parts in no finished piece: order 1 2 x 260 + 185 + 2 x 6.50 = 718; order 2 one of each, 130 + 62 + 14.50 = 206.50; order 4 one core, 260; order 6 none

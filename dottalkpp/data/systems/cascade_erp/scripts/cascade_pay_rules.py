@@ -40,7 +40,7 @@ OR_TAX, OR_COMBINED = "oregon.gov/dor 150-206-436, 2026", "oregon.gov/dor 150-21
 BOLI = "oregon.gov/boli, overtime in manufacturing"
 # The rows Pay_Rules starts with: (code, name, law, who pays, how, rate, limit, from, source).
 #   how: PAY = percent of pay, up to the limit in a year; HOUR = dollars for each hour worked; TABLE = the bands below;
-#        WEEK and DAY = the extra percent for hours over the limit; MOST = a limit that somebody is told about
+#        WEEK and DAY = the extra percent for hours over the limit; MOST and LEAST = a limit that somebody is told about
 RULES = [
     ("OT_WEEK", "Overtime, over 40 hours in a week", "FEDERAL", "COMPANY", "WEEK", 50, 40, "2026-01-01", "Fair Labor Standards Act, section 7"),
     ("OT_DAY", "Overtime, over 10 hours in a day", "OREGON", "COMPANY", "DAY", 50, 10, "2026-01-01", BOLI),
@@ -64,6 +64,9 @@ RULES = [
     ("ORJOB", "Oregon unemployment tax, new employer", "OREGON", "COMPANY", "PAY", 2.4, 56700, "2026-01-01", "Oregon Employment Department, 2025-11-18"),
     ("LANE", "Lane Transit tax", "OREGON", "COMPANY", "PAY", .8, 0, "2026-01-01", OR_COMBINED),
     ("INJURY_C", "Workers' Benefit Fund, company's half", "OREGON", "COMPANY", "HOUR", .009, 0, "2026-01-01", OR_COMBINED),
+    # new rules go at the end: pay lines know a rule by its number
+    ("MAX_WEEK_OK", "Most hours in a week, agreed in writing", "OREGON", "", "MOST", 0, 60, "2026-01-01", BOLI),
+    ("REST", "Hours of rest after 8 hours of work", "OREGON", "", "LEAST", 0, 10, "2026-01-01", BOLI),
 ]
 # What is owed for a payday, by who it goes to: (name, the rules in it, when it is due: the 15th of the NEXT month, or the end of the month after the QUARTER)
 OWED = [

@@ -25,7 +25,7 @@ DATA = ROOT / "dottalkpp/data"
 ERP = DATA / "systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
-from cascade_payroll import Paymaster  # noqa: E402
+from cascade_scheduling import Scheduler  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 
 failures = 0
@@ -56,7 +56,7 @@ if len(sys.argv) > 1:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Paymaster.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Scheduler.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))
@@ -87,13 +87,13 @@ if len(sys.argv) > 1:
             check(first == "NO" and says in rest and ask(*watched) == before, f"{g.FORMS[name][0]}: refused, {why}", first + " " + rest)
 
         flat = lambda rows: [[float(x) if re.fullmatch(r"-?\d+\.\d+", x or "") else x for x in r] for r in rows]  # noqa: E731
-        match = lambda no: next(r for r in flat(ask(g.VIEWS["v_Order_Match"][2])[0]) if r[0] == no)[2:]  # noqa: E731
+        match = lambda no: next(r for r in flat(ask(g.VIEWS["v_Order_Match"][2])[0]) if r[0] == no)[2:8]  # noqa: E731
 
         entry = lambda ref: flat(ask(f"SELECT Account_ID, Debit, Credit, Entry_Date, Period, Source_Module FROM CASCADE_GL_Journal WHERE Source_Ref = '{ref}' ORDER BY Journal_ID")[0])  # noqa: E731
 
         def agrees(when, payable, wait):
             """Accounts Payable and Goods Not Yet Invoiced, in the books and by the papers."""
-            got = [r[:2] + r[3:] for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if r[0] in ("2000", "2050")]
+            got = [r[:2] + r[3:6] for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if r[0] in ("2000", "2050")]
             want = [["2000", "Accounts Payable", payable, payable, 0], ["2050", "Goods Not Yet Invoiced", round(wait, 2), round(wait, 2), 0]]
             check([r[:2] + [round(x, 2) for x in r[2:]] for r in got] == want, f"books and papers agree {when}", got)
 

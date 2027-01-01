@@ -10,14 +10,15 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py or cascade_payroll.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py or cascade_returns.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_payroll import Paymaster  # noqa: E402  (also puts the kit on the path)
+from cascade_returns import Returner  # noqa: E402  (also puts the kit on the path)
+from cascade_pay_rules import week_of  # noqa: E402
 from company_kit import app_desk  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
@@ -25,7 +26,7 @@ from company_kit.steps import Refused  # noqa: E402
 
 class Desk(app_desk.Desk):
     firm, motto, small = "Cascade", "A made-up company, for learning", ""
-    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE")
+    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO")
 
     def __init__(self, office, asked, papers):
         super().__init__(office, asked, papers)
@@ -77,6 +78,15 @@ class Desk(app_desk.Desk):
         return [f"{name}, {head['first']} to {head['last']}: {usd(float(head['gross']))}, and {usd(float(head['net']))} to take home", *(f"  {a}{': ' + c + ' hours' if c else ''}{' at ' + d if c and d else ''}, {e}" for a, _b, c, d, e in pays),
                 "Held back:", *(f"  {a}: {e}" for a, e in cut(held))]
 
+    def week(self, day, lines):
+        """The calendar of a week as a page, and what a step says of it. A step that is only tried is drawn as it would be."""
+        sunday, got = week_of(day), getattr(self.office, "shown", None)
+        self.page(f"calendar-{sunday}", f"The week of {sunday}", self.office.week_page(day, got, getattr(self.office, "marked", None)), "Cascade is a made-up company.")
+        return lines
+
+    def jobs(self, lines):
+        return self.week(self.date("DAY") or self.office.shown["start"], lines)
+
     def steps(self, _today):
         do = self.office
         return {
@@ -84,12 +94,12 @@ class Desk(app_desk.Desk):
             "ORDER": lambda: do.order(self.need("PLANNED", "planned order"), self.date("DAY")),
             "SEND": lambda: do.send(self.need("FROM", "warehouse they leave"), self.need("TO", "warehouse they go to"), self.some(),
                                     self.day_of("DAY"), self.date("ARRIVE"), self.key("CARRIER"), self.number("FREIGHT")),
-            "REQUEST": lambda: do.request(self.need("WHO", "person asks"), self.some(), self.day_of("DAY"), self.date("NEEDED")),
+            "REQUEST": lambda: do.request(self.need("WHO", "person asks"), self.some(), self.day_of("DAY"), self.date("NEEDED"), self.key("FIRM")),
             "APPROVE": lambda: do.approve(self.need("REQUEST", "request"), self.need("WHO", "person approves it"), self.date("DAY")),
             "RECEIVE": lambda: do.receive(self.need("LINE", "line of an order"), self.number("QTY"), self.number("REJECTED", 0.0), self.key("INSPECTOR"), self.key("PLACE"), self.date("DAY")),
             "INVOICE": lambda: do.invoice(self.need("PO", "order"), self["NUMBER"], self.amount("AMOUNT"), self.day_of("DAY")),
             "PAY": lambda: do.pay(self.need("INVOICE", "invoice"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.date("DAY"), bool(self["ANYWAY"])),
-            "SELL": lambda: do.sell(self.need("CUSTOMER", "customer"), self.some(), self.day_of("DAY"), self.date("WANTED"), self.key("REP"), bool(self["ANYWAY"])),
+            "SELL": lambda: do.sell(self.need("CUSTOMER", "customer"), self.some(), self.day_of("DAY"), self.date("WANTED"), self.key("REP"), bool(self["ANYWAY"]), self.key("FIRM")),
             "SHIP": lambda: do.ship(self.need("ORDER", "order"), self.key("LINE"), self.number("QTY"), self.key("PLACE"), self.key("CARRIER"), self["NUMBER"], self.date("DAY")),
             "BILL": lambda: do.bill(self.need("ORDER", "order"), self.date("DAY")),
             "PAID": lambda: do.paid(self.need("INVOICE", "invoice"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.date("DAY")),
@@ -116,9 +126,29 @@ class Desk(app_desk.Desk):
             "PAYDAY": lambda: do.pay_people(self.need("PERIOD", "period"), self.need("BY", "person approves it"), bool(self["ANYWAY"])),
             "PAYTAX": lambda: do.pay_tax(self.need("TAX", "tax"), self.date("DAY")),
             "SLIP": lambda: self.slip(self.need("SLIP", "slip")),
+            "JOBS": lambda: self.jobs(do.schedule(self.day_of("DAY"))),
+            "MOVEJOB": lambda: self.jobs(do.move_job(self.need("STEP", "step"), self.date("DAY"), self["START"], bool(self["BACK"]))),
+            "SHIFTS": lambda: do.plan_shifts(self.need("WHO", "person"), self.need("CENTER", "work center"), self.day_of("FROM"), self.date("TO"), self["START"], self.number("HOURS", 8.0), bool(self["AGREED"])),
+            "OFFSHIFT": lambda: do.take_off(self.need("WHO", "person"), self.day_of("FROM"), self.date("TO"), self.key("CENTER")),
+            "COPYWEEK": lambda: do.copy_week(self.day_of("DAY"), self.day_of("TO")),
+            "TRAINED": lambda: do.trained(self.need("WHO", "person"), self["COURSE"], self.need("CENTER", "work center"), self.day_of("DAY"), self.date("UNTIL")),
+            "CALENDAR": lambda: self.week(self.day_of("DAY"), [f"The week of {week_of(self.day_of('DAY'))} is open as a page"]),
+            "COMPANY": lambda: do.add_company(self["CODE"], self["NAME"], self.need("CURRENCY", "currency"), self["TAXNO"]),
+            "SITE": lambda: do.add_site(self.need("FIRM", "company"), self["CODE"], self["NAME"], self["CITY"]),
+            "STORE": lambda: do.add_warehouse(self.need("SITE", "site"), self["CODE"], self["NAME"], self.key("WHO")),
+            "RATE": lambda: do.add_rate(self.need("CURRENCY", "currency"), self.day_of("DAY"), self.amount("RATE"), bool(self["ANYWAY"])),
+            "RATES": lambda: do.bring_rates(self["FILE"], self.date("DAY"), bool(self["ANYWAY"])),
+            "MONEY": lambda: do.use_money(self.key("CUSTOMER"), self.key("VENDOR"), self.need("CURRENCY", "currency"), self.day_of("DAY")),
+            "AGREE": lambda: do.agree(self.some(), self.need("WHY", "reason"), self.day_of("DAY"), bool(self["INSTEAD"])),
+            "BACK": lambda: do.came_back(self.need("LINE", "goods"), self.number("QTY"), self.number("GOOD", 0.0), self.number("SCRAP", 0.0), self.need("WHO", "person looked at them"), self.key("PLACE"), self.key("LOT"), self.date("DAY"), bool(self["LAST"])),
+            "CREDIT": lambda: do.credit(self.key("RETURN"), self.key("ORDER"), self.number("AMOUNT"), self.number("FEE"), self["WHY"], self.need("WHO", "person approves it"), self.date("DAY")),
+            "USECREDIT": lambda: do.use_credit("customer", self.need("CREDIT", "credit"), self.key("INVOICE"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.day_of("DAY")),
+            "SENDBACK": lambda: do.send_back(self.need("LINE", "line of an order"), self.number("QTY"), bool(self["REJECTED"]), self.key("SPOT"), self.key("PLACE"), self.need("WHY", "reason"), bool(self["INSTEAD"]), self.day_of("DAY")),
+            "VCREDIT": lambda: do.vendor_credit(self.need("PO", "order"), self.key("RETURN"), self["NUMBER"], self.amount("AMOUNT"), self.day_of("DAY")),
+            "VUSE": lambda: do.use_credit("vendor", self.need("CREDIT", "credit"), self.key("INVOICE"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.day_of("DAY")),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
         }
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Paymaster, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Returner, ERP.parents[1]))

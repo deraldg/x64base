@@ -40,6 +40,16 @@
    "type": "N",
    "length": 20,
    "decimals": 6
+  },
+  {
+   "name": "Money",
+   "type": "C",
+   "length": 3
+  },
+  {
+   "name": "Company_Name",
+   "type": "C",
+   "length": 40
   }
  ],
  "relations": []

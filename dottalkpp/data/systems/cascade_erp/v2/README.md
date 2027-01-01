@@ -11,28 +11,32 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 
 | Module | Works on | Stubs |
 | --- | --- | --- |
-| Sales | customers, orders, shipments, invoices, payments, prices | quotes, returns |
-| Purchasing | purchase requests, vendors, purchase orders, receiving, invoices, payments | |
+| Sales | customers, orders, shipments, invoices, payments, prices, returns, credits | quotes |
+| Purchasing | purchase requests, vendors, purchase orders, receiving, invoices, payments, goods sent back, vendors' credits | |
 | Material management | items, warehouses, stock levels, movements, bins, lots, stock counts, reasons | serial numbers |
 | Supply chain | forecasts, supply plans, planned orders, stock transfers, carriers, loads, and the orders and stock of the others | |
-| Production | bills of material, work centers, routings, work orders | shop schedule, engineering changes |
+| Production | bills of material, work centers, routings, work orders, shop schedule | engineering changes |
 | Quality | tests, results | nonconformances, corrective actions |
 | Maintenance | | equipment, maintenance plans, maintenance jobs |
-| Human resources (HR) | departments, employees, job history, time cards, time off | positions, training, people's shifts |
+| Human resources (HR) | departments, employees, job history, time cards, time off, training, people's shifts | positions |
 | Finance | accounts, journal, entries, months, posting rules | budgets, bank accounts, fixed assets |
 | Payroll | pay periods, pay slips and their lines, pay rates, deductions, pay rules, payroll taxes, payroll services | |
+| Scheduling | the calendar: shifts of people, times of jobs, training | |
 | Projects | | projects, tasks |
 | Customer service | | service cases, service contracts |
-| Company setup | | companies, sites, currencies, exchange rates |
+| Company setup | companies, sites, warehouses, currencies, exchange rates | |
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
-goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid.
+goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid. Both say what came or went back, and what was credited.
+**Returns and credits to finish** has every return and credit that still waits for somebody, and **Why goods come back** counts them by item and reason.
 **Where stock is** has each item in each warehouse: on hand, in bins and lots, not put away, on hold, and when it was counted.
 **Bins and lots, in and out** has every movement with its lot, its bin, the paper it was for, and why. **Production runs** has one row for each work order: pieces ordered, good and scrapped, hours and what they cost at the work centers' rates, parts, and the value of what
 was made. **Hours and pay** puts each person's hours beside what they were paid, and **Overtime by law** keeps what federal law asks for apart from what only
 Oregon asks for. **Entries in the books** has every entry line by line, and **Books and papers**
-puts what the books say of purchasing, sales, production, stock differences and payroll beside what their papers add up to: the difference must be 0.
+puts what the books say of purchasing, sales, production, stock differences and payroll beside what their papers add up to, for each company in its own money: the difference must be 0.
+**Books of each company** has what each account stands at, **All companies together** adds them up in our money at the newest rate, **Owed in other currencies** says what open foreign invoices
+are worth now and what they were booked at, and **Goods between our companies** has what one of them owes another.
 
 ## Supply chain
 
@@ -47,7 +51,7 @@ rows of the **Supply chain** menu. Each can be tried first with "Try it, save no
 
 The rules are in `scripts/cascade_supply.py`, and its first lines list them all. What it does not do: count a work
 center's hours, push an order back when one of its parts is late, put several items on one purchase order, take in part of a
-transfer, or write in the books. It does not use V1's `Qty_Committed` and `Qty_OnOrder`, which do not agree with V1's own orders.
+transfer, or write in the books when the goods stay with one company (between two companies it does: see Company setup). It does not use V1's `Qty_Committed` and `Qty_OnOrder`, which do not agree with V1's own orders.
 
 The forecast "Spring 2026", the carriers' rows and the four loads are made up for this app. Change the forecast's lines, make
 the plan again, and see what moves.
@@ -65,8 +69,7 @@ The second one (owner "next", 2026-12-31). Its five steps are buttons on its tab
 4. **Enter a vendor's invoice**: for an order, due by the vendor's terms, compared with the goods we accepted.
 5. **Pay a vendor**: all or part. It refuses to pay for goods that did not come, unless "Pay it anyway" is ticked.
 
-The rules are in `scripts/cascade_purchasing.py`. What it does not do: limit what a person may approve, send a rejected part
-back or ask the vendor for a credit, take in something nobody ordered, pay several invoices with one check, send money, or settle a
+The rules are in `scripts/cascade_purchasing.py`. Goods that go back to the vendor are under Returns and credits below. What it does not do: limit what a person may approve, take in something nobody ordered, pay several invoices with one check, send money, or settle a
 difference between an invoice and the goods. V1's own rows do not all agree: of the order lines it says were received, 10 and 12 have no receiving row, so
 "Orders and invoices" shows their goods as not accepted.
 
@@ -83,8 +86,8 @@ The third one (2027-01-01). Its four steps are buttons on its tabs and rows of t
 3. **Invoice a customer**: what was shipped and not invoiced yet, due by the customer's terms.
 4. **A customer has paid**: all or part. An order that is shipped, invoiced and paid is closed.
 
-The rules are in `scripts/cascade_sales.py`. What it does not do: work out sales tax, reserve stock for an order, take goods back, give a
-credit, take one payment for several invoices, or print the invoice. Quotes and returns are still stubs. V1 invoiced orders 1, 3 and 5 before they were
+The rules are in `scripts/cascade_sales.py`. What it does not do: work out sales tax, reserve stock for an order,
+take one payment for several invoices, or print the invoice. Goods that come back are under Returns and credits below. Quotes are still a stub. V1 invoiced orders 1, 3 and 5 before they were
 shipped, so those have nothing to invoice when their goods leave.
 
     python gui/uidef/cascade_sales_test.py <dottalkpp>     every form on a copy, refusals too (about 10 seconds)
@@ -100,7 +103,7 @@ The fourth (2027-01-01). Its four steps are buttons on its tabs and rows of the 
 4. **Goods are finished**: what passed the last step goes on the shelf, and scrap is written off. The last piece completes the run.
 
 The rules are in `scripts/cascade_production.py`. What it does not do: make one run of several items, use other parts than the bill of material says, give
-back parts, stop a run half way, ask for a quality test before goods go on the shelf, or plan the hours of a work center. Hours are kept and shown here, and Payroll posts what they were paid.
+back parts, stop a run half way, ask for a quality test before goods go on the shelf, or plan the hours of a work center (Scheduling does). Hours are kept and shown here, and Payroll posts what they were paid.
 
     python gui/uidef/cascade_production_test.py <dottalkpp>     every form on a copy, refusals too (about 15 seconds)
 
@@ -146,7 +149,7 @@ The sixth, with Payroll (owner "we need at least a stub of an HR to connect the 
 5. **Approve time cards**: somebody else does. It warns of more than 13 hours in a day and 55 in a week.
 6. **Somebody leaves**: their people get another boss, and the next payday pays them until the last day.
 
-**People's shifts** is a stub: a table for who works when, and where. It is not the production schedule, and no step reads it yet.
+**People's shifts** and **training** are written in Scheduling. Time off says which shifts it touches, and who leaves has none after the last day.
 No table holds a Social Security or bank number.
 
 ## Payroll
@@ -171,12 +174,95 @@ What other payroll programs make people do, this works out:
 The steps are in `scripts/cascade_people.py` and `scripts/cascade_payroll.py`, and the rules of one slip, each with its source, in `scripts/cascade_pay_rules.py`. The rates are those of 2026, and a payday
 of another year is refused until its rates are added. What it does not do: send money, file a return, connect to ADP (files only, and the file of results has our own columns: **neither
 was tried with ADP**), print a W-2, pay vacation that is left or a last check on the spot when somebody leaves, take deductions before tax, put days that
-are worked and not paid yet in the month's books, know when a shift starts and ends, or hide pay from somebody who can open the app.
+are worked and not paid yet in the month's books, know when somebody really came and went (a shift is only a plan), or hide pay from somebody who can open the app.
 
 V1's first payday did not agree with itself: it paid 648 hours and had 41 on time cards, its gross pay was not hours times rate, and some net pay did not add up. **V2 puts that
 right in its own copy**: made-up time cards carry the 648 hours, and the slips of March 1 to 15 are worked out again from them. The entry `CATCH-PAY` brings the books to those slips.
 
     python gui/uidef/cascade_payroll_test.py <dottalkpp>     the rules against worked examples, and every form of both on a copy (about 20 seconds)
+
+## Scheduling
+
+The eighth (owner "there you go!", 2027-01-01, to one scheduling engine and one calendar for people and for production, with separate tables and rules, that meet at the work center and the day).
+People's shifts are in `People_Shifts`, and jobs in `Shop_Schedule`. Its steps are buttons on its tabs and rows of its menu:
+
+1. **Show the calendar**: a week of jobs and people side by side, as a page to read or print.
+2. **Schedule the jobs** from a day on: each step of each open work order gets its time. The job that is due first goes first.
+3. **Move a job**: put one step at a time, and the others go around it. Or let it go again.
+4. **Plan shifts** for somebody at a work center, for a day or the weekdays of some weeks.
+5. **Take somebody off their shifts**, and 6. **Copy a week of shifts**.
+7. **Write down a training**: who may run which work center, from a day on, and maybe until one.
+
+What it tells before somebody works the hours:
+
+- **A machine's hour counts only when somebody trained is there.** The CNC center has 16 hours a day on paper, and 8 with the one person who is trained for it. Who is not trained can be there to learn, but no job counts on it.
+- **A shift has a price.** It says what the week costs, and how much of it is overtime, by the rules that Payroll pays by.
+- **Oregon's limits for factories are kept when a shift is planned**: 13 hours in any 24, 10 hours of rest after 8 of work, 55 hours in a week, or 60 when the person agreed in writing. It refuses a shift that breaks one
+  ([oregon.gov/boli](https://www.oregon.gov/boli/employers/Pages/overtime-manufacturing-and-canneries.aspx)). The numbers are rows of Pay rules. Half an hour for a meal is added from 6 hours on.
+- **A change shows what it does.** "Try it, save nothing" says which work orders, and whose sales orders, are ready later or sooner, and how many are late. It draws the week as it would be.
+
+The engine is `scripts/cascade_schedule_rules.py`, with no table in it, and the steps are in `scripts/cascade_scheduling.py`. What it does not do: look for the best order of the jobs, run two jobs at once on a work center, overlap two steps of an order,
+move shifts by itself, schedule the jobs again when a shift changes (it says so), count short breaks, or know Oregon's exceptions (repairs, breakdowns, a union's agreement). Parts count from the day after they are expected. Hours already on time cards count
+in a week, but a card has no time of day, so the rest after a worked day is not checked. Somebody with a few hours off is counted as away all day. Have an employment adviser confirm the rules before real use. The trainings and the shifts of
+April 1 to 17, 2026 are made up. The list **Calendar, by day** begins on the last day that has a time card.
+
+    python gui/uidef/cascade_scheduling_test.py <dottalkpp>     the engine against small cases, and every form on a copy (about 40 seconds)
+
+## Company setup
+
+The ninth (owner "yes, but after company setup", 2027-01-01). Two companies are in the sample: Cascade, whose books are in US dollars, and Cascade Canada, in Canadian dollars, with a warehouse in Vancouver.
+Its steps are buttons on its tabs and rows of its menu:
+
+1. **Add a company**, 2. **Add a site**, 3. **Add a warehouse** at a site. What is in a warehouse is its company's.
+4. **Write down an exchange rate** of a day, and 5. **Bring in exchange rates** from a file of the European Central Bank, which are free
+   ([ecb.europa.eu](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)). You download the file; the app does not go on the network.
+6. **Choose a customer or vendor currency**. Their new orders and invoices are in it, and a vendor's prices are put into it.
+
+How it works with the other modules:
+
+- **Nobody is asked whose step it is.** An order says its company when it is written, and the shipments, receipts, invoices and payments after it follow. The warehouse says it for stock. Left empty, it is the first company.
+- **Each entry is in the books of one company, in that company's money**, and each company's books balance. All companies share one chart of accounts, and the customers, vendors, items and months.
+- **A paper keeps its currency, its rate, and what it was worth in the books.** A rate is the newest one on or before the day. One more than 7 days old is refused, and so is a new one more than a tenth away from the last, unless you say it is right.
+- **What a rate does between two days is an entry of its own**: when a euro invoice is paid at another rate than it was written at, the difference goes to account 5500 Exchange Differences in the same step.
+- **Goods sent to another company's warehouse are sold to it at standard cost.** They leave the one's books and arrive in the other's, each in its own money, and lots keep their numbers.
+
+The rules of money are in `scripts/cascade_money.py`, and the steps in `scripts/cascade_company.py`. What it does not do: write down that one company paid another, close a month for one company alone, post what open foreign invoices gained or lost before they
+are paid (it lists it), use average rates when it adds companies up, keep a price list in another currency, or run production and payroll for a company other than the first. The supply plan looks at all companies' stock together, and what it
+orders is the first company's. Have an accountant confirm the choices before real use, above all that goods are valued at the rate of their order's day. The second company, customers 7 and 8 and all rates up to June 26, 2026 are made up.
+
+    python gui/uidef/cascade_company_test.py <dottalkpp>     every form on a copy, and orders in euros, Canadian dollars and yen worked by hand (about 30 seconds)
+
+## Returns and credits
+
+Part of Sales and of Purchasing (owner "yes, but after company setup", 2027-01-01). Their steps are in those two menus.
+
+What customers send back:
+
+1. **Agree to take goods back**: up to three lines of one order, with a reason. The customer gets a credit, or new ones instead.
+2. **Returned goods are here**: how many came, and how many of them are good or scrapped. All others go to the quality hold, from which nothing is sold. They can come in parts.
+3. **Give a customer credit**: for a return, or an amount off an order whose goods stay where they are. Somebody else approves it than who looked at the goods.
+4. **Use a credit, or pay it back**, when some of it is left.
+
+What we send back:
+
+1. **Send goods back to a vendor**: from our stock, from one bin or lot, or those that were rejected at the door. A lot on hold can go.
+2. **Enter a vendor's credit**: compared with what they invoiced us for and we did not keep.
+3. **Use a vendor's credit** on another invoice of theirs, or write down that they paid it back.
+
+What other ERPs make people type, this works out:
+
+- **A return is of a line of an order**, so its price, currency, cost and lot are known. The credit is the price that customer paid, and the goods come back at the cost they left with, not at today's.
+- **A credit pays by itself.** It comes off the open invoices of its own order first. What is left waits in a list until it is used or paid back.
+- **New ones instead need no credit and no second invoice.** The order is open again for them, as if the first ones never left.
+- **Goods that come back before they were invoiced are left out of the invoice.**
+- **A faulty lot is followed.** Goods come back into the lot they left from, and when the reason is a fault it says where else that lot went.
+
+Each reason has its own percent that we keep: **Return reasons** in Sales. The 15 % for goods a customer does not need is made up.
+
+The rules are in `scripts/cascade_returns.py`. What it does not do: print the credit, refuse a return that comes too late, open a case in Quality, take goods off the quality hold (move them in Supply chain, or adjust stock), use one return to a vendor
+for several lines, or send money. V1's own list of overdue invoices does not show credits that are not used yet.
+
+    python gui/uidef/cascade_returns_test.py <dottalkpp>     every form on a copy, refusals too, in dollars and euros (about a minute)
 
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
@@ -187,7 +273,7 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management and two of Payroll post to the ledger, in the same commit as their papers:
+**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management, two of Payroll, returns and credits, and goods between two companies post to the ledger, in the same commit as their papers:
 
 | Step | Debit | Credit | How much |
 | --- | --- | --- | --- |
@@ -202,6 +288,15 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | Finish a stock count, or adjust stock | 5400 Stock Differences when there are fewer, 1200 Inventory when there are more | the other one | the difference at standard cost |
 | Approve and pay | 5300 Manufacturing Overhead for hours on work orders, 5100 Payroll Expense for other pay, and 5150 Company Payroll Taxes | 1000 Cash for what people get, and 2100 Payroll Taxes Owed for the rest. With a service, all of it 1000 Cash | the pay slips |
 | Pay a payroll tax | 2100 Payroll Taxes Owed | 1000 Cash | that tax |
+| Returned goods are here | 1200 Inventory, and 5200 Materials Expense for scrap | 5000 Cost of Goods Sold | what they cost when they left |
+| Give a customer credit | 4100 Returns and Credits | 1100 Accounts Receivable | the price they paid, less what we keep |
+| A credit is paid back | 1100 Accounts Receivable | 1000 Cash | what we pay |
+| Send goods back to a vendor | 2050 Goods Not Yet Invoiced | 1200 Inventory | the goods at the order's prices. Nothing for goods rejected at the door |
+| Enter a vendor's credit | 2000 Accounts Payable | 2050 Goods Not Yet Invoiced | what the vendor gives back |
+| They paid it back | 1000 Cash | 2000 Accounts Payable | what came in |
+| Invoice from a vendor, or a payment or credit either way, in another currency | 5500 Exchange Differences when it is a loss | the same account when it is a gain | what the rate did since the paper before it |
+| Goods leave for another company of ours | 1150 Owed by Our Companies | 1200 Inventory | standard cost, in the sender's money |
+| They arrive | 1200 Inventory | 2150 Owed to Our Companies | the same cost, in the receiver's money that day |
 
 Each goes through `GLPOST()` of `scripts/cascade_erp_gl.dts`, so an entry balances, a closed month refuses it, and a refusal leaves the papers as they
 were. "Try it, save nothing" shows the entry. Finance has the entries, the months (2026 and 2027) and **Posting rules**, which say which account
@@ -209,7 +304,7 @@ each kind of posting uses: change a row there, and the next step uses it. Purcha
 makes a difference in account 1300.
 Goods come in at the order's price and leave at standard cost, so where the two differ account 1200 keeps the difference: nothing settles it yet.
 
-V2 adds to V1's books accounts 2050, 2100, 5150 and 5400, and four entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales, `CATCH-MAKE` for production and `CATCH-PAY` for payroll. V1's books have only some of
+V2 adds to V1's books accounts 1150, 2050, 2100, 2150, 4100, 5150, 5400 and 5500, and four entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales, `CATCH-MAKE` for production and `CATCH-PAY` for payroll. V1's books have only some of
 them, and the entries add the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. `CATCH-SALES` also takes back the cost of V1's order 1, which was in the books
 before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.
@@ -220,7 +315,7 @@ No two-letter module codes, and no table or field named after another vendor's.
 **To change it:** edit `tools/cascade_erp/generate_modules.py`, which holds the whole map, then
 
     python tools/cascade_erp/generate_modules.py --engine <dottalkpp>
-    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the six tests above
+    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the other tests above
 
 Everything here but this page and `work/work.py` is written by the first line. A stub that something uses
 goes in its `BUILT`, and its input forms in `FORMS`.

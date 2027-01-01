@@ -55,6 +55,14 @@
    }
   },
   {
+   "name": "End_Time",
+   "type": "C",
+   "length": 5,
+   "display": {
+    "caption": "End time"
+   }
+  },
+  {
    "name": "Planned_Hours",
    "type": "N",
    "length": 20,
@@ -65,11 +73,13 @@
    }
   },
   {
-   "name": "Status",
-   "type": "C",
-   "length": 12,
+   "name": "In_Writing",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
    "display": {
-    "caption": "Status"
+    "caption": "In writing",
+    "domain": "FLAG"
    }
   }
  ]

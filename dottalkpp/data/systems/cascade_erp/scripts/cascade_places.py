@@ -16,6 +16,7 @@
                   lot, which are the oldest, then lots that do not expire, the oldest first, and last what is not put away. That is a rule: nobody scanned it.
   ON HOLD         a lot that is on hold, or that expired before the day of the step, does not leave. It counts as if it were not there.
   WHAT IS MADE    is a lot by itself, with the number of its work order. Nobody types it.
+  COMES BACK    what a customer sends back goes into the lot it left from (cascade_returns.py).
   THE TRAIL       every movement into or out of a place is a row of Stock_Trail, with the paper it was for. So a lot can be followed to the
                   work order it went into, to the lot that was made of it, and on to the customers who have it: went().
 
@@ -43,7 +44,7 @@ def whole(text):
 
 class Places:
     """What every module needs of bins and lots. It needs self.ask."""
-    T = [f"CASCADE_{t}" for t in ("Bins", "Lots", "Stock_Places", "Stock_Trail")]
+    T = [f"CASCADE_{t}" for t in ("Bins", "Lots", "Stock_Places", "Stock_Trail", "Returns", "Vendor_Returns")]
 
     def places_of(self, where=""):
         """Every place that has goods in it, or had them once."""
@@ -102,7 +103,10 @@ class Places:
         for paper, ref, qty in self.ask(f"SELECT Reference_Type, Reference_ID, SUM(Qty) AS Q FROM CASCADE_Stock_Trail WHERE Lot_ID = {lot} AND What = 'TAKEN' GROUP BY Reference_Type, Reference_ID ORDER BY Reference_Type, Reference_ID"):
             if paper == "SO":
                 no, name = self.ask(f"SELECT o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID WHERE o.SO_ID = {whole(ref)}")[0]
-                out.append(f"{deep}{-num(qty):g} to {name}, {no}")
+                back = num(self.ask(f"SELECT SUM(t.Qty) AS Q FROM CASCADE_Stock_Trail t JOIN CASCADE_Returns r ON r.Return_ID = t.Reference_ID WHERE t.Lot_ID = {lot} AND t.What = 'RETURNED' AND t.Reference_Type = 'RT' AND r.SO_ID = {whole(ref)}")[0][0])
+                out.append(f"{deep}{-num(qty):g} to {name}, {no}" + (f". {back:g} came back" if back else ""))
+            elif paper == "VR":
+                out.append(f"{deep}{-num(qty):g} back to the vendor, {self.ask(f'SELECT Return_Number FROM CASCADE_Vendor_Returns WHERE Vendor_Return_ID = {whole(ref)}')[0][0]}")
             elif paper == "WO":
                 out.append(f"{deep}{-num(qty):g} into {self.ask(f'SELECT WO_Number FROM CASCADE_Work_Orders WHERE WO_ID = {whole(ref)}')[0][0]}")
                 for n, no, sku in self.ask(f"SELECT DISTINCT l.Lot_ID, l.Lot_Number, i.SKU FROM CASCADE_Stock_Trail t JOIN CASCADE_Lots l ON l.Lot_ID = t.Lot_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE t.What = 'MADE' AND t.Reference_Type = 'WO' AND t.Reference_ID = {whole(ref)}"):

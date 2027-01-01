@@ -68,7 +68,33 @@
    "length": 20,
    "decimals": 0,
    "required": false
+  },
+  {
+   "name": "Company_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "required": false
   }
  ],
- "relations": []
+ "relations": [
+  {
+   "name": "fk_GL_Entries_0",
+   "parent_table": "Companies",
+   "child_table": "GL_Entries",
+   "cardinality": "N:1",
+   "enforce": "SOFT",
+   "nullable_fk": "ALLOW",
+   "cascade": {
+    "delete": "NONE",
+    "update": "NONE"
+   },
+   "on": [
+    {
+     "parent": "Company_ID",
+     "child": "Company_ID"
+    }
+   ]
+  }
+ ]
 }

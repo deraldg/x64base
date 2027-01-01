@@ -94,7 +94,7 @@ else:
 
         def agrees(when, want):
             """Stock Differences, in the books and by the trail."""
-            got = [[round(x, 2) for x in r[3:]] for r in view("v_Books_Match") if r[0] == "5400"]
+            got = [[round(x, 2) for x in r[3:6]] for r in view("v_Books_Match") if r[0] == "5400"]
             check(got == [[want, want, 0]], f"books and papers agree {when}", got)
 
         MOTOR, MAIN, SHIP = 5, 1, 3

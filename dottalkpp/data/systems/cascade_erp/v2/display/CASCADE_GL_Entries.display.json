@@ -87,6 +87,16 @@
     "caption": "Reversal of",
     "domain": "COUNT"
    }
+  },
+  {
+   "name": "Company_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Company ID",
+    "domain": "KEY"
+   }
   }
  ]
 }
