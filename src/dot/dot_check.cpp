@@ -60,7 +60,7 @@ public:
         for (auto& item : program_.kids) {
             slots_ = &program_;
             switch (item->kind) {
-            case K::Parameters: for (const auto& n : item->names) variable(n, *item, top); not_built(*item, "PARAMETERS"); break;
+            case K::Parameters: for (const auto& n : item->names) { variable(n, *item, top); top[n] = -1; } break;   // kept with the file
             case K::Require: not_built(*item, "REQUIRE"); break;
             case K::Function: routine(*item, nullptr); break;
             case K::Class:
@@ -243,7 +243,6 @@ private:
         case K::Return:
             if (where.top && !n.kids.empty()) add(Message::ReturnOutsideFrame, n);
             break;
-        case K::Do: not_built(n, "DO"); break;
         case K::CallLine:
             if (n.kids[0]->kind != K::Call && n.kids[0]->kind != K::MethodCall && n.kids[0]->kind != K::CallValue)
                 add(Message::DotSyntax, n, {{"text", label(*n.kids[0])}});

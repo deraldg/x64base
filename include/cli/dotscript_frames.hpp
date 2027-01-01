@@ -112,6 +112,7 @@ public:
     void set_return(Value v);
 
     std::size_t depth() const noexcept { return frames_.size(); }
+    std::size_t outside = 0;   // open calls of Dot programs; they count toward the limit (AIF-224)
     bool empty() const noexcept { return frames_.empty(); }
     Frame& top() { return frames_.back(); }
     const Frame& top() const { return frames_.back(); }

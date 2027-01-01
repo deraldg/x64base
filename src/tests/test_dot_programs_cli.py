@@ -264,6 +264,67 @@ ENDFUNC
               *opened, "SELECT 2", "USE NOTED")
         gives("a table that is not there", ["DOT_TABLE_MISSING"], "USING WORKSPACE w\n" + caught("OPEN TABLES NOPE") + "ENDUSING\n")
 
+        # ---- DO, and values and errors between the languages ---------------------------
+        def file(name, text):
+            (scripts / name).write_text(text, encoding="utf-8", newline="\n")
+
+        def script(text, *before):
+            """What lines at the prompt print."""
+            return between(run([*before, '? "MARK" + "1"', *text.split("\n"), '? "MARK" + "2"']))
+
+        def crosses(name, want, got):
+            check(name, [] if got == want else [f"expected {want!r}"], "\n".join(got))
+
+        file("my pay.prg", "DOT 1.0\nPARAMETERS year, dept\n? year, year + 1 = 2027, dept\n")
+        file("pay WITH tax.prg", "DOT 1.0\n? \"tax\"\n")
+        file("kinds.prg", "DOT 1.0\nPARAMETERS a\nFOR EACH v IN a\n? v\nENDFOR\n? a[1] = 7, a[2] IS NULL, a[3] + \"!\", NOT a[4], a[5][1]\na[1] = 99\n")
+        file("plain.dts", '? "plain"\n')
+        file("plain2.prg", '? "plain"\n')
+        crosses("DO WITH", ["2026 .T. MATH"], script('VAR dept = "MATH"\nDO "my pay.prg" WITH 2026, $dept')[-1:])
+        crosses("RUN WITH and a comment", ["2026 .T. a, WITH b"], script('RUN "my pay" WITH 2000 + 26, "a, WITH b" && note'))
+        crosses("one value too few", ["DOT: my pay.prg:1: error FUNC_PARAM_COUNT: my pay.prg takes 2 argument(s) but got 1."], script('DO "my pay.prg" WITH 2026'))
+        crosses("WITH in quotes is part of the name", ["tax"], script('DO "pay WITH tax.prg"'))
+        crosses("one value of each kind", ["7", ".NULL.", "20270131", ".F.", "{array:1}", ".T. .T. 20270131! .T. 2.5", "7"],
+                script('FUNCTION nothing()\nRETURN\nENDFUNC\nVAR a = {7, 0, "20270131", .F., {2.5}}\nVAR a[2] = nothing()\nDO kinds WITH $a\n? $a[1]')[-7:])
+        for name in ("plain.dts", "plain2"):
+            crosses("WITH on DotScript: " + name, ["WITH 1 cannot be passed between Dot and DotScript."], script(f"DO {name} WITH 1"))
+            gives("WITH on DotScript, from Dot: " + name, ["DOT_CROSSING"], caught(f'DO "{name}" WITH 1'))
+        said = run(['DO "my pay.prg" WITH 2026, "x" OUT ' + (scripts / "with.log").as_posix()])
+        check("WITH and OUT", [] if "2026 .T. x" in (scripts / "with.log").read_text(encoding="utf-8") else ["no log"], said)
+        said = script("DO plain WITH")
+        check("WITH without a value", [] if "plain" not in said else ["the script ran"], "\n".join(said))
+        file("change.prg", "DOT 1.0\nPARAMETERS list, what\nAdd()\nlist[1] = 5\n? what\nFUNCTION Add()\nlist[2] = list[2] + 1\nENDFUNC\n")
+        gives("from Dot to Dot", ["5 .F. 2026-02-03", "x", "after 5 3"],
+              'LOCAL a = {1, 2}\nDO "my pay.prg" WITH 5, {^2026-02-03}\nDO change WITH a, "x"\n? "after", a[1], a[2]\n')
+        file("bad.prg", "DOT 1.0\n\n? 1 / 0\n")
+        file("unread.prg", "DOT 1.0\n? nope\n")
+        gives("errors of a called Dot program", ["DOT_DIVIDE_ZERO bad.prg 3", "DOT_NAME_UNKNOWN unread.prg 2", "DOT: bad.prg:3: error DOT_DIVIDE_ZERO: Division by zero."],
+              "".join(f"TRY\nDO {f}\nCATCH e\n? e.Code, e.File, e.Line\nENDTRY\n" for f in ("bad", "unread")) + "DO bad\n")
+        gives("files that do not start", ["DOT_FILE_MISSING", "DOT_FILE_RUNNING"], caught("DO nowhere") + caught("DO probe"))
+        file("fails.dts", "USE NOWHERE\n")
+        got = dot("TRY\nDO fails\nCATCH e\n? e.Code, e.Line\nENDTRY\nDO plain\n? \"end\"\n")
+        check("an error of a script is caught", [] if re.fullmatch(r"0x[0-9A-F]{8} 3", next((g for g in got if g.startswith("0x")), "")) and got[-2:] == ["plain", "end"]
+              else ["no code"], "\n".join(got))
+        file("handles.prg", "DOT 1.0\n" + caught("DO fails") + caught("? 1 / 0") + caught("DO bad") + caught("LOCAL q = QUERY\nSELECT X FROM NOPE\nENDQUERY"))
+        file("caller.dts", 'STOP_ON_ERROR ERROR\nDO handles\n? "AFTER" + "-RAN"\n')
+        said = run(["DO caller"])
+        check("a caught error does not stop the calling script", [] if "AFTER-RAN" in said else ["AFTER-RAN is missing"], said)
+        file("scope.dts", '? $x\nVAR leak = 5\n')
+        file("other.prg", "DOT 1.0\n? y\n")
+        got = dot("LOCAL x = \"SECRET\"\nPUBLIC y = 2\nDO scope\nDO other\n")
+        check("locals and globals stay", [] if not any("SECRET" in g for g in got) and "error DOT_NAME_UNKNOWN" in got[-1] else ["seen"], "\n".join(got))
+
+        # 1,001 calls in both languages together, and 17 files inside each other.
+        file("count.dts", "FUNCTION down($n)\nIF $n > 0\nRETURN down($n - 1) + 1\nENDIF\nRETURN 0\nENDFUNC\n")
+        file("ask.dts", "VAR r = down($want)\n? $r\n")
+        deep = "FUNCTION f(n)\nIF n = 0\nDO ask\nELSE\nf(n - 1)\nENDIF\nENDFUNC\n"
+        for want, ok in ((399, True), (400, False)):
+            got = dot("f(599)\n" + deep, "DO count", f"VAR want = {want}")
+            check(f"calls count together, {600 + want + 1}", [] if (str(want) in got) == ok and ok != any("limit" in g or "1000" in g for g in got) else ["wrong"], "\n".join(got))
+        for k in range(1, 18):
+            file(f"n{k}.prg", f"DOT 1.0\nTRY\nDO n{k + 1}\nCATCH e\n? e.Code, e.File\nENDTRY\n")
+        crosses("17 files inside each other", ["DOT_FILE_LIMIT n16.prg"], script("DO n1"))
+
         for mode, want, ban in (("ERROR", "(STOP_ON_ERROR ERROR)", "AFTER-RAN"), ("OFF", "AFTER-RAN", "(STOP_ON_ERROR ERROR)")):
             (scripts / "broken.prg").write_text("DOT 1.0\n? 1 / 0\n", encoding="utf-8")
             (scripts / "caller.dts").write_text(f'STOP_ON_ERROR {mode}\nDO broken\n? "AFTER" + "-RAN"\n', encoding="utf-8")

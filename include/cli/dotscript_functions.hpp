@@ -17,6 +17,9 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
+
+#include "xexpr/array_value.hpp"
 
 namespace xbase { class DbArea; }
 
@@ -49,8 +52,24 @@ private:
     State* state_;
 };
 
-// How many DotScript calls are active now. Dot counts its own calls on top (AIF-224).
+// How many calls are active now: those of DotScript, and those of Dot programs
+// that wait for a file they started with DO (AIF-224).
 std::size_t active_call_depth();
+
+// Held by a Dot program while a file that it started runs.
+class WaitingDotCalls {
+public:
+    explicit WaitingDotCalls(std::size_t calls);
+    ~WaitingDotCalls();
+    WaitingDotCalls(const WaitingDotCalls&) = delete;
+    WaitingDotCalls& operator=(const WaitingDotCalls&) = delete;
+private:
+    std::size_t calls_;
+};
+
+// The values of DO <file> WITH <value>[, <value>...]. False when one could not be
+// worked out; that is reported already.
+bool with_values(xbase::DbArea& area, const std::string& raw, std::vector<dottalk::array::Value>& out);
 
 // The file given to --script, for the shell loop's reader.
 void set_shell_script_file(const std::string& file);

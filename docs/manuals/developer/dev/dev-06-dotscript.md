@@ -52,13 +52,20 @@ in its place. The line must be the very first one and may carry a `&&` comment.
 Every other `.prg` runs as DotScript.
 
 Only a build of the DEVELOPMENT product includes Dot, and so far only a first
-part of it: the language, queries and temporary workspaces, without classes. There the whole file is
-checked and then run. An error prints as `DOT: <file>:<line>: error <id>:
+part of it: the language, queries, temporary workspaces and `DO`, without
+classes. There the whole file is checked and then run. An error prints as `DOT: <file>:<line>: error <id>:
 <message>` and sets the error state, so `STOP_ON_ERROR` in a calling script sees
 it. Every other build refuses the file with `DOT_NOT_AVAILABLE` and runs nothing
 in it. The code is in `src/dot`, the rules are in
 `docs/maintenance/lanes/dot_language/DOT_LANGUAGE_REFERENCE_V1.md`. Proof: ctest
 `dottalkpp_dot_first_line_cli_test` and `dottalkpp_dot_programs_cli_test`.
+
+`DO pay WITH 2026, $dept` hands values to a Dot program, which names them on its
+second line: `PARAMETERS year, dept`. `WITH` outside quotes ends the file name, so
+a file with that word in its name needs quotes. Numbers, text, logicals, NIL and
+arrays cross, and an array is copied. A DotScript file has no way to receive
+values and is refused with `DOT_CROSSING`. A Dot program starts a script with
+`DO` too, and can catch an error that the script records.
 
 When other files with the same name exist, the shadowed files are reported.
 `RUN` remains a shortcut for `DOTSCRIPT`, and uses the DO lookup.
