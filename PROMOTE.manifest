@@ -301,6 +301,8 @@ dottalkpp/data/scripts/script_lookup/**
 # tools/formats/gen_format_codecs.py --check, which compares the specs with the
 # generated headers AND the generated docs/formats/*.gen.md.
 dottalkpp/tools/m365/*
+# google_e2e runs dottalkpp/tools/google/google_e2e.py with fake_google.py.
+dottalkpp/tools/google/*
 tools/formats/*
 docs/formats/*.gen.md
 # DBF fixture families (sandbox excluded)

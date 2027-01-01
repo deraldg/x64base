@@ -46,6 +46,8 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
   read-only MOODLE and CANVAS commands: switches, site and token, PULL into
   x64 tables, SQLSEL over them, and the local test sites (experimental,
   2026-12).
+- [Putting an app's dates on your Google Calendar](google.md) -- the GOOGLE
+  command: a table's events on a calendar it makes itself (experimental)
 - [Reading your Microsoft calendar, mail and files](m365.md) -- the M365
   command: signing in through the browser, reading your calendar, Inbox and
   OneDrive, saving them as x64 tables, and sending one mail (experimental,
@@ -83,5 +85,6 @@ Proof scripts and their console captures are in [proofs/](proofs/README.md).
 | Reading tables from Python (pydottalk) | M4 | read path only; owed: a write workflow, after the trust contract's shipping ruling |
 | Reading your courses from Moodle and Canvas | M4 | proven on Linux with fake data; CANVAS also on Windows (WinHTTP, DPAPI, 2026-12-19); in the manual build (manifest part user-lms-connectors, 2026-12-18); owed: a MOODLE Windows run |
 | Reading your Microsoft calendar, mail and files (M365) | M3 | every command proven on Linux against a pretend server; owed: Windows runs of the browser sign-in and of `LIST ... INTO` |
+| Putting an app's dates on your Google Calendar (GOOGLE) | M2 | every command run on Linux against a stand-in server; owed: one run against Google, on Windows |
 | BBS (boards and posts) | M4 | owner run landed 2026-12-07; REPLY not proven; remove OI-052/OI-055 notes when fixed; teach CLOSE after OI-056 |
 | TALK on an Android phone | M3 | runtime-proven on one phone 2026-12-22 (proof capture in proofs/); owed: a scripted proof run and a second device |

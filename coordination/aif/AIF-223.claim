@@ -1,0 +1,5 @@
+aif: AIF-223
+run_id: RUN-20270101-CLAUDE-GOOGLE-001
+member: member.agent.claude
+lane: google_command
+claimed_utc: 2027-01-01T06:27:02Z

@@ -3039,6 +3039,22 @@ proofs:
     to runtime_observed requires two live worktrees with independent status, a finish that refuses dirty
     work, a refused duplicate lane number, and no prunable entries afterward; creating one worktree proves
     nothing, as that already happened twice and still decayed.'
+- id: proof.x64base.google
+  label: GOOGLE command, signing in to Google and writing a table's events to a calendar of its own
+  state: runtime_observed
+  source: docs/manuals/user/google.md
+  related:
+  - labtalk/proofs/runs/20270101_google_e2e_cloud.txt
+  - dottalkpp/tools/google/google_e2e.py
+  - dottalkpp/tools/google/fake_google.py
+  - docs/maintenance/GOOGLE_COMMAND_SCOPING_V1.md
+  notes: 'On Linux against a stand-in server on the same machine, 2027-01-01 UTC, with made-up data: 32
+    cases, among them the browser sign-in with PKCE, Cancel, a forged answer, an ended sign-in, rows added,
+    changed and removed, a second run that changes nothing, two tables on one calendar, and LOGOUT. It
+    would be shown false by a sign-in accepted from an answer with a foreign state, by an event of another
+    table or of a person being removed, or by a token on the console. An earlier version did remove another
+    table''s events, and a test run showed it. NOT covered: Google itself, Windows, an organization''s
+    account, and anything about learning.'
 - id: proof.x64base.m365
   label: M365 command, signing in to Microsoft and reading one's own data
   state: runtime_observed
