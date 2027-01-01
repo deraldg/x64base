@@ -23,7 +23,7 @@ Primary sources:
 - `docs/teaching/TEACHING_POINT_LEDGER.md`
 - `docs/manuals/student/README.md`
 - `docs/cases/REGISTRY_CASES_v0.csv`
-- `dottalkpp/docs/cs101.txt`
+- `dottalkpp/docs/cs101.txt` (no longer in the tree; its topics are in `labtalk/CS101_TOPIC_MAP_v0.md`)
 - `dottalkpp/data/scripts/Your xBase_64 System as an Educational Platform.txt`
 - `dottalkpp/docs/dottalkpp_legacy_doc_review_2026_05_09/LEGACY_REVIEW_MANIFEST.md`
 
@@ -157,7 +157,7 @@ runtime simulation, and student-facing claims.
 ## Gaps
 
 - `CIS101` is not yet a repo vocabulary term.
-- `CS101` exists mostly as curriculum-source text, not as a runtime catalog.
+- `CS101` has seven runnable examples in `HELP /ED` (AIF-225). `labtalk/CS101_TOPIC_MAP_v0.md` says where all 51 topics stand.
 - `EDREF` has strong concept coverage, but it is not yet cross-indexed to case IDs.
 - Runtime education commands exist, but many need student-facing proof transcripts.
 - Legacy curriculum material is valuable but intentionally quarantined until reviewed.

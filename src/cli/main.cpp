@@ -12,6 +12,8 @@
 // ==============================
 
 #include "sqlsel_statement.hpp"   // script_depth
+#include "command_output.hpp"     // AIF-224
+#include "dot_program_header.hpp" // AIF-224
 #include "cli/dotscript_functions.hpp"   // AIF-218
 #include "unclosed_blocks.hpp"    // AIF-219 E15: names the --script file
 
@@ -211,6 +213,13 @@ static int run_with_optional_script(int argc, char** argv) {
             if (!script.is_open()) {
                 emit_startup_trace("run_with_optional_script: script open failed");
                 std::cerr << "Error: cannot open script: " << path << "\n";
+                return 2;
+            }
+
+            if (dottalk::dotprogram::is_dot_program(path)) {   // AIF-224
+                std::cerr << "Error: "
+                          << cli::cmdout::message_text(dottalk::helpdata::MessageId::DotNotAvailable, {{"file", path}})
+                          << "\n";
                 return 2;
             }
 

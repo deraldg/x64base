@@ -230,10 +230,12 @@ def server(company, port):
 
         def do_POST(self):
             size = int(self.headers.get("Content-Length") or 0)
+            # Read before any answer: closing with words unread makes Windows abort the connection, and the answer is lost.
+            sent = self.rfile.read(max(0, min(size, 10000)))
             if not self.ours() or self.headers.get("Content-Type") != "application/json" or size > 10000:
                 return self.answer(403, "text/plain", b"This page is for this computer only.")
             try:
-                asked = json.loads(self.rfile.read(size))
+                asked = json.loads(sent)
                 task, answers, seal = str(asked.get("task")), dict(asked.get("answers") or {}), asked.get("seal")
             except (ValueError, TypeError, AttributeError):
                 return self.answer(400, "text/plain", b"That is not a question this page asks.")

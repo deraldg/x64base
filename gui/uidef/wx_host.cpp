@@ -273,6 +273,13 @@ static void use_theme() {
     const std::string path = named && *named ? std::string(named)
         : (std::filesystem::path(std::getenv("UIDEF_APPS")).parent_path() / "HOUSE_Themes.dbf").string();
     uidef::look::start(path, row->theme);
+    // The lines of the Preferences window, by the same rule.
+    const char* prefs = std::getenv("UIDEF_PREFS");
+    std::vector<std::string> pieces;
+    for (const auto& [name, value] : {std::pair("Language", row->language), std::pair("Region", row->region), std::pair("Time_Zone", row->time_zone)})
+        if (!value.empty()) pieces.push_back(name);
+    uidef::look::preferences_from(prefs && *prefs ? std::string(prefs)
+        : (std::filesystem::path(std::getenv("UIDEF_APPS")).parent_path() / "HOUSE_Prefs.dbf").string(), pieces);
 }
 #endif
 

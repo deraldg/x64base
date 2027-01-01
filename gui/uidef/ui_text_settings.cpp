@@ -37,8 +37,8 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr int kMin = 8;
-constexpr int kMax = 32;
+constexpr int kMin = kSmallest;
+constexpr int kMax = kLargest;
 
 struct Settings {
     int size = 0;              // points; 0 = system default
@@ -272,11 +272,11 @@ void fit_screen(wxWindow* top) {
     if (r != top->GetRect()) top->SetSize(r);
 }
 
-void change(wxFrame* frame, int step) {
-    const int sys = system_size();
+// points 0: the system default, which has no families either.
+void change(wxFrame* frame, int points) {
     Settings s = g_now;
-    if (step == 0) s = Settings{};
-    else s.size = std::clamp((s.size > 0 ? s.size : sys) + step, kMin, kMax);
+    if (points == 0) s = Settings{};
+    else s.size = std::clamp(points, kMin, kMax);
     g_now = s;
     apply_all(frame, s);
     fit_screen(frame);
@@ -328,7 +328,11 @@ void keep_look(const Look& look) {
     write_object(std::move(j));
 }
 
-void step(wxFrame* frame, int by) { change(frame, by); }
+void step(wxFrame* frame, int by) { change(frame, by == 0 ? 0 : std::max(kMin, (g_now.size > 0 ? g_now.size : system_size()) + by)); }
+
+int size() { return g_now.size; }
+
+void set_size(wxFrame* frame, int points) { change(frame, std::max(0, points)); }
 
 void install(wxFrame* frame, bool menu) {
     if (!frame) return;
@@ -369,9 +373,9 @@ void install(wxFrame* frame, bool menu) {
     view->Append(down, "&Smaller text\tCtrl+-");
     view->Append(normal, "&Normal text size\tCtrl+0");
     if (at == wxNOT_FOUND) bar->Append(view, "&View");
-    frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { change(frame, +1); }, up);
-    frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { change(frame, -1); }, down);
-    frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { change(frame, 0); }, normal);
+    frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { step(frame, +1); }, up);
+    frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { step(frame, -1); }, down);
+    frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { step(frame, 0); }, normal);
 }
 
 void dress(wxWindow* top) {

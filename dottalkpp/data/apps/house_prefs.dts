@@ -1,0 +1,6 @@
+* Builds HOUSE_Prefs.dbf, the lines of the Preferences window, one row each, from the
+* two files beside it: the schema and the rows.
+* Run from the data root after changing either one:
+*   DOTSCRIPT apps/house_prefs.dts
+* What the columns mean: README.md, "Preferences".
+DDL CREATE DBF X64 ../apps/HOUSE_Prefs.dbf FROM ../apps/HOUSE_Prefs.schema.json OVERWRITE SEED CSV ../apps/HOUSE_Prefs.csv

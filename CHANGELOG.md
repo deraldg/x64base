@@ -13,6 +13,9 @@ This project follows a lightweight form of Keep a Changelog.
 
 ### Added
 
+- `HELP /ED` has seven CS101 examples (`HELP /ED EX_VALUES` is the first). Each
+  page says what you should see and how to run its script. Concept pages point to
+  their examples, and the loops page no longer teaches `WHILE` for counting. (AIF-225.)
 - `GOOGLE` (experimental, DEVELOPMENT build): sign in to your Google account
   through your browser and copy a table's events to a calendar that `GOOGLE`
   makes itself (`GOOGLE PUT CAL`). It cannot see your other calendars. You make

@@ -273,6 +273,7 @@ dottalkpp/data/scripts/*.txt
 dottalkpp/data/scripts/canaries/**
 dottalkpp/data/scripts/main/**
 dottalkpp/data/scripts/mcc/**
+dottalkpp/data/scripts/cs101/**
 # The nine subdirectories below hold 16 scripts that cmd_regression.cpp
 # REGISTERS and main did not have (measured 2026-09-12: 17 of 98 registered
 # .dts absent, the 17th being pinocchio/wal_commit_rollback_regression.dts,

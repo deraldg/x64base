@@ -69,6 +69,9 @@
 //   WHICH and TRACE) is refused with DOTSCRIPT_PRG_REFUSED, which points to DO.
 //   RUN remains a shortcut for DOTSCRIPT, and uses the DO lookup: .prg first,
 //   then .dts. OS commands stay on ! (BANG).
+//   AIF-224: a .prg whose first line is DOT <version> is a Dot program. No build
+//   includes Dot yet, so it is refused with DOT_NOT_AVAILABLE and nothing in it
+//   runs. Every other .prg runs as DotScript, as before.
 //   A miss lists every place looked. A bare name found in more than one place
 //   runs the first and prints each shadowed file.
 //   DOTSCRIPT WHICH <file> prints that search rung by rung and the file that
@@ -188,6 +191,7 @@
 #include "shell_buffer_utils.hpp"   // dottalk::handle_buffers_if_active -- the body-buffer gate
 #include "shell_lexicon.hpp"        // dottalk::lexicon::normalize_token
 #include "unclosed_blocks.hpp"      // AIF-219 E15
+#include "dot_program_header.hpp"   // AIF-224
 #include "cli/command_output.hpp"   // AIF-220
 #include <unordered_map>
 
@@ -715,6 +719,14 @@ static void run_script_command(DbArea& area, std::istringstream& args, const std
     const auto resolved = resolve_existing_script_path(file_spec, &attempts, verb);
     if (!resolved) {
         std::cout << "DOTSCRIPT: script not found.\n" << attempts;
+        return;
+    }
+
+    // AIF-224: a Dot program is never run as DotScript, and a .dts of the same
+    // name never runs in its place.
+    if (dottalk::dotprogram::is_dot_program(*resolved)) {
+        cli::cmdout::emit_error(dottalk::helpdata::MessageId::DotNotAvailable,
+                                xbase::error::e_not_implemented(), {{"file", resolved->string()}});
         return;
     }
 

@@ -245,6 +245,34 @@ inline bool show_dot_topic(const std::string& term)
     return false;
 }
 
+// A teaching topic points at what runs (AIF-225): an entry with a script says how
+// to run it, and a concept names the examples that list it as a prerequisite.
+inline void show_ed_pointers(const edref::Item& topic)
+{
+    const std::string script = topic.script_ref ? topic.script_ref : "";
+    if (!script.empty()) {
+        // script_ref is repo-relative; DOTSCRIPT looks under the data folder.
+        const std::string data_root = "dottalkpp/data/";
+        out() << "\nRun it\n    DOTSCRIPT "
+              << (script.rfind(data_root, 0) == 0 ? script.substr(data_root.size()) : script)
+              << "\n";
+    }
+
+    bool heading = false;
+    for (const auto& it : edref::catalog()) {
+        if (it.kind != edref::Kind::Example) continue;
+        std::string need;
+        std::istringstream needs(it.prereq ? it.prereq : "");
+        while (std::getline(needs, need, ',')) {
+            need.erase(0, need.find_first_not_of(' '));
+            if (need != topic.topic) continue;
+            if (!heading) out() << "\nExamples\n";
+            heading = true;
+            out() << "    HELP /ED " << it.topic << "  " << it.title << "\n";
+        }
+    }
+}
+
 inline bool show_ed_topic(const std::string& term)
 {
     if (term.empty()) return false;
@@ -252,6 +280,7 @@ inline bool show_ed_topic(const std::string& term)
         out() << it->topic << "\n"
               << "  " << it->syntax << "\n"
               << it->summary << "\n";
+        show_ed_pointers(*it);
         return true;
     }
     return false;

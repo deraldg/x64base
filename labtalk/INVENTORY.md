@@ -122,7 +122,7 @@ What each one's own header says. Retired scripts, and those already shown above,
 
 A script lasts when a check, a scheduled task, a rule book or several other files name it
 ([the rule](../tools/selfdoc/durable_scripts.py)). Its header says what it does and who runs it.
-**Behind:** 309 of 695 have no header yet.
+**Behind:** 309 of 700 have no header yet.
 
 | Folder | Scripts | With a header |
 | --- | --- | --- |
@@ -178,7 +178,7 @@ A script lasts when a check, a scheduled task, a rule book or several other file
 | `tools/x64de` | 1 | 1 |
 | `tools/xbase_family` | 1 | 1 |
 | main folder | 39 | 39 |
-| everywhere else | 311 | 153 |
+| everywhere else | 316 | 158 |
 
 ## Manuals
 
@@ -418,7 +418,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 ## Other teaching material
 
 - 10 campus buildings: [campus_buildings.yaml](registries/campus_buildings.yaml)
-- 157 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
+- 160 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
 - 16 case studies: [docs/cases](../docs/cases)
 - Science and maths needs, field by field: [stem](stem)
 - Moodle connection and learning tool: [lms](lms), [lti](lti)

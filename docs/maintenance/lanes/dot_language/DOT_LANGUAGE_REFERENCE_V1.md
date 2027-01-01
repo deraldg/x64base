@@ -194,7 +194,7 @@ QUERY REQUIRE RETURN SUPER THIS THROW TRANSACTION TRUE TRY UPDATE USING WALK WHI
 - **DL15 [inherited]** Dividing by zero is an error, `DOT_DIVIDE_ZERO`.
 - **DL16 [inherited]** Two exact numbers compare exactly. If either is floating,
   a difference under 0.000000001 counts as equal.
-- **DL17 [new]** Dot does not convert silently. `"a" + 1` and `1 = "1"` are
+- **DL17 [ruled]** Dot does not convert silently. `"a" + 1` and `1 = "1"` are
   `DOT_TYPE`. In DotScript the first gives `a1` and the second gives `.T.`
   (measured). Use `STR()` and `VAL()`.
 - **DL18 [new]** Text that looks like a date is text. In DotScript `"20261231" +
@@ -285,7 +285,7 @@ start with one set of NULL rules in its expressions and its queries.
   file-level variable or a global, and hides it while it is seen, as in C and
   Pascal. One name cannot be both file-level and `PUBLIC`
   (`LOCAL_REDECLARED`), and neither can a local that is seen.
-- **DL104 [new]** A global lasts as long as its program. Another program started
+- **DL104 [ruled]** A global lasts as long as its program. Another program started
   with `DO`, the dot prompt and DotScript do not see it, and Dot does not see
   DotScript's `$name` globals. Values cross between them only through `WITH`, as
   the brief says.
@@ -517,20 +517,21 @@ DOT: <file>:<line>: error <id>: <message>
 
 | # | Question | State |
 | --- | --- | --- |
-| 1 | May Dot convert text and numbers silently? DL17 says no | Open. The owner is thinking about it |
+| 1 | May Dot convert text and numbers silently? | Ruled: no, `"a" + 1` is an error (DL17) |
 | 2 | NULL in a program | Ruled: the same as SQL (DL23 to DL25) |
-| 3 | Scope of variables | Ruled: "strict variable scoping like in c or pascal", "with a loosy goosy global policy" (DL33 to DL36, DL101 to DL104). "yes" to functions reading a variable declared at the top of the file. `PUBLIC` and its reach are proposals |
+| 3 | Scope of variables | Ruled: "strict variable scoping like in c or pascal", "with a loosy goosy global policy" (DL33 to DL36, DL101 to DL104). "yes" to functions reading a variable declared at the top of the file. Globals are not shared with DotScript or the dot prompt (DL104). The word `PUBLIC` is a proposal |
 | 4 | Who changes an object's `DATA` | Ruled: only its own methods (DL56) |
 | 5 | How `?` prints a date | Ruled: an option, by preference (DL105). The order is a proposal |
 
-### The first engine change should be the first line
+### The first engine change is the first line (AIF-224)
 
-Today's engine does not know `DOT 1.0`. Measured: `DO` on a marked file prints
-`Unknown command: DOT` and then runs every following line as DotScript. So a
-copy of x64base that is older than Dot will run a Dot program as nonsense, and a
-line that is also a DotScript command will act. The check of DL3 is small, needs
-none of the language, and protects more people the earlier it ships. This is a
-recommendation; no code is approved.
+Approved 2027-01-01. An engine without this check prints `Unknown command: DOT`
+for a marked file and then runs every following line as DotScript, and a line
+that is also a DotScript command acts. With the check, `DO`, `RUN`, `TEST` and
+`--script` refuse the file with `DOT_NOT_AVAILABLE` and run nothing in it. No
+build includes Dot yet, so every version gets that message; `DOT_VERSION` comes
+with the language. Only a `.prg` is checked. The approval covers this check and
+no other Dot code.
 
 ## 16. Error ids
 
@@ -621,3 +622,4 @@ copied.
 - 2027-01-01 PT: Grok (xAI) reviewed commit c65d0e64 (BBS thread 1566, posts
   3002 and 3008). It agreed with the rules it was asked about and found four
   gaps, now closed in DL44, DL96, DL98 and DL104.
+- 2027-01-01 PT: owner accepted DL17 and DL104 ("agree and accept al").

@@ -11,6 +11,7 @@
 // Draws nothing. The checker's two CTest runs check each shipped app's folders
 // and menu; this checks what is said about a row that is wrong.
 #include "uidef_app.hpp"
+#include "uidef_prefs.hpp"
 #include "uidef_theme.hpp"
 
 #include <cstdio>
@@ -110,6 +111,27 @@ int main() {
     check(uidef::app::theme_problem(plaid, "NOPE.dbf").find("There is no table of themes") != std::string::npos, "no table of themes");
     plaid.theme.clear();
     check(uidef::app::theme_problem(plaid, "NOPE.dbf").empty(), "an app may name no theme");
+
+    // The lines of the Preferences window (HOUSE_Prefs).
+    const std::string prefs_at = std::string(HOUSE_APPS_DBF).replace(std::string(HOUSE_APPS_DBF).rfind("HOUSE_Apps"), 10, "HOUSE_Prefs");
+    const auto prefs = uidef::prefs::read(prefs_at);
+    std::string ids;
+    for (const auto& p : prefs.rows) ids += p.id + " ";
+    check(prefs.error.empty() && prefs.problems.empty() && ids == "TEXT_SIZE THEME LIGHT GRID_LINES ROW_SELECTOR ", "the preferences that ship: " + ids);
+    check(prefs.rows.size() == 5 && prefs.rows[2].choices == decltype(prefs.rows[2].choices){{"light", "Light"}, {"dark", "Dark"}} && prefs.rows[2].unset == "System default",
+          "a row says its choices, and the words for none");
+    check(uidef::prefs::read("NOPE.dbf").error.find("There is no table of preferences") == 0, "no table of preferences");
+    const auto row = [](const char* id, const char* choices, const char* piece = "", const char* caption = "A line") {
+        return uidef::rows::Row{{"pref_id", id}, {"ordinal", "1"}, {"caption", caption}, {"unset", "None"}, {"choices", choices}, {"piece", piece}, {"message", ""}};
+    };
+    const auto odd = uidef::prefs::plan({row("THEME", ""), row("theme", ""), row("FONT", ""), row("LIGHT", "light=Light; blue=Blue"), row("LIGHT", "dark=Dark"),
+                                         row("GRID_LINES", ""), row("ROW_SELECTOR", "left"), row("TEXT_SIZE", "", "", "")});
+    check(odd.rows.size() == 2 && odd.rows[0].id == "THEME" && odd.rows[1].choices.size() == 1 && odd.problems.size() == 6, "wrong rows are left out, each with a reason");
+    check(odd.problems.size() > 2 && odd.problems[2].find("the values are dark, light; not \"blue=Blue\"") != std::string::npos, "and the reason says what is right");
+    const std::vector<uidef::rows::Row> zone{row("THEME", ""), row("LIGHT", "dark=Dark", "Time_Zone")};
+    check(uidef::prefs::plan(zone).rows.size() == 1 && uidef::prefs::plan(zone).problems.empty() && uidef::prefs::plan(zone, {"Time_Zone"}).rows.size() == 2,
+          "a line of an optional piece is there only in an app that has the piece");
+    check(!uidef::prefs::plan({}).error.empty(), "an empty table is no window");
 
     check(uidef::app::read("NOPE.dbf").error.find("There is no table of apps") == 0, "a missing table is said");
     std::printf("%s\n", g_fail ? "uidef_app_test: FAIL" : "uidef_app_test: PASS");

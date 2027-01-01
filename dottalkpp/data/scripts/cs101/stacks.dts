@@ -1,0 +1,38 @@
+* stacks.dts -- CS101 example: a stack and a queue, kept in a table.
+* HELP /ED EX_STACKS explains it.
+* It closes your open tables, makes the small table CS101STK in the SANDBOX,
+* and erases it at the end. Start DotTalk++ again before you go on with other work.
+* Run: DOTSCRIPT scripts/cs101/stacks.dts
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+ERASE TABLE CS101STK CONFIRM
+CREATE X64 CS101STK (ITEM C(8))
+SET DELETED ON
+
+* ---- put three plates on the pile ----
+APPEND
+REPLACE ITEM WITH "red"
+APPEND
+REPLACE ITEM WITH "green"
+APPEND
+REPLACE ITEM WITH "blue"
+
+* ---- a stack: last in, first out. Take from the bottom of the table. ----
+GO BOTTOM
+? "stack gives: " + ITEM
+DELETE
+
+* ---- a queue: first in, first out. Take from the top of the table. ----
+GO TOP
+? "queue gives: " + ITEM
+DELETE
+
+GO TOP
+? "still waiting: " + ITEM
+COUNT
+
+CLOSE ALL
+ERASE TABLE CS101STK CONFIRM

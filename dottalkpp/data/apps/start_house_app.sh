@@ -51,6 +51,7 @@ DBF="$DATA/dbf"
 SHIPPED="$APP/menu/${row[Menu]}.dbf"
 MENU="$DBF/${row[Menu]}.dbf"
 THEMES="$DBF/HOUSE_Themes.dbf"
+PREFS="$DBF/HOUSE_Prefs.dbf"
 EXE="$BUILD/uidef/${row[Program]}"
 
 check() {
@@ -69,10 +70,11 @@ start_client() {
     exit 1; }
   [[ -f "$menu" ]] || menu="$SHIPPED"
   [[ -f "$THEMES" ]] || THEMES="$HERE/HOUSE_Themes.dbf"
+  [[ -f "$PREFS" ]] || PREFS="$HERE/HOUSE_Prefs.dbf"
   mkdir -p "$logs"; cd "$APP/client"
   echo "Client mode: server $SERVER as $MEMBER (no local tables opened)"
   unset UIDEF_DBF_ROOT UIDEF_LMDB_ROOT
-  UIDEF_DATA_ROOT="$ROOT" UIDEF_MENU="$menu" UIDEF_THEMES="$THEMES" UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" \
+  UIDEF_DATA_ROOT="$ROOT" UIDEF_MENU="$menu" UIDEF_THEMES="$THEMES" UIDEF_PREFS="$PREFS" UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" \
     UIDEF_SERVER="$SERVER" UIDEF_SERVER_MEMBER="$MEMBER" UIDEF_SERVER_TOKEN_FILE="$token" \
     exec "$EXE" > "$logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1
 }
@@ -138,6 +140,9 @@ fi
 # The app's menu and its colors are tables; a copy without them gets the shipped ones.
 [[ -f "$MENU" ]] || cp "$SHIPPED" "$MENU"
 [[ -f "$THEMES" ]] || cp "$HERE/HOUSE_Themes.dbf" "$THEMES"
+# The lines of the Preferences window, for an app whose menu has it.
+if [[ ! -f "$PREFS" ]] && grep -qai 'edit\.preferences' "$MENU"; then cp "$HERE/HOUSE_Prefs.dbf" "$PREFS"; fi
+[[ -f "$PREFS" ]] || PREFS="$HERE/HOUSE_Prefs.dbf"
 said="$(check)" || echo "$said"
 if [[ "$WHAT" == "--copy" ]]; then
   # The designed screens too: a page reads them from the same database.
@@ -172,5 +177,5 @@ cd "$DATA"
 unset UIDEF_SERVER UIDEF_SERVER_MEMBER UIDEF_SERVER_TOKEN_FILE
 # For an app with input forms (Work): what runs work/work.py, and what writes its tables.
 export UIDEF_PYTHON="${UIDEF_PYTHON:-python3}" UIDEF_ENGINE="$CLI"
-UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" UIDEF_THEMES="$THEMES" \
+UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" UIDEF_THEMES="$THEMES" UIDEF_PREFS="$PREFS" \
   UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" exec "$EXE" > "$DATA/logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1

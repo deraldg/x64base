@@ -1,0 +1,6 @@
+Pref_ID,Ordinal,Caption,Unset,Choices,Piece,Message
+TEXT_SIZE,10,Text size,Normal,,,How large the letters are
+THEME,20,Colors,Same as the app,HOUSE_Themes,,The theme that the windows and lists take their colors from
+LIGHT,30,Light or dark,System default,light=Light; dark=Dark,,Which of the theme's two sets of colors to use
+GRID_LINES,40,Grid lines,Off,on=On,,Lines around every row and column of a list
+ROW_SELECTOR,50,Row selector,As the screen says,left=Left; right=Right; both=Both; none=None,,The holes beside a list that you click to select a row
