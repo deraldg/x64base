@@ -423,3 +423,5 @@ DQ-0449,"House apps step 5: the student app's own words in seven languages (colu
 DQ-0450,"Cascade V2: quotes, and printed quotes, invoices and packing slips",feature,AIF-105,P2,M,,open,,,,2027-01-01,PR 1340,Done once seen on Grimwood,
 DQ-0451,"Dot step 4: classes, a workspace as a class, and a table row as a class",feature,AIF-224,P2,L,,open,,,,2027-01-01,"PR 1342, PR 1344 and PR 1346",Done once built on Grimwood,
 DQ-0452,"Dot step 5: trees, TREE and WALK, and the length of an array",feature,AIF-224,P2,M,,open,,,,2027-01-01,PR 1347,Done once built on Grimwood,
+DQ-0453,"A lock left behind by an ended program is cleared even when its process number is in use again",fix,AIF-177,P2,M,,open,,,,2027-01-01,PR 1328,"Done once all three programs are built on Grimwood; reviewed by Codex and Grok; the ODBC driver gets it with its next release",
+DQ-0454,"The Cascade test goes to the next day when the day has no work left, so it no longer stops on macOS",test,AIF-105,P3,S,,done,claude,,,2027-01-01,PR 1349,Passed on Windows; macOS runs it after the merge,
