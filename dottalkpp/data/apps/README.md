@@ -253,7 +253,7 @@ desktop and with `t()` (`gui/web/lib/words.js`) on the web page.
 `Words` in the app's row names a table in `words/` inside its `Folder` (owner "yess" 2027-01-01 PT). It
 translates what only this app says: its `Title` and `About`, its menu with the hints, and its fields'
 captions and help, its designed screens with their buttons and hints, and its input forms. The student
-app, its FoxPro form and Chinook have one. Left empty, those words stay English. Apps with the same
+app, its FoxPro form, Chinook, Oregon Rain Forest and Long Tom Creamery have one. Left empty, those words stay English. Apps with the same
 `Folder` can share a table: the FoxPro form uses the student app's.
 
 | Column | What it holds |
