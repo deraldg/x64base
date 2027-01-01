@@ -408,16 +408,21 @@ int main(int argc, char** argv) {
             const fs::path aside = dir / "churn.tmp";   // no lock name, so no scan reads it half written
             std::atomic<bool> stop{false};
             std::thread owner([&] {
-                while (!stop) {
+                for (int n = 0; !stop; ++n) {
                     std::error_code e2;
                     write_live_foreign_lock(aside);
                     fs::rename(aside, record_lock, e2);
+                    // Mostly without pause, for the race; now and then long enough
+                    // that a check meets the lock, and that it meets none.
+                    if (n % 8 == 3) std::this_thread::sleep_for(std::chrono::milliseconds(1));
                     fs::remove(record_lock, e2);
+                    if (n % 8 == 7) std::this_thread::sleep_for(std::chrono::milliseconds(1));
                 }
             });
             int unreadable = 0, granted = 0, refused = 0;
-            const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-            while (std::chrono::steady_clock::now() < until && !unreadable) {
+            const auto start = std::chrono::steady_clock::now();
+            const auto past = [&](int seconds) { return std::chrono::steady_clock::now() - start > std::chrono::seconds(seconds); };
+            while (!unreadable && !past(20) && !(past(2) && granted > 0 && refused > 0)) {
                 error.clear();
                 if (xbase::locks::try_lock_table(area, me, &error)) {
                     ++granted;
