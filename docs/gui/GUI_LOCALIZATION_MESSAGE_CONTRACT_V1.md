@@ -86,6 +86,7 @@ C++ implementation:
 The sample apps (house apps) have a file of their own beside it, keyed by the English text and written
 out by the same generator for the desktop and for the web page:
 `dottalkpp/data/messaging/app_messages.csv`. See `dottalkpp/data/apps/README.md`, "Language".
+What only one app says (its menu, its captions) is in a table of that app, named in the column `Words` of its row.
 
 Python mirror:
 

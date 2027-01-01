@@ -20,6 +20,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <iterator>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -62,6 +63,19 @@ inline std::string tr(std::string_view english, std::initializer_list<std::pair<
         at = close + 1;
     }
     return out;
+}
+
+// The app's own words (owner "yess" 2027-01-01 PT, step 5): its title, its menu, its
+// fields' captions and help. They are rows of the table its own row names in Words
+// (uidef_app.hpp), for the language above, and the English text is the key here too.
+inline std::map<std::string, std::string, std::less<>>& own_words() { static std::map<std::string, std::string, std::less<>> all; return all; }
+inline std::string own(const std::string& english) {
+    const auto at = own_words().find(english);
+    return at == own_words().end() ? english : at->second;
+}
+// The same for what a table says about its fields (cli::fielddisp::FieldDescription).
+template <class Fields> void own_fields(Fields& fields) {
+    for (auto& f : fields) { f.caption = own(f.caption); f.help = own(f.help); }
 }
 
 } // namespace uidef::words

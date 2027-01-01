@@ -438,6 +438,7 @@ public:
             if (row.size() > 23) { d.required = row[22].text == "YES"; d.default_value = row[23].text; }   // 1.5
             out.push_back(std::move(d));
         }
+        uidef::words::own_fields(out);
         described_[table] = out;
         return out;
     }

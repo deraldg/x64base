@@ -15,6 +15,7 @@
 #include <chrono>
 #include <exception>
 #include <iterator>
+#include <set>
 #include <sstream>
 #include <utility>
 
@@ -38,6 +39,7 @@ const Column kColumns[] = {
     {"First_Action", &App::first_action}, {"First_Target", &App::first_target},
     {"Theme", &App::theme},
     {"Language", &App::language, true}, {"Region", &App::region, true}, {"Time_Zone", &App::time_zone, true},
+    {"Words", &App::words, true},
 };
 
 // A folder in the row is inside the data root: no drive, no way out of it.
@@ -152,6 +154,55 @@ std::string work_path(const App& app, const std::string& data_root) {
     return app.work.empty() ? std::string() : data_root + "/" + app.folder + "/work/" + app.work + ".dbf";
 }
 
+std::string words_path(const App& app, const std::string& data_root) {
+    return app.words.empty() ? std::string() : data_root + "/" + app.folder + "/words/" + app.words + ".dbf";
+}
+
+Words read_words(const std::string& path) {
+    const auto found = uidef::rows::read(path, "table of the app's words", {"english", "language", "translation"});
+    std::vector<Word> rows;
+    for (const auto& r : found.rows) rows.push_back({r.at("english"), r.at("language"), r.at("translation")});
+    Words out = plan_words(std::move(rows));
+    out.error = found.error;
+    return out;
+}
+
+Words plan_words(std::vector<Word> rows) {
+    namespace help = dottalk::helpdata;
+    Words out;
+    std::set<std::pair<std::string, std::string>> seen;
+    for (auto& w : rows) {
+        const auto say = [&](const std::string& what) { out.problems.push_back("Words: \"" + w.english + "\" in \"" + w.language + "\": " + what + " It is left out."); };
+        if (w.english.empty() || w.text.empty()) { say("English or Translation is empty."); continue; }
+        if (!help::is_supported_locale(w.language) || help::normalize_locale(w.language) != w.language || w.language == "en-US") { say("there is no such language to translate to."); continue; }
+        if (!seen.emplace(w.english, w.language).second) { say("another row has the same text and language."); continue; }
+        out.all.push_back(std::move(w));
+    }
+    return out;
+}
+
+std::vector<std::string> words_missing(const Words& words, const std::vector<std::string>& texts) {
+    std::set<std::pair<std::string, std::string>> have;
+    for (const auto& w : words.all) have.emplace(w.english, w.language);
+    std::vector<std::string> out;
+    for (const auto& t : std::set<std::string>(texts.begin(), texts.end())) {
+        std::string no;
+        for (const auto& l : dottalk::helpdata::available_locales())
+            if (l != "en-US" && !t.empty() && !have.count({t, l})) no += (no.empty() ? "" : ", ") + l;
+        if (!no.empty()) out.push_back("Words: \"" + t + "\" is not translated to " + no + ".");
+    }
+    return out;
+}
+
+std::vector<std::string> words_unused(const Words& words, const std::vector<std::string>& texts) {
+    std::set<std::string> left;
+    for (const auto& w : words.all) left.insert(w.english);
+    for (const auto& t : texts) left.erase(t);
+    std::vector<std::string> out;
+    for (const auto& t : left) out.push_back("Words: nothing in the app says \"" + t + "\".");
+    return out;
+}
+
 std::vector<std::string> table_list(const App& app) {
     std::istringstream in(app.table_list);
     return {std::istream_iterator<std::string>(in), {}};
@@ -175,13 +226,14 @@ std::vector<std::string> problems(const App& app, const uidef::menu::Known& know
     for (std::string key; keys >> key;)
         if (const auto dot = key.find('.'); dot == 0 || dot == std::string::npos || dot + 1 == key.size() || key.find('.', dot + 1) != std::string::npos)
             out.push_back("Keys: \"" + key + "\" must be a table and a field, such as STUDENTS.SID.");
-    for (const auto& [name, value] : {std::pair("Menu", app.menu), std::pair("Screens", app.screens), std::pair("Work", app.work)})
+    for (const auto& [name, value] : {std::pair("Menu", app.menu), std::pair("Screens", app.screens), std::pair("Work", app.work), std::pair("Words", app.words)})
         if (value.find_first_of("/\\:.") != std::string::npos)
             out.push_back(std::string(name) + " is a table's name, without a folder or .dbf, not \"" + value + "\".");
 
     if (!app.work.empty() && (compiled(app) || app.screens.empty()))
         out.push_back("Work: only a house_app with a table of Screens can have work forms.");
     for (const auto& s : piece_problems(app)) out.push_back(s);
+    if (!app.words.empty() && app.language.empty()) out.push_back("Words: only an app with a Language uses it.");
 
     const std::string action = lower(app.first_action);
     if (action.empty() && has_screens(app)) return out;   // it starts on its form, or first page

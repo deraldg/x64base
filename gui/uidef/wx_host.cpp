@@ -251,8 +251,21 @@ const uidef::app::App* app(std::string* why) {
         if (error.empty() && !(row = uidef::app::find(apps, id)))
             error = "There is no app \"" + std::string(id) + "\" in " + path + ".";
         std::cout << "uidef_host: " << (row ? "app " + row->id + " from " + path : error) << std::endl;
-        if (row) uidef::look::language_from(row->language);   // before any window is made
-        return row;
+        if (!row) return row;
+        uidef::look::language_from(row->language);   // before any window is made
+        // The app's own words: the launcher says which copy of the table (UIDEF_WORDS), else the one that ships.
+        if (row->words.empty() || uidef::words::column() == 0) return row;
+        const char *named = std::getenv("UIDEF_WORDS"), *root = std::getenv("UIDEF_DATA_ROOT");
+        const auto words = uidef::app::read_words(named && *named ? std::string(named) : uidef::app::words_path(*row, root && *root ? root : "."));
+        for (const auto& w : words.all) if (w.language == uidef::words::language()) uidef::words::own_words()[w.english] = w.text;
+        for (const auto& p : words.problems) std::cout << "uidef_host: " << p << std::endl;
+        std::cout << "uidef_host: " << (words.error.empty() ? std::to_string(uidef::words::own_words().size()) + " of the app's own words in " + uidef::words::language()
+                                                          : words.error + " The app's own words stay English.") << std::endl;
+        static uidef::app::App said;
+        said = *row;
+        said.title = uidef::words::own(said.title);
+        said.about = uidef::words::own(said.about);
+        return static_cast<const uidef::app::App*>(&said);
     }();
     if (why) *why = error;
     return found;
@@ -327,7 +340,8 @@ extern "C" void uidef_host_frame(wxFrame* frame) {
 static bool menu_from_table(wxFrame* frame) {
     const char* path = std::getenv("UIDEF_MENU");
     if (!path || !*path) return false;
-    const uidef::menu::Table table = uidef::menu::read(path);
+    uidef::menu::Table table = uidef::menu::read(path);
+    for (auto& r : table.rows) { r.caption = uidef::words::own(r.caption); r.message = uidef::words::own(r.message); }
     if (!table.error.empty()) {
         std::cout << "uidef_host: " << table.error << " The app uses its built-in menus.\n";
         const wxString why = wxString::FromUTF8((table.error + "\n\nThe app uses its built-in menus.").c_str());
@@ -350,7 +364,7 @@ static bool menu_from_table(wxFrame* frame) {
     app.where = uidef::words::tr("This menu is a table. Each row is one item.") + "\n\n" + std::string(path) + "\n\n";
     app.where += server && *server
         ? uidef::words::tr("Change a row with DotTalk++, then start the app again.")
-        : uidef::words::tr("To change it: File, Open table, {table}. Change a row, Commit edits, then start the app again.", {{"table", stem}});
+        : uidef::words::tr("To change it, open the table {table} in this app, change a row and commit the change. Then start the app again.", {{"table", stem}});
     app.where += "\n\n" + uidef::words::tr("The program adds View, Colors by itself.");
     if (row) app.where += "\n\n" + uidef::words::tr("The app itself is a row too: {app} in", {{"app", row->id}}) + "\n" + std::getenv("UIDEF_APPS");
     const auto actions = uidef::menu::standard_actions(frame, uidef::data::provider(), app);

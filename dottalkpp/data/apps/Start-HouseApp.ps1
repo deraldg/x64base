@@ -137,6 +137,11 @@ $menuCopy    = Join-Path $dbfDir ($row.Menu + '.dbf')
 $themesCopy  = Join-Path $dbfDir 'HOUSE_Themes.dbf'
 $prefsCopy   = Join-Path $dbfDir 'HOUSE_Prefs.dbf'
 $regionsCopy = Join-Path $dbfDir 'HOUSE_Regions.dbf'
+# The app's own words in other languages, for an app that names a table of them.
+$words        = if ($row.ContainsKey('Words')) { $row.Words } else { '' }
+$wordsShipped = if ($words) { Join-Path (Join-Path $appDir 'words') "$words.dbf" } else { '' }
+$wordsCopy    = if ($words) { Join-Path $dbfDir "$words.dbf" } else { '' }
+function Get-Words { if ($words -and (Test-Path -LiteralPath $wordsCopy)) { $wordsCopy } else { $wordsShipped } }
 $listed      = @($row.Table_List -split '\s+' | Where-Object { $_ })
 
 # True when the app takes this file's table: every table, or the ones listed.
@@ -178,6 +183,10 @@ function Add-AppTables {
     if ($row.ContainsKey('Region') -and $row.Region -and -not (Test-Path -LiteralPath $regionsCopy)) {
         Copy-Item -LiteralPath $regionsShipped -Destination $regionsCopy
         Write-Host "Added the table of regions to the app's data copy: $regionsCopy"
+    }
+    if ($words -and -not (Test-Path -LiteralPath $wordsCopy)) {
+        Copy-Item -LiteralPath $wordsShipped -Destination $wordsCopy
+        Write-Host "Added the table of the app's own words to the app's data copy: $wordsCopy"
     }
     # An app with a region or a language needs a table of preferences with a line for it, which
     # an older data copy does not have.
@@ -277,6 +286,7 @@ function Start-Web {
         $env:UIDEF_WEB_PREFS = 'HOUSE_Prefs'
         $env:UIDEF_WEB_REGIONS = 'HOUSE_Regions'
         $env:UIDEF_WEB_LANGUAGE = if ($row.ContainsKey('Language')) { $row.Language } else { '' }
+        $env:UIDEF_WEB_WORDS = $words
         $env:UIDEF_WEB_REGION = if ($row.ContainsKey('Region')) { $row.Region } else { '' }
         # A checker built before the column Theme does not say it: then the house's usual one.
         $env:UIDEF_WEB_THEME = if ($row.ContainsKey('Theme')) { $row.Theme } else { 'GREENBAR' }
@@ -319,6 +329,7 @@ function Start-Client {
     $env:UIDEF_THEMES = if (Test-Path -LiteralPath $themesCopy) { $themesCopy } else { $themesShipped }
     $env:UIDEF_PREFS = if (Test-Path -LiteralPath $prefsCopy) { $prefsCopy } else { $prefsShipped }
     $env:UIDEF_REGIONS = if (Test-Path -LiteralPath $regionsCopy) { $regionsCopy } else { $regionsShipped }
+    $env:UIDEF_WORDS = Get-Words
     $null = Test-App -Quiet
     Start-App (Join-Path $appDir 'client') "Client mode: server $Server as $Member (no local tables opened)"
 }
@@ -558,6 +569,7 @@ $env:UIDEF_MENU      = $menuCopy
 $env:UIDEF_THEMES    = $themesCopy
 $env:UIDEF_PREFS     = if (Test-Path -LiteralPath $prefsCopy) { $prefsCopy } else { $prefsShipped }
 $env:UIDEF_REGIONS   = if (Test-Path -LiteralPath $regionsCopy) { $regionsCopy } else { $regionsShipped }
+$env:UIDEF_WORDS     = Get-Words
 if ($row.Work) {   # an app with input forms: what runs work\work.py, and what writes its tables
     $env:UIDEF_PYTHON = Get-HousePython
     $env:UIDEF_ENGINE = Join-Path $repo 'dottalkpp\bin\dottalkpp.exe'
