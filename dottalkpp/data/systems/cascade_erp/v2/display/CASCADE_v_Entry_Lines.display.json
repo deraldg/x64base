@@ -85,6 +85,22 @@
     "caption": "Credit",
     "domain": "MONEY"
    }
+  },
+  {
+   "name": "Money",
+   "type": "C",
+   "length": 3,
+   "display": {
+    "caption": "Currency"
+   }
+  },
+  {
+   "name": "Company_Name",
+   "type": "C",
+   "length": 40,
+   "display": {
+    "caption": "In the books of"
+   }
   }
  ]
 }

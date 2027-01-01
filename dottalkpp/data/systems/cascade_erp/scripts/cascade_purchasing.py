@@ -26,6 +26,8 @@
                 pay         Accounts Payable / Cash
               So Accounts Payable is what vendors asked and we have not paid, and Goods Not Yet Invoiced is what we accepted less what was
               asked for it. When an order is done, what is left there is a difference somebody must look at.
+              They are the books of the order's company, in its money. Goods come in at the rate of the order's day, and the invoice and each payment are at
+              the rate of their own; what the rate did in between goes to Exchange Differences (see cascade_money.py).
               The accounts are rows of Posting_Rules, not in this file. A step dated in a closed month is refused, papers and all.
 
 That goods wait in an account of their own until the vendor's invoice comes, and that a table says which account a kind of posting uses, we learned
@@ -37,7 +39,8 @@ import datetime as dt
 import re
 
 from cascade_books import Step, typed, write_step
-from cascade_supply import PO_DONE, SMALL, Supply, as_day, days, num, whole  # noqa: F401
+from cascade_money import OURS, rounded
+from cascade_supply import HOLD, PO_DONE, SMALL, Supply, as_day, days, num, whole  # noqa: F401
 from company_kit.steps import Refused
 
 
@@ -62,7 +65,10 @@ class Office(Supply):
         return self.post_all(step, day, module, letters, about, [(debit, dollars), (credit, -dollars)])
 
     def post_all(self, step, day, module, letters, about, amounts):
-        """The same for any number of accounts: [(the code of a row of Posting_Rules, dollars)], a debit plus and a credit minus. What is 0 is left out."""
+        """The same for any number of accounts: [(the code of a row of Posting_Rules, dollars)], a debit plus and a credit minus. What is 0 is left out.
+        step.company is whose books they are, else the first company's, and the amounts are in that company's own money."""
+        firm = self.firm(step.company)
+        step.company = firm["id"]
         found = self.ask(f"SELECT Status FROM CASCADE_GL_Periods WHERE Period = '{day:%Y-%m}'")
         if not found:
             raise Refused(f"The books have no month {day:%Y-%m}")
@@ -79,10 +85,10 @@ class Office(Supply):
                     raise Refused(f"Posting_Rules names the same account for {rules[number]} and {rule}")
                 rules[number] = rule
                 sides.append((number, cents))
-                said.append(f"  {'debit ' if cents > 0 else 'credit'} {account[0][1]} {account[0][2]}: {usd(abs(cents) / 100)}")
+                said.append(f"  {'debit ' if cents > 0 else 'credit'} {account[0][1]} {account[0][2]}: {self.show(abs(cents) / 100, firm['money'])}")
             ref = self.number("GL_Entries", "Source_Ref", letters, day)
             step.entry = (module, ref, about, sides)
-            said.insert(0, f"In the books, {ref}:")
+            said.insert(0, f"In the books, {ref}:" if firm["id"] == OURS else f"In the books of {firm['name']}, {ref}:")
         if not step.placed:                 # which bins and lots the goods come out of (cascade_places.py)
             places, trail = self.taken([(r["Item_ID"], r["Warehouse_ID"], -r["Qty"], r["Unit_Cost"], r["Reference_Type"], r["Reference_ID"]) for t, r in step.new if t == "Inventory_Movements" and r["Qty"] < 0], day)
             for n, had, now in places:
@@ -92,8 +98,15 @@ class Office(Supply):
         write_step(self.data, step, day)
         return said
 
+    def settle(self, amount, left, money, firm, now, then, booked, cleared):
+        """A payment of an invoice, in the company's money: (what it is at the rate of its day, what of the invoice in the books it takes away). The last payment takes what is left there."""
+        self.amount_in(amount, money)
+        rest = round(booked - cleared, 2)
+        return self.worth(amount, money, now, firm), rest if amount == left else min(rest, self.worth(amount, money, then, firm))
+
     # ---- asking and ordering
-    def request(self, who, goods, day, needed=None):
+    def request(self, who, goods, day, needed=None, company=None):
+        firm = self.firm(company)
         name, items = self.person(who, "Whoever asks"), self.items()
         if not goods:
             raise Refused("Say what is needed")
@@ -108,16 +121,16 @@ class Office(Supply):
             if not 0 < qty < 1e9:
                 raise Refused(f"How many of {items[i]['sku']}? It must be more than 0")
         no = self.number("Purchase_Requests", "Request_Number", "PQ", day)
-        self.write(("Purchase_Requests", "Request_ID", dict(Request_Number=no, Employee_ID=who, Request_Date=str(day), Needed_By=str(needed) if needed else None, Status="OPEN"), "Request_Number",
+        self.write(("Purchase_Requests", "Request_ID", dict(Request_Number=no, Company_ID=firm["id"], Employee_ID=who, Request_Date=str(day), Needed_By=str(needed) if needed else None, Status="OPEN"), "Request_Number",
                     lambda n: self.rows("Request_Lines", [dict(Request_ID=n, Line_Number=k, Item_ID=i, Qty_Requested=q) for k, (i, q) in enumerate(goods, 1)])))
-        return [f"Request {no}, by {name}", *(f"  {q:g} of {items[i]['sku']}" for i, q in goods), "Somebody else can order it now"]
+        return [f"Request {no}, by {name}" + ("" if firm["id"] == OURS else f", for {firm['name']}"), *(f"  {q:g} of {items[i]['sku']}" for i, q in goods), "Somebody else can order it now"]
 
     def approve(self, request, who, day=None):
         """A request becomes a purchase order for each vendor."""
-        found = self.ask(f"SELECT Request_Number, Employee_ID, Request_Date, Needed_By, Status FROM CASCADE_Purchase_Requests WHERE Request_ID = {request}")
+        found = self.ask(f"SELECT Request_Number, Employee_ID, Request_Date, Needed_By, Status, Company_ID FROM CASCADE_Purchase_Requests WHERE Request_ID = {request}")
         if not found:
             raise Refused(f"There is no request {request}")
-        no, asker, asked, needed, state = found[0]
+        no, asker, asked, needed, state, company = found[0]
         if state != "OPEN":
             raise Refused(f"Request {no} is {state}")
         name = self.person(who, "Whoever approves it")
@@ -135,19 +148,23 @@ class Office(Supply):
             by_vendor.setdefault(it["vendor"], []).append((whole(line), whole(i), max(qty, it["least"]), it))
         if not by_vendor:
             raise Refused(f"Request {no} has no lines")
+        firm = self.firm(whole(company))
         vendors = {whole(v): n for v, n in self.ask("SELECT Vendor_ID, Vendor_Name FROM CASCADE_Vendors")}
         new, said = [], [f"Request {no}, approved by {name}"]
         for k, (v, lines) in enumerate(by_vendor.items()):
             po, ready = self.number("Purchase_Orders", "PO_Number", "PO", day, k), day + dt.timedelta(max(it["lead"] for *_, it in lines))
-            total = round(sum(round(q * it["price"], 2) for _l, _i, q, it in lines), 2)
+            coin = self.coin(lines[0][3]["money"])
+            rate, each = self.rate(coin["id"], firm, day), [rounded(q * it["price"], coin["decimals"]) for _l, _i, q, it in lines]
+            total = round(sum(each), 2)
 
-            def rest(n, lines=lines):
-                return [*self.rows("PO_Lines", [dict(PO_ID=n, Item_ID=i, Line_Number=at, Qty_Ordered=q, Qty_Received=0, Unit_Price=it["price"], Line_Total=round(q * it["price"], 2))
+            def rest(n, lines=lines, each=each):
+                return [*self.rows("PO_Lines", [dict(PO_ID=n, Item_ID=i, Line_Number=at, Qty_Ordered=q, Qty_Received=0, Unit_Price=it["price"], Line_Total=each[at - 1])
                                                 for at, (_l, i, q, it) in enumerate(lines, 1)]),
                         *((f"UPDATE CASCADE_Request_Lines SET PO_ID = {n} WHERE Request_Line_ID = {line}", 1) for line, *_ in lines)]
-            new.append(("Purchase_Orders", "PO_ID", dict(PO_Number=po, Vendor_ID=v, Order_Date=str(day), Expected_Date=str(ready), Status="SENT", Total_Amount=total, Approved_By=who,
+            new.append(("Purchase_Orders", "PO_ID", dict(Company_ID=firm["id"], Currency_ID=coin["id"], Exchange_Rate=rate, PO_Number=po, Vendor_ID=v, Order_Date=str(day), Expected_Date=str(ready), Status="SENT", Total_Amount=total, Approved_By=who,
                                                          Notes=f"Request {no}"[:21]), "PO_Number", rest))
-            said.append(f"Purchase order {po}: {vendors[v]}, {usd(total)}, expected {ready}")
+            said.append(f"Purchase order {po}: {vendors[v]}, {self.show(total, coin['id'])}, expected {ready}")
+            said += [f"  {x}" for x in self.said_rate(coin["id"], firm, rate)]
             if needed and ready > as_day(needed):
                 said.append(f"  That is {days((ready - as_day(needed)).days)} later than it is needed")
         first = new[0][4]       # the request is done in the same transaction as the orders
@@ -156,12 +173,20 @@ class Office(Supply):
         return said + told
 
     # ---- goods coming in
+    def first_of(self, firm, places):
+        """The warehouse goods come in when nobody says: the main one, or a company's own first one."""
+        whose = self.firms_of()
+        mine = [w for w in places if whose[w] == firm["id"] and places[w][0] != HOLD]
+        if not mine:
+            raise Refused(f"{firm['name']} has no warehouse yet. Add one in Company setup")
+        return next((w for w in mine if places[w][0] == "MAIN"), mine[0])
+
     def receive(self, line, qty=None, rejected=0.0, inspector=None, warehouse=None, day=None):
-        found = self.ask("SELECT l.PO_ID, l.Item_ID, l.Qty_Ordered, l.Qty_Received, l.Unit_Price, o.PO_Number, o.Order_Date, o.Expected_Date, o.Status, i.SKU FROM CASCADE_PO_Lines l "
+        found = self.ask("SELECT l.PO_ID, l.Item_ID, l.Qty_Ordered, l.Qty_Received, l.Unit_Price, o.PO_Number, o.Order_Date, o.Expected_Date, o.Status, i.SKU, o.Company_ID, o.Currency_ID, o.Exchange_Rate FROM CASCADE_PO_Lines l "
                          f"JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.POLine_ID = {line}")
         if not found:
             raise Refused(f"There is no order line {line}")
-        po, item, ordered, came, price, no, placed, expected, state, sku = found[0]
+        po, item, ordered, came, price, no, placed, expected, state, sku, company, money, rate = found[0]
         left = num(ordered) - num(came)
         if state in PO_DONE or state == "DRAFT" or left < SMALL:
             raise Refused(f"Nothing of {sku} is still to come on {no}")
@@ -175,12 +200,15 @@ class Office(Supply):
         if inspector is not None:
             self.person(inspector, "The inspector")
         places = {whole(w): (code, name) for w, code, name in self.ask("SELECT Warehouse_ID, Warehouse_Code, Warehouse_Name FROM CASCADE_Warehouses")}
-        there = warehouse or next((w for w, (code, _n) in places.items() if code == "MAIN"), None)
+        firm, money, rate = self.firm(whole(company)), self.coin(whole(money))["id"], num(rate)
+        there = warehouse or self.first_of(firm, places)
         if there not in places:
             raise Refused("There is no such warehouse")
+        self.own(firm, there, places[there][1], no)
         good, item, po = qty - rejected, whole(item), whole(po)
-        step = Step()
-        step.add("Receiving", PO_ID=po, POLine_ID=line, Receipt_Date=str(day), Qty_Received=qty, Qty_Accepted=good, Qty_Rejected=rejected, Inspector_ID=inspector,
+        step, worth = Step(), self.worth(good * num(price), money, rate, firm)      # at the order's own rate
+        step.company = firm["id"]
+        step.add("Receiving", Books_Value=worth, PO_ID=po, POLine_ID=line, Receipt_Date=str(day), Qty_Received=qty, Qty_Accepted=good, Qty_Rejected=rejected, Inspector_ID=inspector,
                  Warehouse_ID=there, Status="ACCEPTED" if not rejected else "PARTIAL" if good else "REJECTED")
         step.change("PO_Lines", "POLine_ID", line, Qty_Received=(num(came), round(num(came) + qty, 6)))
         if good:
@@ -188,12 +216,12 @@ class Office(Supply):
                 step.change("Stock_Levels", "Stock_ID", whole(shelf[0][0]), Qty_OnHand=(num(shelf[0][1]), round(num(shelf[0][1]) + good, 6)))
             else:
                 step.add("Stock_Levels", Item_ID=item, Warehouse_ID=there, Qty_OnHand=good, Qty_Committed=0, Qty_OnOrder=0)
-            step.add("Inventory_Movements", Item_ID=item, Warehouse_ID=there, Movement_Type="RECEIPT", Qty=good, Unit_Cost=num(price), Reference_Type="PO", Reference_ID=po,
+            step.add("Inventory_Movements", Item_ID=item, Warehouse_ID=there, Movement_Type="RECEIPT", Qty=good, Unit_Cost=self.worth(num(price), money, rate), Reference_Type="PO", Reference_ID=po,
                      Movement_Date=str(day), Created_By=inspector)
         others = sum(max(0.0, num(a) - num(b)) for a, b in self.ask(f"SELECT Qty_Ordered, Qty_Received FROM CASCADE_PO_Lines WHERE PO_ID = {po} AND POLine_ID <> {line}"))
         more = others + left - qty
         step.change("Purchase_Orders", "PO_ID", po, Status=(state, "PARTIAL" if more > SMALL else "RECEIVED"))
-        books = self.post(step, day, "PROCUREMENT", "RC", f"Goods of {no}", good * num(price), "STOCK", "TO_INVOICE")
+        books = self.post(step, day, "PROCUREMENT", "RC", f"Goods of {no}", worth, "STOCK", "TO_INVOICE")
         said = [f"{no}: {qty:g} of {sku} came in, {good:g} on the shelf of {places[there][1]}"]
         if rejected:
             said.append(f"{rejected:g} rejected. They are not on the shelf, and no more will come for them unless you order again")
@@ -206,18 +234,18 @@ class Office(Supply):
             f"SELECT r.Qty_Accepted, l.Unit_Price FROM CASCADE_Receiving r JOIN CASCADE_PO_Lines l ON l.POLine_ID = r.POLine_ID WHERE r.PO_ID = {po}")), 2)
 
     def invoice(self, po, number, amount, day):
-        found = self.ask(f"SELECT o.PO_Number, o.Vendor_ID, o.Order_Date, o.Status, v.Vendor_Name, v.Payment_Terms FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID WHERE o.PO_ID = {po}")
+        found = self.ask(f"SELECT o.PO_Number, o.Vendor_ID, o.Order_Date, o.Status, v.Vendor_Name, v.Payment_Terms, o.Company_ID, o.Currency_ID, o.Exchange_Rate FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID WHERE o.PO_ID = {po}")
         if not found or found[0][3] in ("DRAFT", "CANCELLED"):
             raise Refused(f"There is no open order {po}")
-        no, vendor, placed, _state, name, terms = found[0]
+        no, vendor, placed, _state, name, terms, company, money, rate = found[0]
+        firm, money = self.firm(whole(company)), self.coin(whole(money))["id"]
         number, self_day = number.strip(), self.dated(day)
         if not 1 <= len(number.encode()) <= 14:
             raise Refused("The vendor's invoice number must be 1 to 14 letters long")
         typed(number, "The vendor's invoice number")
         if not 0.005 <= amount < 1e9:
-            raise Refused("An invoice asks for more than 0 dollars")
-        if round(amount, 2) != amount:
-            raise Refused(f"{amount!r} has more than two decimals")
+            raise Refused("An invoice asks for more than 0")
+        self.amount_in(amount, money)
         if self_day < as_day(placed):
             raise Refused(f"It cannot be of {day}, before the order of {placed}")
         if any((n or "").upper() == number.upper() for n, in self.ask(f"SELECT Invoice_Number FROM CASCADE_AP_Invoices WHERE Vendor_ID = {whole(vendor)}")):
@@ -225,20 +253,26 @@ class Office(Supply):
         net = re.fullmatch(r"NET(\d{1,3})", terms or "")
         due = day + dt.timedelta(int(net[1]) if net else 30)
         before = sum(num(a) for a, in self.ask(f"SELECT Total_Amount FROM CASCADE_AP_Invoices WHERE PO_ID = {po}"))
-        step = Step()
-        step.add("AP_Invoices", Vendor_ID=whole(vendor), Invoice_Number=number, Invoice_Date=str(day), Due_Date=str(due), Total_Amount=amount, Amount_Paid=0, Status="OPEN", PO_ID=po)
-        books = self.post(step, day, "PROCUREMENT", "VI", f"Invoice {number}", amount, "TO_INVOICE", "PAYABLE")
+        # the goods came in at the order's rate, and what we owe is at the rate of the invoice's day. Between the two is an exchange difference
+        step, now = Step(), self.rate(money, firm, day)
+        goods, owe = self.worth(amount, money, num(rate), firm), self.worth(amount, money, now, firm)
+        step.company = firm["id"]
+        step.add("AP_Invoices", Company_ID=firm["id"], Currency_ID=money, Exchange_Rate=now, Books_Goods=goods, Books_Total=owe, Books_Paid=0, Vendor_ID=whole(vendor), Invoice_Number=number, Invoice_Date=str(day), Due_Date=str(due), Total_Amount=amount, Amount_Paid=0, Status="OPEN", PO_ID=po)
+        books = self.post_all(step, day, "PROCUREMENT", "VI", f"Invoice {number}", [("TO_INVOICE", goods), ("PAYABLE", -owe), ("EXCHANGE", owe - goods)])
+        usd = lambda v: self.show(v, money)  # noqa: E731
         worth, asks = self.accepted(po), round(before + amount, 2)
-        said = [f"{name}'s invoice {number} for {no}: {usd(amount)}, due {due}"]
+        said = [f"{name}'s invoice {number} for {no}: {usd(amount)}, due {due}", *self.said_rate(money, firm, now)]
         if asks == worth:
             return [*said, "It asks for what we accepted", *books]
         return [*said, f"Look at it before you pay: for this order we are asked {usd(asks)} in all, and the goods we accepted are worth {usd(worth)}", *books]
 
     def pay(self, invoice, amount=None, method="CHECK", number="", day=None, anyway=False):
-        found = self.ask(f"SELECT i.Invoice_Number, i.Invoice_Date, i.Due_Date, i.Total_Amount, i.Amount_Paid, i.PO_ID, v.Vendor_Name, i.Status FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.AP_Invoice_ID = {invoice}")
+        found = self.ask(f"SELECT i.Invoice_Number, i.Invoice_Date, i.Due_Date, i.Total_Amount, i.Amount_Paid, i.PO_ID, v.Vendor_Name, i.Status, i.Company_ID, i.Currency_ID, i.Exchange_Rate, i.Books_Total, i.Books_Paid FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.AP_Invoice_ID = {invoice}")
         if not found:
             raise Refused(f"There is no invoice {invoice}")
-        no, dated, due, total, paid, po, name, was = found[0]
+        no, dated, due, total, paid, po, name, was, company, money, rate, booked, cleared = found[0]
+        firm, money = self.firm(whole(company)), self.coin(whole(money))["id"]
+        usd = lambda v: self.show(v, money)  # noqa: E731
         left, day, po = round(num(total) - num(paid), 2), self.dated(day or as_day(due)), whole(po)
         amount = left if amount is None else amount
         if left <= 0:
@@ -265,8 +299,10 @@ class Office(Supply):
         if number in used:
             raise Refused(f"{number} is used already")
         state = "PAID" if amount == left else "PARTIAL"
-        step = Step()
-        step.add("AP_Payments", AP_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Check_Number=number)
-        step.change("AP_Invoices", "AP_Invoice_ID", invoice, Amount_Paid=(num(paid), round(num(paid) + amount, 2)), Status=(was, state))
-        books = self.post(step, day, "FINANCE", "VP", f"Paid {no}", amount, "PAYABLE", "CASH")
-        return [f"{name}'s invoice {no}: {usd(amount)} paid by {method} {number}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left", *books]
+        step, now = Step(), self.rate(money, firm, day)
+        cash, off = self.settle(amount, left, money, firm, now, num(rate), num(booked), num(cleared))
+        step.company = firm["id"]
+        step.add("AP_Payments", Books_Amount=cash, AP_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Check_Number=number)
+        step.change("AP_Invoices", "AP_Invoice_ID", invoice, Amount_Paid=(num(paid), round(num(paid) + amount, 2)), Books_Paid=(num(cleared), round(num(cleared) + off, 2)), Status=(was, state))
+        books = self.post_all(step, day, "FINANCE", "VP", f"Paid {no}", [("PAYABLE", off), ("CASH", -cash), ("EXCHANGE", cash - off)])
+        return [f"{name}'s invoice {no}: {usd(amount)} paid by {method} {number}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left", *self.said_rate(money, firm, now), *books]

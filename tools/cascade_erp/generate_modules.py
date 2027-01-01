@@ -22,8 +22,8 @@ A STUB is an empty table with its key and its links, a tab that shows it, and no
 else: no form, no rule, no posting. A table stops being a stub when something uses it:
 then its name goes in BUILT. Supply chain got there first (owner "continue" 2026-12-31),
 then Purchasing ("next", the same day), and Sales' orders and Production's work orders (2027-01-01),
-and Material management's counts, bins and lots ("do we have mm", "yes", the same day), then Payroll and HR's steps, and Scheduling for people and for production ("there you go!", the same day): their rules are cascade_supply.py,
-cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py and cascade_scheduling.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
+and Material management's counts, bins and lots ("do we have mm", "yes", the same day), then Payroll and HR's steps, and Scheduling for people and for production ("there you go!", the same day), and Company setup ("yes, but after company setup", the same day): their rules are cascade_supply.py,
+cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py and cascade_company.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
 
 NAMES. Plain words of the trade: Human resources (HR), Material management, Production.
 No module codes (two-letter short names), and no table or field named after another
@@ -73,7 +73,7 @@ STUBS = [
     ("Returns", "RET", "goods a customer sends back", "Return_ID key, Return_Number c20, Customer_ID >Customers, SO_ID >Sales_Orders, Return_Date d, Reason c40, Status c12"),
     ("Return_Lines", "REL", "one item on a return", "Return_Line_ID key, Return_ID >Returns, Line_Number n, Item_ID >Items, Qty_Returned qty, What_Next c12"),
     # Purchasing
-    ("Purchase_Requests", "PRQ", "somebody asks for something to be bought", "Request_ID key, Request_Number c20, Employee_ID >Employees, Request_Date d, Needed_By d, Status c12"),
+    ("Purchase_Requests", "PRQ", "somebody asks for something to be bought", "Request_ID key, Request_Number c20, Employee_ID >Employees, Request_Date d, Needed_By d, Status c12, Company_ID >Companies"),
     ("Request_Lines", "PRL", "one item on a purchase request", "Request_Line_ID key, Request_ID >Purchase_Requests, Line_Number n, Item_ID >Items, Qty_Requested qty, PO_ID >Purchase_Orders"),
     # Material management
     ("Bins", "BIN", "a place in a warehouse", "Bin_ID key, Warehouse_ID >Warehouses, Bin_Code c12, Zone c12, Active flag"),
@@ -92,7 +92,8 @@ STUBS = [
     ("Supply_Plans", "SPL", "one run of planning what to make and buy", "Plan_ID key, Plan_Name c40, Forecast_ID >Forecasts, Run_Date d, Days_Ahead n, Status c12"),
     ("Planned_Orders", "PLO", "an order the plan suggests", "Planned_Order_ID key, Plan_ID >Supply_Plans, Item_ID >Items, Make_Or_Buy c4, Qty_Planned qty, Start_Date d, Due_Date d, "
      "Needed_By d, Days_Late n, Needed_For c24, Vendor_ID >Vendors, Status c12, Order_Number c12"),
-    ("Stock_Transfers", "TRF", "goods moving between our warehouses", "Transfer_ID key, Transfer_Number c20, From_Warehouse_ID >Warehouses, To_Warehouse_ID >Warehouses, Ship_Date d, Arrive_Date d, Status c12"),
+    ("Stock_Transfers", "TRF", "goods moving between our warehouses", "Transfer_ID key, Transfer_Number c20, From_Warehouse_ID >Warehouses, To_Warehouse_ID >Warehouses, Ship_Date d, Arrive_Date d, Status c12, "
+     "From_Company_ID >Companies, To_Company_ID >Companies, Sent_Value money, Arrived_Value money"),      # of goods that went from one of our companies to another
     ("Transfer_Lines", "TRL", "one item on a transfer", "Transfer_Line_ID key, Transfer_ID >Stock_Transfers, Line_Number n, Item_ID >Items, Qty_Sent qty, Qty_Arrived qty"),
     ("Carriers", "CAR", "a company that moves freight", "Carrier_ID key, Carrier_Code c12, Carrier_Name c40, Phone c20, Active flag"),
     ("Loads", "LOD", "one truck or container on its way", "Load_ID key, Load_Number c20, Carrier_ID >Carriers, Shipment_ID >Shipments, Transfer_ID >Stock_Transfers, Pickup_Date d, Delivery_Date d, Freight_Cost money, Status c12"),
@@ -127,7 +128,7 @@ STUBS = [
     ("Budget_Lines", "BDL", "one account in one month of a budget", "Budget_Line_ID key, Budget_ID >Budgets, Account_ID >GL_Accounts, Period c7, Budget_Amount money"),
     ("Bank_Accounts", "BNK", "an account at a bank", "Bank_Account_ID key, Bank_Name c40, Account_Name c40, Account_ID >GL_Accounts, Active flag"),
     ("Bank_Transactions", "BTX", "one line of a bank statement", "Bank_Txn_ID key, Bank_Account_ID >Bank_Accounts, Txn_Date d, Description c40, Amount money, Matched flag"),
-    ("GL_Entries", "GLE", "the head of one entry in the journal", "Entry_ID key, Entry_Date d, Period c7, Source_Module c13, Source_Ref c12, Description c40, Total money, Line_Count n, Reversal_Of n"),     # as GLSETUP() makes it
+    ("GL_Entries", "GLE", "the head of one entry in the journal", "Entry_ID key, Entry_Date d, Period c7, Source_Module c13, Source_Ref c12, Description c40, Total money, Line_Count n, Reversal_Of n, Company_ID >Companies"),     # as GLSETUP() makes it, and whose books it is in
     ("GL_Periods", "GLD", "a month of the books, open or closed", "Period_ID key, Period c7, Start_Date d, End_Date d, Status c6, Closed_Date d, Closed_By c32"),
     ("Posting_Rules", "PRR", "which account a kind of posting uses", "Rule_ID key, Rule_Code c12, Used_For c60, Account_ID >GL_Accounts"),
     ("Fixed_Assets", "AST", "something we own and write off over years", "Asset_ID key, Asset_Code c12, Description c60, Account_ID >GL_Accounts, Bought_Date d, Purchase_Cost money, Life_Months n, Status c12"),
@@ -140,15 +141,15 @@ STUBS = [
     # Company setup
     ("Companies", "COM", "a company whose books we keep", "Company_ID key, Company_Code c12, Company_Name c40, Currency_ID >Currencies, Tax_Number c20"),
     ("Sites", "SIT", "a place where a company works", "Site_ID key, Company_ID >Companies, Site_Code c12, Site_Name c40, City c30, Active flag"),
-    ("Currencies", "CUR", "a kind of money", "Currency_ID key, Currency_Code c3, Currency_Name c30, Decimals n"),
-    ("Exchange_Rates", "XRT", "what a currency was worth on a day", "Rate_ID key, Currency_ID >Currencies, Rate_Date d, Exchange_Rate meas"),
+    ("Currencies", "CUR", "a kind of money", "Currency_ID key, Currency_Code c3, Currency_Name c30, Decimals n, Rate_For n"),
+    ("Exchange_Rates", "XRT", "what 1 of a currency (or as many as Rate_For says) was worth on a day, in the first company's money", "Rate_ID key, Currency_ID >Currencies, Rate_Date d, Exchange_Rate meas"),
 ]
 
 # The tables of STUBS that something uses by now. Their rows here are samples, made up for this app.
 BUILT = {"Purchase_Requests", "Request_Lines", "Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads", "Bins", "Lots", "Stock_Counts", "Count_Lines",
          "Stock_Reasons", "Stock_Places", "Stock_Trail", "GL_Entries", "GL_Periods", "Posting_Rules",
          "Leave_Requests", "Job_History", "Pay_Periods", "Pay_Lines", "Pay_Rates", "Pay_Deductions", "Pay_Rules", "Payroll_Taxes", "Payroll_Services",
-         "Shop_Schedule", "People_Shifts", "Training_Records"}
+         "Shop_Schedule", "People_Shifts", "Training_Records", "Companies", "Sites", "Currencies", "Exchange_Rates"}
 _MONTHS = ("2026-04", "2026-05", "2026-06")
 ROWS = {
     "Forecasts": [[1, "Spring 2026", "2026-04-01", "2026-06-30", "ACTIVE"]],
@@ -163,6 +164,18 @@ ROWS = {
 def v1_rows(table):
     with open(ERP / "sqlite/data" / f"{table}.csv", encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
+
+
+def company_rows():
+    """Cascade itself, and a second company, which buys and sells in Canada and makes nothing. It, its warehouse, two customers and all rates are made up."""
+    money = [("USD", "US dollar", 2, 1), ("CAD", "Canadian dollar", 2, 1), ("EUR", "Euro", 2, 1), ("GBP", "British pound", 2, 1), ("JPY", "Japanese yen", 0, 100), ("MXN", "Mexican peso", 2, 1),
+             ("CHF", "Swiss franc", 2, 1), ("SEK", "Swedish krona", 2, 1), ("AUD", "Australian dollar", 2, 1), ("CNY", "Chinese yuan", 2, 1), ("INR", "Indian rupee", 2, 100), ("KRW", "South Korean won", 0, 1000)]
+    fridays = [dt.date(2026, 2, 27) + dt.timedelta(7 * n) for n in range(18)]       # to the end of June
+    step = (0, 1, 3, 2, 4, 3, 1, 2, 0, -1, 1, 2, 4, 5, 3, 2, 3, 1)                  # a little up and down
+    rates = [(c, day, round(start + k * move, 6)) for day, k in zip(fridays, step) for c, start, move in ((2, 0.72, 0.0025), (3, 1.15, 0.005), (4, 1.33, -0.005), (5, 0.66, 0.003))]
+    return {"Currencies": [[n, *c] for n, c in enumerate(money, 1)], "Companies": [[1, "CASCADE", "Cascade", 1, ""], [2, "CANADA", "Cascade Canada", 2, ""]],
+            "Sites": [[1, 1, "EUGENE", "Eugene plant", "Eugene, Oregon", 1], [2, 2, "VANCOUVER", "Vancouver warehouse", "Vancouver, BC", 1]],
+            "Exchange_Rates": [[n, c, str(d), r] for n, (c, d, r) in enumerate(rates, 1)]}
 
 
 def place_rows():
@@ -302,15 +315,19 @@ def book_rows():
         h[2], h[3] = round(h[2] + float(r["Debit"]), 2), h[3] + 1
     months = [dt.date(y, m, 1) for y in (2026, 2027) for m in range(1, 13)]
     return {"GL_Accounts": [[wait, "2050", "Goods Not Yet Invoiced", "LIABILITY", "CREDIT", "", 1], [wait + 1, "5400", "Stock Differences", "EXPENSE", "DEBIT", "", 1],
-                            [owes, "2100", "Payroll Taxes Owed", "LIABILITY", "CREDIT", "", 1], [top, "5150", "Company Payroll Taxes", "EXPENSE", "DEBIT", "", 1]], "GL_Journal": more}, {
-        "GL_Entries": [[n, d, d[:7], module, name, what, total, count, 0] for n, ((module, name), (d, what, total, count)) in enumerate(heads.items(), 1)],
+                            [owes, "2100", "Payroll Taxes Owed", "LIABILITY", "CREDIT", "", 1], [top, "5150", "Company Payroll Taxes", "EXPENSE", "DEBIT", "", 1],
+                            [top + 1, "5500", "Exchange Differences", "EXPENSE", "DEBIT", "", 1], [top + 2, "1150", "Owed by Our Companies", "ASSET", "DEBIT", "", 1],
+                            [top + 3, "2150", "Owed to Our Companies", "LIABILITY", "CREDIT", "", 1]], "GL_Journal": more}, {
+        "GL_Entries": [[n, d, d[:7], module, name, what, total, count, 0, 1] for n, ((module, name), (d, what, total, count)) in enumerate(heads.items(), 1)],
         "GL_Periods": [[n, f"{m:%Y-%m}", str(m), str((m + dt.timedelta(31)).replace(day=1) - dt.timedelta(1)), "OPEN", "", ""] for n, m in enumerate(months, 1)],
         "Posting_Rules": [[1, "STOCK", "Goods on our shelves", stock], [2, "TO_INVOICE", "Goods we accepted, until the vendor's invoice comes", wait],
                           [3, "PAYABLE", "What we owe vendors", payable], [4, "CASH", "Money we pay with", cash], [5, "RECEIVABLE", "What customers owe us", receivable],
                           [6, "SALES", "What we invoiced customers for", sales], [7, "COST", "What the goods we shipped had cost us", cost], [8, "PROCESS", "Parts in work orders that are not finished", process],
                           [9, "SCRAP", "Pieces that were scrapped", scrap], [10, "WORK", "The work in what we make, and differences", work],
                           [11, "DIFFERENCE", "Stock that was counted or adjusted", wait + 1],
-                          [12, "PAYROLL", "Pay, but for hours on work orders", wages], [13, "PAYTAX", "Payroll taxes that we owe on top of pay", top], [14, "TAX_OWED", "Payroll taxes that are not paid over yet", owes]]}
+                          [12, "PAYROLL", "Pay, but for hours on work orders", wages], [13, "PAYTAX", "Payroll taxes that we owe on top of pay", top], [14, "TAX_OWED", "Payroll taxes that are not paid over yet", owes],
+                          [15, "EXCHANGE", "Other money that was worth more or less when it was paid", top + 1],
+                          [16, "OWED_BY", "Goods we sent to another company of ours", top + 2], [17, "OWED_TO", "Goods that came from another company of ours", top + 3]]}
 
 
 MORE, _BOOKS = book_rows()      # MORE: rows V2 adds to V1's own in a table of V1's
@@ -319,17 +336,44 @@ ROWS.update(place_rows())
 MORE.update(_PAID)
 ROWS.update(_PAY)
 ROWS.update(shift_rows())
-ADD_ROWS = {"Bins", "Stock_Reasons", "Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules", "Pay_Deductions", "Pay_Rules", "Payroll_Services"}    # the other built tables are written by the forms
+ROWS.update(company_rows())
+MORE["Warehouses"] = [[4, "VAN", "Vancouver", "Vancouver", ""]]
+MORE["Customers"] = [[7, "CUST-FRASER", "Fraser Valley Pumps", "Amy Singh", "604-555-3007", "orders@fraservalley.example", "12 Dyke Road", "Abbotsford", "BC", "V2S 1A1", 40000.0, "NET30", 0, "ACTIVE", "2026-03-01"],
+                     [8, "CUST-NORD", "Nordwind Antriebe", "Jan Peters", "40-555-3008", "einkauf@nordwind.example", "Hafenweg 8", "Hamburg", "DE", "20457", 60000.0, "NET30", 0, "ACTIVE", "2026-03-01"]]
+
+# Fields that V2 adds to a table of V1's, at its end. V1's rows get what they were all along: the first company's, and in dollars.
+# A paper keeps its currency, the rate it was written with, and what it is worth in its company's books (Books_...).
+_PAPER_MONEY = "Company_ID >Companies, Currency_ID >Currencies, Exchange_Rate meas"
+ADDED = {"Customers": "Currency_ID >Currencies", "Vendors": "Currency_ID >Currencies", "Warehouses": "Site_ID >Sites", "Sales_Orders": _PAPER_MONEY, "Purchase_Orders": _PAPER_MONEY, "Receiving": "Books_Value money",
+         "AR_Invoices": _PAPER_MONEY + ", Books_Total money, Books_Paid money", "AP_Invoices": _PAPER_MONEY + ", Books_Goods money, Books_Total money, Books_Paid money",
+         "AR_Payments": "Books_Amount money", "AP_Payments": "Books_Amount money"}
+_PRICE = {r["POLine_ID"]: float(r["Unit_Price"]) for r in v1_rows("PO_Lines")}
+_ADDED_VALUES = {                           # (the row) -> the values of its added fields
+    "Customers": lambda r: [{"7": 2, "8": 3}.get(r["Customer_ID"], 1)], "Vendors": lambda r: [1], "Warehouses": lambda r: [2 if r["Warehouse_ID"] == "4" else 1],
+    "Sales_Orders": lambda r: [1, 1, 1.0], "Purchase_Orders": lambda r: [1, 1, 1.0], "Receiving": lambda r: [round(float(r["Qty_Accepted"]) * _PRICE[r["POLine_ID"]], 2)],
+    "AR_Invoices": lambda r: [1, 1, 1.0, r["Total_Amount"], r["Amount_Paid"]], "AP_Invoices": lambda r: [1, 1, 1.0, r["Total_Amount"], r["Total_Amount"], r["Amount_Paid"]],
+    "AR_Payments": lambda r: [r["Amount"]], "AP_Payments": lambda r: [r["Amount"]]}
+ADD_ROWS = {"Bins", "Stock_Reasons", "Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules", "Currencies", "Pay_Deductions", "Pay_Rules", "Payroll_Services"}    # the other built tables are written by the forms
 
 # Names are longer than V1's sample: {table: {field: letters}}
-WIDER = {"Employees": {"First_Name": 30, "Last_Name": 30, "Position": 40}}
+WIDER = {"Employees": {"First_Name": 30, "Last_Name": 30, "Position": 40},
+         "Customers": {"Customer_Name": 40, "City": 30, "State": 3, "Zip": 10}, "Warehouses": {"Warehouse_Name": 20, "Location": 30}}
 
 
 # A view of V2's own: what it shows, its columns (name, kind as in STUBS, caption), and its SELECT.
 _GONE = "(SELECT SO_ID, SUM(Qty_Shipped * Unit_Price * (1 - Discount_Pct / 100)) AS Q FROM CASCADE_SO_Lines GROUP BY SO_ID)"
 _SUM = "(SELECT {0} AS Item_ID, SUM({1}) AS Q FROM {2} GROUP BY {0})"
+# what a row of a list that says no company or currency is: the first one, in its money
+_OF = "CASE WHEN {0}.Company_ID > 0 THEN {0}.Company_ID ELSE 1 END"
+_IN = "CASE WHEN {0}.Currency_ID > 0 THEN {0}.Currency_ID ELSE 1 END"
+_WHOSE = "JOIN CASCADE_Companies f ON f.Company_ID = " + _OF + " JOIN CASCADE_Currencies u ON u.Currency_ID = " + _IN + " "
+# the company of each entry's lines, by account
+_LEDGER = ("(SELECT " + _OF.format("e") + " AS Company_ID, j.Account_ID, SUM(j.Credit - j.Debit) AS Q FROM CASCADE_GL_Journal j JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref "
+           "GROUP BY " + _OF.format("e") + ", j.Account_ID)")
+# what one of each currency is worth now, in the first company's money
+_NEWEST = ("(SELECT u.Currency_ID, u.Currency_Code, CASE WHEN u.Currency_ID = h.Currency_ID THEN 1 ELSE COALESCE(r.Exchange_Rate, 0) / u.Rate_For END AS One, COALESCE(r.Rate_Date, '') AS Rate_Date FROM CASCADE_Currencies u JOIN CASCADE_Companies h ON h.Company_ID = 1 "
+           "LEFT JOIN (SELECT Currency_ID, MAX(Rate_Date) AS D FROM CASCADE_Exchange_Rates GROUP BY Currency_ID) m ON m.Currency_ID = u.Currency_ID LEFT JOIN CASCADE_Exchange_Rates r ON r.Currency_ID = m.Currency_ID AND r.Rate_Date = m.D)")
 _BOOK = "COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END"
-_PAPER = "COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) + COALESCE(c.Q, 0) + COALESCE(s.Q, 0) + COALESCE(w.Q, 0) + COALESCE(t.Q, 0) + COALESCE(x.Q, 0) + COALESCE(y.Q, 0)"
 _PAYS = "l.Line_Type IN ('WORK', 'PREMIUM', 'SALARY', 'OFF', 'SVC WORK')"
 _PAID_LINES = "CASCADE_Pay_Lines l JOIN CASCADE_Payroll_Runs r ON r.Payroll_ID = l.Payroll_ID JOIN CASCADE_Pay_Periods p ON p.Period_Start = r.Period_Start WHERE p.Status = 'PAID'"
 _DONE = "(w.Qty_Completed + w.Qty_Scrapped)"
@@ -360,11 +404,11 @@ VIEWS = {
         ("Qty_Ordered", "qty", "Ordered"), ("Qty_Shipped", "qty", "Shipped"), ("To_Go", "qty", "Still to go"), ("Unit_Price", "money", "Unit price"), ("Discount_Pct", "pct", "Discount %"), ("Line_Total", "money", "Line total")],
         "SELECT l.SOLine_ID, l.SO_ID, l.Item_ID, o.SO_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Ordered, l.Qty_Shipped, l.Qty_Ordered - l.Qty_Shipped AS To_Go, l.Unit_Price, l.Discount_Pct, l.Line_Total "
         "FROM CASCADE_SO_Lines l JOIN CASCADE_Sales_Orders o ON o.SO_ID = l.SO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID ORDER BY SOLine_ID"),
-    "v_Sales_Match": ("Each customer's order: what was ordered, shipped, invoiced and paid, in dollars", [
+    "v_Sales_Match": ("Each customer's order: what was ordered, shipped, invoiced and paid, in the order's own money", [
         ("SO_Number", "c9", "Order"), ("Customer_Name", "c40", "Customer"), ("Status", "c9", "Status"), ("Ordered", "money", "Ordered"), ("Shipped", "money", "Shipped"), ("Invoiced", "money", "Invoiced"),
-        ("Paid", "money", "Paid"), ("To_Invoice", "money", "Shipped over invoiced")],
-        "SELECT o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(l.Q, 0) AS Shipped, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(l.Q, 0) - COALESCE(a.Q, 0) AS To_Invoice "
-        "FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID "
+        ("Paid", "money", "Paid"), ("To_Invoice", "money", "Shipped over invoiced"), ("Money", "c3", "Currency"), ("Company_Name", "c40", "Sold by")],
+        "SELECT o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(l.Q, 0) AS Shipped, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(l.Q, 0) - COALESCE(a.Q, 0) AS To_Invoice, u.Currency_Code AS Money, f.Company_Name "
+        "FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID " + _WHOSE.format("o") +
         "LEFT JOIN " + _GONE + " l ON l.SO_ID = o.SO_ID "
         "LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID WHERE o.Status <> 'DRAFT' ORDER BY SO_Number"),
     "v_Production_Runs": ("Each work order: its pieces, its hours, and its money at standard cost", [
@@ -390,35 +434,64 @@ VIEWS = {
         ("Description", "c28", "Description"), ("Qty_Requested", "qty", "How many"), ("PO_Number", "c9", "On order")],
         "SELECT l.Request_Line_ID, l.Request_ID, l.PO_ID, r.Request_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Requested, o.PO_Number FROM CASCADE_Request_Lines l "
         "JOIN CASCADE_Purchase_Requests r ON r.Request_ID = l.Request_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID LEFT JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID ORDER BY Request_Line_ID"),
-    "v_Order_Match": ("Each purchase order: what was ordered, accepted, invoiced and paid, in dollars", [
+    "v_Order_Match": ("Each purchase order: what was ordered, accepted, invoiced and paid, in the order's own money", [
         ("PO_Number", "c9", "Order"), ("Vendor_Name", "c40", "Vendor"), ("Status", "c8", "Status"), ("Ordered", "money", "Ordered"), ("Accepted", "money", "Goods accepted"), ("Invoiced", "money", "Invoiced"),
-        ("Paid", "money", "Paid"), ("Over", "money", "Invoiced over accepted")],
-        "SELECT o.PO_Number, v.Vendor_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(r.Q, 0) AS Accepted, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(a.Q, 0) - COALESCE(r.Q, 0) AS Over "
-        "FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID "
+        ("Paid", "money", "Paid"), ("Over", "money", "Invoiced over accepted"), ("Money", "c3", "Currency"), ("Company_Name", "c40", "For")],
+        "SELECT o.PO_Number, v.Vendor_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(r.Q, 0) AS Accepted, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(a.Q, 0) - COALESCE(r.Q, 0) AS Over, u.Currency_Code AS Money, f.Company_Name "
+        "FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID " + _WHOSE.format("o") +
         "LEFT JOIN (SELECT x.PO_ID, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID GROUP BY x.PO_ID) r ON r.PO_ID = o.PO_ID "
         "LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AP_Invoices GROUP BY PO_ID) a ON a.PO_ID = o.PO_ID WHERE o.Status <> 'DRAFT' ORDER BY PO_Number"),
     "v_Entry_Lines": ("Every entry in the books, line by line, the newest first", [
         ("Entry_ID", "key", "Entry"), ("Entry_Date", "d", "Date"), ("Source_Module", "c13", "From"), ("Source_Ref", "c12", "Reference"), ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"),
-        ("Description", "c28", "Description"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit")],
-        "SELECT e.Entry_ID, j.Entry_Date, j.Source_Module, j.Source_Ref, a.Account_Code, a.Account_Name, j.Description, j.Debit, j.Credit FROM CASCADE_GL_Journal j "
-        "JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref JOIN CASCADE_GL_Accounts a ON a.Account_ID = j.Account_ID ORDER BY Entry_ID DESC, j.Journal_ID"),
+        ("Description", "c28", "Description"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit"), ("Money", "c3", "Currency"), ("Company_Name", "c40", "In the books of")],
+        "SELECT e.Entry_ID, j.Entry_Date, j.Source_Module, j.Source_Ref, a.Account_Code, a.Account_Name, j.Description, j.Debit, j.Credit, u.Currency_Code AS Money, f.Company_Name FROM CASCADE_GL_Journal j "
+        "JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref JOIN CASCADE_GL_Accounts a ON a.Account_ID = j.Account_ID JOIN CASCADE_Companies f ON f.Company_ID = " + _OF.format("e") + " JOIN CASCADE_Currencies u ON u.Currency_ID = f.Currency_ID ORDER BY Entry_ID DESC, j.Journal_ID"),
     "v_Books_Match": ("What the books say of purchasing, sales, production, stock differences and payroll, beside what their papers add up to", [
-        ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"), ("Used_For", "c60", "What it is"), ("In_Books", "money", "In the books"), ("By_Papers", "money", "By the papers"), ("Difference", "money", "Difference")],
-        "SELECT a.Account_Code, a.Account_Name, r.Used_For, " + _BOOK + " AS In_Books, " + _PAPER + " AS By_Papers, " + _BOOK + " - (" + _PAPER + ") AS Difference FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID "
-        "LEFT JOIN (SELECT Account_ID, SUM(Credit - Debit) AS Q FROM CASCADE_GL_Journal GROUP BY Account_ID) j ON j.Account_ID = r.Account_ID "
-        "LEFT JOIN (SELECT 'PAYABLE' AS Code, SUM(Total_Amount - Amount_Paid) AS Q FROM CASCADE_AP_Invoices) o ON o.Code = r.Rule_Code "
-        "LEFT JOIN (SELECT 'TO_INVOICE' AS Code, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID) g ON g.Code = r.Rule_Code "
-        "LEFT JOIN (SELECT 'TO_INVOICE' AS Code, SUM(Total_Amount) AS Q FROM CASCADE_AP_Invoices) i ON i.Code = r.Rule_Code "
-        "LEFT JOIN (SELECT 'RECEIVABLE' AS Code, SUM(Total_Amount - Amount_Paid) AS Q FROM CASCADE_AR_Invoices) c ON c.Code = r.Rule_Code "
-        "LEFT JOIN (SELECT 'SALES' AS Code, SUM(Total_Amount) AS Q FROM CASCADE_AR_Invoices) s ON s.Code = r.Rule_Code "
-        "LEFT JOIN (SELECT 'PROCESS' AS Code, SUM(CASE WHEN w.Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED') AND m.Qty_Issued * w.Qty_Ordered > m.Qty_Required * " + _DONE + " "
-        "THEN ROUND((m.Qty_Issued - m.Qty_Required * " + _DONE + " / w.Qty_Ordered) * i.Standard_Cost, 2) ELSE 0 END) AS Q FROM CASCADE_WO_Materials m "
-        "JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID) w ON w.Code = r.Rule_Code "
-        "LEFT JOIN (SELECT 'DIFFERENCE' AS Code, SUM(0 - ROUND(Qty * Unit_Cost, 2)) AS Q FROM CASCADE_Stock_Trail WHERE Reason_ID > 0) t ON t.Code = r.Rule_Code "
-        "LEFT JOIN (SELECT 'TAX_OWED' AS Code, SUM(CASE WHEN Paid_Date > '' THEN 0 ELSE Amount END) AS Q FROM CASCADE_Payroll_Taxes) x ON x.Code = r.Rule_Code "
-        "LEFT JOIN (SELECT CASE WHEN l.Line_Type IN ('COMPANY', 'SVC COMPANY') THEN 'PAYTAX' WHEN l.Line_Type = 'WORK' AND l.WO_ID > 0 THEN 'JOBS' WHEN " + _PAYS + " THEN 'PAYROLL' ELSE 'HELD' END AS Code, SUM(l.Amount) AS Q "
-        "FROM " + _PAID_LINES + " GROUP BY CASE WHEN l.Line_Type IN ('COMPANY', 'SVC COMPANY') THEN 'PAYTAX' WHEN l.Line_Type = 'WORK' AND l.WO_ID > 0 THEN 'JOBS' WHEN " + _PAYS + " THEN 'PAYROLL' ELSE 'HELD' END) y ON y.Code = r.Rule_Code "
-        "WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'PROCESS', 'DIFFERENCE', 'TAX_OWED', 'PAYROLL', 'PAYTAX') ORDER BY Account_Code"),
+        ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"), ("Used_For", "c60", "What it is"), ("In_Books", "money", "In the books"), ("By_Papers", "money", "By the papers"), ("Difference", "money", "Difference"), ("Money", "c3", "Currency"), ("Company_Name", "c40", "In the books of")],
+        "SELECT a.Account_Code, a.Account_Name, r.Used_For, " + _BOOK + " AS In_Books, COALESCE(p.Q, 0) AS By_Papers, " + _BOOK + " - COALESCE(p.Q, 0) AS Difference, u.Currency_Code AS Money, f.Company_Name FROM CASCADE_Posting_Rules r "
+        "JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID JOIN CASCADE_Companies f ON f.Company_ID > 0 JOIN CASCADE_Currencies u ON u.Currency_ID = f.Currency_ID LEFT JOIN " + _LEDGER + " j ON j.Account_ID = r.Account_ID AND j.Company_ID = f.Company_ID "
+        "LEFT JOIN (SELECT Code, Company_ID, SUM(Q) AS Q FROM (SELECT 'PAYABLE' AS Code, Company_ID, Books_Total - Books_Paid AS Q FROM CASCADE_AP_Invoices "
+        "UNION ALL SELECT 'TO_INVOICE' AS Code, 0 + " + _OF.format("o") + " AS Company_ID, x.Books_Value AS Q FROM CASCADE_Receiving x JOIN CASCADE_Purchase_Orders o ON o.PO_ID = x.PO_ID "
+        "UNION ALL SELECT 'TO_INVOICE' AS Code, Company_ID, 0 - Books_Goods AS Q FROM CASCADE_AP_Invoices "
+        "UNION ALL SELECT 'RECEIVABLE' AS Code, Company_ID, Books_Total - Books_Paid AS Q FROM CASCADE_AR_Invoices "
+        "UNION ALL SELECT 'SALES' AS Code, Company_ID, Books_Total AS Q FROM CASCADE_AR_Invoices "
+        "UNION ALL SELECT 'PROCESS' AS Code, 1 AS Company_ID, CASE WHEN w.Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED') AND m.Qty_Issued * w.Qty_Ordered > m.Qty_Required * " + _DONE + " "
+        "THEN ROUND((m.Qty_Issued - m.Qty_Required * " + _DONE + " / w.Qty_Ordered) * i.Standard_Cost, 2) ELSE 0 END AS Q FROM CASCADE_WO_Materials m "
+        "JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID "
+        "UNION ALL SELECT 'DIFFERENCE' AS Code, 0 + CASE WHEN s.Company_ID > 0 THEN s.Company_ID ELSE 1 END AS Company_ID, 0 - ROUND(t.Qty * t.Unit_Cost, 2) AS Q FROM CASCADE_Stock_Trail t JOIN CASCADE_Warehouses h ON h.Warehouse_ID = t.Warehouse_ID LEFT JOIN CASCADE_Sites s ON s.Site_ID = h.Site_ID WHERE t.Reason_ID > 0 "
+        "UNION ALL SELECT 'TAX_OWED' AS Code, 1 AS Company_ID, CASE WHEN Paid_Date > '' THEN 0 ELSE Amount END AS Q FROM CASCADE_Payroll_Taxes "
+        "UNION ALL SELECT 'OWED_BY' AS Code, From_Company_ID AS Company_ID, Sent_Value AS Q FROM CASCADE_Stock_Transfers WHERE From_Company_ID > 0 "
+        "UNION ALL SELECT 'OWED_TO' AS Code, To_Company_ID AS Company_ID, Arrived_Value AS Q FROM CASCADE_Stock_Transfers WHERE To_Company_ID > 0 AND Status = 'ARRIVED' "
+        "UNION ALL SELECT CASE WHEN l.Line_Type IN ('COMPANY', 'SVC COMPANY') THEN 'PAYTAX' WHEN l.Line_Type = 'WORK' AND l.WO_ID > 0 THEN 'JOBS' WHEN " + _PAYS + " THEN 'PAYROLL' ELSE 'HELD' END AS Code, 1 AS Company_ID, l.Amount AS Q "
+        "FROM " + _PAID_LINES + ") z GROUP BY Code, Company_ID) p ON p.Code = r.Rule_Code AND p.Company_ID = f.Company_ID "
+        "WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'PROCESS', 'DIFFERENCE', 'TAX_OWED', 'PAYROLL', 'PAYTAX', 'OWED_BY', 'OWED_TO') AND (f.Company_ID = 1 OR COALESCE(j.Q, 0) <> 0 OR COALESCE(p.Q, 0) <> 0) ORDER BY Company_Name, Account_Code"),
+    "v_Company_Books": ("What each account stands at in the books of each company, in its own money and in ours at the newest rate", [
+        ("Company_Name", "c40", "Company"), ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit"), ("Money", "c3", "Currency"), ("In_Ours", "money", "In our money, debit less credit"), ("Rate_Date", "d", "At the rate of")],
+        "SELECT f.Company_Name, a.Account_Code, a.Account_Name, CASE WHEN j.Q < 0 THEN 0 - j.Q ELSE 0 END AS Debit, CASE WHEN j.Q > 0 THEN j.Q ELSE 0 END AS Credit, n.Currency_Code AS Money, ROUND(0 - j.Q * n.One, 2) AS In_Ours, n.Rate_Date FROM " + _LEDGER + " j "
+        "JOIN CASCADE_Companies f ON f.Company_ID = j.Company_ID JOIN CASCADE_GL_Accounts a ON a.Account_ID = j.Account_ID JOIN " + _NEWEST + " n ON n.Currency_ID = f.Currency_ID ORDER BY Company_Name, Account_Code"),
+    "v_Group_Books": ("All our companies together, in our money at the newest rate", [
+        ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit"), ("Companies", "n", "Companies")],
+        "SELECT a.Account_Code, a.Account_Name, CASE WHEN g.Q < 0 THEN 0 - g.Q ELSE 0 END AS Debit, CASE WHEN g.Q > 0 THEN g.Q ELSE 0 END AS Credit, g.N AS Companies FROM CASCADE_GL_Accounts a JOIN (SELECT j.Account_ID, SUM(ROUND(j.Q * n.One, 2)) AS Q, COUNT(*) AS N FROM " + _LEDGER + " j "
+        "JOIN CASCADE_Companies f ON f.Company_ID = j.Company_ID JOIN " + _NEWEST + " n ON n.Currency_ID = f.Currency_ID GROUP BY j.Account_ID) g ON g.Account_ID = a.Account_ID ORDER BY Account_Code"),
+    "v_Other_Money": ("Invoices that are open in a currency that is not their company's: what the books have, and what they are worth at the newest rate", [
+        ("Company_Name", "c40", "Company"), ("What", "c12", "What"), ("Invoice_Number", "c14", "Invoice"), ("Who", "c40", "Customer or vendor"), ("Due_Date", "d", "Due"), ("Open_Amount", "money", "Open"), ("Money", "c3", "Currency"),
+        ("In_Books", "money", "In the books"), ("Worth_Now", "money", "Worth now"), ("Gain", "money", "Gain, not posted"), ("Books_Money", "c3", "Books in"), ("Rate_Date", "d", "At the rate of")],
+        "SELECT f.Company_Name, x.What, x.Invoice_Number, x.Who, x.Due_Date, x.Q AS Open_Amount, n.Currency_Code AS Money, x.B AS In_Books, ROUND(x.Q * n.One / h.One, 2) AS Worth_Now, x.W * (ROUND(x.Q * n.One / h.One, 2) - x.B) AS Gain, h.Currency_Code AS Books_Money, n.Rate_Date FROM "
+        "(SELECT 'They owe us' AS What, 1 AS W, i.Company_ID, i.Currency_ID, i.Invoice_Number, c.Customer_Name AS Who, i.Due_Date, i.Total_Amount - i.Amount_Paid AS Q, i.Books_Total - i.Books_Paid AS B FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID WHERE i.Status <> 'PAID' "
+        "UNION ALL SELECT 'We owe them' AS What, 0 - 1 AS W, i.Company_ID, i.Currency_ID, i.Invoice_Number, v.Vendor_Name AS Who, i.Due_Date, i.Total_Amount - i.Amount_Paid AS Q, i.Books_Total - i.Books_Paid AS B FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.Status <> 'PAID') x "
+        "JOIN CASCADE_Companies f ON f.Company_ID = x.Company_ID JOIN " + _NEWEST + " n ON n.Currency_ID = x.Currency_ID JOIN " + _NEWEST + " h ON h.Currency_ID = f.Currency_ID WHERE x.Currency_ID <> f.Currency_ID ORDER BY Due_Date, Invoice_Number"),
+    "v_Between_Companies": ("Goods that one of our companies sent to another, at what they cost", [
+        ("Transfer_Number", "c20", "Transfer"), ("Sender", "c40", "From"), ("Sent_Value", "money", "Owed to them"), ("Sent_Money", "c3", "Currency"), ("Receiver", "c40", "To"), ("Arrived_Value", "money", "Owed by them"), ("Arrived_Money", "c3", "Currency"), ("Status", "c12", "Status"), ("Ship_Date", "d", "Left"), ("Arrive_Date", "d", "Arrives")],
+        "SELECT t.Transfer_Number, a.Company_Name AS Sender, t.Sent_Value, p.Currency_Code AS Sent_Money, b.Company_Name AS Receiver, COALESCE(t.Arrived_Value, 0) AS Arrived_Value, q.Currency_Code AS Arrived_Money, t.Status, t.Ship_Date, t.Arrive_Date FROM CASCADE_Stock_Transfers t "
+        "JOIN CASCADE_Companies a ON a.Company_ID = t.From_Company_ID JOIN CASCADE_Companies b ON b.Company_ID = t.To_Company_ID JOIN CASCADE_Currencies p ON p.Currency_ID = a.Currency_ID JOIN CASCADE_Currencies q ON q.Currency_ID = b.Currency_ID WHERE t.Status <> 'DRAFT' ORDER BY Transfer_Number"),
+    "v_Companies": ("Our companies, and the money their books are in", [
+        ("Company_ID", "key", "ID"), ("Company_Code", "c12", "Short name"), ("Company_Name", "c40", "Name"), ("Money", "c3", "Books in"), ("Tax_Number", "c20", "Tax number"), ("Entries", "n", "Entries in the books")],
+        "SELECT c.Company_ID, c.Company_Code, c.Company_Name, u.Currency_Code AS Money, c.Tax_Number, COALESCE(e.N, 0) AS Entries FROM CASCADE_Companies c JOIN CASCADE_Currencies u ON u.Currency_ID = c.Currency_ID "
+        "LEFT JOIN (SELECT " + _OF.format("e") + " AS Company_ID, COUNT(*) AS N FROM CASCADE_GL_Entries e GROUP BY " + _OF.format("e") + ") e ON e.Company_ID = c.Company_ID ORDER BY Company_ID"),
+    "v_Exchange_Rates": ("What a currency was worth, the newest day first", [
+        ("Rate_ID", "key", "ID"), ("Currency_ID", "key", "Currency ID"), ("Rate_Date", "d", "Day"), ("Goods", "c12", "How much"), ("Exchange_Rate", "meas", "Was worth"), ("Money", "c3", "Of")],
+        "SELECT r.Rate_ID, r.Currency_ID, r.Rate_Date, CAST(u.Rate_For AS INT) || ' ' || u.Currency_Code AS Goods, r.Exchange_Rate, o.Currency_Code AS Money FROM CASCADE_Exchange_Rates r JOIN CASCADE_Currencies u ON u.Currency_ID = r.Currency_ID "
+        "JOIN CASCADE_Companies c ON c.Company_ID = 1 JOIN CASCADE_Currencies o ON o.Currency_ID = c.Currency_ID ORDER BY Rate_Date DESC, r.Currency_ID"),
     "v_Payroll_Runs": ("Pay slips, with names, the newest first", [
         ("Payroll_ID", "key", "Slip ID"), ("Employee_ID", "key", "Employee ID"), ("Check_Number", "c11", "Slip"), ("Name", "c60", "Name"), ("Period_Start", "d", "From"), ("Period_End", "d", "To"), ("Run_Date", "d", "Payday"), ("State", "c12", "Status"),
         ("Hours_Regular", "qty", "Normal hours"), ("Hours_OT", "qty", "Overtime"), ("Gross_Pay", "money", "Pay"), ("Tax_Federal", "money", "Federal tax"), ("Tax_State", "money", "Oregon tax"), ("Tax_FICA", "money", "Social Security and Medicare"),
@@ -510,7 +583,7 @@ VIEWS = {
         "WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU"),
 }
 SHOWN_AS = {t: "v_" + t for t in ("Supply_Plans", "Planned_Orders", "PO_Lines", "SO_Lines", "Request_Lines", "WO_Materials", "WO_Operations",
-                                   "Lots", "Stock_Places", "Count_Lines", "Stock_Trail", "Payroll_Runs", "Pay_Lines", "Shop_Schedule", "People_Shifts", "Training_Records")}      # a table whose lists are shown through a view
+                                   "Lots", "Stock_Places", "Count_Lines", "Stock_Trail", "Payroll_Runs", "Pay_Lines", "Shop_Schedule", "People_Shifts", "Training_Records", "Companies", "Exchange_Rates")}      # a table whose lists are shown through a view
 # What a box on an input form offers: the first column is the value, the others are what is read.
 CHOICES = {
     "C_People": "SELECT CAST(Employee_ID AS INT) AS Employee_ID, First_Name || ' ' || Last_Name AS Name, Position FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Name",
@@ -520,7 +593,7 @@ CHOICES = {
     "C_To_Come": "SELECT CAST(l.POLine_ID AS INT) AS POLine_ID, o.PO_Number, i.SKU, CAST(l.Qty_Ordered - l.Qty_Received AS INT) || ' to come' AS Left_Over FROM CASCADE_PO_Lines l "
                  "JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Qty_Ordered > l.Qty_Received AND o.Status IN ('SENT', 'PARTIAL') ORDER BY POLine_ID",
     "C_Orders": "SELECT CAST(o.PO_ID AS INT) AS PO_ID, o.PO_Number, v.Vendor_Name FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID WHERE o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY PO_ID DESC",
-    "C_Owed": "SELECT CAST(i.AP_Invoice_ID AS INT) AS AP_Invoice_ID, i.Invoice_Number, v.Vendor_Name, i.Due_Date FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID "
+    "C_Owed": "SELECT CAST(i.AP_Invoice_ID AS INT) AS AP_Invoice_ID, i.Invoice_Number, v.Vendor_Name, i.Due_Date, u.Currency_Code FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID JOIN CASCADE_Currencies u ON u.Currency_ID = i.Currency_ID "
               "WHERE i.Status <> 'PAID' ORDER BY Due_Date",
     "C_Methods": "SELECT DISTINCT Method FROM CASCADE_AP_Payments ORDER BY Method",
     "C_Customers": "SELECT CAST(Customer_ID AS INT) AS Customer_ID, Customer_Name, City FROM CASCADE_Customers WHERE Status = 'ACTIVE' ORDER BY Customer_Name",
@@ -532,7 +605,7 @@ CHOICES = {
     "C_To_Invoice": "SELECT CAST(o.SO_ID AS INT) AS SO_ID, o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN " + _GONE + " l ON l.SO_ID = o.SO_ID "
                     "LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID "
                     "WHERE l.Q - COALESCE(a.Q, 0) > 0.004 AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY SO_ID",
-    "C_Due": "SELECT CAST(i.AR_Invoice_ID AS INT) AS AR_Invoice_ID, i.Invoice_Number, c.Customer_Name, i.Due_Date FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID "
+    "C_Due": "SELECT CAST(i.AR_Invoice_ID AS INT) AS AR_Invoice_ID, i.Invoice_Number, c.Customer_Name, i.Due_Date, u.Currency_Code FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID JOIN CASCADE_Currencies u ON u.Currency_ID = i.Currency_ID "
              "WHERE i.Status <> 'PAID' ORDER BY Due_Date",
     "C_Paid_By": "SELECT Method FROM CASCADE_AR_Payments UNION SELECT Method FROM CASCADE_AP_Payments",
     "C_Made": "SELECT DISTINCT CAST(i.Item_ID AS INT) AS Item_ID, i.SKU, i.Description FROM CASCADE_Items i JOIN CASCADE_BOM_Headers b ON b.Item_ID = i.Item_ID WHERE b.Status = 'ACTIVE' ORDER BY SKU",
@@ -547,7 +620,12 @@ CHOICES = {
     "C_Planned": "SELECT CAST(o.Planned_Order_ID AS INT) AS Planned_Order_ID, CAST(o.Planned_Order_ID AS INT) || ' ' || o.Make_Or_Buy AS What, CAST(o.Qty_Planned AS INT) || ' of ' || i.SKU AS Goods, o.Start_Date "
                  "FROM CASCADE_Planned_Orders o JOIN CASCADE_Supply_Plans p ON p.Plan_ID = o.Plan_ID JOIN CASCADE_Items i ON i.Item_ID = o.Item_ID "
                  "WHERE o.Status = 'PLANNED' AND p.Status = 'CURRENT' ORDER BY Planned_Order_ID",
-    "C_Warehouses": "SELECT CAST(Warehouse_ID AS INT) AS Warehouse_ID, Warehouse_Name FROM CASCADE_Warehouses ORDER BY Warehouse_ID",
+    "C_Warehouses": "SELECT CAST(w.Warehouse_ID AS INT) AS Warehouse_ID, w.Warehouse_Name, COALESCE(s.Site_Name, '') AS Site_Name FROM CASCADE_Warehouses w LEFT JOIN CASCADE_Sites s ON s.Site_ID = w.Site_ID ORDER BY Warehouse_ID",
+    "C_Companies": "SELECT CAST(c.Company_ID AS INT) AS Company_ID, c.Company_Name, u.Currency_Code FROM CASCADE_Companies c JOIN CASCADE_Currencies u ON u.Currency_ID = c.Currency_ID ORDER BY Company_ID",
+    "C_Sites": "SELECT CAST(s.Site_ID AS INT) AS Site_ID, s.Site_Name, s.City, c.Company_Name FROM CASCADE_Sites s JOIN CASCADE_Companies c ON c.Company_ID = s.Company_ID WHERE s.Active = 1 ORDER BY Site_ID",
+    "C_Currencies": "SELECT CAST(Currency_ID AS INT) AS Currency_ID, Currency_Code, Currency_Name FROM CASCADE_Currencies ORDER BY Currency_ID",
+    "C_Rated": "SELECT CAST(u.Currency_ID AS INT) AS Currency_ID, CAST(u.Rate_For AS INT) || ' ' || u.Currency_Code AS Goods, u.Currency_Name FROM CASCADE_Currencies u JOIN CASCADE_Companies c ON c.Company_ID = 1 WHERE u.Currency_ID <> c.Currency_ID ORDER BY Currency_ID",
+    "C_Vendors": "SELECT CAST(Vendor_ID AS INT) AS Vendor_ID, Vendor_Name, City FROM CASCADE_Vendors WHERE Active = 1 ORDER BY Vendor_Name",
     "C_Goods": "SELECT CAST(Item_ID AS INT) AS Item_ID, SKU, Description FROM CASCADE_Items WHERE Item_Type <> 'SERVICE' ORDER BY SKU",
     "C_Counts": "SELECT CAST(c.Count_ID AS INT) AS Count_ID, c.Count_Number, w.Warehouse_Name, c.Count_Date FROM CASCADE_Stock_Counts c JOIN CASCADE_Warehouses w ON w.Warehouse_ID = c.Warehouse_ID "
                 "WHERE c.Status = 'COUNTING' ORDER BY Count_ID",
@@ -584,7 +662,7 @@ FORMS = {
     "SELL": ("Take a customer's order", "Take the order", "Take an order", "Writes an order at the customer's best price. It refuses an order over the credit limit.", ["Customers", "Sales_Orders"], [
         ("CUSTOMER", "Customer", "choice", "C_Customers", "Customer_ID", "", "Y", ""), ("PART1", "What", "choice", "C_Sold", "", "", "Y", ""), ("QTY1", "How many", "number", "", "", "", "Y", ""),
         ("PART2", "And", "choice", "C_Sold", "", "", "", ""), ("QTY2", "How many", "number", "", "", "", "", ""), ("PART3", "And", "choice", "C_Sold", "", "", "", ""), ("QTY3", "How many", "number", "", "", "", "", ""),
-        ("DAY", "Day", "date", "", "", "", "Y", ""), ("WANTED", "Wanted on", "date", "", "", "", "", "Leave it empty for the same day"), ("REP", "Sales person", "choice", "C_People", "", "", "", ""),
+        ("DAY", "Day", "date", "", "", "", "Y", ""), ("WANTED", "Wanted on", "date", "", "", "", "", "Leave it empty for the same day"), ("REP", "Sales person", "choice", "C_People", "", "", "", ""), ("FIRM", "Sold by", "choice", "C_Companies", "", "", "", "Leave it empty for the first company"),
         ("ANYWAY", "Take it anyway", "check", "", "", "", "", "Also when it is over the credit limit")]),
     "SHIP": ("Send a customer's goods", "They have left", "Send the goods", "Takes the goods off the shelf and posts what they cost. What is not there stays on the order.", ["Sales_Orders"], [
         ("ORDER", "Order", "choice", "C_To_Ship", "SO_ID", "", "Y", ""), ("LINE", "Only this line", "choice", "C_Ship_Lines", "", "", "", "Leave it empty for all that is still to go"),
@@ -593,7 +671,7 @@ FORMS = {
     "BILL": ("Invoice a customer", "Send the invoice", "Invoice it", "Asks for what was shipped and not invoiced yet, and posts it.", ["Sales_Orders"], [
         ("ORDER", "Order", "choice", "C_To_Invoice", "SO_ID", "", "Y", "Only orders with something to invoice are here"), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day the last goods left")]),
     "PAID": ("A customer has paid", "It is here", "They have paid", "Writes down what came in and posts it.", ["AR_Invoices"], [
-        ("INVOICE", "Invoice", "choice", "C_Due", "AR_Invoice_ID", "", "Y", ""), ("AMOUNT", "Dollars", "number", "", "", "", "", "Leave it empty for all that is left"),
+        ("INVOICE", "Invoice", "choice", "C_Due", "AR_Invoice_ID", "", "Y", ""), ("AMOUNT", "How much", "number", "", "", "", "", "In the invoice's money. Leave it empty for all that is left"),
         ("METHOD", "How", "choice", "C_Paid_By", "", "", "", "Leave it empty for ACH"), ("NUMBER", "Reference", "text", "", "", "", "", "Leave it empty for the next one"),
         ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it is due")]),
     "RUN": ("Start a production run", "Start it", "Start a run", "Makes a work order with the parts and steps of what you make. It names the parts that are missing.", ["BOM_Headers", "Work_Orders"], [
@@ -612,7 +690,7 @@ FORMS = {
     "REQUEST": ("Ask for something to be bought", "Ask for it", "Ask for something", "Writes a purchase request. Somebody else approves it, and then it is ordered.", ["Purchase_Requests"], [
         ("WHO", "Who asks", "choice", "C_People", "", "", "Y", ""), ("PART1", "What", "choice", "C_Bought", "", "", "Y", ""), ("QTY1", "How many", "number", "", "", "", "Y", ""),
         ("PART2", "And", "choice", "C_Bought", "", "", "", ""), ("QTY2", "How many", "number", "", "", "", "", ""), ("PART3", "And", "choice", "C_Bought", "", "", "", ""), ("QTY3", "How many", "number", "", "", "", "", ""),
-        ("NEEDED", "Needed by", "date", "", "", "", "", ""), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+        ("NEEDED", "Needed by", "date", "", "", "", "", ""), ("DAY", "Day", "date", "", "", "", "Y", ""), ("FIRM", "For", "choice", "C_Companies", "", "", "", "Leave it empty for the first company")]),
     "APPROVE": ("Approve a request and order it", "Order it", "Approve and order", "Makes a purchase order for each vendor, from the vendor we prefer for each item.", ["Purchase_Requests"], [
         ("REQUEST", "Request", "choice", "C_Requests", "Request_ID", "", "Y", ""), ("WHO", "Who approves it", "choice", "C_People", "", "", "Y", "Not the one who asked"),
         ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it was asked for")]),
@@ -621,10 +699,10 @@ FORMS = {
         ("REJECTED", "Of those, rejected", "number", "", "", "", "", "They do not go on the shelf"), ("INSPECTOR", "Inspected by", "choice", "C_People", "", "", "", ""),
         ("PLACE", "Warehouse", "choice", "C_Warehouses", "", "", "", "Leave it empty for the main one"), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day they were expected")]),
     "INVOICE": ("Enter a vendor's invoice", "Enter it", "Enter the invoice", "Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it.", ["Purchase_Orders"], [
-        ("PO", "Order", "choice", "C_Orders", "PO_ID", "", "Y", ""), ("NUMBER", "Their number", "text", "", "", "", "Y", "As it is on the invoice"), ("AMOUNT", "Dollars", "number", "", "", "", "Y", ""),
+        ("PO", "Order", "choice", "C_Orders", "PO_ID", "", "Y", ""), ("NUMBER", "Their number", "text", "", "", "", "Y", "As it is on the invoice"), ("AMOUNT", "How much", "number", "", "", "", "Y", "In the order's own money"),
         ("DAY", "Date on it", "date", "", "", "", "Y", "")]),
     "PAY": ("Pay a vendor", "It is paid", "Pay it", "Writes down a payment and posts it. It sends no money, and refuses to pay for goods that did not come.", ["AP_Invoices"], [
-        ("INVOICE", "Invoice", "choice", "C_Owed", "AP_Invoice_ID", "", "Y", ""), ("AMOUNT", "Dollars", "number", "", "", "", "", "Leave it empty for all that is left"),
+        ("INVOICE", "Invoice", "choice", "C_Owed", "AP_Invoice_ID", "", "Y", ""), ("AMOUNT", "How much", "number", "", "", "", "", "In the invoice's money. Leave it empty for all that is left"),
         ("METHOD", "How", "choice", "C_Methods", "", "", "", "Leave it empty for a check"), ("NUMBER", "Its number", "text", "", "", "", "", "Leave it empty for the next one"),
         ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it is due"), ("ANYWAY", "Pay it anyway", "check", "", "", "", "", "Also when it is more than the goods we accepted are worth")]),
     "COUNT": ("Start a stock count", "Start it", "Start a count", "Lists what the books say is in each bin and lot of a warehouse, to be counted. Goods can go on moving.", ["Warehouses", "Stock_Counts"], [
@@ -707,11 +785,27 @@ FORMS = {
         ("FREIGHT", "Freight", "number", "", "", "", "", "What the carrier asks for it, in dollars")]),
     "ARRIVED": ("Goods have arrived", "They are here", "They have arrived", "Puts all of a transfer on the shelves of the warehouse it was sent to.", ["Stock_Transfers"], [
         ("TRANSFER", "Transfer", "choice", "C_On_The_Way", "Transfer_ID", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day they were expected")]),
+    "COMPANY": ("Add a company", "Add it", "Add a company", "A company whose books we keep, in its own money. All companies share the customers, vendors, items and accounts.", ["Companies"], [
+        ("CODE", "Short name", "text", "", "", "", "Y", ""), ("NAME", "Name", "text", "", "", "", "Y", ""), ("CURRENCY", "Its books are in", "choice", "C_Currencies", "", "", "Y", "This cannot be changed later"), ("TAXNO", "Tax number", "text", "", "", "", "", "")]),
+    "SITE": ("Add a site", "Add it", "Add a site", "A place where one of our companies works.", ["Companies", "Sites"], [
+        ("FIRM", "Company", "choice", "C_Companies", "Company_ID", "", "Y", ""), ("CODE", "Short name", "text", "", "", "", "Y", ""), ("NAME", "Name", "text", "", "", "", "Y", ""), ("CITY", "City", "text", "", "", "", "Y", "")]),
+    "STORE": ("Add a warehouse", "Add it", "Add a warehouse", "A place for goods at a site. What is in it belongs to the site's company.", ["Sites"], [
+        ("SITE", "Site", "choice", "C_Sites", "Site_ID", "", "Y", ""), ("CODE", "Short name", "text", "", "", "", "Y", "At most 4 letters"), ("NAME", "Name", "text", "", "", "", "Y", "At most 20 letters"), ("WHO", "Who looks after it", "choice", "C_People", "", "", "", "")]),
+    "RATE": ("Write down an exchange rate", "Write it down", "Write down a rate", "What a currency is worth on a day. Papers that are there keep the rate they were written with.", ["Currencies"], [
+        ("CURRENCY", "How much are", "choice", "C_Rated", "Currency_ID", "", "Y", ""), ("RATE", "Worth, in our money", "number", "", "", "", "Y", "In the first company's money, US dollars"), ("DAY", "Day", "date", "", "", "", "Y", ""),
+        ("ANYWAY", "Write it anyway", "check", "", "", "", "", "Also when it is far from the one before")]),
+    "RATES": ("Bring in exchange rates", "Read the file", "Rates from a file", "Reads the European Central Bank's free list, one day or many, for all our currencies at once.", ["Currencies"], [
+        ("FILE", "File", "text", "", "", "", "Y", "eurofxref.zip or eurofxref-hist.zip, as it was downloaded"), ("DAY", "From", "date", "", "", "", "", "Leave it empty for the newest day in the file only"),
+        ("ANYWAY", "Write them anyway", "check", "", "", "", "", "Also when some are far from the ones before")]),
+    "MONEY": ("Choose a customer or vendor currency", "Use it", "Choose a currency", "New orders and invoices are in it. Those that are there keep theirs.", ["Customers", "Vendors"], [
+        ("CUSTOMER", "Customer", "choice", "C_Customers", "Customer_ID", "", "", "One of these two"), ("VENDOR", "Or vendor", "choice", "C_Vendors", "Vendor_ID", "", "", "Their prices are put into it"),
+        ("CURRENCY", "Currency", "choice", "C_Currencies", "", "", "Y", ""), ("DAY", "From", "date", "", "", "", "Y", "")]),
 }
 
 MENUS = [("Sa&les", ["SELL", "SHIP", "BILL", "PAID"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"]),
          ("Ma&terial management", ["COUNT", "COUNTED", "FINISH", "ADJUST", "PUTAWAY", "MOVE", "HOLD"]),
-         ("H&uman resources", ["HIRE", "CHANGE", "TIMEOFF", "HOURS", "TIMEOK", "LEFT"]), ("Pa&yroll", ["PAYWORK", "HOURSOUT", "RESULTS", "PAYDAY", "PAYTAX", "SLIP"]), ("Schedul&ing", ["CALENDAR", "JOBS", "MOVEJOB", "SHIFTS", "OFFSHIFT", "COPYWEEK", "TRAINED"])]
+         ("H&uman resources", ["HIRE", "CHANGE", "TIMEOFF", "HOURS", "TIMEOK", "LEFT"]), ("Pa&yroll", ["PAYWORK", "HOURSOUT", "RESULTS", "PAYDAY", "PAYTAX", "SLIP"]), ("Schedul&ing", ["CALENDAR", "JOBS", "MOVEJOB", "SHIFTS", "OFFSHIFT", "COPYWEEK", "TRAINED"]),
+         ("&Company setup", ["COMPANY", "SITE", "STORE", "RATE", "RATES", "MONEY"])]
 
 # (screen id, caption, what it does, [(master, [children])]). A screen id is fixed once shipped.
 MODULES = [
@@ -747,7 +841,7 @@ MODULES = [
     ("SCHEDULE", "Scheduling", "People's shifts and the shop's jobs on one calendar", [("Shop_Schedule", []), ("People_Shifts", []), ("Training_Records", [])]),
     ("PROJECTS", "Projects", "Projects and their tasks", [("Projects", ["Project_Tasks"])]),
     ("SERVICE", "Customer service", "Customers' questions and service contracts", [("Service_Cases", []), ("Service_Contracts", [])]),
-    ("COMPANY", "Company setup", "Companies, sites, currencies and exchange rates", [("Companies", ["Sites"]), ("Currencies", ["Exchange_Rates"])]),
+    ("COMPANY", "Company setup", "Companies, sites, currencies and exchange rates", [("Companies", ["Sites", "GL_Entries"]), ("Sites", ["Warehouses"]), ("Currencies", ["Exchange_Rates"])]),
 ]
 # A tab that shows a view of several tables, before the other tabs of its module: {module: [(screen id, caption, view)]}
 VIEW_TABS = {"SCHEDULE": [("CAL_DAYS", "Calendar, by day", "v_Calendar_Days")]}
@@ -762,9 +856,9 @@ STUB_NOTE = "Stub: the table is here and can hold rows, but no form, rule or pos
 
 
 def fields_of(table):
-    """[(name, kind, parent table or '')] of a stub."""
+    """[(name, kind, parent table or '')] of a table of V2's own, or of what V2 adds to one of V1's."""
     out = []
-    for part in STUB[table][2].split(","):
+    for part in (STUB[table][2] if table in STUB else ADDED[table]).split(","):
         name, kind = part.split()
         out.append((name, "ref" if kind[0] == ">" else kind, kind[1:] if kind[0] == ">" else ""))
     return out
@@ -781,13 +875,35 @@ def v2_csv(table):
         row = next(r for r in rows if int(r[0]) == key)
         for f, v in now.items():
             row[names.index(f)] = str(v)
-    return as_csv([names, *rows, *MORE.get(table, [])])
+    rows += [[str(v) for v in r] for r in MORE.get(table, [])]
+    if table in ADDED:
+        rows = [[*r, *_ADDED_VALUES[table](dict(zip(names, r)))] for r in rows]
+        names = [*names, *(f[0] for f in fields_of(table))]
+    return as_csv([names, *rows])
 
 
-def widened(table, doc):
-    """V1's schema or captions, with room for longer names."""
+def links_of(table):
+    """The relations of a schema, from the fields that point at another table."""
+    return [{"name": f"fk_{table}_{i}", "parent_table": p, "child_table": table, "cardinality": "N:1", "enforce": "SOFT", "nullable_fk": "ALLOW",
+             "cascade": {"delete": "NONE", "update": "NONE"}, "on": [{"parent": key_of(p), "child": n}]} for i, (n, _k, p) in enumerate(f for f in fields_of(table) if f[2])]
+
+
+def shown_fields(table):
+    out = []
+    for n, k, _p in fields_of(table):
+        show = {"caption": captions.caption(n)}
+        dom = DOMAIN.get("key" if k == "ref" else k)
+        if dom:
+            show["domain"] = dom
+        out.append(dict(field_json(n, k), display=show))
+    return out
+
+
+def widened(table, doc, more=()):
+    """V1's schema or captions, with room for longer names, and the fields that V2 adds."""
     for f in doc["fields"]:
-        f["length"] = WIDER[table].get(f["name"], f["length"])
+        f["length"] = WIDER.get(table, {}).get(f["name"], f["length"])
+    doc["fields"] += more
     return doc
 
 
@@ -814,22 +930,13 @@ def stub_schema(table):
     out = head(table, f"{'' if table in BUILT else 'Stub. '}One row: {STUB[table][1]}.")
     out["primary_key"] = [fields[0][0]]
     out["fields"] = [dict(field_json(n, k), required=k == "key") for n, k, _p in fields]
-    out["relations"] = [{
-        "name": f"fk_{table}_{i}", "parent_table": p, "child_table": table, "cardinality": "N:1", "enforce": "SOFT", "nullable_fk": "ALLOW",
-        "cascade": {"delete": "NONE", "update": "NONE"}, "on": [{"parent": key_of(p), "child": n}],
-    } for i, (n, _k, p) in enumerate(f for f in fields if f[2])]
+    out["relations"] = links_of(table)
     return out
 
 
 def stub_display(table):
     out = head(table, "Captions.")
-    out["fields"] = []
-    for n, k, _p in fields_of(table):
-        show = {"caption": captions.caption(n)}
-        dom = DOMAIN.get("key" if k == "ref" else k)
-        if dom:
-            show["domain"] = dom
-        out["fields"].append(dict(field_json(n, k), display=show))
+    out["fields"] = shown_fields(table)
     return out
 
 
@@ -849,7 +956,7 @@ def module_rows():
 def links():
     """(parent, child, field) for each list under a master; refuse one its tables do not declare."""
     declared = {(p, c): f for p, c, f in v1.declared_relations(V1_TABLES)}
-    for t in STUB:
+    for t in [*STUB, *ADDED]:
         for n, _k, p in fields_of(t):
             if p and key_of(p) == n:
                 declared[(p, t)] = n
@@ -875,7 +982,7 @@ def check_map():
     wrong += [f for f, form in FORMS.items() for m in form[4] if m not in shown | {t[2] for tabs in VIEW_TABS.values() for t in tabs}] + [f for f in FORMS if sum(f in fs for _c, fs in MENUS) != 1] + [b[0] for form in FORMS.values() for b in form[5] if b[3] and b[3] not in CHOICES]
     if wrong or BUILT - set(STUB):
         raise SystemExit(f"REFUSED: sample rows, a form or BUILT do not fit the tables: {wrong} {sorted(BUILT - set(STUB))}")
-    for t in STUB:   # a link is named as the key it points at, or ends with it: To_Warehouse_ID
+    for t in [*STUB, *ADDED]:   # a link is named as the key it points at, or ends with it: To_Warehouse_ID
         for n, _k, p in fields_of(t):
             if p and not ("_" + n).endswith("_" + key_of(p)):
                 raise SystemExit(f"REFUSED: {t}.{n} is not named for the key of {p}, {key_of(p)}")
@@ -916,7 +1023,11 @@ def screens_csv():
         erp_pages.Report("HOURS_PAY", "Hours, jobs and pay", v1.alias("v_Hours_And_Pay"), "v_Hours_And_Pay"),
         erp_pages.Report("OT_LAW", "Overtime by law", v1.alias("v_Overtime_By_Law"), "v_Overtime_By_Law"),
         erp_pages.Report("ENTRY_LINES", "Entries in the books", v1.alias("v_Entry_Lines"), "v_Entry_Lines"),
-        erp_pages.Report("BOOKS_MATCH", "Books and papers", v1.alias("v_Books_Match"), "v_Books_Match")])
+        erp_pages.Report("BOOKS_MATCH", "Books and papers", v1.alias("v_Books_Match"), "v_Books_Match"),
+        erp_pages.Report("FIRM_BOOKS", "Books of each company", v1.alias("v_Company_Books"), "v_Company_Books"),
+        erp_pages.Report("ALL_BOOKS", "All companies together", v1.alias("v_Group_Books"), "v_Group_Books"),
+        erp_pages.Report("OPEN_MONEY", "Owed in other currencies", v1.alias("v_Other_Money"), "v_Other_Money"),
+        erp_pages.Report("BETWEEN", "Goods between our companies", v1.alias("v_Between_Companies"), "v_Between_Companies")])
     ids = [p.id for p in pages + [reports]] + [t.id for p in pages + [reports] for t in p.tabs] + [c.id for p in pages for t in p.tabs for c in t.children]
     wrong = sorted({i for i in ids if len(i) > 12 or ids.count(i) > 1})
     if wrong:
@@ -950,7 +1061,7 @@ def menu_csv():
             r[2] = "50"
         if r[0] == "42":
             r[3] = "&About Cascade V2"
-    rows.append(["5", "0", "40", "&Modules", "", "", "", ""])
+    rows.append(["5", "0", "45", "&Modules", "", "", "", ""])
     for m, (name, forms) in enumerate(MENUS, 6):
         rows.append([str(100 * m), "0", str(26 + m), name, "", "", "", ""])
         rows += [[str(100 * m + i), str(100 * m), str(10 * i), FORMS[f][0] + "...", "", "work.form", f, FORMS[f][3].partition(". ")[0].rstrip(".")] for i, f in enumerate(forms, 1)]
@@ -1011,7 +1122,7 @@ def tables_dts():
         if t in STUB:
             table(t, f"{at}/v2/tables/CASCADE_{t}.schema.json", f"{at}/v2/tables/CASCADE_{t}.csv" if t in ROWS else "", tags)
         else:
-            table(t, f"{at}/v2/tables/CASCADE_{t}.schema.json", f"{at}/v2/tables/CASCADE_{t}.csv" if t in MORE else f"{at}/sqlite/data/{t}.csv", tags, f"{at}/{'v2/' if t in WIDER else ''}display/CASCADE_{t}.display.json")
+            table(t, f"{at}/v2/tables/CASCADE_{t}.schema.json", f"{at}/v2/tables/CASCADE_{t}.csv" if t in {*MORE, *ADDED} else f"{at}/sqlite/data/{t}.csv", tags, f"{at}/{'v2/' if t in {*WIDER, *ADDED} else ''}display/CASCADE_{t}.display.json")
     out.append("* The reports. Six run their view each time; their tables only give the columns captions.")
     for r in v1.REPORTS:
         table(r, f"{at}/v2/tables/CASCADE_{r}.schema.json", f"{at}/sqlite/x64base_mirror/views/{r}.csv", (), f"{at}/display/CASCADE_{r}.display.json")
@@ -1033,15 +1144,19 @@ def files():
     out["tables/CASCADE_Modules.csv"] = as_csv([[f[0] for f in MODULE_FIELDS]] + list(module_rows()))
     for t in V1_TABLES + v1.REPORTS:   # V1's own, byte for byte: the launcher and its check look here for every table
         out[f"tables/CASCADE_{t}.schema.json"] = (ERP / "meta" / f"CASCADE_{t}.schema.copy.json").read_text(encoding="utf-8")
-    for t in WIDER:
-        out[f"tables/CASCADE_{t}.schema.json"] = js(widened(t, v1_schema(t)))
-        out[f"display/CASCADE_{t}.display.json"] = js(widened(t, json.loads((ERP / "display" / f"CASCADE_{t}.display.json").read_text(encoding="utf-8"))))
+    for t in dict.fromkeys([*WIDER, *ADDED]):
+        own = t in ADDED
+        doc = widened(t, v1_schema(t), [dict(field_json(n, k), required=False) for n, k, _p in fields_of(t)] if own else ())
+        if own:
+            doc["relations"] = [*(doc.get("relations") or []), *links_of(t)]
+        out[f"tables/CASCADE_{t}.schema.json"] = js(doc)
+        out[f"display/CASCADE_{t}.display.json"] = js(widened(t, json.loads((ERP / "display" / f"CASCADE_{t}.display.json").read_text(encoding="utf-8")), shown_fields(t) if own else ()))
     for t in STUB:
         out[f"tables/CASCADE_{t}.schema.json"] = js(stub_schema(t))
         out[f"display/CASCADE_{t}.display.json"] = js(stub_display(t))
     for t, rows in ROWS.items():
         out[f"tables/CASCADE_{t}.csv"] = as_csv([[f[0] for f in fields_of(t)]] + rows)
-    for t in MORE:
+    for t in dict.fromkeys([*MORE, *ADDED]):
         out[f"tables/CASCADE_{t}.csv"] = v2_csv(t)
     for n in VIEWS:
         schema, display = view_files(n)

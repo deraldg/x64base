@@ -19,7 +19,7 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 35,3,50,&Normal text size,Ctrl+0,view.text_normal,,Back to the computer's own size
 41,4,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
 42,4,20,&About Cascade V2,,help.about,,The version of the app and the engine
-5,0,40,&Modules,,,,
+5,0,45,&Modules,,,,
 600,0,32,Sa&les,,,,
 601,600,10,Take a customer's order...,,work.form,SELL,Writes an order at the customer's best price
 602,600,20,Send a customer's goods...,,work.form,SHIP,Takes the goods off the shelf and posts what they cost
@@ -71,6 +71,13 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 1305,1300,50,Take somebody off their shifts...,,work.form,OFFSHIFT,"Takes shifts away again, and says which jobs that hurts"
 1306,1300,60,Copy a week of shifts...,,work.form,COPYWEEK,The same people at the same times in another week
 1307,1300,70,Write down a training...,,work.form,TRAINED,Who may run a work center
+1400,0,40,&Company setup,,,,
+1401,1400,10,Add a company...,,work.form,COMPANY,"A company whose books we keep, in its own money"
+1402,1400,20,Add a site...,,work.form,SITE,A place where one of our companies works
+1403,1400,30,Add a warehouse...,,work.form,STORE,A place for goods at a site
+1404,1400,40,Write down an exchange rate...,,work.form,RATE,What a currency is worth on a day
+1405,1400,50,Bring in exchange rates...,,work.form,RATES,"Reads the European Central Bank's free list, one day or many, for all our currencies at once"
+1406,1400,60,Choose a customer or vendor currency...,,work.form,MONEY,New orders and invoices are in it
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
 52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices and returns (partly a stub)"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, purchase orders and what we owe"
@@ -85,5 +92,5 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 62,5,120,Scheduling,,open.screen,SCHEDULE,People's shifts and the shop's jobs on one calendar
 63,5,130,Projects,,open.screen,PROJECTS,Projects and their tasks (stub)
 64,5,140,Customer service,,open.screen,SERVICE,Customers' questions and service contracts (stub)
-65,5,150,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates (stub)"
+65,5,150,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates"
 66,5,160,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"

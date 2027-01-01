@@ -199,7 +199,7 @@ def main(desk, office, data_root) -> int:
             form_desk = desk(at_work, asked, lmdb / "papers")
             said = form_desk.do(form)
             entry = getattr(at_work, "entry", None)
-            day = [f"Dated {entry.day}"] if entry else []
+            day = [f"Dated {entry.day}"] if entry and entry.day else []
             wrote = [x for x in said if x.startswith("wrote ")]
             text = [x for x in said if not x.startswith("wrote ")] + books(at_work) + [""] + day
             if only_try and entry:

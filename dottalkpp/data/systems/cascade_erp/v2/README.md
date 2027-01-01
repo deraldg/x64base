@@ -24,7 +24,7 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Scheduling | the calendar: shifts of people, times of jobs, training | |
 | Projects | | projects, tasks |
 | Customer service | | service cases, service contracts |
-| Company setup | | companies, sites, currencies, exchange rates |
+| Company setup | companies, sites, warehouses, currencies, exchange rates | |
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
@@ -33,7 +33,9 @@ goods we accepted are worth, and what was invoiced and paid. **Customers' orders
 **Bins and lots, in and out** has every movement with its lot, its bin, the paper it was for, and why. **Production runs** has one row for each work order: pieces ordered, good and scrapped, hours and what they cost at the work centers' rates, parts, and the value of what
 was made. **Hours and pay** puts each person's hours beside what they were paid, and **Overtime by law** keeps what federal law asks for apart from what only
 Oregon asks for. **Entries in the books** has every entry line by line, and **Books and papers**
-puts what the books say of purchasing, sales, production, stock differences and payroll beside what their papers add up to: the difference must be 0.
+puts what the books say of purchasing, sales, production, stock differences and payroll beside what their papers add up to, for each company in its own money: the difference must be 0.
+**Books of each company** has what each account stands at, **All companies together** adds them up in our money at the newest rate, **Owed in other currencies** says what open foreign invoices
+are worth now and what they were booked at, and **Goods between our companies** has what one of them owes another.
 
 ## Supply chain
 
@@ -48,7 +50,7 @@ rows of the **Supply chain** menu. Each can be tried first with "Try it, save no
 
 The rules are in `scripts/cascade_supply.py`, and its first lines list them all. What it does not do: count a work
 center's hours, push an order back when one of its parts is late, put several items on one purchase order, take in part of a
-transfer, or write in the books. It does not use V1's `Qty_Committed` and `Qty_OnOrder`, which do not agree with V1's own orders.
+transfer, or write in the books when the goods stay with one company (between two companies it does: see Company setup). It does not use V1's `Qty_Committed` and `Qty_OnOrder`, which do not agree with V1's own orders.
 
 The forecast "Spring 2026", the carriers' rows and the four loads are made up for this app. Change the forecast's lines, make
 the plan again, and see what moves.
@@ -206,6 +208,30 @@ April 1 to 17, 2026 are made up. The list **Calendar, by day** begins on the las
 
     python gui/uidef/cascade_scheduling_test.py <dottalkpp>     the engine against small cases, and every form on a copy (about 40 seconds)
 
+## Company setup
+
+The ninth (owner "yes, but after company setup", 2027-01-01). Two companies are in the sample: Cascade, whose books are in US dollars, and Cascade Canada, in Canadian dollars, with a warehouse in Vancouver.
+Its steps are buttons on its tabs and rows of its menu:
+
+1. **Add a company**, 2. **Add a site**, 3. **Add a warehouse** at a site. What is in a warehouse is its company's.
+4. **Write down an exchange rate** of a day, and 5. **Bring in exchange rates** from a file of the European Central Bank, which are free
+   ([ecb.europa.eu](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)). You download the file; the app does not go on the network.
+6. **Choose a customer or vendor currency**. Their new orders and invoices are in it, and a vendor's prices are put into it.
+
+How it works with the other modules:
+
+- **Nobody is asked whose step it is.** An order says its company when it is written, and the shipments, receipts, invoices and payments after it follow. The warehouse says it for stock. Left empty, it is the first company.
+- **Each entry is in the books of one company, in that company's money**, and each company's books balance. All companies share one chart of accounts, and the customers, vendors, items and months.
+- **A paper keeps its currency, its rate, and what it was worth in the books.** A rate is the newest one on or before the day. One more than 7 days old is refused, and so is a new one more than a tenth away from the last, unless you say it is right.
+- **What a rate does between two days is an entry of its own**: when a euro invoice is paid at another rate than it was written at, the difference goes to account 5500 Exchange Differences in the same step.
+- **Goods sent to another company's warehouse are sold to it at standard cost.** They leave the one's books and arrive in the other's, each in its own money, and lots keep their numbers.
+
+The rules of money are in `scripts/cascade_money.py`, and the steps in `scripts/cascade_company.py`. What it does not do: write down that one company paid another, close a month for one company alone, post what open foreign invoices gained or lost before they
+are paid (it lists it), use average rates when it adds companies up, keep a price list in another currency, or run production and payroll for a company other than the first. The supply plan looks at all companies' stock together, and what it
+orders is the first company's. Have an accountant confirm the choices before real use, above all that goods are valued at the rate of their order's day. The second company, customers 7 and 8 and all rates up to June 26, 2026 are made up.
+
+    python gui/uidef/cascade_company_test.py <dottalkpp>     every form on a copy, and orders in euros, Canadian dollars and yen worked by hand (about 30 seconds)
+
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
 it: no form does a step with it, no rule checks it, and nothing is posted from it. Its
@@ -215,7 +241,7 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management and two of Payroll post to the ledger, in the same commit as their papers:
+**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management, two of Payroll, and goods between two companies post to the ledger, in the same commit as their papers:
 
 | Step | Debit | Credit | How much |
 | --- | --- | --- | --- |
@@ -230,6 +256,9 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | Finish a stock count, or adjust stock | 5400 Stock Differences when there are fewer, 1200 Inventory when there are more | the other one | the difference at standard cost |
 | Approve and pay | 5300 Manufacturing Overhead for hours on work orders, 5100 Payroll Expense for other pay, and 5150 Company Payroll Taxes | 1000 Cash for what people get, and 2100 Payroll Taxes Owed for the rest. With a service, all of it 1000 Cash | the pay slips |
 | Pay a payroll tax | 2100 Payroll Taxes Owed | 1000 Cash | that tax |
+| Invoice from a vendor, or a payment either way, in another currency | 5500 Exchange Differences when it is a loss | the same account when it is a gain | what the rate did since the paper before it |
+| Goods leave for another company of ours | 1150 Owed by Our Companies | 1200 Inventory | standard cost, in the sender's money |
+| They arrive | 1200 Inventory | 2150 Owed to Our Companies | the same cost, in the receiver's money that day |
 
 Each goes through `GLPOST()` of `scripts/cascade_erp_gl.dts`, so an entry balances, a closed month refuses it, and a refusal leaves the papers as they
 were. "Try it, save nothing" shows the entry. Finance has the entries, the months (2026 and 2027) and **Posting rules**, which say which account
@@ -237,7 +266,7 @@ each kind of posting uses: change a row there, and the next step uses it. Purcha
 makes a difference in account 1300.
 Goods come in at the order's price and leave at standard cost, so where the two differ account 1200 keeps the difference: nothing settles it yet.
 
-V2 adds to V1's books accounts 2050, 2100, 5150 and 5400, and four entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales, `CATCH-MAKE` for production and `CATCH-PAY` for payroll. V1's books have only some of
+V2 adds to V1's books accounts 1150, 2050, 2100, 2150, 5150, 5400 and 5500, and four entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales, `CATCH-MAKE` for production and `CATCH-PAY` for payroll. V1's books have only some of
 them, and the entries add the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. `CATCH-SALES` also takes back the cost of V1's order 1, which was in the books
 before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.
@@ -248,7 +277,7 @@ No two-letter module codes, and no table or field named after another vendor's.
 **To change it:** edit `tools/cascade_erp/generate_modules.py`, which holds the whole map, then
 
     python tools/cascade_erp/generate_modules.py --engine <dottalkpp>
-    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the seven tests above
+    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the other tests above
 
 Everything here but this page and `work/work.py` is written by the first line. A stub that something uses
 goes in its `BUILT`, and its input forms in `FORMS`.

@@ -10,7 +10,8 @@ SELL,70,QTY3,How many,number,,,,,
 SELL,80,DAY,Day,date,,,,Y,
 SELL,90,WANTED,Wanted on,date,,,,,Leave it empty for the same day
 SELL,100,REP,Sales person,choice,C_People,,,,
-SELL,110,ANYWAY,Take it anyway,check,,,,,Also when it is over the credit limit
+SELL,110,FIRM,Sold by,choice,C_Companies,,,,Leave it empty for the first company
+SELL,120,ANYWAY,Take it anyway,check,,,,,Also when it is over the credit limit
 SHIP,0,,Send a customer's goods,,,,They have left,,Takes the goods off the shelf and posts what they cost. What is not there stays on the order.
 SHIP,10,ORDER,Order,choice,C_To_Ship,SO_ID,,Y,
 SHIP,20,LINE,Only this line,choice,C_Ship_Lines,,,,Leave it empty for all that is still to go
@@ -24,7 +25,7 @@ BILL,10,ORDER,Order,choice,C_To_Invoice,SO_ID,,Y,Only orders with something to i
 BILL,20,DAY,Day,date,,,,,Leave it empty for the day the last goods left
 PAID,0,,A customer has paid,,,,It is here,,Writes down what came in and posts it.
 PAID,10,INVOICE,Invoice,choice,C_Due,AR_Invoice_ID,,Y,
-PAID,20,AMOUNT,Dollars,number,,,,,Leave it empty for all that is left
+PAID,20,AMOUNT,How much,number,,,,,In the invoice's money. Leave it empty for all that is left
 PAID,30,METHOD,How,choice,C_Paid_By,,,,Leave it empty for ACH
 PAID,40,NUMBER,Reference,text,,,,,Leave it empty for the next one
 PAID,50,DAY,Day,date,,,,,Leave it empty for the day it is due
@@ -61,6 +62,7 @@ REQUEST,60,PART3,And,choice,C_Bought,,,,
 REQUEST,70,QTY3,How many,number,,,,,
 REQUEST,80,NEEDED,Needed by,date,,,,,
 REQUEST,90,DAY,Day,date,,,,Y,
+REQUEST,100,FIRM,For,choice,C_Companies,,,,Leave it empty for the first company
 APPROVE,0,,Approve a request and order it,,,,Order it,,"Makes a purchase order for each vendor, from the vendor we prefer for each item."
 APPROVE,10,REQUEST,Request,choice,C_Requests,Request_ID,,Y,
 APPROVE,20,WHO,Who approves it,choice,C_People,,,Y,Not the one who asked
@@ -75,11 +77,11 @@ RECEIVE,60,DAY,Day,date,,,,,Leave it empty for the day they were expected
 INVOICE,0,,Enter a vendor's invoice,,,,Enter it,,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it."
 INVOICE,10,PO,Order,choice,C_Orders,PO_ID,,Y,
 INVOICE,20,NUMBER,Their number,text,,,,Y,As it is on the invoice
-INVOICE,30,AMOUNT,Dollars,number,,,,Y,
+INVOICE,30,AMOUNT,How much,number,,,,Y,In the order's own money
 INVOICE,40,DAY,Date on it,date,,,,Y,
 PAY,0,,Pay a vendor,,,,It is paid,,"Writes down a payment and posts it. It sends no money, and refuses to pay for goods that did not come."
 PAY,10,INVOICE,Invoice,choice,C_Owed,AP_Invoice_ID,,Y,
-PAY,20,AMOUNT,Dollars,number,,,,,Leave it empty for all that is left
+PAY,20,AMOUNT,How much,number,,,,,In the invoice's money. Leave it empty for all that is left
 PAY,30,METHOD,How,choice,C_Methods,,,,Leave it empty for a check
 PAY,40,NUMBER,Its number,text,,,,,Leave it empty for the next one
 PAY,50,DAY,Day,date,,,,,Leave it empty for the day it is due
@@ -247,3 +249,32 @@ SEND,120,FREIGHT,Freight,number,,,,,"What the carrier asks for it, in dollars"
 ARRIVED,0,,Goods have arrived,,,,They are here,,Puts all of a transfer on the shelves of the warehouse it was sent to.
 ARRIVED,10,TRANSFER,Transfer,choice,C_On_The_Way,Transfer_ID,,Y,
 ARRIVED,20,DAY,Day,date,,,,,Leave it empty for the day they were expected
+COMPANY,0,,Add a company,,,,Add it,,"A company whose books we keep, in its own money. All companies share the customers, vendors, items and accounts."
+COMPANY,10,CODE,Short name,text,,,,Y,
+COMPANY,20,NAME,Name,text,,,,Y,
+COMPANY,30,CURRENCY,Its books are in,choice,C_Currencies,,,Y,This cannot be changed later
+COMPANY,40,TAXNO,Tax number,text,,,,,
+SITE,0,,Add a site,,,,Add it,,A place where one of our companies works.
+SITE,10,FIRM,Company,choice,C_Companies,Company_ID,,Y,
+SITE,20,CODE,Short name,text,,,,Y,
+SITE,30,NAME,Name,text,,,,Y,
+SITE,40,CITY,City,text,,,,Y,
+STORE,0,,Add a warehouse,,,,Add it,,A place for goods at a site. What is in it belongs to the site's company.
+STORE,10,SITE,Site,choice,C_Sites,Site_ID,,Y,
+STORE,20,CODE,Short name,text,,,,Y,At most 4 letters
+STORE,30,NAME,Name,text,,,,Y,At most 20 letters
+STORE,40,WHO,Who looks after it,choice,C_People,,,,
+RATE,0,,Write down an exchange rate,,,,Write it down,,What a currency is worth on a day. Papers that are there keep the rate they were written with.
+RATE,10,CURRENCY,How much are,choice,C_Rated,Currency_ID,,Y,
+RATE,20,RATE,"Worth, in our money",number,,,,Y,"In the first company's money, US dollars"
+RATE,30,DAY,Day,date,,,,Y,
+RATE,40,ANYWAY,Write it anyway,check,,,,,Also when it is far from the one before
+RATES,0,,Bring in exchange rates,,,,Read the file,,"Reads the European Central Bank's free list, one day or many, for all our currencies at once."
+RATES,10,FILE,File,text,,,,Y,"eurofxref.zip or eurofxref-hist.zip, as it was downloaded"
+RATES,20,DAY,From,date,,,,,Leave it empty for the newest day in the file only
+RATES,30,ANYWAY,Write them anyway,check,,,,,Also when some are far from the ones before
+MONEY,0,,Choose a customer or vendor currency,,,,Use it,,New orders and invoices are in it. Those that are there keep theirs.
+MONEY,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,,One of these two
+MONEY,20,VENDOR,Or vendor,choice,C_Vendors,Vendor_ID,,,Their prices are put into it
+MONEY,30,CURRENCY,Currency,choice,C_Currencies,,,Y,
+MONEY,40,DAY,From,date,,,,Y,
