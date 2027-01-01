@@ -25,6 +25,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -44,7 +45,7 @@ enum class Op {
     This, New, SetData, Init, Super, OfClass,   // OfClass: a member of a class itself
     Print, Throw,
     StartFor, TestFor, StepFor, StartEach, NextEach,
-    Try, Query, Using, OpenTable, Do,
+    Try, Query, Using, UsingClass, OpenTable, Do,
     Leave                     // the end of a TRY or USING block
 };
 
@@ -71,6 +72,8 @@ struct Class {
     int parent = -1;
     int maker = 0;             // the routine that fills a new object and runs its INIT
     int data = 0;
+    bool workspace = false;            // it, or its first ancestor, inherits from Workspace
+    std::vector<std::string> tables;   // opened with it, those of its parents first
     std::map<std::string, Member> members;
 };
 inline const Member* find_member(const Class& c, const std::string& name)
@@ -145,6 +148,8 @@ private:
             c = out_.classes[static_cast<std::size_t>(at)];
             c.parent = at;
         }
+        else if (!n.names.empty()) c.workspace = true;   // the check lets only Workspace be no class here
+        c.tables.insert(c.tables.end(), n.tables.begin(), n.tables.end());
         c.name = c.title = n.name;
         for (std::size_t i = 1; i < c.title.size(); ++i)
             if (c.title[i] >= 'A' && c.title[i] <= 'Z') c.title[i] = static_cast<char>(c.title[i] - 'A' + 'a');
@@ -172,7 +177,7 @@ private:
         // Its locals are the arguments of INIT.
         begin(c.maker, n, c.name);
         std::vector<const Node*> family{&n};
-        while (!family.back()->names.empty()) family.push_back(nodes_.at(family.back()->names[0]));
+        for (auto at = nodes_.end(); !family.back()->names.empty() && (at = nodes_.find(family.back()->names[0])) != nodes_.end();) family.push_back(at->second);
         const auto init = c.members.find("INIT");
         now_->parameters = now_->slots = init == c.members.end() ? 0 : init_parameters(family);
         for (auto at = family.rbegin(); at != family.rend(); ++at)
@@ -326,8 +331,17 @@ private:
             break;
         }
         case K::Using:
-            if (n.kids.size() > 1) value(*n.kids[0]);
-            emit(Op::Using, n.slot, name(n.name), n.kids.size() > 1 ? Space::Local : Space::None);
+            if (n.text == "=") {
+                const Node& made = *n.kids[0];
+                const auto c = made.kind == K::Call ? classes_.find(made.name) : classes_.end();
+                const bool ok = c != classes_.end() && !index_.count(made.name) && out_.classes[static_cast<std::size_t>(c->second)].workspace;
+                if (ok) { values(made); constant(Value{n.name}); } else value(made);
+                emit(Op::UsingClass, ok ? c->second : -1, count(made));
+                emit(Op::Store, n.slot, 0, Space::Local);
+            } else {
+                if (n.kids.size() > 1) value(*n.kids[0]);
+                emit(Op::Using, n.slot, name(n.name), n.kids.size() > 1 ? Space::Local : Space::None);
+            }
             ++blocks_;
             block(*n.kids.back());
             --blocks_;
@@ -489,6 +503,7 @@ public:
     const ModuleRef module;
     const Class& type;
     std::vector<Value> data;
+    std::shared_ptr<WorkspaceObject> workspace;   // of a workspace class
 };
 using InstanceRef = std::shared_ptr<Instance>;
 
@@ -526,7 +541,7 @@ public:
             } catch (Error& e) {
                 if (e.line == 0) e.line = line_;
                 if (e.file.empty()) e.file = frames_.back().routine->file;
-                while (!blocks_.empty() && blocks_.back().workspace) leave_block();
+                while (!blocks_.empty() && !blocks_.back().is_try()) leave_block();
                 if (blocks_.empty()) throw;
                 const Block h = blocks_.back();
                 blocks_.pop_back();
@@ -541,7 +556,14 @@ public:
 private:
     struct Frame { const Routine* routine; std::size_t next, base, calls; ModuleRef module; InstanceRef self; };
     // An open TRY or USING block. For TRY: where CATCH starts, and its variable.
-    struct Block { std::size_t frame, height, at; int slot; std::shared_ptr<WorkspaceObject> workspace; };
+    // For a method of a workspace class that runs while another one is current: the way back.
+    struct Block {
+        std::size_t frame, height, at;
+        int slot;
+        std::shared_ptr<WorkspaceObject> workspace;
+        std::optional<cli::temporary_workspace::Entered> back;
+        bool is_try() const { return !workspace && !back; }
+    };
 
     const ModuleRef module_;
     const std::vector<Value> given_;      // what the caller handed over, and may see afterwards
@@ -557,6 +579,7 @@ private:
     void leave_block()
     {
         if (blocks_.back().workspace) blocks_.back().workspace->close();
+        if (blocks_.back().back) cli::temporary_workspace::go_back(*blocks_.back().back);
         blocks_.pop_back();
     }
     // Leaves every block that was opened in frame `frame` or above, innermost first.
@@ -650,8 +673,38 @@ private:
     const Program& program() const { return frames_.back().module->program; }
     const std::string& name(int at) const { return program().names[static_cast<std::size_t>(at)]; }
 
+    // A new object of class `c`. The arguments of its INIT are on the stack.
+    void make(const Class& c, int arguments, std::shared_ptr<WorkspaceObject> workspace)
+    {
+        auto o = std::make_shared<Instance>(frames_.back().module, c);
+        o->workspace = std::move(workspace);
+        born_.push_back(o);
+        enter(o->module, c.maker, arguments, o);
+    }
+
     // Runs a member of `o`, found as `m`. The arguments are on the stack.
-    void run_member(const InstanceRef& o, const Member& m, int arguments) { enter(o->module, m.at, arguments, o); }
+    void run_member(const InstanceRef& o, const Member& m, int arguments)
+    {
+        cli::temporary_workspace::Entered back;
+        if (o->workspace && o->workspace->visit(back)) blocks_.push_back({frames_.size(), stack_.size(), 0, 0, nullptr, back});
+        enter(o->module, m.at, arguments, o);
+    }
+
+    static std::shared_ptr<WorkspaceObject> workspace_of(const Value& v)
+    {
+        const auto* o = std::get_if<ObjectRef>(&v);
+        if (!o) return nullptr;
+        if (const auto instance = std::dynamic_pointer_cast<Instance>(*o)) return instance->workspace;
+        return std::dynamic_pointer_cast<WorkspaceObject>(*o);
+    }
+    // The workspace behind `o` answers `member`, unless its class has one of that name (DL73).
+    static bool asks_workspace(const Instance& o, const std::string& member)
+    {
+        if (!o.workspace) return false;
+        o.workspace->need_open();
+        return !o.member(member) && (member == "NAME" || member == "TABLES");
+    }
+
 
     Object& object(const Value& v, const std::string& member)
     {
@@ -714,6 +767,7 @@ private:
             Object& owner = object(v, name(i.a));
             const InstanceRef o = std::dynamic_pointer_cast<Instance>(std::get<ObjectRef>(v));
             if (!o) { push(owner.get(name(i.a))); break; }
+            if (asks_workspace(*o, name(i.a))) { push(o->workspace->get(name(i.a))); break; }
             const Member* m = o->member(name(i.a));
             if (!m || m->kind == K::Method) o->missing(name(i.a));
             if (m->kind == K::Data) push(o->data[static_cast<std::size_t>(m->at)]);
@@ -726,6 +780,7 @@ private:
             Object& target = object(owner, name(i.a));
             auto* o = dynamic_cast<Instance*>(&target);
             if (!o) target.put(name(i.a));
+            if (asks_workspace(*o, name(i.a))) raise(Message::DotReadOnly, {{"name", name(i.a)}});
             const Member* m = o->member(name(i.a));
             if (!m || m->kind == K::Method) o->missing(name(i.a));
             if (m->kind != K::Data || o != frame.self.get()) raise(Message::DotReadOnly, {{"name", name(i.a)}});
@@ -737,9 +792,18 @@ private:
         case Op::New: {
             if (born_.size() >= look_at_) drop_unreachable();
             const Class& c = program().classes[static_cast<std::size_t>(i.a)];
-            auto o = std::make_shared<Instance>(frame.module, c);
-            born_.push_back(o);
-            enter(frame.module, c.maker, i.b, std::move(o));
+            if (c.workspace) raise(Message::DotContext, {{"word", c.title + "()"}, {"context", message(Message::DotOutsideUsingLine)}});
+            make(c, i.b, nullptr);
+            break;
+        }
+        case Op::UsingClass: {
+            const Value v = pop();
+            if (i.a < 0) wrong_kind("USING WORKSPACE", v);
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            auto workspace = std::make_shared<WorkspaceObject>(std::get<std::string>(v), nullptr);
+            blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, workspace, {}});
+            for (const auto& table : c.tables) open_table(table);
+            make(c, i.b, std::move(workspace));
             break;
         }
         case Op::Init: {
@@ -754,6 +818,12 @@ private:
             const Value& target = *(stack_.end() - i.b - 1);
             object(target, name(i.a));
             if (const InstanceRef o = std::dynamic_pointer_cast<Instance>(std::get<ObjectRef>(target))) {
+                if (asks_workspace(*o, name(i.a))) {
+                    const std::vector<Value> args = pop(i.b);
+                    pop();
+                    push(o->workspace->call(name(i.a), args));
+                    break;
+                }
                 const Member* m = o->member(name(i.a));
                 if (!m || m->kind != K::Method) o->missing(name(i.a));
                 stack_.erase(stack_.end() - i.b - 1);
@@ -835,17 +905,17 @@ private:
             push(std::move(item));
             break;
         }
-        case Op::Try: blocks_.push_back({frames_.size() - 1, stack_.size(), static_cast<std::size_t>(i.b), i.a, nullptr}); break;
+        case Op::Try: blocks_.push_back({frames_.size() - 1, stack_.size(), static_cast<std::size_t>(i.b), i.a, nullptr, {}}); break;
         case Op::Query: { const std::vector<Value> v = pop(i.b); push(run_query(program().queries[static_cast<std::size_t>(i.a)], v)); break; }
         case Op::Using: {
-            ObjectRef parent;
+            std::shared_ptr<WorkspaceObject> parent;
             if (i.space == Space::Local) {
                 const Value v = pop();
-                if (auto* o = std::get_if<ObjectRef>(&v)) parent = *o;
-                if (!dynamic_cast<WorkspaceObject*>(parent.get())) wrong_kind("UNDER", v);
+                parent = workspace_of(v);
+                if (!parent) wrong_kind("UNDER", v);
             }
-            auto workspace = std::make_shared<WorkspaceObject>(name(i.b), dynamic_cast<WorkspaceObject*>(parent.get()));
-            blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, workspace});
+            auto workspace = std::make_shared<WorkspaceObject>(name(i.b), parent.get());
+            blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, workspace, {}});
             local(i.a) = std::move(workspace);
             break;
         }

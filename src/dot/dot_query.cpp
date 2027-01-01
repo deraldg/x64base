@@ -262,6 +262,28 @@ ObjectRef run_query(const std::vector<std::string>& pieces, const std::vector<Va
 
 // ---- workspaces ---------------------------------------------------------------------------
 
+namespace {
+// c.Tables("STUDENTS") (DL73).
+class TableObject final : public Object {
+public:
+    TableObject(std::shared_ptr<const WorkspaceObject> workspace, std::string name) : workspace_(std::move(workspace)), name_(std::move(name)) {}
+    std::string title() const override { return "Table"; }
+    Value get(const std::string& name) const override
+    {
+        workspace_->need_open();
+        return name == "NAME" ? Value{name_} : Object::get(name);
+    }
+    Value call(const std::string& name, const std::vector<Value>& args) override
+    {
+        workspace_->need_open();
+        return Object::call(name, args);
+    }
+private:
+    const std::shared_ptr<const WorkspaceObject> workspace_;
+    const std::string name_;
+};
+}
+
 WorkspaceObject::WorkspaceObject(std::string name, const WorkspaceObject* parent) : name_(std::move(name))
 {
     if (parent) parent->need_open();
@@ -272,7 +294,7 @@ WorkspaceObject::WorkspaceObject(std::string name, const WorkspaceObject* parent
 
 void WorkspaceObject::need_open() const
 {
-    if (!open_) raise(Message::DotClosed, {{"name", name_}});
+    if (!open_ || !cli::temporary_workspace::exists(entered_.handle)) raise(Message::DotClosed, {{"name", name_}});
 }
 
 Value WorkspaceObject::get(const std::string& name) const
@@ -284,8 +306,23 @@ Value WorkspaceObject::get(const std::string& name) const
 Value WorkspaceObject::call(const std::string& name, const std::vector<Value>& args)
 {
     need_open();
-    if (name == "TABLES") raise(Message::DotNotBuilt, {{"word", "Tables( )"}});
-    return Object::call(name, args);
+    if (name != "TABLES") return Object::call(name, args);
+    if (args.size() != 1) raise(Message::FuncParamCount, {{"name", name}, {"expected", "1"}, {"actual", std::to_string(args.size())}});
+    const auto* table = std::get_if<std::string>(&args[0]);
+    if (!table) wrong_kind("Tables( )", args[0]);
+    std::string upper = *table;
+    for (char& c : upper) if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    if (!cli::temporary_workspace::has_table(entered_.handle, upper)) raise(Message::DotTableNotOpen, {{"table", upper}, {"name", name_}});
+    return std::make_shared<TableObject>(shared_from_this(), std::move(upper));
+}
+
+bool WorkspaceObject::visit(cli::temporary_workspace::Entered& back) const
+{
+    need_open();
+    if (cli::temporary_workspace::current() == entered_.handle) return false;
+    if (!cli::temporary_workspace::visit(entered_.handle, back))
+        raise(Message::DotWorkspaceLimit, {{"limit", std::to_string(xbase::workspace::kMaxWorkspaceDepth)}});
+    return true;
 }
 
 void WorkspaceObject::close()

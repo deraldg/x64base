@@ -28,7 +28,7 @@ SUITE = Path(__file__).resolve().parents[2] / "docs/maintenance/lanes/dot_langua
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 ERROR = re.compile(r"DOT: (\S+):(\d+): error (\w+): (.+)")
 # Not built yet: the check must refuse these programs and name the part.
-LATER = {"row_class": "CLASS", "row_changed": "CLASS", "field_clash": "CLASS", "campus": "CLASS",
+LATER = {"row_class": "CLASS", "row_changed": "CLASS", "field_clash": "CLASS",
          "bicycle": "WALK", "shared_part": "WALK", "tree_loop": "WALK", "tree_depth": "WALK",
          "transaction": "TRANSACTION", "transaction_nested": "TRANSACTION"}
 
@@ -377,8 +377,63 @@ ENDCLASS
                 "CLASS A\nDATA x\nPROPERTY x = 1\nMETHOD m()\nENDMETHOD\nENDCLASS\nCLASS B INHERITS A\nDATA m\nPROPERTY x = 2\nENDCLASS\n")
         refuses("places of THIS and SUPER", ["probe.prg:2:DOT_CONTEXT", "probe.prg:3:DOT_CONTEXT", "probe.prg:6:DOT_SYNTAX", "probe.prg:10:DOT_CONTEXT"],
                 "? THIS.x\n? SUPER.f()\nCLASS A\nMETHOD m()\nRETURN SUPER\nENDMETHOD\nENDCLASS\nFUNCTION f()\nRETURN THIS\nENDFUNC\n")
-        refuses("parts of a class for later", ["probe.prg:2:DOT_NOT_BUILT", "probe.prg:5:DOT_NOT_BUILT"],
-                "CLASS A\nTABLES STUDENTS\nENDCLASS\nCLASS B\nTREE KEY ID PARENT UP\nENDCLASS\n")
+        refuses("parts of a class for later", ["probe.prg:2:DOT_NOT_BUILT"], "CLASS B\nTREE KEY ID PARENT UP\nENDCLASS\n")
+        refuses("places of TABLES and Workspace", ["probe.prg:2:DOT_CONTEXT", "probe.prg:5:FUNC_REDEFINE_BUILTIN"],
+                "CLASS A\nTABLES STUDENTS\nENDCLASS\nCLASS Workspace\nENDCLASS\n")
+
+        # ---- workspace classes -------------------------------------------------------
+        campus = """CLASS Campus INHERITS Workspace
+TABLES STUDENTS
+DATA Least
+DATA First = THIS.Count()
+PROPERTY Now = THIS.Count()
+METHOD Init(least)
+THIS.Least = least
+ENDMETHOD
+METHOD Count()
+LOCAL g = THIS.Least
+LOCAL q = QUERY
+SELECT SID FROM STUDENTS WHERE GPA >= :g OR :g IS NULL
+ENDQUERY
+RETURN q.Count
+ENDMETHOD
+METHOD Enrolled()
+LOCAL q = QUERY
+SELECT SID FROM ENROLL
+ENDQUERY
+RETURN q.Count
+ENDMETHOD
+METHOD Fail()
+USING WORKSPACE inner
+RETURN 1 / 0
+ENDUSING
+ENDMETHOD
+ENDCLASS
+CLASS Full INHERITS Campus
+TABLES ENROLL
+ENDCLASS
+"""
+        enrolled = str(sum(1 for _ in open(SUITE / "tables" / "ENROLL.csv", encoding="utf-8")) - 1)
+        left("a workspace class", ["C {Campus} 3 2 2", "STUDENTS {Table}", "SQL_42S02"],
+             'USING WORKSPACE c = Campus(3.5)\n? c.Name, c, c.First, c.Now, c.Count()\n? c.Tables("students").Name, c.Tables("STUDENTS")\n' + caught("c.Enrolled()") + "ENDUSING\n" + campus)
+        left("a workspace class with a parent", [enrolled + " 2"], "USING WORKSPACE c = Full(3.5)\n? c.Enrolled(), c.Now\nENDUSING\n" + campus)
+        # STUDENTS is not open in w, so each call must go to c and come back.
+        left("methods run in their own workspace", ["2 2 " + enrolled, "DOT_DIVIDE_ZERO", "SQL_42S02", enrolled],
+             "USING WORKSPACE c = Full(3.5)\nUSING WORKSPACE w UNDER c\n? c.Now, c.Count(), c.Enrolled()\n" + caught("c.Fail()")
+             + caught("LOCAL q = QUERY\nSELECT SID FROM STUDENTS\nENDQUERY") + "OPEN TABLES ENROLL\n? Ask(c)\nENDUSING\nENDUSING\n"
+             "FUNCTION Ask(c)\nRETURN c.Enrolled()\nENDFUNC\n" + campus)
+        left("a method that fails, and nothing catches it", ["DOT: probe.prg:30: error DOT_DIVIDE_ZERO: Division by zero."],
+             "USING WORKSPACE c = Full(3.5)\nUSING WORKSPACE w\nc.Fail()\nENDUSING\nENDUSING\n" + campus)
+        left("a closed workspace class", ["DOT_CLOSED"] * 6, 'LOCAL k, t\nUSING WORKSPACE c = Campus(3)\nk = c\nt = c.Tables("STUDENTS")\nENDUSING\n'
+             + "".join(caught(x) for x in ("? k.Least", "? k.Name", "? k.Now", '? k.Tables("STUDENTS")', "? t.Name", "USING WORKSPACE w UNDER k\nENDUSING")) + campus)
+        left("what a workspace class refuses", ["DOT_TABLE_NOT_OPEN", "DOT_TYPE", "FUNC_PARAM_COUNT", "DOT_READ_ONLY", "DOT_MEMBER", "DOT_MEMBER", "DOT_CONTEXT"],
+             "USING WORKSPACE c = Campus(3)\n" + "".join(caught(x) for x in ('? c.Tables("ENROLL")', "? c.Tables(1)", "? c.Tables()", "c.Name = 1", "? c.Nope", "? c.Tables", "? Campus(1)"))
+             + "ENDUSING\n" + campus)
+        left("a workspace class that cannot start", ["FUNC_PARAM_COUNT", "DOT_TABLE_MISSING", "DOT_DIVIDE_ZERO", "DOT_TYPE", "DOT_TYPE"],
+             "".join(caught(f"USING WORKSPACE c = {x}\n? 1\nENDUSING") for x in ("Campus()", "Lost()", "Bad()", "Plain()", "5"))
+             + campus + "CLASS Lost INHERITS Workspace\nTABLES STUDENTS, NOWHERE\nENDCLASS\nCLASS Bad INHERITS Campus\nMETHOD Init()\nRETURN 1 / 0\nENDMETHOD\nENDCLASS\n"
+             "CLASS Plain\nENDCLASS\n")
+        left("Tables of a plain workspace", ["ENROLL", "DOT_TABLE_NOT_OPEN"], using + '? w.Tables("ENROLL").Name\n' + caught('? w.Tables("NOTED")') + "ENDUSING\n")
         # A ring of objects, and a long chain of them: both go away.
         gives("many objects", ["60000", "end"], """LOCAL head
 FOR i = 1 TO 60000
@@ -465,6 +520,12 @@ ENDCLASS
         file("old.dts", '? "OLD"\n')
         said = dot("DO old\n")
         check("DO says that it fell back to .dts", [] if any("old.dts" in g for g in said) and said[-1] == "OLD" else ["no notice"], "\n".join(said))
+
+        file("guest.prg", "DOT 1.0\nPARAMETERS c\nUSING WORKSPACE w\n? c.Count()\nENDUSING\n")
+        left("a workspace object in another program", ["2"], "USING WORKSPACE c = Campus(3.5)\nDO guest WITH c\nENDUSING\n" + campus)
+        file("closer.dts", "WORKSPACE CLOSE\n")
+        got = dot("USING WORKSPACE c = Campus(3.5)\nDO closer\n" + caught("? c.Count()") + "ENDUSING\n? 7\n" + campus)
+        check("a script closes the workspace", [] if got[-2:] == ["SQL_42S02", "7"] else ["wrong end"], "\n".join(got))
 
         # 1,001 calls in both languages together, and 17 files inside each other.
         file("count.dts", "FUNCTION down($n)\nIF $n > 0\nRETURN down($n - 1) + 1\nENDIF\nRETURN 0\nENDFUNC\n")

@@ -42,7 +42,7 @@ public:
     {
         for (const auto& item : program_.kids) {
             if (item->kind != K::Function && item->kind != K::Class) continue;
-            if (is_builtin_name(item->name)) add(Message::FuncRedefineBuiltin, *item, {{"name", item->name}});
+            if (is_builtin_name(item->name) || (item->kind == K::Class && item->name == "WORKSPACE")) add(Message::FuncRedefineBuiltin, *item, {{"name", item->name}});
             if (functions_.count(item->name) || classes_.count(item->name))
                 add(Message::FuncNameConflict, *item, {{"name", item->name}, {"origin", message(Message::DotOriginProgram)}});
             (item->kind == K::Function ? functions_ : classes_)[item->name] = item.get();
@@ -69,9 +69,9 @@ public:
             case K::Function: routine(*item, nullptr); break;
             case K::Class:
                 if (!item->text.empty()) not_built(*item, "CLASS ... FOR TABLE");
-                else if (!item->names.empty() && item->names[0] == "WORKSPACE") not_built(*item, "CLASS ... INHERITS Workspace");
-                else if (!item->tables.empty()) not_built(*item, "CLASS ... TABLES");
-                else if (item->tree) not_built(*item, "CLASS ... TREE");
+                if (!item->tables.empty() && !is_workspace(*item))
+                    add(Message::DotContext, *item, {{"word", "TABLES"}, {"context", message(Message::DotOutsideWorkspaceClass)}});
+                if (item->tree) not_built(*item, "CLASS ... TREE");
                 for (auto& member : item->kids) {
                     if (member->kind == K::Method) { routine(*member, item.get()); continue; }
                     Scope none;
@@ -139,6 +139,15 @@ private:
     {
         const auto found = node.names.empty() ? classes_.end() : classes_.find(node.names[0]);
         return found == classes_.end() ? nullptr : found->second;
+    }
+
+    // A class whose first ancestor is Workspace (DL71).
+    bool is_workspace(const Node& node) const
+    {
+        std::set<const Node*> seen;
+        const Node* at = &node;
+        while (const Node* next = seen.insert(at).second ? parent(*at) : nullptr) at = next;
+        return !at->names.empty() && at->names[0] == "WORKSPACE";
     }
 
     void parents(const std::string& name, const Node& node)
@@ -248,7 +257,6 @@ private:
             (n.kind == K::Using ? inside.in_using : inside.loop) = true;
             named_block(n, scope, inside);
             if (n.kind == K::Walk) not_built(n, "WALK");
-            if (n.text == "=") not_built(n, "USING WORKSPACE =");   // a workspace class
             return;
         }
         case K::While: {

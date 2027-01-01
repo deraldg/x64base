@@ -38,6 +38,18 @@ enum class Opened { Yes, Missing, MemoOpenElsewhere, NoFreeArea, Failed };
 // not when the table has memo fields. `detail` is the folder, or why it failed.
 Opened open_table(const std::string& name, std::string& detail);
 
+// The current workspace, whether one is still there, and whether a table is open in it.
+std::uint64_t current();
+bool exists(std::uint64_t handle);
+bool has_table(std::uint64_t handle, const std::string& name);
+
+// Goes to an open workspace for a while, with one of its tables selected. False
+// when it has no table and no work area is free; nothing has changed then.
+bool visit(std::uint64_t handle, Entered& out);
+
+// Ends a visit: back to the workspace, folders and work area of before.
+void go_back(const Entered& entered);
+
 // Closes its tables, forgets it, and goes back to the workspace, folders and work
 // area of before.
 void leave(const Entered& entered);
