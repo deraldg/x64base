@@ -147,7 +147,11 @@ fi
 # The lines of the Preferences window, for an app whose menu has it.
 if [[ ! -f "$PREFS" ]] && grep -qai 'edit\.preferences' "$MENU"; then cp "$HERE/HOUSE_Prefs.dbf" "$PREFS"; fi
 if [[ -n "${row[Region]:-}" && ! -f "$REGIONS" ]]; then cp "$HERE/HOUSE_Regions.dbf" "$REGIONS"; fi
-if [[ -n "$WORDS" && ! -f "$WORDS" ]]; then cp "$WORDS_SHIPPED" "$WORDS"; fi
+# Its words in other languages: a newer table with more of them takes the older one's place, which is kept beside dbf/.
+if [[ -n "$WORDS" ]] && [[ ! -f "$WORDS" || "$WORDS_SHIPPED" -nt "$WORDS" ]]; then
+  if [[ -f "$WORDS" ]] && ! cmp -s "$WORDS_SHIPPED" "$WORDS"; then cp "$WORDS" "$DATA/${row[Words]}.before.dbf"; echo "The app's data copy has the new table of the app's own words."; fi
+  cp "$WORDS_SHIPPED" "$WORDS"
+fi
 # An app with a region or a language needs a table of preferences with a line for it, which
 # an older data copy does not have.
 if [[ -f "$PREFS" ]] && { { [[ -n "${row[Region]:-}" ]] && ! grep -qa 'DATE_FORMAT' "$PREFS"; } || { [[ -n "${row[Language]:-}" ]] && ! grep -qa 'LANGUAGE' "$PREFS"; }; }; then

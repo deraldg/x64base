@@ -85,7 +85,7 @@ int main() {
     check(said([](App& a) { a.screens = "screens/A"; }).find("Screens is a table's name") != std::string::npos, "a table of screens that is a path");
     check(uidef::app::screens_path(*students, "d").empty() && foxpro && uidef::app::screens_path(*foxpro, "d") == "d/systems/student_app/screens/STUDENTS_Form.dbf", "where the table of screens is");
     check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
-    for (const App& a : apps.all) check((a.id == "students" ? a.language == "auto" && a.region == "auto" : a.language.empty() && a.region.empty()) && a.time_zone.empty(), a.id + ": only the student app has a language and a region, both the computer's");
+    for (const App& a : apps.all) check((a.words.empty() ? a.language.empty() && a.region.empty() : a.language == "auto" && a.region == "auto") && a.time_zone.empty(), a.id + ": an app with words of its own takes its language and region from the computer");
     for (const auto& [l, r, z] : {std::tuple("auto", "auto", "auto"), std::tuple("it", "de-DE", "America/Los_Angeles"), std::tuple("pt-BR", "zh-Hant-TW", "UTC")})
         check(said([&](App& a) { a.language = l; a.region = r; a.time_zone = z; }).empty(), std::string("right pieces: ") + l + " " + r + " " + z);
     check(said([](App& a) { a.language = "xx"; }).find("no language \"xx\". It can be auto, de, en-US, es") != std::string::npos, "a language that is not there");
@@ -95,7 +95,7 @@ int main() {
         check(said([&](App& a) { a.region = wrong; }).find("Region must be") != std::string::npos, std::string("a wrong region: ") + wrong);
     for (const char* wrong : {"Pacific", "America/Los Angeles", "/UTC", "+8"})
         check(said([&](App& a) { a.time_zone = wrong; }).find("Time_Zone must be") != std::string::npos, std::string("a wrong time zone: ") + wrong);
-    check(students->words == "STUDENT_App_Words" && uidef::app::words_path(*students, "d") == "d/systems/student_app/words/STUDENT_App_Words.dbf" && uidef::app::words_path(*foxpro, "d").empty(), "where the app's own words are");
+    check(students->words == "STUDENT_App_Words" && uidef::app::words_path(*students, "d") == "d/systems/student_app/words/STUDENT_App_Words.dbf" && foxpro->words == students->words && uidef::app::words_path(*cascade, "d").empty(), "where the app's own words are");
     check(said([](App& a) { a.words = "words/A"; }).find("Words is a table's name") != std::string::npos, "a table of words that is a path");
     check(said([](App& a) { a.language.clear(); }).find("Words: only an app with a Language") != std::string::npos, "words without a language");
     {
