@@ -69,6 +69,8 @@ flowchart LR
   subgraph IN["<b>What goes in</b>"]
     F_BORROW(["<b>Borrow a tool</b>"]):::form
     F_RETURN(["<b>Tool came back</b>"]):::form
+    F_NEW_TOOL(["<b>A new tool</b>"]):::form
+    F_NEW_PERSON(["<b>A new neighbor</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_TOOLS[("<b>Tools</b>")]:::kept
@@ -84,6 +86,8 @@ flowchart LR
   F_BORROW ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
   F_RETURN ==>|changes| T_WAITING
+  F_NEW_TOOL ==>|adds| T_TOOLS
+  F_NEW_PERSON ==>|adds| T_NEIGHBORS
   T_LOANS --> O_OUT
   T_WAITING --> O_LIST
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
@@ -101,6 +105,8 @@ flowchart LR
   subgraph IN["<b>What goes in</b>"]
     F_BORROW(["<b>BORROW</b><br/>reads TOOLS, NEIGHBORS"]):::form
     F_RETURN(["<b>RETURN</b><br/>reads TOOLS, NEIGHBORS"]):::form
+    F_NEW_TOOL(["<b>NEW_TOOL</b>"]):::form
+    F_NEW_PERSON(["<b>NEW_PERSON</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_TOOLS[("<b>TOOLS</b>")]:::kept
@@ -116,6 +122,8 @@ flowchart LR
   F_BORROW ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
   F_RETURN ==>|changes| T_WAITING
+  F_NEW_TOOL ==>|adds| T_TOOLS
+  F_NEW_PERSON ==>|adds| T_NEIGHBORS
   T_LOANS --> O_OUT
   T_WAITING --> O_LIST
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
@@ -140,10 +148,14 @@ flowchart LR
   O_LIST["<b>Who waits</b><br/>Number | Tool | Who waits | Set aside"]:::out
   F_BORROW(["<b>Borrow a tool</b><br/>Tool, picked from a list<br/>Neighbor, picked from a list"]):::form
   F_RETURN(["<b>Tool came back</b><br/>Loan, picked from a list"]):::form
+  F_NEW_TOOL(["<b>A new tool</b><br/>Number, such as T4<br/>Tool"]):::form
+  F_NEW_PERSON(["<b>A new neighbor</b><br/>Number, such as N4<br/>Name"]):::form
   START -->|opens on| O_OUT
   START -->|menu Reports| O_LIST
   O_OUT -->|"button Borrow"| F_BORROW
   O_OUT -->|"button It is back"| F_RETURN
+  O_OUT -->|"button Add it"| F_NEW_TOOL
+  O_OUT -->|"button Add them"| F_NEW_PERSON
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -161,10 +173,14 @@ flowchart LR
   O_LIST["<b>LIST</b><br/>WAIT | TOOL | NAME | HELD"]:::out
   F_BORROW(["<b>BORROW</b><br/>TOOL: choice ALL_TOOLS<br/>NEIGHBOR: choice ALL_NEIGHBORS"]):::form
   F_RETURN(["<b>RETURN</b><br/>LOAN: choice OUT_NOW"]):::form
+  F_NEW_TOOL(["<b>NEW_TOOL</b><br/>TOOL: text<br/>NAME: text"]):::form
+  F_NEW_PERSON(["<b>NEW_PERSON</b><br/>NEIGHBOR: text<br/>NAME: text"]):::form
   START -->|opens on| O_OUT
   START -->|menu Reports| O_LIST
   O_OUT -->|"button BORROW"| F_BORROW
   O_OUT -->|"button RETURN"| F_RETURN
+  O_OUT -->|"button NEW_TOOL"| F_NEW_TOOL
+  O_OUT -->|"button NEW_PERSON"| F_NEW_PERSON
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -345,6 +361,84 @@ flowchart TB
   n12 --> n13
   n13 --> n14
   n8 -->|no| n15
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-TOOLSHED-NEW_TOOL"></a>
+## A new tool
+
+`DIAG-TOOLSHED-NEW_TOOL` Is this what must happen?
+
+```mermaid
+flowchart TB
+  n1(["<b>A new tool</b><br/>Number, such as T4<br/>Tool"]):::form
+  n2["<b>Keep a new row in Tools</b><br/>Number = [Number, such as T4]<br/>Tool"]:::kept
+  n3(["<b>Done</b><br/>The [Tool] is in the shed."]):::out
+  n1 --> n2
+  n2 --> n3
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_TOOL</b><br/>TOOL: text<br/>NAME: text"]):::form
+  n2["<b>Keep a new row in TOOLS</b><br/>TOOL = {TOOL}<br/>NAME = {NAME}"]:::kept
+  n3(["<b>Done</b><br/>The {NAME} is in the shed."]):::out
+  n1 --> n2
+  n2 --> n3
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-TOOLSHED-NEW_PERSON"></a>
+## A new neighbor
+
+`DIAG-TOOLSHED-NEW_PERSON` Is this what must happen?
+
+```mermaid
+flowchart TB
+  n1(["<b>A new neighbor</b><br/>Number, such as N4<br/>Name"]):::form
+  n2["<b>Keep a new row in Neighbors</b><br/>Number = [Number, such as N4]<br/>Name"]:::kept
+  n3(["<b>Done</b><br/>[Name] may borrow now."]):::out
+  n1 --> n2
+  n2 --> n3
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_PERSON</b><br/>NEIGHBOR: text<br/>NAME: text"]):::form
+  n2["<b>Keep a new row in NEIGHBORS</b><br/>NEIGHBOR = {NEIGHBOR}<br/>NAME = {NAME}"]:::kept
+  n3(["<b>Done</b><br/>{NAME} may borrow now."]):::out
+  n1 --> n2
+  n2 --> n3
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111

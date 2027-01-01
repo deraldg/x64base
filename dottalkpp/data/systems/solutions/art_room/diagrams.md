@@ -67,6 +67,8 @@ flowchart LR
     F_CARRY(["<b>Carry jars</b>"]):::form
     F_AGREE(["<b>Teacher agrees</b>"]):::form
     F_LEAVE(["<b>Team leaves</b>"]):::form
+    F_NEW_TEAM(["<b>A new team</b>"]):::form
+    F_NEW_JARS(["<b>New jars</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_TEAMS[("<b>Teams</b>")]:::kept
@@ -82,6 +84,8 @@ flowchart LR
   F_CARRY ==>|changes| T_SHELVES
   F_AGREE ==>|changes| T_SALES
   F_LEAVE ==>|removes| T_TEAMS
+  F_NEW_TEAM ==>|adds| T_TEAMS
+  F_NEW_JARS ==>|adds| T_SHELVES
   T_SHELVES --> O_STOCK
   T_SALES --> O_TAKEN
   T_TEAMS --> O_TAKEN
@@ -103,6 +107,8 @@ flowchart LR
     F_CARRY(["<b>CARRY</b>"]):::form
     F_AGREE(["<b>AGREE</b>"]):::form
     F_LEAVE(["<b>LEAVE</b><br/>reads SALES"]):::form
+    F_NEW_TEAM(["<b>NEW_TEAM</b>"]):::form
+    F_NEW_JARS(["<b>NEW_JARS</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_TEAMS[("<b>TEAMS</b>")]:::kept
@@ -118,6 +124,8 @@ flowchart LR
   F_CARRY ==>|changes| T_SHELVES
   F_AGREE ==>|changes| T_SALES
   F_LEAVE ==>|removes| T_TEAMS
+  F_NEW_TEAM ==>|adds| T_TEAMS
+  F_NEW_JARS ==>|adds| T_SHELVES
   T_SHELVES --> O_STOCK
   T_SALES --> O_TAKEN
   T_TEAMS --> O_TAKEN
@@ -146,10 +154,14 @@ flowchart LR
   F_CARRY(["<b>Carry jars</b><br/>From shelf<br/>To shelf<br/>Jars"]):::form
   F_AGREE(["<b>Teacher agrees</b><br/>Sale, picked from a list"]):::form
   F_LEAVE(["<b>Team leaves</b><br/>Team, picked from a list"]):::form
+  F_NEW_TEAM(["<b>A new team</b><br/>Team, such as T4<br/>Name<br/>May spend"]):::form
+  F_NEW_JARS(["<b>New jars</b><br/>Cupboard<br/>Color<br/>Use by<br/>Jars<br/>Price"]):::form
   START -->|opens on| O_STOCK
   START -->|menu Reports| O_TAKEN
   O_STOCK -->|"button Take it"| F_TAKE
   O_STOCK -->|"button Carried"| F_CARRY
+  O_STOCK -->|"button Put them on a shelf"| F_NEW_JARS
+  O_STOCK -->|"button Add it"| F_NEW_TEAM
   O_TAKEN -->|"button Agreed"| F_AGREE
   START -->|menu Do| F_LEAVE
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
@@ -171,10 +183,14 @@ flowchart LR
   F_CARRY(["<b>CARRY</b><br/>FROM_SHELF: number<br/>TO_SHELF: number<br/>QTY: number"]):::form
   F_AGREE(["<b>AGREE</b><br/>SALE: choice WAITING"]):::form
   F_LEAVE(["<b>LEAVE</b><br/>TEAM: choice TEAMS_NOW"]):::form
+  F_NEW_TEAM(["<b>NEW_TEAM</b><br/>TEAM: text<br/>NAME: text<br/>LIMIT: number"]):::form
+  F_NEW_JARS(["<b>NEW_JARS</b><br/>ROOM: text<br/>COLOR: text<br/>USE_BY: date<br/>JARS: number<br/>PRICE: number"]):::form
   START -->|opens on| O_STOCK
   START -->|menu Reports| O_TAKEN
   O_STOCK -->|"button TAKE"| F_TAKE
   O_STOCK -->|"button CARRY"| F_CARRY
+  O_STOCK -->|"button NEW_JARS"| F_NEW_JARS
+  O_STOCK -->|"button NEW_TEAM"| F_NEW_TEAM
   O_TAKEN -->|"button AGREE"| F_AGREE
   START -->|menu Do| F_LEAVE
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
@@ -401,6 +417,108 @@ flowchart TB
   n1 --> n2
   n2 --> n3
   n3 --> n4
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-ARTROOM-NEW_TEAM"></a>
+## A new team
+
+`DIAG-ARTROOM-NEW_TEAM` Would you refuse this too?
+
+```mermaid
+flowchart TB
+  n1(["<b>A new team</b><br/>Team, such as T4<br/>Name<br/>May spend"]):::form
+  n2{{"[May spend] at least 0?"}}:::ask
+  n3["<b>Refused</b><br/>A limit cannot be below 0"]:::no
+  n4["<b>Keep a new row in Teams</b><br/>Team = [Team, such as T4]<br/>Name<br/>May spend"]:::kept
+  n5(["<b>Done</b><br/>[Name] may spend [May spend]"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_TEAM</b><br/>TEAM: text<br/>NAME: text<br/>LIMIT: money"]):::form
+  n2{{"{LIMIT} at least 0?"}}:::ask
+  n3["<b>Refused</b><br/>A limit cannot be below 0"]:::no
+  n4["<b>Keep a new row in TEAMS</b><br/>TEAM = {TEAM}<br/>NAME = {NAME}<br/>LIMIT = {LIMIT}"]:::kept
+  n5(["<b>Done</b><br/>{NAME} may spend {LIMIT}"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-ARTROOM-NEW_JARS"></a>
+## New jars
+
+`DIAG-ARTROOM-NEW_JARS` Would you refuse this too?
+
+```mermaid
+flowchart TB
+  n1(["<b>New jars</b><br/>Cupboard<br/>Color<br/>Use by<br/>Jars<br/>Price"]):::form
+  n2{{"[Jars] more than 0?"}}:::ask
+  n3["<b>Refused</b><br/>Put in at least one jar"]:::no
+  n4{{"[Price] at least 0?"}}:::ask
+  n5["<b>Refused</b><br/>A price cannot be below 0"]:::no
+  n6["<b>Keep a new row in Shelves</b><br/>Shelf = the next number<br/>Cupboard<br/>Color<br/>Use by<br/>Jars<br/>Price"]:::kept
+  n7(["<b>Done</b><br/>[Jars] [Color] on shelf [the new<br/>number]"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 -->|no| n5
+  n4 -->|yes| n6
+  n6 --> n7
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_JARS</b><br/>ROOM: text<br/>COLOR: text<br/>USE_BY: date<br/>JARS: whole<br/>PRICE: money"]):::form
+  n2{{"{JARS} more than 0?"}}:::ask
+  n3["<b>Refused</b><br/>Put in at least one jar"]:::no
+  n4{{"{PRICE} at least 0?"}}:::ask
+  n5["<b>Refused</b><br/>A price cannot be below 0"]:::no
+  n6["<b>Keep a new row in SHELVES</b><br/>SHELF = the next number<br/>ROOM = {ROOM}<br/>COLOR = {COLOR}<br/>USE_BY = {USE_BY}<br/>JARS = {JARS}<br/>PRICE = {PRICE}"]:::kept
+  n7(["<b>Done</b><br/>{JARS} {COLOR} on shelf {new<br/>SHELVES.SHELF}"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 -->|no| n5
+  n4 -->|yes| n6
+  n6 --> n7
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111

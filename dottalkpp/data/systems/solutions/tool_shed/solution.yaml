@@ -63,6 +63,18 @@ input:
     about: Says who gets the tool next, or that it goes in the shed.
     boxes:
       LOAN: {ask: Loan, pick: OUT_NOW}
+  NEW_TOOL:
+    title: A new tool
+    button: Add it
+    boxes:
+      TOOL: {ask: "Number, such as T4", type: text}
+      NAME: {ask: Tool, type: text}
+  NEW_PERSON:
+    title: A new neighbor
+    button: Add them
+    boxes:
+      NEIGHBOR: {ask: "Number, such as N4", type: text}
+      NAME:     {ask: Name, type: text}
 
 choices:
   ALL_TOOLS: SELECT TOOL, NAME FROM TOOLS ORDER BY NAME
@@ -106,12 +118,18 @@ process:
           - say:    "Keep the {tool} for {name}. {rest} more on the list."
         else:
           - say:    The {tool} goes in the shed.
+  NEW_TOOL:
+    - store: {in: TOOLS, TOOL: "{TOOL}", NAME: "{NAME}"}
+    - say:   The {NAME} is in the shed.
+  NEW_PERSON:
+    - store: {in: NEIGHBORS, NEIGHBOR: "{NEIGHBOR}", NAME: "{NAME}"}
+    - say:   "{NAME} may borrow now."
 
 output:
   OUT:
     title: Out now
     about: Tools that are out, and who has them
-    buttons: [BORROW, RETURN]
+    buttons: [BORROW, RETURN, NEW_TOOL, NEW_PERSON]
     columns:
       LOAN: [whole, Loan]
       TOOL: [text 30, Tool]
@@ -152,3 +170,8 @@ try:
   - {do: RETURN, with: {LOAN: 2}, get: done, because: The Drill goes in the shed}
   - {do: RETURN, with: {LOAN: 2}, get: refused, because: already back}
   - {see: OUT, rows: 1}
+  # somebody moves in, and brings a tool
+  - {do: NEW_PERSON, with: {NEIGHBOR: N3, NAME: Dev Example}, get: refused, because: already one with the number N3}
+  - {do: NEW_PERSON, with: {NEIGHBOR: N4, NAME: Dev Example}, get: done}
+  - {do: NEW_TOOL, with: {TOOL: T4, NAME: Wheelbarrow}, get: done}
+  - {do: BORROW, with: {TOOL: T4, NEIGHBOR: N4}, get: done, because: Dev Example has the Wheelbarrow}

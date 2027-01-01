@@ -71,9 +71,9 @@ flowchart LR
     T_LOANS[("<b>Loans</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_LATE["<b>Late toys</b>"]:::out
-    O_TO_WRITE["<b>Gets a letter</b>"]:::out
-    O_TO_CALL["<b>To call</b>"]:::out
+    O_LATE["<b>Late toys</b><br/>with Toys, Families"]:::out
+    O_TO_WRITE["<b>Gets a letter</b><br/>with Toys, Families"]:::out
+    O_TO_CALL["<b>To call</b><br/>with Toys, Families"]:::out
     X1[/"<b>Letter [toy] is late</b>"/]:::out
     X2[/"<b>Letter [toy] is back, thank you</b>"/]:::out
   end
@@ -83,14 +83,8 @@ flowchart LR
   F_NEW_TOY ==>|adds| T_TOYS
   F_LEND ==>|adds| T_LOANS
   T_LOANS --> O_LATE
-  T_TOYS --> O_LATE
-  T_FAMILIES --> O_LATE
   T_LOANS --> O_TO_WRITE
-  T_TOYS --> O_TO_WRITE
-  T_FAMILIES --> O_TO_WRITE
   T_LOANS --> O_TO_CALL
-  T_TOYS --> O_TO_CALL
-  T_FAMILIES --> O_TO_CALL
   F_REMIND -->|makes| X1
   F_RETURN -->|makes| X2
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
@@ -118,9 +112,9 @@ flowchart LR
     T_LOANS[("<b>LOANS</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_LATE["<b>LATE</b>"]:::out
-    O_TO_WRITE["<b>TO_WRITE</b>"]:::out
-    O_TO_CALL["<b>TO_CALL</b>"]:::out
+    O_LATE["<b>LATE</b><br/>with TOYS, FAMILIES"]:::out
+    O_TO_WRITE["<b>TO_WRITE</b><br/>with TOYS, FAMILIES"]:::out
+    O_TO_CALL["<b>TO_CALL</b><br/>with TOYS, FAMILIES"]:::out
     X1[/"<b>Letter {toy} is late</b>"/]:::out
     X2[/"<b>Letter {toy} is back, thank you</b>"/]:::out
   end
@@ -130,14 +124,8 @@ flowchart LR
   F_NEW_TOY ==>|adds| T_TOYS
   F_LEND ==>|adds| T_LOANS
   T_LOANS --> O_LATE
-  T_TOYS --> O_LATE
-  T_FAMILIES --> O_LATE
   T_LOANS --> O_TO_WRITE
-  T_TOYS --> O_TO_WRITE
-  T_FAMILIES --> O_TO_WRITE
   T_LOANS --> O_TO_CALL
-  T_TOYS --> O_TO_CALL
-  T_FAMILIES --> O_TO_CALL
   F_REMIND -->|makes| X1
   F_RETURN -->|makes| X2
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111

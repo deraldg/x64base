@@ -81,6 +81,8 @@ flowchart LR
     F_ASK(["<b>New order</b>"]):::form
     F_ADD(["<b>Add a line</b>"]):::form
     F_SEND(["<b>Send an order</b>"]):::form
+    F_NEW_SEED(["<b>A new kind of seed</b>"]):::form
+    F_NEW_BAG(["<b>A new bag</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_SEEDS[("<b>Seeds</b>")]:::kept
@@ -100,6 +102,8 @@ flowchart LR
   F_SEND ==>|changes| T_ORDERS
   F_SEND ==>|changes| T_BAGS
   F_SEND ==>|adds| T_PARCELS
+  F_NEW_SEED ==>|adds| T_SEEDS
+  F_NEW_BAG ==>|adds| T_BAGS
   T_ORDERS --> O_OPEN
   T_LINES --> O_OPEN
   T_BAGS --> O_LEFT_OVER
@@ -122,6 +126,8 @@ flowchart LR
     F_ASK(["<b>ASK</b><br/>reads SEEDS"]):::form
     F_ADD(["<b>ADD</b><br/>reads ORDERS, SEEDS"]):::form
     F_SEND(["<b>SEND</b><br/>reads LINES, SEEDS"]):::form
+    F_NEW_SEED(["<b>NEW_SEED</b>"]):::form
+    F_NEW_BAG(["<b>NEW_BAG</b><br/>reads SEEDS"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_SEEDS[("<b>SEEDS</b>")]:::kept
@@ -141,6 +147,8 @@ flowchart LR
   F_SEND ==>|changes| T_ORDERS
   F_SEND ==>|changes| T_BAGS
   F_SEND ==>|adds| T_PARCELS
+  F_NEW_SEED ==>|adds| T_SEEDS
+  F_NEW_BAG ==>|adds| T_BAGS
   T_ORDERS --> O_OPEN
   T_LINES --> O_OPEN
   T_BAGS --> O_LEFT_OVER
@@ -171,12 +179,16 @@ flowchart LR
   F_ASK(["<b>New order</b><br/>Member<br/>Seed, picked from a list<br/>Packets"]):::form
   F_ADD(["<b>Add a line</b><br/>Order, picked from a list<br/>Seed, picked from a list<br/>Packets"]):::form
   F_SEND(["<b>Send an order</b><br/>Order, picked from a list"]):::form
+  F_NEW_SEED(["<b>A new kind of seed</b><br/>Seed, such as CORN<br/>Name<br/>Price of a packet"]):::form
+  F_NEW_BAG(["<b>A new bag</b><br/>Seed, picked from a list<br/>Use by<br/>Packets"]):::form
   START -->|opens on| O_OPEN
   START -->|menu Reports| O_LEFT_OVER
   START -->|menu Reports| O_FROM_BAG
   O_OPEN -->|"button Write it down"| F_ASK
   O_OPEN -->|"button Add it"| F_ADD
   O_OPEN -->|"button Send it"| F_SEND
+  O_LEFT_OVER -->|"button Add it"| F_NEW_BAG
+  O_LEFT_OVER -->|"button Add it"| F_NEW_SEED
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -196,12 +208,16 @@ flowchart LR
   F_ASK(["<b>ASK</b><br/>MEMBER: text<br/>SEED: choice ALL_SEEDS<br/>QTY: number"]):::form
   F_ADD(["<b>ADD</b><br/>ORDER_NO: choice WAITING<br/>SEED: choice ALL_SEEDS<br/>QTY: number"]):::form
   F_SEND(["<b>SEND</b><br/>ORDER_NO: choice WAITING"]):::form
+  F_NEW_SEED(["<b>NEW_SEED</b><br/>SEED: text<br/>NAME: text<br/>PRICE: number"]):::form
+  F_NEW_BAG(["<b>NEW_BAG</b><br/>SEED: choice ALL_SEEDS<br/>USE_BY: date<br/>PACKETS: number"]):::form
   START -->|opens on| O_OPEN
   START -->|menu Reports| O_LEFT_OVER
   START -->|menu Reports| O_FROM_BAG
   O_OPEN -->|"button ASK"| F_ASK
   O_OPEN -->|"button ADD"| F_ADD
   O_OPEN -->|"button SEND"| F_SEND
+  O_LEFT_OVER -->|"button NEW_BAG"| F_NEW_BAG
+  O_LEFT_OVER -->|"button NEW_SEED"| F_NEW_SEED
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -415,6 +431,100 @@ flowchart TB
   n17 -.->|next row| n9
   n17 -->|no more| n18
   n18 --> n19
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-SEEDCLUB-NEW_SEED"></a>
+## A new kind of seed
+
+`DIAG-SEEDCLUB-NEW_SEED` Would you refuse this too?
+
+```mermaid
+flowchart TB
+  n1(["<b>A new kind of seed</b><br/>Seed, such as CORN<br/>Name<br/>Price of a packet"]):::form
+  n2{{"[Price of a packet] at least 0?"}}:::ask
+  n3["<b>Refused</b><br/>A price cannot be below 0"]:::no
+  n4["<b>Keep a new row in Seeds</b><br/>Seed = [Seed, such as CORN]<br/>Name<br/>Price = [Price of a packet]"]:::kept
+  n5(["<b>Done</b><br/>[Name] can be ordered, when there is a<br/>bag of it"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_SEED</b><br/>SEED: text<br/>NAME: text<br/>PRICE: money"]):::form
+  n2{{"{PRICE} at least 0?"}}:::ask
+  n3["<b>Refused</b><br/>A price cannot be below 0"]:::no
+  n4["<b>Keep a new row in SEEDS</b><br/>SEED = {SEED}<br/>NAME = {NAME}<br/>PRICE = {PRICE}"]:::kept
+  n5(["<b>Done</b><br/>{NAME} can be ordered, when there is a<br/>bag of it"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-SEEDCLUB-NEW_BAG"></a>
+## A new bag
+
+`DIAG-SEEDCLUB-NEW_BAG` Would you refuse this too?
+
+```mermaid
+flowchart TB
+  n1(["<b>A new bag</b><br/>Seed<br/>Use by<br/>Packets"]):::form
+  n2{{"[Packets] more than 0?"}}:::ask
+  n3["<b>Refused</b><br/>An empty bag is no help"]:::no
+  n4["<b>Keep a new row in Bags</b><br/>Bag = the next number<br/>Seed<br/>Use by<br/>Packets"]:::kept
+  n5(["<b>Done</b><br/>Bag [the new number] has [Packets]<br/>packets of [Seed]"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_BAG</b><br/>SEED: text<br/>USE_BY: date<br/>PACKETS: whole"]):::form
+  n2{{"{PACKETS} more than 0?"}}:::ask
+  n3["<b>Refused</b><br/>An empty bag is no help"]:::no
+  n4["<b>Keep a new row in BAGS</b><br/>BAG = the next number<br/>SEED = {SEED}<br/>USE_BY = {USE_BY}<br/>PACKETS = {PACKETS}"]:::kept
+  n5(["<b>Done</b><br/>Bag {new BAGS.BAG} has {PACKETS}<br/>packets of {SEED}"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111

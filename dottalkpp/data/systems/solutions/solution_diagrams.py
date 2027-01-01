@@ -268,10 +268,11 @@ def flow(s, dev):
     out += ["  end", f"  subgraph KEPT[{label(head='What is kept')}]"]
     out += [f"    T_{t}[({label(head=t if dev else plain(t))})]:::kept" for t in s.tables]
     out += ["  end", f"  subgraph OUT[{label(head='What comes out')}]"]
-    arrows, changed = [], {t for _f, t in writes}
+    # a list of plain things, such as books, that forms only add to: its lines would cross all the others, so the boxes that use it name it instead
+    arrows, changed = [], {t for (_f, t), verbs in writes.items() if s.tables[t]["fks"] or set(verbs) != {VERBS["INSERT"]}}
     for (n, title, *_), r in zip(s.pages, s.lists):
         of = tables_of(s.expanded(r["sql"]), s)
-        drawn = [t for t in of if t in changed] or of          # a table that no form changes is named in the box: its lines would cross all the others
+        drawn = [t for t in of if t in changed] or of
         out.append(f"    O_{n}[{label(*(['with ' + ', '.join(t if dev else plain(t) for t in of if t not in drawn)] if len(drawn) < len(of) else []), head=n if dev else title)}]:::out")
         arrows += [f"  T_{t} --> O_{n}" for t in drawn]
     out += [f"    X{i}[/{label(head=what + ' ' + (f if dev else HOLE.sub(lambda m: '[' + s.plan[form]['boxes'].get(m[1], dict(ask=m[1]))['ask'] + ']', f)))}/]:::out" for i, (form, what, f) in enumerate(files, 1)]

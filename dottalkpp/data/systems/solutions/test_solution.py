@@ -65,6 +65,14 @@ IN_SQL = SHELF[:SHELF.index("process:")] + """process:
     do:
       - UPDATE LOANS SET BACK = {DAY} WHERE LOAN = {LOAN}
     say: Loan {LOAN} is back
+  NEW_BOOK:
+    do:
+      - INSERT INTO BOOKS (BOOK, TITLE, AUTHOR) VALUES ({BOOK}, {TITLE}, {AUTHOR})
+    say: "{TITLE} is on the shelf"
+  NEW_READER:
+    do:
+      - INSERT INTO READERS (READER, NAME) VALUES ({READER}, {NAME})
+    say: "{NAME} may borrow now"
 
 """ + SHELF[SHELF.index("# ---- OUTPUT"):]
 ENGINE = Path(sys.argv.pop(sys.argv.index("--engine") + 1)).resolve() if "--engine" in sys.argv else None
@@ -227,10 +235,9 @@ class Drawings(Case):
         self.assertIn("LOANS", dev)
 
     def test_an_anchor_stays(self):
-        gone = SHELF[:SHELF.index("  RETURN:", SHELF.index("process:"))] + SHELF[SHELF.index("# ---- OUTPUT"):]
-        gone = re.sub(r"(?m)^  RETURN:\n(    .*\n)+", "", gone)
+        gone = re.sub(r"(?m)^  RETURN:\n(    .*\n)+", "", SHELF)
         gone = re.sub(r"(?m)^.*do: RETURN.*\n", "", gone)
-        gone = gone.replace("buttons: [LEND, RETURN]", "buttons: [LEND]")
+        gone = gone.replace("buttons: [LEND, RETURN, ", "buttons: [LEND, ")
         first = self.drawn(SHELF)[1]
         _all, second, _page = self.drawn(gone)
         again = self.drawn(gone)[1]
@@ -242,7 +249,7 @@ class Drawings(Case):
         self.assertEqual((again, back), (second, first))
 
     def test_lines_are_kept_apart(self):
-        """LOANS and WAITING both point at TOOLS and NEIGHBORS: one on each side. A table no form changes is named in the output's box."""
+        """LOANS and WAITING both point at TOOLS and NEIGHBORS: one on each side. A plain list that forms at most add to is named in the output's box."""
         s = solution.Solution(HERE / "tool_shed" / "solution.yaml")
         drawn = {a: ours for a, _t, _q, ours, _dev in solution_diagrams.drawings(s)}
         self.assertRegex(drawn["DIAG-TOOLSHED-DATA"], r"(?m)^  LOANS ---.* TOOLS$")
@@ -623,7 +630,7 @@ class Mistakes(Case):
             with self.subTest(new):
                 self.assertIn(words, "\n".join(self.read(broken(old, new, SHED)).problems))
         # a word that both ways give, of one kind, is known after them. One that only one way gives is not
-        a = SHED.index('    - total: {line: WAITING'); b = SHED.index("\noutput:")
+        a = SHED.index('    - total: {line: WAITING'); b = SHED.index("  NEW_TOOL:\n    - store")
         rest = ('    - decide:\n        if: "{which} is T1"\n        then:\n          - calculate: {n: "1 + 1", m: "2"}\n        else:\n          - calculate: {n: "5"}\n    - say: "%s"\n')
         self.assertEqual(self.read(SHED[:a] + rest % "{n}" + SHED[b:]).problems, [])
         self.assertIn("{m} is nothing here", "\n".join(self.read(SHED[:a] + rest % "{m}" + SHED[b:]).problems))
@@ -643,7 +650,7 @@ class Cases(Case):
         return n, out.getvalue()
 
     def test_the_example_goes_as_expected(self):
-        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (SHED, 15), (OLD, 12), (PURSE, 13), (TOYS, 14):
+        for text, cases in (SHELF, 16), (IN_SQL, 16), (ART, 24), (SEEDS, 23), (SHED, 19), (OLD, 16), (PURSE, 13), (TOYS, 14):
             n, said = self.wrong(text)
             self.assertEqual(n, 0, said)
             self.assertEqual(said.count("ok    case"), cases)
@@ -696,10 +703,10 @@ class Cases(Case):
         form = "  RETURN:\n    title: Book came back"
         text = broken(form, "  ADD:\n    title: New book\n    boxes:\n      BOOK: {ask: Number, type: text}\n      TITLE: {ask: Title, type: text}\n" + form)
         text = text.replace("process:\n", "process:\n  ADD:\n    do:\n      - INSERT INTO BOOKS (BOOK, TITLE, AUTHOR) VALUES ({BOOK}, {TITLE}, 'x')\n    say: \"{TITLE} is new\"\n")
-        text += (f'  - {{do: ADD, with: {{BOOK: B007, TITLE: "{nasty}"}}, get: done}}\n'
-                 f'  - {{see: POPULAR, where: {{BOOK: B007}}, shows: {{TITLE: "{nasty}"}}}}\n'
-                 "  - {see: POPULAR, rows: 7}\n"
-                 "  - {do: ADD, with: {BOOK: B007, TITLE: Again}, get: refused, because: already one}\n"
+        text += (f'  - {{do: ADD, with: {{BOOK: B010, TITLE: "{nasty}"}}, get: done}}\n'
+                 f'  - {{see: POPULAR, where: {{BOOK: B010}}, shows: {{TITLE: "{nasty}"}}}}\n'
+                 "  - {see: POPULAR, rows: 8}\n"
+                 "  - {do: ADD, with: {BOOK: B010, TITLE: Again}, get: refused, because: already one}\n"
                  "  - {do: ADD, with: {BOOK: B00008, TITLE: Long}, get: refused, because: can be 4 letters}\n")
         n, said = self.wrong(text)
         self.assertEqual(n, 0, said)
@@ -835,7 +842,7 @@ class Cases(Case):
     def test_a_key_that_is_not_there(self):
         text = SHELF.replace("READER: {ask: Reader, pick: ALL_READERS}", "READER: {ask: Reader, type: text}").replace(", name: READERS.NAME", "").replace("{name}", "R")
         text += "  - {do: LEND, with: {BOOK: B001, READER: R077}, get: refused, because: There is no READER R077 in READERS}\n"
-        text = text.replace("because: already out", "because: out").replace("{NAME: Cora Example, ", "{")
+        text = text.replace("because: already out", "because: out").replace("{NAME: Cora Example, ", "{").replace("because: Eli Example has", "because: R has")
         n, said = self.wrong(text)
         self.assertEqual(n, 0, said)
 
