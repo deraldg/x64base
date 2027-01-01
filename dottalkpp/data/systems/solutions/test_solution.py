@@ -42,6 +42,7 @@ SHED = (HERE / "tool_shed" / "solution.yaml").read_text(encoding="utf-8")
 PURSE = (HERE / "shared_purse" / "solution.yaml").read_text(encoding="utf-8")
 TOYS = (HERE / "toy_library" / "solution.yaml").read_text(encoding="utf-8")
 OLD = (HERE / "old_library" / "solution.yaml").read_text(encoding="utf-8")
+CALENDAR = (HERE / "case_calendar" / "solution.yaml").read_text(encoding="utf-8")
 # the same rules as SQL, which a file may hold too
 IN_SQL = SHELF[:SHELF.index("process:")] + """process:
   LEND:
@@ -210,6 +211,14 @@ class NewFiles(Case):
             with self.subTest(new):
                 self.assertIn(words, "\n".join(self.read(broken(old, new, OLD)).problems))
 
+    def test_the_case_calendar_has_no_place_for_words(self):
+        """It is about children. No form may take words, and only the tables of things to pick from have room for any."""
+        s = self.read(CALENDAR)
+        self.assertEqual(s.problems, [])
+        self.assertEqual([(f, b) for f, plan in s.plan.items() for b, box in plan["boxes"].items() if box["kind"] == "text" and not box["choice"]], [])
+        room = {t for t, d in s.tables.items() for c in d["cols"] if c[1].startswith("C") and not any(c[0] in fk[0] for fk in d["fks"])}
+        self.assertEqual(room, {"TREES", "CLOCK", "KINDS"})
+
 
 class Drawings(Case):
     """What a person sees is checked by looking. This checks that the drawings keep to the file, and that anchors last."""
@@ -223,7 +232,7 @@ class Drawings(Case):
         return {a: (ours, dev) for a, _t, _q, ours, dev in solution_diagrams.drawings(s)}, (folder / "diagrams.md").read_text(encoding="utf-8"), page
 
     def test_the_kept_drawings_are_the_ones_of_the_file(self):
-        for name in ("book_shelf", "art_room", "seed_club", "old_library", "tool_shed", "shared_purse", "toy_library"):
+        for name in ("book_shelf", "art_room", "seed_club", "old_library", "tool_shed", "shared_purse", "toy_library", "case_calendar"):
             s = solution.Solution(HERE / name / "solution.yaml")
             kept = (HERE / name / "diagrams.md").read_text(encoding="utf-8")
             self.assertEqual(solution_diagrams.as_md(s, solution_diagrams.drawings(s), kept), kept, f"{name}/diagrams.md is behind: solution.py {name} --draw")
@@ -838,6 +847,18 @@ class Cases(Case):
         rows = "".join(f"      - [{n}, 3, PEAS, 1]\n" for n in range(5, 506))
         text = SEEDS.replace("      - [4, 2, PEAS, 2]\n", "      - [4, 2, PEAS, 2]\n" + rows).replace("because: has no lines", "because: can go through 500")
         self.assertIn("ok    case 11", self.wrong(text)[1])
+
+    def test_a_number_that_was_taken_away_is_not_given_again(self):
+        """The newest row on the waiting list goes, and somebody else goes on it. The engine keeps the number of a row that is gone."""
+        text = SHED[:SHED.index("try:")] + """try:
+  - {do: BORROW, with: {TOOL: T1, NEIGHBOR: N2}, get: done, because: on the list}
+  - {do: RETURN, with: {LOAN: 1}, get: done}
+  - {do: BORROW, with: {TOOL: T1, NEIGHBOR: N2}, get: done, because: Ben Example has}
+  - {do: BORROW, with: {TOOL: T1, NEIGHBOR: N3}, get: done, because: on the list}
+  - {see: LIST, where: {NAME: Cora Example}, shows: {WAIT: 2, HELD: ""}}
+"""
+        n, said = self.wrong(text)
+        self.assertEqual(n, 0, said)
 
     def test_a_key_that_is_not_there(self):
         text = SHELF.replace("READER: {ask: Reader, pick: ALL_READERS}", "READER: {ask: Reader, type: text}").replace(", name: READERS.NAME", "").replace("{name}", "R")

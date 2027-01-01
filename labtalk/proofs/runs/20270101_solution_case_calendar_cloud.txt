@@ -1,0 +1,110 @@
+# ./solution.run.sh case_calendar --check, Linux cloud container, 2027-01-01T02:49:10Z, base 353d46a0e
+Case calendar: 8 tables kept, 13 input forms, 20 reasons to refuse, 3 outputs, 60 cases
+  drawn  dottalkpp/data/systems/solutions/case_calendar/app/diagrams.html
+  ok    TREES starts with 12 rows
+  ok    CLOCK starts with 28 rows
+  ok    KINDS starts with 4 rows
+  ok    SIZES starts with 8 rows
+  ok    CASES starts with 2 rows
+  ok    CHILDREN starts with 3 rows
+  ok    EVENTS starts with 7 rows
+  ok    SEEN starts with 3 rows
+  ok    output COMING can be asked: 4 rows
+  ok    output MINE can be asked: 3 rows
+  ok    output LOG can be asked: 3 rows
+  ok    choices FREE_TREES can be asked: 10 rows
+  ok    choices OPEN_CASES can be asked: 2 rows
+  ok    choices CLOSED_CASES can be asked: 0 rows
+  ok    choices SIZES can be asked: 8 rows
+  ok    choices CHILDREN can be asked: 3 rows
+  ok    choices TIMES can be asked: 28 rows
+  ok    choices TO_DO can be asked: 4 rows
+  ok    case 1: COMING shows 4 rows
+  ok    case 2: COMING shows EVENT 6, WHAT is Visit, SHOWN is 3:30 pm, DAYS is 5, WATCH is SAME TIME
+  ok    case 3: COMING shows EVENT 5, WHAT is Report due, WATCH is empty
+  ok    case 4: MINE shows TREE Cedar, LAST is today-35, SEE_BY is today-5, STATE is VISIT LATE
+  ok    case 5: MINE shows TREE Maple, NR 2, SEE_BY is today+6, VISIT is today+5, COURT is today+17, REPORT is today+3, STATE is ok
+  ok    case 6: MOVE 7, today+5, 09:00: done. Moved to 2027-01-06. Nothing else starts at that time.
+  ok    case 7: COMING shows EVENT 6, WATCH is same day
+  ok    case 8: MOVE 7, today+6: done. Moved to 2027-01-07. Nothing else starts at that time.
+  ok    case 9: COMING shows EVENT 6, WATCH is empty
+  ok    case 10: MOVE 7, today-1: refused. The new day is over already
+  ok    case 11: MOVE 5, today+4, 09:00: refused. A report has a day, and no time
+  ok    case 12: MOVE 4, today+24: done. Moved to 2027-01-25. The report is now due 2027-01-11: ask whether that is right. Nothing else starts at that time.
+  ok    case 13: COMING shows EVENT 5, DAY is today+10
+  ok    case 14: COURT 2, today+24, 09:30: done. Court for Cedar on 2027-01-25, report due 2027-01-11. WATCH OUT: something else starts at that time.
+  ok    case 15: MINE shows TREE Cedar, COURT is today+24, REPORT is today+10
+  ok    case 16: COURT 2, today+50, 09:30, today+51: refused. The report would be due after the court day
+  ok    case 17: COURT 2, today+50, 09:30, today+30: done. Court for Cedar on 2027-02-20, report due 2027-01-31. Nothing else starts at that time.
+  ok    case 18: COMING shows EVENT 11, DAY is today+30
+  ok    case 19: CANCEL 10: done. It is off. So is the report for it.
+  ok    case 20: COMING shows 6 rows
+  ok    case 21: CANCEL 1: refused. It was done, so it stays
+  ok    case 22: VISIT 2, today-400, 10:00: refused. 2025-11-27 is long ago. Look at the year
+  ok    case 23: VISIT 2, today, 10:00: done. Visit for Cedar on 2027-01-01. Nothing else starts at that time.
+  ok    case 24: DONE 12, today+1: refused. That day has not come yet
+  ok    case 25: DONE 12, 90, 30: done. Done.
+  ok    case 26: DONE 12: refused. That was done already
+  ok    case 27: MINE shows TREE Cedar, LAST is today, SEE_BY is today+30, STATE is plan a visit
+  ok    case 28: DONE 6, today, 3: refused. That child is in another case
+  ok    case 29: DONE 6, today, 1: done. Done.
+  ok    case 30: MINE shows TREE Maple, NR 1, LAST is today
+  ok    case 31: MINE shows TREE Maple, NR 2, LAST is today-24, STATE is plan a visit
+  ok    case 32: DONE 7, 30: done. Done. No next meeting is planned yet.
+  ok    case 33: MEET today+30, 09:00: done. Supervisor meeting on 2027-01-31. Nothing else starts at that time.
+  ok    case 34: HOURS today-1: done. From 2026-12-31 to 2027-01-01: 2 hours and 30 miles
+  ok    case 35: HOURS today-24, today-21: done. From 2026-12-08 to 2026-12-11: 1.25 hours and 18 miles
+  ok    case 36: HOURS today, today-1: refused. The first day is after the last
+  ok    case 37: NEW_CASE Maple, 1: refused. You have a case Maple already
+  ok    case 38: NEW_CASE Oak, 2, today-31: done. Oak is a case of yours. That makes 3 open.
+  ok    case 39: MINE shows TREE Oak, LAST is empty, STATE is VISIT LATE
+  ok    case 40: REPORT 3, today-1: done. Report for Oak due 2026-12-31
+  ok    case 41: MINE shows TREE Oak, STATE is REPORT LATE
+  ok    case 42: NEW_CHILD 3: done. Oak has a child 3 now
+  ok    case 43: MINE shows 6 rows
+  ok    case 44: CHILD_OUT 4: done. Child 1 is out. The others stay.
+  ok    case 45: CHILD_OUT 4: refused. That child was out already
+  ok    case 46: CHILD_OUT 3: refused. It is the last child of the case. Close the case
+  ok    case 47: VISIT 3, today, 16:00: done. Visit for Oak on 2027-01-01. Nothing else starts at that time.
+  ok    case 48: DONE 15, 60: done. Done.
+  ok    case 49: MINE shows TREE Oak, NR 2, LAST is today
+  ok    case 50: FORGET 3, Y: refused. Close the case first
+  ok    case 51: CLOSE_CASE 3: refused. Oak still has 1 open in the calendar. Say they are done, or call them off
+  ok    case 52: DONE 14: done. Done.
+  ok    case 53: CLOSE_CASE 3: done. Oak is closed. Give your notes back the way your program wants.
+  ok    case 54: CLOSE_CASE 3: refused. That case was closed already
+  ok    case 55: FORGET 3: refused. Give your notes and hours to your program first
+  ok    case 56: FORGET 3, Y: done. Oak is out, with 2 days of the calendar.
+  ok    case 57: MINE shows 3 rows
+  ok    case 58: NEW_CASE Oak, 1: done. Oak is a case of yours. That makes 3 open.
+  ok    case 59: VISIT 4, today+2, 10:00: done. Visit for Oak on 2027-01-03. Nothing else starts at that time.
+  ok    case 60: LOG shows 6 rows
+All went as expected
+return code 0
+
+# the same without the fix in solution_work.py: the number of a removed row was given again
+  WRONG case 23: VISIT 2, today, 10:00: refused. There is already one with the number 10
+         you expected done
+  WRONG case 24: DONE 12, today+1: refused. There is no was for what was picked
+         you expected refused, because: has not come yet
+
+# the other solutions, with the fix
+Classroom book shelf: 3 tables kept, 4 input forms, 4 reasons to refuse, 2 outputs, 16 cases
+All went as expected
+Art room paint: 3 tables kept, 6 input forms, 7 reasons to refuse, 2 outputs, 24 cases
+All went as expected
+Seed club: 5 tables kept, 5 input forms, 7 reasons to refuse, 3 outputs, 23 cases
+All went as expected
+Tool shed: 4 tables kept, 4 input forms, 3 reasons to refuse, 2 outputs, 19 cases
+All went as expected
+Library from old files: 3 tables kept, 6 input forms, 4 reasons to refuse, 3 outputs, 16 cases
+All went as expected
+Shared purse: 2 tables kept, 3 input forms, 6 reasons to refuse, 1 outputs, 13 cases
+All went as expected
+Toy library: 3 tables kept, 5 input forms, 2 reasons to refuse, 3 outputs, 14 cases
+All went as expected
+
+# test_solution.py --engine
+Ran 50 tests in 48.135s
+
+OK

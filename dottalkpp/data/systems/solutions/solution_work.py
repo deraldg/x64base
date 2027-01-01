@@ -166,7 +166,7 @@ class Desk(app_desk.Desk):
         trial = not home.is_relative_to(self.app)
         files = Files((home if trial else self.app) / "out", office.data)       # a case is tried on a copy, and its files go away with it
         letters = Letters((home if trial else self.app) / "outbox")
-        ask = lambda select: office.data.ask(select, [q for q, _rows in noted])  # noqa: E731
+        ask = lambda select: [[None if v == "<UNMATCHED>" else v for v in row] for row in office.data.ask(select, [q for q, _rows in noted])]  # noqa: E731
         for name, box in boxes.items():
             typed = self[name].strip() or box["if_empty"]
             if not typed and box["needed"]:
@@ -179,7 +179,7 @@ class Desk(app_desk.Desk):
             name = m[1]
             if name.startswith("new ") and name not in known:
                 table, column = name[4:].split(".")
-                known[name] = int(float(ask(f"SELECT MAX({column}) FROM {table}")[0][0] or 0)) + 1
+                known[name] = max(int(float(ask(f"SELECT MAX({column}) FROM {table}")[0][0] or 0)), highest(office.data, table, column)) + 1
             return f"{day_of(name):%Y%m%d}" if name.startswith("today") else known[name]
 
         def work_out(tree):
@@ -297,6 +297,13 @@ class Desk(app_desk.Desk):
         finally:
             files.drop()
             letters.drop()
+
+
+def highest(data, table, column):
+    """The highest number in the table's file. A row that was taken away keeps its number there until the table is packed, because RECALL can bring
+    it back, and the engine gives that number to nobody else. SQL does not show such rows, so this asks with the engine's own MAX."""
+    said = data.run(["SET MODE NATIVE", f"SELECT {data.tables.index(table) + 1}", *(f"MAX {column} {which}DELETED" for which in ("", "NOT ")), "SET MODE SQL"], None)
+    return max((int(float(m[1])) for line in said if (m := re.fullmatch(r"(?:\. )?(\d+(?:\.\d+)?)", line.strip()))), default=0)
 
 
 def main(app: Path) -> int:

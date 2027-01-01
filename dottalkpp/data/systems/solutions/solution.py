@@ -578,7 +578,7 @@ def short(text):
 
 def shown(v):
     """One spelling for what the engine shows and what a case expects."""
-    v = "" if v is None else str(v).strip()
+    v = "" if v is None or v == "<UNMATCHED>" else str(v).strip()      # what a LEFT JOIN did not find. The window shows it as empty
     if day := day_of(v):
         return f"{day:%Y%m%d}"
     return f"{float(v):g}" if re.fullmatch(r"-?\d{1,15}(\.\d+)?", v) and not re.fullmatch(r"0\d+", v) else v
