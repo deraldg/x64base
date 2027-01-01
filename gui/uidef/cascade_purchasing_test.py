@@ -25,7 +25,7 @@ DATA = ROOT / "dottalkpp/data"
 ERP = DATA / "systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
-from cascade_production import Shop  # noqa: E402
+from cascade_materials import Keeper  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 
 failures = 0
@@ -56,7 +56,7 @@ if len(sys.argv) > 1:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Shop.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Keeper.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))

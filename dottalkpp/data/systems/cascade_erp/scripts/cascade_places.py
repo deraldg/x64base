@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: cascade_erp
+# layer: tool
+# owns: which bin and which lot Cascade V2's goods are in, and which ones leave when goods leave
+# project: project.x64base.runtime
+# lane: AIF-105
+# owner: member.derald
+# status: experimental
+# invoked_by: cascade_supply.py; cascade_purchasing.py; cascade_sales.py; cascade_production.py; cascade_materials.py
+"""Bins and lots, under the stock of every module. Stock_Levels (V1's) says how many of an item a warehouse has. Stock_Places says where they are.
+
+  A PLACE         an item in a warehouse, in a bin, of a lot. The bin or the lot may be empty, not both.
+  NOT PUT AWAY    what Stock_Levels has more than the places add up to. Goods that come in start here, until somebody puts them away.
+  WHAT LEAVES     when a step takes goods off a shelf, whatever module it is of, they come out of the lot that expires first, then bins without a
+                  lot, which are the oldest, then lots that do not expire, the oldest first, and last what is not put away. That is a rule: nobody scanned it.
+  ON HOLD         a lot that is on hold, or that expired before the day of the step, does not leave. It counts as if it were not there.
+  WHAT IS MADE    is a lot by itself, with the number of its work order. Nobody types it.
+  THE TRAIL       every movement into or out of a place is a row of Stock_Trail, with the paper it was for. So a lot can be followed to the
+                  work order it went into, to the lot that was made of it, and on to the customers who have it: went().
+
+That a movement of stock names its lot and its place, and that a difference has a reason, we learned from Apache OFBiz (see CREDITS.md). None of its code is used.
+"""
+from __future__ import annotations
+
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from company_kit.steps import Refused  # noqa: E402
+
+SMALL = 0.0000005                           # half of the last decimal a quantity has
+
+
+def num(text):
+    return float(text or 0)
+
+
+def whole(text):
+    return None if text in (None, "") else int(float(text))
+
+
+class Places:
+    """What every module needs of bins and lots. It needs self.ask."""
+    T = [f"CASCADE_{t}" for t in ("Bins", "Lots", "Stock_Places", "Stock_Trail")]
+
+    def places_of(self, where=""):
+        """Every place that has goods in it, or had them once."""
+        # a LEFT JOIN that finds nothing would print as <UNMATCHED>
+        names = ("id", "item", "wh", "bin", "lot", "qty", "bin_code", "lot_no", "state", "expires")
+        rows = self.ask("SELECT p.Place_ID, p.Item_ID, p.Warehouse_ID, p.Bin_ID, p.Lot_ID, p.Qty_Here, COALESCE(b.Bin_Code, '') AS Bin, COALESCE(l.Lot_Number, '') AS Lot, COALESCE(l.Status, '') AS State, COALESCE(l.Expiry_Date, '') AS Expires FROM CASCADE_Stock_Places p "
+                        f"LEFT JOIN CASCADE_Bins b ON b.Bin_ID = p.Bin_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = p.Lot_ID {where} ORDER BY Place_ID")
+        return [dict(zip(names, (whole(r[0]), whole(r[1]), whole(r[2]), whole(r[3]) or None, whole(r[4]) or None, num(r[5]), *(x or "" for x in r[6:])))) for r in rows]
+
+    @staticmethod
+    def blocked(place, day=None):
+        """Why nothing may leave from a place, or nothing."""
+        if place["state"] == "HOLD":
+            return f"lot {place['lot_no']} is on hold"
+        if day and place["expires"] and place["expires"] < str(day):
+            return f"lot {place['lot_no']} expired on {place['expires']}"
+        return ""
+
+    def held(self, day=None):
+        """{(item, warehouse): how many may not leave}"""
+        out = defaultdict(float)
+        for p in self.places_of("WHERE p.Lot_ID > 0"):
+            if self.blocked(p, day):
+                out[p["item"], p["wh"]] += p["qty"]
+        return out
+
+    def taken(self, outs, day):
+        """Goods leave: outs is [(item, warehouse, how many, unit cost, the kind of paper, its key)]. Returns ([(place, had, has)], [rows of Stock_Trail])."""
+        if not outs:
+            return [], []
+        mine, trail = defaultdict(list), []
+        for p in self.places_of():
+            mine[p["item"], p["wh"]].append(dict(p, had=p["qty"]))
+        shelf = {(whole(i), whole(w)): num(q) for i, w, q in self.ask("SELECT Item_ID, Warehouse_ID, Qty_OnHand FROM CASCADE_Stock_Levels")}
+        free = {}
+        for key in {(o[0], o[1]) for o in outs}:
+            stuck = [p for p in mine[key] if self.blocked(p, day) and p["qty"] > SMALL]
+            free[key] = (shelf.get(key, 0.0) - sum(p["qty"] for p in stuck), stuck)
+            mine[key] = sorted((p for p in mine[key] if not self.blocked(p, day)), key=lambda p: (p["expires"] or "9999", p["lot"] or 0, p["id"]))
+        for item, wh, qty, cost, paper, ref in outs:
+            left, stuck = free[item, wh]
+            if qty > left + SMALL and stuck:
+                sku = self.ask(f"SELECT SKU FROM CASCADE_Items WHERE Item_ID = {item}")[0][0]
+                raise Refused(f"{max(0.0, left):g} of {sku} may leave, not {qty:g}: " + ", ".join(dict.fromkeys(self.blocked(p, day) for p in stuck)))
+            free[item, wh] = (left - qty, stuck)
+            for p in mine[item, wh]:
+                part = round(min(qty, p["qty"]), 6)
+                if part > SMALL:
+                    p["qty"], qty = round(p["qty"] - part, 6), round(qty - part, 6)
+                    trail.append(self.track(p, -part, cost, day, "TAKEN", paper, ref))
+        return [(p["id"], p["had"], p["qty"]) for ps in mine.values() for p in ps if p["had"] != p["qty"]], trail
+
+    def went(self, lot, deep="  ", seen=()):
+        """Where a lot has gone, in lines: to customers, and into what was made of it, and where that has gone."""
+        out = []
+        for paper, ref, qty in self.ask(f"SELECT Reference_Type, Reference_ID, SUM(Qty) AS Q FROM CASCADE_Stock_Trail WHERE Lot_ID = {lot} AND What = 'TAKEN' GROUP BY Reference_Type, Reference_ID ORDER BY Reference_Type, Reference_ID"):
+            if paper == "SO":
+                no, name = self.ask(f"SELECT o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID WHERE o.SO_ID = {whole(ref)}")[0]
+                out.append(f"{deep}{-num(qty):g} to {name}, {no}")
+            elif paper == "WO":
+                out.append(f"{deep}{-num(qty):g} into {self.ask(f'SELECT WO_Number FROM CASCADE_Work_Orders WHERE WO_ID = {whole(ref)}')[0][0]}")
+                for n, no, sku in self.ask(f"SELECT DISTINCT l.Lot_ID, l.Lot_Number, i.SKU FROM CASCADE_Stock_Trail t JOIN CASCADE_Lots l ON l.Lot_ID = t.Lot_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE t.What = 'MADE' AND t.Reference_Type = 'WO' AND t.Reference_ID = {whole(ref)}"):
+                    if (n := whole(n)) not in (lot, *seen):
+                        here = sum(p["qty"] for p in self.places_of(f"WHERE p.Lot_ID = {n}"))
+                        out += [f"{deep}  which made lot {no} of {sku}: {here:g} are here", *self.went(n, deep + "    ", (*seen, lot))]
+        return out
+
+    @staticmethod
+    def track(p, qty, cost, day, what, paper=None, ref=None, why=None, who=None):
+        """A row of Stock_Trail. p: item, wh, bin and lot."""
+        return dict(Item_ID=p["item"], Warehouse_ID=p["wh"], Bin_ID=p["bin"], Lot_ID=p["lot"], Qty=qty, Unit_Cost=cost, Trail_Date=str(day), What=what, Reference_Type=paper, Reference_ID=ref, Reason_ID=why, Employee_ID=who)

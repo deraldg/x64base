@@ -154,7 +154,8 @@ class Seller(Office):
             raise Refused("The tracking number can be 13 letters long")
 
         # what is on the shelves, and how many of each line go
-        shelf = {(whole(i), whole(w)): [whole(s), num(q), num(q)] for s, i, w, q in self.ask("SELECT Stock_ID, Item_ID, Warehouse_ID, Qty_OnHand FROM CASCADE_Stock_Levels")}
+        held = self.held(day)               # lots that may not leave
+        shelf = {(whole(i), whole(w)): [whole(s), num(q), num(q), held.get((whole(i), whole(w)), 0.0)] for s, i, w, q in self.ask("SELECT Stock_ID, Item_ID, Warehouse_ID, Qty_OnHand FROM CASCADE_Stock_Levels")}
         here = ", ".join(places[w][1] for w in use if w in places)
         if line is not None and line not in [x["id"] for x in lines]:
             raise Refused(f"That line is not on {no}")
@@ -164,12 +165,12 @@ class Seller(Office):
             if (packed or line == x["id"]) and not (0 <= want <= x["left"] + SMALL and (packed or want > 0)):
                 raise Refused(f"{x['left']:g} of {x['sku']} are still to go on {no}, not {want:g}")
             found = [(w, shelf[x["item"], w]) for w in use if (x["item"], w) in shelf]
-            have = sum(max(0.0, s[2]) for _w, s in found)
+            have = sum(max(0.0, s[2] - s[3]) for _w, s in found)
             if (packed or line is not None) and have < want - SMALL:
                 raise Refused(f"{x['sku']}: {want:g} to send and {have:g} in {here}")
             take = sent[x["id"]] = min(want, have)
             for w, s in found:
-                part = min(take, max(0.0, s[2]))
+                part = min(take, max(0.0, s[2] - s[3]))
                 if part > SMALL:
                     s[2], take = s[2] - part, take - part
                     moves[x["id"], w] = (x, part)
@@ -187,7 +188,7 @@ class Seller(Office):
         step, said = Step(), []
         for (_n, w), (x, part) in moves.items():
             step.add("Inventory_Movements", Item_ID=x["item"], Warehouse_ID=w, Movement_Type="ISSUE", Qty=-part, Unit_Cost=x["cost"], Reference_Type="SO", Reference_ID=order, Movement_Date=str(day))
-        for stock, had, now in shelf.values():
+        for stock, had, now, _held in shelf.values():
             if had != now:
                 step.change("Stock_Levels", "Stock_ID", stock, Qty_OnHand=(had, round(now, 6)))
         for x in lines:

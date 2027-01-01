@@ -49,6 +49,16 @@
    }
   },
   {
+   "name": "Lot_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Lot ID",
+    "domain": "KEY"
+   }
+  },
+  {
    "name": "Qty_Expected",
    "type": "N",
    "length": 20,
@@ -66,6 +76,34 @@
    "display": {
     "caption": "Qty counted",
     "domain": "QTY"
+   }
+  },
+  {
+   "name": "Counted_Date",
+   "type": "C",
+   "length": 10,
+   "display": {
+    "caption": "Counted date"
+   }
+  },
+  {
+   "name": "Employee_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Employee ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "Reason_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Reason ID",
+    "domain": "KEY"
    }
   }
  ]

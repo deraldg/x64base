@@ -12,3 +12,4 @@ Account_ID,Account_Code,Account_Name,Account_Type,Normal_Balance,Parent_ID,Activ
 11,5200,Materials Expense,EXPENSE,DEBIT,,1
 12,5300,Manufacturing Overhead,EXPENSE,DEBIT,,1
 13,2050,Goods Not Yet Invoiced,LIABILITY,CREDIT,,1
+14,5400,Stock Differences,EXPENSE,DEBIT,,1

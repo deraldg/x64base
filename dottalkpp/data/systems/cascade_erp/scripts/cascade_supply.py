@@ -13,7 +13,8 @@
 make_plan() is the planning itself, with no database in it. Supply reads the tables, writes what a step decides, and says
 what it did. Every rule, in order:
 
-  WHAT WE HAVE    stock on hand in every warehouse but the quality hold (code QA). Qty_Committed and Qty_OnOrder of
+  WHAT WE HAVE    stock on hand in every warehouse but the quality hold (code QA), without the lots that are on hold or have
+                  expired (cascade_places.py). Qty_Committed and Qty_OnOrder of
                   Stock_Levels are not used: in V1's rows they do not agree with its own orders.
   WHAT IS COMING  the rest of each open purchase order and work order, and goods on the road between warehouses. One that
                   arrives after it is needed still counts, and the plan says to ask for it sooner.
@@ -39,23 +40,15 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from cascade_places import SMALL, Places, num, whole  # noqa: E402
 from company_kit.steps import Refused, as_day, literal  # noqa: E402
 
 TABLES = ("Items", "Warehouses", "Stock_Levels", "Inventory_Movements", "BOM_Headers", "BOM_Details", "Routings", "Vendors", "Vendor_Items",
           "Sales_Orders", "SO_Lines", "Purchase_Orders", "PO_Lines", "Work_Orders", "WO_Materials", "WO_Operations",
           "Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads")
 HOLD = "QA"                                 # the warehouse whose stock may not be used
-SMALL = 0.0000005                           # half of the last decimal a quantity has
 WEEKS = (1, 8, 15, 22)
 SALE_DONE, PO_DONE, WO_DONE = ("SHIPPED", "CLOSED", "CANCELLED"), ("RECEIVED", "CLOSED", "CANCELLED"), ("COMPLETED", "CLOSED", "CANCELLED")
-
-
-def num(text):
-    return float(text or 0)
-
-
-def whole(text):
-    return None if text in (None, "") else int(float(text))
 
 
 def days(n):
@@ -137,8 +130,8 @@ class Entry:
         self.day, self.rows = day, defaultdict(list)
 
 
-class Supply:
-    T = [f"CASCADE_{t}" for t in TABLES]
+class Supply(Places):
+    T = [*(f"CASCADE_{t}" for t in TABLES), *Places.T]
 
     def __init__(self, data):
         self.data, self.ask = data, data.ask
@@ -205,10 +198,10 @@ class Supply:
         return bom, [(whole(p), num(q) * (1 + num(s) / 100)) for p, q, s in self.ask(
             f"SELECT Component_Item_ID, Qty_Per, Scrap_Pct FROM CASCADE_BOM_Details WHERE BOM_ID = {bom} ORDER BY Sequence")]
 
-    def stock(self):
-        out = defaultdict(float)
-        for i, q in self.ask(f"SELECT s.Item_ID, s.Qty_OnHand FROM CASCADE_Stock_Levels s JOIN CASCADE_Warehouses w ON w.Warehouse_ID = s.Warehouse_ID WHERE w.Warehouse_Code <> '{HOLD}'"):
-            out[whole(i)] += num(q)
+    def stock(self, day=None):
+        out, held = defaultdict(float), self.held(day)
+        for i, w, q in self.ask(f"SELECT s.Item_ID, s.Warehouse_ID, s.Qty_OnHand FROM CASCADE_Stock_Levels s JOIN CASCADE_Warehouses w ON w.Warehouse_ID = s.Warehouse_ID WHERE w.Warehouse_Code <> '{HOLD}'"):
+            out[whole(i)] += num(q) - held.get((whole(i), whole(w)), 0.0)
         return out
 
     def open_work(self, items, start, end):
@@ -263,7 +256,7 @@ class Supply:
         recipes = {i: [p for p in parts if p[0] in items] for i, parts in recipes.items()}
         needs, coming, ordered = self.open_work(items, start, end)
         lines = [(whole(i), period, num(q)) for i, period, q in self.ask(f"SELECT Item_ID, Period, Qty_Forecast FROM CASCADE_Forecast_Lines WHERE Forecast_ID = {forecast}")]
-        orders, sooner = make_plan(items, self.stock(), needs + forecast_needs([x for x in lines if x[0] in items], ordered, start, end), coming, recipes, start)
+        orders, sooner = make_plan(items, self.stock(start), needs + forecast_needs([x for x in lines if x[0] in items], ordered, start, end), coming, recipes, start)
         name = name.strip() or f"Plan of {start}"
         if len(name.encode()) > 40:
             raise Refused("The name of a plan can be 40 letters long")
@@ -362,12 +355,16 @@ class Supply:
             skus[sku] = qty
             lines.append((i, qty, num(cost)))
             off.append((f"UPDATE CASCADE_Stock_Levels SET Qty_OnHand = Qty_OnHand - {qty!r} WHERE Stock_ID = {whole(stock)}", 1))
+        outs = lambda n: [(i, here, q, c, "TR", n) for i, q, c in lines]  # noqa: E731
+        self.taken(outs(1), day)            # refused here, before anything is saved
         no = self.number("Stock_Transfers", "Transfer_Number", "TR", day)
         load = self.number("Loads", "Load_Number", "LD", day) if carrier is not None else None
 
         def rest(n):
             out = [*self.rows("Transfer_Lines", [dict(Transfer_ID=n, Line_Number=k, Item_ID=i, Qty_Sent=q, Qty_Arrived=0) for k, (i, q, _c) in enumerate(lines, 1)]), *off,
                    *self.moves(n, day, here, [(i, -q, c) for i, q, c in lines])]
+            places, trail = self.taken(outs(n), day)
+            out += [(f"UPDATE CASCADE_Stock_Places SET Qty_Here = {now!r} WHERE Place_ID = {p}", 1) for p, _had, now in places] + self.rows("Stock_Trail", trail)
             if load:
                 out += self.rows("Loads", [dict(Load_Number=load, Carrier_ID=carrier, Transfer_ID=n, Pickup_Date=str(day), Delivery_Date=str(arrive), Freight_Cost=freight, Status="ON THE WAY")])
             return out
@@ -379,6 +376,15 @@ class Supply:
         shelf = {whole(i): whole(s) for i, s in self.ask(f"SELECT Item_ID, Stock_ID FROM CASCADE_Stock_Levels WHERE Warehouse_ID = {there}")}
         return [*((f"UPDATE CASCADE_Stock_Levels SET Qty_OnHand = Qty_OnHand + {q!r} WHERE Stock_ID = {shelf[i]}", 1) for i, q in goods if i in shelf),
                 *self.rows("Stock_Levels", [dict(Item_ID=i, Warehouse_ID=there, Qty_OnHand=q, Qty_Committed=0, Qty_OnOrder=0) for i, q in goods if i not in shelf])]
+
+    def into(self, goods, day, what, paper=None, ref=None):
+        """Goods into places, also new ones: [(a place's item, wh, bin and lot, how many, unit cost)]. The shelf is not changed here."""
+        there, more = {(p["item"], p["wh"], p["bin"], p["lot"]): p["id"] for p in self.places_of()}, defaultdict(float)
+        for p, qty, _cost in goods:
+            more[p["item"], p["wh"], p["bin"], p["lot"]] += qty
+        return [*((f"UPDATE CASCADE_Stock_Places SET Qty_Here = Qty_Here + {q!r} WHERE Place_ID = {there[k]}", 1) for k, q in more.items() if k in there),
+                *self.rows("Stock_Places", [dict(Item_ID=i, Warehouse_ID=w, Bin_ID=b, Lot_ID=lot, Qty_Here=q) for (i, w, b, lot), q in more.items() if (i, w, b, lot) not in there]),
+                *self.rows("Stock_Trail", [self.track(p, qty, cost, day, what, paper, ref) for p, qty, cost in goods])]
 
     def moves(self, transfer, day, warehouse, goods):
         return self.rows("Inventory_Movements", [dict(Item_ID=i, Warehouse_ID=warehouse, Movement_Type="TRANSFER", Qty=q, Unit_Cost=c, Reference_Type="TR", Reference_ID=transfer, Movement_Date=str(day))
@@ -399,6 +405,9 @@ class Supply:
             f"SELECT l.Item_ID, l.Qty_Sent, i.Standard_Cost, i.SKU FROM CASCADE_Transfer_Lines l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Transfer_ID = {transfer} ORDER BY l.Line_Number")]
         todo = self.put(there, [(i, q) for i, q, _c, _s in goods])
         todo += self.moves(transfer, day, there, [(i, q, c) for i, q, c, _s in goods])
+        # a lot keeps its number on the road. It is in no bin until it is put away
+        todo += self.into([(dict(item=whole(i), wh=there, bin=None, lot=whole(lot)), -num(q), num(c)) for i, lot, q, c in self.ask(
+            f"SELECT Item_ID, Lot_ID, Qty, Unit_Cost FROM CASCADE_Stock_Trail WHERE Reference_Type = 'TR' AND Reference_ID = {transfer} AND What = 'TAKEN' AND Lot_ID > 0 ORDER BY Trail_ID")], day, "ARRIVED", "TR", transfer)
         todo.append((f"UPDATE CASCADE_Transfer_Lines SET Qty_Arrived = Qty_Sent WHERE Transfer_ID = {transfer}", len(goods)))
         todo.append((f"UPDATE CASCADE_Stock_Transfers SET Status = 'ARRIVED', Arrive_Date = '{day}' WHERE Transfer_ID = {transfer}", 1))
         if loads := self.ask(f"SELECT Load_ID FROM CASCADE_Loads WHERE Transfer_ID = {transfer}"):

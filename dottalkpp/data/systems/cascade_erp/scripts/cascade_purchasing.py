@@ -83,6 +83,12 @@ class Office(Supply):
             ref = self.number("GL_Entries", "Source_Ref", letters, day)
             step.entry = (module, ref, about, sides)
             said.insert(0, f"In the books, {ref}:")
+        if not step.placed:                 # which bins and lots the goods come out of (cascade_places.py)
+            places, trail = self.taken([(r["Item_ID"], r["Warehouse_ID"], -r["Qty"], r["Unit_Cost"], r["Reference_Type"], r["Reference_ID"]) for t, r in step.new if t == "Inventory_Movements" and r["Qty"] < 0], day)
+            for n, had, now in places:
+                step.change("Stock_Places", "Place_ID", n, Qty_Here=(had, now))
+            for row in trail:
+                step.add("Stock_Trail", **row)
         write_step(self.data, step, day)
         return said
 

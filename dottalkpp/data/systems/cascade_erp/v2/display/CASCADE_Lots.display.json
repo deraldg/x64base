@@ -53,16 +53,6 @@
    }
   },
   {
-   "name": "Qty_OnHand",
-   "type": "N",
-   "length": 20,
-   "decimals": 6,
-   "display": {
-    "caption": "Qty on hand",
-    "domain": "QTY"
-   }
-  },
-  {
    "name": "Status",
    "type": "C",
    "length": 12,
