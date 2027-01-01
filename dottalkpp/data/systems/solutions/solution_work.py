@@ -24,6 +24,7 @@ from __future__ import annotations
 import ast
 import datetime as dt
 import json
+import os
 import re
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -120,6 +121,19 @@ def spoken(v, kind=""):
     return f"{v[:4]}-{v[4:6]}-{v[6:]}" if isinstance(v, str) and re.fullmatch(r"(19|20|21)\d{6}", v) else str(v)
 
 
+def account():
+    """The account this program runs under, as the computer itself gives it: with its domain, and alone. No setting a person can type is read."""
+    if os.name == "nt":
+        import ctypes
+        size = ctypes.c_ulong(512)
+        name = ctypes.create_unicode_buffer(size.value)
+        if not ctypes.windll.secur32.GetUserNameExW(2, name, ctypes.byref(size)):          # 2: DOMAIN\\name
+            raise Refused("The computer does not say who is signed in")
+        return name.value, name.value.rpartition("\\")[2]
+    import pwd
+    return (pwd.getpwuid(os.getuid()).pw_name,) * 2
+
+
 class Desk(app_desk.Desk):
     plan: dict = {}
     app = Path()
@@ -127,17 +141,37 @@ class Desk(app_desk.Desk):
     def steps(self, _today):
         return {form: (lambda form=form: self.follow(form)) for form in self.plan["forms"]}
 
+    def me(self, trial):
+        """Who is at the keyboard: the key of their row, and a line that says so. A case, and an app with practice: yes, can play somebody."""
+        p, played = self.plan["people"], os.environ.get("SOLUTION_AS", "")
+        everybody = self.office.data.ask(f"SELECT {p['key']}, {p['name']}, {p['account']} FROM {p['table']}")
+        if played and (trial or p["practice"]):
+            found, how = [r for r in everybody if str(r[0]) == played], "practice, no sign-in"
+            if not found:
+                raise Refused(f"{p['table']} has nobody with the number {played}")
+        else:
+            names = account()
+            found, how = [r for r in everybody if r[2] and r[2].casefold() in {n.casefold() for n in names}], f"the account {names[0]}"
+            if len(found) != 1:
+                raise Refused(f"You are signed in to this computer as {names[0]}, and {p['table']} has {'nobody' if not found else 'more than one person'} with that account"
+                              + (". This app can be practiced with: start it again with -As and one of " + ", ".join(f"{r[0]} ({r[1]})" for r in everybody[:8]) if p["practice"] else ""))
+        key = found[0][0]
+        return int(float(key)) if p["whole"] else key, f"By {found[0][1]} ({how})"
+
     def follow(self, form):
         boxes, rules, office = self.plan["forms"][form]["boxes"], self.plan["forms"][form]["rules"], self.office
         known, kinds, noted, told = {}, rules["kinds"], [], []
         home = self.papers.parent
-        files = Files((self.app if home.is_relative_to(self.app) else home) / "out", office.data)       # a case is tried on a copy, and its files go away with it
+        trial = not home.is_relative_to(self.app)
+        files = Files((home if trial else self.app) / "out", office.data)       # a case is tried on a copy, and its files go away with it
         ask = lambda select: office.data.ask(select, [q for q, _rows in noted])  # noqa: E731
         for name, box in boxes.items():
             typed = self[name].strip() or box["if_empty"]
             if not typed and box["needed"]:
                 raise Refused(f"{box['ask']} is empty")
             known[name] = value(typed, box["kind"], box["ask"], box["holds"])
+        if self.plan["forms"][form].get("me"):
+            known["me"], by = self.me(trial)
 
         def hole(m):
             name = m[1]
@@ -242,7 +276,7 @@ class Desk(app_desk.Desk):
 
         try:
             go(rules["steps"])
-            said = [words(rules["say"] or told[0])]
+            said = [words(rules["say"] or told[0]), *([by] if "me" in known else [])]
             if noted:
                 try:
                     office.data.write(noted)

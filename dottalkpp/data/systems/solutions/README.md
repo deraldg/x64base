@@ -16,9 +16,10 @@ cd D:\code\ccode
 | `.\solution.run.ps1 book_shelf -Check` | the same without opening it; ends with 0 when all went as expected |
 | `.\solution.run.ps1 book_shelf -Reset` | opens it on the rows it started with; the old copy is moved aside |
 | `.\solution.run.ps1 book_shelf -Draw` | draws its diagrams and opens them in the browser; needs no build |
+| `.\solution.run.ps1 shared_purse -As P2` | opens an example as that person, without a sign-in; see "A second person says yes" |
 | `.\solution.run.ps1 -Look C:\old\books.csv` | shows what a customer's old file holds, and writes nothing |
 
-On Linux: `./solution.run.sh book_shelf`, with `--check`, `--reset` or `--draw`, and `--look <file>`. It needs `dottalkpp`,
+On Linux: `./solution.run.sh book_shelf`, with `--check`, `--reset`, `--draw` or `--as P2`, and `--look <file>`. It needs `dottalkpp`,
 `house_app` and `house_app_check` built, as for every house app (`dottalkpp/data/apps/README.md`).
 
 The first example is [`book_shelf/solution.yaml`](book_shelf/solution.yaml). The lesson about it is
@@ -26,7 +27,8 @@ The first example is [`book_shelf/solution.yaml`](book_shelf/solution.yaml). The
 has two paint cupboards, teams with a limit, and jars that must be used first. The third, [`seed_club/solution.yaml`](seed_club/solution.yaml),
 has orders with many lines, each filled from one or more bags. The fourth, [`tool_shed/solution.yaml`](tool_shed/solution.yaml),
 has a waiting list, so its forms go one way or the other. The fifth, [`old_library/solution.yaml`](old_library/solution.yaml),
-starts with the files of three old programs, and hands its books back in the form the old one had.
+starts with the files of three old programs, and hands its books back in the form the old one had. In the sixth,
+[`shared_purse/solution.yaml`](shared_purse/solution.yaml), nobody can agree to their own request.
 
 ## Start your own
 
@@ -41,6 +43,7 @@ until it is right.
 | `name`, `problem` | the title of the app, and the problem in the words of the person who has it |
 | `numbers` | numbers of the problem, such as `DAYS: 14`. `{DAYS}` stands for it everywhere below |
 | `kept` | the tables: columns, and the made-up rows the app starts with, or the old file they come from |
+| `people` | only when it matters who presses a button: which table says whose account it is |
 | `input` | the forms: a title, a button, and boxes |
 | `choices` | what a box offers, each a SELECT: first the value it takes, then the words shown |
 | `process` | for each form, the rules, one plain word for each step |
@@ -79,6 +82,7 @@ process:
 | `save` | changes one row | `{in: LOANS, BACK: "{DAY}"}`, `{in: STOCK, where: {...}, JARS: "JARS - {QTY}"}` |
 | `transfer` | less in one row, more in another, both or neither | `{in: STOCK, column: JARS, amount: "{QTY}", from: {SHELF: 1}, to: {SHELF: 2}, else: ...}` |
 | `remove` | takes one row away | `{in: TEAMS}` |
+| `approve` | a second person says yes | see below |
 | `export` | hands rows over in a file others can open | see below |
 | `repeat` | does steps for each row of a table | see below |
 | `split` | spreads an amount over rows, one after another | see below |
@@ -89,6 +93,7 @@ Two more words live elsewhere: a person **picks** in a box, and rows are **sorte
 - **All or nothing.** What `store`, `save`, `transfer` and `remove` do is seen by every step below them, but it is written
   only at the end. When a check refuses, nothing is written, also when the check is the last step.
 - **`new`** gives a new row the next free number. After that, `{new ORDERS.ORDER_NO}` is the number it was given, for the rows that point at it.
+- **`{me}`** is the key of the person who is signed in, when the file has a part `people`.
 - **`{BOOK}`** is what was typed in that box, `{title}` what a step above found, `{DAYS}` one of the numbers.
   `{today}` and `{today-7}` are days. Put quotes around a value that starts with `{`. Nothing typed can become part of a statement.
 - **`where`** says which rows, such as `{BOOK: "{BOOK}", BACK: empty}`. All of it must be true. A value can have
@@ -145,6 +150,34 @@ both ways, and then `decide` is the last step, or once after them.
 the row at hand. When all the rows together have too little, the form is refused with `else`. The steps under `do` write down what
 was taken; `split` itself changes nothing. The second line of an order sees what the first line took. Words named inside are not
 known after the last step of `do`. A form can go through 500 rows. Both take `first by` or `last by`; without one, the key gives the order.
+
+**A second person says yes.** First say who is who, then use `approve`:
+
+```yaml
+people:
+  in: PEOPLE
+  account: ACCOUNT
+```
+
+```yaml
+    - approve:
+        in: REQUESTS
+        asked by: WHO
+        approved by: AGREED_BY
+        on: AGREED_ON
+        who: {BOARD: "Y"}
+        else: Only the board can agree
+```
+
+- **Who you are** comes from the computer: the account you signed in to Windows or Linux with. The column after `account` holds it for each person,
+  as `cora` or, with the name of the computer or domain before it, `SHOP\cora`. Nothing typed in the app changes it, and the app has no password of its own.
+- `approve` refuses the person who asked, a row that somebody approved already, and everybody `who` leaves out. Then it fills in who and, with `on`, the day.
+- `asked by` and `approved by` are columns `from` the table of people. Only `store` can fill the first, with `{me}`, and only `approve` the second. A solution that
+  does it another way is named as a mistake. A `save` may set the second back to `empty`: then the yes is gone, and somebody must say it again.
+- A change to the row later on does not take the yes away. When the amount may still change, let that form set `AGREED_BY: empty`, or `check` that it is empty.
+- A case says who presses the button: `{do: AGREE, as: P3, with: {REQUEST: 1}, get: done}`.
+- `practice: yes` under `people` lets one person play all parts: `-As P2` opens the app as P2, and every answer says it was practice. It is for examples. Leave it out of a real app.
+- This is a rule, not a lock. Somebody who opens the tables themselves, in the page "What is kept" or with another program, is past it.
 
 **A file for somebody else.** `export` puts rows of a kept table or an output in a file:
 
@@ -304,10 +337,10 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - A page shows one list. The layout is always pages, buttons and a list.
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
 - `decide` looks at one comparison. For more than one, put a `decide` inside the other, or `total` the rows for which all of it is true.
-- `send` and `approve` are not words yet. `export` makes a file, and a person takes it from there.
+- `send` is not a word yet. `export` makes a file, and a person takes it from there.
 - `export` makes no Excel or SQLite file, and does not write into another database.
 - `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.
-- Nobody logs in. Anyone who opens the app can change any kept row in its table, past the
+- It has no sign-in of its own; `{me}` comes from the computer. Anyone who opens the app can change any kept row in its table, past the
   rules of the forms.
 
 ## Files

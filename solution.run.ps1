@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: experimental
-# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset] [-Draw] | -Look <file>
+# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset] [-Draw] [-As <person>] | -Look <file>
 # invoked_by: manual
 #
 #   .\solution.run.ps1                      lists the solutions
@@ -14,6 +14,7 @@
 #   .\solution.run.ps1 book_shelf -Check    the same without opening it; ends with 0 when all went as expected
 #   .\solution.run.ps1 book_shelf -Reset    opens it on the rows it started with; the old copy is moved aside
 #   .\solution.run.ps1 book_shelf -Draw     draws its diagrams from solution.yaml and opens them in the browser; needs no build
+#   .\solution.run.ps1 shared_purse -As P2  opens it as that person, without a sign-in; only an app with practice: yes allows it
 #   .\solution.run.ps1 -Look C:\old\books.csv    shows what a customer's old file holds, and writes nothing
 #                                           (-Separator semicolon, -Encoding windows-1252, -Table Books for SQLite)
 #
@@ -26,6 +27,7 @@ param(
     [switch]$Check,
     [switch]$Reset,
     [switch]$Draw,
+    [string]$As = '',
     [string]$Look = '',
     [string]$Table = '',
     [string]$Separator = '',
@@ -57,12 +59,16 @@ if ($Draw) {
     Start-Process -FilePath (Join-Path (Join-Path (Join-Path $solutions $Name) 'app') 'diagrams.html')
     exit 0
 }
-& $python -I $maker $Name --engine (Join-Path $PSScriptRoot 'dottalkpp\bin\dottalkpp.exe')
+$played = @()
+if ($As) { $played = '--as', $As }
+& $python -I $maker $Name --engine (Join-Path $PSScriptRoot 'dottalkpp\bin\dottalkpp.exe') @played
 $code = $LASTEXITCODE
 if ($Check) { exit $code }
 if ($code -ne 0) { Write-Host 'The app is not opened until this is right.'; exit $code }
 
 $before = $env:HOUSE_APPS_TABLE
+$playedBefore = $env:SOLUTION_AS
+$env:SOLUTION_AS = $As
 $env:HOUSE_APPS_TABLE = Join-Path (Join-Path (Join-Path $solutions $Name) 'app') 'HOUSE_Apps.dbf'
 try { & (Join-Path $PSScriptRoot 'house_app.run.ps1') $Name -Reset:$Reset }
-finally { $env:HOUSE_APPS_TABLE = $before }
+finally { $env:HOUSE_APPS_TABLE = $before; $env:SOLUTION_AS = $playedBefore }
