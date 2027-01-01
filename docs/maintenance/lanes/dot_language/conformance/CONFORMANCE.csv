@@ -40,7 +40,7 @@ unmarked_prg,3,engine,DO on a .prg whose first line is not DOT 1.0 gives the sam
 lean_build,3,engine,"DOT_NOT_AVAILABLE, and pay.dts does not run",,DL1 DL3,"pay.prg (Dot) and pay.dts side by side, in a build without Dot"
 do_with,3,engine,my pay.prg gets 2026 and the value of $dept; one value too few is FUNC_PARAM_COUNT,,DL39 DL91 DL92 DL93 DL94,"DO ""my pay.prg"" WITH 2026, $dept; also a file named ""pay WITH tax.prg"""
 cross_values,3,engine,"NIL arrives as NULL, a date as eight digits of text, and a change to the array in Dot is not seen in DotScript",,DL94 DL95,One value of each kind through WITH
-cross_scope,3,engine,"The script does not see the LOCAL, and DO with WITH on a .dts is DOT_CROSSING",,DL35 DL96,A Dot LOCAL named x and a .dts that prints $x
+cross_scope,3,engine,"The script does not see the LOCAL, and DO with WITH on a DotScript file is DOT_CROSSING",,DL35 DL96,A Dot LOCAL named x and a .dts that prints $x; WITH on a .dts and on an unmarked .prg
 cross_error,3,engine,TRY catches an error of a .dts; an uncaught Dot error trips STOP_ON_ERROR in the calling .dts,,DL52 DL98,Both directions
 cross_limit,3,engine,"FUNC_DEPTH at call 1,001, counted over both languages",,DL44,"A Dot function and a DotScript function that call each other through DO, and 17 nested files"
 script_in_transaction,6,engine,"DOT_CONTEXT, and the transaction rolls back",,DL89,"DO of a .dts that contains COMMIT, inside TRANSACTION"

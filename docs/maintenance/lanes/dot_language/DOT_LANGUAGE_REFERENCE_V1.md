@@ -268,8 +268,8 @@ start with one set of NULL rules in its expressions and its queries.
   its declaration to the end of the block it is in, and nowhere else. Inside one
   function, a name may not be declared again while it is still seen
   (`LOCAL_REDECLARED`) [new].
-- **DL35 [ruled]** A function or script that is called never sees its caller's locals, as
-  it would with xBase `PRIVATE` or DotScript `LOCAL`.
+- **DL35 [ruled]** A function or script that is called never sees its caller's
+  locals, as it would with xBase `PRIVATE` or DotScript `LOCAL`.
 - **DL36 [ruled]** A `LOCAL` at the top of the file, outside any block, is a
   file-level variable, as in C and Pascal. Every function and method in that
   file may read it, and may change it [new]. The same goes for the names in
@@ -286,8 +286,9 @@ start with one set of NULL rules in its expressions and its queries.
   Pascal. One name cannot be both file-level and `PUBLIC`
   (`LOCAL_REDECLARED`), and neither can a local that is seen.
 - **DL104 [new]** A global lasts as long as its program. Another program started
-  with `DO`, the dot prompt and DotScript do not see it, so values cross between
-  them only through `WITH`, as the brief says.
+  with `DO`, the dot prompt and DotScript do not see it, and Dot does not see
+  DotScript's `$name` globals. Values cross between them only through `WITH`, as
+  the brief says.
 - **DL37 [new]** `LOCAL x` with no value starts as NULL, each time the line runs.
 - **DL38 [brief]** A bare name is never a field. Fields are reached through an
   object, as `s.LNAME`.
@@ -314,7 +315,9 @@ start with one set of NULL rules in its expressions and its queries.
   `RECCOUNT`, `ERROR_STATE` and `ERROR_GEN`. Dot has rows and `CATCH` instead.
 - **DL44 [brief]** 1,000 calls, 16 nested files and 64 nested DEFCMD runs are
   the limits, and calls in both languages count together. Call 1,001 is
-  `FUNC_DEPTH`.
+  `FUNC_DEPTH`. Both languages therefore use one call stack and one script
+  count, those of DotScript (`include/cli/dotscript_frames.hpp`); Dot adds no
+  counter of its own [new].
 
 ## 7. Flow
 
@@ -480,14 +483,20 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL95 [new]** DotScript has no date value; it holds dates as eight digits of
   text. So a date arrives in Dot as text, and the program converts it with
   `CTOD()`. Dot does not guess, because eight digits can be an order number.
-- **DL96 [new]** `DO script.dts WITH ...` is refused with `DOT_CROSSING`.
+- **DL96 [new]** `DO ... WITH` is refused with `DOT_CROSSING` when the file it
+  finds is DotScript: a `.dts`, or a `.prg` without the first line `DOT 1.0`. The
+  language of the file decides, not its ending, and the script does not start.
   DotScript 1.0 has no way for a script to receive values, and Dot does not
   change DotScript.
 - **DL97 [new]** Between two Dot programs every kind of value may be passed, and
   arrays and objects are shared as in a function call.
 - **DL98 [brief]** An error in a called `.dts` is found by comparing
   `ERROR_GEN()` before and after. It arrives as an error with the id the script
-  recorded.
+  recorded. This finds only errors that DotScript records. Measured: an unknown
+  command and a failed `USE` are recorded, but a division by zero in `?`, a
+  failed `VAR`, `GO` with no table and `DO` of a missing script are not. Dot
+  cannot catch those until DotScript records them, which is item E4b of
+  `DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md`, planned for its version 2.
 - **DL99 [new]** `REQUIRE "campus.prg"` loads the functions and classes of
   another Dot file. That file may contain definitions only (`DOT_CONTEXT`). Each
   file is loaded once, and two definitions of one name are `FUNC_NAME_CONFLICT`.
@@ -499,6 +508,7 @@ DOT: <file>:<line>: error <id>: <message>
 | Brief | Here | Why |
 | --- | --- | --- |
 | Values cross from Dot to DotScript | Refused in version 1 (DL96) | A `.dts` has no way to receive them |
+| An error in a called script arrives as a Dot error | Only an error that DotScript records (DL98) | Measured: four of six failures tried were not recorded |
 | Nothing about scripts inside a transaction | Refused (DL89) | A script can run `COMMIT` |
 | Shared parts, no syntax | `TREE ... LINK` (DL78) | The quantity has to come from somewhere |
 | `PROPERTY` only | `PROPERTY` and `DATA` (DL56) | One is worked out, the other is stored. One word for both would leave the reader guessing. `DATA` is Harbour's word |
@@ -608,3 +618,6 @@ copied.
 
 - 2027-01-01 PT: first draft for review.
 - 2027-01-01 PT: owner answers on NULL, scope, globals, `DATA` and dates.
+- 2027-01-01 PT: Grok (xAI) reviewed commit c65d0e64 (BBS thread 1566, posts
+  3002 and 3008). It agreed with the rules it was asked about and found four
+  gaps, now closed in DL44, DL96, DL98 and DL104.
