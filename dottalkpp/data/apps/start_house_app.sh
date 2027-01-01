@@ -16,7 +16,8 @@
 # --copy makes the app's data copy, with its captions, when there is none, and starts
 # nothing (tools/sqld/public_page/bundle.sh packs such copies). It needs no window
 # system and no app program.
-# --reset moves the old copy aside (data.old-<stamp>); nothing is deleted.
+# --reset moves the old copy aside (data.old-<stamp>); its tables are never deleted, and
+# only the newest old copy keeps its indexes (clear_old_copy_indexes.sh).
 # --server: the app asks x64base_sqld and opens no table itself, with the same
 # rules as Start-HouseApp.ps1 -Server (default member member.ai.cascadeapp; the
 # token is read from the file USER TOKEN writes, never from a command line).
@@ -89,6 +90,7 @@ if [[ -d "$DATA" ]] && [[ "$WHAT" == "--reset" || ( -n "$STAMP" && "$(cat "$DATA
   [[ "$WHAT" == "--reset" ]] || echo "This app's tables have new definitions, so it gets a new copy."
   mv "$DATA" "$APP/data.old-$(date +%Y%m%d-%H%M%S)"
   echo "Old copy moved aside (not deleted)."
+  "$HERE/clear_old_copy_indexes.sh" "$APP" || echo "WARNING: the indexes of the older copies were not removed"
 fi
 [[ "$WHAT" == "--copy" || -x "$EXE" ]] || { echo "${row[Program]} is not built at $EXE (set HOUSE_APP_BUILD)"; exit 1; }
 

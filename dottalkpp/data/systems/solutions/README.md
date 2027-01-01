@@ -428,8 +428,8 @@ program (`company_kit/app_maker.py`). `house_app` draws them. The drawing is
 `labtalk/diagrams/app_from_database_to_window_v1.mmd`.
 
 What you do in the app is kept in `<name>/app/data`. When you change the columns, captions or
-starting rows in the file, the app gets a new copy and the old one is moved to `app/data.old-...`; nothing
-is deleted. A change to rules, choices or lists keeps your data. Close the app before you run the command again.
+starting rows in the file, the app gets a new copy and the old one is moved to `app/data.old-...`; no
+table is deleted, and only the newest old copy keeps its indexes. A change to rules, choices or lists keeps your data. Close the app before you run the command again.
 
 ## What it cannot do yet
 

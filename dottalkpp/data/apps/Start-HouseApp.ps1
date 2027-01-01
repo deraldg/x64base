@@ -23,7 +23,8 @@
 # through the house CLI (datarun.ps1). A database with no display catalog gets
 # one from the captions the row names. The app keeps the indexes current on
 # every write (PR 352). -Reset MOVES the old copy aside to data.old-<stamp>;
-# nothing is deleted.
+# its tables are never deleted. Only the newest old copy keeps its indexes, which are
+# nearly all of a copy's size and can be built again (Clear-OldCopyIndexes.ps1).
 #
 # Layout the app expects (wx_host.cpp + the index attach step), in the row's Folder:
 #   menu\<Menu>.dbf          the menu table that ships
@@ -377,6 +378,8 @@ if (($Reset -or $oldTables) -and (Test-Path -LiteralPath $dataDir)) {
     try { Move-Item -LiteralPath $dataDir -Destination $aside }
     catch { throw "The old copy $dataDir could not be moved aside, something has it open. Close the app and stop the SQL server (start_sqld.ps1 stop), then start this again. $($_.Exception.Message)" }
     Write-Host "Old copy moved aside (not deleted): $aside"
+    try { & (Join-Path $PSScriptRoot 'Clear-OldCopyIndexes.ps1') -AppDir $appDir }
+    catch { Write-Warning "The indexes of the older copies were not removed: $($_.Exception.Message)" }
 }
 
 $makeRows = Join-Path (Join-Path $appDir 'tables') 'make.py'
