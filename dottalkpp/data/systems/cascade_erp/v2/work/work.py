@@ -10,14 +10,14 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py or cascade_company.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py or cascade_returns.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_company import Group  # noqa: E402  (also puts the kit on the path)
+from cascade_returns import Returner  # noqa: E402  (also puts the kit on the path)
 from cascade_pay_rules import week_of  # noqa: E402
 from company_kit import app_desk  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
@@ -139,9 +139,16 @@ class Desk(app_desk.Desk):
             "RATE": lambda: do.add_rate(self.need("CURRENCY", "currency"), self.day_of("DAY"), self.amount("RATE"), bool(self["ANYWAY"])),
             "RATES": lambda: do.bring_rates(self["FILE"], self.date("DAY"), bool(self["ANYWAY"])),
             "MONEY": lambda: do.use_money(self.key("CUSTOMER"), self.key("VENDOR"), self.need("CURRENCY", "currency"), self.day_of("DAY")),
+            "AGREE": lambda: do.agree(self.some(), self.need("WHY", "reason"), self.day_of("DAY"), bool(self["INSTEAD"])),
+            "BACK": lambda: do.came_back(self.need("LINE", "goods"), self.number("QTY"), self.number("GOOD", 0.0), self.number("SCRAP", 0.0), self.need("WHO", "person looked at them"), self.key("PLACE"), self.key("LOT"), self.date("DAY"), bool(self["LAST"])),
+            "CREDIT": lambda: do.credit(self.key("RETURN"), self.key("ORDER"), self.number("AMOUNT"), self.number("FEE"), self["WHY"], self.need("WHO", "person approves it"), self.date("DAY")),
+            "USECREDIT": lambda: do.use_credit("customer", self.need("CREDIT", "credit"), self.key("INVOICE"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.day_of("DAY")),
+            "SENDBACK": lambda: do.send_back(self.need("LINE", "line of an order"), self.number("QTY"), bool(self["REJECTED"]), self.key("SPOT"), self.key("PLACE"), self.need("WHY", "reason"), bool(self["INSTEAD"]), self.day_of("DAY")),
+            "VCREDIT": lambda: do.vendor_credit(self.need("PO", "order"), self.key("RETURN"), self["NUMBER"], self.amount("AMOUNT"), self.day_of("DAY")),
+            "VUSE": lambda: do.use_credit("vendor", self.need("CREDIT", "credit"), self.key("INVOICE"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.day_of("DAY")),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
         }
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Group, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Returner, ERP.parents[1]))

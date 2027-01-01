@@ -18,3 +18,4 @@ Account_ID,Account_Code,Account_Name,Account_Type,Normal_Balance,Parent_ID,Activ
 17,5500,Exchange Differences,EXPENSE,DEBIT,,1
 18,1150,Owed by Our Companies,ASSET,DEBIT,,1
 19,2150,Owed to Our Companies,LIABILITY,CREDIT,,1
+20,4100,Returns and Credits,REVENUE,DEBIT,,1

@@ -14,7 +14,7 @@
   ORDER       somebody else must approve it. It becomes one purchase order for each vendor, from the vendor we prefer for each item, at
               that vendor's price, and never fewer than the vendor's minimum.
   RECEIVE     against a line of an order, never more than is still to come. What the inspector accepts goes on the shelf; what is rejected
-              does not. Both count as received, as in V1's rows, so a rejected part is asked for again and does not come by itself.
+              does not. Both count as received, as in V1's rows. A rejected part comes again when it is sent back for new ones (cascade_returns.py).
   INVOICE     a vendor's invoice for an order, once. It is due after the vendor's own terms (NET30 is 30 days). What it asks is compared
               with what was accepted, at the order's prices, and a difference is said.
   PAY         all of what is left, or a part. Not for more than the goods we accepted are worth, unless the box for that is ticked.
@@ -51,7 +51,8 @@ def usd(v):
 class Office(Supply):
     """Purchasing's steps, beside the supply chain's."""
     T = [*Supply.T, *(f"CASCADE_{t}" for t in ("Employees", "Purchase_Requests", "Request_Lines", "Receiving", "AP_Invoices", "AP_Payments",
-                                                   "GL_Accounts", "GL_Journal", "GL_Entries", "GL_Periods", "Posting_Rules"))]
+                                                   "GL_Accounts", "GL_Journal", "GL_Entries", "GL_Periods", "Posting_Rules",
+                                                   "Return_Lines", "Return_Reasons", "Customer_Credits", "Vendor_Credits", "Credit_Uses"))]
 
     def person(self, n, what):
         found = self.ask(f"SELECT First_Name, Last_Name, Status FROM CASCADE_Employees WHERE Employee_ID = {n}")
@@ -224,14 +225,24 @@ class Office(Supply):
         books = self.post(step, day, "PROCUREMENT", "RC", f"Goods of {no}", worth, "STOCK", "TO_INVOICE")
         said = [f"{no}: {qty:g} of {sku} came in, {good:g} on the shelf of {places[there][1]}"]
         if rejected:
-            said.append(f"{rejected:g} rejected. They are not on the shelf, and no more will come for them unless you order again")
+            said.append(f"{rejected:g} rejected. They are not on the shelf, and no more will come for them unless you send them back for new ones")
         return [*said, "All of the order is here" if more <= SMALL else f"{more:g} pieces of the order are still to come", *books]
 
     # ---- the vendor's invoice, and paying it
     def accepted(self, po):
-        """What the goods we accepted on an order are worth, at the order's prices."""
-        return round(sum(num(q) * num(p) for q, p in self.ask(
-            f"SELECT r.Qty_Accepted, l.Unit_Price FROM CASCADE_Receiving r JOIN CASCADE_PO_Lines l ON l.POLine_ID = r.POLine_ID WHERE r.PO_ID = {po}")), 2)
+        """What the goods we accepted on an order, and did not send back, are worth at the order's prices."""
+        worth = lambda q: sum(num(q) * num(p) for q, p in self.ask(q))  # noqa: E731
+        return round(worth(f"SELECT r.Qty_Accepted, l.Unit_Price FROM CASCADE_Receiving r JOIN CASCADE_PO_Lines l ON l.POLine_ID = r.POLine_ID WHERE r.PO_ID = {po}")
+                     - worth(f"SELECT r.Qty_Returned, l.Unit_Price FROM CASCADE_Vendor_Returns r JOIN CASCADE_PO_Lines l ON l.POLine_ID = r.POLine_ID WHERE r.PO_ID = {po} AND r.From_Shelf = 1 AND r.Status <> 'DRAFT'"), 2)
+
+    def credits_for(self, po):
+        """What the vendor gave us back of an order's invoices."""
+        return round(sum(num(a) for a, in self.ask(f"SELECT Total_Amount FROM CASCADE_Vendor_Credits WHERE PO_ID = {po} AND Status <> 'DRAFT'")), 2)
+
+    def unused(self, vendor):
+        """A line about the vendor's credits that nobody used yet, or none."""
+        left = [f"{no}, {self.show(round(num(t) - num(u), 2), whole(m))}" for no, t, u, m in self.ask(f"SELECT Credit_Number, Total_Amount, Amount_Used, Currency_ID FROM CASCADE_Vendor_Credits WHERE Vendor_ID = {vendor} AND Status = 'OPEN' ORDER BY Vendor_Credit_ID")]
+        return ["They still owe us a credit: " + "; ".join(left)] if left else []
 
     def invoice(self, po, number, amount, day):
         found = self.ask(f"SELECT o.PO_Number, o.Vendor_ID, o.Order_Date, o.Status, v.Vendor_Name, v.Payment_Terms, o.Company_ID, o.Currency_ID, o.Exchange_Rate FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID WHERE o.PO_ID = {po}")
@@ -260,17 +271,17 @@ class Office(Supply):
         step.add("AP_Invoices", Company_ID=firm["id"], Currency_ID=money, Exchange_Rate=now, Books_Goods=goods, Books_Total=owe, Books_Paid=0, Vendor_ID=whole(vendor), Invoice_Number=number, Invoice_Date=str(day), Due_Date=str(due), Total_Amount=amount, Amount_Paid=0, Status="OPEN", PO_ID=po)
         books = self.post_all(step, day, "PROCUREMENT", "VI", f"Invoice {number}", [("TO_INVOICE", goods), ("PAYABLE", -owe), ("EXCHANGE", owe - goods)])
         usd = lambda v: self.show(v, money)  # noqa: E731
-        worth, asks = self.accepted(po), round(before + amount, 2)
+        worth, asks = self.accepted(po), round(before + amount - self.credits_for(po), 2)
         said = [f"{name}'s invoice {number} for {no}: {usd(amount)}, due {due}", *self.said_rate(money, firm, now)]
         if asks == worth:
-            return [*said, "It asks for what we accepted", *books]
-        return [*said, f"Look at it before you pay: for this order we are asked {usd(asks)} in all, and the goods we accepted are worth {usd(worth)}", *books]
+            return [*said, "It asks for what we accepted", *self.unused(whole(vendor)), *books]
+        return [*said, f"Look at it before you pay: for this order we are asked {usd(asks)} in all, and the goods we accepted and kept are worth {usd(worth)}", *self.unused(whole(vendor)), *books]
 
     def pay(self, invoice, amount=None, method="CHECK", number="", day=None, anyway=False):
-        found = self.ask(f"SELECT i.Invoice_Number, i.Invoice_Date, i.Due_Date, i.Total_Amount, i.Amount_Paid, i.PO_ID, v.Vendor_Name, i.Status, i.Company_ID, i.Currency_ID, i.Exchange_Rate, i.Books_Total, i.Books_Paid FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.AP_Invoice_ID = {invoice}")
+        found = self.ask(f"SELECT i.Invoice_Number, i.Invoice_Date, i.Due_Date, i.Total_Amount, i.Amount_Paid, i.PO_ID, v.Vendor_Name, i.Status, i.Company_ID, i.Currency_ID, i.Exchange_Rate, i.Books_Total, i.Books_Paid, i.Vendor_ID FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.AP_Invoice_ID = {invoice}")
         if not found:
             raise Refused(f"There is no invoice {invoice}")
-        no, dated, due, total, paid, po, name, was, company, money, rate, booked, cleared = found[0]
+        no, dated, due, total, paid, po, name, was, company, money, rate, booked, cleared, vendor = found[0]
         firm, money = self.firm(whole(company)), self.coin(whole(money))["id"]
         usd = lambda v: self.show(v, money)  # noqa: E731
         left, day, po = round(num(total) - num(paid), 2), self.dated(day or as_day(due)), whole(po)
@@ -283,9 +294,9 @@ class Office(Supply):
             raise Refused(f"It cannot be paid on {day}, before the invoice of {dated}")
         if po and not anyway:
             worth = self.accepted(po)
-            out = round(sum(num(a) for a, in self.ask(f"SELECT Amount_Paid FROM CASCADE_AP_Invoices WHERE PO_ID = {po}")) + amount, 2)
+            out = round(sum(num(a) for a, in self.ask(f"SELECT Amount_Paid FROM CASCADE_AP_Invoices WHERE PO_ID = {po}")) + amount - self.credits_for(po), 2)
             if out > worth:
-                raise Refused(f"We would have paid {usd(out)} for goods worth {usd(worth)}: the rest did not come or was rejected. Tick \"Pay it anyway\" if that is right")
+                raise Refused(f"We would have paid {usd(out)} for goods worth {usd(worth)}: the rest did not come, was rejected or went back. Tick \"Pay it anyway\" if that is right")
         method, used = method.strip().upper() or "CHECK", [n or "" for n, in self.ask("SELECT Check_Number FROM CASCADE_AP_Payments")]
         if method not in ("CHECK", "ACH"):
             raise Refused("It is paid by CHECK or ACH")
@@ -305,4 +316,4 @@ class Office(Supply):
         step.add("AP_Payments", Books_Amount=cash, AP_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Check_Number=number)
         step.change("AP_Invoices", "AP_Invoice_ID", invoice, Amount_Paid=(num(paid), round(num(paid) + amount, 2)), Books_Paid=(num(cleared), round(num(cleared) + off, 2)), Status=(was, state))
         books = self.post_all(step, day, "FINANCE", "VP", f"Paid {no}", [("PAYABLE", off), ("CASH", -cash), ("EXCHANGE", cash - off)])
-        return [f"{name}'s invoice {no}: {usd(amount)} paid by {method} {number}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left", *self.said_rate(money, firm, now), *books]
+        return [f"{name}'s invoice {no}: {usd(amount)} paid by {method} {number}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left", *self.unused(whole(vendor)), *self.said_rate(money, firm, now), *books]

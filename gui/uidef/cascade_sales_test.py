@@ -83,7 +83,7 @@ else:
             check(first == "NO" and says in rest and ask(*watched) == before, f"{g.FORMS[name][0]}: refused, {why}", first + " " + rest)
 
         flat = lambda rows: [[float(x) if re.fullmatch(r"-?\d+\.\d+", x or "") else x for x in r] for r in rows]  # noqa: E731
-        match = lambda no: next(r for r in flat(ask(g.VIEWS["v_Sales_Match"][2])[0]) if r[0] == no)[2:-2]  # noqa: E731
+        match = lambda no: next(r for r in flat(ask(g.VIEWS["v_Sales_Match"][2])[0]) if r[0] == no)[2:8]  # noqa: E731
 
         entry = lambda ref: flat(ask(f"SELECT Account_ID, Debit, Credit, Entry_Date, Period, Source_Module FROM CASCADE_GL_Journal WHERE Source_Ref = '{ref}' ORDER BY Journal_ID")[0])  # noqa: E731
 
@@ -190,7 +190,7 @@ else:
 
         names = sorted({b[3] for f in dict(g.MENUS)["Sa&les"] for b in g.FORMS[f][5] if b[3]})
         boxes = dict(zip(names, ask(*(g.CHOICES[n] for n in names))))
-        check(all(boxes.values()), "every box offers something", [n for n in names if not boxes[n]])
+        check([n for n in names if not boxes[n]] == ["C_Coming_Back", "C_Lots", "C_Our_Credits", "C_Returns_Here"], "every box offers something, but for those of returns, where there are none", [n for n in names if not boxes[n]])
         check([r[0] for r in boxes["C_To_Invoice"]] == [big] and sorted(r[0] for r in boxes["C_Paid_By"]) == ["ACH", "CHECK", "CREDIT_CARD", "WIRE"] and order not in [r[0] for r in boxes["C_To_Ship"]], "the boxes offer only what can be done", (boxes["C_To_Invoice"], boxes["C_Paid_By"], boxes["C_To_Ship"]))
 
 print("FAILED" if failures else "ALL PASS")

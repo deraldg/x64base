@@ -68,7 +68,7 @@
    "length": 20,
    "decimals": 6,
    "display": {
-    "caption": "Paid",
+    "caption": "Paid, or taken off",
     "domain": "MONEY"
    }
   },
@@ -78,7 +78,27 @@
    "length": 20,
    "decimals": 6,
    "display": {
-    "caption": "Invoiced over accepted",
+    "caption": "Invoiced over what we kept",
+    "domain": "MONEY"
+   }
+  },
+  {
+   "name": "Sent_Back",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Sent back",
+    "domain": "MONEY"
+   }
+  },
+  {
+   "name": "Credited",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Their credits",
     "domain": "MONEY"
    }
   },

@@ -29,6 +29,63 @@ PAID,20,AMOUNT,How much,number,,,,,In the invoice's money. Leave it empty for al
 PAID,30,METHOD,How,choice,C_Paid_By,,,,Leave it empty for ACH
 PAID,40,NUMBER,Reference,text,,,,,Leave it empty for the next one
 PAID,50,DAY,Day,date,,,,,Leave it empty for the day it is due
+AGREE,0,,Agree to take goods back,,,,Agree to it,,Writes down what a customer may send back. The price is the one they paid. Nothing is posted until the goods are here.
+AGREE,10,PART1,What,choice,C_Sent_Lines,,,Y,A line of the order it was sold on
+AGREE,20,QTY1,How many,number,,,,Y,
+AGREE,30,PART2,And,choice,C_Sent_Lines,,,,Of the same order
+AGREE,40,QTY2,How many,number,,,,,
+AGREE,50,PART3,And,choice,C_Sent_Lines,,,,Of the same order
+AGREE,60,QTY3,How many,number,,,,,
+AGREE,70,WHY,Why,choice,C_Return_Reasons,,,Y,
+AGREE,80,DAY,Day,date,,,,Y,
+AGREE,90,INSTEAD,Send new ones instead,check,,,,,"They go back on the order when the old ones are here. No credit, and no new invoice"
+BACK,0,,Returned goods are here,,,,They are here,,Puts good ones on the shelf and takes their cost back. All that is neither good nor scrapped goes to the quality hold.
+BACK,10,LINE,What,choice,C_Coming_Back,,,Y,
+BACK,20,QTY,How many came,number,,,,,Leave it empty for all that should still come
+BACK,30,GOOD,"Of those, good as new",number,,,,,They can be sold again
+BACK,40,SCRAP,"Of those, scrapped",number,,,,,All others go to the quality hold
+BACK,50,WHO,Who looked at them,choice,C_People,,,Y,
+BACK,60,PLACE,Good ones to,choice,C_Warehouses,,,,Leave it empty for the main warehouse
+BACK,70,LOT,Lot,choice,C_Lots,,,,Only when the order was sent from several
+BACK,80,DAY,Day,date,,,,,Leave it empty for the day it was agreed
+BACK,90,LAST,No more will come,check,,,,,"Of this line. With 0 above, none came"
+CREDIT,0,,Give a customer credit,,,,Give it,,"For goods that came back, or for something that was not right. It comes off the order's own open invoices first."
+CREDIT,10,RETURN,For return,choice,C_Returns_Here,Return_ID,,,At the price they paid
+CREDIT,20,FEE,We keep,number,,,,,Leave it empty for the percent of the reason. 0 for nothing
+CREDIT,30,ORDER,Or for order,choice,C_Billed,,,,When they keep the goods
+CREDIT,40,AMOUNT,How much,number,,,,,"Only for an order, in its money"
+CREDIT,50,WHY,Why,text,,,,,Needed for an order
+CREDIT,60,WHO,Who approves it,choice,C_People,,,Y,Not the one who looked at the goods
+CREDIT,70,DAY,Day,date,,,,,Leave it empty for the day the last goods came
+USECREDIT,0,,"Use a credit, or pay it back",,,,Do it,,"Takes a credit off another invoice of the customer, or writes down that it was paid back. It sends no money."
+USECREDIT,10,CREDIT,Credit,choice,C_Our_Credits,Credit_ID,,Y,
+USECREDIT,20,INVOICE,On invoice,choice,C_Due,,,,Leave it empty to pay it back
+USECREDIT,30,AMOUNT,How much,number,,,,,Leave it empty for all that fits
+USECREDIT,40,METHOD,How,choice,C_Paid_By,,,,When it is paid back. Leave it empty for ACH
+USECREDIT,50,NUMBER,Reference,text,,,,,Leave it empty for the next one
+USECREDIT,60,DAY,Day,date,,,,Y,
+SENDBACK,0,,Send goods back to a vendor,,,,They have left,,Takes goods off our stock and off what we owe for them. Or sends back what was rejected when it came.
+SENDBACK,10,LINE,Order line,choice,C_Came_Lines,,,Y,
+SENDBACK,20,QTY,How many,number,,,,,Leave it empty for all that was rejected
+SENDBACK,30,REJECTED,They were rejected at the door,check,,,,,They are not in our stock
+SENDBACK,40,SPOT,From bin or lot,choice,C_Places,,,,A lot on hold can go back too
+SENDBACK,50,PLACE,Or from,choice,C_Warehouses,,,,Leave it empty for the main warehouse
+SENDBACK,60,WHY,Why,choice,C_Return_Reasons,,,Y,
+SENDBACK,70,INSTEAD,They send new ones instead,check,,,,,The order waits for them
+SENDBACK,80,DAY,Day,date,,,,Y,
+VCREDIT,0,,Enter a vendor's credit,,,,Enter it,,"Compares it with what they should give, posts it, and takes it off their open invoices for that order."
+VCREDIT,10,PO,Order,choice,C_Billed_By,PO_ID,,Y,
+VCREDIT,20,RETURN,Only for,choice,C_Sent_Back,,,,Leave it empty for all that went back on the order
+VCREDIT,30,NUMBER,Their number,text,,,,Y,As it is on the credit
+VCREDIT,40,AMOUNT,How much,number,,,,Y,In the order's own money
+VCREDIT,50,DAY,Date on it,date,,,,Y,
+VUSE,0,,Use a vendor's credit,,,,Do it,,"Takes a credit off another invoice of the vendor, or writes down that they paid it back."
+VUSE,10,CREDIT,Credit,choice,C_Their_Credits,Vendor_Credit_ID,,Y,
+VUSE,20,INVOICE,On invoice,choice,C_Owed,,,,Leave it empty when they paid it back
+VUSE,30,AMOUNT,How much,number,,,,,Leave it empty for all that fits
+VUSE,40,METHOD,How,choice,C_Paid_By,,,,When they paid it back. Leave it empty for ACH
+VUSE,50,NUMBER,Reference,text,,,,,Leave it empty for the next one
+VUSE,60,DAY,Day,date,,,,Y,
 RUN,0,,Start a production run,,,,Start it,,Makes a work order with the parts and steps of what you make. It names the parts that are missing.
 RUN,10,ITEM,What,choice,C_Made,Item_ID,,Y,
 RUN,20,QTY,How many,number,,,,Y,

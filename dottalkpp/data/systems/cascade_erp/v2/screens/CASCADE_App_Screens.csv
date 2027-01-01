@@ -77,10 +77,20 @@ Alias = cascade_returns
 Table = CASCADE_Returns.dbf
 Alias = cascade_return_lines
 Table = CASCADE_Return_Lines.dbf
+Alias = cascade_return_reasons
+Table = CASCADE_Return_Reasons.dbf
+Alias = cascade_customer_credits
+Table = CASCADE_Customer_Credits.dbf
+Alias = cascade_credit_uses
+Table = CASCADE_Credit_Uses.dbf
 Alias = cascade_purchase_requests
 Table = CASCADE_Purchase_Requests.dbf
 Alias = cascade_request_lines
 Table = CASCADE_Request_Lines.dbf
+Alias = cascade_vendor_returns
+Table = CASCADE_Vendor_Returns.dbf
+Alias = cascade_vendor_credits
+Table = CASCADE_Vendor_Credits.dbf
 Alias = cascade_bins
 Table = CASCADE_Bins.dbf
 Alias = cascade_lots
@@ -253,6 +263,22 @@ Alias = cascade_v_people_shifts
 Table = CASCADE_v_People_Shifts.dbf
 Alias = cascade_v_training_records
 Table = CASCADE_v_Training_Records.dbf
+Alias = cascade_v_returns
+Table = CASCADE_v_Returns.dbf
+Alias = cascade_v_return_lines
+Table = CASCADE_v_Return_Lines.dbf
+Alias = cascade_v_customer_credits
+Table = CASCADE_v_Customer_Credits.dbf
+Alias = cascade_v_vendor_returns
+Table = CASCADE_v_Vendor_Returns.dbf
+Alias = cascade_v_vendor_credits
+Table = CASCADE_v_Vendor_Credits.dbf
+Alias = cascade_v_credit_uses
+Table = CASCADE_v_Credit_Uses.dbf
+Alias = cascade_v_open_returns
+Table = CASCADE_v_Open_Returns.dbf
+Alias = cascade_v_why_it_came_back
+Table = CASCADE_v_Why_It_Came_Back.dbf
 Alias = cascade_v_lots
 Table = CASCADE_v_Lots.dbf
 Alias = cascade_v_stock_places
@@ -269,24 +295,36 @@ Relation = cascade_customers -> cascade_sales_orders ON Customer_ID
 Relation = cascade_customers -> cascade_price_lists ON Customer_ID
 Relation = cascade_customers -> cascade_ar_invoices ON Customer_ID
 Relation = cascade_customers -> cascade_quotes ON Customer_ID
+Relation = cascade_customers -> cascade_customer_credits ON Customer_ID
 Relation = cascade_quotes -> cascade_quote_lines ON Quote_ID
 Relation = cascade_sales_orders -> cascade_so_lines ON SO_ID
 Relation = cascade_sales_orders -> cascade_shipments ON SO_ID
 Relation = cascade_sales_orders -> cascade_ar_invoices ON SO_ID
 Relation = cascade_sales_orders -> cascade_work_orders ON SO_ID
 Relation = cascade_sales_orders -> cascade_returns ON SO_ID
+Relation = cascade_sales_orders -> cascade_customer_credits ON SO_ID
 Relation = cascade_shipments -> cascade_shipment_lines ON Shipment_ID
 Relation = cascade_ar_invoices -> cascade_ar_payments ON AR_Invoice_ID
+Relation = cascade_ar_invoices -> cascade_credit_uses ON AR_Invoice_ID
 Relation = cascade_returns -> cascade_return_lines ON Return_ID
+Relation = cascade_returns -> cascade_customer_credits ON Return_ID
+Relation = cascade_customer_credits -> cascade_credit_uses ON Credit_ID
+Relation = cascade_return_reasons -> cascade_returns ON Return_Reason_ID
 Relation = cascade_vendors -> cascade_vendor_items ON Vendor_ID
 Relation = cascade_vendors -> cascade_purchase_orders ON Vendor_ID
 Relation = cascade_vendors -> cascade_ap_invoices ON Vendor_ID
+Relation = cascade_vendors -> cascade_vendor_returns ON Vendor_ID
+Relation = cascade_vendors -> cascade_vendor_credits ON Vendor_ID
 Relation = cascade_purchase_requests -> cascade_request_lines ON Request_ID
 Relation = cascade_purchase_orders -> cascade_po_lines ON PO_ID
 Relation = cascade_purchase_orders -> cascade_receiving ON PO_ID
 Relation = cascade_purchase_orders -> cascade_ap_invoices ON PO_ID
 Relation = cascade_purchase_orders -> cascade_request_lines ON PO_ID
+Relation = cascade_purchase_orders -> cascade_vendor_returns ON PO_ID
+Relation = cascade_purchase_orders -> cascade_vendor_credits ON PO_ID
 Relation = cascade_ap_invoices -> cascade_ap_payments ON AP_Invoice_ID
+Relation = cascade_ap_invoices -> cascade_credit_uses ON AP_Invoice_ID
+Relation = cascade_vendor_credits -> cascade_credit_uses ON Vendor_Credit_ID
 Relation = cascade_items -> cascade_stock_levels ON Item_ID
 Relation = cascade_items -> cascade_inventory_movements ON Item_ID
 Relation = cascade_items -> cascade_so_lines ON Item_ID
@@ -347,10 +385,24 @@ Relation = cascade_companies -> cascade_sites ON Company_ID
 Relation = cascade_companies -> cascade_gl_entries ON Company_ID
 Relation = cascade_sites -> cascade_warehouses ON Site_ID
 Relation = cascade_currencies -> cascade_exchange_rates ON Currency_ID
+Relation = cascade_customers -> cascade_v_customer_credits ON Customer_ID
 Relation = cascade_sales_orders -> cascade_v_so_lines ON SO_ID
+Relation = cascade_sales_orders -> cascade_v_returns ON SO_ID
+Relation = cascade_sales_orders -> cascade_v_customer_credits ON SO_ID
+Relation = cascade_ar_invoices -> cascade_v_credit_uses ON AR_Invoice_ID
+Relation = cascade_v_returns -> cascade_v_return_lines ON Return_ID
+Relation = cascade_v_returns -> cascade_v_customer_credits ON Return_ID
+Relation = cascade_v_customer_credits -> cascade_v_credit_uses ON Credit_ID
+Relation = cascade_return_reasons -> cascade_v_returns ON Return_Reason_ID
+Relation = cascade_vendors -> cascade_v_vendor_returns ON Vendor_ID
+Relation = cascade_vendors -> cascade_v_vendor_credits ON Vendor_ID
 Relation = cascade_purchase_requests -> cascade_v_request_lines ON Request_ID
 Relation = cascade_purchase_orders -> cascade_v_po_lines ON PO_ID
 Relation = cascade_purchase_orders -> cascade_v_request_lines ON PO_ID
+Relation = cascade_purchase_orders -> cascade_v_vendor_returns ON PO_ID
+Relation = cascade_purchase_orders -> cascade_v_vendor_credits ON PO_ID
+Relation = cascade_ap_invoices -> cascade_v_credit_uses ON AP_Invoice_ID
+Relation = cascade_v_vendor_credits -> cascade_v_credit_uses ON Vendor_Credit_ID
 Relation = cascade_items -> cascade_v_so_lines ON Item_ID
 Relation = cascade_items -> cascade_v_po_lines ON Item_ID
 Relation = cascade_items -> cascade_v_lots ON Item_ID
@@ -387,17 +439,17 @@ View = v_Supply_Plans AS SELECT p.Plan_ID, p.Plan_Name, p.Status, p.Forecast_ID,
 View = v_Planned_Orders AS SELECT o.Plan_ID, o.Planned_Order_ID, o.Status, o.Make_Or_Buy, i.SKU, i.Description, o.Qty_Planned, o.Start_Date, o.Due_Date, o.Needed_By, o.Days_Late, o.Needed_For, v.Vendor_Name, o.Order_Number FROM CASCADE_Planned_Orders o JOIN CASCADE_Items i ON i.Item_ID = o.Item_ID LEFT JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID ORDER BY Planned_Order_ID
 View = v_PO_Lines AS SELECT l.POLine_ID, l.PO_ID, l.Item_ID, o.PO_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Ordered, l.Qty_Received, l.Qty_Ordered - l.Qty_Received AS To_Come, l.Unit_Price, l.Line_Total FROM CASCADE_PO_Lines l JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID ORDER BY POLine_ID
 View = v_SO_Lines AS SELECT l.SOLine_ID, l.SO_ID, l.Item_ID, o.SO_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Ordered, l.Qty_Shipped, l.Qty_Ordered - l.Qty_Shipped AS To_Go, l.Unit_Price, l.Discount_Pct, l.Line_Total FROM CASCADE_SO_Lines l JOIN CASCADE_Sales_Orders o ON o.SO_ID = l.SO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID ORDER BY SOLine_ID
-View = v_Sales_Match AS SELECT o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(l.Q, 0) AS Shipped, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(l.Q, 0) - COALESCE(a.Q, 0) AS To_Invoice, u.Currency_Code AS Money, f.Company_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN CASCADE_Companies f ON f.Company_ID = CASE WHEN o.Company_ID > 0 THEN o.Company_ID ELSE 1 END JOIN CASCADE_Currencies u ON u.Currency_ID = CASE WHEN o.Currency_ID > 0 THEN o.Currency_ID ELSE 1 END LEFT JOIN (SELECT SO_ID, SUM(Qty_Shipped * Unit_Price * (1 - Discount_Pct / 100)) AS Q FROM CASCADE_SO_Lines GROUP BY SO_ID) l ON l.SO_ID = o.SO_ID LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID WHERE o.Status <> 'DRAFT' ORDER BY SO_Number
+View = v_Sales_Match AS SELECT o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(l.Q, 0) + COALESCE(l.B, 0) AS Shipped, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(l.Q, 0) - COALESCE(a.Q, 0) + COALESCE(k.G, 0) AS To_Invoice, COALESCE(l.B, 0) AS Came_Back, COALESCE(k.T, 0) AS Credited, u.Currency_Code AS Money, f.Company_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN CASCADE_Companies f ON f.Company_ID = CASE WHEN o.Company_ID > 0 THEN o.Company_ID ELSE 1 END JOIN CASCADE_Currencies u ON u.Currency_ID = CASE WHEN o.Currency_ID > 0 THEN o.Currency_ID ELSE 1 END LEFT JOIN (SELECT SO_ID, SUM((Qty_Shipped - Qty_Returned) * Unit_Price * (1 - Discount_Pct / 100)) AS Q, SUM(Qty_Returned * Unit_Price * (1 - Discount_Pct / 100)) AS B FROM CASCADE_SO_Lines GROUP BY SO_ID) l ON l.SO_ID = o.SO_ID LEFT JOIN (SELECT SO_ID, SUM(Goods_Amount) AS G, SUM(Total_Amount) AS T FROM CASCADE_Customer_Credits WHERE Status <> 'DRAFT' GROUP BY SO_ID) k ON k.SO_ID = o.SO_ID LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID WHERE o.Status <> 'DRAFT' ORDER BY SO_Number
 View = v_Production_Runs AS SELECT w.WO_Number, i.SKU, w.Status, w.Due_Date, w.Qty_Ordered AS Ordered, w.Qty_Completed AS Good, w.Qty_Scrapped AS Scrapped, COALESCE(o.H, 0) AS Hours, COALESCE(o.C, 0) AS Hours_Cost, COALESCE(m.C, 0) AS Parts_Cost, w.Qty_Completed * i.Standard_Cost AS Made_Value, w.Qty_Scrapped * i.Standard_Cost AS Scrap_Value FROM CASCADE_Work_Orders w JOIN CASCADE_Items i ON i.Item_ID = w.Item_ID LEFT JOIN (SELECT x.WO_ID, SUM(x.Actual_Hours) AS H, SUM(x.Actual_Hours * c.Hourly_Rate) AS C FROM CASCADE_WO_Operations x JOIN CASCADE_Work_Centers c ON c.Center_ID = x.Center_ID GROUP BY x.WO_ID) o ON o.WO_ID = w.WO_ID LEFT JOIN (SELECT x.WO_ID, SUM(x.Qty_Issued * p.Standard_Cost) AS C FROM CASCADE_WO_Materials x JOIN CASCADE_Items p ON p.Item_ID = x.Item_ID GROUP BY x.WO_ID) m ON m.WO_ID = w.WO_ID WHERE w.Status <> 'DRAFT' ORDER BY WO_Number
 View = v_WO_Materials AS SELECT m.WO_Material_ID, m.WO_ID, w.WO_Number, i.SKU, i.Description, m.Qty_Required, m.Qty_Issued, m.Qty_Required - m.Qty_Issued AS Missing, h.Warehouse_Name FROM CASCADE_WO_Materials m JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID LEFT JOIN CASCADE_Warehouses h ON h.Warehouse_ID = m.Warehouse_ID ORDER BY WO_Material_ID
 View = v_WO_Operations AS SELECT o.WO_Op_ID, o.WO_ID, o.Center_ID, w.WO_Number, o.Step_Number, r.Operation, c.Center_Name, o.Status, o.Actual_Hours, o.Qty_Good, o.Qty_Scrap FROM CASCADE_WO_Operations o JOIN CASCADE_Work_Orders w ON w.WO_ID = o.WO_ID LEFT JOIN CASCADE_Routings r ON r.Routing_ID = o.Routing_ID LEFT JOIN CASCADE_Work_Centers c ON c.Center_ID = o.Center_ID ORDER BY WO_Op_ID
 View = v_Request_Lines AS SELECT l.Request_Line_ID, l.Request_ID, l.PO_ID, r.Request_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Requested, o.PO_Number FROM CASCADE_Request_Lines l JOIN CASCADE_Purchase_Requests r ON r.Request_ID = l.Request_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID LEFT JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID ORDER BY Request_Line_ID
-View = v_Order_Match AS SELECT o.PO_Number, v.Vendor_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(r.Q, 0) AS Accepted, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(a.Q, 0) - COALESCE(r.Q, 0) AS Over, u.Currency_Code AS Money, f.Company_Name FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID JOIN CASCADE_Companies f ON f.Company_ID = CASE WHEN o.Company_ID > 0 THEN o.Company_ID ELSE 1 END JOIN CASCADE_Currencies u ON u.Currency_ID = CASE WHEN o.Currency_ID > 0 THEN o.Currency_ID ELSE 1 END LEFT JOIN (SELECT x.PO_ID, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID GROUP BY x.PO_ID) r ON r.PO_ID = o.PO_ID LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AP_Invoices GROUP BY PO_ID) a ON a.PO_ID = o.PO_ID WHERE o.Status <> 'DRAFT' ORDER BY PO_Number
+View = v_Order_Match AS SELECT o.PO_Number, v.Vendor_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(r.Q, 0) AS Accepted, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(a.Q, 0) - COALESCE(c.Q, 0) - COALESCE(r.Q, 0) + COALESCE(b.Q, 0) AS Over, COALESCE(b.Q, 0) AS Sent_Back, COALESCE(c.Q, 0) AS Credited, u.Currency_Code AS Money, f.Company_Name FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID JOIN CASCADE_Companies f ON f.Company_ID = CASE WHEN o.Company_ID > 0 THEN o.Company_ID ELSE 1 END JOIN CASCADE_Currencies u ON u.Currency_ID = CASE WHEN o.Currency_ID > 0 THEN o.Currency_ID ELSE 1 END LEFT JOIN (SELECT x.PO_ID, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID GROUP BY x.PO_ID) r ON r.PO_ID = o.PO_ID LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AP_Invoices GROUP BY PO_ID) a ON a.PO_ID = o.PO_ID LEFT JOIN (SELECT x.PO_ID, SUM(x.Qty_Returned * l.Unit_Price) AS Q FROM CASCADE_Vendor_Returns x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID WHERE x.From_Shelf = 1 AND x.Status <> 'DRAFT' GROUP BY x.PO_ID) b ON b.PO_ID = o.PO_ID LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q FROM CASCADE_Vendor_Credits WHERE Status <> 'DRAFT' GROUP BY PO_ID) c ON c.PO_ID = o.PO_ID WHERE o.Status <> 'DRAFT' ORDER BY PO_Number
 View = v_Entry_Lines AS SELECT e.Entry_ID, j.Entry_Date, j.Source_Module, j.Source_Ref, a.Account_Code, a.Account_Name, j.Description, j.Debit, j.Credit, u.Currency_Code AS Money, f.Company_Name FROM CASCADE_GL_Journal j JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref JOIN CASCADE_GL_Accounts a ON a.Account_ID = j.Account_ID JOIN CASCADE_Companies f ON f.Company_ID = CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END JOIN CASCADE_Currencies u ON u.Currency_ID = f.Currency_ID ORDER BY Entry_ID DESC, j.Journal_ID
-View = v_Books_Match AS SELECT a.Account_Code, a.Account_Name, r.Used_For, COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END AS In_Books, COALESCE(p.Q, 0) AS By_Papers, COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END - COALESCE(p.Q, 0) AS Difference, u.Currency_Code AS Money, f.Company_Name FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID JOIN CASCADE_Companies f ON f.Company_ID > 0 JOIN CASCADE_Currencies u ON u.Currency_ID = f.Currency_ID LEFT JOIN (SELECT CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END AS Company_ID, j.Account_ID, SUM(j.Credit - j.Debit) AS Q FROM CASCADE_GL_Journal j JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref GROUP BY CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END, j.Account_ID) j ON j.Account_ID = r.Account_ID AND j.Company_ID = f.Company_ID LEFT JOIN (SELECT Code, Company_ID, SUM(Q) AS Q FROM (SELECT 'PAYABLE' AS Code, Company_ID, Books_Total - Books_Paid AS Q FROM CASCADE_AP_Invoices UNION ALL SELECT 'TO_INVOICE' AS Code, 0 + CASE WHEN o.Company_ID > 0 THEN o.Company_ID ELSE 1 END AS Company_ID, x.Books_Value AS Q FROM CASCADE_Receiving x JOIN CASCADE_Purchase_Orders o ON o.PO_ID = x.PO_ID UNION ALL SELECT 'TO_INVOICE' AS Code, Company_ID, 0 - Books_Goods AS Q FROM CASCADE_AP_Invoices UNION ALL SELECT 'RECEIVABLE' AS Code, Company_ID, Books_Total - Books_Paid AS Q FROM CASCADE_AR_Invoices UNION ALL SELECT 'SALES' AS Code, Company_ID, Books_Total AS Q FROM CASCADE_AR_Invoices UNION ALL SELECT 'PROCESS' AS Code, 1 AS Company_ID, CASE WHEN w.Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED') AND m.Qty_Issued * w.Qty_Ordered > m.Qty_Required * (w.Qty_Completed + w.Qty_Scrapped) THEN ROUND((m.Qty_Issued - m.Qty_Required * (w.Qty_Completed + w.Qty_Scrapped) / w.Qty_Ordered) * i.Standard_Cost, 2) ELSE 0 END AS Q FROM CASCADE_WO_Materials m JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID UNION ALL SELECT 'DIFFERENCE' AS Code, 0 + CASE WHEN s.Company_ID > 0 THEN s.Company_ID ELSE 1 END AS Company_ID, 0 - ROUND(t.Qty * t.Unit_Cost, 2) AS Q FROM CASCADE_Stock_Trail t JOIN CASCADE_Warehouses h ON h.Warehouse_ID = t.Warehouse_ID LEFT JOIN CASCADE_Sites s ON s.Site_ID = h.Site_ID WHERE t.Reason_ID > 0 UNION ALL SELECT 'TAX_OWED' AS Code, 1 AS Company_ID, CASE WHEN Paid_Date > '' THEN 0 ELSE Amount END AS Q FROM CASCADE_Payroll_Taxes UNION ALL SELECT 'OWED_BY' AS Code, From_Company_ID AS Company_ID, Sent_Value AS Q FROM CASCADE_Stock_Transfers WHERE From_Company_ID > 0 UNION ALL SELECT 'OWED_TO' AS Code, To_Company_ID AS Company_ID, Arrived_Value AS Q FROM CASCADE_Stock_Transfers WHERE To_Company_ID > 0 AND Status = 'ARRIVED' UNION ALL SELECT CASE WHEN l.Line_Type IN ('COMPANY', 'SVC COMPANY') THEN 'PAYTAX' WHEN l.Line_Type = 'WORK' AND l.WO_ID > 0 THEN 'JOBS' WHEN l.Line_Type IN ('WORK', 'PREMIUM', 'SALARY', 'OFF', 'SVC WORK') THEN 'PAYROLL' ELSE 'HELD' END AS Code, 1 AS Company_ID, l.Amount AS Q FROM CASCADE_Pay_Lines l JOIN CASCADE_Payroll_Runs r ON r.Payroll_ID = l.Payroll_ID JOIN CASCADE_Pay_Periods p ON p.Period_Start = r.Period_Start WHERE p.Status = 'PAID') z GROUP BY Code, Company_ID) p ON p.Code = r.Rule_Code AND p.Company_ID = f.Company_ID WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'PROCESS', 'DIFFERENCE', 'TAX_OWED', 'PAYROLL', 'PAYTAX', 'OWED_BY', 'OWED_TO') AND (f.Company_ID = 1 OR COALESCE(j.Q, 0) <> 0 OR COALESCE(p.Q, 0) <> 0) ORDER BY Company_Name, Account_Code
+View = v_Books_Match AS SELECT a.Account_Code, a.Account_Name, r.Used_For, COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END AS In_Books, COALESCE(p.Q, 0) AS By_Papers, COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END - COALESCE(p.Q, 0) AS Difference, u.Currency_Code AS Money, f.Company_Name FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID JOIN CASCADE_Companies f ON f.Company_ID > 0 JOIN CASCADE_Currencies u ON u.Currency_ID = f.Currency_ID LEFT JOIN (SELECT CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END AS Company_ID, j.Account_ID, SUM(j.Credit - j.Debit) AS Q FROM CASCADE_GL_Journal j JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref GROUP BY CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END, j.Account_ID) j ON j.Account_ID = r.Account_ID AND j.Company_ID = f.Company_ID LEFT JOIN (SELECT Code, Company_ID, SUM(Q) AS Q FROM (SELECT 'PAYABLE' AS Code, Company_ID, Books_Total - Books_Paid AS Q FROM CASCADE_AP_Invoices UNION ALL SELECT 'TO_INVOICE' AS Code, 0 + CASE WHEN o.Company_ID > 0 THEN o.Company_ID ELSE 1 END AS Company_ID, x.Books_Value AS Q FROM CASCADE_Receiving x JOIN CASCADE_Purchase_Orders o ON o.PO_ID = x.PO_ID UNION ALL SELECT 'TO_INVOICE' AS Code, Company_ID, 0 - Books_Goods AS Q FROM CASCADE_AP_Invoices UNION ALL SELECT 'RECEIVABLE' AS Code, Company_ID, Books_Total - Books_Paid AS Q FROM CASCADE_AR_Invoices UNION ALL SELECT 'SALES' AS Code, Company_ID, Books_Total AS Q FROM CASCADE_AR_Invoices UNION ALL SELECT 'PAYABLE' AS Code, Company_ID, Books_Used - Books_Total AS Q FROM CASCADE_Vendor_Credits WHERE Status <> 'DRAFT' UNION ALL SELECT 'TO_INVOICE' AS Code, Company_ID, 0 + Books_Goods AS Q FROM CASCADE_Vendor_Credits WHERE Status <> 'DRAFT' UNION ALL SELECT 'TO_INVOICE' AS Code, 0 + CASE WHEN o.Company_ID > 0 THEN o.Company_ID ELSE 1 END AS Company_ID, 0 - x.Books_Value AS Q FROM CASCADE_Vendor_Returns x JOIN CASCADE_Purchase_Orders o ON o.PO_ID = x.PO_ID WHERE x.Status <> 'DRAFT' UNION ALL SELECT 'RECEIVABLE' AS Code, Company_ID, Books_Used - Books_Total AS Q FROM CASCADE_Customer_Credits WHERE Status <> 'DRAFT' UNION ALL SELECT 'CREDITED' AS Code, Company_ID, 0 + Books_Total AS Q FROM CASCADE_Customer_Credits WHERE Status <> 'DRAFT' UNION ALL SELECT 'PROCESS' AS Code, 1 AS Company_ID, CASE WHEN w.Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED') AND m.Qty_Issued * w.Qty_Ordered > m.Qty_Required * (w.Qty_Completed + w.Qty_Scrapped) THEN ROUND((m.Qty_Issued - m.Qty_Required * (w.Qty_Completed + w.Qty_Scrapped) / w.Qty_Ordered) * i.Standard_Cost, 2) ELSE 0 END AS Q FROM CASCADE_WO_Materials m JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID UNION ALL SELECT 'DIFFERENCE' AS Code, 0 + CASE WHEN s.Company_ID > 0 THEN s.Company_ID ELSE 1 END AS Company_ID, 0 - ROUND(t.Qty * t.Unit_Cost, 2) AS Q FROM CASCADE_Stock_Trail t JOIN CASCADE_Warehouses h ON h.Warehouse_ID = t.Warehouse_ID LEFT JOIN CASCADE_Sites s ON s.Site_ID = h.Site_ID WHERE t.Reason_ID > 0 UNION ALL SELECT 'TAX_OWED' AS Code, 1 AS Company_ID, CASE WHEN Paid_Date > '' THEN 0 ELSE Amount END AS Q FROM CASCADE_Payroll_Taxes UNION ALL SELECT 'OWED_BY' AS Code, From_Company_ID AS Company_ID, Sent_Value AS Q FROM CASCADE_Stock_Transfers WHERE From_Company_ID > 0 UNION ALL SELECT 'OWED_TO' AS Code, To_Company_ID AS Company_ID, Arrived_Value AS Q FROM CASCADE_Stock_Transfers WHERE To_Company_ID > 0 AND Status = 'ARRIVED' UNION ALL SELECT CASE WHEN l.Line_Type IN ('COMPANY', 'SVC COMPANY') THEN 'PAYTAX' WHEN l.Line_Type = 'WORK' AND l.WO_ID > 0 THEN 'JOBS' WHEN l.Line_Type IN ('WORK', 'PREMIUM', 'SALARY', 'OFF', 'SVC WORK') THEN 'PAYROLL' ELSE 'HELD' END AS Code, 1 AS Company_ID, l.Amount AS Q FROM CASCADE_Pay_Lines l JOIN CASCADE_Payroll_Runs r ON r.Payroll_ID = l.Payroll_ID JOIN CASCADE_Pay_Periods p ON p.Period_Start = r.Period_Start WHERE p.Status = 'PAID') z GROUP BY Code, Company_ID) p ON p.Code = r.Rule_Code AND p.Company_ID = f.Company_ID WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'CREDITED', 'PROCESS', 'DIFFERENCE', 'TAX_OWED', 'PAYROLL', 'PAYTAX', 'OWED_BY', 'OWED_TO') AND (f.Company_ID = 1 OR COALESCE(j.Q, 0) <> 0 OR COALESCE(p.Q, 0) <> 0) ORDER BY Company_Name, Account_Code
 View = v_Company_Books AS SELECT f.Company_Name, a.Account_Code, a.Account_Name, CASE WHEN j.Q < 0 THEN 0 - j.Q ELSE 0 END AS Debit, CASE WHEN j.Q > 0 THEN j.Q ELSE 0 END AS Credit, n.Currency_Code AS Money, ROUND(0 - j.Q * n.One, 2) AS In_Ours, n.Rate_Date FROM (SELECT CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END AS Company_ID, j.Account_ID, SUM(j.Credit - j.Debit) AS Q FROM CASCADE_GL_Journal j JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref GROUP BY CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END, j.Account_ID) j JOIN CASCADE_Companies f ON f.Company_ID = j.Company_ID JOIN CASCADE_GL_Accounts a ON a.Account_ID = j.Account_ID JOIN (SELECT u.Currency_ID, u.Currency_Code, CASE WHEN u.Currency_ID = h.Currency_ID THEN 1 ELSE COALESCE(r.Exchange_Rate, 0) / u.Rate_For END AS One, COALESCE(r.Rate_Date, '') AS Rate_Date FROM CASCADE_Currencies u JOIN CASCADE_Companies h ON h.Company_ID = 1 LEFT JOIN (SELECT Currency_ID, MAX(Rate_Date) AS D FROM CASCADE_Exchange_Rates GROUP BY Currency_ID) m ON m.Currency_ID = u.Currency_ID LEFT JOIN CASCADE_Exchange_Rates r ON r.Currency_ID = m.Currency_ID AND r.Rate_Date = m.D) n ON n.Currency_ID = f.Currency_ID ORDER BY Company_Name, Account_Code
 View = v_Group_Books AS SELECT a.Account_Code, a.Account_Name, CASE WHEN g.Q < 0 THEN 0 - g.Q ELSE 0 END AS Debit, CASE WHEN g.Q > 0 THEN g.Q ELSE 0 END AS Credit, g.N AS Companies FROM CASCADE_GL_Accounts a JOIN (SELECT j.Account_ID, SUM(ROUND(j.Q * n.One, 2)) AS Q, COUNT(*) AS N FROM (SELECT CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END AS Company_ID, j.Account_ID, SUM(j.Credit - j.Debit) AS Q FROM CASCADE_GL_Journal j JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref GROUP BY CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END, j.Account_ID) j JOIN CASCADE_Companies f ON f.Company_ID = j.Company_ID JOIN (SELECT u.Currency_ID, u.Currency_Code, CASE WHEN u.Currency_ID = h.Currency_ID THEN 1 ELSE COALESCE(r.Exchange_Rate, 0) / u.Rate_For END AS One, COALESCE(r.Rate_Date, '') AS Rate_Date FROM CASCADE_Currencies u JOIN CASCADE_Companies h ON h.Company_ID = 1 LEFT JOIN (SELECT Currency_ID, MAX(Rate_Date) AS D FROM CASCADE_Exchange_Rates GROUP BY Currency_ID) m ON m.Currency_ID = u.Currency_ID LEFT JOIN CASCADE_Exchange_Rates r ON r.Currency_ID = m.Currency_ID AND r.Rate_Date = m.D) n ON n.Currency_ID = f.Currency_ID GROUP BY j.Account_ID) g ON g.Account_ID = a.Account_ID ORDER BY Account_Code
-View = v_Other_Money AS SELECT f.Company_Name, x.What, x.Invoice_Number, x.Who, x.Due_Date, x.Q AS Open_Amount, n.Currency_Code AS Money, x.B AS In_Books, ROUND(x.Q * n.One / h.One, 2) AS Worth_Now, x.W * (ROUND(x.Q * n.One / h.One, 2) - x.B) AS Gain, h.Currency_Code AS Books_Money, n.Rate_Date FROM (SELECT 'They owe us' AS What, 1 AS W, i.Company_ID, i.Currency_ID, i.Invoice_Number, c.Customer_Name AS Who, i.Due_Date, i.Total_Amount - i.Amount_Paid AS Q, i.Books_Total - i.Books_Paid AS B FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID WHERE i.Status <> 'PAID' UNION ALL SELECT 'We owe them' AS What, 0 - 1 AS W, i.Company_ID, i.Currency_ID, i.Invoice_Number, v.Vendor_Name AS Who, i.Due_Date, i.Total_Amount - i.Amount_Paid AS Q, i.Books_Total - i.Books_Paid AS B FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.Status <> 'PAID') x JOIN CASCADE_Companies f ON f.Company_ID = x.Company_ID JOIN (SELECT u.Currency_ID, u.Currency_Code, CASE WHEN u.Currency_ID = h.Currency_ID THEN 1 ELSE COALESCE(r.Exchange_Rate, 0) / u.Rate_For END AS One, COALESCE(r.Rate_Date, '') AS Rate_Date FROM CASCADE_Currencies u JOIN CASCADE_Companies h ON h.Company_ID = 1 LEFT JOIN (SELECT Currency_ID, MAX(Rate_Date) AS D FROM CASCADE_Exchange_Rates GROUP BY Currency_ID) m ON m.Currency_ID = u.Currency_ID LEFT JOIN CASCADE_Exchange_Rates r ON r.Currency_ID = m.Currency_ID AND r.Rate_Date = m.D) n ON n.Currency_ID = x.Currency_ID JOIN (SELECT u.Currency_ID, u.Currency_Code, CASE WHEN u.Currency_ID = h.Currency_ID THEN 1 ELSE COALESCE(r.Exchange_Rate, 0) / u.Rate_For END AS One, COALESCE(r.Rate_Date, '') AS Rate_Date FROM CASCADE_Currencies u JOIN CASCADE_Companies h ON h.Company_ID = 1 LEFT JOIN (SELECT Currency_ID, MAX(Rate_Date) AS D FROM CASCADE_Exchange_Rates GROUP BY Currency_ID) m ON m.Currency_ID = u.Currency_ID LEFT JOIN CASCADE_Exchange_Rates r ON r.Currency_ID = m.Currency_ID AND r.Rate_Date = m.D) h ON h.Currency_ID = f.Currency_ID WHERE x.Currency_ID <> f.Currency_ID ORDER BY Due_Date, Invoice_Number
+View = v_Other_Money AS SELECT f.Company_Name, x.What, x.Invoice_Number, x.Who, x.Due_Date, x.Q AS Open_Amount, n.Currency_Code AS Money, x.B AS In_Books, ROUND(x.Q * n.One / h.One, 2) AS Worth_Now, x.W * (ROUND(x.Q * n.One / h.One, 2) - x.B) AS Gain, h.Currency_Code AS Books_Money, n.Rate_Date FROM (SELECT 'They owe us' AS What, 1 AS W, i.Company_ID, i.Currency_ID, i.Invoice_Number, c.Customer_Name AS Who, i.Due_Date, i.Total_Amount - i.Amount_Paid AS Q, i.Books_Total - i.Books_Paid AS B FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID WHERE i.Status <> 'PAID' UNION ALL SELECT 'We owe them' AS What, 0 - 1 AS W, i.Company_ID, i.Currency_ID, i.Invoice_Number, v.Vendor_Name AS Who, i.Due_Date, i.Total_Amount - i.Amount_Paid AS Q, i.Books_Total - i.Books_Paid AS B FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.Status <> 'PAID' UNION ALL SELECT 'Our credit' AS What, 0 - 1 AS W, i.Company_ID, i.Currency_ID, i.Credit_Number AS Invoice_Number, c.Customer_Name AS Who, i.Credit_Date AS Due_Date, i.Total_Amount - i.Amount_Used AS Q, i.Books_Total - i.Books_Used AS B FROM CASCADE_Customer_Credits i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID WHERE i.Status = 'OPEN' UNION ALL SELECT 'Their credit' AS What, 1 AS W, i.Company_ID, i.Currency_ID, i.Credit_Number AS Invoice_Number, v.Vendor_Name AS Who, i.Credit_Date AS Due_Date, i.Total_Amount - i.Amount_Used AS Q, i.Books_Total - i.Books_Used AS B FROM CASCADE_Vendor_Credits i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.Status = 'OPEN') x JOIN CASCADE_Companies f ON f.Company_ID = x.Company_ID JOIN (SELECT u.Currency_ID, u.Currency_Code, CASE WHEN u.Currency_ID = h.Currency_ID THEN 1 ELSE COALESCE(r.Exchange_Rate, 0) / u.Rate_For END AS One, COALESCE(r.Rate_Date, '') AS Rate_Date FROM CASCADE_Currencies u JOIN CASCADE_Companies h ON h.Company_ID = 1 LEFT JOIN (SELECT Currency_ID, MAX(Rate_Date) AS D FROM CASCADE_Exchange_Rates GROUP BY Currency_ID) m ON m.Currency_ID = u.Currency_ID LEFT JOIN CASCADE_Exchange_Rates r ON r.Currency_ID = m.Currency_ID AND r.Rate_Date = m.D) n ON n.Currency_ID = x.Currency_ID JOIN (SELECT u.Currency_ID, u.Currency_Code, CASE WHEN u.Currency_ID = h.Currency_ID THEN 1 ELSE COALESCE(r.Exchange_Rate, 0) / u.Rate_For END AS One, COALESCE(r.Rate_Date, '') AS Rate_Date FROM CASCADE_Currencies u JOIN CASCADE_Companies h ON h.Company_ID = 1 LEFT JOIN (SELECT Currency_ID, MAX(Rate_Date) AS D FROM CASCADE_Exchange_Rates GROUP BY Currency_ID) m ON m.Currency_ID = u.Currency_ID LEFT JOIN CASCADE_Exchange_Rates r ON r.Currency_ID = m.Currency_ID AND r.Rate_Date = m.D) h ON h.Currency_ID = f.Currency_ID WHERE x.Currency_ID <> f.Currency_ID ORDER BY Due_Date, Invoice_Number
 View = v_Between_Companies AS SELECT t.Transfer_Number, a.Company_Name AS Sender, t.Sent_Value, p.Currency_Code AS Sent_Money, b.Company_Name AS Receiver, COALESCE(t.Arrived_Value, 0) AS Arrived_Value, q.Currency_Code AS Arrived_Money, t.Status, t.Ship_Date, t.Arrive_Date FROM CASCADE_Stock_Transfers t JOIN CASCADE_Companies a ON a.Company_ID = t.From_Company_ID JOIN CASCADE_Companies b ON b.Company_ID = t.To_Company_ID JOIN CASCADE_Currencies p ON p.Currency_ID = a.Currency_ID JOIN CASCADE_Currencies q ON q.Currency_ID = b.Currency_ID WHERE t.Status <> 'DRAFT' ORDER BY Transfer_Number
 View = v_Companies AS SELECT c.Company_ID, c.Company_Code, c.Company_Name, u.Currency_Code AS Money, c.Tax_Number, COALESCE(e.N, 0) AS Entries FROM CASCADE_Companies c JOIN CASCADE_Currencies u ON u.Currency_ID = c.Currency_ID LEFT JOIN (SELECT CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END AS Company_ID, COUNT(*) AS N FROM CASCADE_GL_Entries e GROUP BY CASE WHEN e.Company_ID > 0 THEN e.Company_ID ELSE 1 END) e ON e.Company_ID = c.Company_ID ORDER BY Company_ID
 View = v_Exchange_Rates AS SELECT r.Rate_ID, r.Currency_ID, r.Rate_Date, CAST(u.Rate_For AS INT) || ' ' || u.Currency_Code AS Goods, r.Exchange_Rate, o.Currency_Code AS Money FROM CASCADE_Exchange_Rates r JOIN CASCADE_Currencies u ON u.Currency_ID = r.Currency_ID JOIN CASCADE_Companies c ON c.Company_ID = 1 JOIN CASCADE_Currencies o ON o.Currency_ID = c.Currency_ID ORDER BY Rate_Date DESC, r.Currency_ID
@@ -409,10 +461,18 @@ View = v_Calendar_Days AS SELECT x.Center_ID, x.On_Date, c.Center_Name, x.J AS J
 View = v_Shop_Schedule AS SELECT s.Schedule_ID, s.WO_ID, s.Center_ID, s.Schedule_Date, s.Start_Time, s.End_Time, c.Center_Name, w.WO_Number, i.SKU, r.Operation, s.Planned_Hours, o.Status, w.Due_Date, s.Pinned FROM CASCADE_Shop_Schedule s JOIN CASCADE_Work_Centers c ON c.Center_ID = s.Center_ID JOIN CASCADE_Work_Orders w ON w.WO_ID = s.WO_ID JOIN CASCADE_Items i ON i.Item_ID = w.Item_ID JOIN CASCADE_WO_Operations o ON o.WO_Op_ID = s.WO_Op_ID LEFT JOIN CASCADE_Routings r ON r.Routing_ID = o.Routing_ID ORDER BY Schedule_Date, Start_Time, Schedule_ID
 View = v_People_Shifts AS SELECT s.Shift_ID, s.Employee_ID, s.Center_ID, s.Shift_Date, s.Start_Time, s.End_Time, e.First_Name || ' ' || e.Last_Name AS Name, c.Center_Name, s.Planned_Hours, CASE WHEN a.N > 0 THEN 'yes' ELSE 'no' END AS For_Jobs, s.In_Writing FROM CASCADE_People_Shifts s JOIN CASCADE_Employees e ON e.Employee_ID = s.Employee_ID JOIN CASCADE_Work_Centers c ON c.Center_ID = s.Center_ID LEFT JOIN (SELECT s.Shift_ID, COUNT(*) AS N FROM CASCADE_People_Shifts s JOIN CASCADE_Training_Records t ON t.Employee_ID = s.Employee_ID AND t.Center_ID = s.Center_ID JOIN CASCADE_Employees e ON e.Employee_ID = s.Employee_ID LEFT JOIN (SELECT h.Shift_ID, COUNT(*) AS N FROM CASCADE_People_Shifts h JOIN CASCADE_Leave_Requests l ON l.Employee_ID = h.Employee_ID WHERE l.Status = 'APPROVED' AND l.From_Date <= h.Shift_Date AND l.To_Date >= h.Shift_Date GROUP BY h.Shift_ID) o ON o.Shift_ID = s.Shift_ID WHERE e.Status = 'ACTIVE' AND t.Completed_Date > '' AND t.Completed_Date <= s.Shift_Date AND (t.Expiry_Date = '' OR t.Expiry_Date IS NULL OR t.Expiry_Date >= s.Shift_Date) AND COALESCE(o.N, 0) = 0 GROUP BY s.Shift_ID) a ON a.Shift_ID = s.Shift_ID ORDER BY Shift_Date, Start_Time, Shift_ID
 View = v_Training_Records AS SELECT t.Training_ID, t.Employee_ID, e.First_Name || ' ' || e.Last_Name AS Name, t.Course_Name, COALESCE(c.Center_Name, '') AS Center_Name, t.Completed_Date, t.Expiry_Date FROM CASCADE_Training_Records t JOIN CASCADE_Employees e ON e.Employee_ID = t.Employee_ID LEFT JOIN CASCADE_Work_Centers c ON c.Center_ID = t.Center_ID ORDER BY Training_ID
+View = v_Returns AS SELECT r.Return_ID, r.Customer_ID, r.SO_ID, r.Return_Reason_ID, r.Return_Number, c.Customer_Name, o.SO_Number, r.Return_Date, w.Reason_Name, r.Status FROM CASCADE_Returns r JOIN CASCADE_Customers c ON c.Customer_ID = r.Customer_ID JOIN CASCADE_Sales_Orders o ON o.SO_ID = r.SO_ID JOIN CASCADE_Return_Reasons w ON w.Return_Reason_ID = r.Return_Reason_ID WHERE r.Status <> 'DRAFT' ORDER BY Return_ID DESC
+View = v_Return_Lines AS SELECT l.Return_Line_ID, l.Return_ID, r.Return_Number, i.SKU, i.Description, l.Qty_Agreed, l.Qty_Back, l.Qty_Good, l.Qty_Back - l.Qty_Good - l.Qty_Scrapped AS Qty_On_Hold, l.Qty_Scrapped, CASE WHEN l.What_Next = 'REPLACE' THEN 'new ones' ELSE 'a credit' END AS Next_Step, l.Last_Date, COALESCE(e.First_Name || ' ' || e.Last_Name, '') AS Name FROM CASCADE_Return_Lines l JOIN CASCADE_Returns r ON r.Return_ID = l.Return_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID LEFT JOIN CASCADE_Employees e ON e.Employee_ID = l.Employee_ID ORDER BY Return_Line_ID
+View = v_Customer_Credits AS SELECT k.Credit_ID, k.Customer_ID, k.SO_ID, k.Return_ID, k.Credit_Number, c.Customer_Name, o.SO_Number, k.Credit_Date, k.Goods_Amount, k.Fee, k.Total_Amount, k.Total_Amount - k.Amount_Used AS Left_Over, u.Currency_Code AS Money, k.Status, k.Why FROM CASCADE_Customer_Credits k JOIN CASCADE_Customers c ON c.Customer_ID = k.Customer_ID JOIN CASCADE_Sales_Orders o ON o.SO_ID = k.SO_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status <> 'DRAFT' ORDER BY Credit_ID DESC
+View = v_Vendor_Returns AS SELECT r.Vendor_Return_ID, r.Vendor_ID, r.PO_ID, r.Return_Number, v.Vendor_Name, o.PO_Number, i.SKU, r.Qty_Returned, CASE WHEN r.From_Shelf = 1 THEN 'our stock' ELSE 'rejected at the door' END AS Where_From, r.Return_Date, w.Reason_Name, CASE WHEN r.What_Next = 'REPLACE' THEN 'new ones' ELSE 'a credit' END AS Next_Step, r.Books_Value, r.Status FROM CASCADE_Vendor_Returns r JOIN CASCADE_Vendors v ON v.Vendor_ID = r.Vendor_ID JOIN CASCADE_Purchase_Orders o ON o.PO_ID = r.PO_ID JOIN CASCADE_Items i ON i.Item_ID = r.Item_ID JOIN CASCADE_Return_Reasons w ON w.Return_Reason_ID = r.Return_Reason_ID WHERE r.Status <> 'DRAFT' ORDER BY Vendor_Return_ID DESC
+View = v_Vendor_Credits AS SELECT k.Vendor_Credit_ID, k.Vendor_ID, k.PO_ID, k.Credit_Number, v.Vendor_Name, o.PO_Number, k.Credit_Date, k.Total_Amount, k.Total_Amount - k.Amount_Used AS Left_Over, u.Currency_Code AS Money, k.Status FROM CASCADE_Vendor_Credits k JOIN CASCADE_Vendors v ON v.Vendor_ID = k.Vendor_ID JOIN CASCADE_Purchase_Orders o ON o.PO_ID = k.PO_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status <> 'DRAFT' ORDER BY Vendor_Credit_ID DESC
+View = v_Credit_Uses AS SELECT x.Credit_Use_ID, x.Credit_ID, x.Vendor_Credit_ID, x.AR_Invoice_ID, x.AP_Invoice_ID, x.Use_Date, COALESCE(k.Credit_Number, v.Credit_Number, '') AS Credit_Number, CASE WHEN x.AR_Invoice_ID > 0 THEN 'invoice ' || a.Invoice_Number WHEN x.AP_Invoice_ID > 0 THEN 'invoice ' || p.Invoice_Number ELSE 'paid back by ' || x.Method END AS Went_To, x.Amount, x.Reference FROM CASCADE_Credit_Uses x LEFT JOIN CASCADE_Customer_Credits k ON k.Credit_ID = x.Credit_ID LEFT JOIN CASCADE_Vendor_Credits v ON v.Vendor_Credit_ID = x.Vendor_Credit_ID LEFT JOIN CASCADE_AR_Invoices a ON a.AR_Invoice_ID = x.AR_Invoice_ID LEFT JOIN CASCADE_AP_Invoices p ON p.AP_Invoice_ID = x.AP_Invoice_ID ORDER BY Credit_Use_ID
+View = v_Open_Returns AS SELECT x.Paper, x.Who, x.Since, x.To_Do, x.Amount, x.Money FROM (SELECT r.Return_Number AS Paper, c.Customer_Name AS Who, r.Return_Date AS Since, CASE WHEN r.Status = 'HERE' THEN 'Give the customer their credit' WHEN r.Status = 'PART' THEN 'Some came back, and more should' ELSE 'The goods should come back' END AS To_Do, 0 AS Amount, '' AS Money FROM CASCADE_Returns r JOIN CASCADE_Customers c ON c.Customer_ID = r.Customer_ID WHERE r.Status IN ('AGREED', 'PART', 'HERE') UNION ALL SELECT k.Credit_Number AS Paper, c.Customer_Name AS Who, k.Credit_Date AS Since, 'Use it on an invoice, or pay it back' AS To_Do, k.Total_Amount - k.Amount_Used AS Amount, u.Currency_Code AS Money FROM CASCADE_Customer_Credits k JOIN CASCADE_Customers c ON c.Customer_ID = k.Customer_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status = 'OPEN' UNION ALL SELECT r.Return_Number AS Paper, v.Vendor_Name AS Who, r.Return_Date AS Since, 'The vendor owes us a credit' AS To_Do, 0 AS Amount, '' AS Money FROM CASCADE_Vendor_Returns r JOIN CASCADE_Vendors v ON v.Vendor_ID = r.Vendor_ID WHERE r.Status = 'SENT' UNION ALL SELECT k.Credit_Number AS Paper, v.Vendor_Name AS Who, k.Credit_Date AS Since, 'Use it on their next invoice, or ask for the money' AS To_Do, k.Total_Amount - k.Amount_Used AS Amount, u.Currency_Code AS Money FROM CASCADE_Vendor_Credits k JOIN CASCADE_Vendors v ON v.Vendor_ID = k.Vendor_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status = 'OPEN') x ORDER BY Since, Paper
+View = v_Why_It_Came_Back AS SELECT i.SKU, i.Description, w.Reason_Name, x.N AS Times, x.Q AS Came_Back, x.S AS Scrapped, s.Q AS Shipped, x.Q * 100 / s.Q AS Of_Shipped FROM (SELECT l.Item_ID, r.Return_Reason_ID, COUNT(*) AS N, SUM(l.Qty_Back) AS Q, SUM(l.Qty_Scrapped) AS S FROM CASCADE_Return_Lines l JOIN CASCADE_Returns r ON r.Return_ID = l.Return_ID WHERE l.Qty_Back > 0 GROUP BY l.Item_ID, r.Return_Reason_ID) x JOIN CASCADE_Items i ON i.Item_ID = x.Item_ID JOIN CASCADE_Return_Reasons w ON w.Return_Reason_ID = x.Return_Reason_ID JOIN (SELECT l.Item_ID, SUM(h.Qty_Shipped) AS Q FROM CASCADE_Shipment_Lines h JOIN CASCADE_Shipments p ON p.Shipment_ID = h.Shipment_ID JOIN CASCADE_SO_Lines l ON l.SOLine_ID = h.SOLine_ID WHERE p.Status NOT IN ('DRAFT', 'PACKED') GROUP BY l.Item_ID) s ON s.Item_ID = x.Item_ID ORDER BY Came_Back DESC, SKU
 View = v_Lots AS SELECT l.Lot_ID, l.Item_ID, l.Lot_Number, i.SKU, l.Status, l.Made_Date, l.Expiry_Date, COALESCE(p.Q, 0) AS Qty_Here FROM CASCADE_Lots l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID LEFT JOIN (SELECT Lot_ID, SUM(Qty_Here) AS Q FROM CASCADE_Stock_Places GROUP BY Lot_ID) p ON p.Lot_ID = l.Lot_ID ORDER BY Lot_ID
 View = v_Stock_Places AS SELECT p.Place_ID, p.Item_ID, p.Warehouse_ID, p.Bin_ID, p.Lot_ID, i.SKU, i.Description, h.Warehouse_Name, COALESCE(b.Bin_Code, '') AS Bin_Code, COALESCE(l.Lot_Number, '') AS Lot_Number, COALESCE(l.Expiry_Date, '') AS Expiry_Date, p.Qty_Here FROM CASCADE_Stock_Places p JOIN CASCADE_Items i ON i.Item_ID = p.Item_ID JOIN CASCADE_Warehouses h ON h.Warehouse_ID = p.Warehouse_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = p.Bin_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = p.Lot_ID WHERE p.Qty_Here > 0 ORDER BY Place_ID
 View = v_Count_Lines AS SELECT c.Count_Line_ID, c.Count_ID, n.Count_Number, i.SKU, COALESCE(b.Bin_Code, '') AS Bin_Code, COALESCE(l.Lot_Number, '') AS Lot_Number, c.Qty_Expected, c.Qty_Counted, CASE WHEN c.Counted_Date > '' THEN c.Qty_Counted - c.Qty_Expected ELSE 0 END AS Difference, c.Counted_Date, COALESCE(r.Reason_Name, '') AS Reason_Name FROM CASCADE_Count_Lines c JOIN CASCADE_Stock_Counts n ON n.Count_ID = c.Count_ID JOIN CASCADE_Items i ON i.Item_ID = c.Item_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = c.Bin_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = c.Lot_ID LEFT JOIN CASCADE_Stock_Reasons r ON r.Reason_ID = c.Reason_ID ORDER BY Count_Line_ID
-View = v_Stock_Trail AS SELECT t.Trail_ID, t.Item_ID, t.Lot_ID, t.Reason_ID, t.Trail_Date, t.What, i.SKU, COALESCE(l.Lot_Number, '') AS Lot_Number, COALESCE(b.Bin_Code, '') AS Bin_Code, t.Qty, CASE WHEN t.Reference_Type = 'SO' THEN o.SO_Number WHEN t.Reference_Type = 'WO' THEN w.WO_Number WHEN t.Reference_Type = 'TR' THEN f.Transfer_Number WHEN t.Reference_Type = 'CT' THEN n.Count_Number ELSE '' END AS Paper, CASE WHEN t.Reference_Type = 'SO' THEN c.Customer_Name ELSE '' END AS Customer_Name, COALESCE(r.Reason_Name, '') AS Reason_Name FROM CASCADE_Stock_Trail t JOIN CASCADE_Items i ON i.Item_ID = t.Item_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = t.Lot_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = t.Bin_ID LEFT JOIN CASCADE_Sales_Orders o ON o.SO_ID = t.Reference_ID LEFT JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID LEFT JOIN CASCADE_Work_Orders w ON w.WO_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Transfers f ON f.Transfer_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Counts n ON n.Count_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Reasons r ON r.Reason_ID = t.Reason_ID ORDER BY Trail_ID DESC
+View = v_Stock_Trail AS SELECT t.Trail_ID, t.Item_ID, t.Lot_ID, t.Reason_ID, t.Trail_Date, t.What, i.SKU, COALESCE(l.Lot_Number, '') AS Lot_Number, COALESCE(b.Bin_Code, '') AS Bin_Code, t.Qty, CASE WHEN t.Reference_Type = 'SO' THEN o.SO_Number WHEN t.Reference_Type = 'WO' THEN w.WO_Number WHEN t.Reference_Type = 'TR' THEN f.Transfer_Number WHEN t.Reference_Type = 'CT' THEN n.Count_Number WHEN t.Reference_Type = 'RT' THEN q.Return_Number WHEN t.Reference_Type = 'VR' THEN z.Return_Number ELSE '' END AS Paper, CASE WHEN t.Reference_Type = 'SO' THEN c.Customer_Name WHEN t.Reference_Type = 'RT' THEN y.Customer_Name ELSE '' END AS Customer_Name, COALESCE(r.Reason_Name, '') AS Reason_Name FROM CASCADE_Stock_Trail t JOIN CASCADE_Items i ON i.Item_ID = t.Item_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = t.Lot_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = t.Bin_ID LEFT JOIN CASCADE_Sales_Orders o ON o.SO_ID = t.Reference_ID LEFT JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID LEFT JOIN CASCADE_Work_Orders w ON w.WO_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Transfers f ON f.Transfer_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Counts n ON n.Count_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Reasons r ON r.Reason_ID = t.Reason_ID LEFT JOIN CASCADE_Returns q ON q.Return_ID = t.Reference_ID LEFT JOIN CASCADE_Customers y ON y.Customer_ID = q.Customer_ID LEFT JOIN CASCADE_Vendor_Returns z ON z.Vendor_Return_ID = t.Reference_ID ORDER BY Trail_ID DESC
 View = v_Where_Stock_Is AS SELECT i.SKU, i.Description, h.Warehouse_Name, s.Qty_OnHand AS On_Hand, COALESCE(p.Q, 0) AS In_Places, s.Qty_OnHand - COALESCE(p.Q, 0) AS Not_Put_Away, COALESCE(k.Q, 0) AS On_Hold, s.Last_Count_Date FROM CASCADE_Stock_Levels s JOIN CASCADE_Items i ON i.Item_ID = s.Item_ID JOIN CASCADE_Warehouses h ON h.Warehouse_ID = s.Warehouse_ID LEFT JOIN (SELECT Item_ID, Warehouse_ID, SUM(Qty_Here) AS Q FROM CASCADE_Stock_Places GROUP BY Item_ID, Warehouse_ID) p ON p.Item_ID = s.Item_ID AND p.Warehouse_ID = s.Warehouse_ID LEFT JOIN (SELECT x.Item_ID, x.Warehouse_ID, SUM(x.Qty_Here) AS Q FROM CASCADE_Stock_Places x JOIN CASCADE_Lots l ON l.Lot_ID = x.Lot_ID WHERE l.Status = 'HOLD' GROUP BY x.Item_ID, x.Warehouse_ID) k ON k.Item_ID = s.Item_ID AND k.Warehouse_ID = s.Warehouse_ID WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU, Warehouse_Name
 View = v_Supply_Outlook AS SELECT i.SKU, i.Description, COALESCE(s.Q, 0) - COALESCE(k.Q, 0) AS Usable, COALESCE(p.Q, 0) AS Buying, COALESCE(w.Q, 0) AS Making, COALESCE(c.Q, 0) AS Sold, COALESCE(n.Q, 0) AS Planned, i.Reorder_Point FROM CASCADE_Items i LEFT JOIN (SELECT x.Item_ID AS Item_ID, SUM(x.Qty_OnHand) AS Q FROM CASCADE_Stock_Levels x JOIN CASCADE_Warehouses h ON h.Warehouse_ID = x.Warehouse_ID WHERE h.Warehouse_Code <> 'QA' GROUP BY x.Item_ID) s ON s.Item_ID = i.Item_ID LEFT JOIN (SELECT x.Item_ID AS Item_ID, SUM(x.Qty_Here) AS Q FROM CASCADE_Stock_Places x JOIN CASCADE_Lots l ON l.Lot_ID = x.Lot_ID JOIN CASCADE_Warehouses h ON h.Warehouse_ID = x.Warehouse_ID WHERE l.Status = 'HOLD' AND h.Warehouse_Code <> 'QA' GROUP BY x.Item_ID) k ON k.Item_ID = i.Item_ID LEFT JOIN (SELECT x.Item_ID AS Item_ID, SUM(x.Qty_Ordered - x.Qty_Received) AS Q FROM CASCADE_PO_Lines x JOIN CASCADE_Purchase_Orders h ON h.PO_ID = x.PO_ID WHERE h.Status NOT IN ('RECEIVED', 'CLOSED', 'CANCELLED') GROUP BY x.Item_ID) p ON p.Item_ID = i.Item_ID LEFT JOIN (SELECT Item_ID AS Item_ID, SUM(Qty_Ordered - Qty_Completed - Qty_Scrapped) AS Q FROM CASCADE_Work_Orders WHERE Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED', 'DRAFT') GROUP BY Item_ID) w ON w.Item_ID = i.Item_ID LEFT JOIN (SELECT x.Item_ID AS Item_ID, SUM(x.Qty_Ordered - x.Qty_Shipped) AS Q FROM CASCADE_SO_Lines x JOIN CASCADE_Sales_Orders h ON h.SO_ID = x.SO_ID WHERE h.Status NOT IN ('SHIPPED', 'CLOSED', 'CANCELLED') GROUP BY x.Item_ID) c ON c.Item_ID = i.Item_ID LEFT JOIN (SELECT x.Item_ID AS Item_ID, SUM(x.Qty_Planned) AS Q FROM CASCADE_Planned_Orders x JOIN CASCADE_Supply_Plans h ON h.Plan_ID = x.Plan_ID WHERE h.Status = 'CURRENT' AND x.Status = 'PLANNED' GROUP BY x.Item_ID) n ON n.Item_ID = i.Item_ID WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU
 View = C_People AS SELECT CAST(Employee_ID AS INT) AS Employee_ID, First_Name || ' ' || Last_Name AS Name, Position FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Name
@@ -426,7 +486,7 @@ View = C_Customers AS SELECT CAST(Customer_ID AS INT) AS Customer_ID, Customer_N
 View = C_Sold AS SELECT CAST(Item_ID AS INT) AS Item_ID, SKU, Description FROM CASCADE_Items WHERE List_Price > 0 AND Active = 1 ORDER BY SKU
 View = C_To_Ship AS SELECT CAST(o.SO_ID AS INT) AS SO_ID, o.SO_Number, c.Customer_Name, o.Required_Date FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID WHERE o.Status IN ('NEW', 'CONFIRMED', 'PICKING') ORDER BY Required_Date, SO_ID
 View = C_Ship_Lines AS SELECT CAST(l.SOLine_ID AS INT) AS SOLine_ID, o.SO_Number, i.SKU, CAST(l.Qty_Ordered - l.Qty_Shipped AS INT) || ' to go' AS Left_Over FROM CASCADE_SO_Lines l JOIN CASCADE_Sales_Orders o ON o.SO_ID = l.SO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Qty_Ordered > l.Qty_Shipped AND o.Status IN ('NEW', 'CONFIRMED', 'PICKING') ORDER BY SOLine_ID
-View = C_To_Invoice AS SELECT CAST(o.SO_ID AS INT) AS SO_ID, o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN (SELECT SO_ID, SUM(Qty_Shipped * Unit_Price * (1 - Discount_Pct / 100)) AS Q FROM CASCADE_SO_Lines GROUP BY SO_ID) l ON l.SO_ID = o.SO_ID LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID WHERE l.Q - COALESCE(a.Q, 0) > 0.004 AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY SO_ID
+View = C_To_Invoice AS SELECT CAST(o.SO_ID AS INT) AS SO_ID, o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN (SELECT SO_ID, SUM((Qty_Shipped - Qty_Returned) * Unit_Price * (1 - Discount_Pct / 100)) AS Q, SUM(Qty_Returned * Unit_Price * (1 - Discount_Pct / 100)) AS B FROM CASCADE_SO_Lines GROUP BY SO_ID) l ON l.SO_ID = o.SO_ID LEFT JOIN (SELECT SO_ID, SUM(Goods_Amount) AS G, SUM(Total_Amount) AS T FROM CASCADE_Customer_Credits WHERE Status <> 'DRAFT' GROUP BY SO_ID) k ON k.SO_ID = o.SO_ID LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID WHERE l.Q - COALESCE(a.Q, 0) + COALESCE(k.G, 0) > 0.004 AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY SO_ID
 View = C_Due AS SELECT CAST(i.AR_Invoice_ID AS INT) AS AR_Invoice_ID, i.Invoice_Number, c.Customer_Name, i.Due_Date, u.Currency_Code FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID JOIN CASCADE_Currencies u ON u.Currency_ID = i.Currency_ID WHERE i.Status <> 'PAID' ORDER BY Due_Date
 View = C_Paid_By AS SELECT Method FROM CASCADE_AR_Payments UNION SELECT Method FROM CASCADE_AP_Payments
 View = C_Made AS SELECT DISTINCT CAST(i.Item_ID AS INT) AS Item_ID, i.SKU, i.Description FROM CASCADE_Items i JOIN CASCADE_BOM_Headers b ON b.Item_ID = i.Item_ID WHERE b.Status = 'ACTIVE' ORDER BY SKU
@@ -460,6 +520,16 @@ View = C_Taxes AS SELECT CAST(t.Payroll_Tax_ID AS INT) AS Payroll_Tax_ID, t.Tax_
 View = C_Slips AS SELECT CAST(r.Payroll_ID AS INT) AS Payroll_ID, r.Check_Number, e.First_Name || ' ' || e.Last_Name AS Name, r.Period_Start FROM CASCADE_Payroll_Runs r JOIN CASCADE_Employees e ON e.Employee_ID = r.Employee_ID ORDER BY Payroll_ID DESC
 View = C_Centers AS SELECT CAST(Center_ID AS INT) AS Center_ID, Center_Name FROM CASCADE_Work_Centers WHERE Status = 'ACTIVE' ORDER BY Center_ID
 View = C_To_Do AS SELECT CAST(o.WO_Op_ID AS INT) AS WO_Op_ID, w.WO_Number, r.Operation, c.Center_Name, w.Due_Date FROM CASCADE_WO_Operations o JOIN CASCADE_Work_Orders w ON w.WO_ID = o.WO_ID JOIN CASCADE_Work_Centers c ON c.Center_ID = o.Center_ID LEFT JOIN CASCADE_Routings r ON r.Routing_ID = o.Routing_ID WHERE o.Status <> 'COMPLETED' AND w.Status IN ('PLANNED', 'RELEASED', 'IN_PROGRESS') ORDER BY WO_Op_ID
+View = C_Sent_Lines AS SELECT CAST(l.SOLine_ID AS INT) AS SOLine_ID, o.SO_Number, c.Customer_Name, i.SKU, CAST(l.Qty_Shipped - l.Qty_Returned AS INT) || ' with them' AS Goods FROM CASCADE_SO_Lines l JOIN CASCADE_Sales_Orders o ON o.SO_ID = l.SO_ID JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Qty_Shipped > l.Qty_Returned AND i.Item_Type <> 'SERVICE' AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY SOLine_ID DESC
+View = C_Return_Reasons AS SELECT CAST(Return_Reason_ID AS INT) AS Return_Reason_ID, Reason_Name FROM CASCADE_Return_Reasons WHERE Active = 1 ORDER BY Return_Reason_ID
+View = C_Coming_Back AS SELECT CAST(l.Return_Line_ID AS INT) AS Return_Line_ID, r.Return_Number, c.Customer_Name, i.SKU, CAST(l.Qty_Agreed - l.Qty_Back AS INT) || ' to come' AS Goods FROM CASCADE_Return_Lines l JOIN CASCADE_Returns r ON r.Return_ID = l.Return_ID JOIN CASCADE_Customers c ON c.Customer_ID = r.Customer_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE r.Status IN ('AGREED', 'PART') AND l.No_More = 0 AND l.Qty_Agreed > l.Qty_Back ORDER BY Return_Line_ID
+View = C_Returns_Here AS SELECT CAST(r.Return_ID AS INT) AS Return_ID, r.Return_Number, c.Customer_Name FROM CASCADE_Returns r JOIN CASCADE_Customers c ON c.Customer_ID = r.Customer_ID WHERE r.Status IN ('PART', 'HERE') ORDER BY Return_ID
+View = C_Billed AS SELECT DISTINCT CAST(o.SO_ID AS INT) AS SO_ID, o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN CASCADE_AR_Invoices i ON i.SO_ID = o.SO_ID ORDER BY SO_ID DESC
+View = C_Our_Credits AS SELECT CAST(k.Credit_ID AS INT) AS Credit_ID, k.Credit_Number, c.Customer_Name, CAST(k.Total_Amount - k.Amount_Used AS INT) || ' ' || u.Currency_Code || ' left' AS Left_Over FROM CASCADE_Customer_Credits k JOIN CASCADE_Customers c ON c.Customer_ID = k.Customer_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status = 'OPEN' ORDER BY Credit_ID
+View = C_Came_Lines AS SELECT DISTINCT CAST(l.POLine_ID AS INT) AS POLine_ID, o.PO_Number, v.Vendor_Name, i.SKU, CAST(l.Qty_Received AS INT) || ' came' AS Goods FROM CASCADE_PO_Lines l JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID JOIN CASCADE_Receiving r ON r.POLine_ID = l.POLine_ID WHERE l.Qty_Received > 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY POLine_ID DESC
+View = C_Billed_By AS SELECT DISTINCT CAST(o.PO_ID AS INT) AS PO_ID, o.PO_Number, v.Vendor_Name FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID JOIN CASCADE_AP_Invoices i ON i.PO_ID = o.PO_ID ORDER BY PO_ID DESC
+View = C_Sent_Back AS SELECT CAST(r.Vendor_Return_ID AS INT) AS Vendor_Return_ID, r.Return_Number, v.Vendor_Name, o.PO_Number FROM CASCADE_Vendor_Returns r JOIN CASCADE_Vendors v ON v.Vendor_ID = r.Vendor_ID JOIN CASCADE_Purchase_Orders o ON o.PO_ID = r.PO_ID WHERE r.Status = 'SENT' ORDER BY Vendor_Return_ID
+View = C_Their_Credits AS SELECT CAST(k.Vendor_Credit_ID AS INT) AS Vendor_Credit_ID, k.Credit_Number, v.Vendor_Name, CAST(k.Total_Amount - k.Amount_Used AS INT) || ' ' || u.Currency_Code || ' left' AS Left_Over FROM CASCADE_Vendor_Credits k JOIN CASCADE_Vendors v ON v.Vendor_ID = k.Vendor_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status = 'OPEN' ORDER BY Vendor_Credit_ID
 View = C_Carriers AS SELECT CAST(Carrier_ID AS INT) AS Carrier_ID, Carrier_Name FROM CASCADE_Carriers WHERE Active = 1 ORDER BY Carrier_Name
 View = C_On_The_Way AS SELECT CAST(t.Transfer_ID AS INT) AS Transfer_ID, t.Transfer_Number, w.Warehouse_Name, t.Arrive_Date FROM CASCADE_Stock_Transfers t JOIN CASCADE_Warehouses w ON w.Warehouse_ID = t.To_Warehouse_ID WHERE t.Status = 'SENT' ORDER BY Transfer_ID",
 OBJ,F1,,1,,,form,column,,,authored,"Caption = ""Cascade ERP V2""","ORIGIN_WIDTH = 1280
@@ -526,6 +596,15 @@ Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.",,,,
+OBJ,CU_CCR,M2T1C,5,,,page,column,,,authored,"Caption = ""Customer credits""",,,,
+OBJ,M2T1G5,CU_CCR,1,,,grid,,cascade_v_customer_credits.*,,authored,"Caption = ""Customer credits""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Customer_Credits""
+Fit = .T.",,,,
 OBJ,QUO,M2S,2,,,page,column,,,authored,"Caption = ""Quotes (stub)""",,,,
 OBJ,M2T2L,QUO,1,,,label,,,,authored,"Caption = ""Stub: the table is here and can hold rows, but no form, rule or posting uses it yet.""",,,,
 OBJ,M2T2G0,QUO,2,,,grid,,cascade_quotes.*,,authored,"Caption = ""Quotes (stub)""
@@ -557,6 +636,10 @@ OBJ,M2T3B3,M2T3B,3,,,button,,,,authored,"Caption = ""Invoice it""
 Action = work.form
 Target = BILL
 Message = ""Asks for what was shipped and not invoiced yet, and posts it.""",,,,
+OBJ,M2T3B4,M2T3B,4,,,button,,,,authored,"Caption = ""Take goods back""
+Action = work.form
+Target = AGREE
+Message = ""Writes down what a customer may send back. The price is the one they paid. Nothing is posted until the goods are here.""",,,,
 OBJ,M2T3G0,SALES_ORDERS,2,,,grid,,cascade_sales_orders.*,,authored,"Caption = ""Sales orders""
 RowLimit = 100
 Order = ""physical""
@@ -595,13 +678,24 @@ Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.",,,,
-OBJ,SO_RET,M2T3C,5,,,page,column,,,authored,"Caption = ""Returns (stub)""",,,,
-OBJ,M2T3G5,SO_RET,1,,,grid,,cascade_returns.*,,authored,"Caption = ""Returns (stub)""
+OBJ,SO_RET,M2T3C,5,,,page,column,,,authored,"Caption = ""Returns""",,,,
+OBJ,M2T3G5,SO_RET,1,,,grid,,cascade_v_returns.*,,authored,"Caption = ""Returns""
 RowLimit = 50
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
-Fill = .T.",,,,
+Fill = .T.
+View = ""v_Returns""
+Fit = .T.",,,,
+OBJ,SO_CCR,M2T3C,6,,,page,column,,,authored,"Caption = ""Customer credits""",,,,
+OBJ,M2T3G6,SO_CCR,1,,,grid,,cascade_v_customer_credits.*,,authored,"Caption = ""Customer credits""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Customer_Credits""
+Fit = .T.",,,,
 OBJ,SHIPMENTS,M2S,4,,,page,column,,,authored,"Caption = ""Shipments""",,,,
 OBJ,M2T4G0,SHIPMENTS,1,,,grid,,cascade_shipments.*,,authored,"Caption = ""Shipments""
 RowLimit = 100
@@ -639,23 +733,104 @@ Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.",,,,
-OBJ,RET,M2S,6,,,page,column,,,authored,"Caption = ""Returns (stub)""",,,,
-OBJ,M2T6L,RET,1,,,label,,,,authored,"Caption = ""Stub: the table is here and can hold rows, but no form, rule or posting uses it yet.""",,,,
-OBJ,M2T6G0,RET,2,,,grid,,cascade_returns.*,,authored,"Caption = ""Returns (stub)""
-RowLimit = 100
-Order = ""physical""
-ReadOnly = .F.
-Weight = 3
-Fill = .T.",,,,
-OBJ,M2T6C,RET,3,,,pageset,,,,authored,"Weight = 2
-Fill = .T.",,,,
-OBJ,RET_REL,M2T6C,1,,,page,column,,,authored,"Caption = ""Return lines (stub)""",,,,
-OBJ,M2T6G1,RET_REL,1,,,grid,,cascade_return_lines.*,,authored,"Caption = ""Return lines (stub)""
+OBJ,ARI_CRU,M2T5C,2,,,page,column,,,authored,"Caption = ""Credit uses""",,,,
+OBJ,M2T5G2,ARI_CRU,1,,,grid,,cascade_v_credit_uses.*,,authored,"Caption = ""Credit uses""
 RowLimit = 50
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
+Fill = .T.
+View = ""v_Credit_Uses""
+Fit = .T.",,,,
+OBJ,RET,M2S,6,,,page,column,,,authored,"Caption = ""Returns""",,,,
+OBJ,M2T6B,RET,1,,,panel,row,,,authored,,,,,
+OBJ,M2T6B1,M2T6B,1,,,button,,,,authored,"Caption = ""Take goods back""
+Action = work.form
+Target = AGREE
+Message = ""Writes down what a customer may send back. The price is the one they paid. Nothing is posted until the goods are here.""",,,,
+OBJ,M2T6B2,M2T6B,2,,,button,,,,authored,"Caption = ""They are back""
+Action = work.form
+Target = BACK
+Message = ""Puts good ones on the shelf and takes their cost back. All that is neither good nor scrapped goes to the quality hold.""",,,,
+OBJ,M2T6B3,M2T6B,3,,,button,,,,authored,"Caption = ""Give a credit""
+Action = work.form
+Target = CREDIT
+Message = ""For goods that came back, or for something that was not right. It comes off the order's own open invoices first.""",,,,
+OBJ,M2T6G0,RET,2,,,grid,,cascade_v_returns.*,,authored,"Caption = ""Returns""
+RowLimit = 100
+Order = ""physical""
+ReadOnly = .T.
+Weight = 2
+Fill = .T.
+View = ""v_Returns""
+Fit = .T.",,,,
+OBJ,M2T6C,RET,3,,,pageset,,,,authored,"Weight = 3
 Fill = .T.",,,,
+OBJ,RET_REL,M2T6C,1,,,page,column,,,authored,"Caption = ""Return lines""",,,,
+OBJ,M2T6G1,RET_REL,1,,,grid,,cascade_v_return_lines.*,,authored,"Caption = ""Return lines""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Return_Lines""
+Fit = .T.",,,,
+OBJ,RET_CCR,M2T6C,2,,,page,column,,,authored,"Caption = ""Customer credits""",,,,
+OBJ,M2T6G2,RET_CCR,1,,,grid,,cascade_v_customer_credits.*,,authored,"Caption = ""Customer credits""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Customer_Credits""
+Fit = .T.",,,,
+OBJ,CCR,M2S,7,,,page,column,,,authored,"Caption = ""Customer credits""",,,,
+OBJ,M2T7B,CCR,1,,,panel,row,,,authored,,,,,
+OBJ,M2T7B1,M2T7B,1,,,button,,,,authored,"Caption = ""Give a credit""
+Action = work.form
+Target = CREDIT
+Message = ""For goods that came back, or for something that was not right. It comes off the order's own open invoices first.""",,,,
+OBJ,M2T7B2,M2T7B,2,,,button,,,,authored,"Caption = ""Use a credit""
+Action = work.form
+Target = USECREDIT
+Message = ""Takes a credit off another invoice of the customer, or writes down that it was paid back. It sends no money.""",,,,
+OBJ,M2T7G0,CCR,2,,,grid,,cascade_v_customer_credits.*,,authored,"Caption = ""Customer credits""
+RowLimit = 100
+Order = ""physical""
+ReadOnly = .T.
+Weight = 2
+Fill = .T.
+View = ""v_Customer_Credits""
+Fit = .T.",,,,
+OBJ,M2T7C,CCR,3,,,pageset,,,,authored,"Weight = 3
+Fill = .T.",,,,
+OBJ,CCR_CRU,M2T7C,1,,,page,column,,,authored,"Caption = ""Credit uses""",,,,
+OBJ,M2T7G1,CCR_CRU,1,,,grid,,cascade_v_credit_uses.*,,authored,"Caption = ""Credit uses""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Credit_Uses""
+Fit = .T.",,,,
+OBJ,RRN,M2S,8,,,page,column,,,authored,"Caption = ""Return reasons""",,,,
+OBJ,M2T8G0,RRN,1,,,grid,,cascade_return_reasons.*,,authored,"Caption = ""Return reasons""
+RowLimit = 100
+Order = ""physical""
+ReadOnly = .F.
+Weight = 2
+Fill = .T.",,,,
+OBJ,M2T8C,RRN,2,,,pageset,,,,authored,"Weight = 3
+Fill = .T.",,,,
+OBJ,RRN_RET,M2T8C,1,,,page,column,,,authored,"Caption = ""Returns""",,,,
+OBJ,M2T8G1,RRN_RET,1,,,grid,,cascade_v_returns.*,,authored,"Caption = ""Returns""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Returns""
+Fit = .T.",,,,
 OBJ,PURCHASING,PS,3,,,page,column,,,authored,"Caption = ""Purchasing""",,,,
 OBJ,M3S,PURCHASING,1,,,pageset,,,,authored,"Weight = 1
 Fill = .T.",,,,
@@ -694,6 +869,24 @@ Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.",,,,
+OBJ,VN_VRT,M3T1C,4,,,page,column,,,authored,"Caption = ""Vendor returns""",,,,
+OBJ,M3T1G4,VN_VRT,1,,,grid,,cascade_v_vendor_returns.*,,authored,"Caption = ""Vendor returns""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Vendor_Returns""
+Fit = .T.",,,,
+OBJ,VN_VCR,M3T1C,5,,,page,column,,,authored,"Caption = ""Vendor credits""",,,,
+OBJ,M3T1G5,VN_VCR,1,,,grid,,cascade_v_vendor_credits.*,,authored,"Caption = ""Vendor credits""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Vendor_Credits""
+Fit = .T.",,,,
 OBJ,PRQ,M3S,2,,,page,column,,,authored,"Caption = ""Purchase requests""",,,,
 OBJ,M3T2B,PRQ,1,,,panel,row,,,authored,,,,,
 OBJ,M3T2B1,M3T2B,1,,,button,,,,authored,"Caption = ""Ask for something""
@@ -723,11 +916,15 @@ View = ""v_Request_Lines""
 Fit = .T.",,,,
 OBJ,PURCH_ORDERS,M3S,3,,,page,column,,,authored,"Caption = ""Purchase orders""",,,,
 OBJ,M3T3B,PURCH_ORDERS,1,,,panel,row,,,authored,,,,,
-OBJ,M3T3B1,M3T3B,1,,,button,,,,authored,"Caption = ""Receive goods""
+OBJ,M3T3B1,M3T3B,1,,,button,,,,authored,"Caption = ""Send goods back""
+Action = work.form
+Target = SENDBACK
+Message = ""Takes goods off our stock and off what we owe for them. Or sends back what was rejected when it came.""",,,,
+OBJ,M3T3B2,M3T3B,2,,,button,,,,authored,"Caption = ""Receive goods""
 Action = work.form
 Target = RECEIVE
 Message = ""Checks goods in against a line of an order. What is accepted goes on the shelf and in the books.""",,,,
-OBJ,M3T3B2,M3T3B,2,,,button,,,,authored,"Caption = ""Enter the invoice""
+OBJ,M3T3B3,M3T3B,3,,,button,,,,authored,"Caption = ""Enter the invoice""
 Action = work.form
 Target = INVOICE
 Message = ""Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it.""",,,,
@@ -771,6 +968,24 @@ Weight = 1
 Fill = .T.
 View = ""v_Request_Lines""
 Fit = .T.",,,,
+OBJ,PO_VRT,M3T3C,5,,,page,column,,,authored,"Caption = ""Vendor returns""",,,,
+OBJ,M3T3G5,PO_VRT,1,,,grid,,cascade_v_vendor_returns.*,,authored,"Caption = ""Vendor returns""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Vendor_Returns""
+Fit = .T.",,,,
+OBJ,PO_VCR,M3T3C,6,,,page,column,,,authored,"Caption = ""Vendor credits""",,,,
+OBJ,M3T3G6,PO_VCR,1,,,grid,,cascade_v_vendor_credits.*,,authored,"Caption = ""Vendor credits""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Vendor_Credits""
+Fit = .T.",,,,
 OBJ,AP_INVOICES,M3S,4,,,page,column,,,authored,"Caption = ""AP invoices""",,,,
 OBJ,M3T4B,AP_INVOICES,1,,,panel,row,,,authored,,,,,
 OBJ,M3T4B1,M3T4B,1,,,button,,,,authored,"Caption = ""Pay it""
@@ -792,6 +1007,62 @@ Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.",,,,
+OBJ,API_CRU,M3T4C,2,,,page,column,,,authored,"Caption = ""Credit uses""",,,,
+OBJ,M3T4G2,API_CRU,1,,,grid,,cascade_v_credit_uses.*,,authored,"Caption = ""Credit uses""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Credit_Uses""
+Fit = .T.",,,,
+OBJ,VRT,M3S,5,,,page,column,,,authored,"Caption = ""Vendor returns""",,,,
+OBJ,M3T5B,VRT,1,,,panel,row,,,authored,,,,,
+OBJ,M3T5B1,M3T5B,1,,,button,,,,authored,"Caption = ""Send goods back""
+Action = work.form
+Target = SENDBACK
+Message = ""Takes goods off our stock and off what we owe for them. Or sends back what was rejected when it came.""",,,,
+OBJ,M3T5B2,M3T5B,2,,,button,,,,authored,"Caption = ""Enter a credit""
+Action = work.form
+Target = VCREDIT
+Message = ""Compares it with what they should give, posts it, and takes it off their open invoices for that order.""",,,,
+OBJ,M3T5G0,VRT,2,,,grid,,cascade_v_vendor_returns.*,,authored,"Caption = ""Vendor returns""
+RowLimit = 100
+Order = ""physical""
+ReadOnly = .T.
+Weight = 2
+Fill = .T.
+View = ""v_Vendor_Returns""
+Fit = .T.",,,,
+OBJ,VCR,M3S,6,,,page,column,,,authored,"Caption = ""Vendor credits""",,,,
+OBJ,M3T6B,VCR,1,,,panel,row,,,authored,,,,,
+OBJ,M3T6B1,M3T6B,1,,,button,,,,authored,"Caption = ""Enter a credit""
+Action = work.form
+Target = VCREDIT
+Message = ""Compares it with what they should give, posts it, and takes it off their open invoices for that order.""",,,,
+OBJ,M3T6B2,M3T6B,2,,,button,,,,authored,"Caption = ""Use a credit""
+Action = work.form
+Target = VUSE
+Message = ""Takes a credit off another invoice of the vendor, or writes down that they paid it back.""",,,,
+OBJ,M3T6G0,VCR,2,,,grid,,cascade_v_vendor_credits.*,,authored,"Caption = ""Vendor credits""
+RowLimit = 100
+Order = ""physical""
+ReadOnly = .T.
+Weight = 2
+Fill = .T.
+View = ""v_Vendor_Credits""
+Fit = .T.",,,,
+OBJ,M3T6C,VCR,3,,,pageset,,,,authored,"Weight = 3
+Fill = .T.",,,,
+OBJ,VCR_CRU,M3T6C,1,,,page,column,,,authored,"Caption = ""Credit uses""",,,,
+OBJ,M3T6G1,VCR_CRU,1,,,grid,,cascade_v_credit_uses.*,,authored,"Caption = ""Credit uses""
+RowLimit = 50
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Credit_Uses""
+Fit = .T.",,,,
 OBJ,MATERIALS,PS,4,,,page,column,,,authored,"Caption = ""Material management""",,,,
 OBJ,M4S,MATERIALS,1,,,pageset,,,,authored,"Weight = 1
 Fill = .T.",,,,
@@ -2003,72 +2274,88 @@ ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Sales_Match""",,,,
-OBJ,RUNS,M16S,15,,,page,column,,,authored,"Caption = ""Production runs""",,,,
-OBJ,M16T15G0,RUNS,2,,,grid,,cascade_v_production_runs.*,,authored,"Caption = ""Production runs""
+OBJ,OPEN_RETURNS,M16S,15,,,page,column,,,authored,"Caption = ""Returns and credits to finish""",,,,
+OBJ,M16T15G0,OPEN_RETURNS,2,,,grid,,cascade_v_open_returns.*,,authored,"Caption = ""Returns and credits to finish""
+RowLimit = 200
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Open_Returns""",,,,
+OBJ,WHY_BACK,M16S,16,,,page,column,,,authored,"Caption = ""Why goods come back""",,,,
+OBJ,M16T16G0,WHY_BACK,2,,,grid,,cascade_v_why_it_came_back.*,,authored,"Caption = ""Why goods come back""
+RowLimit = 200
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Why_It_Came_Back""",,,,
+OBJ,RUNS,M16S,17,,,page,column,,,authored,"Caption = ""Production runs""",,,,
+OBJ,M16T17G0,RUNS,2,,,grid,,cascade_v_production_runs.*,,authored,"Caption = ""Production runs""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Production_Runs""",,,,
-OBJ,HOURS_PAY,M16S,16,,,page,column,,,authored,"Caption = ""Hours, jobs and pay""",,,,
-OBJ,M16T16G0,HOURS_PAY,2,,,grid,,cascade_v_hours_and_pay.*,,authored,"Caption = ""Hours, jobs and pay""
+OBJ,HOURS_PAY,M16S,18,,,page,column,,,authored,"Caption = ""Hours, jobs and pay""",,,,
+OBJ,M16T18G0,HOURS_PAY,2,,,grid,,cascade_v_hours_and_pay.*,,authored,"Caption = ""Hours, jobs and pay""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Hours_And_Pay""",,,,
-OBJ,OT_LAW,M16S,17,,,page,column,,,authored,"Caption = ""Overtime by law""",,,,
-OBJ,M16T17G0,OT_LAW,2,,,grid,,cascade_v_overtime_by_law.*,,authored,"Caption = ""Overtime by law""
+OBJ,OT_LAW,M16S,19,,,page,column,,,authored,"Caption = ""Overtime by law""",,,,
+OBJ,M16T19G0,OT_LAW,2,,,grid,,cascade_v_overtime_by_law.*,,authored,"Caption = ""Overtime by law""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Overtime_By_Law""",,,,
-OBJ,ENTRY_LINES,M16S,18,,,page,column,,,authored,"Caption = ""Entries in the books""",,,,
-OBJ,M16T18G0,ENTRY_LINES,2,,,grid,,cascade_v_entry_lines.*,,authored,"Caption = ""Entries in the books""
+OBJ,ENTRY_LINES,M16S,20,,,page,column,,,authored,"Caption = ""Entries in the books""",,,,
+OBJ,M16T20G0,ENTRY_LINES,2,,,grid,,cascade_v_entry_lines.*,,authored,"Caption = ""Entries in the books""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Entry_Lines""",,,,
-OBJ,BOOKS_MATCH,M16S,19,,,page,column,,,authored,"Caption = ""Books and papers""",,,,
-OBJ,M16T19G0,BOOKS_MATCH,2,,,grid,,cascade_v_books_match.*,,authored,"Caption = ""Books and papers""
+OBJ,BOOKS_MATCH,M16S,21,,,page,column,,,authored,"Caption = ""Books and papers""",,,,
+OBJ,M16T21G0,BOOKS_MATCH,2,,,grid,,cascade_v_books_match.*,,authored,"Caption = ""Books and papers""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Books_Match""",,,,
-OBJ,FIRM_BOOKS,M16S,20,,,page,column,,,authored,"Caption = ""Books of each company""",,,,
-OBJ,M16T20G0,FIRM_BOOKS,2,,,grid,,cascade_v_company_books.*,,authored,"Caption = ""Books of each company""
+OBJ,FIRM_BOOKS,M16S,22,,,page,column,,,authored,"Caption = ""Books of each company""",,,,
+OBJ,M16T22G0,FIRM_BOOKS,2,,,grid,,cascade_v_company_books.*,,authored,"Caption = ""Books of each company""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Company_Books""",,,,
-OBJ,ALL_BOOKS,M16S,21,,,page,column,,,authored,"Caption = ""All companies together""",,,,
-OBJ,M16T21G0,ALL_BOOKS,2,,,grid,,cascade_v_group_books.*,,authored,"Caption = ""All companies together""
+OBJ,ALL_BOOKS,M16S,23,,,page,column,,,authored,"Caption = ""All companies together""",,,,
+OBJ,M16T23G0,ALL_BOOKS,2,,,grid,,cascade_v_group_books.*,,authored,"Caption = ""All companies together""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Group_Books""",,,,
-OBJ,OPEN_MONEY,M16S,22,,,page,column,,,authored,"Caption = ""Owed in other currencies""",,,,
-OBJ,M16T22G0,OPEN_MONEY,2,,,grid,,cascade_v_other_money.*,,authored,"Caption = ""Owed in other currencies""
+OBJ,OPEN_MONEY,M16S,24,,,page,column,,,authored,"Caption = ""Owed in other currencies""",,,,
+OBJ,M16T24G0,OPEN_MONEY,2,,,grid,,cascade_v_other_money.*,,authored,"Caption = ""Owed in other currencies""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Other_Money""",,,,
-OBJ,BETWEEN,M16S,23,,,page,column,,,authored,"Caption = ""Goods between our companies""",,,,
-OBJ,M16T23G0,BETWEEN,2,,,grid,,cascade_v_between_companies.*,,authored,"Caption = ""Goods between our companies""
+OBJ,BETWEEN,M16S,25,,,page,column,,,authored,"Caption = ""Goods between our companies""",,,,
+OBJ,M16T25G0,BETWEEN,2,,,grid,,cascade_v_between_companies.*,,authored,"Caption = ""Goods between our companies""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.

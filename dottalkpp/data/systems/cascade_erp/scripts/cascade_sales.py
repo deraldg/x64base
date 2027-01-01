@@ -16,7 +16,7 @@
   SHIP        what is left of an order, or a part of one line. From the warehouse that is named, or else from the shipping dock first and the main
               warehouse next, never from the quality hold. What is not on a shelf stays on the order. An order with a shipment that is packed
               already sends that one first, as it was packed. Services have no shelf: they go with the last of the goods.
-  INVOICE     what was shipped and not invoiced yet, at the order's prices. Due after the customer's own terms (NET30 is 30 days). Some of V1's
+  INVOICE     what was shipped, did not come back and was not invoiced yet, at the order's prices. Due after the customer's own terms (NET30 is 30 days). Some of V1's
               orders were invoiced before anything was shipped, and those have nothing more to invoice until more goes out.
   PAID        a customer pays all of what is left, or a part. An order that is shipped, invoiced and paid is closed.
 
@@ -58,15 +58,24 @@ class Seller(Office):
         return dict(zip(("no", "customer", "placed", "wanted", "shipped", "state", "name", "terms"), some), firm=self.firm(whole(company)), money=self.coin(whole(money))["id"])
 
     def lines(self, order):
-        return [dict(id=whole(n), item=whole(i), sku=sku, service=kind == "SERVICE", cost=num(cost), ordered=num(qty), sent=num(sent), back=num(back), left=max(0.0, num(qty) - num(sent)), price=num(price) * (1 - num(off) / 100))
-                for n, i, sku, kind, cost, qty, sent, back, price, off in self.ask(
-                    "SELECT l.SOLine_ID, l.Item_ID, i.SKU, i.Item_Type, i.Standard_Cost, l.Qty_Ordered, l.Qty_Shipped, l.Qty_Backordered, l.Unit_Price, l.Discount_Pct "
+        return [dict(id=whole(n), item=whole(i), sku=sku, service=kind == "SERVICE", cost=num(cost), ordered=num(qty), sent=num(sent), back=num(back), returned=num(came), kept=num(sent) - num(came), left=max(0.0, num(qty) - num(sent)), price=num(price) * (1 - num(off) / 100))
+                for n, i, sku, kind, cost, qty, sent, back, came, price, off in self.ask(
+                    "SELECT l.SOLine_ID, l.Item_ID, i.SKU, i.Item_Type, i.Standard_Cost, l.Qty_Ordered, l.Qty_Shipped, l.Qty_Backordered, l.Qty_Returned, l.Unit_Price, l.Discount_Pct "
                     f"FROM CASCADE_SO_Lines l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.SO_ID = {order} ORDER BY l.Line_Number")]
 
     def asked(self, order):
         """(what an order was invoiced for, what of that is paid)"""
         rows = self.ask(f"SELECT Total_Amount, Amount_Paid FROM CASCADE_AR_Invoices WHERE SO_ID = {order}")
         return round(sum(num(t) for t, _p in rows), 2), round(sum(num(p) for _t, p in rows), 2)
+
+    def credited(self, order):
+        """What we gave back of an order's invoices for goods: before what we kept of it."""
+        return round(sum(num(g) for g, in self.ask(f"SELECT Goods_Amount FROM CASCADE_Customer_Credits WHERE SO_ID = {order} AND Status <> 'DRAFT'")), 2)
+
+    def done(self, order, kept, paid_more=0.0, credited_more=0.0):
+        """True when an order is paid, and nothing of what the customer kept is still to be invoiced."""
+        asked, paid = self.asked(order)
+        return 0 < asked == round(paid + paid_more, 2) and kept <= round(asked - self.credited(order) - credited_more, 2)
 
     @staticmethod
     def value(lines, which):
@@ -86,7 +95,9 @@ class Seller(Office):
         unpaid = sum(left(num(t) - num(p), m) for t, p, m in self.ask(f"SELECT Total_Amount, Amount_Paid, Currency_ID FROM CASCADE_AR_Invoices WHERE Customer_ID = {customer}"))
         for order, state, money in self.ask(f"SELECT SO_ID, Status, Currency_ID FROM CASCADE_Sales_Orders WHERE Customer_ID = {customer}"):
             if state not in ("DRAFT", "CANCELLED", "CLOSED"):
-                unpaid += left(max(0.0, self.value(self.lines(whole(order)), "ordered") - self.asked(whole(order))[0]), money)
+                lines = self.lines(whole(order))
+                unpaid += left(max(0.0, self.value(lines, "ordered") - self.value(lines, "returned") - self.asked(whole(order))[0] + self.credited(whole(order))), money)
+        unpaid -= sum(left(num(t) - num(u), m) for t, u, m in self.ask(f"SELECT Total_Amount, Amount_Used, Currency_ID FROM CASCADE_Customer_Credits WHERE Customer_ID = {customer} AND Status = 'OPEN'"))
         return round(unpaid, 2)
 
     def sell(self, customer, goods, day, wanted=None, rep=None, anyway=False, company=None):
@@ -117,7 +128,7 @@ class Seller(Office):
                 raise Refused(f"{sku} has no price, so we do not sell it")
             if coin["id"] != ours:
                 price = rounded(price / listing, coin["decimals"])
-            lines.append(dict(Item_ID=i, Line_Number=k, Qty_Ordered=qty, Qty_Shipped=0, Qty_Backordered=0, Unit_Price=price, Discount_Pct=0, Line_Total=rounded(qty * price, coin["decimals"])))
+            lines.append(dict(Item_ID=i, Line_Number=k, Qty_Ordered=qty, Qty_Shipped=0, Qty_Backordered=0, Qty_Returned=0, Unit_Price=price, Discount_Pct=0, Line_Total=rounded(qty * price, coin["decimals"])))
             said.append(f"  {qty:g} of {sku} at {self.show(price, coin['id'])}")
         total, owes, limit = round(sum(x["Line_Total"] for x in lines), 2), self.owes(customer, day), num(limit)
         usd, more = lambda v: self.show(v, ours), total if coin["id"] == ours else rounded(total * listing)
@@ -215,10 +226,9 @@ class Seller(Office):
             if (q := sent[x["id"]]) > SMALL:
                 step.change("SO_Lines", "SOLine_ID", x["id"], Qty_Shipped=(x["sent"], round(x["sent"] + q, 6)), Qty_Backordered=(x["back"], round(x["left"] - q, 6)))
                 said.append(f"  {q:g} of {x['sku']}")
-            x["now"], x["still"] = x["sent"] + q, max(0.0, x["left"] - q)
+            x["now"], x["still"] = x["kept"] + q, max(0.0, x["left"] - q)
         all_gone = not any(x["still"] > SMALL for x in lines)
-        asked, paid = self.asked(order)
-        new = ("CLOSED" if 0 < asked == paid and self.value(lines, "now") <= asked else "SHIPPED") if all_gone else "PICKING"
+        new = ("CLOSED" if self.done(order, self.value(lines, "now")) else "SHIPPED") if all_gone else "PICKING"
         step.change("Sales_Orders", "SO_ID", order, Status=(state, new), **(dict(Ship_Date=(o["shipped"] or "", str(day))) if all_gone else {}))
         cost = sum(round(part * x["cost"], self.coin(firm["money"])["decimals"]) for x, part in moves.values())
         post = lambda: self.post(step, day, "SALES", "SH", f"Cost of {no}", cost, "COST", "STOCK")  # noqa: E731
@@ -256,10 +266,10 @@ class Seller(Office):
         o = self.sale(order)
         firm, money = o["firm"], o["money"]
         usd = lambda v: self.show(v, money)  # noqa: E731
-        sent, asked = self.value(self.lines(order), "sent"), self.asked(order)[0]
+        sent, asked = self.value(self.lines(order), "kept"), round(self.asked(order)[0] - self.credited(order), 2)
         amount = rounded(sent - asked, self.coin(money)["decimals"])
         if amount <= 0:
-            raise Refused(f"There is nothing to invoice for {o['no']}: {usd(sent)} was shipped, and {usd(asked)} is invoiced")
+            raise Refused(f"There is nothing to invoice for {o['no']}: {usd(sent)} was shipped and kept, and {usd(asked)} is invoiced")
         left = self.ask(f"SELECT MAX(Ship_Date) FROM CASCADE_Shipments WHERE SO_ID = {order} AND Status <> 'DRAFT' AND Status <> 'PACKED'")[0][0]
         day = self.dated(day or as_day(left or o["placed"]))
         if left and day < as_day(left):
@@ -302,8 +312,7 @@ class Seller(Office):
         step.change("AR_Invoices", "AR_Invoice_ID", invoice, Amount_Paid=(num(before), round(num(before) + amount, 2)), Books_Paid=(num(cleared), round(num(cleared) + off, 2)), Status=(was, state))
         said = [f"{name} paid {usd(amount)} of invoice {no} by {method}, {reference}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left", *self.said_rate(money, firm, now)]
         if order and (o := self.sale(order))["state"] == "SHIPPED":
-            asked, had = self.asked(order)
-            if asked == round(had + amount, 2) and self.value(self.lines(order), "sent") <= asked:
+            if self.done(order, self.value(self.lines(order), "kept"), amount):
                 step.change("Sales_Orders", "SO_ID", order, Status=("SHIPPED", "CLOSED"))
                 said.append(f"Order {o['no']} is closed")
         return [*said, *self.post_all(step, day, "FINANCE", "CP", f"Received {no}", [("CASH", cash), ("RECEIVABLE", -off), ("EXCHANGE", off - cash)])]

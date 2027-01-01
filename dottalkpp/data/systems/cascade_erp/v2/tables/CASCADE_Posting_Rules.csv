@@ -16,3 +16,4 @@ Rule_ID,Rule_Code,Used_For,Account_ID
 15,EXCHANGE,Other money that was worth more or less when it was paid,17
 16,OWED_BY,Goods we sent to another company of ours,18
 17,OWED_TO,Goods that came from another company of ours,19
+18,CREDITED,What we gave customers back of our invoices,20

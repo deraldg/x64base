@@ -162,6 +162,15 @@ else:
         does("all of it", "PAID", "is closed", INVOICE=one("SELECT MAX(AR_Invoice_ID) FROM CASCADE_AR_Invoices"), DAY="2026-06-05")
         entry("CP-260003", 2, ("1000", 885.81), ("1100", -885.81))
 
+        # ---- and it comes back to Canada, which has no quality hold
+        does("the customer sends it back", "AGREE", "CAD 885.81", PART1=one(f"SELECT SOLine_ID FROM CASCADE_SO_Lines WHERE SO_ID = {order}"), QTY1=1, WHY=1, DAY="2026-06-06")
+        line = one("SELECT MAX(Return_Line_ID) FROM CASCADE_Return_Lines")
+        refuses("there is nowhere to hold it", "BACK", "Cascade Canada has no quality hold", LINE=line, WHO=11)
+        does("a good one", "BACK", "1 good, in Vancouver", LINE=line, GOOD=1, WHO=11)
+        entry("SR-260001", 2, ("1200", 470.59), ("5000", -470.59))
+        does("in its own money", "CREDIT", "CAD 885.81 is left", RETURN=one("SELECT MAX(Return_ID) FROM CASCADE_Returns"), WHO=3)
+        entry("SC-260001", 2, ("4100", 885.81), ("1100", -885.81))
+
         # ---- and buys for itself, in euros. Coolant is 95 dollars, so 82.97 EUR on May 1. A euro is 1.595819 CAD then, 1.598616 on May 8 and 1.6 on May 15
         refuses("both", "MONEY", "one of them", CUSTOMER=1, VENDOR=6, CURRENCY=3, DAY="2026-05-01")
         refuses("it is so already", "MONEY", "already", CUSTOMER=8, CURRENCY=3, DAY="2026-05-01")

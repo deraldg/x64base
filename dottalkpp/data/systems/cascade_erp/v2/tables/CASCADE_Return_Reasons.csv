@@ -1,0 +1,5 @@
+Return_Reason_ID,Reason_Code,Reason_Name,Fee_Pct,Active
+1,FAULTY,Does not work as it should,0,1
+2,DAMAGED,Came damaged,0,1
+3,WRONG,Not what was ordered,0,1
+4,UNWANTED,"Ordered too many, or not needed",15,1

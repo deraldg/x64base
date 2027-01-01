@@ -22,8 +22,8 @@ A STUB is an empty table with its key and its links, a tab that shows it, and no
 else: no form, no rule, no posting. A table stops being a stub when something uses it:
 then its name goes in BUILT. Supply chain got there first (owner "continue" 2026-12-31),
 then Purchasing ("next", the same day), and Sales' orders and Production's work orders (2027-01-01),
-and Material management's counts, bins and lots ("do we have mm", "yes", the same day), then Payroll and HR's steps, and Scheduling for people and for production ("there you go!", the same day), and Company setup ("yes, but after company setup", the same day): their rules are cascade_supply.py,
-cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py and cascade_company.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
+and Material management's counts, bins and lots ("do we have mm", "yes", the same day), then Payroll and HR's steps, and Scheduling for people and for production ("there you go!", the same day), and Company setup ("yes, but after company setup", the same day), and then returns and credits: their rules are cascade_supply.py,
+cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py and cascade_returns.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
 
 NAMES. Plain words of the trade: Human resources (HR), Material management, Production.
 No module codes (two-letter short names), and no table or field named after another
@@ -70,11 +70,21 @@ STUBS = [
     # Sales
     ("Quotes", "QUO", "a price offered to a customer", "Quote_ID key, Quote_Number c20, Customer_ID >Customers, Quote_Date d, Valid_Until d, Status c12, Total_Amount money"),
     ("Quote_Lines", "QUL", "one item on a quote", "Quote_Line_ID key, Quote_ID >Quotes, Line_Number n, Item_ID >Items, Qty_Quoted qty, Unit_Price money"),
-    ("Returns", "RET", "goods a customer sends back", "Return_ID key, Return_Number c20, Customer_ID >Customers, SO_ID >Sales_Orders, Return_Date d, Reason c40, Status c12"),
-    ("Return_Lines", "REL", "one item on a return", "Return_Line_ID key, Return_ID >Returns, Line_Number n, Item_ID >Items, Qty_Returned qty, What_Next c12"),
+    ("Returns", "RET", "goods a customer sends back", "Return_ID key, Return_Number c20, Customer_ID >Customers, SO_ID >Sales_Orders, Return_Date d, Return_Reason_ID >Return_Reasons, Status c12"),
+    ("Return_Lines", "REL", "one line of an order that comes back", "Return_Line_ID key, Return_ID >Returns, Line_Number n, SOLine_ID >SO_Lines, Item_ID >Items, Qty_Agreed qty, Qty_Back qty, Qty_Good qty, Qty_Scrapped qty, "
+     "What_Next c12, No_More flag, Last_Date d, Employee_ID >Employees"),
+    ("Return_Reasons", "RRN", "why goods come back or go back", "Return_Reason_ID key, Reason_Code c12, Reason_Name c40, Fee_Pct pct, Active flag"),
+    ("Customer_Credits", "CCR", "what we owe a customer for goods that came back, or for something that was not right", "Credit_ID key, Credit_Number c20, Customer_ID >Customers, SO_ID >Sales_Orders, Return_ID >Returns, Credit_Date d, "
+     "Goods_Amount money, Fee money, Total_Amount money, Amount_Used money, Status c12, Why c40, Employee_ID >Employees, Company_ID >Companies, Currency_ID >Currencies, Exchange_Rate meas, Books_Total money, Books_Used money"),
+    ("Credit_Uses", "CRU", "a credit that came off an invoice, or was paid back", "Credit_Use_ID key, Credit_ID >Customer_Credits, Vendor_Credit_ID >Vendor_Credits, AR_Invoice_ID >AR_Invoices, AP_Invoice_ID >AP_Invoices, Use_Date d, Amount money, "
+     "Books_Amount money, Method c12, Reference c13"),
     # Purchasing
     ("Purchase_Requests", "PRQ", "somebody asks for something to be bought", "Request_ID key, Request_Number c20, Employee_ID >Employees, Request_Date d, Needed_By d, Status c12, Company_ID >Companies"),
     ("Request_Lines", "PRL", "one item on a purchase request", "Request_Line_ID key, Request_ID >Purchase_Requests, Line_Number n, Item_ID >Items, Qty_Requested qty, PO_ID >Purchase_Orders"),
+    ("Vendor_Returns", "VRT", "goods of one line of an order that we send back to a vendor", "Vendor_Return_ID key, Return_Number c20, Vendor_ID >Vendors, PO_ID >Purchase_Orders, POLine_ID >PO_Lines, Item_ID >Items, Qty_Returned qty, From_Shelf flag, "
+     "Return_Date d, Return_Reason_ID >Return_Reasons, What_Next c12, Books_Value money, Status c12"),
+    ("Vendor_Credits", "VCR", "what a vendor owes us for goods that went back, or for something that was not right", "Vendor_Credit_ID key, Credit_Number c14, Vendor_ID >Vendors, PO_ID >Purchase_Orders, Credit_Date d, Total_Amount money, Amount_Used money, Status c12, "
+     "Company_ID >Companies, Currency_ID >Currencies, Exchange_Rate meas, Books_Goods money, Books_Total money, Books_Used money"),
     # Material management
     ("Bins", "BIN", "a place in a warehouse", "Bin_ID key, Warehouse_ID >Warehouses, Bin_Code c12, Zone c12, Active flag"),
     ("Lots", "LOT", "units made or received together", "Lot_ID key, Lot_Number c24, Item_ID >Items, Made_Date d, Expiry_Date d, Status c12"),
@@ -149,9 +159,11 @@ STUBS = [
 BUILT = {"Purchase_Requests", "Request_Lines", "Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads", "Bins", "Lots", "Stock_Counts", "Count_Lines",
          "Stock_Reasons", "Stock_Places", "Stock_Trail", "GL_Entries", "GL_Periods", "Posting_Rules",
          "Leave_Requests", "Job_History", "Pay_Periods", "Pay_Lines", "Pay_Rates", "Pay_Deductions", "Pay_Rules", "Payroll_Taxes", "Payroll_Services",
-         "Shop_Schedule", "People_Shifts", "Training_Records", "Companies", "Sites", "Currencies", "Exchange_Rates"}
+         "Shop_Schedule", "People_Shifts", "Training_Records", "Companies", "Sites", "Currencies", "Exchange_Rates",
+         "Returns", "Return_Lines", "Return_Reasons", "Customer_Credits", "Credit_Uses", "Vendor_Returns", "Vendor_Credits"}
 _MONTHS = ("2026-04", "2026-05", "2026-06")
 ROWS = {
+    "Return_Reasons": [[1, "FAULTY", "Does not work as it should", 0, 1], [2, "DAMAGED", "Came damaged", 0, 1], [3, "WRONG", "Not what was ordered", 0, 1], [4, "UNWANTED", "Ordered too many, or not needed", 15, 1]],     # the 15 % is made up
     "Forecasts": [[1, "Spring 2026", "2026-04-01", "2026-06-30", "ACTIVE"]],
     "Forecast_Lines": [[n, 1, item, month, qty] for n, (item, month, qty) in enumerate(
         ((item, month, qty) for item, each in ((14, (12, 14, 15)), (15, (15, 15, 18)), (16, (20, 18, 22))) for month, qty in zip(_MONTHS, each)), 1)],
@@ -317,7 +329,8 @@ def book_rows():
     return {"GL_Accounts": [[wait, "2050", "Goods Not Yet Invoiced", "LIABILITY", "CREDIT", "", 1], [wait + 1, "5400", "Stock Differences", "EXPENSE", "DEBIT", "", 1],
                             [owes, "2100", "Payroll Taxes Owed", "LIABILITY", "CREDIT", "", 1], [top, "5150", "Company Payroll Taxes", "EXPENSE", "DEBIT", "", 1],
                             [top + 1, "5500", "Exchange Differences", "EXPENSE", "DEBIT", "", 1], [top + 2, "1150", "Owed by Our Companies", "ASSET", "DEBIT", "", 1],
-                            [top + 3, "2150", "Owed to Our Companies", "LIABILITY", "CREDIT", "", 1]], "GL_Journal": more}, {
+                            [top + 3, "2150", "Owed to Our Companies", "LIABILITY", "CREDIT", "", 1],
+                            [top + 4, "4100", "Returns and Credits", "REVENUE", "DEBIT", "", 1]], "GL_Journal": more}, {
         "GL_Entries": [[n, d, d[:7], module, name, what, total, count, 0, 1] for n, ((module, name), (d, what, total, count)) in enumerate(heads.items(), 1)],
         "GL_Periods": [[n, f"{m:%Y-%m}", str(m), str((m + dt.timedelta(31)).replace(day=1) - dt.timedelta(1)), "OPEN", "", ""] for n, m in enumerate(months, 1)],
         "Posting_Rules": [[1, "STOCK", "Goods on our shelves", stock], [2, "TO_INVOICE", "Goods we accepted, until the vendor's invoice comes", wait],
@@ -327,7 +340,8 @@ def book_rows():
                           [11, "DIFFERENCE", "Stock that was counted or adjusted", wait + 1],
                           [12, "PAYROLL", "Pay, but for hours on work orders", wages], [13, "PAYTAX", "Payroll taxes that we owe on top of pay", top], [14, "TAX_OWED", "Payroll taxes that are not paid over yet", owes],
                           [15, "EXCHANGE", "Other money that was worth more or less when it was paid", top + 1],
-                          [16, "OWED_BY", "Goods we sent to another company of ours", top + 2], [17, "OWED_TO", "Goods that came from another company of ours", top + 3]]}
+                          [16, "OWED_BY", "Goods we sent to another company of ours", top + 2], [17, "OWED_TO", "Goods that came from another company of ours", top + 3],
+                          [18, "CREDITED", "What we gave customers back of our invoices", top + 4]]}
 
 
 MORE, _BOOKS = book_rows()      # MORE: rows V2 adds to V1's own in a table of V1's
@@ -346,14 +360,14 @@ MORE["Customers"] = [[7, "CUST-FRASER", "Fraser Valley Pumps", "Amy Singh", "604
 _PAPER_MONEY = "Company_ID >Companies, Currency_ID >Currencies, Exchange_Rate meas"
 ADDED = {"Customers": "Currency_ID >Currencies", "Vendors": "Currency_ID >Currencies", "Warehouses": "Site_ID >Sites", "Sales_Orders": _PAPER_MONEY, "Purchase_Orders": _PAPER_MONEY, "Receiving": "Books_Value money",
          "AR_Invoices": _PAPER_MONEY + ", Books_Total money, Books_Paid money", "AP_Invoices": _PAPER_MONEY + ", Books_Goods money, Books_Total money, Books_Paid money",
-         "AR_Payments": "Books_Amount money", "AP_Payments": "Books_Amount money"}
+         "AR_Payments": "Books_Amount money", "AP_Payments": "Books_Amount money", "SO_Lines": "Qty_Returned qty"}
 _PRICE = {r["POLine_ID"]: float(r["Unit_Price"]) for r in v1_rows("PO_Lines")}
 _ADDED_VALUES = {                           # (the row) -> the values of its added fields
     "Customers": lambda r: [{"7": 2, "8": 3}.get(r["Customer_ID"], 1)], "Vendors": lambda r: [1], "Warehouses": lambda r: [2 if r["Warehouse_ID"] == "4" else 1],
     "Sales_Orders": lambda r: [1, 1, 1.0], "Purchase_Orders": lambda r: [1, 1, 1.0], "Receiving": lambda r: [round(float(r["Qty_Accepted"]) * _PRICE[r["POLine_ID"]], 2)],
     "AR_Invoices": lambda r: [1, 1, 1.0, r["Total_Amount"], r["Amount_Paid"]], "AP_Invoices": lambda r: [1, 1, 1.0, r["Total_Amount"], r["Total_Amount"], r["Amount_Paid"]],
-    "AR_Payments": lambda r: [r["Amount"]], "AP_Payments": lambda r: [r["Amount"]]}
-ADD_ROWS = {"Bins", "Stock_Reasons", "Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules", "Currencies", "Pay_Deductions", "Pay_Rules", "Payroll_Services"}    # the other built tables are written by the forms
+    "AR_Payments": lambda r: [r["Amount"]], "AP_Payments": lambda r: [r["Amount"]], "SO_Lines": lambda r: [0.0]}
+ADD_ROWS = {"Bins", "Stock_Reasons", "Return_Reasons", "Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules", "Currencies", "Pay_Deductions", "Pay_Rules", "Payroll_Services"}    # the other built tables are written by the forms
 
 # Names are longer than V1's sample: {table: {field: letters}}
 WIDER = {"Employees": {"First_Name": 30, "Last_Name": 30, "Position": 40},
@@ -361,7 +375,8 @@ WIDER = {"Employees": {"First_Name": 30, "Last_Name": 30, "Position": 40},
 
 
 # A view of V2's own: what it shows, its columns (name, kind as in STUBS, caption), and its SELECT.
-_GONE = "(SELECT SO_ID, SUM(Qty_Shipped * Unit_Price * (1 - Discount_Pct / 100)) AS Q FROM CASCADE_SO_Lines GROUP BY SO_ID)"
+_KEPT = "(SELECT SO_ID, SUM((Qty_Shipped - Qty_Returned) * Unit_Price * (1 - Discount_Pct / 100)) AS Q, SUM(Qty_Returned * Unit_Price * (1 - Discount_Pct / 100)) AS B FROM CASCADE_SO_Lines GROUP BY SO_ID)"
+_CREDITED = "(SELECT SO_ID, SUM(Goods_Amount) AS G, SUM(Total_Amount) AS T FROM CASCADE_Customer_Credits WHERE Status <> 'DRAFT' GROUP BY SO_ID)"
 _SUM = "(SELECT {0} AS Item_ID, SUM({1}) AS Q FROM {2} GROUP BY {0})"
 # what a row of a list that says no company or currency is: the first one, in its money
 _OF = "CASE WHEN {0}.Company_ID > 0 THEN {0}.Company_ID ELSE 1 END"
@@ -406,10 +421,10 @@ VIEWS = {
         "FROM CASCADE_SO_Lines l JOIN CASCADE_Sales_Orders o ON o.SO_ID = l.SO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID ORDER BY SOLine_ID"),
     "v_Sales_Match": ("Each customer's order: what was ordered, shipped, invoiced and paid, in the order's own money", [
         ("SO_Number", "c9", "Order"), ("Customer_Name", "c40", "Customer"), ("Status", "c9", "Status"), ("Ordered", "money", "Ordered"), ("Shipped", "money", "Shipped"), ("Invoiced", "money", "Invoiced"),
-        ("Paid", "money", "Paid"), ("To_Invoice", "money", "Shipped over invoiced"), ("Money", "c3", "Currency"), ("Company_Name", "c40", "Sold by")],
-        "SELECT o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(l.Q, 0) AS Shipped, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(l.Q, 0) - COALESCE(a.Q, 0) AS To_Invoice, u.Currency_Code AS Money, f.Company_Name "
+        ("Paid", "money", "Paid, or taken off"), ("To_Invoice", "money", "Kept over invoiced"), ("Came_Back", "money", "Came back"), ("Credited", "money", "Our credits"), ("Money", "c3", "Currency"), ("Company_Name", "c40", "Sold by")],
+        "SELECT o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(l.Q, 0) + COALESCE(l.B, 0) AS Shipped, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(l.Q, 0) - COALESCE(a.Q, 0) + COALESCE(k.G, 0) AS To_Invoice, COALESCE(l.B, 0) AS Came_Back, COALESCE(k.T, 0) AS Credited, u.Currency_Code AS Money, f.Company_Name "
         "FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID " + _WHOSE.format("o") +
-        "LEFT JOIN " + _GONE + " l ON l.SO_ID = o.SO_ID "
+        "LEFT JOIN " + _KEPT + " l ON l.SO_ID = o.SO_ID LEFT JOIN " + _CREDITED + " k ON k.SO_ID = o.SO_ID "
         "LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID WHERE o.Status <> 'DRAFT' ORDER BY SO_Number"),
     "v_Production_Runs": ("Each work order: its pieces, its hours, and its money at standard cost", [
         ("WO_Number", "c9", "Run"), ("SKU", "c13", "SKU"), ("Status", "c11", "Status"), ("Due_Date", "d", "Due"), ("Ordered", "qty", "Ordered"), ("Good", "qty", "Good"), ("Scrapped", "qty", "Scrapped"),
@@ -436,11 +451,13 @@ VIEWS = {
         "JOIN CASCADE_Purchase_Requests r ON r.Request_ID = l.Request_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID LEFT JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID ORDER BY Request_Line_ID"),
     "v_Order_Match": ("Each purchase order: what was ordered, accepted, invoiced and paid, in the order's own money", [
         ("PO_Number", "c9", "Order"), ("Vendor_Name", "c40", "Vendor"), ("Status", "c8", "Status"), ("Ordered", "money", "Ordered"), ("Accepted", "money", "Goods accepted"), ("Invoiced", "money", "Invoiced"),
-        ("Paid", "money", "Paid"), ("Over", "money", "Invoiced over accepted"), ("Money", "c3", "Currency"), ("Company_Name", "c40", "For")],
-        "SELECT o.PO_Number, v.Vendor_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(r.Q, 0) AS Accepted, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(a.Q, 0) - COALESCE(r.Q, 0) AS Over, u.Currency_Code AS Money, f.Company_Name "
+        ("Paid", "money", "Paid, or taken off"), ("Over", "money", "Invoiced over what we kept"), ("Sent_Back", "money", "Sent back"), ("Credited", "money", "Their credits"), ("Money", "c3", "Currency"), ("Company_Name", "c40", "For")],
+        "SELECT o.PO_Number, v.Vendor_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(r.Q, 0) AS Accepted, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(a.Q, 0) - COALESCE(c.Q, 0) - COALESCE(r.Q, 0) + COALESCE(b.Q, 0) AS Over, COALESCE(b.Q, 0) AS Sent_Back, COALESCE(c.Q, 0) AS Credited, u.Currency_Code AS Money, f.Company_Name "
         "FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID " + _WHOSE.format("o") +
         "LEFT JOIN (SELECT x.PO_ID, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID GROUP BY x.PO_ID) r ON r.PO_ID = o.PO_ID "
-        "LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AP_Invoices GROUP BY PO_ID) a ON a.PO_ID = o.PO_ID WHERE o.Status <> 'DRAFT' ORDER BY PO_Number"),
+        "LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AP_Invoices GROUP BY PO_ID) a ON a.PO_ID = o.PO_ID "
+        "LEFT JOIN (SELECT x.PO_ID, SUM(x.Qty_Returned * l.Unit_Price) AS Q FROM CASCADE_Vendor_Returns x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID WHERE x.From_Shelf = 1 AND x.Status <> 'DRAFT' GROUP BY x.PO_ID) b ON b.PO_ID = o.PO_ID "
+        "LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q FROM CASCADE_Vendor_Credits WHERE Status <> 'DRAFT' GROUP BY PO_ID) c ON c.PO_ID = o.PO_ID WHERE o.Status <> 'DRAFT' ORDER BY PO_Number"),
     "v_Entry_Lines": ("Every entry in the books, line by line, the newest first", [
         ("Entry_ID", "key", "Entry"), ("Entry_Date", "d", "Date"), ("Source_Module", "c13", "From"), ("Source_Ref", "c12", "Reference"), ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"),
         ("Description", "c28", "Description"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit"), ("Money", "c3", "Currency"), ("Company_Name", "c40", "In the books of")],
@@ -455,6 +472,11 @@ VIEWS = {
         "UNION ALL SELECT 'TO_INVOICE' AS Code, Company_ID, 0 - Books_Goods AS Q FROM CASCADE_AP_Invoices "
         "UNION ALL SELECT 'RECEIVABLE' AS Code, Company_ID, Books_Total - Books_Paid AS Q FROM CASCADE_AR_Invoices "
         "UNION ALL SELECT 'SALES' AS Code, Company_ID, Books_Total AS Q FROM CASCADE_AR_Invoices "
+        "UNION ALL SELECT 'PAYABLE' AS Code, Company_ID, Books_Used - Books_Total AS Q FROM CASCADE_Vendor_Credits WHERE Status <> 'DRAFT' "
+        "UNION ALL SELECT 'TO_INVOICE' AS Code, Company_ID, 0 + Books_Goods AS Q FROM CASCADE_Vendor_Credits WHERE Status <> 'DRAFT' "
+        "UNION ALL SELECT 'TO_INVOICE' AS Code, 0 + " + _OF.format("o") + " AS Company_ID, 0 - x.Books_Value AS Q FROM CASCADE_Vendor_Returns x JOIN CASCADE_Purchase_Orders o ON o.PO_ID = x.PO_ID WHERE x.Status <> 'DRAFT' "
+        "UNION ALL SELECT 'RECEIVABLE' AS Code, Company_ID, Books_Used - Books_Total AS Q FROM CASCADE_Customer_Credits WHERE Status <> 'DRAFT' "
+        "UNION ALL SELECT 'CREDITED' AS Code, Company_ID, 0 + Books_Total AS Q FROM CASCADE_Customer_Credits WHERE Status <> 'DRAFT' "
         "UNION ALL SELECT 'PROCESS' AS Code, 1 AS Company_ID, CASE WHEN w.Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED') AND m.Qty_Issued * w.Qty_Ordered > m.Qty_Required * " + _DONE + " "
         "THEN ROUND((m.Qty_Issued - m.Qty_Required * " + _DONE + " / w.Qty_Ordered) * i.Standard_Cost, 2) ELSE 0 END AS Q FROM CASCADE_WO_Materials m "
         "JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID "
@@ -464,7 +486,7 @@ VIEWS = {
         "UNION ALL SELECT 'OWED_TO' AS Code, To_Company_ID AS Company_ID, Arrived_Value AS Q FROM CASCADE_Stock_Transfers WHERE To_Company_ID > 0 AND Status = 'ARRIVED' "
         "UNION ALL SELECT CASE WHEN l.Line_Type IN ('COMPANY', 'SVC COMPANY') THEN 'PAYTAX' WHEN l.Line_Type = 'WORK' AND l.WO_ID > 0 THEN 'JOBS' WHEN " + _PAYS + " THEN 'PAYROLL' ELSE 'HELD' END AS Code, 1 AS Company_ID, l.Amount AS Q "
         "FROM " + _PAID_LINES + ") z GROUP BY Code, Company_ID) p ON p.Code = r.Rule_Code AND p.Company_ID = f.Company_ID "
-        "WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'PROCESS', 'DIFFERENCE', 'TAX_OWED', 'PAYROLL', 'PAYTAX', 'OWED_BY', 'OWED_TO') AND (f.Company_ID = 1 OR COALESCE(j.Q, 0) <> 0 OR COALESCE(p.Q, 0) <> 0) ORDER BY Company_Name, Account_Code"),
+        "WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'CREDITED', 'PROCESS', 'DIFFERENCE', 'TAX_OWED', 'PAYROLL', 'PAYTAX', 'OWED_BY', 'OWED_TO') AND (f.Company_ID = 1 OR COALESCE(j.Q, 0) <> 0 OR COALESCE(p.Q, 0) <> 0) ORDER BY Company_Name, Account_Code"),
     "v_Company_Books": ("What each account stands at in the books of each company, in its own money and in ours at the newest rate", [
         ("Company_Name", "c40", "Company"), ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit"), ("Money", "c3", "Currency"), ("In_Ours", "money", "In our money, debit less credit"), ("Rate_Date", "d", "At the rate of")],
         "SELECT f.Company_Name, a.Account_Code, a.Account_Name, CASE WHEN j.Q < 0 THEN 0 - j.Q ELSE 0 END AS Debit, CASE WHEN j.Q > 0 THEN j.Q ELSE 0 END AS Credit, n.Currency_Code AS Money, ROUND(0 - j.Q * n.One, 2) AS In_Ours, n.Rate_Date FROM " + _LEDGER + " j "
@@ -473,12 +495,14 @@ VIEWS = {
         ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit"), ("Companies", "n", "Companies")],
         "SELECT a.Account_Code, a.Account_Name, CASE WHEN g.Q < 0 THEN 0 - g.Q ELSE 0 END AS Debit, CASE WHEN g.Q > 0 THEN g.Q ELSE 0 END AS Credit, g.N AS Companies FROM CASCADE_GL_Accounts a JOIN (SELECT j.Account_ID, SUM(ROUND(j.Q * n.One, 2)) AS Q, COUNT(*) AS N FROM " + _LEDGER + " j "
         "JOIN CASCADE_Companies f ON f.Company_ID = j.Company_ID JOIN " + _NEWEST + " n ON n.Currency_ID = f.Currency_ID GROUP BY j.Account_ID) g ON g.Account_ID = a.Account_ID ORDER BY Account_Code"),
-    "v_Other_Money": ("Invoices that are open in a currency that is not their company's: what the books have, and what they are worth at the newest rate", [
-        ("Company_Name", "c40", "Company"), ("What", "c12", "What"), ("Invoice_Number", "c14", "Invoice"), ("Who", "c40", "Customer or vendor"), ("Due_Date", "d", "Due"), ("Open_Amount", "money", "Open"), ("Money", "c3", "Currency"),
+    "v_Other_Money": ("Invoices and credits that are open in a currency that is not their company's: what the books have, and what they are worth at the newest rate", [
+        ("Company_Name", "c40", "Company"), ("What", "c12", "What"), ("Invoice_Number", "c14", "Invoice"), ("Who", "c40", "Customer or vendor"), ("Due_Date", "d", "Due, or given"), ("Open_Amount", "money", "Open"), ("Money", "c3", "Currency"),
         ("In_Books", "money", "In the books"), ("Worth_Now", "money", "Worth now"), ("Gain", "money", "Gain, not posted"), ("Books_Money", "c3", "Books in"), ("Rate_Date", "d", "At the rate of")],
         "SELECT f.Company_Name, x.What, x.Invoice_Number, x.Who, x.Due_Date, x.Q AS Open_Amount, n.Currency_Code AS Money, x.B AS In_Books, ROUND(x.Q * n.One / h.One, 2) AS Worth_Now, x.W * (ROUND(x.Q * n.One / h.One, 2) - x.B) AS Gain, h.Currency_Code AS Books_Money, n.Rate_Date FROM "
         "(SELECT 'They owe us' AS What, 1 AS W, i.Company_ID, i.Currency_ID, i.Invoice_Number, c.Customer_Name AS Who, i.Due_Date, i.Total_Amount - i.Amount_Paid AS Q, i.Books_Total - i.Books_Paid AS B FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID WHERE i.Status <> 'PAID' "
-        "UNION ALL SELECT 'We owe them' AS What, 0 - 1 AS W, i.Company_ID, i.Currency_ID, i.Invoice_Number, v.Vendor_Name AS Who, i.Due_Date, i.Total_Amount - i.Amount_Paid AS Q, i.Books_Total - i.Books_Paid AS B FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.Status <> 'PAID') x "
+        "UNION ALL SELECT 'We owe them' AS What, 0 - 1 AS W, i.Company_ID, i.Currency_ID, i.Invoice_Number, v.Vendor_Name AS Who, i.Due_Date, i.Total_Amount - i.Amount_Paid AS Q, i.Books_Total - i.Books_Paid AS B FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.Status <> 'PAID' "
+        "UNION ALL SELECT 'Our credit' AS What, 0 - 1 AS W, i.Company_ID, i.Currency_ID, i.Credit_Number AS Invoice_Number, c.Customer_Name AS Who, i.Credit_Date AS Due_Date, i.Total_Amount - i.Amount_Used AS Q, i.Books_Total - i.Books_Used AS B FROM CASCADE_Customer_Credits i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID WHERE i.Status = 'OPEN' "
+        "UNION ALL SELECT 'Their credit' AS What, 1 AS W, i.Company_ID, i.Currency_ID, i.Credit_Number AS Invoice_Number, v.Vendor_Name AS Who, i.Credit_Date AS Due_Date, i.Total_Amount - i.Amount_Used AS Q, i.Books_Total - i.Books_Used AS B FROM CASCADE_Vendor_Credits i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.Status = 'OPEN') x "
         "JOIN CASCADE_Companies f ON f.Company_ID = x.Company_ID JOIN " + _NEWEST + " n ON n.Currency_ID = x.Currency_ID JOIN " + _NEWEST + " h ON h.Currency_ID = f.Currency_ID WHERE x.Currency_ID <> f.Currency_ID ORDER BY Due_Date, Invoice_Number"),
     "v_Between_Companies": ("Goods that one of our companies sent to another, at what they cost", [
         ("Transfer_Number", "c20", "Transfer"), ("Sender", "c40", "From"), ("Sent_Value", "money", "Owed to them"), ("Sent_Money", "c3", "Currency"), ("Receiver", "c40", "To"), ("Arrived_Value", "money", "Owed by them"), ("Arrived_Money", "c3", "Currency"), ("Status", "c12", "Status"), ("Ship_Date", "d", "Left"), ("Arrive_Date", "d", "Arrives")],
@@ -536,6 +560,51 @@ VIEWS = {
         ("Training_ID", "key", "ID"), ("Employee_ID", "key", "Employee ID"), ("Name", "c60", "Name"), ("Course_Name", "c40", "Training"), ("Center_Name", "c16", "Work center"), ("Completed_Date", "d", "From"), ("Expiry_Date", "d", "Until")],
         "SELECT t.Training_ID, t.Employee_ID, e.First_Name || ' ' || e.Last_Name AS Name, t.Course_Name, COALESCE(c.Center_Name, '') AS Center_Name, t.Completed_Date, t.Expiry_Date FROM CASCADE_Training_Records t "
         "JOIN CASCADE_Employees e ON e.Employee_ID = t.Employee_ID LEFT JOIN CASCADE_Work_Centers c ON c.Center_ID = t.Center_ID ORDER BY Training_ID"),
+    "v_Returns": ("Goods that customers send back, the newest first", [
+        ("Return_ID", "key", "Return ID"), ("Customer_ID", "key", "Customer ID"), ("SO_ID", "key", "SO ID"), ("Return_Reason_ID", "key", "Reason ID"), ("Return_Number", "c20", "Return"), ("Customer_Name", "c40", "Customer"), ("SO_Number", "c9", "Order"),
+        ("Return_Date", "d", "Agreed on"), ("Reason_Name", "c40", "Why"), ("Status", "c12", "Status")],
+        "SELECT r.Return_ID, r.Customer_ID, r.SO_ID, r.Return_Reason_ID, r.Return_Number, c.Customer_Name, o.SO_Number, r.Return_Date, w.Reason_Name, r.Status FROM CASCADE_Returns r JOIN CASCADE_Customers c ON c.Customer_ID = r.Customer_ID "
+        "JOIN CASCADE_Sales_Orders o ON o.SO_ID = r.SO_ID JOIN CASCADE_Return_Reasons w ON w.Return_Reason_ID = r.Return_Reason_ID WHERE r.Status <> 'DRAFT' ORDER BY Return_ID DESC"),
+    "v_Return_Lines": ("What comes back, with names, and what was done with it", [
+        ("Return_Line_ID", "key", "Line ID"), ("Return_ID", "key", "Return ID"), ("Return_Number", "c20", "Return"), ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Qty_Agreed", "qty", "Agreed"), ("Qty_Back", "qty", "Came back"),
+        ("Qty_Good", "qty", "Good, on the shelf"), ("Qty_On_Hold", "qty", "To quality hold"), ("Qty_Scrapped", "qty", "Scrapped"), ("Next_Step", "c20", "Customer gets"), ("Last_Date", "d", "Last came on"), ("Name", "c60", "Looked at by")],
+        "SELECT l.Return_Line_ID, l.Return_ID, r.Return_Number, i.SKU, i.Description, l.Qty_Agreed, l.Qty_Back, l.Qty_Good, l.Qty_Back - l.Qty_Good - l.Qty_Scrapped AS Qty_On_Hold, l.Qty_Scrapped, CASE WHEN l.What_Next = 'REPLACE' THEN 'new ones' ELSE 'a credit' END AS Next_Step, "
+        "l.Last_Date, COALESCE(e.First_Name || ' ' || e.Last_Name, '') AS Name FROM CASCADE_Return_Lines l JOIN CASCADE_Returns r ON r.Return_ID = l.Return_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID LEFT JOIN CASCADE_Employees e ON e.Employee_ID = l.Employee_ID ORDER BY Return_Line_ID"),
+    "v_Customer_Credits": ("Credits we gave, and what is left of each", [
+        ("Credit_ID", "key", "Credit ID"), ("Customer_ID", "key", "Customer ID"), ("SO_ID", "key", "SO ID"), ("Return_ID", "key", "Return ID"), ("Credit_Number", "c20", "Credit"), ("Customer_Name", "c40", "Customer"), ("SO_Number", "c9", "Order"), ("Credit_Date", "d", "Date"),
+        ("Goods_Amount", "money", "Goods"), ("Fee", "money", "We keep"), ("Total_Amount", "money", "Credit"), ("Left_Over", "money", "Not used yet"), ("Money", "c3", "Currency"), ("Status", "c12", "Status"), ("Why", "c40", "Why")],
+        "SELECT k.Credit_ID, k.Customer_ID, k.SO_ID, k.Return_ID, k.Credit_Number, c.Customer_Name, o.SO_Number, k.Credit_Date, k.Goods_Amount, k.Fee, k.Total_Amount, k.Total_Amount - k.Amount_Used AS Left_Over, u.Currency_Code AS Money, k.Status, k.Why FROM CASCADE_Customer_Credits k "
+        "JOIN CASCADE_Customers c ON c.Customer_ID = k.Customer_ID JOIN CASCADE_Sales_Orders o ON o.SO_ID = k.SO_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status <> 'DRAFT' ORDER BY Credit_ID DESC"),
+    "v_Vendor_Returns": ("Goods we sent back to vendors, the newest first", [
+        ("Vendor_Return_ID", "key", "Return ID"), ("Vendor_ID", "key", "Vendor ID"), ("PO_ID", "key", "PO ID"), ("Return_Number", "c20", "Return"), ("Vendor_Name", "c40", "Vendor"), ("PO_Number", "c9", "Order"), ("SKU", "c13", "SKU"), ("Qty_Returned", "qty", "How many"),
+        ("Where_From", "c20", "From"), ("Return_Date", "d", "Left on"), ("Reason_Name", "c40", "Why"), ("Next_Step", "c20", "We get"), ("Books_Value", "money", "Taken off our stock"), ("Status", "c12", "Status")],
+        "SELECT r.Vendor_Return_ID, r.Vendor_ID, r.PO_ID, r.Return_Number, v.Vendor_Name, o.PO_Number, i.SKU, r.Qty_Returned, CASE WHEN r.From_Shelf = 1 THEN 'our stock' ELSE 'rejected at the door' END AS Where_From, r.Return_Date, w.Reason_Name, "
+        "CASE WHEN r.What_Next = 'REPLACE' THEN 'new ones' ELSE 'a credit' END AS Next_Step, r.Books_Value, r.Status FROM CASCADE_Vendor_Returns r JOIN CASCADE_Vendors v ON v.Vendor_ID = r.Vendor_ID JOIN CASCADE_Purchase_Orders o ON o.PO_ID = r.PO_ID "
+        "JOIN CASCADE_Items i ON i.Item_ID = r.Item_ID JOIN CASCADE_Return_Reasons w ON w.Return_Reason_ID = r.Return_Reason_ID WHERE r.Status <> 'DRAFT' ORDER BY Vendor_Return_ID DESC"),
+    "v_Vendor_Credits": ("Credits that vendors gave us, and what is left of each", [
+        ("Vendor_Credit_ID", "key", "Credit ID"), ("Vendor_ID", "key", "Vendor ID"), ("PO_ID", "key", "PO ID"), ("Credit_Number", "c14", "Credit"), ("Vendor_Name", "c40", "Vendor"), ("PO_Number", "c9", "Order"), ("Credit_Date", "d", "Date"),
+        ("Total_Amount", "money", "Credit"), ("Left_Over", "money", "Not used yet"), ("Money", "c3", "Currency"), ("Status", "c12", "Status")],
+        "SELECT k.Vendor_Credit_ID, k.Vendor_ID, k.PO_ID, k.Credit_Number, v.Vendor_Name, o.PO_Number, k.Credit_Date, k.Total_Amount, k.Total_Amount - k.Amount_Used AS Left_Over, u.Currency_Code AS Money, k.Status FROM CASCADE_Vendor_Credits k "
+        "JOIN CASCADE_Vendors v ON v.Vendor_ID = k.Vendor_ID JOIN CASCADE_Purchase_Orders o ON o.PO_ID = k.PO_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status <> 'DRAFT' ORDER BY Vendor_Credit_ID DESC"),
+    "v_Credit_Uses": ("Where a credit went", [
+        ("Credit_Use_ID", "key", "ID"), ("Credit_ID", "key", "Credit ID"), ("Vendor_Credit_ID", "key", "Vendor credit ID"), ("AR_Invoice_ID", "key", "Our invoice ID"), ("AP_Invoice_ID", "key", "Their invoice ID"), ("Use_Date", "d", "Date"), ("Credit_Number", "c20", "Credit"),
+        ("Went_To", "c40", "Went to"), ("Amount", "money", "Amount"), ("Reference", "c13", "Reference")],
+        "SELECT x.Credit_Use_ID, x.Credit_ID, x.Vendor_Credit_ID, x.AR_Invoice_ID, x.AP_Invoice_ID, x.Use_Date, COALESCE(k.Credit_Number, v.Credit_Number, '') AS Credit_Number, CASE WHEN x.AR_Invoice_ID > 0 THEN 'invoice ' || a.Invoice_Number WHEN x.AP_Invoice_ID > 0 THEN 'invoice ' || p.Invoice_Number "
+        "ELSE 'paid back by ' || x.Method END AS Went_To, x.Amount, x.Reference FROM CASCADE_Credit_Uses x LEFT JOIN CASCADE_Customer_Credits k ON k.Credit_ID = x.Credit_ID LEFT JOIN CASCADE_Vendor_Credits v ON v.Vendor_Credit_ID = x.Vendor_Credit_ID "
+        "LEFT JOIN CASCADE_AR_Invoices a ON a.AR_Invoice_ID = x.AR_Invoice_ID LEFT JOIN CASCADE_AP_Invoices p ON p.AP_Invoice_ID = x.AP_Invoice_ID ORDER BY Credit_Use_ID"),
+    "v_Open_Returns": ("Returns and credits that somebody still has to do something about", [
+        ("Paper", "c20", "Paper"), ("Who", "c40", "Customer or vendor"), ("Since", "d", "Since"), ("To_Do", "c60", "What is left to do"), ("Amount", "money", "Left of a credit"), ("Money", "c3", "Currency")],
+        "SELECT x.Paper, x.Who, x.Since, x.To_Do, x.Amount, x.Money FROM (SELECT r.Return_Number AS Paper, c.Customer_Name AS Who, r.Return_Date AS Since, CASE WHEN r.Status = 'HERE' THEN 'Give the customer their credit' WHEN r.Status = 'PART' THEN 'Some came back, and more should' ELSE 'The goods should come back' END AS To_Do, 0 AS Amount, '' AS Money "
+        "FROM CASCADE_Returns r JOIN CASCADE_Customers c ON c.Customer_ID = r.Customer_ID WHERE r.Status IN ('AGREED', 'PART', 'HERE') "
+        "UNION ALL SELECT k.Credit_Number AS Paper, c.Customer_Name AS Who, k.Credit_Date AS Since, 'Use it on an invoice, or pay it back' AS To_Do, k.Total_Amount - k.Amount_Used AS Amount, u.Currency_Code AS Money FROM CASCADE_Customer_Credits k JOIN CASCADE_Customers c ON c.Customer_ID = k.Customer_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status = 'OPEN' "
+        "UNION ALL SELECT r.Return_Number AS Paper, v.Vendor_Name AS Who, r.Return_Date AS Since, 'The vendor owes us a credit' AS To_Do, 0 AS Amount, '' AS Money FROM CASCADE_Vendor_Returns r JOIN CASCADE_Vendors v ON v.Vendor_ID = r.Vendor_ID WHERE r.Status = 'SENT' "
+        "UNION ALL SELECT k.Credit_Number AS Paper, v.Vendor_Name AS Who, k.Credit_Date AS Since, 'Use it on their next invoice, or ask for the money' AS To_Do, k.Total_Amount - k.Amount_Used AS Amount, u.Currency_Code AS Money FROM CASCADE_Vendor_Credits k JOIN CASCADE_Vendors v ON v.Vendor_ID = k.Vendor_ID JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status = 'OPEN') x "
+        "ORDER BY Since, Paper"),
+    "v_Why_It_Came_Back": ("What customers sent back, by item and by reason", [
+        ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Reason_Name", "c40", "Why"), ("Times", "n", "Times"), ("Came_Back", "qty", "Came back"), ("Scrapped", "qty", "Scrapped"), ("Shipped", "qty", "Shipped in all"), ("Of_Shipped", "pct", "% of shipped")],
+        "SELECT i.SKU, i.Description, w.Reason_Name, x.N AS Times, x.Q AS Came_Back, x.S AS Scrapped, s.Q AS Shipped, x.Q * 100 / s.Q AS Of_Shipped FROM (SELECT l.Item_ID, r.Return_Reason_ID, COUNT(*) AS N, SUM(l.Qty_Back) AS Q, SUM(l.Qty_Scrapped) AS S FROM CASCADE_Return_Lines l "
+        "JOIN CASCADE_Returns r ON r.Return_ID = l.Return_ID WHERE l.Qty_Back > 0 GROUP BY l.Item_ID, r.Return_Reason_ID) x JOIN CASCADE_Items i ON i.Item_ID = x.Item_ID JOIN CASCADE_Return_Reasons w ON w.Return_Reason_ID = x.Return_Reason_ID "
+        "JOIN (SELECT l.Item_ID, SUM(h.Qty_Shipped) AS Q FROM CASCADE_Shipment_Lines h JOIN CASCADE_Shipments p ON p.Shipment_ID = h.Shipment_ID JOIN CASCADE_SO_Lines l ON l.SOLine_ID = h.SOLine_ID WHERE p.Status NOT IN ('DRAFT', 'PACKED') GROUP BY l.Item_ID) s ON s.Item_ID = x.Item_ID ORDER BY Came_Back DESC, SKU"),
     "v_Lots": ("Lots, and how many of each are here", [
         ("Lot_ID", "key", "Lot ID"), ("Item_ID", "key", "Item ID"), ("Lot_Number", "c24", "Lot"), ("SKU", "c13", "SKU"), ("Status", "c12", "Status"), ("Made_Date", "d", "Made"), ("Expiry_Date", "d", "Expires"), ("Qty_Here", "qty", "Here")],
         "SELECT l.Lot_ID, l.Item_ID, l.Lot_Number, i.SKU, l.Status, l.Made_Date, l.Expiry_Date, COALESCE(p.Q, 0) AS Qty_Here FROM CASCADE_Lots l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID "
@@ -556,11 +625,12 @@ VIEWS = {
         ("Trail_ID", "key", "Number"), ("Item_ID", "key", "Item ID"), ("Lot_ID", "key", "Lot ID"), ("Reason_ID", "key", "Reason ID"), ("Trail_Date", "d", "Date"), ("What", "c12", "What"), ("SKU", "c13", "SKU"),
         ("Lot_Number", "c24", "Lot"), ("Bin_Code", "c12", "Bin"), ("Qty", "qty", "How many"), ("Paper", "c20", "For"), ("Customer_Name", "c40", "Customer"), ("Reason_Name", "c40", "Why")],
         "SELECT t.Trail_ID, t.Item_ID, t.Lot_ID, t.Reason_ID, t.Trail_Date, t.What, i.SKU, COALESCE(l.Lot_Number, '') AS Lot_Number, COALESCE(b.Bin_Code, '') AS Bin_Code, t.Qty, "
-        "CASE WHEN t.Reference_Type = 'SO' THEN o.SO_Number WHEN t.Reference_Type = 'WO' THEN w.WO_Number WHEN t.Reference_Type = 'TR' THEN f.Transfer_Number WHEN t.Reference_Type = 'CT' THEN n.Count_Number ELSE '' END AS Paper, "
-        "CASE WHEN t.Reference_Type = 'SO' THEN c.Customer_Name ELSE '' END AS Customer_Name, COALESCE(r.Reason_Name, '') AS Reason_Name FROM CASCADE_Stock_Trail t JOIN CASCADE_Items i ON i.Item_ID = t.Item_ID "
+        "CASE WHEN t.Reference_Type = 'SO' THEN o.SO_Number WHEN t.Reference_Type = 'WO' THEN w.WO_Number WHEN t.Reference_Type = 'TR' THEN f.Transfer_Number WHEN t.Reference_Type = 'CT' THEN n.Count_Number WHEN t.Reference_Type = 'RT' THEN q.Return_Number WHEN t.Reference_Type = 'VR' THEN z.Return_Number ELSE '' END AS Paper, "
+        "CASE WHEN t.Reference_Type = 'SO' THEN c.Customer_Name WHEN t.Reference_Type = 'RT' THEN y.Customer_Name ELSE '' END AS Customer_Name, COALESCE(r.Reason_Name, '') AS Reason_Name FROM CASCADE_Stock_Trail t JOIN CASCADE_Items i ON i.Item_ID = t.Item_ID "
         "LEFT JOIN CASCADE_Lots l ON l.Lot_ID = t.Lot_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = t.Bin_ID LEFT JOIN CASCADE_Sales_Orders o ON o.SO_ID = t.Reference_ID LEFT JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID "
         "LEFT JOIN CASCADE_Work_Orders w ON w.WO_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Transfers f ON f.Transfer_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Counts n ON n.Count_ID = t.Reference_ID "
-        "LEFT JOIN CASCADE_Stock_Reasons r ON r.Reason_ID = t.Reason_ID ORDER BY Trail_ID DESC"),
+        "LEFT JOIN CASCADE_Stock_Reasons r ON r.Reason_ID = t.Reason_ID LEFT JOIN CASCADE_Returns q ON q.Return_ID = t.Reference_ID LEFT JOIN CASCADE_Customers y ON y.Customer_ID = q.Customer_ID "
+        "LEFT JOIN CASCADE_Vendor_Returns z ON z.Vendor_Return_ID = t.Reference_ID ORDER BY Trail_ID DESC"),
     "v_Where_Stock_Is": ("Each item in each warehouse: in bins and lots, and not put away yet", [
         ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Warehouse_Name", "c20", "Warehouse"), ("On_Hand", "qty", "On hand"), ("In_Places", "qty", "In a bin or a lot"), ("Not_Put_Away", "qty", "Not put away"),
         ("On_Hold", "qty", "In a lot on hold"), ("Last_Count_Date", "d", "Last counted")],
@@ -583,7 +653,8 @@ VIEWS = {
         "WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU"),
 }
 SHOWN_AS = {t: "v_" + t for t in ("Supply_Plans", "Planned_Orders", "PO_Lines", "SO_Lines", "Request_Lines", "WO_Materials", "WO_Operations",
-                                   "Lots", "Stock_Places", "Count_Lines", "Stock_Trail", "Payroll_Runs", "Pay_Lines", "Shop_Schedule", "People_Shifts", "Training_Records", "Companies", "Exchange_Rates")}      # a table whose lists are shown through a view
+                                   "Lots", "Stock_Places", "Count_Lines", "Stock_Trail", "Payroll_Runs", "Pay_Lines", "Shop_Schedule", "People_Shifts", "Training_Records", "Companies", "Exchange_Rates",
+                                   "Returns", "Return_Lines", "Customer_Credits", "Vendor_Returns", "Vendor_Credits", "Credit_Uses")}      # a table whose lists are shown through a view
 # What a box on an input form offers: the first column is the value, the others are what is read.
 CHOICES = {
     "C_People": "SELECT CAST(Employee_ID AS INT) AS Employee_ID, First_Name || ' ' || Last_Name AS Name, Position FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Name",
@@ -602,9 +673,9 @@ CHOICES = {
                  "WHERE o.Status IN ('NEW', 'CONFIRMED', 'PICKING') ORDER BY Required_Date, SO_ID",
     "C_Ship_Lines": "SELECT CAST(l.SOLine_ID AS INT) AS SOLine_ID, o.SO_Number, i.SKU, CAST(l.Qty_Ordered - l.Qty_Shipped AS INT) || ' to go' AS Left_Over FROM CASCADE_SO_Lines l "
                     "JOIN CASCADE_Sales_Orders o ON o.SO_ID = l.SO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Qty_Ordered > l.Qty_Shipped AND o.Status IN ('NEW', 'CONFIRMED', 'PICKING') ORDER BY SOLine_ID",
-    "C_To_Invoice": "SELECT CAST(o.SO_ID AS INT) AS SO_ID, o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN " + _GONE + " l ON l.SO_ID = o.SO_ID "
+    "C_To_Invoice": "SELECT CAST(o.SO_ID AS INT) AS SO_ID, o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN " + _KEPT + " l ON l.SO_ID = o.SO_ID LEFT JOIN " + _CREDITED + " k ON k.SO_ID = o.SO_ID "
                     "LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID "
-                    "WHERE l.Q - COALESCE(a.Q, 0) > 0.004 AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY SO_ID",
+                    "WHERE l.Q - COALESCE(a.Q, 0) + COALESCE(k.G, 0) > 0.004 AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY SO_ID",
     "C_Due": "SELECT CAST(i.AR_Invoice_ID AS INT) AS AR_Invoice_ID, i.Invoice_Number, c.Customer_Name, i.Due_Date, u.Currency_Code FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID JOIN CASCADE_Currencies u ON u.Currency_ID = i.Currency_ID "
              "WHERE i.Status <> 'PAID' ORDER BY Due_Date",
     "C_Paid_By": "SELECT Method FROM CASCADE_AR_Payments UNION SELECT Method FROM CASCADE_AP_Payments",
@@ -652,6 +723,21 @@ CHOICES = {
     "C_Centers": "SELECT CAST(Center_ID AS INT) AS Center_ID, Center_Name FROM CASCADE_Work_Centers WHERE Status = 'ACTIVE' ORDER BY Center_ID",
     "C_To_Do": "SELECT CAST(o.WO_Op_ID AS INT) AS WO_Op_ID, w.WO_Number, r.Operation, c.Center_Name, w.Due_Date FROM CASCADE_WO_Operations o JOIN CASCADE_Work_Orders w ON w.WO_ID = o.WO_ID JOIN CASCADE_Work_Centers c ON c.Center_ID = o.Center_ID "
                "LEFT JOIN CASCADE_Routings r ON r.Routing_ID = o.Routing_ID WHERE o.Status <> 'COMPLETED' AND w.Status IN ('PLANNED', 'RELEASED', 'IN_PROGRESS') ORDER BY WO_Op_ID",
+    "C_Sent_Lines": "SELECT CAST(l.SOLine_ID AS INT) AS SOLine_ID, o.SO_Number, c.Customer_Name, i.SKU, CAST(l.Qty_Shipped - l.Qty_Returned AS INT) || ' with them' AS Goods FROM CASCADE_SO_Lines l JOIN CASCADE_Sales_Orders o ON o.SO_ID = l.SO_ID "
+                    "JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Qty_Shipped > l.Qty_Returned AND i.Item_Type <> 'SERVICE' AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY SOLine_ID DESC",
+    "C_Return_Reasons": "SELECT CAST(Return_Reason_ID AS INT) AS Return_Reason_ID, Reason_Name FROM CASCADE_Return_Reasons WHERE Active = 1 ORDER BY Return_Reason_ID",
+    "C_Coming_Back": "SELECT CAST(l.Return_Line_ID AS INT) AS Return_Line_ID, r.Return_Number, c.Customer_Name, i.SKU, CAST(l.Qty_Agreed - l.Qty_Back AS INT) || ' to come' AS Goods FROM CASCADE_Return_Lines l JOIN CASCADE_Returns r ON r.Return_ID = l.Return_ID "
+                     "JOIN CASCADE_Customers c ON c.Customer_ID = r.Customer_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE r.Status IN ('AGREED', 'PART') AND l.No_More = 0 AND l.Qty_Agreed > l.Qty_Back ORDER BY Return_Line_ID",
+    "C_Returns_Here": "SELECT CAST(r.Return_ID AS INT) AS Return_ID, r.Return_Number, c.Customer_Name FROM CASCADE_Returns r JOIN CASCADE_Customers c ON c.Customer_ID = r.Customer_ID WHERE r.Status IN ('PART', 'HERE') ORDER BY Return_ID",
+    "C_Billed": "SELECT DISTINCT CAST(o.SO_ID AS INT) AS SO_ID, o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN CASCADE_AR_Invoices i ON i.SO_ID = o.SO_ID ORDER BY SO_ID DESC",
+    "C_Our_Credits": "SELECT CAST(k.Credit_ID AS INT) AS Credit_ID, k.Credit_Number, c.Customer_Name, CAST(k.Total_Amount - k.Amount_Used AS INT) || ' ' || u.Currency_Code || ' left' AS Left_Over FROM CASCADE_Customer_Credits k JOIN CASCADE_Customers c ON c.Customer_ID = k.Customer_ID "
+                     "JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status = 'OPEN' ORDER BY Credit_ID",
+    "C_Came_Lines": "SELECT DISTINCT CAST(l.POLine_ID AS INT) AS POLine_ID, o.PO_Number, v.Vendor_Name, i.SKU, CAST(l.Qty_Received AS INT) || ' came' AS Goods FROM CASCADE_PO_Lines l JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID "
+                    "JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID JOIN CASCADE_Receiving r ON r.POLine_ID = l.POLine_ID WHERE l.Qty_Received > 0 AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY POLine_ID DESC",
+    "C_Billed_By": "SELECT DISTINCT CAST(o.PO_ID AS INT) AS PO_ID, o.PO_Number, v.Vendor_Name FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID JOIN CASCADE_AP_Invoices i ON i.PO_ID = o.PO_ID ORDER BY PO_ID DESC",
+    "C_Sent_Back": "SELECT CAST(r.Vendor_Return_ID AS INT) AS Vendor_Return_ID, r.Return_Number, v.Vendor_Name, o.PO_Number FROM CASCADE_Vendor_Returns r JOIN CASCADE_Vendors v ON v.Vendor_ID = r.Vendor_ID JOIN CASCADE_Purchase_Orders o ON o.PO_ID = r.PO_ID WHERE r.Status = 'SENT' ORDER BY Vendor_Return_ID",
+    "C_Their_Credits": "SELECT CAST(k.Vendor_Credit_ID AS INT) AS Vendor_Credit_ID, k.Credit_Number, v.Vendor_Name, CAST(k.Total_Amount - k.Amount_Used AS INT) || ' ' || u.Currency_Code || ' left' AS Left_Over FROM CASCADE_Vendor_Credits k JOIN CASCADE_Vendors v ON v.Vendor_ID = k.Vendor_ID "
+                       "JOIN CASCADE_Currencies u ON u.Currency_ID = k.Currency_ID WHERE k.Status = 'OPEN' ORDER BY Vendor_Credit_ID",
     "C_Carriers": "SELECT CAST(Carrier_ID AS INT) AS Carrier_ID, Carrier_Name FROM CASCADE_Carriers WHERE Active = 1 ORDER BY Carrier_Name",
     "C_On_The_Way": "SELECT CAST(t.Transfer_ID AS INT) AS Transfer_ID, t.Transfer_Number, w.Warehouse_Name, t.Arrive_Date FROM CASCADE_Stock_Transfers t "
                     "JOIN CASCADE_Warehouses w ON w.Warehouse_ID = t.To_Warehouse_ID WHERE t.Status = 'SENT' ORDER BY Transfer_ID",
@@ -674,6 +760,31 @@ FORMS = {
         ("INVOICE", "Invoice", "choice", "C_Due", "AR_Invoice_ID", "", "Y", ""), ("AMOUNT", "How much", "number", "", "", "", "", "In the invoice's money. Leave it empty for all that is left"),
         ("METHOD", "How", "choice", "C_Paid_By", "", "", "", "Leave it empty for ACH"), ("NUMBER", "Reference", "text", "", "", "", "", "Leave it empty for the next one"),
         ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it is due")]),
+    "AGREE": ("Agree to take goods back", "Agree to it", "Take goods back", "Writes down what a customer may send back. The price is the one they paid. Nothing is posted until the goods are here.", ["Sales_Orders", "Returns"], [
+        ("PART1", "What", "choice", "C_Sent_Lines", "", "", "Y", "A line of the order it was sold on"), ("QTY1", "How many", "number", "", "", "", "Y", ""), ("PART2", "And", "choice", "C_Sent_Lines", "", "", "", "Of the same order"), ("QTY2", "How many", "number", "", "", "", "", ""),
+        ("PART3", "And", "choice", "C_Sent_Lines", "", "", "", "Of the same order"), ("QTY3", "How many", "number", "", "", "", "", ""), ("WHY", "Why", "choice", "C_Return_Reasons", "", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "Y", ""),
+        ("INSTEAD", "Send new ones instead", "check", "", "", "", "", "They go back on the order when the old ones are here. No credit, and no new invoice")]),
+    "BACK": ("Returned goods are here", "They are here", "They are back", "Puts good ones on the shelf and takes their cost back. All that is neither good nor scrapped goes to the quality hold.", ["Returns"], [
+        ("LINE", "What", "choice", "C_Coming_Back", "", "", "Y", ""), ("QTY", "How many came", "number", "", "", "", "", "Leave it empty for all that should still come"), ("GOOD", "Of those, good as new", "number", "", "", "", "", "They can be sold again"),
+        ("SCRAP", "Of those, scrapped", "number", "", "", "", "", "All others go to the quality hold"), ("WHO", "Who looked at them", "choice", "C_People", "", "", "Y", ""), ("PLACE", "Good ones to", "choice", "C_Warehouses", "", "", "", "Leave it empty for the main warehouse"),
+        ("LOT", "Lot", "choice", "C_Lots", "", "", "", "Only when the order was sent from several"), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it was agreed"), ("LAST", "No more will come", "check", "", "", "", "", "Of this line. With 0 above, none came")]),
+    "CREDIT": ("Give a customer credit", "Give it", "Give a credit", "For goods that came back, or for something that was not right. It comes off the order's own open invoices first.", ["Returns", "Customer_Credits"], [
+        ("RETURN", "For return", "choice", "C_Returns_Here", "Return_ID", "", "", "At the price they paid"), ("FEE", "We keep", "number", "", "", "", "", "Leave it empty for the percent of the reason. 0 for nothing"), ("ORDER", "Or for order", "choice", "C_Billed", "", "", "", "When they keep the goods"),
+        ("AMOUNT", "How much", "number", "", "", "", "", "Only for an order, in its money"), ("WHY", "Why", "text", "", "", "", "", "Needed for an order"), ("WHO", "Who approves it", "choice", "C_People", "", "", "Y", "Not the one who looked at the goods"),
+        ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day the last goods came")]),
+    "USECREDIT": ("Use a credit, or pay it back", "Do it", "Use a credit", "Takes a credit off another invoice of the customer, or writes down that it was paid back. It sends no money.", ["Customer_Credits"], [
+        ("CREDIT", "Credit", "choice", "C_Our_Credits", "Credit_ID", "", "Y", ""), ("INVOICE", "On invoice", "choice", "C_Due", "", "", "", "Leave it empty to pay it back"), ("AMOUNT", "How much", "number", "", "", "", "", "Leave it empty for all that fits"),
+        ("METHOD", "How", "choice", "C_Paid_By", "", "", "", "When it is paid back. Leave it empty for ACH"), ("NUMBER", "Reference", "text", "", "", "", "", "Leave it empty for the next one"), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "SENDBACK": ("Send goods back to a vendor", "They have left", "Send goods back", "Takes goods off our stock and off what we owe for them. Or sends back what was rejected when it came.", ["Purchase_Orders", "Vendor_Returns"], [
+        ("LINE", "Order line", "choice", "C_Came_Lines", "", "", "Y", ""), ("QTY", "How many", "number", "", "", "", "", "Leave it empty for all that was rejected"), ("REJECTED", "They were rejected at the door", "check", "", "", "", "", "They are not in our stock"),
+        ("SPOT", "From bin or lot", "choice", "C_Places", "", "", "", "A lot on hold can go back too"), ("PLACE", "Or from", "choice", "C_Warehouses", "", "", "", "Leave it empty for the main warehouse"), ("WHY", "Why", "choice", "C_Return_Reasons", "", "", "Y", ""),
+        ("INSTEAD", "They send new ones instead", "check", "", "", "", "", "The order waits for them"), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "VCREDIT": ("Enter a vendor's credit", "Enter it", "Enter a credit", "Compares it with what they should give, posts it, and takes it off their open invoices for that order.", ["Vendor_Returns", "Vendor_Credits"], [
+        ("PO", "Order", "choice", "C_Billed_By", "PO_ID", "", "Y", ""), ("RETURN", "Only for", "choice", "C_Sent_Back", "", "", "", "Leave it empty for all that went back on the order"), ("NUMBER", "Their number", "text", "", "", "", "Y", "As it is on the credit"),
+        ("AMOUNT", "How much", "number", "", "", "", "Y", "In the order's own money"), ("DAY", "Date on it", "date", "", "", "", "Y", "")]),
+    "VUSE": ("Use a vendor's credit", "Do it", "Use a credit", "Takes a credit off another invoice of the vendor, or writes down that they paid it back.", ["Vendor_Credits"], [
+        ("CREDIT", "Credit", "choice", "C_Their_Credits", "Vendor_Credit_ID", "", "Y", ""), ("INVOICE", "On invoice", "choice", "C_Owed", "", "", "", "Leave it empty when they paid it back"), ("AMOUNT", "How much", "number", "", "", "", "", "Leave it empty for all that fits"),
+        ("METHOD", "How", "choice", "C_Paid_By", "", "", "", "When they paid it back. Leave it empty for ACH"), ("NUMBER", "Reference", "text", "", "", "", "", "Leave it empty for the next one"), ("DAY", "Day", "date", "", "", "", "Y", "")]),
     "RUN": ("Start a production run", "Start it", "Start a run", "Makes a work order with the parts and steps of what you make. It names the parts that are missing.", ["BOM_Headers", "Work_Orders"], [
         ("ITEM", "What", "choice", "C_Made", "Item_ID", "", "Y", ""), ("QTY", "How many", "number", "", "", "", "Y", ""), ("DAY", "First day", "date", "", "", "", "Y", ""),
         ("READY", "Ready on", "date", "", "", "", "", "Leave it empty for the item's own lead days"), ("SALE", "For order", "choice", "C_To_Ship", "", "", "", "Leave it empty to make it for stock")]),
@@ -802,20 +913,20 @@ FORMS = {
         ("CURRENCY", "Currency", "choice", "C_Currencies", "", "", "Y", ""), ("DAY", "From", "date", "", "", "", "Y", "")]),
 }
 
-MENUS = [("Sa&les", ["SELL", "SHIP", "BILL", "PAID"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"]),
+MENUS = [("Sa&les", ["SELL", "SHIP", "BILL", "PAID", "AGREE", "BACK", "CREDIT", "USECREDIT"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY", "SENDBACK", "VCREDIT", "VUSE"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"]),
          ("Ma&terial management", ["COUNT", "COUNTED", "FINISH", "ADJUST", "PUTAWAY", "MOVE", "HOLD"]),
          ("H&uman resources", ["HIRE", "CHANGE", "TIMEOFF", "HOURS", "TIMEOK", "LEFT"]), ("Pa&yroll", ["PAYWORK", "HOURSOUT", "RESULTS", "PAYDAY", "PAYTAX", "SLIP"]), ("Schedul&ing", ["CALENDAR", "JOBS", "MOVEJOB", "SHIFTS", "OFFSHIFT", "COPYWEEK", "TRAINED"]),
          ("&Company setup", ["COMPANY", "SITE", "STORE", "RATE", "RATES", "MONEY"])]
 
 # (screen id, caption, what it does, [(master, [children])]). A screen id is fixed once shipped.
 MODULES = [
-    ("SALES", "Sales", "Quotes, orders, shipments, invoices and returns", [
-        ("Customers", ["Sales_Orders", "Price_Lists", "AR_Invoices", "Quotes"]), ("Quotes", ["Quote_Lines"]),
-        ("Sales_Orders", ["SO_Lines", "Shipments", "AR_Invoices", "Work_Orders", "Returns"]),
-        ("Shipments", ["Shipment_Lines"]), ("AR_Invoices", ["AR_Payments"]), ("Returns", ["Return_Lines"])]),
-    ("PURCHASING", "Purchasing", "Requests, vendors, purchase orders and what we owe", [
-        ("Vendors", ["Vendor_Items", "Purchase_Orders", "AP_Invoices"]), ("Purchase_Requests", ["Request_Lines"]),
-        ("Purchase_Orders", ["PO_Lines", "Receiving", "AP_Invoices", "Request_Lines"]), ("AP_Invoices", ["AP_Payments"])]),
+    ("SALES", "Sales", "Quotes, orders, shipments, invoices, returns and credits", [
+        ("Customers", ["Sales_Orders", "Price_Lists", "AR_Invoices", "Quotes", "Customer_Credits"]), ("Quotes", ["Quote_Lines"]),
+        ("Sales_Orders", ["SO_Lines", "Shipments", "AR_Invoices", "Work_Orders", "Returns", "Customer_Credits"]),
+        ("Shipments", ["Shipment_Lines"]), ("AR_Invoices", ["AR_Payments", "Credit_Uses"]), ("Returns", ["Return_Lines", "Customer_Credits"]), ("Customer_Credits", ["Credit_Uses"]), ("Return_Reasons", ["Returns"])]),
+    ("PURCHASING", "Purchasing", "Requests, vendors, orders, what we owe, returns and credits", [
+        ("Vendors", ["Vendor_Items", "Purchase_Orders", "AP_Invoices", "Vendor_Returns", "Vendor_Credits"]), ("Purchase_Requests", ["Request_Lines"]),
+        ("Purchase_Orders", ["PO_Lines", "Receiving", "AP_Invoices", "Request_Lines", "Vendor_Returns", "Vendor_Credits"]), ("AP_Invoices", ["AP_Payments", "Credit_Uses"]), ("Vendor_Returns", []), ("Vendor_Credits", ["Credit_Uses"])]),
     ("MATERIALS", "Material management", "Items, warehouses, bins, lots and stock counts", [
         ("Items", ["Stock_Levels", "Inventory_Movements", "SO_Lines", "PO_Lines", "Vendor_Items", "Lots", "Stock_Places", "Stock_Trail"]),
         ("Warehouses", ["Stock_Levels", "Inventory_Movements", "Bins"]), ("Bins", ["Stock_Places"]), ("Lots", ["Stock_Places", "Stock_Trail", "Serial_Numbers"]),
@@ -1019,6 +1130,8 @@ def screens_csv():
         erp_pages.Report("TRAIL", "Bins and lots, in and out", v1.alias("v_Stock_Trail"), "v_Stock_Trail"),
         erp_pages.Report("ORDER_MATCH", "Orders and invoices", v1.alias("v_Order_Match"), "v_Order_Match"),
         erp_pages.Report("SALES_MATCH", "Customers' orders", v1.alias("v_Sales_Match"), "v_Sales_Match"),
+        erp_pages.Report("OPEN_RETURNS", "Returns and credits to finish", v1.alias("v_Open_Returns"), "v_Open_Returns"),
+        erp_pages.Report("WHY_BACK", "Why goods come back", v1.alias("v_Why_It_Came_Back"), "v_Why_It_Came_Back"),
         erp_pages.Report("RUNS", "Production runs", v1.alias("v_Production_Runs"), "v_Production_Runs"),
         erp_pages.Report("HOURS_PAY", "Hours, jobs and pay", v1.alias("v_Hours_And_Pay"), "v_Hours_And_Pay"),
         erp_pages.Report("OT_LAW", "Overtime by law", v1.alias("v_Overtime_By_Law"), "v_Overtime_By_Law"),

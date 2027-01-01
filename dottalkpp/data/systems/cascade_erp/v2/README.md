@@ -11,8 +11,8 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 
 | Module | Works on | Stubs |
 | --- | --- | --- |
-| Sales | customers, orders, shipments, invoices, payments, prices | quotes, returns |
-| Purchasing | purchase requests, vendors, purchase orders, receiving, invoices, payments | |
+| Sales | customers, orders, shipments, invoices, payments, prices, returns, credits | quotes |
+| Purchasing | purchase requests, vendors, purchase orders, receiving, invoices, payments, goods sent back, vendors' credits | |
 | Material management | items, warehouses, stock levels, movements, bins, lots, stock counts, reasons | serial numbers |
 | Supply chain | forecasts, supply plans, planned orders, stock transfers, carriers, loads, and the orders and stock of the others | |
 | Production | bills of material, work centers, routings, work orders, shop schedule | engineering changes |
@@ -28,7 +28,8 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
-goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid.
+goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid. Both say what came or went back, and what was credited.
+**Returns and credits to finish** has every return and credit that still waits for somebody, and **Why goods come back** counts them by item and reason.
 **Where stock is** has each item in each warehouse: on hand, in bins and lots, not put away, on hold, and when it was counted.
 **Bins and lots, in and out** has every movement with its lot, its bin, the paper it was for, and why. **Production runs** has one row for each work order: pieces ordered, good and scrapped, hours and what they cost at the work centers' rates, parts, and the value of what
 was made. **Hours and pay** puts each person's hours beside what they were paid, and **Overtime by law** keeps what federal law asks for apart from what only
@@ -68,8 +69,7 @@ The second one (owner "next", 2026-12-31). Its five steps are buttons on its tab
 4. **Enter a vendor's invoice**: for an order, due by the vendor's terms, compared with the goods we accepted.
 5. **Pay a vendor**: all or part. It refuses to pay for goods that did not come, unless "Pay it anyway" is ticked.
 
-The rules are in `scripts/cascade_purchasing.py`. What it does not do: limit what a person may approve, send a rejected part
-back or ask the vendor for a credit, take in something nobody ordered, pay several invoices with one check, send money, or settle a
+The rules are in `scripts/cascade_purchasing.py`. Goods that go back to the vendor are under Returns and credits below. What it does not do: limit what a person may approve, take in something nobody ordered, pay several invoices with one check, send money, or settle a
 difference between an invoice and the goods. V1's own rows do not all agree: of the order lines it says were received, 10 and 12 have no receiving row, so
 "Orders and invoices" shows their goods as not accepted.
 
@@ -86,8 +86,8 @@ The third one (2027-01-01). Its four steps are buttons on its tabs and rows of t
 3. **Invoice a customer**: what was shipped and not invoiced yet, due by the customer's terms.
 4. **A customer has paid**: all or part. An order that is shipped, invoiced and paid is closed.
 
-The rules are in `scripts/cascade_sales.py`. What it does not do: work out sales tax, reserve stock for an order, take goods back, give a
-credit, take one payment for several invoices, or print the invoice. Quotes and returns are still stubs. V1 invoiced orders 1, 3 and 5 before they were
+The rules are in `scripts/cascade_sales.py`. What it does not do: work out sales tax, reserve stock for an order,
+take one payment for several invoices, or print the invoice. Goods that come back are under Returns and credits below. Quotes are still a stub. V1 invoiced orders 1, 3 and 5 before they were
 shipped, so those have nothing to invoice when their goods leave.
 
     python gui/uidef/cascade_sales_test.py <dottalkpp>     every form on a copy, refusals too (about 10 seconds)
@@ -232,6 +232,38 @@ orders is the first company's. Have an accountant confirm the choices before rea
 
     python gui/uidef/cascade_company_test.py <dottalkpp>     every form on a copy, and orders in euros, Canadian dollars and yen worked by hand (about 30 seconds)
 
+## Returns and credits
+
+Part of Sales and of Purchasing (owner "yes, but after company setup", 2027-01-01). Their steps are in those two menus.
+
+What customers send back:
+
+1. **Agree to take goods back**: up to three lines of one order, with a reason. The customer gets a credit, or new ones instead.
+2. **Returned goods are here**: how many came, and how many of them are good or scrapped. All others go to the quality hold, from which nothing is sold. They can come in parts.
+3. **Give a customer credit**: for a return, or an amount off an order whose goods stay where they are. Somebody else approves it than who looked at the goods.
+4. **Use a credit, or pay it back**, when some of it is left.
+
+What we send back:
+
+1. **Send goods back to a vendor**: from our stock, from one bin or lot, or those that were rejected at the door. A lot on hold can go.
+2. **Enter a vendor's credit**: compared with what they invoiced us for and we did not keep.
+3. **Use a vendor's credit** on another invoice of theirs, or write down that they paid it back.
+
+What other ERPs make people type, this works out:
+
+- **A return is of a line of an order**, so its price, currency, cost and lot are known. The credit is the price that customer paid, and the goods come back at the cost they left with, not at today's.
+- **A credit pays by itself.** It comes off the open invoices of its own order first. What is left waits in a list until it is used or paid back.
+- **New ones instead need no credit and no second invoice.** The order is open again for them, as if the first ones never left.
+- **Goods that come back before they were invoiced are left out of the invoice.**
+- **A faulty lot is followed.** Goods come back into the lot they left from, and when the reason is a fault it says where else that lot went.
+
+Each reason has its own percent that we keep: **Return reasons** in Sales. The 15 % for goods a customer does not need is made up.
+
+The rules are in `scripts/cascade_returns.py`. What it does not do: print the credit, refuse a return that comes too late, open a case in Quality, take goods off the quality hold (move them in Supply chain, or adjust stock), use one return to a vendor
+for several lines, or send money. V1's own list of overdue invoices does not show credits that are not used yet.
+
+    python gui/uidef/cascade_returns_test.py <dottalkpp>     every form on a copy, refusals too, in dollars and euros (about a minute)
+
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
 it: no form does a step with it, no rule checks it, and nothing is posted from it. Its
@@ -241,7 +273,7 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management, two of Payroll, and goods between two companies post to the ledger, in the same commit as their papers:
+**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management, two of Payroll, returns and credits, and goods between two companies post to the ledger, in the same commit as their papers:
 
 | Step | Debit | Credit | How much |
 | --- | --- | --- | --- |
@@ -256,7 +288,13 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | Finish a stock count, or adjust stock | 5400 Stock Differences when there are fewer, 1200 Inventory when there are more | the other one | the difference at standard cost |
 | Approve and pay | 5300 Manufacturing Overhead for hours on work orders, 5100 Payroll Expense for other pay, and 5150 Company Payroll Taxes | 1000 Cash for what people get, and 2100 Payroll Taxes Owed for the rest. With a service, all of it 1000 Cash | the pay slips |
 | Pay a payroll tax | 2100 Payroll Taxes Owed | 1000 Cash | that tax |
-| Invoice from a vendor, or a payment either way, in another currency | 5500 Exchange Differences when it is a loss | the same account when it is a gain | what the rate did since the paper before it |
+| Returned goods are here | 1200 Inventory, and 5200 Materials Expense for scrap | 5000 Cost of Goods Sold | what they cost when they left |
+| Give a customer credit | 4100 Returns and Credits | 1100 Accounts Receivable | the price they paid, less what we keep |
+| A credit is paid back | 1100 Accounts Receivable | 1000 Cash | what we pay |
+| Send goods back to a vendor | 2050 Goods Not Yet Invoiced | 1200 Inventory | the goods at the order's prices. Nothing for goods rejected at the door |
+| Enter a vendor's credit | 2000 Accounts Payable | 2050 Goods Not Yet Invoiced | what the vendor gives back |
+| They paid it back | 1000 Cash | 2000 Accounts Payable | what came in |
+| Invoice from a vendor, or a payment or credit either way, in another currency | 5500 Exchange Differences when it is a loss | the same account when it is a gain | what the rate did since the paper before it |
 | Goods leave for another company of ours | 1150 Owed by Our Companies | 1200 Inventory | standard cost, in the sender's money |
 | They arrive | 1200 Inventory | 2150 Owed to Our Companies | the same cost, in the receiver's money that day |
 
@@ -266,7 +304,7 @@ each kind of posting uses: change a row there, and the next step uses it. Purcha
 makes a difference in account 1300.
 Goods come in at the order's price and leave at standard cost, so where the two differ account 1200 keeps the difference: nothing settles it yet.
 
-V2 adds to V1's books accounts 1150, 2050, 2100, 2150, 5150, 5400 and 5500, and four entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales, `CATCH-MAKE` for production and `CATCH-PAY` for payroll. V1's books have only some of
+V2 adds to V1's books accounts 1150, 2050, 2100, 2150, 4100, 5150, 5400 and 5500, and four entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales, `CATCH-MAKE` for production and `CATCH-PAY` for payroll. V1's books have only some of
 them, and the entries add the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. `CATCH-SALES` also takes back the cost of V1's order 1, which was in the books
 before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.

@@ -42,14 +42,14 @@ CDX ADDTAG SO_ID
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_AR_Invoices.display.json TO CASCADE_AR_Invoices.dbf
 
-DDL CREATE DBF X64 CASCADE_SO_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_SO_Lines.schema.json SEED CSV systems/cascade_erp/sqlite/data/SO_Lines.csv
+DDL CREATE DBF X64 CASCADE_SO_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_SO_Lines.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_SO_Lines.csv
 USE CASCADE_SO_Lines NOINDEX
 CDX CREATE
 CDX ADDTAG SOLine_ID
 CDX ADDTAG SO_ID
 CDX ADDTAG Item_ID
 CLOSE ALL
-DDL DISPLAY FROM systems/cascade_erp/display/CASCADE_SO_Lines.display.json TO CASCADE_SO_Lines.dbf
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_SO_Lines.display.json TO CASCADE_SO_Lines.dbf
 
 DDL CREATE DBF X64 CASCADE_Shipments.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Shipments.schema.json SEED CSV systems/cascade_erp/sqlite/data/Shipments.csv
 USE CASCADE_Shipments NOINDEX
@@ -304,6 +304,7 @@ USE CASCADE_Returns NOINDEX
 CDX CREATE
 CDX ADDTAG Return_ID
 CDX ADDTAG SO_ID
+CDX ADDTAG Return_Reason_ID
 CLOSE ALL
 
 DDL CREATE DBF X64 CASCADE_Return_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Return_Lines.schema.json
@@ -311,6 +312,31 @@ USE CASCADE_Return_Lines NOINDEX
 CDX CREATE
 CDX ADDTAG Return_Line_ID
 CDX ADDTAG Return_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Return_Reasons.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Return_Reasons.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Return_Reasons.csv
+USE CASCADE_Return_Reasons NOINDEX
+CDX CREATE
+CDX ADDTAG Return_Reason_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Customer_Credits.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Customer_Credits.schema.json
+USE CASCADE_Customer_Credits NOINDEX
+CDX CREATE
+CDX ADDTAG Credit_ID
+CDX ADDTAG Customer_ID
+CDX ADDTAG SO_ID
+CDX ADDTAG Return_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Credit_Uses.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Credit_Uses.schema.json
+USE CASCADE_Credit_Uses NOINDEX
+CDX CREATE
+CDX ADDTAG Credit_Use_ID
+CDX ADDTAG AR_Invoice_ID
+CDX ADDTAG Credit_ID
+CDX ADDTAG AP_Invoice_ID
+CDX ADDTAG Vendor_Credit_ID
 CLOSE ALL
 
 DDL CREATE DBF X64 CASCADE_Purchase_Requests.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Purchase_Requests.schema.json
@@ -324,6 +350,22 @@ USE CASCADE_Request_Lines NOINDEX
 CDX CREATE
 CDX ADDTAG Request_Line_ID
 CDX ADDTAG Request_ID
+CDX ADDTAG PO_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Vendor_Returns.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Vendor_Returns.schema.json
+USE CASCADE_Vendor_Returns NOINDEX
+CDX CREATE
+CDX ADDTAG Vendor_Return_ID
+CDX ADDTAG Vendor_ID
+CDX ADDTAG PO_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Vendor_Credits.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Vendor_Credits.schema.json
+USE CASCADE_Vendor_Credits NOINDEX
+CDX CREATE
+CDX ADDTAG Vendor_Credit_ID
+CDX ADDTAG Vendor_ID
 CDX ADDTAG PO_ID
 CLOSE ALL
 
@@ -847,6 +889,46 @@ DDL CREATE DBF X64 CASCADE_v_Training_Records.dbf FROM systems/cascade_erp/v2/ta
 USE CASCADE_v_Training_Records NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Training_Records.display.json TO CASCADE_v_Training_Records.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Returns.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Returns.schema.json
+USE CASCADE_v_Returns NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Returns.display.json TO CASCADE_v_Returns.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Return_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Return_Lines.schema.json
+USE CASCADE_v_Return_Lines NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Return_Lines.display.json TO CASCADE_v_Return_Lines.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Customer_Credits.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Customer_Credits.schema.json
+USE CASCADE_v_Customer_Credits NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Customer_Credits.display.json TO CASCADE_v_Customer_Credits.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Vendor_Returns.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Vendor_Returns.schema.json
+USE CASCADE_v_Vendor_Returns NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Vendor_Returns.display.json TO CASCADE_v_Vendor_Returns.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Vendor_Credits.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Vendor_Credits.schema.json
+USE CASCADE_v_Vendor_Credits NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Vendor_Credits.display.json TO CASCADE_v_Vendor_Credits.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Credit_Uses.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Credit_Uses.schema.json
+USE CASCADE_v_Credit_Uses NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Credit_Uses.display.json TO CASCADE_v_Credit_Uses.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Open_Returns.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Open_Returns.schema.json
+USE CASCADE_v_Open_Returns NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Open_Returns.display.json TO CASCADE_v_Open_Returns.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Why_It_Came_Back.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Why_It_Came_Back.schema.json
+USE CASCADE_v_Why_It_Came_Back NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Why_It_Came_Back.display.json TO CASCADE_v_Why_It_Came_Back.dbf
 
 DDL CREATE DBF X64 CASCADE_v_Lots.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Lots.schema.json
 USE CASCADE_v_Lots NOINDEX

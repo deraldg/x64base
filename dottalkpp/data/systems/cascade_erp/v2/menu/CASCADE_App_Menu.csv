@@ -25,12 +25,19 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 602,600,20,Send a customer's goods...,,work.form,SHIP,Takes the goods off the shelf and posts what they cost
 603,600,30,Invoice a customer...,,work.form,BILL,"Asks for what was shipped and not invoiced yet, and posts it"
 604,600,40,A customer has paid...,,work.form,PAID,Writes down what came in and posts it
+605,600,50,Agree to take goods back...,,work.form,AGREE,Writes down what a customer may send back
+606,600,60,Returned goods are here...,,work.form,BACK,Puts good ones on the shelf and takes their cost back
+607,600,70,Give a customer credit...,,work.form,CREDIT,"For goods that came back, or for something that was not right"
+608,600,80,"Use a credit, or pay it back...",,work.form,USECREDIT,"Takes a credit off another invoice of the customer, or writes down that it was paid back"
 700,0,33,&Purchasing,,,,
 701,700,10,Ask for something to be bought...,,work.form,REQUEST,Writes a purchase request
 702,700,20,Approve a request and order it...,,work.form,APPROVE,"Makes a purchase order for each vendor, from the vendor we prefer for each item"
 703,700,30,Goods have come in...,,work.form,RECEIVE,Checks goods in against a line of an order
 704,700,40,Enter a vendor's invoice...,,work.form,INVOICE,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it"
 705,700,50,Pay a vendor...,,work.form,PAY,Writes down a payment and posts it
+706,700,60,Send goods back to a vendor...,,work.form,SENDBACK,Takes goods off our stock and off what we owe for them
+707,700,70,Enter a vendor's credit...,,work.form,VCREDIT,"Compares it with what they should give, posts it, and takes it off their open invoices for that order"
+708,700,80,Use a vendor's credit...,,work.form,VUSE,"Takes a credit off another invoice of the vendor, or writes down that they paid it back"
 800,0,34,&Supply chain,,,,
 801,800,10,Make a supply plan...,,work.form,PLAN,"Works out what to make and buy from the stock, the open orders and a forecast"
 802,800,20,Turn a planned order into a real one...,,work.form,ORDER,What we buy becomes a purchase order to the vendor we prefer
@@ -79,8 +86,8 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 1405,1400,50,Bring in exchange rates...,,work.form,RATES,"Reads the European Central Bank's free list, one day or many, for all our currencies at once"
 1406,1400,60,Choose a customer or vendor currency...,,work.form,MONEY,New orders and invoices are in it
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
-52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices and returns (partly a stub)"
-53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, purchase orders and what we owe"
+52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices, returns and credits (partly a stub)"
+53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, orders, what we owe, returns and credits"
 54,5,40,Material management,Ctrl+3,open.screen,MATERIALS,"Items, warehouses, bins, lots and stock counts (partly a stub)"
 55,5,50,Supply chain,Ctrl+4,open.screen,SUPPLY,"Forecasts, supply plans, transfers between warehouses and freight"
 56,5,60,Production,Ctrl+5,open.screen,PRODUCTION,"Bills of material, work centers, work orders and the shop's schedule (partly a stub)"
