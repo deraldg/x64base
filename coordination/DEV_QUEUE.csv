@@ -421,4 +421,5 @@ DQ-0447,"HELP /ED examples say which printed lines belong to the shell",doc,AIF-
 DQ-0448,"House apps step 4: shared words in seven languages (app_messages.csv), student app as pilot",feature,AIF-120,P3,M,,open,,,,2027-01-01,PR 1339,"Done once Check-APPROW and Check-WEBPAGE have passed on Grimwood; machine translations, not checked by a speaker",
 DQ-0449,"House apps step 5: the student app's own words in seven languages (column Words, STUDENT_App_Words)",feature,AIF-120,P3,M,,open,,,,2027-01-01,PR 1341,"Done once Check-APPROW and Check-WEBPAGE have passed on Grimwood; machine translations, not checked by a speaker",
 DQ-0450,"Cascade V2: quotes, and printed quotes, invoices and packing slips",feature,AIF-105,P2,M,,open,,,,2027-01-01,PR 1340,Done once seen on Grimwood,
-DQ-0451,"Dot step 4: classes, and a workspace as a class; classes over a table follow",feature,AIF-224,P2,L,,open,,,,2027-01-01,PR 1342 and PR 1344,Done once the third part is merged and built on Grimwood,
+DQ-0451,"Dot step 4: classes, a workspace as a class, and a table row as a class",feature,AIF-224,P2,L,,open,,,,2027-01-01,"PR 1342, PR 1344 and PR 1346",Done once built on Grimwood,
+DQ-0452,"Dot step 5: trees, TREE and WALK, and the length of an array",feature,AIF-224,P2,M,,open,,,,2027-01-01,PR 1347,Done once built on Grimwood,
