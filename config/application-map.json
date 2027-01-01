@@ -1,0 +1,556 @@
+{
+  "schema": "x64base.application-map.v1",
+  "note": "Typed by hand. Each mark says what it rests on. state: W working now, P could be used, N needs building. Change as_of when the marks are checked again.",
+  "as_of": "2026-12-30",
+  "areas": [
+    "Everyday table work",
+    "Running a business",
+    "Reports and analysis",
+    "Teaching",
+    "Programming",
+    "Moving data",
+    "Working together",
+    "Online for anyone"
+  ],
+  "applications": [
+    {
+      "name": "DotTalk++",
+      "note": "Command prompt",
+      "manual": {
+        "label": "DEV-05",
+        "href": "/downloads/current/developer-manual-latest.html#dev-05-command-system"
+      },
+      "href": "/products/dottalk",
+      "uses": [
+        [
+          { "state": "W", "label": "Open, edit, index", "why": "The main way to use the engine. In the 1.4.0 beta download for Windows." }
+        ],
+        [
+          { "state": "P", "label": "A small company's own records", "why": "Transactions, locks and field rules exist, but the release is an evaluation beta, not for production." }
+        ],
+        [
+          { "state": "W", "label": "SQL queries and totals", "why": "SQLSEL, checked against SQLite as the answer key." }
+        ],
+        [
+          { "state": "W", "label": "LabTalk lessons run on it", "why": "The labs use the real engine." }
+        ],
+        [
+          { "state": "W", "label": "DotScript files", "why": "Scripts run the project's own tests and data loads." }
+        ],
+        [
+          { "state": "W", "label": "CSV, SQLite, Access, SQL Server in", "why": "The ODBC and IMPORT commands copy other databases in. Proven on our test computer." },
+          { "state": "P", "label": "Copies from Snowflake", "why": "Rehearsed with a stand-in database. No Snowflake account has been used." }
+        ],
+        [
+          { "state": "W", "label": "Questions to a local AI", "why": "The TALK command, experimental, with a local Ollama model." }
+        ],
+        [
+          { "state": "N", "label": "A lab outside AIs can use", "why": "Proposed on December 16. Not decided and not built." }
+        ]
+      ]
+    },
+    {
+      "name": "ArcticTalk",
+      "note": "Full-screen text",
+      "manual": {
+        "label": "DEV-13",
+        "href": "/downloads/current/developer-manual-latest.html#dev-13-browsers-and-tui"
+      },
+      "href": "/docs/talk-family/arctic",
+      "uses": [
+        [
+          { "state": "W", "label": "Browse and edit in text screens", "why": "In the beta download: type ARCTICTALK." }
+        ],
+        [],
+        [],
+        [
+          { "state": "P", "label": "FoxPro-style classes", "why": "The screens exist. No class has used them." }
+        ],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "ArcticTalk Workbench",
+      "note": "Windows program",
+      "manual": {
+        "label": "DEV-13",
+        "href": "/downloads/current/developer-manual-latest.html#dev-13-browsers-and-tui"
+      },
+      "href": "/products/parallel-gui-tui",
+      "uses": [
+        [
+          { "state": "W", "label": "Browse and edit in a window", "why": "The main window since December 15. Built from source, not in the download." }
+        ],
+        [],
+        [
+          { "state": "W", "label": "Charts of a table", "why": "The Agents menu draws pie, bar and line charts. Passed on our test computer on December 22." }
+        ],
+        [
+          { "state": "P", "label": "Showing tables in class", "why": "Works today. No class has used it." }
+        ],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "Cascade ERP",
+      "note": "Sample manufacturer",
+      "manual": {
+        "label": "DEV-48",
+        "href": "/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app"
+      },
+      "uses": [
+        [],
+        [
+          { "state": "W", "label": "Customers to finance", "why": "A sample company, not a real one. Desktop and web." }
+        ],
+        [
+          { "state": "W", "label": "Nine reports", "why": "Six are worked out live, three are saved copies." }
+        ],
+        [
+          { "state": "P", "label": "ERP and accounting classes", "why": "The data and screens are ready. No course uses it yet." }
+        ],
+        [],
+        [],
+        [],
+        [
+          { "state": "W", "label": "Public, with practice edits", "why": "Live at try.x64base.ai. Each visitor edits a private copy." }
+        ]
+      ]
+    },
+    {
+      "name": "Pseudo-SAP, boat company, creamery",
+      "note": "Teaching companies",
+      "manual": {
+        "label": "DEV-22",
+        "href": "/downloads/current/developer-manual-latest.html#dev-22-the-uidef-gui-language"
+      },
+      "uses": [
+        [],
+        [
+          { "state": "W", "label": "Orders, shop floor, books", "why": "Made-up companies. The boat company and the creamery have forms that carry out a step, such as sending an invoice." }
+        ],
+        [],
+        [
+          { "state": "P", "label": "S/4-style coursework", "why": "SAP's table names with made-up data. No course uses it yet." }
+        ],
+        [],
+        [],
+        [],
+        [
+          { "state": "W", "label": "Public, read only", "why": "Live at try.x64base.ai." }
+        ]
+      ]
+    },
+    {
+      "name": "Student app, music store, FoxPro form",
+      "note": "Apps made from table rows",
+      "manual": {
+        "label": "DEV-22",
+        "href": "/downloads/current/developer-manual-latest.html#dev-22-the-uidef-gui-language"
+      },
+      "uses": [
+        [],
+        [
+          { "state": "P", "label": "Your own app, with no program", "why": "A new app is a row, a menu table and its data. So far only our own samples exist." }
+        ],
+        [],
+        [
+          { "state": "P", "label": "Database classes", "why": "Students, courses and enrollments are ready to use. No course uses it yet." }
+        ],
+        [
+          { "state": "W", "label": "An app without code", "why": "The student app has no program of its own." }
+        ],
+        [],
+        [],
+        [
+          { "state": "W", "label": "Student app and music store", "why": "Live at try.x64base.ai, read only." }
+        ]
+      ]
+    },
+    {
+      "name": "SQL web page",
+      "note": "Query in a browser",
+      "manual": {
+        "label": "DEV-47",
+        "href": "/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol"
+      },
+      "uses": [
+        [],
+        [],
+        [
+          { "state": "W", "label": "Type a SELECT, see the rows", "why": "Works on our own computer and in public." }
+        ],
+        [
+          { "state": "P", "label": "SQL practice, nothing to install", "why": "The public page is ready. We have no record of a class using it." }
+        ],
+        [
+          { "state": "W", "label": "JSON for programs", "why": "The /api/sql address, tested. It is switched off on the public server." }
+        ],
+        [
+          { "state": "N", "label": "CSV download", "why": "The page has no export yet." }
+        ],
+        [],
+        [
+          { "state": "W", "label": "Public SQL page", "why": "At try.x64base.ai/sql. Read only, with limits on time and size." }
+        ]
+      ]
+    },
+    {
+      "name": "SQL server",
+      "note": "Serves tables to programs",
+      "manual": {
+        "label": "DEV-47",
+        "href": "/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol"
+      },
+      "href": "/docs/engine/client-and-server",
+      "uses": [
+        [],
+        [
+          { "state": "W", "label": "Runs Cascade as a client", "why": "The desktop app reads and edits through it, on the same computer." }
+        ],
+        [],
+        [],
+        [
+          { "state": "W", "label": "Java programs and web pages", "why": "The JDBC driver and the web page both use it." }
+        ],
+        [],
+        [
+          { "state": "N", "label": "Use from other computers", "why": "It accepts this computer only, because it has no encryption yet." }
+        ],
+        []
+      ]
+    },
+    {
+      "name": "ODBC driver",
+      "note": "For other programs",
+      "manual": {
+        "label": "DEV-37",
+        "href": "/downloads/current/developer-manual-latest.html#dev-37-odbc-driver-internals"
+      },
+      "href": "/products/odbc",
+      "uses": [
+        [
+          { "state": "W", "label": "Edit our tables in Access", "why": "Link, edit, add and delete, measured on December 5." }
+        ],
+        [
+          { "state": "P", "label": "Access forms as the front end", "why": "Editing works. No business application has been built this way." }
+        ],
+        [
+          { "state": "W", "label": "Power BI and Excel", "why": "See the next chart." }
+        ],
+        [],
+        [
+          { "state": "W", "label": ".NET and Python", "why": ".NET reads and writes in every driver regression run. Python passed its checks on Linux." }
+        ],
+        [
+          { "state": "W", "label": "Into SQL Server", "why": "A linked server read all 43 Cascade tables." }
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "JDBC driver",
+      "note": "For Java programs",
+      "href": "/products/odbc#jdbc-the-java-driver",
+      "uses": [
+        [
+          { "state": "P", "label": "DBeaver free edition", "why": "It should load the driver. Not tried." }
+        ],
+        [],
+        [
+          { "state": "P", "label": "Tableau and Java report tools", "why": "They accept JDBC drivers. Not tried." }
+        ],
+        [],
+        [
+          { "state": "W", "label": "Java reads and writes", "why": "Compared with ODBC, no open differences. The driver file is not published yet." }
+        ],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "pydottalk",
+      "note": "Python module",
+      "manual": {
+        "label": "DEV-41",
+        "href": "/downloads/current/developer-manual-latest.html#dev-41-pydottalk-the-python-binding"
+      },
+      "href": "/docs/engine/python-integration",
+      "uses": [
+        [],
+        [],
+        [
+          { "state": "P", "label": "Notebooks and charts", "why": "Python reads the tables. No notebook has been made." }
+        ],
+        [
+          { "state": "P", "label": "Data science labs", "why": "The module works. No lab uses it that we know of." }
+        ],
+        [
+          { "state": "W", "label": "Python opens tables directly", "why": "No server or driver needed. The manual teaches reading only." }
+        ],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "LabTalk",
+      "note": "Lessons and campus",
+      "manual": {
+        "label": "DEV-44",
+        "href": "/downloads/current/developer-manual-latest.html#dev-44-labtalk-the-campus-layer-and-the-house-schema"
+      },
+      "href": "/products/labtalk",
+      "uses": [
+        [],
+        [],
+        [],
+        [
+          { "state": "W", "label": "Lessons, labs and cases", "why": "Alpha." },
+          { "state": "W", "label": "A tool inside a Moodle course", "why": "Works on our own Moodle test site, with made-up users." },
+          { "state": "P", "label": "A real class", "why": "It has run only on our test sites." }
+        ],
+        [],
+        [],
+        [],
+        [
+          { "state": "W", "label": "On x64base.com", "why": "The campus pages are part of the public site." }
+        ]
+      ]
+    },
+    {
+      "name": "School and office commands",
+      "note": "MOODLE, CANVAS, M365",
+      "manual": {
+        "label": "User chapter",
+        "href": "/downloads/current/developer-manual-latest.html#reading-your-courses-from-moodle-and-canvas-moodle-canvas"
+      },
+      "uses": [
+        [],
+        [],
+        [],
+        [
+          { "state": "P", "label": "A real school's courses", "why": "Needs the school's permission first." }
+        ],
+        [],
+        [
+          { "state": "W", "label": "Mail, calendar and courses in", "why": "Microsoft 365 ran live on our test computer. Moodle and Canvas ran on test sites." }
+        ],
+        [
+          { "state": "W", "label": "Mail a file", "why": "M365 SEND delivered a file by mail in a live test." }
+        ],
+        []
+      ]
+    },
+    {
+      "name": "BBS and AI Portal",
+      "note": "Message boards and rules",
+      "manual": {
+        "label": "DEV-38",
+        "href": "/downloads/current/developer-manual-latest.html#dev-38-bbs-chat-and-the-bbsd-daemon"
+      },
+      "uses": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+          { "state": "W", "label": "Boards, hand-offs, the conch", "why": "In daily use by the project's owner and its AIs." },
+          { "state": "P", "label": "Other teams' projects", "why": "The Independent AI Portal kit is a pre-release. We have no record of another team using it." }
+        ],
+        []
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "name": "ODBC driver",
+      "manual": {
+        "label": "DEV-37",
+        "href": "/downloads/current/developer-manual-latest.html#dev-37-odbc-driver-internals"
+      }
+    },
+    {
+      "name": "JDBC driver"
+      
+    },
+    {
+      "name": "Web address (JSON)"
+    },
+    {
+      "name": "Needs building"
+    }
+  ],
+  "programs": [
+    {
+      "name": "Power BI Desktop",
+      "note": "Reports",
+      "uses": [
+        [
+          { "state": "W", "label": "Loads Cascade tables", "why": "December 30, driver 0.3.16: 12 purchase order lines loaded correctly. A full report set has not been checked." }
+        ],
+        [],
+        [
+          { "state": "P", "label": "/api/sql, on your own server", "why": "Not tried. The token has to be written into the report's query." }
+        ],
+        [
+          { "state": "N", "label": "Connector, for live queries", "why": "It would wrap our ODBC driver and tell Power BI which SQL we understand, so it need not pull whole tables." }
+        ]
+      ]
+    },
+    {
+      "name": "Power BI in the browser",
+      "note": "Shared reports",
+      "uses": [
+        [
+          { "state": "P", "label": "Through a data gateway", "why": "Microsoft's gateway program would have to run on the computer that holds the tables. Not tried." }
+        ],
+        [],
+        [],
+        [
+          { "state": "N", "label": "Fixed CSV or JSON address", "why": "A small addition to the public page. Power BI could then read a named report with no driver." }
+        ]
+      ]
+    },
+    {
+      "name": "Excel",
+      "note": "Spreadsheets",
+      "uses": [
+        [
+          { "state": "W", "label": "Reads through Power Query", "why": "Measured December 3. Writing was not tried." }
+        ],
+        [],
+        [
+          { "state": "P", "label": "/api/sql, on your own server", "why": "Not tried. The same limits as Power BI." }
+        ],
+        []
+      ]
+    },
+    {
+      "name": "Access",
+      "note": "Linked tables",
+      "uses": [
+        [
+          { "state": "W", "label": "Reads and writes", "why": "Link, edit, add, delete, dates, memos and rollback, measured December 5." }
+        ],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "LibreOffice Base",
+      "note": "Free office database",
+      "uses": [
+        [
+          { "state": "W", "label": "Reads and writes", "why": "Measured December 5." }
+        ],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "SQL Server 2022",
+      "note": "Linked server",
+      "uses": [
+        [
+          { "state": "W", "label": "Reads all 43 Cascade tables", "why": "Counts, joins and totals. Writing was not tried." }
+        ],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "DBeaver",
+      "note": "Database browser",
+      "uses": [
+        [
+          { "state": "W", "label": "Paid editions", "why": "Lists 60 tables with indexes, and reads them. The free edition has no ODBC." }
+        ],
+        [
+          { "state": "P", "label": "Free edition too", "why": "Not tried. The driver has to be built first." }
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "Tableau",
+      "note": "Reports",
+      "uses": [
+        [
+          { "state": "P", "label": "Generic ODBC", "why": "Not tried." }
+        ],
+        [
+          { "state": "P", "label": "Generic JDBC", "why": "Not tried." }
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "Java programs",
+      "note": "Your own code",
+      "uses": [
+        [],
+        [
+          { "state": "W", "label": "Reads and writes", "why": "On the same computer as the SQL server." }
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "name": ".NET programs",
+      "note": "Your own code",
+      "uses": [
+        [
+          { "state": "W", "label": "Reads and writes", "why": "Runs in every driver regression." }
+        ],
+        [],
+        [],
+        [
+          { "state": "N", "label": "Our own .NET provider", "why": "One more driver to maintain. ODBC already covers .NET." }
+        ]
+      ]
+    },
+    {
+      "name": "Python programs",
+      "note": "Your own code",
+      "uses": [
+        [
+          { "state": "W", "label": "pyodbc on Linux", "why": "All 8 client checks passed. pydottalk is the direct way." }
+        ],
+        [],
+        [
+          { "state": "P", "label": "/api/sql", "why": "The guide shows how, but we have no recorded run from Python." }
+        ],
+        []
+      ]
+    },
+    {
+      "name": "Most other tools",
+      "note": "No new driver",
+      "uses": [
+        [],
+        [],
+        [],
+        [
+          { "state": "N", "label": "Speak PostgreSQL's language", "why": "The largest job. The SQL server would answer like PostgreSQL, so tools could use the driver they already have." }
+        ]
+      ]
+    }
+  ]
+}

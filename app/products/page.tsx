@@ -27,6 +27,7 @@ export const metadata: Metadata = {
 // instead of dropped -- the omission that started this could not happen again.
 const ORDER = [
   "suite",
+  "application-map",
   "x64base-engine",
   "dottalk",
   "dotscript",

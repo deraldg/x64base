@@ -164,3 +164,12 @@ stays behind a link on each page.
 rows (116,000 px tall before, 16,000 after). Headings and anchors are unchanged; a link into a
 folded part opens it (`components/DiagramViewer.tsx`). A generator's `{/* ...:begin */}` marker is
 removed from every compiled page, since the pages are compiled as Markdown and it showed as text.
+
+## The application map
+
+`/products/application-map` (Derald, 2026-12-31: "put this in the website sandbox", "anchor it to the
+manual too") charts our applications by area of use, and outside programs by how they connect. The
+marks are typed in `config/application-map.json`, each with what it rests on; change `as_of` and the
+page's date when they are checked again. `components/ApplicationMap.tsx` only draws them. Each
+application links to its manual chapter, and the manual's anchor map names the page as
+`ANCHOR-APPLICATION-MAP`.
