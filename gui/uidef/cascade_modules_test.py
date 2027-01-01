@@ -11,8 +11,8 @@
 
     python cascade_modules_test.py               the files are what generate_modules.py writes (1 second)
     python cascade_modules_test.py <dottalkpp>   also builds the app's tables in a temporary folder: every V1 table has
-                                                 V1's values, every other table is empty or has its sample rows, and takes a row, and the accounting
-                                                 periods (cascade_erp_gl.dts) set up beside them
+                                                 V1's values, every other table is empty or has its sample rows, and takes a row, and the books
+                                                 pass GLCHECK() of cascade_erp_gl.dts
 Nothing is written in the tree.
 """
 import csv
@@ -81,8 +81,12 @@ if len(sys.argv) > 1:
             run(engine, tmp / f"{name}.dts", lines)
         export("v1", "systems/cascade_erp/dbf", old)
         export("v2", dbf.as_posix(), old)
-        wrong = [t for t in old if rows(tmp / "v1" / f"{t}.csv") != rows(tmp / "v2" / f"{t}.csv")]
-        check(len(old) == 43 and not wrong, f"{len(old)} tables and reports of V1 have V1's values, keys and all", ", ".join(wrong[:5]))
+        more = {t: [[value(str(c)) for c in r] for r in g.MORE.get(t.removeprefix("CASCADE_"), ())] for t in old}
+        wrong = [t for t in old if rows(tmp / "v1" / f"{t}.csv") + more[t] != rows(tmp / "v2" / f"{t}.csv")]
+        check(len(old) == 43 and not wrong, f"{len(old)} tables and reports of V1 have V1's values, keys and all, and {sum(map(bool, more.values()))} have rows of V2's own after them", ", ".join(wrong[:5]))
+
+        said = run(engine, tmp / "gl.dts", at + ["DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"])
+        check("OK:" in said and "REFUSED" not in said, "the books are in the same tables, and the ledger's own check finds nothing wrong", said[-400:])
 
         lines = list(at)
         have = {t: len(g.ROWS.get(t, ())) for t in g.STUB}
@@ -93,10 +97,6 @@ if len(sys.argv) > 1:
         check(not full, f"{len(g.EMPTY)} tables start empty, and {len(g.ROWS)} with their sample rows", ", ".join(full[:5]))
         stuck = [t for t in g.STUB if ["NOW", t, str(have[t] + 1), str(have[t] + 1)] not in said]
         check(not stuck, "each takes a row, and gives it the next key", ", ".join(stuck[:5]))
-
-        (dbf / "CASCADE_GL_COPY.txt").write_text("a copy\n", encoding="utf-8")
-        said = run(engine, tmp / "gl.dts", at + ["DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLSETUP()", "? GLCHECK()"])
-        check("OK:" in said and "REFUSED" not in said, "the accounting periods set up in the same tables and check out", said[-400:])
 
 print("FAILED" if failures else "ALL PASS")
 sys.exit(1 if failures else 0)

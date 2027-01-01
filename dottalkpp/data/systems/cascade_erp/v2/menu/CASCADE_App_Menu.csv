@@ -24,8 +24,8 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 601,6,10,Ask for something to be bought...,,work.form,REQUEST,Writes a purchase request
 602,6,20,Approve a request and order it...,,work.form,APPROVE,"Makes a purchase order for each vendor, from the vendor we prefer for each item"
 603,6,30,Goods have come in...,,work.form,RECEIVE,Checks goods in against a line of an order
-604,6,40,Enter a vendor's invoice...,,work.form,INVOICE,"Writes down what a vendor asks for an order, and compares it with the goods we accepted"
-605,6,50,Pay a vendor...,,work.form,PAY,Writes down a payment
+604,6,40,Enter a vendor's invoice...,,work.form,INVOICE,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it"
+605,6,50,Pay a vendor...,,work.form,PAY,Writes down a payment and posts it
 7,0,35,&Supply chain,,,,
 701,7,10,Make a supply plan...,,work.form,PLAN,"Works out what to make and buy from the stock, the open orders and a forecast"
 702,7,20,Turn a planned order into a real one...,,work.form,ORDER,What we buy becomes a purchase order to the vendor we prefer

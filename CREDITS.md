@@ -190,6 +190,17 @@ new in DotScript (`dottalkpp/data/systems/cascade_erp/scripts/cascade_erp_gl.dts
 are names of their owners; x64base is not affiliated with them. Owner, 2026-12-31: "we credit xtuple
 profusely". Lane: AIF-105.
 
+**Apache OFBiz, by the Apache Software Foundation and its contributors** (Apache License 2.0, `ofbiz.apache.org`) -- ideas
+in the purchasing of **Cascade**, x64base's ERP system.
+
+OFBiz is a complete open source ERP whose data model is published for anyone to read and learn from. Cascade learned two ideas from it:
+
+- a table says which account a kind of posting uses, so no step has an account number of its own;
+- goods that came in wait in an account of their own until the vendor's invoice comes, so what we owe is only what was invoiced.
+
+No OFBiz code or data is copied. Cascade's rules are written new (`dottalkpp/data/systems/cascade_erp/scripts/cascade_purchasing.py`).
+Apache OFBiz is a trademark of the Apache Software Foundation; x64base is not affiliated with it. Lane: AIF-105.
+
 ---
 
 ## How to read this file

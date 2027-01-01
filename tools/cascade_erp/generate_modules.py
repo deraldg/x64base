@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import io
 import json
 import subprocess
@@ -113,6 +114,9 @@ STUBS = [
     ("Budget_Lines", "BDL", "one account in one month of a budget", "Budget_Line_ID key, Budget_ID >Budgets, Account_ID >GL_Accounts, Period c7, Budget_Amount money"),
     ("Bank_Accounts", "BNK", "an account at a bank", "Bank_Account_ID key, Bank_Name c40, Account_Name c40, Account_ID >GL_Accounts, Active flag"),
     ("Bank_Transactions", "BTX", "one line of a bank statement", "Bank_Txn_ID key, Bank_Account_ID >Bank_Accounts, Txn_Date d, Description c40, Amount money, Matched flag"),
+    ("GL_Entries", "GLE", "the head of one entry in the journal", "Entry_ID key, Entry_Date d, Period c7, Source_Module c13, Source_Ref c12, Description c40, Total money, Line_Count n, Reversal_Of n"),     # as GLSETUP() makes it
+    ("GL_Periods", "GLD", "a month of the books, open or closed", "Period_ID key, Period c7, Start_Date d, End_Date d, Status c6, Closed_Date d, Closed_By c32"),
+    ("Posting_Rules", "PRR", "which account a kind of posting uses", "Rule_ID key, Rule_Code c12, Used_For c60, Account_ID >GL_Accounts"),
     ("Fixed_Assets", "AST", "something we own and write off over years", "Asset_ID key, Asset_Code c12, Description c60, Account_ID >GL_Accounts, Bought_Date d, Purchase_Cost money, Life_Months n, Status c12"),
     # Projects
     ("Projects", "PRJ", "work with a start, an end and a budget", "Project_ID key, Project_Code c12, Project_Name c40, Customer_ID >Customers, Start_Date d, End_Date d, Budget_Amount money, Status c12"),
@@ -128,7 +132,7 @@ STUBS = [
 ]
 
 # The tables of STUBS that something uses by now. Their rows here are samples, made up for this app.
-BUILT = {"Purchase_Requests", "Request_Lines", "Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads"}
+BUILT = {"Purchase_Requests", "Request_Lines", "Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads", "GL_Entries", "GL_Periods", "Posting_Rules"}
 _MONTHS = ("2026-04", "2026-05", "2026-06")
 ROWS = {
     "Forecasts": [[1, "Spring 2026", "2026-04-01", "2026-06-30", "ACTIVE"]],
@@ -138,7 +142,49 @@ ROWS = {
     "Loads": [[1, "LD-260001", 1, 1, "", "2026-03-28", "2026-03-31", 84.5, "DELIVERED"], [2, "LD-260002", 2, 2, "", "2026-03-29", "2026-03-31", 62, "DELIVERED"],
               [3, "LD-260003", 3, 3, "", "2026-03-20", "2026-03-20", 0, "DELIVERED"], [4, "LD-260004", 1, 4, "", "2026-03-25", "", 118, "BOOKED"]],
 }
-ADD_ROWS = {"Forecasts", "Forecast_Lines", "Carriers", "Loads"}    # the other built tables are written by the forms
+
+
+def v1_rows(table):
+    with open(ERP / "sqlite/data" / f"{table}.csv", encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def book_rows():
+    """The books V2 starts with: V1's journal, a head for each of its entries, the months, and the accounts that the forms post to.
+
+    V1's own books have only some of its purchasing: the goods of one order, and two payments. So one entry catches up with its other papers, worked
+    out from V1's rows here. From then on Accounts Payable and Goods Not Yet Invoiced can be compared with the papers at any time (v_Books_Match)."""
+    stock, payable, cash, wait = 3, 6, 1, len(v1_rows("GL_Accounts")) + 1
+    f = lambda r, n: float(r[n] or 0)  # noqa: E731
+    journal, orders, invoices = v1_rows("GL_Journal"), {r["PO_ID"]: r["PO_Number"] for r in v1_rows("Purchase_Orders")}, {r["AP_Invoice_ID"]: r for r in v1_rows("AP_Invoices")}
+    price = {r["POLine_ID"]: f(r, "Unit_Price") for r in v1_rows("PO_Lines")}
+    posted = {r["Source_Ref"] for r in journal}
+    accepted = sum(f(r, "Qty_Accepted") * price[r["POLine_ID"]] for r in v1_rows("Receiving"))
+    asked = sum(f(r, "Total_Amount") for r in invoices.values())
+    lines = [(stock, accepted - sum(f(r, "Debit") for r in journal if r["Source_Ref"] in orders.values() and int(r["Account_ID"]) == stock)),
+             (wait, asked - accepted),
+             (payable, -(asked - sum(f(r, "Amount_Paid") for r in invoices.values())) - sum(f(r, "Debit") - f(r, "Credit") for r in journal if int(r["Account_ID"]) == payable)),
+             (cash, -sum(f(r, "Amount") for r in v1_rows("AP_Payments") if invoices[r["AP_Invoice_ID"]]["Invoice_Number"] not in posted))]
+    lines = [(a, round(v, 2)) for a, v in lines]
+    if abs(sum(v for _a, v in lines)) > .004:
+        raise SystemExit(f"REFUSED: the entry that catches up with V1's papers does not balance: {lines}")
+    day, about, ref = "2026-03-31", "V1's papers not in its books", "CATCH-UP"
+    more = [[len(journal) + n, day, a, about, max(v, 0), max(-v, 0), "FINANCE", ref, day[:7], 1] for n, (a, v) in enumerate(lines, 1)]
+    heads = {}
+    for r in [*journal, *(dict(zip(journal[0], row)) for row in more)]:
+        h = heads.setdefault((r["Source_Module"], r["Source_Ref"]), [r["Entry_Date"], r["Description"], 0.0, 0])
+        h[2], h[3] = round(h[2] + float(r["Debit"]), 2), h[3] + 1
+    months = [dt.date(y, m, 1) for y in (2026, 2027) for m in range(1, 13)]
+    return {"GL_Accounts": [[wait, "2050", "Goods Not Yet Invoiced", "LIABILITY", "CREDIT", "", 1]], "GL_Journal": more}, {
+        "GL_Entries": [[n, d, d[:7], module, name, what, total, count, 0] for n, ((module, name), (d, what, total, count)) in enumerate(heads.items(), 1)],
+        "GL_Periods": [[n, f"{m:%Y-%m}", str(m), str((m + dt.timedelta(31)).replace(day=1) - dt.timedelta(1)), "OPEN", "", ""] for n, m in enumerate(months, 1)],
+        "Posting_Rules": [[1, "STOCK", "Goods on our shelves", stock], [2, "TO_INVOICE", "Goods we accepted, until the vendor's invoice comes", wait],
+                          [3, "PAYABLE", "What we owe vendors", payable], [4, "CASH", "Money we pay with", cash]]}
+
+
+MORE, _BOOKS = book_rows()      # MORE: rows V2 adds to V1's own in a table of V1's
+ROWS.update(_BOOKS)
+ADD_ROWS = {"Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules"}    # the other built tables are written by the forms
 
 # A view of V2's own: what it shows, its columns (name, kind as in STUBS, caption), and its SELECT.
 _SUM = "(SELECT {0} AS Item_ID, SUM({1}) AS Q FROM {2} GROUP BY {0})"
@@ -172,6 +218,20 @@ VIEWS = {
         "FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID "
         "LEFT JOIN (SELECT x.PO_ID, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID GROUP BY x.PO_ID) r ON r.PO_ID = o.PO_ID "
         "LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AP_Invoices GROUP BY PO_ID) a ON a.PO_ID = o.PO_ID WHERE o.Status <> 'DRAFT' ORDER BY PO_Number"),
+    "v_Entry_Lines": ("Every entry in the books, line by line, the newest first", [
+        ("Entry_ID", "key", "Entry"), ("Entry_Date", "d", "Date"), ("Source_Module", "c13", "From"), ("Source_Ref", "c12", "Reference"), ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"),
+        ("Description", "c28", "Description"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit")],
+        "SELECT e.Entry_ID, j.Entry_Date, j.Source_Module, j.Source_Ref, a.Account_Code, a.Account_Name, j.Description, j.Debit, j.Credit FROM CASCADE_GL_Journal j "
+        "JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref JOIN CASCADE_GL_Accounts a ON a.Account_ID = j.Account_ID ORDER BY Entry_ID DESC, j.Journal_ID"),
+    "v_Books_Match": ("What the books say of purchasing, beside what its papers add up to", [
+        ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"), ("Used_For", "c60", "What it is"), ("In_Books", "money", "In the books"), ("By_Papers", "money", "By the papers"), ("Difference", "money", "Difference")],
+        "SELECT a.Account_Code, a.Account_Name, r.Used_For, COALESCE(j.Q, 0) AS In_Books, COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) AS By_Papers, "
+        "COALESCE(j.Q, 0) - COALESCE(o.Q, 0) - COALESCE(g.Q, 0) + COALESCE(i.Q, 0) AS Difference FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID "
+        "LEFT JOIN (SELECT Account_ID, SUM(Credit - Debit) AS Q FROM CASCADE_GL_Journal GROUP BY Account_ID) j ON j.Account_ID = r.Account_ID "
+        "LEFT JOIN (SELECT 'PAYABLE' AS Code, SUM(Total_Amount - Amount_Paid) AS Q FROM CASCADE_AP_Invoices) o ON o.Code = r.Rule_Code "
+        "LEFT JOIN (SELECT 'TO_INVOICE' AS Code, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID) g ON g.Code = r.Rule_Code "
+        "LEFT JOIN (SELECT 'TO_INVOICE' AS Code, SUM(Total_Amount) AS Q FROM CASCADE_AP_Invoices) i ON i.Code = r.Rule_Code "
+        "WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE') ORDER BY Account_Code"),
     "v_Supply_Outlook": ("What we have, what is coming and what is asked for", [
         ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Usable", "qty", "On hand, not on hold"), ("Buying", "qty", "On purchase orders"), ("Making", "qty", "On work orders"),
         ("Sold", "qty", "Asked for by customers"), ("Planned", "qty", "Planned, not ordered yet"), ("Reorder_Point", "qty", "Reorder point")],
@@ -217,14 +277,14 @@ FORMS = {
     "APPROVE": ("Approve a request and order it", "Order it", "Approve and order", "Makes a purchase order for each vendor, from the vendor we prefer for each item.", ["Purchase_Requests"], [
         ("REQUEST", "Request", "choice", "C_Requests", "Request_ID", "", "Y", ""), ("WHO", "Who approves it", "choice", "C_People", "", "", "Y", "Not the one who asked"),
         ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it was asked for")]),
-    "RECEIVE": ("Goods have come in", "They are here", "Receive goods", "Checks goods in against a line of an order. What is accepted goes on the shelf.", ["Purchase_Orders"], [
+    "RECEIVE": ("Goods have come in", "They are here", "Receive goods", "Checks goods in against a line of an order. What is accepted goes on the shelf and in the books.", ["Purchase_Orders"], [
         ("LINE", "Order line", "choice", "C_To_Come", "POLine_ID", "", "Y", ""), ("QTY", "How many came", "number", "", "", "", "", "Leave it empty for all that is still to come"),
         ("REJECTED", "Of those, rejected", "number", "", "", "", "", "They do not go on the shelf"), ("INSPECTOR", "Inspected by", "choice", "C_People", "", "", "", ""),
         ("PLACE", "Warehouse", "choice", "C_Warehouses", "", "", "", "Leave it empty for the main one"), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day they were expected")]),
-    "INVOICE": ("Enter a vendor's invoice", "Enter it", "Enter the invoice", "Writes down what a vendor asks for an order, and compares it with the goods we accepted.", ["Purchase_Orders"], [
+    "INVOICE": ("Enter a vendor's invoice", "Enter it", "Enter the invoice", "Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it.", ["Purchase_Orders"], [
         ("PO", "Order", "choice", "C_Orders", "PO_ID", "", "Y", ""), ("NUMBER", "Their number", "text", "", "", "", "Y", "As it is on the invoice"), ("AMOUNT", "Dollars", "number", "", "", "", "Y", ""),
         ("DAY", "Date on it", "date", "", "", "", "Y", "")]),
-    "PAY": ("Pay a vendor", "It is paid", "Pay it", "Writes down a payment. It sends no money, and refuses to pay for goods that did not come.", ["AP_Invoices"], [
+    "PAY": ("Pay a vendor", "It is paid", "Pay it", "Writes down a payment and posts it. It sends no money, and refuses to pay for goods that did not come.", ["AP_Invoices"], [
         ("INVOICE", "Invoice", "choice", "C_Owed", "AP_Invoice_ID", "", "Y", ""), ("AMOUNT", "Dollars", "number", "", "", "", "", "Leave it empty for all that is left"),
         ("METHOD", "How", "choice", "C_Methods", "", "", "", "Leave it empty for a check"), ("NUMBER", "Its number", "text", "", "", "", "", "Leave it empty for the next one"),
         ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it is due"), ("ANYWAY", "Pay it anyway", "check", "", "", "", "", "Also when it is more than the goods we accepted are worth")]),
@@ -271,7 +331,7 @@ MODULES = [
         ("Departments", ["Employees", "Positions"]),
         ("Employees", ["Payroll_Runs", "Time_Cards", "Leave_Requests", "Training_Records", "Pay_Rates", "Pay_Deductions"])]),
     ("FINANCE", "Finance", "Accounts, the journal, budgets, banks and fixed assets", [
-        ("GL_Accounts", ["GL_Journal", "Budget_Lines"]), ("Budgets", ["Budget_Lines"]),
+        ("GL_Accounts", ["GL_Journal", "Budget_Lines", "Posting_Rules"]), ("GL_Entries", []), ("GL_Periods", []), ("Posting_Rules", []), ("Budgets", ["Budget_Lines"]),
         ("Bank_Accounts", ["Bank_Transactions"]), ("Fixed_Assets", [])]),
     ("PAYROLL", "Payroll", "Pay runs, rates, deductions, and the taxes to pay", [     # after Finance, so the first nine keep their Ctrl keys
         ("Payroll_Runs", ["Pay_Lines"]), ("Pay_Periods", ["Payroll_Taxes"]), ("Pay_Rates", []), ("Pay_Deductions", []), ("Pay_Rules", [])]),
@@ -418,7 +478,9 @@ def screens_csv():
     reports = erp_pages.Page("REPORTS", "Reports", [
         erp_pages.Report(v1.screen_id(r), v1.caption(r), v1.alias(r), r if r in v1.VIEWS else "") for r in v1.REPORTS] + [
         erp_pages.Report("OUTLOOK", "Supply outlook", v1.alias("v_Supply_Outlook"), "v_Supply_Outlook"),
-        erp_pages.Report("ORDER_MATCH", "Orders and invoices", v1.alias("v_Order_Match"), "v_Order_Match")])
+        erp_pages.Report("ORDER_MATCH", "Orders and invoices", v1.alias("v_Order_Match"), "v_Order_Match"),
+        erp_pages.Report("ENTRY_LINES", "Entries in the books", v1.alias("v_Entry_Lines"), "v_Entry_Lines"),
+        erp_pages.Report("BOOKS_MATCH", "Books and papers", v1.alias("v_Books_Match"), "v_Books_Match")])
     ids = [p.id for p in pages + [reports]] + [t.id for p in pages + [reports] for t in p.tabs] + [c.id for p in pages for t in p.tabs for c in t.children]
     wrong = sorted({i for i in ids if len(i) > 12 or ids.count(i) > 1})
     if wrong:
@@ -511,7 +573,7 @@ def tables_dts():
         if t in STUB:
             table(t, f"{at}/v2/tables/CASCADE_{t}.schema.json", f"{at}/v2/tables/CASCADE_{t}.csv" if t in ROWS else "", tags)
         else:
-            table(t, f"{at}/v2/tables/CASCADE_{t}.schema.json", f"{at}/sqlite/data/{t}.csv", tags, f"{at}/display/CASCADE_{t}.display.json")
+            table(t, f"{at}/v2/tables/CASCADE_{t}.schema.json", f"{at}/v2/tables/CASCADE_{t}.csv" if t in MORE else f"{at}/sqlite/data/{t}.csv", tags, f"{at}/display/CASCADE_{t}.display.json")
     out.append("* The reports. Six run their view each time; their tables only give the columns captions.")
     for r in v1.REPORTS:
         table(r, f"{at}/v2/tables/CASCADE_{r}.schema.json", f"{at}/sqlite/x64base_mirror/views/{r}.csv", (), f"{at}/display/CASCADE_{r}.display.json")
@@ -538,6 +600,9 @@ def files():
         out[f"display/CASCADE_{t}.display.json"] = js(stub_display(t))
     for t, rows in ROWS.items():
         out[f"tables/CASCADE_{t}.csv"] = as_csv([[f[0] for f in fields_of(t)]] + rows)
+    for t, rows in MORE.items():
+        old = (ERP / "sqlite/data" / f"{t}.csv").read_text(encoding="utf-8")
+        out[f"tables/CASCADE_{t}.csv"] = old + as_csv(rows)
     for n in VIEWS:
         schema, display = view_files(n)
         out[f"tables/CASCADE_{n}.schema.json"], out[f"display/CASCADE_{n}.display.json"] = js(schema), js(display)

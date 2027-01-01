@@ -13,19 +13,19 @@ APPROVE,0,,Approve a request and order it,,,,Order it,,"Makes a purchase order f
 APPROVE,10,REQUEST,Request,choice,C_Requests,Request_ID,,Y,
 APPROVE,20,WHO,Who approves it,choice,C_People,,,Y,Not the one who asked
 APPROVE,30,DAY,Day,date,,,,,Leave it empty for the day it was asked for
-RECEIVE,0,,Goods have come in,,,,They are here,,Checks goods in against a line of an order. What is accepted goes on the shelf.
+RECEIVE,0,,Goods have come in,,,,They are here,,Checks goods in against a line of an order. What is accepted goes on the shelf and in the books.
 RECEIVE,10,LINE,Order line,choice,C_To_Come,POLine_ID,,Y,
 RECEIVE,20,QTY,How many came,number,,,,,Leave it empty for all that is still to come
 RECEIVE,30,REJECTED,"Of those, rejected",number,,,,,They do not go on the shelf
 RECEIVE,40,INSPECTOR,Inspected by,choice,C_People,,,,
 RECEIVE,50,PLACE,Warehouse,choice,C_Warehouses,,,,Leave it empty for the main one
 RECEIVE,60,DAY,Day,date,,,,,Leave it empty for the day they were expected
-INVOICE,0,,Enter a vendor's invoice,,,,Enter it,,"Writes down what a vendor asks for an order, and compares it with the goods we accepted."
+INVOICE,0,,Enter a vendor's invoice,,,,Enter it,,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it."
 INVOICE,10,PO,Order,choice,C_Orders,PO_ID,,Y,
 INVOICE,20,NUMBER,Their number,text,,,,Y,As it is on the invoice
 INVOICE,30,AMOUNT,Dollars,number,,,,Y,
 INVOICE,40,DAY,Date on it,date,,,,Y,
-PAY,0,,Pay a vendor,,,,It is paid,,"Writes down a payment. It sends no money, and refuses to pay for goods that did not come."
+PAY,0,,Pay a vendor,,,,It is paid,,"Writes down a payment and posts it. It sends no money, and refuses to pay for goods that did not come."
 PAY,10,INVOICE,Invoice,choice,C_Owed,AP_Invoice_ID,,Y,
 PAY,20,AMOUNT,Dollars,number,,,,,Leave it empty for all that is left
 PAY,30,METHOD,How,choice,C_Methods,,,,Leave it empty for a check
