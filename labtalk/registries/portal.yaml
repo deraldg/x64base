@@ -528,6 +528,12 @@ sections:
         path: ../house_app.run.ps1
         arguments: [creamery]
         status: interactive
+      - id: launcher.cascade2_app
+        label: Cascade ERP V2, every module, with stubs for the ones not built yet (a row in HOUSE_Apps, edits a copy)
+        kind: powershell_launcher
+        path: ../house_app.run.ps1
+        arguments: [cascade2]
+        status: interactive
       - id: launcher.chinook_app
         label: Chinook music store (Luis Rocha's sample data, MIT; a row in HOUSE_Apps, edits a copy)
         kind: powershell_launcher
