@@ -139,7 +139,14 @@ same-session callers are unaffected, which is why every test to date passes.
 
 ## 5. Still open
 
-- **pid reuse makes a lock immortal.** Liveness is pid-only; `ms=` is written and
+- **CLOSED 2027-01-01 (owner ruling): pid reuse made a lock immortal.** Each lock
+  now also records when its writer started (`pstart=`), and a live process that
+  started at another time is not the writer. The two are compared for equality,
+  never as times, and not against `ms=`: a clock set back would make a live owner
+  look newer than its own lock. A lock without `pstart=` (an older build) keeps
+  the old rule. Guard: `dottalkpp_lock_protocol_test` G14. Reuse of a real number
+  was also forced on Linux, in a private process namespace.
+  As it was: liveness is pid-only; `ms=` is written and
   never read back. A dead owner whose pid is recycled by any unrelated live process
   looks permanently alive, and the lock is never reclaimed. The failure direction is
   **availability, not correctness** -- the table wedges until `force_unlock_table`,

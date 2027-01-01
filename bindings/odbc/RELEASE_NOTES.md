@@ -10,6 +10,11 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
   files of that open transaction now stay until the next program on the same
   computer writes to the table; see the user guide, section 7, for a table on a
   network share. Guard: odbc_driver_manager_connection.
+- **Fixed: a leftover lock file could look held because its process number had
+  been given to another program.** A lock now also records when its program
+  started. Files written by 0.3.16 and earlier do not have this, so they keep the
+  old rule until they are cleared. Old and new versions can share a table.
+  Guard: dottalkpp_lock_protocol_test, G14.
 
 ## 0.3.16 -- foreign keys are checked
 

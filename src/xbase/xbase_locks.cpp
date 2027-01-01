@@ -37,6 +37,10 @@
   #include <sys/utsname.h>
   #include <signal.h>
   #include <cerrno>
+  #ifdef __APPLE__
+    #include <sys/types.h>
+    #include <sys/sysctl.h>
+  #endif
 #endif
 
 namespace fs = std::filesystem;
@@ -118,6 +122,90 @@ static HostIdentity make_host_identity() {
 static const HostIdentity& this_host() {
     static const HostIdentity g = make_host_identity();
     return g;
+}
+
+// ---------------- this process, and the one a lock names ----------------------
+//
+// A process number is used again once its process has ended, so "a process with
+// this number is running" does not say that it is the one that wrote the lock.
+// A leftover lock whose number had gone to another program looked held until
+// that program ended too (AIF120_LOCK_RECLAIM_V1 sec 5; measured over ODBC
+// 2027-01-01). Number AND start time name one process for good, so each lock
+// now records both (owner ruling 2027-01-01).
+//
+// The token is opaque: it is compared for equality and never as a time, so no
+// clock setting can make a running owner look gone.
+//
+//   Windows: "win-" + the creation FILETIME
+//   Linux:   "nix-" + hash of the boot id + "-" + start time in ticks since
+//            that boot (ticks alone repeat from one boot to the next)
+//   macOS:   "mac-" + seconds "." microseconds
+//
+// Empty when it cannot be read: no such process, no permission, or a platform
+// with no reader here. Empty means "cannot tell" and never counts as evidence.
+static std::string process_start_token(unsigned long pid) {
+    std::ostringstream os;
+    os.imbue(std::locale::classic());
+#ifdef _WIN32
+    HANDLE h = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
+    if (!h) return std::string();
+    FILETIME created{}, ended{}, kernel{}, user{};
+    const BOOL ok = ::GetProcessTimes(h, &created, &ended, &kernel, &user);
+    ::CloseHandle(h);
+    if (!ok) return std::string();
+    os << "win-" << ((static_cast<unsigned long long>(created.dwHighDateTime) << 32) | created.dwLowDateTime);
+#elif defined(__linux__)
+    static const std::string boot = [] {
+        std::ifstream in("/proc/sys/kernel/random/boot_id");
+        std::string id;
+        return in && std::getline(in, id) && !id.empty() ? fnv64_hex(id) : std::string();
+    }();
+    if (boot.empty()) return std::string();
+    std::ifstream in("/proc/" + std::to_string(pid) + "/stat");
+    std::string line;
+    if (!in || !std::getline(in, line)) return std::string();
+    // Field 2 is the program name in parentheses and may hold spaces and ")",
+    // so count from the LAST ")". Start time is field 22, the 20th after it.
+    const auto close = line.rfind(')');
+    if (close == std::string::npos) return std::string();
+    std::istringstream rest(line.substr(close + 1));
+    std::string field;
+    for (int i = 0; i < 20; ++i) if (!(rest >> field)) return std::string();
+    os << "nix-" << boot << "-" << field;
+#elif defined(__APPLE__)
+    int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, static_cast<int>(pid) };
+    struct kinfo_proc info{};
+    std::size_t size = sizeof(info);
+    if (::sysctl(mib, 4, &info, &size, nullptr, 0) != 0 || size == 0) return std::string();
+    os << "mac-" << static_cast<long long>(info.kp_proc.p_starttime.tv_sec)
+       << "." << static_cast<long long>(info.kp_proc.p_starttime.tv_usec);
+#else
+    (void)pid;
+#endif
+    return os.str();
+}
+
+// This process's own token, read once. Keyed by process number because a fork()
+// child inherits the cached value, and its parent's start time beside its own
+// number would make its live locks look abandoned.
+static std::string own_start_token(unsigned long pid) {
+    static std::mutex m;
+    static unsigned long cached_pid = 0;
+    static std::string cached;
+    std::lock_guard<std::mutex> guard(m);
+    if (cached_pid != pid) { cached = process_start_token(pid); cached_pid = pid; }
+    return cached;
+}
+
+// Two tokens that were both read properly, by the same method, and differ.
+// Anything else (one missing, another method, damaged text) proves nothing.
+static bool start_tokens_differ(const std::string& recorded, const std::string& running) {
+    const auto usable = [](const std::string& t) {
+        return t.size() > 4 && t[3] == '-' &&
+               t.find_first_not_of("0123456789abcdef.-", 4) == std::string::npos;
+    };
+    return usable(recorded) && usable(running) &&
+           recorded.compare(0, 4, running, 0, 4) == 0 && recorded != running;
 }
 
 // ---------------- process/session owner --------------------------------------
@@ -263,6 +351,7 @@ struct LockMeta {
     std::string kind;                // WM-6: "intent" for a write-intent table lock
     std::string host;                // WM-12: the writer's host name (display)
     std::string hostid;              // WM-12: the writer's host id; empty from older writers
+    std::string pstart;              // the writer's start token; empty from older writers
 };
 
 // Trailing CR / stray whitespace tolerated; anything else is a parse failure.
@@ -344,6 +433,8 @@ static bool read_lock_meta(const std::string& path, LockMeta& meta,
             meta.host = trim_ascii_ws(line.substr(5));
         } else if (line.rfind("hostid=", 0) == 0) {
             meta.hostid = trim_ascii_ws(line.substr(7));
+        } else if (line.rfind("pstart=", 0) == 0) {
+            meta.pstart = trim_ascii_ws(line.substr(7));
         } else if (line.rfind("pid=", 0) == 0) {
             // AIF-116: parse STRICTLY, and require the WHOLE field to be
             // consumed. std::stoul takes the longest valid prefix and does
@@ -429,6 +520,10 @@ static std::string lock_file_body(const Owner& owner, const char* kind = nullptr
     // WM-12: before pid=, so a reader that finds the pid has found the host.
     out << "host="   << this_host().name << "\n";
     out << "hostid=" << this_host().id   << "\n";
+    // Before pid= for the same reason. Left out when it cannot be read, and an
+    // older reader skips the line: both then apply the rule by number alone.
+    const std::string started = own_start_token(pid);
+    if (!started.empty()) out << "pstart=" << started << "\n";
     out << "pid="   << pid      << "\n";
     out << "ms="    << ms       << "\n";
     return out.str();
@@ -713,11 +808,15 @@ static bool written_here(const LockMeta& meta) {
 
 // THE STALE RULE, in one place (it was three copies). A lock may be reclaimed
 // only when its owner is PROVABLY gone: the pid was parsed cleanly (AIF-116),
-// the lock was written on THIS host (WM-12), and that pid is not alive here.
-// Anything else -- unreadable, or written elsewhere -- is presumed alive. A
+// the lock was written on THIS host (WM-12), and that pid is not alive here, or
+// is alive but belongs to a process that started at another time than the writer
+// (the number was used again). Anything else -- unreadable, written elsewhere,
+// or by an older build that recorded no start time -- is presumed alive. A
 // remote host's crashed lock is therefore cleared by that host, or by hand.
 static bool owner_provably_dead(const LockMeta& meta) {
-    return meta.pid_valid && written_here(meta) && !is_pid_alive(meta.pid);
+    if (!meta.pid_valid || !written_here(meta)) return false;
+    if (!is_pid_alive(meta.pid)) return true;
+    return !meta.pstart.empty() && start_tokens_differ(meta.pstart, process_start_token(meta.pid));
 }
 
 // Who holds it, for the refusal a person reads: the program on this host, with

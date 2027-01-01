@@ -448,8 +448,11 @@ host-aware (AIF-178 F-4): each sidecar records `host=` and `hostid=` (FNV-1a
 64 of the machine identity: on Windows the computer name and the system
 volume serial, no registry; Linux `/etc/machine-id`; the host name when
 neither can be read), and a lock is reclaimed only when it
-was written on this host and its pid is dead. A sidecar without `hostid=`
-(an older writer) is judged by the host name in its owner token. Another
+was written on this host and its pid is dead, or belongs by now to a process
+that started at another time than the recorded `pstart=` (2027-01-01;
+`dottalkpp_lock_protocol_test` G14). A sidecar without `hostid=` (an older
+writer) is judged by the host name in its owner token, and one without
+`pstart=` by its pid alone. Another
 host's lock is `40001`, never reclaimed (`wm12.*`).
 
 **Formats and values.** Only x64 tables are writable; dBASE, FoxPro and VFP

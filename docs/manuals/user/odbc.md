@@ -394,9 +394,12 @@ back on with a transaction open commits it.
   stay until the next program on that computer writes to the table. For a table
   on a network share, end the transaction before the program ends: another
   computer cannot clear those locks (below).
-- Rarely, Windows or Linux gives the ended program's process number to another
-  program. The lock files then look held, and a write is refused ("held by
-  process N") while that other program runs. If process N has
+- Lock files left by driver 0.3.16 and earlier, or by DotTalk++ built before
+  2027-01-01, have one more limit. Rarely, Windows or Linux gives the ended
+  program's process number to another program. The lock files then look held,
+  and a write is refused ("held by process N") while that other program runs.
+  Newer builds also record when the program started and are not misled. If
+  process N has
   nothing to do with x64base, close every program that uses the table, then
   delete the files `<table>.dbf.lock*` and `<table>.dbf.tbj.lock` beside it.
 - Isolation is READ COMMITTED. `SQL_TXN_READ_UNCOMMITTED` is raised to it

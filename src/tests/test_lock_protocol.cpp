@@ -27,6 +27,14 @@
 //       refused by an intent, table or record lock or a reader lease; survives
 //       DbArea::close(); removes only a lock it created
 
+//
+// Process numbers are used again (owner ruling 2027-01-01):
+//   G14 a real child process holds the table lock. Its lock is respected as
+//       written, with no start time (an older build), with a damaged one, and
+//       with another host's id. With another start time its number belongs to a
+//       different process, and the lock is reclaimed. The same for a record
+//       lock, a path lock, and a leftover that carries this process's number.
+
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase_locks.hpp"
@@ -953,6 +961,67 @@ int main(int argc, char** argv) {
         write_text(stale,"owner=" + here + ":0:1\npid=0\n");
         ok &= require(try_lock_table(writer,w,&error) && !fs::exists(stale), "dead reader reclaimed by writer");
         unlock_table(writer,w,&error);
+        // G14: see the head of this file.
+        {
+            const fs::path ready = dir/"g14.ready", go = dir/"g14.go", release = dir/"g14.release", result = dir/"g14.result";
+            ChildProcess child;
+            ok &= require(launch_race_child(fs::absolute(argv[0]), dbf, ready, go, release, result, "g14-child", child), "G14 launch");
+            ok &= require(wait_for_file(ready, std::chrono::seconds(10)) && write_text(go, "GO") &&
+                          wait_for_file(result, std::chrono::seconds(10)) && read_text(result).rfind("WIN ",0)==0, "G14 child holds the table lock");
+            const std::string live = read_text(table_lock);
+            // Replaces the value of one line; an empty value drops the line.
+            const auto with = [](std::string body, const std::string& key, const std::string& value) {
+                const auto at = body.find("\n" + key + "=");
+                if (at == std::string::npos) return std::string();
+                const auto end = body.find('\n', at + 1);
+                return body.replace(at, end - at, value.empty() ? std::string() : "\n" + key + "=" + value);
+            };
+            const auto at = live.find("\npstart=");
+            ok &= require(at != std::string::npos && at < live.find("\npid="), "G14 a lock records the start time, before the process number: " + live);
+            if (at != std::string::npos) {
+                const std::string token = live.substr(at + 8, live.find('\n', at + 1) - at - 8);
+                std::string other = token;
+                other.back() = other.back() == '1' ? '2' : '1';
+                const auto refused = [&](const std::string& body, const char* what) {
+                    ok &= require(!body.empty() && write_text(table_lock, body), std::string("G14 plant ") + what);
+                    ok &= require(!try_lock_table(writer,w,&error) && read_text(table_lock)==body, std::string("G14 respected: ") + what);
+                };
+                refused(live, "the lock as written");
+                refused(with(live,"pstart",""), "no start time (older build)");
+                refused(with(live,"pstart",token.substr(0,4)+"1,234"), "damaged start time");
+                refused(with(live,"pstart","xyz-1"), "start time read by another method");
+                refused(with(with(live,"pstart",other),"hostid","win-0"), "another host");
+                refused(with(with(live,"pstart",other),"pid","1,234"), "unreadable process number");
+                const std::string reused = with(live,"pstart",other);
+                const auto reclaimed = [&](const fs::path& path, const std::string& body, const char* what, auto take, auto give) {
+                    write_text(path, body); error.clear();
+                    ok &= require(take(), std::string("G14 not reclaimed: ") + what + ": " + error);
+                    give();
+                    ok &= require(!fs::exists(path), std::string("G14 left behind: ") + what);
+                };
+                const auto take_table = [&]{ return try_lock_table(writer,w,&error); };
+                const auto give_table = [&]{ unlock_table(writer,w,&error); };
+                reclaimed(table_lock, reused, "table lock", take_table, give_table);
+                reclaimed(record_lock, reused, "record lock under a table lock", take_table, give_table);
+                reclaimed(record_lock, reused, "record lock", [&]{ return try_lock_record(writer,1,w,&error); }, [&]{ unlock_record(writer,1,w,&error); });
+                const fs::path journal(dbf.string()+".tbj.lock");
+                reclaimed(journal, reused, "path lock", [&]{ return try_lock_path(journal.string(),w,&error); }, [&]{ unlock_path(journal.string(),w,&error); });
+                // A leftover that carries OUR number, from an earlier process.
+                ok &= require(try_lock_table(writer,w,&error), "G14 own table lock");
+                const std::string own = read_text(table_lock);
+                unlock_table(writer,w,&error);
+                const auto own_at = own.find("\npstart=");
+                std::string earlier = own_at == std::string::npos ? std::string() : own.substr(own_at + 8, own.find('\n', own_at + 1) - own_at - 8);
+                ok &= require(!earlier.empty() && earlier != token, "G14 two processes carry different start times");
+                if (!earlier.empty()) {
+                    earlier.back() = earlier.back() == '1' ? '2' : '1';
+                    reclaimed(table_lock, with(with(own,"owner","earlier"),"pstart",earlier), "earlier process with our number", take_table, give_table);
+                }
+            }
+            write_text(table_lock, live);   // give the child its lock back: it removes it
+            ok &= require(write_text(release, "RELEASE") && wait_child(child), "G14 child ended badly");
+            ok &= require(!fs::exists(table_lock), "G14 child left its lock");
+        }
         const auto started = std::chrono::steady_clock::now();
         for (int i=0;i<200;++i) {
             ok &= require(try_lock_record(writer,1,w,&error), "record hot-path acquire");
