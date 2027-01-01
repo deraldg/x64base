@@ -1,0 +1,74 @@
+send: a form fills an outbox, a person empties it. Linux cloud container, 2027-01-01 UTC (AIF-120)
+No mail left this computer: the mail server is a pretend one in test_solution.py, on 127.0.0.1
+
+$ ./solution.run.sh toy_library --check
+Toy library: 3 tables kept, 2 input forms, 1 reasons to refuse, 3 outputs, 9 cases
+  drawn  dottalkpp/data/systems/solutions/toy_library/app/diagrams.html
+  ok    FAMILIES starts with 3 rows
+  ok    TOYS starts with 4 rows
+  ok    LOANS starts with 4 rows
+  ok    output LATE can be asked: 3 rows
+  ok    output TO_WRITE can be asked: 2 rows
+  ok    output TO_CALL can be asked: 1 rows
+  ok    choices AWAY can be asked: 4 rows
+  ok    case 1: LATE shows 3 rows
+  ok    case 2: TO_CALL shows NAME is Bo Example, PHONE is 555-0102
+  ok    case 3: REMIND: done. 2 letters are written Letter 0001 to ada@example.com waits in the outbox Letter 0002 to cy@example.com waits in the outbox. A letter says: To: ada@example.com Subject: Wooden train is late
+  ok    case 4: REMIND: refused. Nobody needs a letter today
+  ok    case 5: LATE shows LOAN 3, REMINDED is today
+  ok    case 6: RETURN 2, Y: refused. Bo Example has no mail address. Take the mark away, and say thank you in person
+  ok    case 7: RETURN 2, N: done. Marble run is back
+  ok    case 8: RETURN 3, Y: done. Blocks "Big & Small" is back Letter 0001 to cy@example.com waits in the outbox. A letter says: Subject: Blocks 'Big and Small' is back
+  ok    case 9: LATE shows 1 rows
+All went as expected
+
+$ test_solution.py -v --engine dottalkpp Outbox Mistakes.test_a_wrong_letter_is_named Cases.test_a_changed_letter_is_caught
+test_a_letter_waits_and_a_refused_form_leaves_none (__main__.Outbox.test_a_letter_waits_and_a_refused_form_leaves_none) ... ok
+test_a_trial_goes_to_the_sender (__main__.Outbox.test_a_trial_goes_to_the_sender) ... ok
+test_a_try_that_broke_off_is_not_tried_again (__main__.Outbox.test_a_try_that_broke_off_is_not_tried_again) ... ok
+test_an_example_address_is_never_written_to (__main__.Outbox.test_an_example_address_is_never_written_to) ... ok
+test_no_answer_is_no_proof (__main__.Outbox.test_no_answer_is_no_proof) ... ok
+test_no_mail_settings (__main__.Outbox.test_no_mail_settings) ... ok
+test_nothing_goes_without_a_yes (__main__.Outbox.test_nothing_goes_without_a_yes) ... ok
+test_the_engine_sends_it_once (__main__.Outbox.test_the_engine_sends_it_once) ... ok
+test_what_is_shown_is_what_goes (__main__.Outbox.test_what_is_shown_is_what_goes) ... ok
+test_who_is_not_logged_in_sends_nothing (__main__.Outbox.test_who_is_not_logged_in_sends_nothing) ... ok
+test_a_wrong_letter_is_named (__main__.Mistakes.test_a_wrong_letter_is_named) ... ok
+test_a_changed_letter_is_caught (__main__.Cases.test_a_changed_letter_is_caught) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 2.217s
+
+OK
+
+After the button Write the letters in the window of the app:
+$ ./solution.run.sh toy_library --send    (nobody at the keyboard)
+2 letters in the outbox.
+
+---- letter 0001
+  From:    toys@post.house
+  To:      ada@example.com
+  Subject: Wooden train is late
+
+  | Dear Ada Example,
+  | 
+  | "Wooden train" was due back on 2026-12-26. Other children are waiting for it.
+  | Please bring it on Saturday between 10 and 12.
+  | 
+  | Your toy library
+  It stays here: nobody can have that address. It is for examples.
+
+---- letter 0002
+  From:    toys@post.house
+  To:      cy@example.com
+  Subject: Blocks 'Big and Small' is late
+
+  | Dear Cy Example,
+  | 
+  | "Blocks "Big & Small"" was due back on 2026-12-21. Other children are waiting for it.
+  | Please bring it on Saturday between 10 and 12.
+  | 
+  | Your toy library
+  It stays here: nobody can have that address. It is for examples.
+
+0 sent, 2 waiting.

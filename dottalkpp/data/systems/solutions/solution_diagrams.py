@@ -184,6 +184,10 @@ class Rules:
             return self.node(ends, label(f"{self.cap(table, a['approved by'])} = {t('{me}')}", *([f"{self.cap(table, a['on'])} = today"] if a.get("on") else []), head="Approve in " + self.table(table)), "kept")
         if word == "export":
             return self.node(ends, label(f"rows of {self.table(table)}", self.rows(table, a.get("where")), head=f"Make the file {t(a['file'])}"), "out")
+        if word == "send":
+            if "else" in a:
+                ends = self.check(ends, label(f"Is there an address in {t(a['to'])}?"), a["else"])
+            return self.node(ends, label(f"to {t(a['to'])}", t(a["subject"]), head="Put a letter in the outbox"), "out")
         values = [f"{self.cap(table, c)} = {'the next number' if v == 'new' else self.value(table, v)}" for c, v in a.items() if c not in ("in", "where")]
         if not self.dev:                                # Tool = [Tool] says nothing to a customer
             values = [re.sub(r"^(.+) = \[\1\]$", r"\1", v) for v in values]
@@ -254,7 +258,9 @@ def flow(s, dev):
                 for table in tables_of(sql, s):
                     reads[(form, table)] = True
             if "export" in step:
-                files.append((form, step["export"]))
+                files.append((form, "File", step["export"]))
+            if "send" in step:
+                files.append((form, "Letter", step["subject"]))
     out.append(f"  subgraph IN[{label(head='What goes in')}]")
     for f, v in s.forms.items():
         only_read = [t for g, t in reads if g == f and (f, t) not in writes]      # as words: an arrow back would tangle the drawing
@@ -268,11 +274,11 @@ def flow(s, dev):
         drawn = [t for t in of if t in changed] or of          # a table that no form changes is named in the box: its lines would cross all the others
         out.append(f"    O_{n}[{label(*(['with ' + ', '.join(t if dev else plain(t) for t in of if t not in drawn)] if len(drawn) < len(of) else []), head=n if dev else title)}]:::out")
         arrows += [f"  T_{t} --> O_{n}" for t in drawn]
-    out += [f"    X{i}[/{label(head='File ' + (f if dev else HOLE.sub(lambda m: '[' + s.plan[form]['boxes'].get(m[1], dict(ask=m[1]))['ask'] + ']', f)))}/]:::out" for i, (form, f) in enumerate(files, 1)]
+    out += [f"    X{i}[/{label(head=what + ' ' + (f if dev else HOLE.sub(lambda m: '[' + s.plan[form]['boxes'].get(m[1], dict(ask=m[1]))['ask'] + ']', f)))}/]:::out" for i, (form, what, f) in enumerate(files, 1)]
     out.append("  end")
     out += [f"  F_{f} ==>|{', '.join(dict.fromkeys(verbs))}| T_{t}" for (f, t), verbs in writes.items()]
     out += arrows
-    out += [f"  F_{form} -->|makes| X{i}" for i, (form, _f) in enumerate(files, 1)]
+    out += [f"  F_{form} -->|makes| X{i}" for i, (form, *_f) in enumerate(files, 1)]
     return "\n".join(out) + "\n" + STYLE
 
 

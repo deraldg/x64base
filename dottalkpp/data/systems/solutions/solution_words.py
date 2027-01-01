@@ -15,7 +15,7 @@
     - say: "{title} is lent"
 
 Evaluations and processing (find, choose, total, calculate, decide, check) write nothing. The tasks (store, save, transfer, remove, run) are
-noted, seen by every step after them, and written at the end, all of them or none. export makes a file, which gets its name at the end too. repeat does steps for each row of a table, and split
+noted, seen by every step after them, and written at the end, all of them or none. export makes a file and send a letter in the outbox, at the end too. repeat does steps for each row of a table, and split
 spreads an amount over rows. decide gives one of two words, or does one of two lists of steps. say comes last. README.md has a table of them.
 
 Every name is looked up in the tables of the solution, and every value must be of its column's kind, so a slip is named before anything runs.
@@ -27,14 +27,15 @@ import re
 
 from company_kit.steps import literal
 from solution_export import SHAPE, map_file, shape_of
+from solution_send import ADDRESS, one_line
 from solution_work import COMPARE, HOLE, day_of, tree_of
 
 FIRST = ("find", "choose", "total", "calculate", "decide", "check")
-TASKS = ("store", "save", "transfer", "remove", "approve", "export", "run")
+TASKS = ("store", "save", "transfer", "remove", "approve", "export", "send", "run")
 AGAIN = ("repeat", "split")                 # these and decide hold steps of their own
 WORDS = (*FIRST, *TASKS, *AGAIN, "say")
 ELSEWHERE = {"pick": "a person picks in a box: write pick in the box, under input", "sort": "rows are sorted in a choice or an output, with ORDER BY",
-             "report": "an output is the report. Write it under output"} | {w: "that word is not built yet" for w in ("send",)} | {
+             "report": "an output is the report. Write it under output",
     "import": "a form cannot read a file. Write import under a kept table, in place of its rows"}
 NUMBERS = ("whole", "number", "money")
 SIDES = re.compile(r"(.+?) (is not|is|before|after|less than|more than|at least|at most) (.+)")
@@ -97,6 +98,9 @@ class Rules:
         if not isinstance(text, str) or not text:
             raise Slip("a sentence is missing")
         return self.s.filled(text, [k for k in self.kinds if k[0] != "_"], self.where)
+
+    def plain(self, text):
+        return text if isinstance(text, str) else self.none("a letter needs some text")
 
     def names(self, about, needed=(), may=()):
         """The words of a step apart from the ones it defines or fills. Returns those."""
@@ -576,6 +580,16 @@ class Rules:
         else:                                   # an output keeps the order it has
             select = self.s.expanded(next(r["sql"] for r in self.s.lists if r["name"] == name))
         self.steps.append(dict(export=file, select=select, map=map_file(about, [(c, t, columns[c]) for c, t in theirs.items()], about["file"]), none=self.text(about["else"]) if "else" in about else None))
+
+    def send(self, about):
+        """A letter for the outbox. It goes out when a person says so, with -Send."""
+        if extra := self.names(about, ("to", "subject", "text"), ("else",)):
+            raise Slip(f"does not know {', '.join(extra)}. A letter has to, subject and text, and nothing can be added to it")
+        to = about["to"]
+        if not isinstance(to, str) or not (ADDRESS.fullmatch(to) or HOLE.fullmatch(to) and self.kinds.get(to[1:-1]) in ("text", "any")):
+            raise Slip("to is one mail address, or one name in { } with a text, such as {mail}")
+        self.steps.append(dict(send=to, subject=one_line(self.text(about["subject"])), text="\n".join(self.text(line) if line.strip() else "" for line in self.plain(about["text"]).strip().splitlines()),
+                               none=self.text(about["else"]) if "else" in about else "There is no address to write to"))
 
     def run(self, about):
         """A statement of SQL, for what the words cannot say."""

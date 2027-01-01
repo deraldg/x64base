@@ -44,6 +44,7 @@ import uidef  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.app_maker import App, as_json, table_csv  # noqa: E402
 import solution_import  # noqa: E402
+import solution_send  # noqa: E402
 from solution_words import Rules  # noqa: E402
 from solution_work import HOLE, day_of  # noqa: E402
 
@@ -182,6 +183,8 @@ class Solution:
 
     def select(self, text, known, where):
         text = self.filled(text, known, where)
+        if known == () and "{today" in text:
+            self.say(where, "write CURRENT_DATE for today. {today} is for forms and rows")
         if not re.match(r"SELECT\s", text, re.I) or ";" in text or "&&" in text:
             self.say(where, "must be one SELECT, without ; or &&")
         return re.sub(r"\b(FROM|JOIN) (\w+)", lambda m: f"{m[1]} V_{m[2]}" if m[2] in self.outputs else m[0], text)
@@ -441,7 +444,7 @@ class Solution:
         if not isinstance(case, dict) or ("do" in case) == ("see" in case):
             self.say(where, "needs either do (a form) or see (an output)")
         elif "do" in case:
-            self.only(case, ("do", "as", "with", "get", "because", "same as"), where)
+            self.only(case, ("do", "as", "with", "get", "because", "same as", "letter"), where)
             if case["do"] not in self.plan:
                 self.say(where, f"input has no form {case['do']}")
             elif extra := set(self.part(case, "with", where)) - set(self.plan[case["do"]]["boxes"]):
@@ -457,6 +460,8 @@ class Solution:
                 self.say(where, "get must be done or refused")
             if "same as" in case and (case.get("get") != "done" or not (isinstance(case["same as"], str) and inside(case["same as"]) and (self.folder / case["same as"]).is_file())):
                 self.say(where, "same as names a file in the folder of the solution. The form must be done, and hand over a file that says the same")
+            if "letter" in case and (case.get("get") != "done" or not isinstance(case["letter"], str) or not case["letter"]):
+                self.say(where, "letter is words that must be in a letter. The form must be done, and put it in the outbox")
             if case.get("get") == "refused" and not case.get("because"):
                 self.say(where, "a refusal needs a because: words of the sentence you expect, or it may be refused for another reason")
         else:
@@ -670,8 +675,14 @@ def try_cases(s, maker, program):
                 if like and ok:
                     ok = len(made) == 1 and lines_of(made[0]) == lines_of(s.folder / like)
                     rest += f". It is {'the same as' if ok else 'NOT the same as'} {like}"
-                for p in made:                                  # each case starts with an empty folder
-                    p.unlink()
+                letters = [" ".join(p.read_text(encoding="utf-8").split()) for p in sorted((home / "outbox").glob("*"))]
+                if "letter" in case and ok:
+                    ok = any(" ".join(case["letter"].split()) in text for text in letters)
+                    rest += ". A letter says" + ("" if ok else " not") + f": {case['letter']}" + ("" if ok else f". The letters are: {' / '.join(letters) or 'none'}")
+                if got != "done" and (made or letters):
+                    ok, rest = False, rest + ". It left a file or a letter behind"
+                for folder in ("out", "outbox"):                # each case starts with empty folders
+                    shutil.rmtree(home / folder, ignore_errors=True)
                 tell(ok, f"case {n}: {case['as'] + ' does ' if 'as' in case else ''}{' '.join(p for p in (case['do'], ', '.join((case.get('with') or {}).values())) if p)}: {got}. {rest}", f"you expected {case['get']}" + (f", because: {case['because']}" if case.get("because") else ""))
             else:
                 heads = [c[0] for c in next(r for r in s.lists if r["name"] == "V_" + case["see"])["cols"]]
@@ -697,6 +708,8 @@ def main() -> int:
     for word, more in (("table", "of a SQLite file"), ("separator", "comma, semicolon, tab or pipe"), ("encoding", "utf-8, windows-1252, cp437 or cp850")):
         ap.add_argument(f"--{word}", help=f"with --look: {more}")
     ap.add_argument("--as", dest="who", metavar="PERSON", help="only say whether this person can be played. Only an app with practice: yes allows it")
+    ap.add_argument("--send", action="store_true", help="show each letter in the outbox of the app, and send the ones a person says yes to")
+    ap.add_argument("--to-me", action="store_true", help="with --send: a trial. They go to your own mailbox, and stay in the outbox")
     ap.add_argument("--engine", type=Path, help="the dottalkpp program")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # a name may have letters the console cannot show
@@ -718,6 +731,11 @@ def main() -> int:
     if not re.fullmatch(r"[a-z][a-z0-9_]{0,15}", a.name) or not path.is_file():
         print(f"There is no {path}. A solution's folder has a name of 1 to 16 small letters, digits or _")
         return 2
+    if a.send or a.to_me:
+        if not a.engine or not a.engine.is_file():
+            print(f"There is no dottalkpp program at {a.engine or '(--engine was not given)'}")
+            return 2
+        return solution_send.outbox(path.parent / "app", a.engine.resolve(), a.to_me)
     s = Solution(path)
     if s.problems:
         print(f"{a.name}: {len(s.problems)} to fix in solution.yaml")

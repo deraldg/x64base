@@ -32,6 +32,7 @@ from pathlib import Path
 from company_kit import app_desk
 from company_kit.steps import Refused, literal
 from solution_export import Files, rows_in
+from solution_send import Letters
 
 HOLE = re.compile(r"\{(new \w+\.\w+|today[+-]\d+|\w+)\}")
 COMPARE = {"is": lambda a, b: a == b, "is not": lambda a, b: a != b, "before": lambda a, b: a < b, "less than": lambda a, b: a < b, "fewer than": lambda a, b: a < b,
@@ -164,6 +165,7 @@ class Desk(app_desk.Desk):
         home = self.papers.parent
         trial = not home.is_relative_to(self.app)
         files = Files((home if trial else self.app) / "out", office.data)       # a case is tried on a copy, and its files go away with it
+        letters = Letters((home if trial else self.app) / "outbox")
         ask = lambda select: office.data.ask(select, [q for q, _rows in noted])  # noqa: E731
         for name, box in boxes.items():
             typed = self[name].strip() or box["if_empty"]
@@ -233,6 +235,11 @@ class Desk(app_desk.Desk):
             elif "export" in step:
                 if not files.add(words(step["export"]), step["map"], sql(step["select"]), [q for q, _rows in noted]) and step["none"]:
                     raise Refused(words(step["none"]))
+            elif "send" in step:
+                to = words(step["send"]) if "{" not in step["send"] or hole(HOLE.fullmatch(step["send"])) else ""
+                if not to:
+                    raise Refused(words(step["none"]))
+                letters.add(to, words(step["subject"]), words(step["text"]))
             elif "repeat" in step:
                 rows = rows_of(step)
                 if not rows:
@@ -285,10 +292,11 @@ class Desk(app_desk.Desk):
                         raise Refused(f"There is already one with the number {twice[1]}") from None
                     raise
             if office.data.only_try:
-                return ["Only tried. Nothing was written. It would do this:", "", *said, *(f"{rows_in(n)}: {name}" for _part, name, n in files.made)]
-            return said + files.finish()
+                return ["Only tried. Nothing was written. It would do this:", "", *said, *(f"{rows_in(n)}: {name}" for _part, name, n in files.made), *(f"Letter to {to}" for _draft, to in letters.made)]
+            return said + files.finish() + letters.finish()
         finally:
             files.drop()
+            letters.drop()
 
 
 def main(app: Path) -> int:

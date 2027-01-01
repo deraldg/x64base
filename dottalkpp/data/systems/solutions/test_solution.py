@@ -14,9 +14,15 @@ import contextlib
 import io
 import json
 import re
+import os
 import shutil
+import socket
 import sqlite3
+import ssl
+import subprocess
 import sys
+import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -27,12 +33,14 @@ import solution  # noqa: E402
 import solution_diagrams  # noqa: E402
 import solution_work  # noqa: E402
 import solution_export  # noqa: E402
+import solution_send  # noqa: E402
 
 SHELF = (HERE / "book_shelf" / "solution.yaml").read_text(encoding="utf-8")
 ART = (HERE / "art_room" / "solution.yaml").read_text(encoding="utf-8")
 SEEDS = (HERE / "seed_club" / "solution.yaml").read_text(encoding="utf-8")
 SHED = (HERE / "tool_shed" / "solution.yaml").read_text(encoding="utf-8")
 PURSE = (HERE / "shared_purse" / "solution.yaml").read_text(encoding="utf-8")
+TOYS = (HERE / "toy_library" / "solution.yaml").read_text(encoding="utf-8")
 OLD = (HERE / "old_library" / "solution.yaml").read_text(encoding="utf-8")
 # the same rules as SQL, which a file may hold too
 IN_SQL = SHELF[:SHELF.index("process:")] + """process:
@@ -207,7 +215,7 @@ class Drawings(Case):
         return {a: (ours, dev) for a, _t, _q, ours, dev in solution_diagrams.drawings(s)}, (folder / "diagrams.md").read_text(encoding="utf-8"), page
 
     def test_the_kept_drawings_are_the_ones_of_the_file(self):
-        for name in ("book_shelf", "art_room", "seed_club", "old_library", "tool_shed", "shared_purse"):
+        for name in ("book_shelf", "art_room", "seed_club", "old_library", "tool_shed", "shared_purse", "toy_library"):
             s = solution.Solution(HERE / name / "solution.yaml")
             kept = (HERE / name / "diagrams.md").read_text(encoding="utf-8")
             self.assertEqual(solution_diagrams.as_md(s, solution_diagrams.drawings(s), kept), kept, f"{name}/diagrams.md is behind: solution.py {name} --draw")
@@ -290,6 +298,201 @@ class WhoIsWho(unittest.TestCase):
         self.assertTrue(all(solution_work.account()))
 
 
+class PostOffice:
+    """A mail server on this computer. It keeps what it gets, and passes nothing on. breaks: it takes a letter and hangs up without an answer."""
+
+    def __init__(self, folder, breaks=False):
+        self.got, self.breaks = [], breaks
+        cert, key = Path(folder) / "cert.pem", Path(folder) / "key.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+                        "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
+        self.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.tls.load_cert_chain(cert, key)
+        self.door = socket.create_server(("127.0.0.1", 0))
+        self.env = dict(SMTP_HOST="127.0.0.1", SMTP_PORT=str(self.door.getsockname()[1]), SMTP_USER="toys@post.house", SMTP_PASS="pretend", SSL_CERT_FILE=str(cert))
+        threading.Thread(target=self.open, daemon=True).start()
+
+    def open(self):
+        while True:
+            try:
+                line, _from = self.door.accept()
+            except OSError:
+                return
+            with contextlib.suppress(OSError):
+                self.talk(line)
+            line.close()
+
+    def talk(self, line):
+        line.sendall(b"220 pretend\r\n")
+        reader, to = line.makefile("rb"), []
+        for raw in iter(reader.readline, b""):
+            word = raw.decode().strip()
+            if word == "STARTTLS":
+                line.sendall(b"220 go on\r\n")
+                line = self.tls.wrap_socket(line, server_side=True)
+                reader.close()
+                reader = line.makefile("rb")
+                with line:
+                    return self.letters(line, reader, to)
+            line.sendall(b"250-pretend\r\n250 STARTTLS\r\n")
+
+    def letters(self, line, reader, to):
+        for raw in iter(reader.readline, b""):
+            word = raw.decode().strip()
+            word = word[:4].upper() + word[4:]
+            if word.startswith("EHLO"):
+                line.sendall(b"250-pretend\r\n250 AUTH PLAIN\r\n")
+            elif word.startswith("AUTH"):
+                line.sendall(b"235 yes\r\n")
+            elif word == "DATA":
+                line.sendall(b"354 go on\r\n")
+                text = b"".join(iter(reader.readline, b".\r\n"))
+                self.got.append((to[-1], text))
+                if self.breaks:
+                    return
+                line.sendall(b"250 kept\r\n")
+            else:
+                if word.startswith("RCPT"):
+                    to.append(word.partition("<")[2].partition(">")[0])
+                line.sendall(b"221 bye\r\n" if word == "QUIT" else b"250 ok\r\n")
+
+
+class Outbox(unittest.TestCase):
+    """A letter leaves only when a person says so, once, and as it was shown."""
+
+    def setUp(self):
+        kept = tempfile.TemporaryDirectory()
+        self.addCleanup(kept.cleanup)
+        self.app = Path(kept.name)
+        self.box = self.app / "outbox"
+
+    def put(self, to="ada@toys.house", subject="Kite is late", text="Dear Ada,\n\nbring it back, 100% & soon."):
+        letters = solution_send.Letters(self.box)
+        letters.add(to, subject, text)
+        return letters.finish()
+
+    def go(self, *answers, program="no such program", env=None, to_me=False):
+        """What the screen showed. answers: what the person typed. Nobody types after the last."""
+        typed, screen = iter(answers), io.StringIO()
+
+        def ask(shown):
+            screen.write(shown)
+            if (a := next(typed, None)) is None:
+                raise EOFError
+            return a
+        env = env if env is not None else dict(SMTP_USER="toys@post.house", SMTP_PASS="pretend")
+        with contextlib.redirect_stdout(screen), mock.patch.dict(os.environ, env):
+            self.assertEqual(solution_send.outbox(self.app, program, to_me, ask, lambda _shown: ""), 0)
+        return screen.getvalue()
+
+    def names(self):
+        return sorted(p.relative_to(self.box).as_posix() for p in self.box.rglob("*") if p.is_file())
+
+    def test_a_letter_waits_and_a_refused_form_leaves_none(self):
+        self.assertEqual(self.put(), ["Letter 0001 to ada@toys.house waits in the outbox"])
+        letters = solution_send.Letters(self.box)
+        letters.add("bo@toys.house", "One more", "x")
+        self.assertEqual(self.names(), ["0001.txt", "0002.draft"])
+        letters.drop()
+        self.assertEqual(self.names(), ["0001.txt"])
+        for to in ("", "ada", "a@b", "a@toys.house,b@toys.house", "a@toys.house SUBJECT x", "a@toys.house\nQUIT", "-to@x y.house"):
+            with self.subTest(to=to), self.assertRaises(solution_send.Refused):
+                self.put(to)
+
+    def test_nothing_goes_without_a_yes(self):
+        for _ in range(3):
+            self.put()
+        with mock.patch.object(solution_send, "hand_over", side_effect=AssertionError("it was sent")):
+            self.assertIn("nothing is sent", self.go())
+            self.assertIn("0 sent, 3 waiting", self.go("", "no", "Y es"))
+            self.assertIn("0 sent, 3 waiting", self.go("q"))
+            self.assertIn("0 sent, 2 waiting", self.go("", "x", ""))
+        self.assertEqual(self.names(), ["0001.txt", "0003.txt", "aside/0002.txt"])
+        self.put()
+        self.assertIn("0004.txt", self.names())         # a number is not used again
+
+    def test_an_example_address_is_never_written_to(self):
+        for to in ("ada@example.com", "ada@mail.example.org", "ada@toys.test", "ada@toys.EXAMPLE"):
+            self.put(to)
+        said = self.go("y", "y", "y", "y")
+        self.assertEqual(said.count("nobody can have that address"), 4)
+        self.assertNotIn("Send it?", said)
+
+    def test_what_is_shown_is_what_goes(self):
+        self.put(subject='"Big & Small" 50%\r\nBcc: x@toys.house', text="one\x1b[2Jtwo\rthree\n")
+        said = self.go()
+        self.assertIn("Subject: 'Big and Small' 50 percent Bcc: x@toys.house\n", said)
+        self.assertNotIn("\x1b", said)
+        self.assertIn("  | one [2Jtwo\n  | three", said)
+
+    def test_no_mail_settings(self):
+        self.put()
+        with mock.patch.object(solution_send, "mail_settings", return_value=None):
+            said = self.go("y")
+        self.assertNotIn("Send it?", said)
+        self.assertIn("when this computer has mail settings", said)
+        self.assertEqual(self.names(), ["0001.txt"])
+
+    def test_a_try_that_broke_off_is_not_tried_again(self):
+        self.put()
+        (self.box / "0001.txt").rename(self.box / "0001.sending")
+        said = self.go("y")
+        self.assertIn("may have gone, or not", said)
+        self.assertIn("No letter waits", said)
+
+    def office(self, **how):
+        if not ENGINE or not shutil.which("openssl"):
+            self.skipTest("needs --engine and openssl")
+        at = PostOffice(self.app, **how)
+        self.addCleanup(at.door.close)
+        return at
+
+    def sent(self, *answers, **how):
+        said = self.go(*answers, program=ENGINE, **how)
+        if "refused for" in said:
+            self.skipTest("member.derald has a password here, and a test has none")
+        return said
+
+    def test_the_engine_sends_it_once(self):
+        at = self.office()
+        self.put(text="Dear Ada,\n\nbring it back, 100% & soon. Gr\u00fc\u00dfe")
+        self.put("bo@toys.house", "A marble run; it's late -- $x {y} `z` \u00e9", "two")
+        said = self.sent("y", "member.derald", "y", env=at.env)
+        self.assertIn("2 sent, 0 waiting", said)
+        self.assertEqual([to for to, _text in at.got], ["ada@toys.house", "bo@toys.house"])
+        import email
+        import email.policy
+        first, second = (email.message_from_bytes(text, policy=email.policy.default) for _to, text in at.got)
+        self.assertEqual((first["From"], first["To"], first["Subject"]), ("toys@post.house", "ada@toys.house", "Kite is late"))
+        self.assertEqual(first.get_content().replace("\r", "").strip(), "Dear Ada,\n\nbring it back, 100% & soon. Gr\u00fc\u00dfe")
+        self.assertEqual(second["Subject"], "A marble run; it's late -- $x {y} `z` \u00e9")
+        self.assertEqual([n for n in self.names()], ["sent/0001.txt", "sent/0002.txt"])
+        self.assertIn("No letter waits", self.go("y"))
+        self.assertEqual(len(at.got), 2)
+
+    def test_a_trial_goes_to_the_sender(self):
+        at = self.office()
+        self.put("ada@example.com")
+        said = self.sent("y", "member.derald", env=at.env, to_me=True)
+        self.assertIn("the letter still waits", said)
+        self.assertEqual([to for to, _text in at.got], ["toys@post.house"])
+        self.assertEqual(self.names(), ["0001.txt"])
+
+    def test_who_is_not_logged_in_sends_nothing(self):
+        at = self.office()
+        self.put()
+        said = self.go("y", "member.nobody", program=ENGINE, env=at.env)
+        self.assertIn("Not sent, and it still waits", said)
+        self.assertEqual((at.got, self.names()), ([], ["0001.txt"]))
+
+    def test_no_answer_is_no_proof(self):
+        at = self.office(breaks=True)
+        self.put()
+        said = self.sent("y", "member.derald", env=at.env)
+        self.assertIn("Nobody knows whether it went", said)
+        self.assertEqual((len(at.got), self.names()), (1, ["0001.sending"]))
+
+
 class Mistakes(Case):
     """What is wrong in the file is named, in a sentence, before anything is made."""
 
@@ -345,10 +548,25 @@ class Mistakes(Case):
                 self.assertIn(words, "\n".join(self.read(broken(old, new, PURSE)).problems))
         self.assertEqual(self.read(broken('PAID: "{today}"}', 'PAID: "{today}", AGREED_BY: empty}', PURSE)).problems, [])
 
+    def test_a_wrong_letter_is_named(self):
+        for old, new, words in (
+                ('to: "{mail}"', 'to: ada at toys', "to is one mail address"),
+                ('to: "{mail}"', 'to: "{due}"', "to is one mail address"),
+                ('to: "{mail}"', 'to: "{nobody}"', "to is one mail address"),
+                ('to: "{mail}"\n', 'to: "{mail}"\n              file: x.csv\n', "nothing can be added to it"),
+                ('subject: "{toy} is late"', 'subject: "{toi} is late"', "{toi} is nothing here"),
+                ('              subject: "{toy} is late"\n', "", "needs subject"),
+                ("Dear {name},", "Dear {nam},", "{nam} is nothing here"),
+                ("letter: \"To: ada", "get: done, letter: \"To: ada", "twice"),
+                ("get: refused, because: Nobody needs a letter", "get: refused, because: Nobody needs a letter, letter: x", "letter is words that must be in a letter"),
+                ("< CURRENT_DATE ORDER", "< {today} ORDER", "write CURRENT_DATE for today")):
+            with self.subTest(old=old, new=new):
+                self.assertRegex("\n".join(self.read(broken(old, new, TOYS)).problems), re.escape(words))
+
     def test_each_wrong_word_is_named(self):
         for old, new, words in (
                 ("- find:  {title: BOOKS.TITLE, name", "- fnd:  {title: BOOKS.TITLE, name", "there is no such word"),
-                ("- find:  {title: BOOKS.TITLE, name", "- send:  {title: BOOKS.TITLE, name", "not built yet"),
+                ("- find:  {title: BOOKS.TITLE, name", "- pick:  {title: BOOKS.TITLE, name", "a person picks in a box"),
                 ("title: BOOKS.TITLE, name", "title: BOOKS.TITEL, name", "BOOKS has no column TITEL"),
                 ("title: BOOKS.TITLE, name", "title: BOKS.TITLE, name", "BOKS is no kept table"),
                 ("title: BOOKS.TITLE, name", "Title: BOOKS.TITLE, name", "small letters"),
@@ -425,7 +643,7 @@ class Cases(Case):
         return n, out.getvalue()
 
     def test_the_example_goes_as_expected(self):
-        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (SHED, 15), (OLD, 12), (PURSE, 13):
+        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (SHED, 15), (OLD, 12), (PURSE, 13), (TOYS, 9):
             n, said = self.wrong(text)
             self.assertEqual(n, 0, said)
             self.assertEqual(said.count("ok    case"), cases)
@@ -449,6 +667,13 @@ class Cases(Case):
                 (SEEDS, ', USE_BY: "at least today"', "", "WRONG case 13")):
             with self.subTest(new):
                 self.assertIn(words, self.wrong(broken(old, new, text))[1])
+
+    def test_a_changed_letter_is_caught(self):
+        for old, new, words in (('subject: "{toy} is late"', 'subject: "{toy} is very late"', "A letter says not"), ("          - save: {in: LOANS, where: {LOAN: \"{loan}\"}, REMINDED: \"{today}\"}\n", "", "you expected refused")):
+            with self.subTest(new=new):
+                n, said = self.wrong(broken(old, new, TOYS))
+                self.assertGreater(n, 0)
+                self.assertIn(words, said)
 
     def test_a_rule_one_off_is_caught(self):
         n, said = self.wrong(broken("COUNT(*) >= {MOST}", "COUNT(*) > {MOST}"))
