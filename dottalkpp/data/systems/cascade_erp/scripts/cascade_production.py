@@ -76,6 +76,11 @@ class Shop(Seller):
             raise Refused("There is no such warehouse")
         return found
 
+    def ours(self, warehouse, name, no):
+        """Production is the first company's: its books have the parts, the work and the pieces."""
+        if warehouse is not None:
+            self.own(self.firm(), warehouse, name, no)
+
     # ---- a run
     def run(self, item, qty, day, ready=None, sale=None):
         found = self.ask(f"SELECT SKU, Lead_Days FROM CASCADE_Items WHERE Item_ID = {item} AND Active = 1")
@@ -105,6 +110,7 @@ class Shop(Seller):
             raise Refused(f"{no} has all its parts")
         if warehouse is not None and places[warehouse][0] == HOLD:
             raise Refused(f"What is in {places[warehouse][1]} may not be used")
+        self.ours(warehouse, warehouse and places[warehouse][1], no)
         if not (day or job["start"] or job["due"]):
             raise Refused(f"{no} has no days, so say which day")
         day, step, said, short, cost = self.dated(day or as_day(job["start"] or job["due"])), Step(), [], [], 0.0
@@ -228,6 +234,7 @@ class Shop(Seller):
         there = warehouse or next((w for w, (code, _n) in places.items() if code == "MAIN"), None)
         if there is None:
             raise Refused("Say which warehouse they go to")
+        self.ours(there, places[there][1], no)
         if not (day or job["due"]):
             raise Refused(f"{no} has no days, so say which day")
         day, step, whole_order = self.dated(day or as_day(job["due"])), Step(), now >= job["qty"] - SMALL

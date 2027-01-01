@@ -1,6 +1,6 @@
 * cascade_erp_gl.dts -- accounting periods and balanced posting for Cascade (AIF-105)
 *
-* Defines six functions. They last for the session, so run this file at each start:
+* Defines seven functions. They last for the session, so run this file at each start:
 *     DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts
 * It opens and writes nothing by itself.
 *
@@ -21,6 +21,9 @@
 *                 Posts one entry of $n lines (2 to 50). $date is "YYYY-MM-DD"; $acct,
 *                 $dr and $cr are arrays: account number, debit, credit. Saves the
 *                 header and every line, or nothing.
+*   GLPOSTFOR($company, $date, $module, $ref, $desc, $acct, $dr, $cr, $n)
+*                 The same, in the books of a company. Cascade V2's CASCADE_GL_Entries has
+*                 a Company_ID; GLSETUP's own table has none, so use GLPOST there.
 *   GLREVERSE($entry, $date)   Posts the opposite of an entry. Its module is GL and its
 *                 reference REV-<entry>, so an entry can be reversed once.
 *   GLCLOSE($period, $who)     Closes a period, "YYYY-MM". There is no reopening.
@@ -190,7 +193,7 @@ FUNCTION GL_BAD_ACCOUNT($a)
 ENDFUNC
 
 * Adds one header and reads it back: 1 when it stored.
-FUNCTION GL_ADD_HEAD($date, $mod, $ref, $desc, $sum, $cnt, $rev)
+FUNCTION GL_ADD_HEAD($date, $mod, $ref, $desc, $sum, $cnt, $rev, $firm)
   SELECT CASCADE_GL_Entries
   APPEND
   REPLACE Entry_Date WITH $date
@@ -201,6 +204,12 @@ FUNCTION GL_ADD_HEAD($date, $mod, $ref, $desc, $sum, $cnt, $rev)
   REPLACE Total WITH $sum
   REPLACE Line_Count WITH $cnt
   REPLACE Reversal_Of WITH $rev
+  IF $firm > 0
+    REPLACE Company_ID WITH $firm
+    IF NOT (Company_ID = $firm)
+      RETURN 0
+    ENDIF
+  ENDIF
   IF Total = $sum AND Line_Count = $cnt AND Reversal_Of = $rev AND Entry_Date = $date AND Period = SUBSTR($date,1,7) AND CONCAT("K:",Source_Module,"|",Source_Ref) = CONCAT("K:",$mod,"|",$ref)
     RETURN 1
   ENDIF
@@ -275,14 +284,15 @@ FUNCTION GLSETUP()
     VAR ref = ALLTRIM(Source_Ref)
     IF GL_HEADS(CONCAT("K:",$mod,"|",$ref)) = 0
       VAR sums = GL_SUMS(CONCAT("K:",$mod,"|",$ref), Entry_Date)
-      VAR x = GL_ADD_HEAD(Entry_Date, $mod, $ref, ALLTRIM(Description), $sums[1], $sums[3], 0)
+      VAR x = GL_ADD_HEAD(Entry_Date, $mod, $ref, ALLTRIM(Description), $sums[1], $sums[3], 0, 0)
     ENDIF
   ENDSCAN
   RETURN GLCHECK()
 ENDFUNC
 
-* The posting itself, for GLPOST and GLREVERSE. $rev is the entry it reverses, or 0.
-FUNCTION GL_STORE($date, $mod, $ref, $desc, $acct, $dr, $cr, $n, $rev)
+* The posting itself, for GLPOST, GLPOSTFOR and GLREVERSE. $rev is the entry it reverses, or 0,
+* and $firm the company whose books it is in, or 0 where there are no companies.
+FUNCTION GL_STORE($date, $mod, $ref, $desc, $acct, $dr, $cr, $n, $rev, $firm)
   LOCAL $i
   LOCAL $a
   LOCAL $d
@@ -376,7 +386,7 @@ FUNCTION GL_STORE($date, $mod, $ref, $desc, $acct, $dr, $cr, $n, $rev)
       VAR i = $i + 1
     ENDIF
   ENDLOOP
-  IF $sd <> $sc OR GL_ADD_HEAD($date, $mod, $ref, $desc, $sd, $n, $rev) = 0
+  IF $sd <> $sc OR GL_ADD_HEAD($date, $mod, $ref, $desc, $sd, $n, $rev, $firm) = 0
     VAR ok = 0
   ENDIF
   IF $ok = 0
@@ -396,10 +406,21 @@ FUNCTION GLPOST($date, $module, $ref, $desc, $acct, $dr, $cr, $n)
   IF UPPER(ALLTRIM($module)) = "GL" AND UPPER(LEFT(LTRIM($ref),4)) = "REV-"
     RETURN "REFUSED: GL REV- references are kept for GLREVERSE()"
   ENDIF
-  RETURN GL_STORE($date, UPPER(ALLTRIM($module)), UPPER(ALLTRIM($ref)), ALLTRIM($desc), $acct, $dr, $cr, $n, 0)
+  RETURN GL_STORE($date, UPPER(ALLTRIM($module)), UPPER(ALLTRIM($ref)), ALLTRIM($desc), $acct, $dr, $cr, $n, 0, 0)
+ENDFUNC
+
+FUNCTION GLPOSTFOR($company, $date, $module, $ref, $desc, $acct, $dr, $cr, $n)
+  IF UPPER(ALLTRIM($module)) = "GL" AND UPPER(LEFT(LTRIM($ref),4)) = "REV-"
+    RETURN "REFUSED: GL REV- references are kept for GLREVERSE()"
+  ENDIF
+  IF NOT ($company > 0)
+    RETURN "REFUSED: say which company"
+  ENDIF
+  RETURN GL_STORE($date, UPPER(ALLTRIM($module)), UPPER(ALLTRIM($ref)), ALLTRIM($desc), $acct, $dr, $cr, $n, 0, $company)
 ENDFUNC
 
 FUNCTION GLREVERSE($entry, $date)
+  LOCAL $firm
   LOCAL $key
   LOCAL $cnt
   LOCAL $num
@@ -418,6 +439,11 @@ FUNCTION GLREVERSE($entry, $date)
   VAR num = LTRIM(STR(Entry_ID,20,0))
   VAR key = CONCAT("K:",Source_Module,"|",Source_Ref)
   VAR cnt = Line_Count
+  * The same company's books. Where there are no companies, the field reads as its own name.
+  VAR firm = Company_ID
+  IF UPPER(CONCAT($firm,"")) = "COMPANY_ID"
+    VAR firm = 0
+  ENDIF
   VAR a = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}
   VAR d = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}
   VAR c = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}
@@ -434,7 +460,7 @@ FUNCTION GLREVERSE($entry, $date)
   IF $i <> $cnt
     RETURN "REFUSED: entry " + $num + " does not match its journal lines; run GLCHECK()"
   ENDIF
-  RETURN GL_STORE($date, "GL", "REV-" + $num, "Reverse entry " + $num, $a, $d, $c, $cnt, $entry)
+  RETURN GL_STORE($date, "GL", "REV-" + $num, "Reverse entry " + $num, $a, $d, $c, $cnt, $entry, $firm)
 ENDFUNC
 
 FUNCTION GLCLOSE($period, $who)

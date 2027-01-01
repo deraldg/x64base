@@ -83,7 +83,7 @@ else:
             check(first == "NO" and says in rest and ask(*watched) == before, f"{g.FORMS[name][0]}: refused, {why}", first + " " + rest)
 
         flat = lambda rows: [[float(x) if re.fullmatch(r"-?\d+\.\d+", x or "") else x for x in r] for r in rows]  # noqa: E731
-        match = lambda no: next(r for r in flat(ask(g.VIEWS["v_Sales_Match"][2])[0]) if r[0] == no)[2:]  # noqa: E731
+        match = lambda no: next(r for r in flat(ask(g.VIEWS["v_Sales_Match"][2])[0]) if r[0] == no)[2:-2]  # noqa: E731
 
         entry = lambda ref: flat(ask(f"SELECT Account_ID, Debit, Credit, Entry_Date, Period, Source_Module FROM CASCADE_GL_Journal WHERE Source_Ref = '{ref}' ORDER BY Journal_ID")[0])  # noqa: E731
 
@@ -91,7 +91,7 @@ else:
 
         def agrees(when, owed, sold):
             """Accounts Receivable and Sales Revenue, in the books and by the papers."""
-            got = [r[:2] + [round(x, 2) for x in r[3:]] for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if r[0] in ("1100", "4000")]
+            got = [r[:2] + [round(x, 2) for x in r[3:6]] for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if r[0] in ("1100", "4000")]
             check(got == [["1100", "Accounts Receivable", owed, owed, 0], ["4000", "Sales Revenue", sold, sold, 0]], f"books and papers agree {when}", got)
             [[book]], papers = ask("SELECT SUM(Debit - Credit) FROM CASCADE_GL_Journal WHERE Account_ID = 9", "SELECT l.Qty_Shipped, i.Standard_Cost FROM CASCADE_SO_Lines l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID")
             check(abs(float(book) - sum(float(q) * float(c) for q, c in papers)) < .005, f"the cost of what was shipped is in the books {when}", book)

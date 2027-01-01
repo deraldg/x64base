@@ -84,11 +84,14 @@ class Keeper(Shop):
     # ---- changing what the books say we have
     def shift(self, step, day, warehouse, goods, paper, ref=None):
         """goods: [(a place's item, bin and lot, how many more or less, reason, who)]. Changes the shelf, the place, and writes the movement and the trail.
-        Returns what it is worth, in dollars."""
+        Returns what it is worth, in the money of the company whose warehouse it is."""
+        firm = self.firm_at(warehouse)
+        step.company = firm["id"]
         shelf, places, loose = self.on_shelf(warehouse)
         at, more, worth = {(p["item"], p["bin"], p["lot"]): p for p in places}, defaultdict(float), 0.0
         for p, diff, why, who in goods:
             sku, cost = self.thing(p["item"])
+            cost = self.cost_in(cost, firm, day)
             key, place = (p["item"], p["bin"], p["lot"]), None
             if p["bin"] or p["lot"]:
                 place = at.get(key)
@@ -309,6 +312,7 @@ class Keeper(Shop):
         (no, state, sku), new = found[0], "GOOD" if release else "HOLD"
         if state == new:
             raise Refused(f"Lot {no} is {'not on hold' if release else 'on hold already'}")
+        self.dated(None)                    # so that a form that is only tried says so
         self.data.write([(f"UPDATE CASCADE_Lots SET Status = '{new}' WHERE Lot_ID = {lot}", 1)])
         there = sum(p["qty"] for p in self.places_of(f"WHERE p.Lot_ID = {lot}"))
         gone = self.went(lot)

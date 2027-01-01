@@ -69,6 +69,46 @@
    "display": {
     "caption": "Status"
    }
+  },
+  {
+   "name": "From_Company_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "From company ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "To_Company_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "To company ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "Sent_Value",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Sent value",
+    "domain": "MONEY"
+   }
+  },
+  {
+   "name": "Arrived_Value",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Arrived value",
+    "domain": "MONEY"
+   }
   }
  ]
 }

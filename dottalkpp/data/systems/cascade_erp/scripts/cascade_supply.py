@@ -40,6 +40,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from cascade_money import Money, rounded  # noqa: E402
 from cascade_places import SMALL, Places, num, whole  # noqa: E402
 from company_kit.steps import Refused, as_day, literal  # noqa: E402
 
@@ -130,8 +131,8 @@ class Entry:
         self.day, self.rows = day, defaultdict(list)
 
 
-class Supply(Places):
-    T = [*(f"CASCADE_{t}" for t in TABLES), *Places.T]
+class Supply(Places, Money):
+    T = [*(f"CASCADE_{t}" for t in TABLES), *Places.T, *Money.T]
 
     def __init__(self, data):
         self.data, self.ask = data, data.ask
@@ -181,12 +182,15 @@ class Supply(Places):
         for i, sku, text, kind, lead, floor, lot in self.ask("SELECT Item_ID, SKU, Description, Item_Type, Lead_Days, Reorder_Point, Reorder_Qty FROM CASCADE_Items WHERE Item_Type <> 'SERVICE'"):
             i = whole(i)
             out[i] = dict(sku=sku, text=text, lead=whole(lead) or 0, floor=num(floor), lot=num(lot), make=i in makes or kind in ("WIP", "FINISHED"), vendor=None, price=0.0, least=0.0)
-        # the vendor we prefer, else the cheapest
+        # the vendor we prefer, else the cheapest. A price is in the vendor's own money, and the newest rate is good enough to compare
+        money = {whole(v): whole(c) for v, c in self.ask("SELECT Vendor_ID, Currency_ID FROM CASCADE_Vendors")}
+        newest = {whole(c): num(r) for c, r, _d in self.ask("SELECT Currency_ID, Exchange_Rate, Rate_Date FROM CASCADE_Exchange_Rates ORDER BY Rate_Date")}
+        about = lambda v, price: self.worth(num(price), money.get(whole(v)), newest.get(money.get(whole(v))))  # noqa: E731
         for i, v, price, lead, least, _first in sorted(self.ask("SELECT Item_ID, Vendor_ID, Unit_Price, Lead_Days, Min_Order_Qty, Is_Preferred FROM CASCADE_Vendor_Items"),
-                                                        key=lambda r: (-num(r[5]), num(r[2]))):
+                                                        key=lambda r: (-num(r[5]), about(r[1], r[2]))):
             it = out.get(whole(i))
             if it and not it["make"] and it["vendor"] is None:
-                it.update(vendor=whole(v), price=num(price), least=num(least), lead=whole(lead) or 0, lot=max(it["lot"], num(least)))
+                it.update(vendor=whole(v), money=money.get(whole(v)), price=num(price), least=num(least), lead=whole(lead) or 0, lot=max(it["lot"], num(least)))
         return out
 
     def recipe(self, item):
@@ -300,10 +304,13 @@ class Supply(Places):
             if it["vendor"] is None:
                 raise Refused(f"No vendor sells us {it['sku']}. Add one under Purchasing, Vendors, Vendor items")
             no, total = self.number("Purchase_Orders", "PO_Number", "PO", day), round(qty * it["price"], 2)
-            self.write(("Purchase_Orders", "PO_ID", dict(PO_Number=no, Vendor_ID=it["vendor"], Order_Date=str(day), Expected_Date=str(ready), Status="SENT", Total_Amount=total, Notes=note[:21]),
+            firm, coin = self.firm(), self.coin(it["money"])
+            rate = self.rate(coin["id"], firm, day)
+            total = rounded(total, coin["decimals"])
+            self.write(("Purchase_Orders", "PO_ID", dict(Company_ID=firm["id"], Currency_ID=coin["id"], Exchange_Rate=rate, PO_Number=no, Vendor_ID=it["vendor"], Order_Date=str(day), Expected_Date=str(ready), Status="SENT", Total_Amount=total, Notes=note[:21]),
                        "PO_Number", lambda n: [*self.rows("PO_Lines", [dict(PO_ID=n, Item_ID=item, Line_Number=1, Qty_Ordered=qty, Qty_Received=0, Unit_Price=it["price"], Line_Total=total)]), done(no)]))
             vendor = self.ask(f"SELECT Vendor_Name FROM CASCADE_Vendors WHERE Vendor_ID = {it['vendor']}")[0][0]
-            said = [f"Purchase order {no}: {qty:g} of {it['sku']} from {vendor}, ${total:,.2f}", f"Expected {ready}"]
+            said = [f"Purchase order {no}: {qty:g} of {it['sku']} from {vendor}, {self.show(total, coin['id'])}", *self.said_rate(coin["id"], firm, rate), f"Expected {ready}"]
         else:
             no, parts, steps = self.work_order(item, it["sku"], qty, day, ready, note, lambda n, no: [done(no)])
             said = [f"Work order {no}: make {qty:g} of {it['sku']}, {parts} materials and {steps} operations", f"Starts {day}, due {ready}"]
@@ -357,6 +364,9 @@ class Supply(Places):
             off.append((f"UPDATE CASCADE_Stock_Levels SET Qty_OnHand = Qty_OnHand - {qty!r} WHERE Stock_ID = {whole(stock)}", 1))
         outs = lambda n: [(i, here, q, c, "TR", n) for i, q, c in lines]  # noqa: E731
         self.taken(outs(1), day)            # refused here, before anything is saved
+        whose = self.firms_of()
+        if whose[here] != whose[there]:     # the goods change hands, so both companies' books say it (cascade_company.py)
+            return self.send_over(here, there, names, lines, skus, day, arrive, carrier, freight)
         no = self.number("Stock_Transfers", "Transfer_Number", "TR", day)
         load = self.number("Loads", "Load_Number", "LD", day) if carrier is not None else None
 
@@ -392,10 +402,10 @@ class Supply(Places):
 
     def arrived(self, transfer, day=None):
         """All of a transfer is put on the shelves it was sent to."""
-        found = self.ask(f"SELECT Transfer_Number, Status, Ship_Date, Arrive_Date, To_Warehouse_ID FROM CASCADE_Stock_Transfers WHERE Transfer_ID = {transfer}")
+        found = self.ask(f"SELECT Transfer_Number, Status, Ship_Date, Arrive_Date, To_Warehouse_ID, From_Company_ID FROM CASCADE_Stock_Transfers WHERE Transfer_ID = {transfer}")
         if not found:
             raise Refused(f"There is no transfer {transfer}")
-        no, state, sent, expected, there = found[0]
+        no, state, sent, expected, there, seller = found[0]
         if state != "SENT":
             raise Refused(f"Transfer {no} is {state}, so it cannot arrive now")
         there, day = whole(there), self.dated(day or as_day(expected))
@@ -403,6 +413,8 @@ class Supply(Places):
             raise Refused(f"It cannot arrive on {day}, before it left on {sent}")
         goods = [(whole(i), num(q), num(c), sku) for i, q, c, sku in self.ask(
             f"SELECT l.Item_ID, l.Qty_Sent, i.Standard_Cost, i.SKU FROM CASCADE_Transfer_Lines l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Transfer_ID = {transfer} ORDER BY l.Line_Number")]
+        if whole(seller):
+            return self.arrived_over(transfer, no, whole(seller), there, goods, day)
         todo = self.put(there, [(i, q) for i, q, _c, _s in goods])
         todo += self.moves(transfer, day, there, [(i, q, c) for i, q, c, _s in goods])
         # a lot keeps its number on the road. It is in no bin until it is put away

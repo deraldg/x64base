@@ -10,14 +10,14 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py or cascade_scheduling.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py or cascade_company.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_scheduling import Scheduler  # noqa: E402  (also puts the kit on the path)
+from cascade_company import Group  # noqa: E402  (also puts the kit on the path)
 from cascade_pay_rules import week_of  # noqa: E402
 from company_kit import app_desk  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
@@ -26,7 +26,7 @@ from company_kit.steps import Refused  # noqa: E402
 
 class Desk(app_desk.Desk):
     firm, motto, small = "Cascade", "A made-up company, for learning", ""
-    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START")
+    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO")
 
     def __init__(self, office, asked, papers):
         super().__init__(office, asked, papers)
@@ -94,12 +94,12 @@ class Desk(app_desk.Desk):
             "ORDER": lambda: do.order(self.need("PLANNED", "planned order"), self.date("DAY")),
             "SEND": lambda: do.send(self.need("FROM", "warehouse they leave"), self.need("TO", "warehouse they go to"), self.some(),
                                     self.day_of("DAY"), self.date("ARRIVE"), self.key("CARRIER"), self.number("FREIGHT")),
-            "REQUEST": lambda: do.request(self.need("WHO", "person asks"), self.some(), self.day_of("DAY"), self.date("NEEDED")),
+            "REQUEST": lambda: do.request(self.need("WHO", "person asks"), self.some(), self.day_of("DAY"), self.date("NEEDED"), self.key("FIRM")),
             "APPROVE": lambda: do.approve(self.need("REQUEST", "request"), self.need("WHO", "person approves it"), self.date("DAY")),
             "RECEIVE": lambda: do.receive(self.need("LINE", "line of an order"), self.number("QTY"), self.number("REJECTED", 0.0), self.key("INSPECTOR"), self.key("PLACE"), self.date("DAY")),
             "INVOICE": lambda: do.invoice(self.need("PO", "order"), self["NUMBER"], self.amount("AMOUNT"), self.day_of("DAY")),
             "PAY": lambda: do.pay(self.need("INVOICE", "invoice"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.date("DAY"), bool(self["ANYWAY"])),
-            "SELL": lambda: do.sell(self.need("CUSTOMER", "customer"), self.some(), self.day_of("DAY"), self.date("WANTED"), self.key("REP"), bool(self["ANYWAY"])),
+            "SELL": lambda: do.sell(self.need("CUSTOMER", "customer"), self.some(), self.day_of("DAY"), self.date("WANTED"), self.key("REP"), bool(self["ANYWAY"]), self.key("FIRM")),
             "SHIP": lambda: do.ship(self.need("ORDER", "order"), self.key("LINE"), self.number("QTY"), self.key("PLACE"), self.key("CARRIER"), self["NUMBER"], self.date("DAY")),
             "BILL": lambda: do.bill(self.need("ORDER", "order"), self.date("DAY")),
             "PAID": lambda: do.paid(self.need("INVOICE", "invoice"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.date("DAY")),
@@ -133,9 +133,15 @@ class Desk(app_desk.Desk):
             "COPYWEEK": lambda: do.copy_week(self.day_of("DAY"), self.day_of("TO")),
             "TRAINED": lambda: do.trained(self.need("WHO", "person"), self["COURSE"], self.need("CENTER", "work center"), self.day_of("DAY"), self.date("UNTIL")),
             "CALENDAR": lambda: self.week(self.day_of("DAY"), [f"The week of {week_of(self.day_of('DAY'))} is open as a page"]),
+            "COMPANY": lambda: do.add_company(self["CODE"], self["NAME"], self.need("CURRENCY", "currency"), self["TAXNO"]),
+            "SITE": lambda: do.add_site(self.need("FIRM", "company"), self["CODE"], self["NAME"], self["CITY"]),
+            "STORE": lambda: do.add_warehouse(self.need("SITE", "site"), self["CODE"], self["NAME"], self.key("WHO")),
+            "RATE": lambda: do.add_rate(self.need("CURRENCY", "currency"), self.day_of("DAY"), self.amount("RATE"), bool(self["ANYWAY"])),
+            "RATES": lambda: do.bring_rates(self["FILE"], self.date("DAY"), bool(self["ANYWAY"])),
+            "MONEY": lambda: do.use_money(self.key("CUSTOMER"), self.key("VENDOR"), self.need("CURRENCY", "currency"), self.day_of("DAY")),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
         }
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Scheduler, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Group, ERP.parents[1]))

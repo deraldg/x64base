@@ -66,7 +66,9 @@ def script(step, day, lasts, keys):
     if step.entry:
         module, ref, about, lines = step.entry
         side = lambda way: ", ".join(text(max(way * c, 0) / 100) for _a, c in lines)  # noqa: E731
-        save = [f"VAR a = {{{', '.join(str(a) for a, _c in lines)}}}", f"VAR d = {{{side(1)}}}", f"VAR c = {{{side(-1)}}}", f'VAR said = GLPOST("{day}", "{module}", "{ref}", "{about}", $a, $d, $c, {len(lines)})']
+        firm = getattr(step, "company", None)      # the steps of V1's Today list have none
+        post = f"GLPOSTFOR({firm}, " if firm else "GLPOST("
+        save = [f"VAR a = {{{', '.join(str(a) for a, _c in lines)}}}", f"VAR d = {{{side(1)}}}", f"VAR c = {{{side(-1)}}}", f'VAR said = {post}"{day}", "{module}", "{ref}", "{about}", $a, $d, $c, {len(lines)})']
     free = [x for t in tables for x in (f"SELECT CASCADE_{t}", "ROLLBACK", "TABLE OFF", "UNLOCK ALL")]      # whatever still waits is dropped. After a commit nothing does
     return put, fields, save, free
 
@@ -83,6 +85,7 @@ class Step:
 
     def __init__(self):
         self.sets, self.new, self.entry = [], [], None
+        self.company = None                 # whose books the entry is in. None: these tables have no companies
         self.placed = False                 # True: it says itself which bins and lots change
 
     def change(self, table, key, n, **to):

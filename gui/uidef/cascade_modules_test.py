@@ -91,8 +91,15 @@ if len(sys.argv) > 1:
                 for f, v in now.get(int(r[0]) if isinstance(r[0], float) else 0, {}).items():
                     r[out[0].index(f)] = value(str(v))
             return out
-        wrong = [t for t in old if put_right(t) + more[t] != rows(tmp / "v2" / f"{t}.csv")]
+        def without(t):
+            """V2's rows without the fields V2 adds to V1's tables, which come last."""
+            n = len(g.fields_of(t.removeprefix("CASCADE_"))) if t.removeprefix("CASCADE_") in g.ADDED else 0
+            return [r[:len(r) - n] for r in rows(tmp / "v2" / f"{t}.csv")]
+        wrong = [t for t in old if put_right(t) + more[t] != without(t)]
         check(len(old) == 43 and not wrong, f"{len(old)} tables and reports of V1 have V1's values, keys and all, but for the first payday, and {sum(map(bool, more.values()))} have rows of V2's own after them", ", ".join(wrong[:5]))
+
+        empty = [t for t in g.ADDED if any("" in r[len(r) - len(g.fields_of(t)):] for r in rows(tmp / "v2" / f"CASCADE_{t}.csv"))]
+        check(not empty, f"the fields V2 adds to {len(g.ADDED)} of those tables have a value in every row", ", ".join(empty))
 
         said = run(engine, tmp / "gl.dts", at + ["DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"])
         check("OK:" in said and "REFUSED" not in said, "the books are in the same tables, and the ledger's own check finds nothing wrong", said[-400:])

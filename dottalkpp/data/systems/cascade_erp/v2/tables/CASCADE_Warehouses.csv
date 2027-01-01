@@ -1,0 +1,5 @@
+Warehouse_ID,Warehouse_Code,Warehouse_Name,Location,Manager_ID,Site_ID
+1,MAIN,Main Inventory,Eugene Plant A,9,1
+2,QA,Quality Hold,Eugene Plant A,5,1
+3,SHIP,Shipping Staging,Eugene Dock,9,1
+4,VAN,Vancouver,Vancouver,,2
