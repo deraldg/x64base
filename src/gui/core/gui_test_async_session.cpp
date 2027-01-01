@@ -198,6 +198,15 @@ int main(int argc, char** argv) {
                  "GUI locale normalization did not handle Italian environment-style locale")) {
         return EXIT_FAILURE;
     }
+    // One list of codes with the engine: what SET LANGUAGE reads as German is German here
+    // too; a language without Workbench texts, or none at all, is English.
+    for (const auto& [typed, want] : {std::pair("de-AT", "de"), std::pair("de_AT.UTF-8", "de"), std::pair("de.UTF-8", "de"),
+                                      std::pair("italiano", "it"), std::pair("pt-PT", "pt-BR"), std::pair("nl_BE@euro", "nl"),
+                                      std::pair("ja", "en-US"), std::pair("C", "en-US"), std::pair("en-GB", "en-US"), std::pair("", "en-US")}) {
+        if (!require(dottalk::gui::normalize_locale(typed) == want, std::string("GUI locale of \"") + typed + "\" is not " + want)) {
+            return EXIT_FAILURE;
+        }
+    }
     if (!require(dottalk::gui::is_gui_message_locale_supported("it"),
                  "GUI available locales did not include Italian")) {
         return EXIT_FAILURE;

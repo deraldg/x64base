@@ -10,24 +10,13 @@
 #include "gui/core/localization.hpp"
 
 #include "gui/core/generated_gui_messages.hpp"
+#include "help/helpdata_messages.hpp"
 
-#include <cctype>
 #include <cstdlib>
 #include <sstream>
 
 namespace dottalk::gui {
 namespace {
-
-std::string lower_ascii(std::string value) {
-    for (char& ch : value) {
-        if (ch == '_') {
-            ch = '-';
-            continue;
-        }
-        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-    }
-    return value;
-}
 
 const generated::GuiMessageSeed* find_text(GuiTextId id) {
     for (const auto& row : generated::k_gui_message_seed) {
@@ -84,35 +73,16 @@ GuiTextId severity_id(Severity severity) {
 
 } // namespace
 
+// Which codes there are, and which other spellings mean one, is the engine's list
+// (dottalk::helpdata::normalize_locale); there is no second one here. A language
+// the Workbench has no texts for shows in English.
 std::string normalize_locale(std::string_view locale) {
-    std::string lowered = lower_ascii(std::string(locale));
-    const auto dot = lowered.find('.');
-    if (dot != std::string::npos) {
-        lowered.resize(dot);
-    }
-    if (lowered == "default" || lowered.empty()) {
-        return "en-US";
-    }
-    if (lowered == "en" || lowered == "en-us" || lowered == "enus") {
-        return "en-US";
-    }
-    if (lowered == "es" || lowered == "es-es" || lowered == "es-mx") {
-        return "es";
-    }
-    if (lowered == "fr" || lowered == "fr-fr" || lowered == "fr-ca") {
-        return "fr";
-    }
-    if (lowered == "de" || lowered == "de-de") {
-        return "de";
-    }
-    if (lowered == "it" || lowered == "it-it") {
-        return "it";
-    }
-    if (lowered == "pt" || lowered == "pt-br" || lowered == "pt-pt") {
-        return "pt-BR";
-    }
-    if (lowered == "nl" || lowered == "nl-nl" || lowered == "nl-be") {
-        return "nl";
+    // LANG on Linux: de_AT.UTF-8 or ca_ES@euro. What follows is not the language.
+    const std::string code = helpdata::normalize_locale(std::string(locale.substr(0, locale.find_first_of(".@"))));
+    for (const auto* known : generated::k_gui_message_locales) {
+        if (code == known) {
+            return code;
+        }
     }
     return "en-US";
 }

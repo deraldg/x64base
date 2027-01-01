@@ -35,6 +35,7 @@ Chinook sample store by Luis Rocha (MIT): designed screens over the tables of
 | `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
 | `Theme` | `GREENBAR`: its colors, see "Themes" | the same | the same |
+| `Language`, `Region`, `Time_Zone` | empty, see "Language, region and time zone" | the same | the same |
 
 `Title`, `About`, `Keys`, `Indexes`, `Captions` and `Work` are the rest;
 `gui/uidef/uidef_app.hpp` says what every column means.
@@ -172,6 +173,23 @@ a theme, do the same with `HOUSE_Themes.csv` and `apps/house_themes.dts`. An app
 keeps the themes it has, like its menu: to try a color, change the copy with `REPLACE` and
 reload the page or start the app again; to get the shipped ones, delete `HOUSE_Themes.dbf` from the copy's `dbf`
 folder and start the app or the page. `-Check` says when an app names a theme that is not there.
+
+## Language, region and time zone
+
+Three optional pieces an app can have, each on its own (owner "agree and accept al" 2027-01-01 PT).
+The app's row names the ones it has, as it names a theme. Empty means that the app has not got the
+piece, and looks as it always did. Every row is empty today: the columns and their check are here
+first, and **no app reads them yet**.
+
+| Column | What it can be |
+| --- | --- |
+| `Language` | `auto`, or a language that `SET LANGUAGE` has texts for: `en-US`, `es`, `fr`, `de`, `it`, `pt-BR` or `nl` |
+| `Region` | `auto`, or a language and a country, such as `de-DE`: how dates and numbers look |
+| `Time_Zone` | `auto`, `UTC`, or a zone's IANA name, such as `America/Los_Angeles` |
+
+`auto` takes it from the person's computer or browser. `-Check` says when a value is none of these.
+For a region it looks only at how the code is written, and for a zone it asks the system's own list
+of zones. A solution's own `HOUSE_Apps.dbf` made before these columns still works.
 
 ## Input forms that do a step
 
