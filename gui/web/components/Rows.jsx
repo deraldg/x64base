@@ -8,7 +8,7 @@
 // status: experimental
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useShell } from './Shell.jsx';
+import { useShell } from './context.js';
 
 const STEPS = { ArrowDown: 1, ArrowUp: -1, PageDown: 20, PageUp: -20, Home: -Infinity, End: Infinity };
 
@@ -23,7 +23,7 @@ const STEPS = { ArrowDown: 1, ArrowUp: -1, PageDown: 20, PageUp: -20, Home: -Inf
  */
 export function Rows({ id = 'rows', label, data, selected, onSelect, current = true, busy = false, empty, selector, preset, children }) {
   const { columns, rows, total, limit } = data;
-  const { count, setRow, setPlace, setTarget, openForm, last } = useShell();
+  const { count, setRow, setPlace, setTarget, openForm, last, t } = useShell();
   const { edit } = data;
   const body = useRef(null);
   const rest = useRef(null);
@@ -46,10 +46,12 @@ export function Rows({ id = 'rows', label, data, selected, onSelect, current = t
     if (!current) return undefined;
     setRow(rows[selected] ?? null);
     const all = total === rows.length;
-    const of = all ? count(total) : `${count(rows.length)} shown, ${total === null ? 'and there are more' : `${count(total)} in all`}`;
-    setPlace(selected < 0 ? `${of}${all ? (total === 1 ? ' row' : ' rows') : ''}` : `Row ${count(selected + 1)} of ${of}`);
+    const many = { n: count(rows.length), all: count(total ?? 0), at: count(selected + 1) };
+    setPlace(all ? (selected >= 0 ? t('Row {at} of {all}', many) : total === 1 ? t('1 row') : t('{n} rows', many))
+      : total === null ? (selected < 0 ? t('{n} shown, and there are more', many) : t('Row {at} of {n} shown, and there are more', many))
+      : selected < 0 ? t('{n} shown, {all} in all', many) : t('Row {at} of {n} shown, {all} in all', many));
     return () => { setRow(null); setPlace(''); };
-  }, [current, selected, rows, total, count, setRow, setPlace]);
+  }, [current, selected, rows, total, count, setRow, setPlace, t]);
 
   useEffect(() => {
     if (!current || !setTarget) return undefined;
@@ -99,7 +101,7 @@ export function Rows({ id = 'rows', label, data, selected, onSelect, current = t
               <td role="presentation" colSpan={columns.length || 1}>
                 {!rows.length && <p>{empty}</p>}
                 {children}
-                {!children && total !== rows.length && <p>The first {count(limit)} rows are shown. This page reads no further.</p>}
+                {!children && total !== rows.length && <p>{t('The first {n} rows are shown. This page reads no further.', { n: count(limit) })}</p>}
               </td>
             </tr>
           )}

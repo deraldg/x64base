@@ -28,7 +28,7 @@ SUITE = Path(__file__).resolve().parents[2] / "docs/maintenance/lanes/dot_langua
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 ERROR = re.compile(r"DOT: (\S+):(\d+): error (\w+): (.+)")
 # Not built yet: the check must refuse these programs and name the part.
-LATER = {"row_class": "CLASS", "row_changed": "CLASS", "field_clash": "CLASS", "inherit": "CLASS", "campus": "CLASS",
+LATER = {"row_class": "CLASS", "row_changed": "CLASS", "field_clash": "CLASS",
          "bicycle": "WALK", "shared_part": "WALK", "tree_loop": "WALK", "tree_depth": "WALK",
          "transaction": "TRANSACTION", "transaction_nested": "TRANSACTION"}
 
@@ -313,6 +313,219 @@ ENDFUNC
         file("other.prg", "DOT 1.0\n? y\n")
         got = dot("LOCAL x = \"SECRET\"\nPUBLIC y = 2\nDO scope\nDO other\n")
         check("locals and globals stay", [] if not any("SECRET" in g for g in got) and "error DOT_NAME_UNKNOWN" in got[-1] else ["seen"], "\n".join(got))
+
+        # ---- classes ---------------------------------------------------------------
+        counter = """CLASS Base
+DATA n = 1
+DATA list = {1}
+PROPERTY Twice = THIS.n * 2
+METHOD Init(n)
+THIS.n = n
+ENDMETHOD
+METHOD Add(k)
+THIS.n = THIS.n + k
+RETURN THIS
+ENDMETHOD
+METHOD Down(k)
+IF k > 0
+RETURN THIS.Down(k - 1)
+ENDIF
+RETURN "bottom"
+ENDMETHOD
+METHOD Same(o)
+RETURN o.n
+ENDMETHOD
+METHOD Touch(o)
+o.n = 0
+ENDMETHOD
+METHOD Fail()
+RETURN 1 / 0
+ENDMETHOD
+ENDCLASS
+CLASS Middle INHERITS Base
+DATA more = THIS.n + 1
+ENDCLASS
+CLASS Last INHERITS Middle
+DATA n = 7
+PROPERTY Twice = "twice " + STR(THIS.more, 2)
+METHOD Add(k)
+SUPER.Add(k * 10)
+RETURN THIS
+ENDMETHOD
+METHOD Oops()
+RETURN SUPER.Nowhere()
+ENDMETHOD
+ENDCLASS
+"""
+        gives("objects", ["5 10 {Base}", "12", "25 twice  2 {Last}", "1 {array:2}"],
+              'LOCAL a = Base(5)\n? a.n, a.Twice, a\na.Add(3).Add(4)\n? a.n\nLOCAL b = Last(5)\nb.Add(2)\n? b.n, b.Twice, b\n'
+              'LOCAL c = Base(1)\nLOCAL l = c.list\nl[1] = {1, 2}\n? c.n, c.list[1]\n' + counter)
+        gives("what an object refuses", ["DOT_MEMBER", "DOT_MEMBER", "DOT_MEMBER", "DOT_MEMBER", "DOT_MEMBER", "DOT_READ_ONLY", "DOT_READ_ONLY", "DOT_READ_ONLY",
+                                         "FUNC_PARAM_COUNT", "FUNC_PARAM_COUNT", "DOT_NULL_OBJECT", "DOT_DIVIDE_ZERO", "DOT_MEMBER", "FUNC_DEPTH", "bottom", "5"],
+              "LOCAL a = Base(5)\nLOCAL b = Last(6)\nLOCAL z\n" + "".join(caught(t) for t in (
+                  "? a.Nope", "? a.Nope()", "? a.Add", "? a.n()", "a.Nope = 1", "a.n = 1", "a.Twice = 1", "a.Touch(b)", "a = Base()", "a.Add()", "z.Add(1)", "a.Fail()",
+                  "b.Oops()", "? a.Down(1000)", "? a.Down(999)", "? b.Same(a)")) + counter)
+        gives("SUPER in DATA is the parent of its own class", ["one"], 'LOCAL o = C()\n? o.d\nCLASS A\nMETHOD m()\nRETURN "one"\nENDMETHOD\nENDCLASS\n'
+              'CLASS B INHERITS A\nDATA d = SUPER.m()\nMETHOD m()\nRETURN "two"\nENDMETHOD\nENDCLASS\nCLASS C INHERITS B\nENDCLASS\n')
+        gives("a class itself has no members", ["DOT_MEMBER", "DOT_MEMBER"], caught("? Base.n") + caught("? Base.Find(1)") + counter)
+        gives("an error says where", ["DOT: probe.prg:28: error DOT_DIVIDE_ZERO: Division by zero."], "LOCAL a = Base(1)\na.Fail()\n" + counter)
+        refused = lambda got: [m and m[1] + ":" + m[2] + ":" + m[3] for m in map(ERROR.fullmatch, got)]
+        def refuses(name, want, text):
+            got = dot(text)
+            check(name, [] if refused(got) == want else [f"expected {want!r}"], "\n".join(got))
+        refuses("names of members", ["probe.prg:4:FUNC_NAME_CONFLICT", "probe.prg:9:FUNC_NAME_CONFLICT", "probe.prg:10:FUNC_NAME_CONFLICT"],
+                "CLASS A\nDATA x\nPROPERTY x = 1\nMETHOD m()\nENDMETHOD\nENDCLASS\nCLASS B INHERITS A\nDATA m\nPROPERTY x = 2\nENDCLASS\n")
+        refuses("places of THIS and SUPER", ["probe.prg:2:DOT_CONTEXT", "probe.prg:3:DOT_CONTEXT", "probe.prg:6:DOT_SYNTAX", "probe.prg:10:DOT_CONTEXT"],
+                "? THIS.x\n? SUPER.f()\nCLASS A\nMETHOD m()\nRETURN SUPER\nENDMETHOD\nENDCLASS\nFUNCTION f()\nRETURN THIS\nENDFUNC\n")
+        refuses("parts of a class for later", ["probe.prg:2:DOT_NOT_BUILT"], "CLASS B\nTREE KEY ID PARENT UP\nENDCLASS\n")
+        refuses("places of TABLES and Workspace", ["probe.prg:2:DOT_CONTEXT", "probe.prg:5:FUNC_REDEFINE_BUILTIN"],
+                "CLASS A\nTABLES STUDENTS\nENDCLASS\nCLASS Workspace\nENDCLASS\n")
+
+        # ---- workspace classes -------------------------------------------------------
+        campus = """CLASS Campus INHERITS Workspace
+TABLES STUDENTS
+DATA Least
+DATA First = THIS.Count()
+PROPERTY Now = THIS.Count()
+METHOD Init(least)
+THIS.Least = least
+ENDMETHOD
+METHOD Count()
+LOCAL g = THIS.Least
+LOCAL q = QUERY
+SELECT SID FROM STUDENTS WHERE GPA >= :g OR :g IS NULL
+ENDQUERY
+RETURN q.Count
+ENDMETHOD
+METHOD Enrolled()
+LOCAL q = QUERY
+SELECT SID FROM ENROLL
+ENDQUERY
+RETURN q.Count
+ENDMETHOD
+METHOD Fail()
+USING WORKSPACE inner
+RETURN 1 / 0
+ENDUSING
+ENDMETHOD
+ENDCLASS
+CLASS Full INHERITS Campus
+TABLES ENROLL
+ENDCLASS
+"""
+        enrolled = str(sum(1 for _ in open(SUITE / "tables" / "ENROLL.csv", encoding="utf-8")) - 1)
+        left("a workspace class", ["C {Campus} 3 2 2", "STUDENTS {Table}", "SQL_42S02"],
+             'USING WORKSPACE c = Campus(3.5)\n? c.Name, c, c.First, c.Now, c.Count()\n? c.Tables("students").Name, c.Tables("STUDENTS")\n' + caught("c.Enrolled()") + "ENDUSING\n" + campus)
+        left("a workspace class with a parent", [enrolled + " 2"], "USING WORKSPACE c = Full(3.5)\n? c.Enrolled(), c.Now\nENDUSING\n" + campus)
+        # STUDENTS is not open in w, so each call must go to c and come back.
+        left("methods run in their own workspace", ["2 2 " + enrolled, "DOT_DIVIDE_ZERO", "SQL_42S02", enrolled],
+             "USING WORKSPACE c = Full(3.5)\nUSING WORKSPACE w UNDER c\n? c.Now, c.Count(), c.Enrolled()\n" + caught("c.Fail()")
+             + caught("LOCAL q = QUERY\nSELECT SID FROM STUDENTS\nENDQUERY") + "OPEN TABLES ENROLL\n? Ask(c)\nENDUSING\nENDUSING\n"
+             "FUNCTION Ask(c)\nRETURN c.Enrolled()\nENDFUNC\n" + campus)
+        left("a method that fails, and nothing catches it", ["DOT: probe.prg:30: error DOT_DIVIDE_ZERO: Division by zero."],
+             "USING WORKSPACE c = Full(3.5)\nUSING WORKSPACE w\nc.Fail()\nENDUSING\nENDUSING\n" + campus)
+        left("a closed workspace class", ["DOT_CLOSED"] * 6, 'LOCAL k, t\nUSING WORKSPACE c = Campus(3)\nk = c\nt = c.Tables("STUDENTS")\nENDUSING\n'
+             + "".join(caught(x) for x in ("? k.Least", "? k.Name", "? k.Now", '? k.Tables("STUDENTS")', "? t.Name", "USING WORKSPACE w UNDER k\nENDUSING")) + campus)
+        left("what a workspace class refuses", ["DOT_TABLE_NOT_OPEN", "DOT_TYPE", "FUNC_PARAM_COUNT", "DOT_READ_ONLY", "DOT_MEMBER", "DOT_MEMBER", "DOT_CONTEXT"],
+             "USING WORKSPACE c = Campus(3)\n" + "".join(caught(x) for x in ('? c.Tables("ENROLL")', "? c.Tables(1)", "? c.Tables()", "c.Name = 1", "? c.Nope", "? c.Tables", "? Campus(1)"))
+             + "ENDUSING\n" + campus)
+        left("a workspace class that cannot start", ["FUNC_PARAM_COUNT", "DOT_TABLE_MISSING", "DOT_DIVIDE_ZERO", "DOT_TYPE", "DOT_TYPE"],
+             "".join(caught(f"USING WORKSPACE c = {x}\n? 1\nENDUSING") for x in ("Campus()", "Lost()", "Bad()", "Plain()", "5"))
+             + campus + "CLASS Lost INHERITS Workspace\nTABLES STUDENTS, NOWHERE\nENDCLASS\nCLASS Bad INHERITS Campus\nMETHOD Init()\nRETURN 1 / 0\nENDMETHOD\nENDCLASS\n"
+             "CLASS Plain\nENDCLASS\n")
+        left("Tables of a plain workspace", ["ENROLL", "DOT_TABLE_NOT_OPEN"], using + '? w.Tables("ENROLL").Name\n' + caught('? w.Tables("NOTED")') + "ENDUSING\n")
+        # A ring of objects, and a long chain of them: both go away.
+        gives("many objects", ["60000", "end"], """LOCAL head
+FOR i = 1 TO 60000
+head = Link(head, i)
+head.Ring()
+ENDFOR
+? head.Number
+head = NULL
+LOCAL chain
+FOR i = 1 TO 60000
+chain = Link(chain, i)
+ENDFOR
+? "end"
+CLASS Link
+DATA Next
+DATA Number
+DATA Me
+METHOD Init(next, number)
+THIS.Next = next
+THIS.Number = number
+ENDMETHOD
+METHOD Ring()
+THIS.Me = THIS
+THIS.Next = NULL
+ENDMETHOD
+ENDCLASS
+""")
+
+        # ---- REQUIRE ---------------------------------------------------------------
+        file("lib.prg", 'DOT 1.0\nREQUIRE "more.prg"\n' + "CLASS Box INHERITS Thing\nMETHOD Show()\nRETURN Helper(total)\nENDMETHOD\nENDCLASS\n")
+        file("more.prg", 'DOT 1.0\nREQUIRE "lib.prg"\nCLASS Thing\nDATA v = 3\nMETHOD Fail()\nRETURN 1 / 0\nENDMETHOD\nENDCLASS\nFUNCTION Helper(x)\nRETURN x + 1\nENDFUNC\n')
+        gives("REQUIRE", ["3 42", "DOT_DIVIDE_ZERO more.prg 6"],
+              'REQUIRE "lib.prg"\nREQUIRE "more"\nPUBLIC total = 41\nLOCAL b = Box()\n? b.v, b.Show()\nTRY\nb.Fail()\nCATCH e\n? e.Code, e.File, e.Line\nENDTRY\n')
+        (scripts / "parts").mkdir()
+        file("parts/a.prg", 'DOT 1.0\nREQUIRE "b.prg"\n')
+        file("parts/b.prg", 'DOT 1.0\nFUNCTION beside()\nRETURN "beside"\nENDFUNC\n')
+        gives("REQUIRE looks beside its file", ["beside"], 'REQUIRE "scripts/parts/a.prg"\n? beside()\n')
+        file("acts.prg", 'DOT 1.0\n? "RAN"\nLOCAL x = 1\nFUNCTION g()\nRETURN mine\nENDFUNC\n')
+        refuses("a required file with statements", ["acts.prg:2:DOT_CONTEXT", "acts.prg:3:DOT_CONTEXT", "acts.prg:5:DOT_NAME_UNKNOWN"], 'REQUIRE "acts.prg"\nLOCAL mine = 1\n')
+        file("twice.prg", "DOT 1.0\nFUNCTION f()\nENDFUNC\n")
+        refuses("one name in two files", ["twice.prg:2:FUNC_NAME_CONFLICT"], 'REQUIRE "twice.prg"\nFUNCTION f()\nENDFUNC\n')
+        refuses("a required file is missing", ["probe.prg:2:DOT_FILE_MISSING"], 'REQUIRE "nowhere.prg"\n? "RAN"\n')
+        refuses("a required file is DotScript", ["plain.dts:1:DOT_SYNTAX"], 'REQUIRE "plain.dts"\n')
+        file("odd.prg", 'DOT 1.0\n? "abc\n')
+        refuses("a required file is not understood", ["odd.prg:2:DOT_SYNTAX"], 'REQUIRE "odd.prg"\n')
+
+        # An object of another program runs the code of its own program.
+        file("maker.prg", """DOT 1.0
+PARAMETERS box
+PUBLIC g = 5
+box[1] = Maker()
+? box[1].Use(1), box[2].Use(1)
+FUNCTION Help()
+RETURN "maker"
+ENDFUNC
+CLASS Maker
+DATA mine
+METHOD Use(x)
+g = THIS
+RETURN Help()
+ENDMETHOD
+METHOD Fail()
+RETURN 1 / 0
+ENDMETHOD
+ENDCLASS
+""")
+        gives("objects between programs", ["maker caller", "maker {Maker}", "DOT_DIVIDE_ZERO maker.prg 16"], """LOCAL box = {0, Own()}
+DO maker WITH box
+? box[1].Use(1), box[1]
+TRY
+box[1].Fail()
+CATCH e
+? e.Code, e.File, e.Line
+ENDTRY
+FUNCTION Help()
+RETURN "caller"
+ENDFUNC
+CLASS Own
+METHOD Use(x)
+RETURN Help()
+ENDMETHOD
+ENDCLASS
+""")
+        file("old.dts", '? "OLD"\n')
+        said = dot("DO old\n")
+        check("DO says that it fell back to .dts", [] if any("old.dts" in g for g in said) and said[-1] == "OLD" else ["no notice"], "\n".join(said))
+
+        file("guest.prg", "DOT 1.0\nPARAMETERS c\nUSING WORKSPACE w\n? c.Count()\nENDUSING\n")
+        left("a workspace object in another program", ["2"], "USING WORKSPACE c = Campus(3.5)\nDO guest WITH c\nENDUSING\n" + campus)
+        file("closer.dts", "WORKSPACE CLOSE\n")
+        got = dot("USING WORKSPACE c = Campus(3.5)\nDO closer\n" + caught("? c.Count()") + "ENDUSING\n? 7\n" + campus)
+        check("a script closes the workspace", [] if got[-2:] == ["SQL_42S02", "7"] else ["wrong end"], "\n".join(got))
 
         # 1,001 calls in both languages together, and 17 files inside each other.
         file("count.dts", "FUNCTION down($n)\nIF $n > 0\nRETURN down($n - 1) + 1\nENDIF\nRETURN 0\nENDFUNC\n")

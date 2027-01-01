@@ -639,6 +639,18 @@ bool dotscript_active() { return g_dotscript_depth > 0; }
 // provenance: MDO-377G v1.1 shell transcript service source patch with usage-contract update.
 // @dottalk.contract.end
 
+// DO and RUN say so when a name without an ending fell back to .dts (AIF-220).
+// Informational only; it does not change ERROR_STATUS.
+static void print_fallback_notice(const std::string& spec, const std::filesystem::path& resolved, const std::string& verb)
+{
+    if (!prg_first_verb(verb) || std::filesystem::path(spec).has_extension() ||
+        upper_copy(resolved.extension().string()) != ".DTS") return;
+    std::string notice = cli::cmdout::message_text(
+        dottalk::helpdata::MessageId::DoFallbackToDts, {{"name", spec}, {"path", resolved.string()}});
+    if (verb == "RUN" && notice.rfind("DO", 0) == 0) notice.replace(0, 2, "RUN");
+    std::cout << notice << "\n";
+}
+
 // One running script or Dot program, after shell_script_push.
 struct RunningScript {
     RunningScript() { ++g_dotscript_depth; ++sqlsel::script_depth; }
@@ -802,15 +814,7 @@ static void run_script_command(DbArea& area, std::istringstream& args, const std
                   << (transcript_append ? " (append)" : " (write)") << "\n";
     }
 
-    if (prg_first_verb(verb) && !std::filesystem::path(file_spec).has_extension() &&
-        upper_copy(resolved->extension().string()) == ".DTS") {
-        // Informational only; it does not change ERROR_STATUS.
-        std::string notice = cli::cmdout::message_text(
-            dottalk::helpdata::MessageId::DoFallbackToDts,
-            {{"name", file_spec}, {"path", resolved->string()}});
-        if (verb == "RUN" && notice.rfind("DO", 0) == 0) notice.replace(0, 2, "RUN");
-        std::cout << notice << "\n";
-    }
+    print_fallback_notice(file_spec, *resolved, verb);
 
     if (trace_for_this_run) {
         std::cout << "DOTSCRIPT TRACE: resolved: " << resolved->string() << "\n";
@@ -835,6 +839,14 @@ static void run_script_command(DbArea& area, std::istringstream& args, const std
 }
 
 #if DOTTALK_COMPONENT_DOT
+std::filesystem::path dottalk::dot::find_required(const std::string& spec, const std::filesystem::path& from)
+{
+    const bool pushed = shell_script_push(from, true, nullptr);   // no: `from` is the program that runs
+    const auto resolved = resolve_existing_script_path(spec, nullptr, "DO");
+    if (pushed) shell_script_pop();
+    return resolved.value_or(std::filesystem::path());
+}
+
 // DO in a Dot program (rules DL91 to DL98). What goes wrong is an error in Dot.
 void dottalk::dot::run_do(const std::string& spec, bool with, std::vector<Value> values)
 {
@@ -846,6 +858,7 @@ void dottalk::dot::run_do(const std::string& spec, bool with, std::vector<Value>
     const bool dot_program = dottalk::dotprogram::is_dot_program(*resolved);
     if (with && !dot_program) raise(MessageId::DotCrossing, {{"what", "WITH"}});
     if (!shell_script_push(*resolved, true, nullptr)) raise(MessageId::DotFileRunning, {{"file", spec}});
+    print_fallback_notice(spec, *resolved, "DO");
     const RunningScript running;
     if (dot_program) {
         run_called_file(*resolved, std::move(values));

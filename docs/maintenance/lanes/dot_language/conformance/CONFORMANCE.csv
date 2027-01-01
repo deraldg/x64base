@@ -54,3 +54,5 @@ globals_stay,3,engine,"A second Dot program, a .dts and the prompt do not see th
 builtins,3,engine,"NULL in gives NULL out; a wrong kind is DOT_TYPE; the count is checked",,DL106,"Cases in src/tests/test_dot_programs_cli.py"
 nesting,3,engine,"DOT_NESTING past 64, without a crash on a 1 MB stack",,DL107,"Cases in src/tests/test_dot_programs_cli.py"
 row_kinds,3,engine,"Each column type arrives as its Dot kind",,DL108,"Cases in src/tests/test_dot_programs_cli.py"
+members,4,engine,"Two members of one name are FUNC_NAME_CONFLICT; SUPER alone is DOT_SYNTAX",,DL59 DL60 DL110,"Cases in src/tests/test_dot_programs_cli.py"
+objects_cross,4,engine,"An object runs the code of its own program; rings of objects do not use up memory",,DL97 DL111,"Cases in src/tests/test_dot_programs_cli.py"

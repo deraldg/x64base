@@ -379,6 +379,15 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL59 [new]** `THIS` and `SUPER` outside a class are `DOT_CONTEXT`.
 - **DL60 [new]** A missing member is `DOT_MEMBER`. Any member of NULL is
   `DOT_NULL_OBJECT`.
+- **DL110 [new]** In a class and its parents, one name is one kind of member.
+  Two members of one name in a class, or a method named like a parent's `DATA`,
+  are `FUNC_NAME_CONFLICT`. A class may give a parent's `DATA` another starting
+  value, and replace its `PROPERTY`. The starting values are worked out parents
+  first. `SUPER` stands only before a method call: alone it is `DOT_SYNTAX`.
+- **DL111 [new]** An object that a program got from another program runs the code
+  of the program that defines its class, also after that program has ended. Its
+  globals are NULL by then (DL104). An object is freed when no program can reach
+  it, also when objects point at each other in a circle.
 
 ### Row classes: FOR TABLE
 
@@ -423,13 +432,20 @@ DOT: <file>:<line>: error <id>: <message>
   however the block is left.
 - **DL71 [brief]** `USING WORKSPACE c = Campus()` does the same with a workspace
   class and opens its `TABLES`. Inside the block `c`, or `Term` above, is the
-  workspace object.
+  workspace object. `TABLES` of a parent class are opened first, and then the
+  starting values are worked out and `INIT` runs, in the new workspace [new].
+  `TABLES` in a class that does not inherit from `Workspace` is `DOT_CONTEXT`, and
+  a program cannot define a class `Workspace` itself [new].
 - **DL72 [new]** A workspace class can be made only in a `USING` line
   (`DOT_CONTEXT`), so none can be left open by accident.
 - **DL73 [brief]** Tables are reached by name, `c.Tables("STUDENTS")`, never by
-  a work area number. After the workspace closes, the workspace object and its
+  a work area number. One that is not open there is `DOT_TABLE_NOT_OPEN` [new].
+  `c.Name` is the name of the workspace, and it and `Tables` are also there for
+  `Term`, unless a class has members of its own with these names [new]. After the workspace closes, the workspace object and its
   table objects give `DOT_CLOSED`.
 - **DL74 [new]** A method of a workspace class runs in its own workspace.
+  So do its properties. The caller is back in its own workspace, folders and work
+  area afterwards, also after an error.
 - **DL75 [new]** `OPEN TABLES` is allowed only inside `USING` (`DOT_CONTEXT`).
 - **DL76 [brief]** Workspaces nest up to 32 deep, the engine's limit. One more is
   `DOT_WORKSPACE_LIMIT`.
@@ -529,6 +545,9 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL99 [new]** `REQUIRE "campus.prg"` loads the functions and classes of
   another Dot file. That file may contain definitions only (`DOT_CONTEXT`). Each
   file is loaded once, and two definitions of one name are `FUNC_NAME_CONFLICT`.
+  It is found as `DO` finds one, from the folder of the file that requires it. It
+  sees the globals of the program, but not the variables at the top of another
+  file. Its errors carry its own name and line.
 
 ## 15. For the owner
 
@@ -562,21 +581,24 @@ a `.prg` is checked.
 
 ### What runs in the engine today (AIF-224)
 
-| Part of build step 3 | State |
+| Part | State |
 | --- | --- |
 | The language by itself: variables, functions, loops, arrays, dates, NULL, `TRY`, built-ins, globals | Runs |
 | `QUERY`, `FOR EACH` over a result, `USING WORKSPACE`, `OPEN TABLES` | Runs |
 | `DO ... WITH`, `PARAMETERS`, and errors that cross to and from DotScript | Runs |
+| Classes with one parent, `DATA`, `PROPERTY`, methods, `SUPER`, and `REQUIRE` | Runs |
+| Workspace classes: `INHERITS Workspace`, `TABLES`, `USING WORKSPACE c = Campus()`, `c.Tables(...)` | Runs |
+| Classes over a table: `FOR TABLE`, `TREE` | Refused |
+| `WALK`, `TRANSACTION` | Refused |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
 built yet is refused by the check with `DOT_NOT_BUILT`, and nothing in it runs.
 `?` prints a date in the built-in form of DL105, because the options above it
-are not in the engine yet. Three limits of queries today: every memo is copied,
-without the budget of DL68; `c.Tables(...)` is refused when it is reached,
-because table objects come with classes; and SQLSEL itself drops blanks at the
-start of a text that the select list works out, as in `SELECT UPPER(:name)`. The code is in `src/dot`; the engine core is not
-changed.
+are not in the engine yet. Two limits of queries today: every memo is copied,
+without the budget of DL68, and SQLSEL itself drops blanks at the
+start of a text that the select list works out, as in `SELECT UPPER(:name)`.
+The code is in `src/dot`; the engine core is not changed.
 
 ## 16. Error ids
 
@@ -624,6 +646,7 @@ that raises them is built:
 | `DOT_FILE_MISSING` | run | `There is no program or script {file}.` |
 | `DOT_FILE_RUNNING` | run | `{file} is running already and cannot start itself again.` |
 | `DOT_FILE_LIMIT` | run | `{file} cannot start: {limit} programs and scripts are running inside each other already.` |
+| `DOT_TABLE_NOT_OPEN` | run | `{table} is not open in workspace {name}.` |
 | `DOT_NOT_BUILT` | check | `{word} is part of Dot, and this build does not include it yet.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
 | `TREE_DEPTH` | run | `The tree is deeper than the limit of {limit}.` |
@@ -687,3 +710,7 @@ copied.
   code of an SQL error in DL53, and four error ids.
 - 2027-01-01 PT: added while building `DO`: three error ids, and the details in
   DL91, DL93, DL94, DL97 and DL98.
+- 2027-01-01 PT: added while building plain classes: DL110 and DL111, and how
+  `REQUIRE` finds a file in DL99.
+- 2027-01-01 PT: added while building workspace classes: `DOT_TABLE_NOT_OPEN`, and
+  details in DL71, DL73 and DL74.

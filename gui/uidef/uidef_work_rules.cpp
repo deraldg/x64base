@@ -16,6 +16,7 @@
 #include <set>
 
 #include "uidef_rows.hpp"
+#include "uidef_words.hpp"
 
 namespace uidef::work {
 namespace {
@@ -43,7 +44,7 @@ Forms read(const std::string& path, const std::function<bool(const std::string&)
             if (id.empty()) { out.problems.push_back("A row has no Form_ID, so it is left out."); continue; }
             Form f{id, r.at("caption"), r.at("help"), r.at("preset"), {}};
             if (f.title.empty()) f.title = id;
-            if (f.button.empty()) f.button = "Do it";
+            if (f.button.empty()) f.button = uidef::words::tr("Do it");
             if (!out.all.emplace(id, std::move(f)).second) out.problems.push_back("There are two forms " + id + "; the second is left out.");
         }
     static const std::set<std::string> kKinds = {"choice", "text", "number", "date", "check"};

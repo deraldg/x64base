@@ -48,8 +48,11 @@
 //   Language, Region, Time_Zone  three optional pieces (owner 2027-01-01 PT): the value
 //                 is where the app starts, and empty = the app has not got the piece.
 //                 auto = from the person's computer or browser; else one such as it,
-//                 de-DE and America/Los_Angeles. They are checked here; no program
-//                 reads them yet. A table made before them is still read
+//                 de-DE and America/Los_Angeles. They are checked here. No program
+//                 reads Time_Zone yet. A table made before them is still read
+//   Words         the table of the app's own words in other languages, in words/ of its
+//                 Folder: its title, menu, captions and help, a row for each text and
+//                 language. Empty = they stay English. For an app with a Language only
 #pragma once
 
 #include <string>
@@ -62,7 +65,7 @@ namespace uidef::app {
 struct App {
     std::string id, title, about, program, folder, tables, table_list, keys, indexes, captions, menu,
         screens, work, first_action, first_target, theme,
-        language, region, time_zone;
+        language, region, time_zone, words;
 };
 
 struct Apps {
@@ -90,6 +93,20 @@ std::vector<std::string> piece_problems(const App& app);
 
 // Where the table of its work forms is; empty when Work is.
 std::string work_path(const App& app, const std::string& data_root);
+
+// The app's own words: a row for each text and language. problems: rows that are left out.
+struct Word { std::string english, language, text; };
+struct Words {
+    std::vector<Word> all;
+    std::vector<std::string> problems;
+    std::string error;   // why the table cannot be used; empty = it can
+};
+std::string words_path(const App& app, const std::string& data_root);   // empty when Words is
+Words read_words(const std::string& path);
+Words plan_words(std::vector<Word> rows);   // the rules alone
+// The texts of the app that have no row in some language, and the rows no text uses, a sentence each.
+std::vector<std::string> words_missing(const Words& words, const std::vector<std::string>& texts);
+std::vector<std::string> words_unused(const Words& words, const std::vector<std::string>& texts);
 
 // The names in Table_List.
 std::vector<std::string> table_list(const App& app);

@@ -418,7 +418,7 @@ public:
     std::string status(std::uint64_t recno) override {
         if (recno > 0 && recno <= rows_.size()) cur_ = recno;
         const std::string where = "LIVE  [" + name_ + "]  ";
-        return where + (error_.empty() && rows_.empty() ? "no rows" : error_.empty() ? "row " + std::to_string(cur_) + " / " + std::to_string(rows_.size()) : error_);
+        return where + (error_.empty() && rows_.empty() ? uidef::words::tr("no rows") : error_.empty() ? uidef::words::tr("row {n} / {all}", {{"n", std::to_string(cur_)}, {"all", std::to_string(rows_.size())}}) : error_);
     }
 
     bool field_text(const std::string& field, std::string& value, char& type) override {
@@ -516,9 +516,9 @@ public:
     uidef::data::OpenTable open_table(const std::string& name) override {
         uidef::data::OpenTable t;
         xbase::XBaseEngine* eng = shell_engine();
-        if (!eng) { t.error = "No engine."; return t; }
+        if (!eng) { t.error = uidef::words::tr("No engine."); return t; }
         for (const auto& have : tables()) if (upper(have) == upper(trim(name))) t.table = have;
-        if (t.table.empty()) { t.error = "There is no table " + name + " in this database."; return t; }
+        if (t.table.empty()) { t.error = uidef::words::tr("There is no table {table} in this database.", {{"table", name}}); return t; }
         t.slot = area_of(t.table);
         if (t.slot < 0) {
             const int at = eng->currentArea();
@@ -535,7 +535,7 @@ public:
             eng->selectArea(at);
             t.slot = area_of(t.table);
             if (t.slot < 0) {
-                t.error = said.empty() ? "Could not open " + t.table + ". The app's log says why." : said;
+                t.error = said.empty() ? uidef::words::tr("Could not open {table}. The app's log says why.", {{"table", t.table}}) : said;
                 return t;
             }
             opened_[t.slot] = 0;
@@ -575,6 +575,7 @@ public:
                 ds = cli::fielddisp::describe_fields(*a);
                 std::string src;
                 (void)dottalk::display::overlay_all(*a, ds, src);
+                uidef::words::own_fields(ds);
             }
         } catch (...) { ds.clear(); }
         return ds;
@@ -607,7 +608,7 @@ public:
             const std::filesystem::path file(area.filename());
             const auto dir = std::filesystem::absolute(file).parent_path();
             const auto declared = cli::ddlrel::read_table_relations(dir.parent_path(), dir, file.stem().string());
-            if (!declared.error.empty()) return "could not be checked, the table's links are unreadable: " + declared.error;
+            if (!declared.error.empty()) return uidef::words::tr("could not be checked, the table's links are unreadable: {why}", {{"why", declared.error}});
             it = links_.emplace(handle, std::vector<uidef::rules::Link>{}).first;
             for (const auto& r : declared.items)
                 if (upper(r.enforce) == "HARD" && r.on.size() == 1)
@@ -633,9 +634,9 @@ public:
                 look.decode_field = [](xbase::DbArea&, int, const std::string& stored) { return stored; };
                 const auto rows = sqlsel::execute_select(look, uidef::rules::parent_sql(other.logicalName(), key.name, literal));
                 if (rows.rows.ok) p.found = !rows.rows.rows.empty();
-                else p.error = rows.diagnostics.empty() ? std::string("the look-up failed.") : rows.diagnostics.front().text;
+                else p.error = rows.diagnostics.empty() ? uidef::words::tr("the look-up failed.") : rows.diagnostics.front().text;
             }
-        } else p.error = parent.table + " has no field " + link.parent_field + ".";
+        } else p.error = uidef::words::tr("{table} has no field {field}.", {{"table", parent.table}, {"field", link.parent_field}});
         close_table(parent.slot);
         return p;
     }
@@ -647,10 +648,10 @@ public:
                                       const std::string& field) override {
         uidef::data::EditField f;
         xbase::XBaseEngine* eng = shell_engine();
-        if (!eng || slot < 0) { f.error = "No engine."; return f; }
+        if (!eng || slot < 0) { f.error = uidef::words::tr("No engine."); return f; }
         auto& area = eng->area(slot);
         f.field1 = field_number(area, field);
-        if (!f.field1 || !record) { f.error = "No such field or record."; return f; }
+        if (!f.field1 || !record) { f.error = uidef::words::tr("No such field or record."); return f; }
         // Asking about a cell leaves the app's selected table as it was: the
         // default form asks for every field of the row it shows.
         const BackTo selected(eng, true);
@@ -663,7 +664,7 @@ public:
         f.error = fv.error;
         f.editable = fv.editable;
         f.reason = fv.editable ? std::string()
-                 : (fv.edit_reason.empty() ? std::string("This field cannot be edited here.")
+                 : (fv.edit_reason.empty() ? uidef::words::tr("This field cannot be edited here.")
                                            : fv.edit_reason);
         if (f.editable) {
             f.reason = unique_code(slot, area, f.field_name);
@@ -678,7 +679,7 @@ public:
     std::string edit_stage(int slot, const uidef::data::EditField& field,
                            const std::string& value) override {
         xbase::XBaseEngine* eng = shell_engine();
-        if (!eng || slot < 0) return "No engine.";
+        if (!eng || slot < 0) return uidef::words::tr("No engine.");
         dottalk::workbench::FieldEdit ed;
         ed.slot = slot; ed.field1 = field.field1; ed.handle = field.handle;
         ed.record = field.record; ed.field_name = field.field_name;
@@ -694,7 +695,7 @@ public:
     // all of them or none, as the server's transaction does.
     std::string edit_finish(int slot, bool commit) override {
         xbase::XBaseEngine* eng = shell_engine();
-        if (!eng || slot < 0) return "No engine.";
+        if (!eng || slot < 0) return uidef::words::tr("No engine.");
         int n = 0;
         std::vector<cli::commit::GroupMember> tables;
         for (int i = 0; i < xbase::MAX_AREA; ++i) {
@@ -704,7 +705,7 @@ public:
             tables.push_back({&eng->area(i), i});
         }
         if (tables.empty()) return uidef::data::nothing_to(commit);
-        if (sqlsel::transaction_active()) return "End the active SQL transaction first.";
+        if (sqlsel::transaction_active()) return uidef::words::tr("End the active SQL transaction first.");
         const BackTo selected(eng, true);
         cli::commit::GroupCommitResult done;
         const std::string said = quietly([&] {
@@ -717,9 +718,9 @@ public:
         });
         if (!commit) return uidef::rules::finished(false, n);
         const std::string why = said.empty() ? done.error : said;
-        if (!done.committed) return "Commit failed, nothing was written and your changes are still here: " + why;
+        if (!done.committed) return uidef::words::tr("Commit failed, nothing was written and your changes are still here: {why}", {{"why", why}});
         if (done.applied_bad || !done.error.empty())
-            return "Committed, but " + std::to_string(done.applied_bad) + " row(s) are not in the table yet: " + why;
+            return uidef::words::tr("Committed, but {n} row(s) are not in the table yet: {why}", {{"n", std::to_string(done.applied_bad)}, {"why", why}});
         return uidef::rules::finished(true, n);
     }
 
@@ -755,10 +756,10 @@ public:
     uidef::data::EditField row_delete_begin(int slot, std::uint64_t record) override {
         uidef::data::EditField f;
         xbase::XBaseEngine* eng = shell_engine();
-        if (!eng || slot < 0) { f.error = "No engine."; return f; }
+        if (!eng || slot < 0) { f.error = uidef::words::tr("No engine."); return f; }
         auto& area = eng->area(slot);
-        if (!area.isOpen() || !record || record > area.recCount64()) { f.error = "That row is not there any more; refresh the grid."; return f; }
-        if (sqlsel::transaction_active()) { f.reason = "End the active SQL transaction first."; return f; }
+        if (!area.isOpen() || !record || record > area.recCount64()) { f.error = uidef::words::tr("That row is not there any more; refresh the grid."); return f; }
+        if (sqlsel::transaction_active()) { f.reason = uidef::words::tr("End the active SQL transaction first."); return f; }
         f.record = record;
         f.handle = area.areaHandle();
         const BackTo selected(eng, opened_.count(slot) != 0);
@@ -768,7 +769,7 @@ public:
         std::string text;
         const int key = area.primaryFieldIndex();
         if (key > 0) text = area.fields()[static_cast<std::size_t>(key - 1)].name + " " + trim(area.get(key));
-        else text = "record " + std::to_string(record);
+        else text = uidef::words::tr("record {n}", {{"n", std::to_string(record)}});
         int named = 0;
         for (int i = 1; i <= area.fieldCount() && named < 3; ++i) {
             if (i == key) continue;
@@ -778,7 +779,7 @@ public:
             if (v.empty()) continue;
             text += ", " + v; ++named;
         }
-        f.title = "Delete row";
+        f.title = uidef::words::tr("Delete row");
         f.text = text;
         f.editable = true;
         return f;
@@ -786,36 +787,36 @@ public:
 
     std::string row_delete(int slot, const uidef::data::EditField& row) override {
         xbase::XBaseEngine* eng = shell_engine();
-        if (!eng || slot < 0) return "No engine.";
+        if (!eng || slot < 0) return uidef::words::tr("No engine.");
         auto& area = eng->area(slot);
-        if (!area.isOpen() || area.areaHandle() != row.handle) return "The table was reopened; refresh the grid.";
-        if (!row.record || row.record > area.recCount64()) return "That row is not there any more; refresh the grid.";
+        if (!area.isOpen() || area.areaHandle() != row.handle) return uidef::words::tr("The table was reopened; refresh the grid.");
+        if (!row.record || row.record > area.recCount64()) return uidef::words::tr("That row is not there any more; refresh the grid.");
         const BackTo selected(eng, opened_.count(slot) != 0);
         eng->selectArea(slot);
         // workbench_session.cpp Action::TableCommand "delete", same steps.
         if (!dottalk::table::is_enabled(slot)) { std::istringstream on("ON"); cmd_TABLE_BUFFER(area, on); }
-        if (!dottalk::table::is_enabled(slot)) return "Could not enable the table buffer.";
+        if (!dottalk::table::is_enabled(slot)) return uidef::words::tr("Could not enable the table buffer.");
         area.gotoRec64(row.record);
         const std::string said = quietly([&] { (void)shell_execute_line(area, "DELETE"); });
         if (!(dottalk::table::Table(*eng, slot).overlay_for(row.record).flags & dottalk::table::CHANGE_DELETE))
-            return said.empty() ? std::string("Delete was not buffered.") : said;
+            return said.empty() ? uidef::words::tr("Delete was not buffered.") : said;
         return {};
     }
 
     uidef::data::NewRow row_add_begin(int slot) override {
         uidef::data::NewRow r;
         xbase::XBaseEngine* eng = shell_engine();
-        if (!eng || slot < 0) { r.error = "No engine."; return r; }
+        if (!eng || slot < 0) { r.error = uidef::words::tr("No engine."); return r; }
         auto& area = eng->area(slot);
-        if (!area.isOpen()) { r.error = "The table is not open."; return r; }
+        if (!area.isOpen()) { r.error = uidef::words::tr("The table is not open."); return r; }
         const int key = area.primaryFieldIndex();
         if (key <= 0) {
-            r.reason = "A new row for " + area.logicalName() + " cannot be typed in here. This button works only for a table "
-                       "whose numbers the engine gives out by itself.\n\nIf the app has a form that adds one, use the form.";
+            r.reason = uidef::words::tr("A new row for {table} cannot be typed in here. This button works only for a table whose numbers the engine gives out by itself.", {{"table", area.logicalName()}}) +
+                       "\n\n" + uidef::words::tr("If the app has a form that adds one, use the form.");
             return r;
         }
         r.key = area.fields()[static_cast<std::size_t>(key - 1)].name;
-        if (sqlsel::transaction_active()) { r.reason = "End the active SQL transaction first."; return r; }
+        if (sqlsel::transaction_active()) { r.reason = uidef::words::tr("End the active SQL transaction first."); return r; }
         if (const auto n = staged(slot); n.here + n.elsewhere) {
             r.reason = uidef::rules::finish_first(n.here + n.elsewhere);
             return r;
@@ -854,7 +855,7 @@ public:
             break;
         }
         if (!added_recno_)
-            return said.empty() ? std::string("The row was not added.")
+            return said.empty() ? uidef::words::tr("The row was not added.")
                                 : uidef::sqllit::plain_refusal(said, nr.fields, nr.captions);
         added_key_ = key;
         return {};
@@ -886,8 +887,8 @@ public:
 #ifdef UIDEF_HOST_IN_TREE
     std::string step_aside() override {
         xbase::XBaseEngine* eng = shell_engine();
-        if (!eng) return "No engine.";
-        if (sqlsel::transaction_active()) return "End the active SQL transaction first.";
+        if (!eng) return uidef::words::tr("No engine.");
+        if (sqlsel::transaction_active()) return uidef::words::tr("End the active SQL transaction first.");
         aside_.clear();
         int n = 0;
         for (int i = 0; i < xbase::MAX_AREA; ++i) {
@@ -898,7 +899,7 @@ public:
         }
         if (n) {
             aside_.clear();
-            return "Commit or roll back the " + std::to_string(n) + " staged change(s) first. This step writes to the same tables.";
+            return uidef::words::tr("Commit or roll back the {n} staged change(s) first. This step writes to the same tables.", {{"n", std::to_string(n)}});
         }
         close_all();
         return {};
@@ -906,7 +907,7 @@ public:
 
     std::string come_back() override {
         xbase::XBaseEngine* eng = shell_engine();
-        if (!eng) return "No engine.";
+        if (!eng) return uidef::words::tr("No engine.");
         std::string wrong;
         for (const auto& [slot, file] : aside_) {
             try {
@@ -914,14 +915,14 @@ public:
                 eng->area(slot).open(file);
                 cli::index_upkeep::report(cli::index_upkeep::attach_for_upkeep(eng->area(slot)));   // as the host opened it
             } catch (const std::exception& e) {
-                wrong += (wrong.empty() ? "" : "\n") + file + " could not be opened again: " + e.what();
+                wrong += (wrong.empty() ? "" : "\n") + uidef::words::tr("{file} could not be opened again: {why}", {{"file", file}, {"why", e.what()}});
             }
         }
         aside_.clear();
         relations_api::clear_all_relations();
         attach(std::vector<uidef::data::Relation>(relations_), anchor_);
         home();
-        return wrong.empty() ? wrong : wrong + "\nStart the app again.";
+        return wrong.empty() ? wrong : wrong + "\n" + uidef::words::tr("Start the app again.");
     }
 #endif
 

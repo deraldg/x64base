@@ -41,7 +41,7 @@ int main() {
     check(!uidef::app::find(apps, "nobody"), "an app that is not there is not found");
     if (!cascade || !students) return 1;
     const auto columns = uidef::app::columns(*students);
-    check(columns.size() == 19 && columns[0].second == "students" && columns[15].first == "Theme" && columns[18].first == "Time_Zone",
+    check(columns.size() == 20 && columns[0].second == "students" && columns[15].first == "Theme" && columns[18].first == "Time_Zone" && columns[19].second == "STUDENT_App_Words",
           "a launcher gets every column by name");
 
     const App* foxpro = uidef::app::find(apps, "foxpro");
@@ -85,7 +85,7 @@ int main() {
     check(said([](App& a) { a.screens = "screens/A"; }).find("Screens is a table's name") != std::string::npos, "a table of screens that is a path");
     check(uidef::app::screens_path(*students, "d").empty() && foxpro && uidef::app::screens_path(*foxpro, "d") == "d/systems/student_app/screens/STUDENTS_Form.dbf", "where the table of screens is");
     check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
-    for (const App& a : apps.all) check(a.language.empty() && (a.region.empty() || a.id == "students") && a.time_zone.empty(), a.id + " has no language or time zone yet, and only the student app a region");
+    for (const App& a : apps.all) check((a.id == "students" ? a.language == "auto" && a.region == "auto" : a.language.empty() && a.region.empty()) && a.time_zone.empty(), a.id + ": only the student app has a language and a region, both the computer's");
     for (const auto& [l, r, z] : {std::tuple("auto", "auto", "auto"), std::tuple("it", "de-DE", "America/Los_Angeles"), std::tuple("pt-BR", "zh-Hant-TW", "UTC")})
         check(said([&](App& a) { a.language = l; a.region = r; a.time_zone = z; }).empty(), std::string("right pieces: ") + l + " " + r + " " + z);
     check(said([](App& a) { a.language = "xx"; }).find("no language \"xx\". It can be auto, de, en-US, es") != std::string::npos, "a language that is not there");
@@ -95,6 +95,16 @@ int main() {
         check(said([&](App& a) { a.region = wrong; }).find("Region must be") != std::string::npos, std::string("a wrong region: ") + wrong);
     for (const char* wrong : {"Pacific", "America/Los Angeles", "/UTC", "+8"})
         check(said([&](App& a) { a.time_zone = wrong; }).find("Time_Zone must be") != std::string::npos, std::string("a wrong time zone: ") + wrong);
+    check(students->words == "STUDENT_App_Words" && uidef::app::words_path(*students, "d") == "d/systems/student_app/words/STUDENT_App_Words.dbf" && uidef::app::words_path(*foxpro, "d").empty(), "where the app's own words are");
+    check(said([](App& a) { a.words = "words/A"; }).find("Words is a table's name") != std::string::npos, "a table of words that is a path");
+    check(said([](App& a) { a.language.clear(); }).find("Words: only an app with a Language") != std::string::npos, "words without a language");
+    {
+        const auto w = uidef::app::plan_words({{"Room", "de", "Raum"}, {"Room", "de", "Zimmer"}, {"Room", "xx", "?"}, {"Room", "de-AT", "Raum"}, {"Room", "fr", ""}, {"Gone", "es", "Ido"}});
+        check(w.all.size() == 2 && w.problems.size() == 4 && w.problems[0].find("another row has the same") != std::string::npos, "wrong rows of words are named and left out");
+        const auto missing = uidef::app::words_missing(w, {"Room", "", "Room"}), unused = uidef::app::words_unused(w, {"Room"});
+        check(missing.size() == 1 && missing[0] == "Words: \"Room\" is not translated to es, fr, it, nl, pt-BR.", "a text without a translation is named: " + (missing.empty() ? std::string() : missing[0]));
+        check(unused.size() == 1 && unused[0].find("\"Gone\"") != std::string::npos, "a translation that nothing says is named");
+    }
     check(said([](App& a) { a.title.clear(); }).find("Title is empty") != std::string::npos, "no title");
 
     const std::string themes = std::string(HOUSE_APPS_DBF).replace(std::string(HOUSE_APPS_DBF).rfind("HOUSE_Apps"), 10, "HOUSE_Themes");
@@ -123,6 +133,8 @@ int main() {
     const auto with = uidef::prefs::read(prefs_at, {"Region"});
     check(with.problems.empty() && with.rows.size() == 7 && with.rows[5].id == "REGION" && with.rows[6].id == "DATE_FORMAT" && with.rows[6].choices.size() == 7,
           "an app with a region has two lines more");
+    const auto spoken = uidef::prefs::read(prefs_at, {"Language"});
+    check(spoken.problems.empty() && spoken.rows.size() == 6 && spoken.rows[5].id == "LANGUAGE", "an app with a language has one line more");
     check(prefs.rows.size() == 5 && prefs.rows[2].choices == decltype(prefs.rows[2].choices){{"light", "Light"}, {"dark", "Dark"}} && prefs.rows[2].unset == "System default",
           "a row says its choices, and the words for none");
     check(uidef::prefs::read("NOPE.dbf").error.find("There is no table of preferences") == 0, "no table of preferences");

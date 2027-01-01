@@ -26,10 +26,13 @@
 #include "uidef_data.hpp"
 #include "uidef_date_text.hpp"
 #include "uidef_grid.hpp"
+#include "uidef_words_wx.hpp"
 
 extern "C" void uidef_host_dress(wxWindow* top);
 
 namespace uidef::work {
+using uidef::words::tr;
+using uidef::words::trw;
 namespace {
 
 namespace fs = std::filesystem;
@@ -86,7 +89,7 @@ public:
             if (f.kind == "choice") made = b.list = new wxComboBox(pane, wxID_ANY, wxEmptyString, wxDefaultPosition, wide);
             else if (f.kind == "check") made = b.check = new wxCheckBox(pane, wxID_ANY, wxEmptyString);
             else made = b.line = new wxTextCtrl(pane, wxID_ANY, wxEmptyString, wxDefaultPosition, f.kind == "text" ? wide : wxSize(FromDIP(150), -1));
-            if (f.kind == "date") b.line->SetHint("YYYY-MM-DD");
+            if (f.kind == "date") b.line->SetHint(trw("YYYY-MM-DD"));
             made->SetName(text(f.name));
             made->SetToolTip(text(f.help));
             auto* caption = new wxStaticText(pane, wxID_ANY, text(f.caption + (f.needed ? " *" : "")));
@@ -118,9 +121,9 @@ public:
         auto* row = new wxBoxSizer(wxHORIZONTAL);
         do_ = new wxButton(this, wxID_ANY, text(form.button));
         do_->SetName("work.do");
-        try_ = new wxButton(this, wxID_ANY, "Try it, save nothing");
+        try_ = new wxButton(this, wxID_ANY, trw("Try it, save nothing"));
         try_->SetName("work.try");
-        auto* close = new wxButton(this, wxID_CANCEL, "Close");
+        auto* close = new wxButton(this, wxID_CANCEL, trw("Close"));
         row->Add(do_, 0, wxRIGHT, 8);
         row->Add(try_, 0, wxRIGHT, 8);
         row->AddStretchSpacer();
@@ -220,7 +223,7 @@ private:
         if (b.check) return b.check->GetValue() ? "Y" : "";
         const std::string v = one_line(std::string((b.list ? b.list->GetValue() : b.line->GetValue()).utf8_str()));
         const std::string& name = b.field->caption;
-        if (v.empty()) { if (b.field->needed) why = name + " is needed."; return v; }
+        if (v.empty()) { if (b.field->needed) why = tr("{field} is needed.", {{"field", name}}); return v; }
         if (b.list) {
             const auto at = std::find(b.shown.begin(), b.shown.end(), v);
             if (at != b.shown.end()) return b.values[static_cast<std::size_t>(at - b.shown.begin())];
@@ -230,15 +233,16 @@ private:
             for (std::size_t i = 0; i < b.shown.size(); ++i)
                 if (text(b.shown[i]).Lower().Contains(text(v).Lower())) like.push_back(i);
             if (like.size() == 1) return b.values[like.front()];
-            why = name + ": " + (like.empty() ? "nothing in the list is called \"" : std::to_string(like.size()) + " in the list have \"") + v + "\". Pick one.";
+            why = tr(like.empty() ? "{field}: nothing in the list is called \"{value}\". Pick one." : "{field}: {n} in the list have \"{value}\". Pick one.",
+                     {{"field", name}, {"value", v}, {"n", std::to_string(like.size())}});
             return v;
         }
         if (b.field->kind == "number") {
             char* end = nullptr;
             (void)std::strtod(v.c_str(), &end);
-            if (*end) why = name + " must be a number.";
+            if (*end) why = tr("{field} must be a number.", {{"field", name}});
         }
-        if (b.field->kind == "date" && !uidef::datetext::is_day(v)) why = name + " must be a day such as 2026-01-15.";
+        if (b.field->kind == "date" && !uidef::datetext::is_day(v)) why = tr("{field} must be a day such as 2026-01-15.", {{"field", name}});
         return v;
     }
 
@@ -264,12 +268,12 @@ private:
         fs::create_directories(room, ec);
         const fs::path request = room / "request.txt", answer = room / "answer.txt";
         fs::remove(answer, ec);
-        if (std::ofstream out(request, std::ios::binary); !(out << ask.str())) { say("The request could not be written to " + request.string() + "."); return; }
+        if (std::ofstream out(request, std::ios::binary); !(out << ask.str())) { say(tr("The request could not be written to {file}.", {{"file", request.string()}})); return; }
         if (const std::string why = data_.step_aside(); !why.empty()) { say(why); return; }
         uidef::grid::hold(true);       // no list is read while the tables are closed
         do_->Disable();
         try_->Disable();
-        say("Working...");
+        say(tr("Working..."));
         Update();
         const wxLongLong began = wxGetUTCTimeMillis();
         wxString err;
@@ -305,8 +309,8 @@ private:
             if (!first_line.empty() && first_line.back() == '\r') first_line.pop_back();
         }
         if (first_line.empty()) {
-            say("The step did not answer, so look at the lists before you do it again.\n\nIt ran: " + python + "\n" + setup_.program +
-                "\n(ended with " + std::to_string(code) + ")" + (back.empty() ? "" : "\n\n" + back));
+            say(tr("The step did not answer, so look at the lists before you do it again.") + "\n\n" + tr("It ran: {program}", {{"program", python + "\n" + setup_.program}}) +
+                "\n" + tr("(ended with {code})", {{"code", std::to_string(code)}}) + (back.empty() ? "" : "\n\n" + back));
             uidef::grid::read_all_again();
             return;
         }

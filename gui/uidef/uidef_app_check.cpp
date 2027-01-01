@@ -33,8 +33,13 @@
 #include <cctype>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <string>
+
+#include <nlohmann/json.hpp>
+
+#include "help/helpdata_messages.hpp"
 
 const std::vector<uidef::menu::Screen>& uidef_screens();       // generated, the Cascade app's
 const std::vector<uidef::menu::Screen>& uidef_sap_screens();   // generated, the pseudo-SAP app's
@@ -70,6 +75,25 @@ std::set<std::string> tables_built(const fs::path& folder) {
             out.insert(name.substr(0, name.size() - kEnd.size()));
     }
     return script ? out : std::set<std::string>();
+}
+
+// What the captions' files say about the fields of these tables: caption and help.
+// ponytail: a database with its own display catalog (Cascade) is not read here; no such app has Words yet.
+std::vector<std::string> field_words(const fs::path& folder, const std::set<std::string>& tables) {
+    static const std::string kEnd = ".display.json";
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = lower(it->path().filename().string());
+        if (name.size() <= kEnd.size() || name.compare(name.size() - kEnd.size(), kEnd.size(), kEnd) != 0 || !tables.count(name.substr(0, name.size() - kEnd.size()))) continue;
+        std::ifstream in(it->path());
+        const auto j = nlohmann::json::parse(in, nullptr, false);
+        if (!j.is_object() || !j.contains("fields")) continue;
+        for (const auto& f : j["fields"])
+            if (f.contains("display"))
+                for (const char* key : {"caption", "help"}) out.push_back(f["display"].value(key, std::string()));
+    }
+    return out;
 }
 
 } // namespace
@@ -201,6 +225,28 @@ int main(int argc, char** argv) {
     std::printf("Menu table: %s, %zu rows\n", menu.string().c_str(), table.rows.size());
     for (const auto& s : p.problems) std::printf("FIX   %s\n", s.c_str());
     for (const auto& s : advice(table.rows, screens)) std::printf("NOTE  %s\n", s.c_str());
+    // The app's own words: every text has a row in every language, and no two items of a
+    // translated menu share a letter.
+    if (const std::string shipped = uidef::app::words_path(*app, root); !shipped.empty()) {
+        const fs::path mine = copy.empty() ? fs::path() : fs::path(copy) / (app->words + ".dbf");
+        std::error_code ec;
+        const auto words = uidef::app::read_words(!mine.empty() && fs::is_regular_file(mine, ec) ? mine.string() : shipped);
+        auto texts = field_words(data / app->captions, tables);
+        texts.insert(texts.end(), {app->title, app->about});
+        for (const Row& r : table.rows) if (r.caption != "-") texts.insert(texts.end(), {r.caption, r.message});
+        auto wrong = words.problems;
+        if (!words.error.empty()) wrong.push_back("Words: " + words.error);
+        else for (const auto& s : uidef::app::words_missing(words, texts)) wrong.push_back(s);
+        for (const auto& s : wrong) { fix.push_back(s); std::printf("FIX   %s\n", s.c_str()); }
+        for (const auto& s : uidef::app::words_unused(words, texts)) std::printf("NOTE  %s\n", s.c_str());
+        for (const auto& l : dottalk::helpdata::available_locales()) {
+            auto rows = table.rows;
+            for (Row& r : rows) for (const auto& w : words.all) if (w.language == l && w.english == r.caption) { r.caption = w.text; break; }
+            for (const auto& s : advice(rows, {})) if (s.find("underlined letter") != std::string::npos && l != "en-US") std::printf("NOTE  In %s: %s\n", l.c_str(), s.c_str());
+        }
+    } else if (!app->language.empty()) {
+        std::printf("NOTE  This app has a Language and no Words, so its menu and its fields stay English.\n");
+    }
     fix.insert(fix.end(), p.problems.begin(), p.problems.end());
     if (!screens.empty() && std::any_of(fix.begin(), fix.end(),
                     [](const std::string& s) { return s.find("there is no screen") != std::string::npos; })) {

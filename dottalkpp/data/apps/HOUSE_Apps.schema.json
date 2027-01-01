@@ -26,6 +26,7 @@
     { "name": "Theme",        "type": "C", "length": 16,  "required": false },
     { "name": "Language",     "type": "C", "length": 16,  "required": false },
     { "name": "Region",       "type": "C", "length": 16,  "required": false },
-    { "name": "Time_Zone",    "type": "C", "length": 40,  "required": false }
+    { "name": "Time_Zone",    "type": "C", "length": 40,  "required": false },
+    { "name": "Words",        "type": "C", "length": 40,  "required": false }
   ]
 }

@@ -5750,6 +5750,32 @@ void leave(const Entered& entered) {
         workspace_origin_table().erase(entered.handle);
         ws::destroy(entered.handle);
     }
+    go_back(entered);
+}
+
+std::uint64_t current() { return xbase::workspace::current_handle(); }
+
+bool exists(std::uint64_t handle) { return xbase::workspace::exists(handle); }
+
+bool has_table(std::uint64_t handle, const std::string& name) {
+    return cli::find_open_area_in_workspace_ci(name, handle, "Dot Tables") != nullptr;
+}
+
+bool visit(std::uint64_t handle, Entered& out) {
+    namespace ws = xbase::workspace;
+    auto* eng = shell_engine();
+    const int area = workspace_entry_area(handle);
+    if (!eng || area < 0) return false;
+    out = {handle, ws::current_handle(), eng->currentArea()};
+    cli::workspace_roots_ensure_stamped(out.previous);
+    ws::set_current_handle(handle);
+    (void)cli::workspace_roots_apply_to_slots(handle);
+    (void)select_engine_area(area);
+    return true;
+}
+
+void go_back(const Entered& entered) {
+    namespace ws = xbase::workspace;
     const std::uint64_t back = ws::exists(entered.previous) ? entered.previous : ws::kDefaultHandle;
     ws::set_current_handle(back);
     (void)cli::workspace_roots_apply_to_slots(back);

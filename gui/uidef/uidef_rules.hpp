@@ -20,6 +20,7 @@
 
 #include "uidef_data.hpp"
 #include "uidef_sql_literal.hpp"
+#include "uidef_words.hpp"
 
 #include <cctype>
 #include <string>
@@ -35,7 +36,7 @@ using sqllit::detail::upper;
 // it is after that, because other tables name the row by it (owner 2026-12-24
 // PT, "not allowing edits on unique keys"). The apps' rule, not the engine's.
 inline std::string locked_code(const std::string& caption) {
-    return caption + " is set when the row is added and can't be changed.";
+    return words::tr("{field} is set when the row is added and can't be changed.", {{"field", caption}});
 }
 
 // The field's caption, or its name when the table stores none.
@@ -73,8 +74,8 @@ std::string no_such_parent(const std::vector<Link>& links, const std::string& fi
     for (const auto& link : links) {
         if (upper(link.field) != upper(field)) continue;
         const Parent p = ask(link, value);
-        if (!p.error.empty()) return "could not be checked: " + p.error;
-        if (!p.found) return value + " is not in " + p.table + ". Nothing was changed.";
+        if (!p.error.empty()) return words::tr("could not be checked: {why}", {{"why", p.error}});
+        if (!p.found) return words::tr("{value} is not in {table}. Nothing was changed.", {{"value", value}, {"table", p.table}});
     }
     return {};
 }
@@ -92,13 +93,13 @@ inline void add_form(data::NewRow& row, const std::vector<cli::fielddisp::FieldD
         row.required.push_back(d.required && d.default_value.empty() ? 1 : 0);
         row.defaults.push_back(d.default_value);
     }
-    if (row.fields.empty()) row.reason = "This table has no field a new row could be given here.";
+    if (row.fields.empty()) row.reason = words::tr("This table has no field a new row could be given here.");
 }
 
 // Why a row cannot be added while `staged` changes wait.
 inline std::string finish_first(int staged) {
-    return "Commit or roll back the " + std::to_string(staged) + " staged change(s) first. A new row is written at "
-           "once, because its key is made only when it is written.";
+    return words::tr("Commit or roll back the {n} staged change(s) first. A new row is written at once, because its key is made only when it is written.",
+                     {{"n", std::to_string(staged)}});
 }
 
 // The column and value lists of the new row's INSERT; what is wrong with the
@@ -110,7 +111,7 @@ std::string insert_lists(const data::NewRow& row, const std::vector<std::pair<st
     for (const auto& [field, typed] : values) {
         std::size_t i = 0;
         while (i < row.fields.size() && upper(row.fields[i]) != upper(field)) ++i;
-        if (i == row.fields.size()) return "Field " + field + " is not on this form.";
+        if (i == row.fields.size()) return words::tr("Field {field} is not on this form.", {{"field", field}});
         if (trim(typed).empty()) continue;
         std::string literal, error;
         if (!sqllit::to_literal(row.types[i], typed, literal, error)) return row.captions[i] + ": " + error;
@@ -118,14 +119,13 @@ std::string insert_lists(const data::NewRow& row, const std::vector<std::pair<st
         names += (names.empty() ? "" : ", ") + row.fields[i];
         literals += (literals.empty() ? "" : ", ") + literal;
     }
-    return names.empty() ? std::string("Fill in at least one field.") : std::string();
+    return names.empty() ? words::tr("Fill in at least one field.") : std::string();
 }
 
 // What Commit edits and Roll back say when they worked: both take every
 // change staged in the app, whichever window it was made in.
 inline std::string finished(bool commit, int changes) {
-    return commit ? "Committed " + std::to_string(changes) + " change(s)."
-                  : "Rolled back " + std::to_string(changes) + " change(s); nothing was written.";
+    return words::tr(commit ? "Committed {n} change(s)." : "Rolled back {n} change(s); nothing was written.", {{"n", std::to_string(changes)}});
 }
 
 } // namespace uidef::rules

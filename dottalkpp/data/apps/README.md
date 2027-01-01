@@ -35,7 +35,8 @@ Chinook sample store by Luis Rocha (MIT): designed screens over the tables of
 | `Menu` | `CASCADE_App_Menu` | `STUDENT_App_Menu` | the same |
 | `First_Action`, `First_Target` | `open.screen` SALES | `open.table` STUDENTS | empty: it starts on its form |
 | `Theme` | `GREENBAR`: its colors, see "Themes" | the same | the same |
-| `Language`, `Region`, `Time_Zone` | empty, see "Language, region and time zone" | the same | the same |
+| `Language`, `Region`, `Time_Zone` | empty, see "Language, region and time zone" | `auto`, `auto`, empty | empty |
+| `Words` | empty | `STUDENT_App_Words`: its menu and captions in other languages | empty |
 
 `Title`, `About`, `Keys`, `Indexes`, `Captions` and `Work` are the rest;
 `gui/uidef/uidef_app.hpp` says what every column means.
@@ -188,7 +189,7 @@ house app the person starts; on the web page the browser keeps it.
 
 | Column | What it says |
 | --- | --- |
-| `Pref_ID` | the setting: `TEXT_SIZE`, `THEME`, `LIGHT`, `GRID_LINES`, `ROW_SELECTOR`, `REGION` or `DATE_FORMAT` |
+| `Pref_ID` | the setting: `TEXT_SIZE`, `THEME`, `LIGHT`, `GRID_LINES`, `ROW_SELECTOR`, `LANGUAGE`, `REGION` or `DATE_FORMAT` |
 | `Ordinal`, `Caption`, `Message` | its place in the window, its words, and a line of help |
 | `Unset` | the words for "nothing picked", such as "Same as the app"; picking them puts the line back |
 | `Choices` | the other choices, as `value=words` with a semicolon between two: `light=Light; dark=Dark` |
@@ -206,8 +207,8 @@ over the one in its `dbf` folder, or start the app once with `-Reset`; the launc
 
 Three optional pieces an app can have, each on its own (owner "agree and accept al" 2027-01-01 PT).
 The app's row names the ones it has, as it names a theme. Empty means that the app has not got the
-piece, and looks as it always did. **Region is read**, and the student app has it. The other two
-columns and their check are here first: no app reads `Language` or `Time_Zone` yet.
+piece, and looks as it always did. **Language and Region are read**, and the student app has both. The
+column `Time_Zone` and its check are here first: no app reads it yet.
 
 | Column | What it can be |
 | --- | --- |
@@ -218,6 +219,57 @@ columns and their check are here first: no app reads `Language` or `Time_Zone` y
 `auto` takes it from the person's computer or browser. `-Check` says when a value is none of these.
 For a region it looks only at how the code is written, and for a zone it asks the system's own list
 of zones. A solution's own `HOUSE_Apps.dbf` made before these columns still works.
+
+### Language: the shared words
+
+An app with a `Language` says the words every app shares in that language: the buttons, messages, hints,
+the status line and the Preferences window, on the desktop and on the web page. Its Preferences window has
+one line more, **Language**. The web page changes at once, a desktop app when it starts again. The first of
+these that says something counts: the person's pick, the language of the app's row (`auto` is the
+computer's or the browser's own), English.
+
+What stays English: the app's own menus and field names, unless it has `Words` (next section), what the
+database engine and the SQL server answer, and the notes for the person who makes an app (`-Check`, and the lists of rows to fix).
+Windows' own file and print windows follow Windows.
+
+The words are the rows of `dottalkpp/data/messaging/app_messages.csv`, one for each text, with the English
+text as its key. So a text with no row shows in English. `{name}` is a place where the app puts a value.
+`source` says where the translation is from: `machine` was translated by Claude and **no native speaker has
+checked it**, which the Preferences window says too; `cldr` is a region's name from Unicode CLDR. After a
+change run
+
+```
+python tools/gui/generate_gui_messages.py
+python tools/gui/check_app_words.py
+```
+
+The first writes `gui/uidef/generated_app_words.hpp` and `gui/web/lib/generated_words.js`. The second lists
+any text that is said but has no row, any row that nothing says, and any sentence, button or hint that is
+still fixed in the code. Code says a text with `tr()` or `trw()` (`gui/uidef/uidef_words.hpp`) on the
+desktop and with `t()` (`gui/web/lib/words.js`) on the web page.
+
+### Language: the app's own words
+
+`Words` in the app's row names a table in `words/` inside its `Folder` (owner "yess" 2027-01-01 PT). It
+translates what only this app says: its `Title` and `About`, its menu with the hints, and its fields'
+captions and help. The student app has one, `STUDENT_App_Words`. Left empty, those words stay English.
+
+| Column | What it holds |
+| --- | --- |
+| `English` | the text exactly as the menu, the caption or the row of the app has it, with its `&` |
+| `Language` | `es`, `fr`, `de`, `it`, `pt-BR` or `nl` |
+| `Translation` | the text in that language; a menu's `&` goes before the letter to underline |
+| `Source` | `machine`: translated by Claude, and no native speaker has checked it |
+
+The English text is the key, so the menu and the captions stay as they are, and a text that is changed
+shows in English until its rows are changed too. `-Check` names every text that has no row in some
+language, every row that is wrong, each row that nothing says, and two items of a translated menu that share
+an underlined letter. Change the CSV, then make the table from the data root:
+`DOTSCRIPT systems/student_app/words/student_app_words.dts`. Like the menu, the app reads its own copy in
+`data/dbf`; a copy without the table gets it at the next start.
+
+Table names, such as STUDENTS, and the data are not translated. Designed screens and input forms are not
+either, yet: no app that has them has a language.
 
 ### Region: how dates and numbers look
 
