@@ -29,3 +29,27 @@ test('the lines of the Preferences window are rows, and a menu asks for them', {
   for (const word of ['edit.preferences', 'Text size', 'Same as the app', 'As the screen says']) assert.ok(body.includes(word), word);
   assert.ok(!body.includes('no table of preferences'));
 });
+
+test('an app with a region writes dates and numbers as the browser, or the reader, says', { timeout: 120_000, skip: startPage.skip }, async (t) => {
+  const { port } = await startPage(t, async (_port, scratch) => {
+    await cp(path.join(data, 'systems/student_app/menu/STUDENT_App_Menu.dbf'), path.join(scratch, 'dbf/STUDENT_App_Menu.dbf'));
+    for (const name of ['HOUSE_Prefs', 'HOUSE_Regions']) await cp(path.join(data, `apps/${name}.dbf`), path.join(scratch, `dbf/${name}.dbf`));
+    for (const name of ['STUDENTS.dbf', 'STUDENTS.dtx']) await cp(path.join(data, 'dbf/x64', name), path.join(scratch, 'dbf', name));
+    return { UIDEF_WEB_MENU: 'STUDENT_App_Menu', UIDEF_WEB_PREFS: 'HOUSE_Prefs', UIDEF_WEB_REGION: 'auto', UIDEF_WEB_REGIONS: 'HOUSE_Regions' };
+  });
+  await until('The web page', () => get(port, '/tables'));
+  const cells = async (headers) => {
+    const { status, body } = await get(port, '/tables/STUDENTS', headers);
+    assert.equal(status, 200);
+    const found = [...body.matchAll(/<td[^>]*role="gridcell"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    return [found.find((c) => /^\d+[-./]\d+[-./]\d+$/.test(c))?.replace(/\d/g, '9'), found.find((c) => /^\d[.,]\d\d$/.test(c))?.replace(/\d/g, '9')];
+  };
+  const german = { 'accept-language': 'de-DE,de;q=0.9,en;q=0.8' };
+  assert.deepEqual(await cells({}), ['9999-99-99', '9.99']);   // a browser that says nothing: as without a region
+  assert.deepEqual(await cells({ 'accept-language': 'en-US' }), ['99/99/9999', '9.99']);
+  assert.deepEqual(await cells(german), ['99.99.9999', '9,99']);
+  assert.deepEqual(await cells({ ...german, cookie: 'x64base-web.region=sv-SE' }), ['9999-99-99', '9,99']);
+  assert.deepEqual(await cells({ ...german, cookie: 'x64base-web.date-format=USA' }), ['99-99-9999', '9,99']);
+  const { body } = await get(port, '/tables', german);
+  for (const word of ['Date format', 'Germany (German)', 'British, French']) assert.ok(body.includes(word), word);
+});

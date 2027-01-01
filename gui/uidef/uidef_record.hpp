@@ -149,6 +149,10 @@ bool can_act(wxWindow* top);
 bool can_act(wxWindow* top, uidef::grid::Do what);
 void act(wxWindow* top, uidef::grid::Do what);
 
+// The record on screen in every form, read again: dates and numbers are written
+// in another way now (uidef::grid::set_style).
+void read_all_again();
+
 // Drop every form's cursor; before the provider shuts down.
 void clear();
 

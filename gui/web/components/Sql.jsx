@@ -47,7 +47,7 @@ function Table({ name, put }) {
 }
 
 export function Sql({ tables, steps, isPublic }) {
-  const { base } = useShell(), key = KEPT + base;
+  const { base, count } = useShell(), key = KEPT + base;
   const [text, setText] = useState('');
   const [shown, setShown] = useState(null);     // the last answer, with the `sql` it is for
   const [running, setRunning] = useState(null); // an AbortController while a query runs
@@ -86,10 +86,10 @@ export function Sql({ tables, steps, isPublic }) {
   };
 
   const next = shown?.rows && shown.total === null ? steps.find((n) => n > shown.limit) : undefined;
-  const count = shown?.rows?.length.toLocaleString('en-US');
+  const many = shown?.rows && count(shown.rows.length);
   const says = running ? 'Running...'
     : shown?.stopped ? 'Stopped.'
-    : shown?.rows ? `${shown.total === null ? `The first ${count} rows; there are more` : `${count} ${shown.total === 1 ? 'row' : 'rows'}`}, ${shown.ms < 1000 ? `${shown.ms} ms` : `${(shown.ms / 1000).toFixed(1)} seconds`}`
+    : shown?.rows ? `${shown.total === null ? `The first ${many} rows; there are more` : `${many} ${shown.total === 1 ? 'row' : 'rows'}`}, ${shown.ms < 1000 ? `${shown.ms} ms` : `${(shown.ms / 1000).toFixed(1)} seconds`}`
     : '';
 
   return (
@@ -109,7 +109,7 @@ export function Sql({ tables, steps, isPublic }) {
       </form>
       {shown?.rows && (
         <Rows label="Result" data={shown} selected={selected} onSelect={setSelected} busy={!!running} empty="The query found no rows.">
-          {next && <p><button type="button" className="link" disabled={!!running} onClick={() => run(shown.sql, next)}>Show up to {next.toLocaleString('en-US')} rows</button></p>}
+          {next && <p><button type="button" className="link" disabled={!!running} onClick={() => run(shown.sql, next)}>Show up to {count(next)} rows</button></p>}
         </Rows>
       )}
     </section>

@@ -26,6 +26,7 @@
 #include "uidef_document.hpp"
 #include "uidef_menu_rules.hpp"
 #include "uidef_prefs.hpp"
+#include "uidef_region.hpp"
 #include "uidef_work.hpp"
 
 #include <algorithm>
@@ -179,6 +180,13 @@ int main(int argc, char** argv) {
     known["edit.preferences"] = [&](const std::string&) { return prefs.error; };
 
     for (const auto& s : uidef::app::problems(*app, known)) fix.push_back(s);
+    if (!app->region.empty()) {
+        const auto regions = uidef::region::read((fs::path(path).parent_path() / "HOUSE_Regions.dbf").string());
+        if (!regions.error.empty()) fix.push_back(regions.error);
+        fix.insert(fix.end(), regions.problems.begin(), regions.problems.end());
+        if (regions.error.empty() && lower(app->region) != "auto" && !uidef::region::find(regions, app->region))
+            fix.push_back("Region: the table of regions has none like \"" + app->region + "\".");
+    }
     for (const auto& [name, b] : buttons)
         if (const auto& refuse = known.at(lower(b.prop("action"))); refuse)
             if (const std::string why = refuse(b.prop("target")); !why.empty()) fix.push_back("Button " + name + ": " + why);

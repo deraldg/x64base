@@ -672,12 +672,12 @@ FunctionDoc{
     { "TRANSFORM(total)", "TRANSFORM(total, \"999,999.99\")", "TRANSFORM(code, \"@R !!-999\")" },
     {
         "With no picture the value is returned unchanged.",
-        "Function codes: @! uppercase, @Z blank a zero, @B left-justify, @J right-justify, @I centre, @R insert template literals, @$ currency sign.",
+        "Function codes: @! uppercase, @Z blank a zero, @B left-justify, @J right-justify, @I centre, @R insert template literals, @$ currency sign, @D a date (YYYYMMDD or YYYY-MM-DD) as YYYY-MM-DD.",
         "Template: 9 # digit, * digit with leading * fill, . decimal point, , group separator; X any character, ! uppercase, A N L pass through; anything else is a literal.",
         "Numbers round half away from zero; a number too wide for the template shows as asterisks."
     },
     {
-        "Partial picture support (AIF-201 U2): every other function code (@K @T @S @D @E @L @X @C @^) and the template characters $ and Y are refused by name.",
+        "Partial picture support (AIF-201 U2): every other function code (@K @T @S @E @L @X @C @^) and the template characters $ and Y are refused by name.",
         "TRANSFORM formats for display; it does not validate a value against the template.",
         "The expression engine carries no type, so a value that reads as a number under a numeric-only template is formatted as a number."
     }

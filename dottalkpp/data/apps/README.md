@@ -188,14 +188,14 @@ house app the person starts; on the web page the browser keeps it.
 
 | Column | What it says |
 | --- | --- |
-| `Pref_ID` | the setting: `TEXT_SIZE`, `THEME`, `LIGHT`, `GRID_LINES` or `ROW_SELECTOR` |
+| `Pref_ID` | the setting: `TEXT_SIZE`, `THEME`, `LIGHT`, `GRID_LINES`, `ROW_SELECTOR`, `REGION` or `DATE_FORMAT` |
 | `Ordinal`, `Caption`, `Message` | its place in the window, its words, and a line of help |
 | `Unset` | the words for "nothing picked", such as "Same as the app"; picking them puts the line back |
 | `Choices` | the other choices, as `value=words` with a semicolon between two: `light=Light; dark=Dark` |
 | `Piece` | the optional piece (next section) the line belongs to; an app without the piece has no such line. Empty: always there |
 
 The program has the sizes itself, in points on the desktop and in percent in a browser, and takes the
-colors from `HOUSE_Themes`. Rows can leave a line or a choice out, change the words and the order. A new setting also needs code
+colors from `HOUSE_Themes` and the regions from `HOUSE_Regions`. Rows can leave a line or a choice out, change the words and the order. A new setting also needs code
 (`gui/uidef/uidef_look.cpp`, `gui/web/lib/prefs.js`). To change a row, edit `HOUSE_Prefs.csv` and run `DOTSCRIPT apps/house_prefs.dts`.
 `-Check` names a row that is wrong, and the app leaves that line out.
 
@@ -206,8 +206,8 @@ over the one in its `dbf` folder, or start the app once with `-Reset`; the launc
 
 Three optional pieces an app can have, each on its own (owner "agree and accept al" 2027-01-01 PT).
 The app's row names the ones it has, as it names a theme. Empty means that the app has not got the
-piece, and looks as it always did. Every row is empty today: the columns and their check are here
-first, and **no app reads them yet**.
+piece, and looks as it always did. **Region is read**, and the student app has it. The other two
+columns and their check are here first: no app reads `Language` or `Time_Zone` yet.
 
 | Column | What it can be |
 | --- | --- |
@@ -218,6 +218,42 @@ first, and **no app reads them yet**.
 `auto` takes it from the person's computer or browser. `-Check` says when a value is none of these.
 For a region it looks only at how the code is written, and for a zone it asks the system's own list
 of zones. A solution's own `HOUSE_Apps.dbf` made before these columns still works.
+
+### Region: how dates and numbers look
+
+An app with a `Region` writes the dates and numbers of its lists and forms as that region does, and its
+Preferences window has two lines more, **Region** and **Date format**. Each choice shows an example,
+such as 31.12.2026. The first of these that says something counts:
+
+1. the person's date format (dates only)
+2. the person's region
+3. the region of the app's row; `auto` is the computer's or the browser's own
+4. none: 2026-12-31 and 1,234.56, as in an app without the piece
+
+`HOUSE_Regions` has a row for each region, and the desktop apps and the web page read the same rows:
+
+| Column | What it says |
+| --- | --- |
+| `Region_ID`, `Title` | the code, such as `de-DE`, and the words in the window |
+| `Ordinal` | the order that counts: for a code with no row of its own, the first row with its country is used, else the first with its language |
+| `Date_Order`, `Date_Mark` | `DMY`, `MDY` or `YMD`, and `/`, `.` or `-` between them |
+| `Decimal_Mark`, `Thousands_Mark` | a point or a comma; a point, a comma, `'` or the word `space` |
+
+The rows come from Unicode's locale data (CLDR; `CREDITS.md`): `node house_regions.mjs` writes
+`HOUSE_Regions.csv`, and `DOTSCRIPT apps/house_regions.dts` makes the table. A day and a month always have
+two digits and a year four. Thailand, Iran and Egypt are left out, because their everyday calendar or
+digits are others.
+
+- **Only the look changes.** What is stored, sent by ODBC or JDBC, or typed stays as it was: a box
+  shows 2026-12-31 and a decimal point while you type in it.
+- **A thousands mark is shown only where the field's picture has one** (`999,999.99`), so a student
+  number stays 50000001. The marks of a picture are always written `.` and `,`, as in FoxPro.
+- **A date with no picture follows the region.** Text that holds a date does when its picture is `@D`,
+  FoxPro's code for a date in the current format. Any other picture, such as `@R 9999-99-99`, stays as written.
+- A date's format uses the names of `SET DATE`. The engine has no `SET DATE` yet (AIF-182), so `@D` in
+  `TRANSFORM()` gives 2026-12-31.
+
+Both programs are tested with one list of cases, `gui/web/test/region_cases.txt`.
 
 ## Input forms that do a step
 
