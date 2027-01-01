@@ -19,3 +19,14 @@ TRY
 CATCH err
     ? err.Code
 ENDTRY
+? a.Count, a[2].Count, {}.Count
+TRY
+    a.Count = 5
+CATCH err
+    ? err.Code
+ENDTRY
+TRY
+    ? a.Length
+CATCH err
+    ? err.Code, err.Message
+ENDTRY

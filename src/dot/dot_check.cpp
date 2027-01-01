@@ -70,7 +70,8 @@ public:
             case K::Class:
                 if (!item->tables.empty() && !is_workspace(*item))
                     add(Message::DotContext, *item, {{"word", "TABLES"}, {"context", message(Message::DotOutsideWorkspaceClass)}});
-                if (item->tree) not_built(*item, "CLASS ... TREE");
+                if (!item->tree.empty() && !is_over_table(*item))
+                    add(Message::DotContext, *item, {{"word", "TREE"}, {"context", message(Message::DotOutsideTableClass)}});
                 if (is_over_table(*item)) {
                     if (is_workspace(*item)) add(Message::DotClassParent, *item, {{"name", item->name}, {"parent", "WORKSPACE"}});
                     for (const auto& member : item->kids)   // Find, All and New make its objects
@@ -130,7 +131,16 @@ private:
     void members(const Node& node)
     {
         std::set<std::string> own;
+        const auto of_tree = [&](const Node& at) { add(Message::FuncNameConflict, at, {{"name", "CHILDREN"}, {"origin", "TREE"}}); };
+        const auto inherits = [&](auto&& has) {
+            std::set<const Node*> seen{&node};
+            for (const Node* at = parent(node); at && seen.insert(at).second; at = parent(*at)) if (has(*at)) return true;
+            return false;
+        };
+        if (!node.tree.empty() && inherits([](const Node& at) { return std::any_of(at.kids.begin(), at.kids.end(), [](const auto& m) { return m->name == "CHILDREN"; }); }))
+            of_tree(node);
         for (const auto& mine : node.kids) {
+            if (mine->name == "CHILDREN" && (!node.tree.empty() || inherits([](const Node& at) { return !at.tree.empty(); }))) { of_tree(*mine); continue; }
             bool clash = !own.insert(mine->name).second;
             std::set<const Node*> seen{&node};
             for (const Node* at = parent(node); at && seen.insert(at).second; at = parent(*at))
@@ -269,7 +279,6 @@ private:
             Where inside = where;
             (n.kind == K::Using ? inside.in_using : inside.loop) = true;
             named_block(n, scope, inside);
-            if (n.kind == K::Walk) not_built(n, "WALK");
             return;
         }
         case K::While: {

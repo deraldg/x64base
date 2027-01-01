@@ -256,7 +256,8 @@ start with one set of NULL rules in its expressions and its queries.
 
 - **DL30 [inherited]** Arrays are one-based, hold any kinds, and are shared:
   after `b = a`, both names mean the same array. `a[2, 3]` is `a[2][3]`. An
-  array may not contain itself (`ARRAY_CYCLE`).
+  array may not contain itself (`ARRAY_CYCLE`). `a.Count` is how many elements
+  it has, and cannot be set [new].
 - **DL31 [inherited]** `=` on two arrays compares their contents.
 - **DL32 [new]** Objects are shared like arrays. `=` on two objects asks whether
   they are the same object.
@@ -468,7 +469,11 @@ DOT: <file>:<line>: error <id>: <message>
 ## 12. Trees and WALK
 
 - **DL77 [brief]** `TREE KEY PART_ID PARENT PARENT_ID` says that each row names
-  its parent. A row whose parent is NULL, blank or zero is a root [new].
+  its parent. A row whose parent is NULL, blank or zero is a root [new]. `TREE`
+  belongs in a class over a table, once, and its subclasses inherit it. The key
+  may be any column, and need not be the primary key. Key and parent columns hold
+  the same kind of value, else `DOT_TYPE`; a column that is not there is
+  `DOT_MEMBER`. Keys compare as in DL19, so `a` and `A` are two keys.
 - **DL78 [new]** `TREE KEY PART_ID LINK BOM PARENT PARENT_ID CHILD CHILD_ID
   QUANTITY QTY` says that the parent and child pairs are rows of the table
   `BOM`. The brief asks for shared parts but gives no way to write them.
@@ -488,16 +493,25 @@ DOT: <file>:<line>: error <id>: <message>
 | `p.Row` | The plain row, for a field whose name is in this list |
 
 - **DL80 [brief]** A row used twice is visited twice, each time with its own
-  parent, path and quantity.
+  parent, path and quantity. In one walk it is one object, so a change made at
+  the first visit is there at the second [new].
 - **DL81 [brief]** A row that is its own ancestor is `TREE_LOOP`. With `NOCYCLE`
   it is not visited again, and the row above it has `LoopSkipped` set.
 - **DL82 [brief]** `DEPTH FIRST` is the default. `ORDER BY` sorts the children
-  of each parent. Without it, children come in key order [new].
+  of each parent, by columns of the table, NULL first, and equal ones in key
+  order. Without it, children come in key order [new]. `WALK` reads the rows below
+  `x` when it starts, so a row that is moved or added during the walk does not
+  change its course, and saving a visit whose row someone changed since is
+  `DOT_ROW_CHANGED` [new].
 - **DL83 [brief]** A walk that would go deeper than the limit stops with
-  `TREE_DEPTH`. The limit is a build vector; the proposed default is 1,000 [new].
+  `TREE_DEPTH`. The limit is the build vector `DOTTALK_DOT_MAX_TREE_DEPTH`, 1,000
+  by default [new].
   Workspaces keep their own limit of 32 and relations of 24.
 - **DL84 [new]** `Children()` of a row gives visits too, so a recursive method
-  can read `p.Quantity`. A loop in the data then ends in `FUNC_DEPTH`.
+  can read `p.Quantity`. A loop in the data then ends in `FUNC_DEPTH`. Each call
+  reads the table, so on a large table give the parent column an index, or use
+  `WALK`, which needs at most a few reads. A class with `TREE` has no other member
+  named `Children`.
 
 ## 13. Transactions
 
@@ -582,6 +596,7 @@ DOT: <file>:<line>: error <id>: <message>
 | 3 | Scope of variables | Ruled: "strict variable scoping like in c or pascal", "with a loosy goosy global policy" (DL33 to DL36, DL101 to DL104). "yes" to functions reading a variable declared at the top of the file. Globals are not shared with DotScript or the dot prompt (DL104). The word `PUBLIC` is a proposal |
 | 4 | Who changes an object's `DATA` | Ruled: only its own methods (DL56) |
 | 5 | How `?` prints a date | Ruled: an option, by preference (DL105). The order is a proposal |
+| 6 | How a program asks for the length of an array | Proposal, built: `a.Count`, as a result has (DL30) |
 
 ### The first engine change is the first line (AIF-224)
 
@@ -601,7 +616,8 @@ a `.prg` is checked.
 | Classes with one parent, `DATA`, `PROPERTY`, methods, `SUPER`, and `REQUIRE` | Runs |
 | Workspace classes: `INHERITS Workspace`, `TABLES`, `USING WORKSPACE c = Campus()`, `c.Tables(...)` | Runs |
 | Row classes: `FOR TABLE`, with `Find`, `All`, `New`, `Save` and `Delete` | Runs |
-| `TREE`, `WALK`, `TRANSACTION` | Refused |
+| Trees: `TREE`, `WALK`, `Children()` | Runs |
+| `TRANSACTION`, and SQL statements that change data | Refused |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
@@ -732,3 +748,5 @@ copied.
   details in DL71, DL73 and DL74.
 - 2027-01-01 PT: added while building row classes: `DOT_TABLE_NO_KEY`, the text of
   `DOT_ROW_CHANGED`, and details in DL61, DL62 and DL63.
+- 2027-01-01 PT: added while building trees: details in DL77, DL80, DL82, DL83 and
+  DL84, and `Count` of an array in DL30.

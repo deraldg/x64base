@@ -16,5 +16,6 @@
   "dotscript_max_call_depth": @DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH@,
   "dotscript_max_script_depth": @DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH@,
   "dotscript_max_defcmd_depth": @DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH@,
+  "dot_max_tree_depth": @DOTTALK_DOT_MAX_TREE_DEPTH@,
   "prompt_char": "@DOTTALK_PROMPT_CHAR@"
 }

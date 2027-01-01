@@ -2910,7 +2910,10 @@ enum class MessageId {
     DotTableNoKey,
     DotForTableClass,
     DotBeforeSave,
-    DotBeforeCommit
+    DotBeforeCommit,
+    TreeLoop,
+    TreeDepth,
+    DotOutsideTableClass
 };
 
 struct MessageDef {
