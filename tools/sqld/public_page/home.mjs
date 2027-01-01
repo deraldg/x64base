@@ -52,6 +52,6 @@ writeFileSync(path.join(to, 'index.html'), page);   // no .gz: setup.sh still pu
 const css = `:root { ${colors.join(' ')} --creamery: ${pictures.creamery_paper}; }\n${readFileSync(path.join(here, 'home.css'), 'utf8')}`;
 writeFileSync(path.join(to, 'home.css'), css);
 writeFileSync(path.join(to, 'home.css.gz'), gzipSync(css, { level: 9 }));
-for (const f of Object.keys(pictures.pictures)) copyFileSync(path.join(here, f), path.join(to, f));
+for (const f of ['logo.png', ...Object.keys(pictures.pictures)]) copyFileSync(path.join(here, f), path.join(to, f));
 for (const f of readdirSync(fonts).filter((n) => n.startsWith('national-park-'))) copyFileSync(path.join(fonts, f), path.join(to, f));
 console.log(`home page: ${apps.length} databases, ${questions.length} questions, theme ${theme.Theme_ID}`);

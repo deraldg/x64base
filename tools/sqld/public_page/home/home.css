@@ -27,7 +27,8 @@ a { color: var(--button); text-underline-offset: 0.18em; }
 img { display: block; width: 100%; height: auto; }
 
 header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 2rem; padding: 1rem var(--edge); }
-header strong { font-weight: 800; font-size: 1.25rem; }
+header strong { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 1.25rem; }
+header strong img { width: 2.5rem; height: 2.5rem; }
 nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 nav a { padding: 0.15rem 0; text-decoration: none; font-weight: 600; }
 nav a:hover { text-decoration: underline; }
