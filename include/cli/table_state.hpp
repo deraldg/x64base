@@ -381,6 +381,15 @@ bool journal_truncate_to(int area0, const JournalMark& mark);
 // the table fence held from here until the rows are applied: that fence is what
 // makes the rows contiguous. No-op (true) unless RamJournal is active.
 bool journal_note_insert_base(int area0, std::uint64_t base_rows);
+// WHAT EACH ROW HELD BEFORE THIS COMMIT (TBJ6, 2026-12-31). Appends one V record
+// for every existing row with waiting changes. Recovery compares: a row that
+// something else changed after the crash keeps that change. Call it with the rows
+// locked and checked, just before the C or P marker. Moves the cursor. No-op
+// (true) unless RamJournal is active.
+bool journal_note_rows_before(xbase::DbArea& area, int area0);
+// COMMIT stopped short: of everything logged so far, only the rows still in the
+// buffer wait (a W record, synced). The caller has synced the table first.
+bool journal_note_waiting(int area0);
 // A new row of this transaction is in the table at `recno`. In memory only; the
 // next journal_note_insert_base writes it, so a retried COMMIT's B record does
 // not count it among the rows still to come.
@@ -494,7 +503,9 @@ bool is_engine_state_file(const std::string& file_path);
 struct RecoverStats {
     int  applied = 0;   // redo records written to the table
     int  skipped = 0;   // redo records the replay could not place
-    int  chunk_skipped = 0;   // redo records a K chunk-done record covered
+    int  chunk_skipped = 0;   // redo records a K or W record covers: already in the table
+    int  conflicts = 0;   // rows something else has changed since: left as they are
+    std::string set_aside;   // where a log with such rows went
     std::uint64_t chunk_done_recno = 0;   // highest last-recno of a K record
     bool log_kept = false;
 };

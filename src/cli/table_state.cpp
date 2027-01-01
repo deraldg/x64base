@@ -31,6 +31,8 @@
 
 #include <filesystem>
 #include <optional>      // WM-3d: a created store's owner
+#include <string_view>
+#include <unordered_set>
 #include <vector>
 
 #ifdef _WIN32
@@ -555,7 +557,23 @@ constexpr int kJournalVersionChunked = 4;   // promoted to, per log, by a K reco
 // An older build refuses the log by its header and KEEPS it, which is right: it
 // is a build that would write the rows twice.
 constexpr int kJournalVersionInsertBase = 5;   // promoted to, per log, by a B record
-constexpr int kJournalVersionMaxRead = 5;
+// 2026-12-31, A ROW THAT CHANGED SINCE IS NOT WRITTEN OVER: TBJ6 adds TWO RECORDS.
+//
+//   V <recno> <hash>...   written before C or P, with the row locked: what the
+//                         row held before this COMMIT, one hash for each piece
+//                         a write can be cut into (row_pieces). Recovery writes
+//                         the row only when every piece still holds that, or
+//                         already holds what the transaction puts there.
+//   W <recno>...          written when a COMMIT stopped short with the program
+//                         alive, after the table was synced: of the changes to
+//                         existing rows logged before it, only these still wait.
+//
+// WHY. A program killed between its C marker and the end of its apply gives its
+// locks back, and another program can change a row the log still names before
+// anyone opens the table again. The replay put the old value back over it.
+// Found by Codex (board.worklog #2764), reproduced 2026-12-31 with two programs.
+constexpr int kJournalVersionRowCheck = 6;   // promoted to, per log, by a V or W record
+constexpr int kJournalVersionMaxRead = 6;
 
 // The NULL token. Kept as one definition: writer and reader must agree.
 constexpr char kWalNullToken = '~';
@@ -610,6 +628,7 @@ static std::string journal_record_tag(const std::string& line) {
 //   TBJ2   + P  prepare marker
 //   TBJ4   + K  chunk done
 //   TBJ5   + B  where the new rows start      L  a new row already in the table
+//   TBJ6   + V  what a row held before the COMMIT      W  the rows still waiting
 //   TBJ3   no new record; I/U may carry the `<field>:~` NULL token (checked
 //          by journal_line_has_null_token, below)
 //
@@ -628,6 +647,7 @@ static bool journal_record_is_known(const std::string& tag, int version) {
     if (version >= 2 && tag == "P") return true;
     if (version >= kJournalVersionChunked && tag == "K") return true;
     if (version >= kJournalVersionInsertBase && (tag == "B" || tag == "L")) return true;
+    if (version >= kJournalVersionRowCheck && (tag == "V" || tag == "W")) return true;
     return false;
 }
 
@@ -659,6 +679,8 @@ static bool journal_promote_header(BufferJournalInfo& j, int wanted) {
     static_assert(kJournalVersionChunked >= 1 && kJournalVersionChunked <= 9,
                   "in-place header promotion assumes a single-digit version");
     static_assert(kJournalVersionInsertBase >= 1 && kJournalVersionInsertBase <= 9,
+                  "in-place header promotion assumes a single-digit version");
+    static_assert(kJournalVersionRowCheck >= 1 && kJournalVersionRowCheck <= 9,
                   "in-place header promotion assumes a single-digit version");
     if (j.header_version >= wanted) return true;
     if (std::fseek(j.fp, 3, SEEK_SET) != 0) return false;
@@ -1076,6 +1098,65 @@ bool journal_note_insert_base(int area0, std::uint64_t base_rows) {
     return std::fwrite(recs.data(), 1, recs.size(), j.fp) == recs.size();
 }
 
+// The pieces a write of this row can be cut into, as [from, to) in the record:
+// at a disk sector of the file, or at a stream buffer.
+static std::vector<std::pair<std::size_t, std::size_t>> row_pieces(const xbase::DbArea& area,
+                                                                   std::uint64_t recno) {
+    const std::size_t n = area.recordBytes().size();
+    const std::uint64_t start = area.dataStart64() + (recno - 1) * area.recLength64();
+    std::vector<std::pair<std::size_t, std::size_t>> out;
+    for (std::size_t from = 0; from < n;) {
+        const std::size_t sector = from + static_cast<std::size_t>(512 - (start + from) % 512);
+        const std::size_t to = std::min({sector, (from / 4096 + 1) * 4096, n});
+        out.emplace_back(from, to);
+        from = to;
+    }
+    return out;
+}
+
+// FNV-1a: the same in every build, which std::hash is not.
+static std::string piece_hash(std::string_view bytes) {
+    std::uint64_t h = 1469598103934665603ULL;
+    for (const unsigned char c : bytes) { h ^= c; h *= 1099511628211ULL; }
+    std::string out(16, '0');
+    for (int i = 15; i >= 0; --i, h >>= 4) out[static_cast<std::size_t>(i)] = "0123456789abcdef"[h & 15];
+    return out;
+}
+
+bool journal_note_rows_before(xbase::DbArea& area, int area0) {
+    if (!is_persistent_enabled(area0)) return true;
+    auto& j = state_store()[area0].journal;
+    if (j.open_refused) return false;
+    if (!j.fp) return true;       // nothing was logged, as journal_begin_commit
+    if (j.prepared) return false;
+    const auto& tb = get_tb_const(area0);
+    std::string recs;
+    for (auto it = tb.changes.begin(); it != tb.changes.end(); it = tb.changes.upper_bound(it->first)) {
+        if (holds_new_row(area0, it->first)) continue;
+        if (!area.gotoRec64Raw(it->first)) continue;      // the apply will say so
+        recs += "V " + std::to_string(it->first);
+        for (const auto& [from, to] : row_pieces(area, it->first))
+            recs += " " + piece_hash(area.recordBytes().substr(from, to - from));
+        recs += "\n";
+    }
+    if (recs.empty()) return true;
+    if (!journal_promote_header(j, kJournalVersionRowCheck)) return false;
+    return std::fwrite(recs.data(), 1, recs.size(), j.fp) == recs.size();
+}
+
+bool journal_note_waiting(int area0) {
+    if (!in_range(area0) || !is_persistent_enabled(area0)) return true;
+    auto& j = state_store()[area0].journal;
+    if (!j.fp || (!j.commit_marked && !j.prepared)) return true;
+    if (!journal_promote_header(j, kJournalVersionRowCheck)) return false;
+    const auto& tb = get_tb_const(area0);
+    std::string rec = "W";
+    for (auto it = tb.changes.begin(); it != tb.changes.end(); it = tb.changes.upper_bound(it->first))
+        rec += " " + std::to_string(it->first);
+    rec += "\n";
+    return std::fwrite(rec.data(), 1, rec.size(), j.fp) == rec.size() && wal_durable_sync(j.fp);
+}
+
 void journal_note_landed(int area0, std::uint64_t key, std::uint64_t recno) {
     if (!in_range(area0) || !is_persistent_enabled(area0)) return;
     auto& j = state_store()[area0].journal;
@@ -1426,6 +1507,8 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
         stats.applied += one.applied;
         stats.skipped += one.skipped;
         stats.chunk_skipped += one.chunk_skipped;
+        stats.conflicts += one.conflicts;
+        if (!one.set_aside.empty()) stats.set_aside = one.set_aside;
         if (one.chunk_done_recno > stats.chunk_done_recno) stats.chunk_done_recno = one.chunk_done_recno;
         stats.log_kept = stats.log_kept || one.log_kept;
     }
@@ -1646,6 +1729,120 @@ private:
         return ok;
     }
 };
+
+// ---- TBJ6: REDO OF CHANGES TO EXISTING ROWS, ONLY WHERE NOTHING ELSE WROTE ----
+
+// Every U/D record of one row folded, newest write last, as COMMIT folds them.
+// One write for each row: a replay that writes it field by field and is killed
+// would leave a row that is neither the old one nor the new one.
+struct RedoUpdate {
+    std::map<int, std::pair<std::string, bool>> fields;   // field -> value, is NULL
+    bool                     deleted = false;
+    int                      records = 0;
+    std::vector<std::string> before;                      // the V record's hashes
+};
+
+enum class RedoOutcome { Applied, NotPlaced, ChangedSince };
+
+// The row is locked by the caller.
+static RedoOutcome redo_checked(xbase::DbArea& area, std::uint64_t recno, const RedoUpdate& row) {
+    if (recno > area.recCount64() || !area.gotoRec64(recno) || !area.readCurrent()) return RedoOutcome::NotPlaced;
+    const std::string have(area.recordBytes());
+    for (const auto& [f, v] : row.fields) (void)apply_staged_field(area, f, v.first, v.second);
+    area.stagedToBytes();
+    std::string want(area.recordBytes());
+    want[0] = have[0];
+    // COMMIT writes the fields first and the delete flag after, so a row with
+    // fields is ours whatever its flag says.
+    if (row.deleted && row.fields.empty()) want[0] = '*';
+
+    const auto pieces = row_pieces(area, recno);
+    bool untouched = pieces.size() == row.before.size(), landed = true;
+    for (std::size_t i = 0; i < pieces.size(); ++i) {
+        const auto [from, to] = pieces[i];
+        const bool ours = have.compare(from, to - from, want, from, to - from) == 0;
+        const bool old = i < row.before.size() && pieces.size() == row.before.size() &&
+                         piece_hash(std::string_view(have).substr(from, to - from)) == row.before[i];
+        landed = landed && ours;
+        untouched = untouched && (old || ours);
+    }
+    if (!landed && !untouched) return RedoOutcome::ChangedSince;
+    const bool flag = row.deleted && !area.isDeleted();
+    if (!landed && !row.fields.empty() && !area.writeCurrent()) return RedoOutcome::NotPlaced;
+    return !flag || area.deleteCurrent() ? RedoOutcome::Applied : RedoOutcome::NotPlaced;
+}
+
+static void redo_updates(xbase::DbArea& area, const std::map<std::uint64_t, RedoUpdate>& rows,
+                         RecoverStats& stats, std::vector<std::uint64_t>& changed) {
+    // The whole table where it can be had; beside another program's work, row by
+    // row. A row somebody holds is not placed: the log stays for the next USE.
+    cli::fence::TableFence fence(area, /*required=*/rows.size() > 1);
+    const bool whole = rows.size() > 1 && fence.ready;
+    for (const auto& [recno, row] : rows) {
+        RedoOutcome r = RedoOutcome::NotPlaced;
+        const bool had = !whole && xbase::locks::holds_record_lock(area, recno);
+        if (whole || xbase::locks::try_lock_record(area, recno)) {
+            r = redo_checked(area, recno, row);
+            if (!whole && !had) xbase::locks::unlock_record(area, recno);
+        }
+        if (r == RedoOutcome::ChangedSince) changed.push_back(recno);
+        else (r == RedoOutcome::Applied ? stats.applied : stats.skipped) += row.records;
+    }
+}
+
+// Leave out the U/D records recovery must not use: what was logged after the
+// last marker was never committed, what a K covers is in the table, and so is
+// what a W does not name. Each speaks for the records before it only.
+static void drop_settled_records(std::vector<std::string>& lines, RecoverStats& stats) {
+    std::unordered_set<std::uint64_t> new_keys;
+    std::map<std::uint64_t, std::vector<std::size_t>> open;   // recno -> its records so far
+    std::size_t marker = 0;
+    for (std::size_t i = 1; i < lines.size(); ++i) {
+        const std::string tag = journal_record_tag(lines[i]);
+        if (tag == "C" || tag == "P") marker = i;
+        if (tag == "I") {
+            std::istringstream is(lines[i].substr(1));
+            std::uint64_t key = 0;
+            if (is >> key) new_keys.insert(key);
+        }
+    }
+    const auto settle = [&](std::map<std::uint64_t, std::vector<std::size_t>>::iterator at) {
+        for (const auto i : at->second) { lines[i].clear(); ++stats.chunk_skipped; }
+        return open.erase(at);
+    };
+    for (std::size_t i = 1; i < lines.size(); ++i) {
+        const std::string tag = journal_record_tag(lines[i]);
+        if (tag.size() != 1 || std::string_view("IUDKW").find(tag[0]) == std::string_view::npos) continue;
+        std::istringstream is(lines[i].substr(1));
+        std::uint64_t n = 0;
+        if (tag == "I" || tag == "U" || tag == "D") {
+            if (i > marker) lines[i].clear();
+            else if (tag != "I" && is >> n && !new_keys.count(n)) open[n].push_back(i);
+        } else if (tag == "K") {
+            std::uint64_t last = 0;
+            is >> n >> last;
+            for (auto at = open.begin(); at != open.end() && at->first <= last;) at = settle(at);
+        } else {
+            std::unordered_set<std::uint64_t> waiting;
+            while (is >> n) waiting.insert(n);
+            for (auto at = open.begin(); at != open.end();)
+                at = waiting.count(at->first) ? std::next(at) : settle(at);
+        }
+    }
+}
+
+// A log with rows that were not written, because something else has changed them,
+// goes to a name of its own: nothing replays it, and nothing in it is lost.
+static std::string set_log_aside(const std::string& path) {
+    std::error_code ec;
+    for (int n = 1; n < 1000; ++n) {
+        const std::string to = path + ".conflict" + (n == 1 ? std::string() : std::to_string(n));
+        if (std::filesystem::exists(to, ec) || ec) continue;
+        std::filesystem::rename(path, to, ec);
+        return ec ? std::string() : to;
+    }
+    return {};
+}
 
 static bool recover_journal_at(xbase::DbArea& area, const std::string& path, RecoverStats& stats) {
     {
@@ -1965,6 +2162,7 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
         }
     }
     stats.chunk_done_recno = chunk_done_recno;
+    drop_settled_records(lines, stats);
 
     // TBJ5: THE NEW ROWS FIRST, ALL AT ONCE, when the log says where they start.
     // A log without a B record comes from an older build and is replayed below
@@ -2018,6 +2216,46 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
         }
     }
 
+    // TBJ6: the changes to existing rows whose V record says what was there.
+    std::map<std::uint64_t, RedoUpdate> checked;
+    for (const auto& ln : lines) {
+        if (journal_record_tag(ln) != "V") continue;
+        std::istringstream is(ln.substr(1));
+        std::uint64_t recno = 0;
+        std::string hash;
+        std::vector<std::string> before;
+        is >> recno;
+        while (is >> hash) before.push_back(hash);
+        if (recno == 0 || before.empty()) {
+            journal_refuse(path, "  its V record is malformed. The record is 'V <recno> <hash>...'.\n");
+            return false;
+        }
+        checked[recno].before = std::move(before);   // a COMMIT given twice: the last one counts
+    }
+    if (!checked.empty()) {
+        for (const auto& ln : lines) {
+            const std::string tag = journal_record_tag(ln);
+            if (tag != "U" && tag != "D") continue;
+            std::istringstream is(ln);
+            std::string t, prio, mode, pair;
+            std::uint64_t recno = 0;
+            is >> t >> recno >> prio;
+            const auto at = checked.find(recno);
+            if (at == checked.end() || new_rows.count(recno)) continue;
+            ++at->second.records;
+            if (tag == "D") { at->second.deleted = true; continue; }
+            is >> mode;
+            while (is >> pair) {
+                int field = 0;
+                std::string value;
+                bool null = false;
+                if (journal_pair(pair, field, value, null)) at->second.fields[field] = {value, null};
+            }
+        }
+        for (auto at = checked.begin(); at != checked.end();)
+            at = at->second.records == 0 ? checked.erase(at) : std::next(at);
+    }
+
     std::map<std::uint64_t, std::uint64_t> inserted_row;   // buffer key -> recno
     std::vector<std::pair<int, std::string>> minted_keys;   // WM-11, per "I" record
     for (const auto& ln : lines) {
@@ -2030,7 +2268,7 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
             is >> tag >> recno >> prio >> mode;  // "I|U" <recno> <priority> <H|S>
             if (recno == 0) { ++stats.skipped; continue; }
             if (new_rows.find(recno) != new_rows.end()) continue;   // TBJ5: done above
-            if (tag == "U" && recno <= chunk_done_recno) { ++stats.chunk_skipped; continue; }
+            if (checked.count(recno)) continue;             // TBJ6: done below
             const auto mapped = inserted_row.find(recno);
             const bool first_insert = (tag == "I" && mapped == inserted_row.end());
             // AN INSERT ALWAYS APPENDS (owner ruling 2026-09-19, OI-043 option
@@ -2118,7 +2356,7 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
             std::uint64_t recno = 0;
             is >> tag >> recno;                  // "D" <recno>
             if (new_rows.find(recno) != new_rows.end()) continue;   // TBJ5: done above
-            if (recno != 0 && recno <= chunk_done_recno) { ++stats.chunk_skipped; continue; }
+            if (checked.count(recno)) continue;             // TBJ6: done below
             const auto mapped = inserted_row.find(recno);
             if (mapped != inserted_row.end()) recno = mapped->second;
             if (recno == 0 || recno > area.recCount64()) { ++stats.skipped; continue; }
@@ -2131,6 +2369,16 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
         // is what makes skipping them now safe rather than merely quiet. The
         // difference from the reader this replaced is that "not a redo record"
         // is established before this loop instead of assumed inside it.
+    }
+
+    std::vector<std::uint64_t> changed;
+    if (!checked.empty()) redo_updates(area, checked, stats, changed);
+    stats.conflicts = static_cast<int>(changed.size());
+    if (!changed.empty()) {
+        std::cout << "RECOVER: " << changed.size() << " row(s) of an interrupted COMMIT were changed by something"
+                     " else since, and keep that change: record";
+        for (std::size_t i = 0; i < changed.size() && i < 10; ++i) std::cout << " " << changed[i];
+        std::cout << (changed.size() > 10 ? " ...\n" : "\n");
     }
 
     // THE REPLAYED ROWS ARE IN THE PAGE CACHE, NOT ON THE PLATTER.
@@ -2184,6 +2432,17 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
                      "  cannot place a record whose table has changed underneath it;\n"
                      "  inspect the table and the log rather than re-running USE.\n";
         stats.log_kept = true;
+        return true;
+    }
+
+    if (stats.conflicts > 0) {
+        stats.set_aside = set_log_aside(path);
+        if (stats.set_aside.empty()) {
+            std::cout << "  The log could not be renamed and is kept: " << path << "\n";
+            stats.log_kept = true;
+        } else {
+            std::cout << "  What the COMMIT would have written is kept in " << stats.set_aside << "\n";
+        }
         return true;
     }
 

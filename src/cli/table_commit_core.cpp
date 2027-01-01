@@ -1260,14 +1260,9 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
 // row for a member. From here the two are identical, which is the property the
 // whole lane rests on -- a group member applies exactly as a solo commit does,
 // and recovery tells them apart by which marker it finds.
-// CHUNKED COMMIT phase 1: MAKE ONE CHUNK DURABLE, THEN CLAIM IT. The order is
-// the whole guarantee: memo store, then table, then index, then the K record.
-// A durable K must never claim a row the platter does not hold; a crash before
-// the K costs one repeated chunk, which update/delete redo makes harmless.
-static bool commit_chunk_checkpoint(AreaCommitContext& ctx, bool maintain_index,
-                                    std::uint64_t last_recno, std::string& why)
+// The memo store, then the table, on the platter.
+static bool commit_sync_rows(xbase::DbArea& A, std::string& why)
 {
-    xbase::DbArea& A = *ctx.A;
     if (auto* be = cli_memo::memo_backend_for(A)) {
         if (be->is_open()) {
             const auto fr = be->flush();
@@ -1289,6 +1284,18 @@ static bool commit_chunk_checkpoint(AreaCommitContext& ctx, bool maintain_index,
             return false;
         }
     }
+    return true;
+}
+
+// CHUNKED COMMIT phase 1: MAKE ONE CHUNK DURABLE, THEN CLAIM IT. The order is
+// the whole guarantee: memo store, then table, then index, then the K record.
+// A durable K must never claim a row the platter does not hold; a crash before
+// the K costs one repeated chunk, which update/delete redo makes harmless.
+static bool commit_chunk_checkpoint(AreaCommitContext& ctx, bool maintain_index,
+                                    std::uint64_t last_recno, std::string& why)
+{
+    xbase::DbArea& A = *ctx.A;
+    if (!commit_sync_rows(A, why)) return false;
 #if DOTTALK_HAS_XINDEX
     if (maintain_index) {
         auto& im = xindex::ensure_manager(A);
@@ -1510,6 +1517,10 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
             if (!im->commitBulkWrite(&cerr)) dottalk::table::set_stale(area0, true);
         }
 #endif
+        // The rows that did land are in the table for good: recovery must not
+        // write them again over what anybody changes from now on.
+        if (std::string why; dottalk::table::is_persistent_enabled(area0) && commit_sync_rows(A, why))
+            (void)dottalk::table::journal_note_waiting(area0);
         // Keep dirty/stale; buffer still contains remaining failed recnos.
         dottalk::table::set_dirty(area0, true);
         if (talk) {
@@ -1883,7 +1894,8 @@ static CommitResult commit_one_area(xbase::DbArea& A,
     // Write-ahead: durably fsync the redo log + COMMIT marker BEFORE applying the
     // buffered changes to the DBF. If the durable sync fails, abort the commit and
     // keep the buffer intact (RamOnly mode returns true and is unaffected).
-    if (!note_insert_base(ctx) || !dottalk::table::journal_begin_commit(area0)) {
+    if (!dottalk::table::journal_note_rows_before(A, area0) || !note_insert_base(ctx) ||
+        !dottalk::table::journal_begin_commit(area0)) {
         dottalk::table::set_dirty(area0, true);
         commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitJournalFinalizeFailedText);
@@ -2004,7 +2016,8 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     if (live.size() == 1) {
         const std::size_t i = live.front();
         test_crash_point("prepare");
-        if (!note_insert_base(ctxs[i]) || !dottalk::table::journal_begin_commit(ctxs[i].area0)) {
+        if (!dottalk::table::journal_note_rows_before(*ctxs[i].A, ctxs[i].area0) || !note_insert_base(ctxs[i]) ||
+            !dottalk::table::journal_begin_commit(ctxs[i].area0)) {
             dottalk::table::journal_note_rollback(ctxs[i].area0);
             dottalk::table::set_dirty(ctxs[i].area0, true);
             out.error = cli::coreout::message_text(dottalk::helpdata::MessageId::GroupCommitMarker);
@@ -2046,13 +2059,18 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     for (const std::size_t i : live) {
         // Two areas on one file: this one's new rows follow the earlier one's.
         std::uint64_t ahead = 0;
-        for (const std::size_t before : live) {
-            if (before == i) break;
+        bool past_it = false, shared_file = false;
+        for (const std::size_t other : live) {
+            if (other == i) { past_it = true; continue; }
             std::error_code ec;
-            if (std::filesystem::equivalent(ctxs[before].A->filename(), ctxs[i].A->filename(), ec) && !ec)
-                ahead += staged_insert_count(ctxs[before].area0);
+            if (!std::filesystem::equivalent(ctxs[other].A->filename(), ctxs[i].A->filename(), ec) || ec) continue;
+            shared_file = true;
+            if (!past_it) ahead += staged_insert_count(ctxs[other].area0);
         }
-        if (!note_insert_base(ctxs[i], ahead) || !dottalk::table::journal_begin_prepare(
+        // Two areas on one file may change the same row, one after the other:
+        // what it held before is then no test, and recovery replays both.
+        if ((!shared_file && !dottalk::table::journal_note_rows_before(*ctxs[i].A, ctxs[i].area0)) ||
+            !note_insert_base(ctxs[i], ahead) || !dottalk::table::journal_begin_prepare(
                 ctxs[i].area0, key, static_cast<int>(live.size()))) {
             all_prepared = false;
             break;
