@@ -16,6 +16,7 @@
 
 #include "tv/foxtalk_util.hpp"
 #include "../cli/shell_shortcuts.hpp"
+#include "../cli/shell_api.hpp"
 
 bool shell_execute_line(xbase::DbArea& area, const std::string& rawLine);
 
@@ -41,6 +42,11 @@ ShellRunResult ShellBridge::runLine(xbase::DbArea& area, const std::string& line
         return { true, true, "" };
     }
 
+    std::string typedVerb;
+    {
+        std::istringstream typed_in(trimmed);
+        typed_in >> typedVerb;
+    }
     const std::string resolved = resolveShortcuts(trimmed);
 
     std::istringstream tok(resolved);
@@ -61,6 +67,8 @@ ShellRunResult ShellBridge::runLine(xbase::DbArea& area, const std::string& line
         return runBuiltIn(area, resolved, commandUpper, tok);
     }
 
+    // AIF-220: shortcuts are expanded above, before the dispatcher sees the line.
+    ShellTypedVerbScope typed_verb(typedVerb, true);
     return runEngineCommand(area, commandUpper, tok, commandToken, resolved);
 }
 

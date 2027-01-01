@@ -335,6 +335,7 @@ enum class RegressionValidator {
     ImportsqlIsoV1,      // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
     TableFileSetV1,      // 2026-12-08 ERASE family ownership; memo store travels
     SetVerboseSqlselV1,  // 2026-12-09 SET VERBOSE; SQLSEL 01S07 note quiet by default
+    DoPrgLookupV1,       // 2026-12-30 AIF-220: DO prefers .prg; DOTSCRIPT is .dts only
     ScriptLookupV1,      // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
     DtschemaWriteV1,     // 2026-12-13 DTSCHEMA 4 PR 2: the writer emits DTSCHEMA 4 + KIND
     DtschemaEngineV1,    // 2026-12-14 B-j: engine= on CNX AREA lines, pinned on LOAD
@@ -3022,6 +3023,15 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::DotscriptErrProbeV1,
         true    // FUNC_* and STOP_ON_ERROR messages print through cli::cmdout
+    },
+    {
+        "DO_PRG_LOOKUP",
+        "do_prg_lookup/do_prg_lookup_regression.dts",
+        "DO PREFERS .PRG; DOTSCRIPT RUNS .DTS ONLY (AIF-220, owner ruling 2026-12-30 PT). DoPrgLookupV1 grades 16 true markers and the fallback notice, shadow report, DOTSCRIPT refusal and both WHICH outputs. Read-only fixtures beside the caller and in a SCRIPTS slot. Mints no catalog row. Explicit-run.",
+        false,
+        false,
+        RegressionValidator::DoPrgLookupV1,
+        true    // refusal message prints through cli::cmdout
     }
 };
 
@@ -13589,6 +13599,82 @@ bool validate_importsql_iso(const std::string& transcript)
     return validate_true_marker_contract(transcript, "IMPORTSQL_ISO", "IS_", kExpected);
 }
 
+// 2026-12-30 AIF-220: DO prefers .prg; DOTSCRIPT runs .dts only.
+bool validate_do_prg_lookup(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 18> kExpected = {{
+        "DPL_T1_do_runs_prg",
+        "DPL_T2_do_falls_back_to_dts",
+        "DPL_T3_do_prefers_prg",
+        "DPL_T4_do_explicit_dts",
+        "DPL_T5_do_explicit_prg",
+        "DPL_T6_do_at_file",
+        "DPL_T7_dotscript_bare_dts",
+        "DPL_T8_dotscript_does_not_find_prg",
+        "DPL_T9_dotscript_refuses_prg",
+        "DPL_T10_caller_dts_beats_later_prg",
+        "DPL_T11_do_finds_prg_in_scripts_slot",
+        "DPL_T12_qualified_path",
+        "DPL_T13_do_trace",
+        "DPL_T14_do_while_runs_no_file",
+        "DPL_T15_do_case_runs_no_file",
+        "DPL_T16_loop_runs_do",
+        "DPL_T17_run_prefers_prg",
+        "DPL_T18_run_falls_back_to_dts"
+    }};
+    if (!validate_true_marker_contract(transcript, "DO_PRG_LOOKUP", "DPL_", kExpected))
+        return false;
+
+    static constexpr std::array<const char*, 8> kFragments = {{
+        "DO: no dpl_script.prg; running ",
+        "DO: 'dpl_both' exists in more than one place; running ",
+        "DOTSCRIPT: 'dpl_both.prg' is a .prg program; DOTSCRIPT runs .dts scripts. Use DO dpl_both.prg.",
+        "DO WHICH dpl_both  [bare name, inside a script]",
+        "DOTSCRIPT WHICH dpl_both  [bare name, inside a script]",
+        "DO TRACE: resolver search order:",
+        "DO: 'dpl_order' exists in more than one place; running ",
+        "never the working directory, never tests/"
+    }};
+    if (!require_transcript_fragments(transcript, "DO_PRG_LOOKUP", kFragments))
+        return false;
+
+    // Each WHICH lists its own extensions. Echoed commands do not start a
+    // cleaned line with the command name only when ECHO is on; match the
+    // output and collect the indented rungs that follow it.
+    std::istringstream in(transcript);
+    std::string line, section;
+    int do_prg = 0, do_dts = 0, ds_prg = 0, ds_dts = 0, run_prg = 0, run_dts = 0;
+    int notices = 0;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.find("DO: no ") != std::string::npos &&
+            line.find("use DOTSCRIPT for .dts scripts") != std::string::npos)
+            ++notices;
+        const auto dpos = line.find("WHICH dpl_both  [");
+        if (dpos != std::string::npos) {
+            if (line.find("DOTSCRIPT WHICH dpl_both") != std::string::npos) section = "DOTSCRIPT";
+            else if (line.find("RUN WHICH dpl_both") != std::string::npos) section = "RUN";
+            else section = "DO";
+            continue;
+        }
+        if (section.empty()) continue;
+        if (line.find("Runs:") != std::string::npos) { section.clear(); continue; }
+        const bool is_prg = line.size() >= 4 && line.compare(line.size() - 4, 4, ".prg") == 0;
+        const bool is_dts = line.size() >= 4 && line.compare(line.size() - 4, 4, ".dts") == 0;
+        if (section == "DO") { do_prg += is_prg; do_dts += is_dts; }
+        else if (section == "RUN") { run_prg += is_prg; run_dts += is_dts; }
+        else { ds_prg += is_prg; ds_dts += is_dts; }
+    }
+    if (do_prg < 1 || do_dts < 1 || ds_prg != 0 || ds_dts < 1 || run_prg < 1 || run_dts < 1 || notices != 2) {
+        std::cout << "DO_PRG_LOOKUP: FAIL -- WHICH rungs or fallback notices: DO "
+                  << do_prg << " .prg/" << do_dts << " .dts, DOTSCRIPT "
+                  << ds_prg << " .prg/" << ds_dts << " .dts, notices " << notices
+                  << " (expected 2)\n";
+        return false;
+    }
+    return true;
+}
+
 // 2026-12-09 AIF-145 script side: one search order, SCRIPTS held per workspace.
 bool validate_script_lookup(const std::string& transcript)
 {
@@ -20840,6 +20926,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_set_verbose_sqlsel(transcript);
         case RegressionValidator::ScriptLookupV1:
             return validate_script_lookup(transcript);
+        case RegressionValidator::DoPrgLookupV1:
+            return validate_do_prg_lookup(transcript);
     }
     return false;
 }

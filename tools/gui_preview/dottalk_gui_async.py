@@ -575,8 +575,10 @@ def command_output(text: str, session: PythonAreaSession) -> str:
         return "\n".join(lines)
 
     area = session.active_area()
+    # AIF-220: send the typed line so the CLI can tell DO from DOTSCRIPT.
+    # dispatch_command is still the expanded form used for GUI routing.
     cli = run_cli_command(
-        dispatch_command,
+        command,
         area.path if area is not None else None,
         area.recno if area is not None else 0,
     )

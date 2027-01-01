@@ -22,6 +22,7 @@
 #include <cctype>
 #include <iostream>
 #include <vector>
+#include <memory>
 #include <algorithm>
 #include <iomanip>
 #include <locale>
@@ -352,16 +353,58 @@ void shell_script_pop()
     if (!st.empty()) st.pop_back();
 }
 
+// AIF-220: typed verb, recorded before shortcut expansion. See shell_api.hpp.
+namespace {
+thread_local std::string g_typed_verb;
+thread_local bool g_typed_verb_provided = false;
+
+std::string typed_first_token(const std::string& line) {
+    std::istringstream iss(line);
+    std::string tok;
+    iss >> tok;
+    return textio::up(tok);
+}
+} // namespace
+
+ShellTypedVerbScope::ShellTypedVerbScope(std::string typed_verb, bool caller_expanded)
+    : previous_(g_typed_verb), previous_provided_(g_typed_verb_provided) {
+    g_typed_verb = textio::up(std::move(typed_verb));
+    if (caller_expanded) g_typed_verb_provided = true;
+}
+
+ShellTypedVerbScope::~ShellTypedVerbScope() {
+    g_typed_verb = std::move(previous_);
+    g_typed_verb_provided = previous_provided_;
+}
+
+std::string shell_typed_verb() { return g_typed_verb; }
+
+bool shell_typed_verb_take_provided() {
+    const bool provided = g_typed_verb_provided;
+    g_typed_verb_provided = false;
+    return provided;
+}
+
+// Records the typed first token of a line this dispatcher expands itself,
+// unless a caller that expanded the line already recorded it.
+struct TypedVerbAdoption {
+    std::unique_ptr<ShellTypedVerbScope> own;
+    explicit TypedVerbAdoption(const std::string& line) {
+        if (shell_typed_verb_take_provided()) return;
+        own = std::make_unique<ShellTypedVerbScope>(typed_first_token(line));
+    }
+};
+
 // Low-level dispatch of a single already-prepared command line through the registry.
 // Kept for compatibility with existing callers and tests.
 bool shell_dispatch(xbase::DbArea& area, const std::string& rawLine)
 {
     // Skip blank / comment lines
     std::string line = trim(rawLine);
+    TypedVerbAdoption typed_verb(line);
     if (line.empty()) return true;
     if (line[0] == '#') return true;
     if (line.size() >= 2 && line[0]=='/' && line[1]=='/') return true;
-
     // Expand first token via shortcut resolver
     line = cli::preprocess_for_dispatch(expand_shortcut_lead(line));
 
@@ -419,11 +462,11 @@ bool shell_preexpand_line(const std::string& rawLine, std::string& out)
 
 static bool shell_execute_line_impl(xbase::DbArea& area, const std::string& rawLine, bool expandMacros)
 {
+    TypedVerbAdoption typed_verb(rawLine);
     if (begins_with_comment(rawLine)) return true;
 
     std::string trimmed = trim(rawLine);
     if (trimmed.empty()) return true;
-
     dottalk::dotscript::DispatchScope function_scope(trimmed);
     if (function_scope.skip()) return true;
 

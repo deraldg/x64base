@@ -8,7 +8,10 @@
 // status: supported
 
 // src/commands/cmd_dotscript.cpp
-// DOTSCRIPT runner with TRACE banner, deterministic paths, @file and nested subscripts.
+// DO and DOTSCRIPT runner with TRACE banner, deterministic paths, @file and nested subscripts.
+// AIF-220: DO and RUN prefer .prg and fall back to .dts; DOTSCRIPT runs .dts only.
+// DO and RUN stay shortcuts for DOTSCRIPT. The typed word is kept before expansion.
+// Both extensions run as DotScript. This is not a FoxPro interpreter.
 
 // @dottalk.usage v1
 // owner: DOT|DOTSCRIPT
@@ -20,7 +23,7 @@
 // mutates: delegates script commands session
 // usage-access: DOTSCRIPT USAGE
 // summary:
-//   Run a DotTalk++ script file, resolving bare names through SCRIPTS,
+//   Run a DotTalk++ .dts script file, resolving bare names through SCRIPTS,
 //   supporting @file notation, TRACE mode, and subscript nesting
 //   under a named depth cap.
 //
@@ -41,6 +44,7 @@
 //
 // examples:
 //   DOTSCRIPT myscript
+//   DOTSCRIPT myscript.dts
 //   DOTSCRIPT TRACE myscript
 //   DOTSCRIPT myscript OUT run.txt
 //   DOTSCRIPT WHICH myscript
@@ -60,6 +64,11 @@
 //   directory, never tests/. Before that date a script searched only its own
 //   folder (SCRIPTS never reached, a same-named sibling ran in silence) and the
 //   prompt used SCRIPTS alone, so SET PATH SCRIPTS hid DATA/scripts entirely.
+//   AIF-220 (owner ruling 2026-12-30): DOTSCRIPT is .dts only. A bare name
+//   never resolves to .prg, and an explicit DOTSCRIPT <file>.prg (also under
+//   WHICH and TRACE) is refused with DOTSCRIPT_PRG_REFUSED, which points to DO.
+//   RUN remains a shortcut for DOTSCRIPT, and uses the DO lookup: .prg first,
+//   then .dts. OS commands stay on ! (BANG).
 //   A miss lists every place looked. A bare name found in more than one place
 //   runs the first and prints each shadowed file.
 //   DOTSCRIPT WHICH <file> prints that search rung by rung and the file that
@@ -99,6 +108,66 @@
 //   USE
 //
 
+// @dottalk.usage v1
+// owner: DOT|DOTSCRIPT
+// command: DO
+// category: script
+// status: supported
+// noargs: usage
+// effect: execute
+// mutates: delegates script commands session
+// usage-access: DO USAGE
+// summary:
+//   Run a DotTalk++ program (.prg) or script (.dts), preferring .prg,
+//   with the same runner and subcommands as DOTSCRIPT
+//
+// usage:
+//   DO USAGE
+//   DO <file>
+//   DO @<file>
+//   DO <file> OUT|OUTPUT <transcript-file> [APPEND]
+//   DO TRACE
+//   DO TRACE ON
+//   DO TRACE OFF
+//   DO TRACE <file>
+//   DO TRACE @<file>
+//   DO TRACE ON <file>
+//   DO TRACE OFF <file>
+//   DO TRACE ON @<file>
+//   DO TRACE OFF @<file>
+//   DO WHICH <file>
+//
+// examples:
+//   DO myprog
+//   DO myprog.prg
+//   DO TRACE myprog
+//   DO myprog OUT run.txt
+//   DO WHICH myprog
+//
+// notes:
+//   AIF-220 (owner ruling 2026-12-30): .prg names a program, like FoxPro; .dts
+//   remains the script extension. DO runs both as DotScript. This is not a
+//   FoxPro interpreter.
+//   A bare name is looked for in the calling script's folder (inside a script),
+//   then the SET PATH SCRIPTS slot, then the default DATA/scripts, then any
+//   configured per-user script folders. At each place DO tries NAME.prg, then
+//   NAME.dts; the first file found wins. An absolute path, a qualified path
+//   and a ./ or ../ path inside a script use the same place as DOTSCRIPT does,
+//   and try .prg then .dts there when no extension is typed.
+//   When a bare name falls back to .dts, DO prints DO_FALLBACK_TO_DTS.
+//   A typed extension is exact: DO myprog.prg and DO myscript.dts run that
+//   file. An explicit .dts prints no fallback notice.
+//   Other existing files in the same place or in later places are reported as
+//   shadowed. Never the process working directory, never tests/.
+//   DO WHICH <file> prints DO's search rung by rung and executes nothing.
+//   TRACE, OUT/OUTPUT and @file are the DOTSCRIPT runner's.
+//   Existing DO...ENDDO block handling inside captured shell blocks is unchanged.
+//
+// related:
+//   DOTSCRIPT
+//   TEST
+//
+
 #include <filesystem>
 #include "cli/dotscript_functions.hpp"   // AIF-218
 #include "cli/dotscript_frames.hpp"      // AIF-218 M4: kDotScriptMaxScriptDepth
@@ -119,6 +188,8 @@
 #include "shell_buffer_utils.hpp"   // dottalk::handle_buffers_if_active -- the body-buffer gate
 #include "shell_lexicon.hpp"        // dottalk::lexicon::normalize_token
 #include "unclosed_blocks.hpp"      // AIF-219 E15
+#include "cli/command_output.hpp"   // AIF-220
+#include <unordered_map>
 
 using xbase::DbArea;
 
@@ -316,14 +387,64 @@ static bool extract_dotscript_output_clause(
     return true;
 }
 
+
+// AIF-220: DO and RUN prefer .prg. The shared resolver stays generic: a missing
+// extension means .dts, and an explicit extension is exact. Ask it once for
+// .prg and once for .dts, then visit each place .prg first, then .dts.
+static ScriptResolution resolve_script_for_verb(const std::string& spec, bool prg_first)
+{
+    namespace fs = std::filesystem;
+    if (!prg_first || fs::path(spec).has_extension())
+        return shell_resolve_script(spec);
+
+    const ScriptResolution prg = shell_resolve_script(spec + ".prg");
+    const ScriptResolution dts = shell_resolve_script(spec + ".dts");
+    ScriptResolution r;
+    r.rule = dts.rule;
+    const std::size_t n = std::min(prg.tried.size(), dts.tried.size());
+    auto exists_file = [](const fs::path& c) {
+        std::error_code ec;
+        return fs::is_regular_file(c, ec);
+    };
+    for (std::size_t i = 0; i < n; ++i) {
+        const std::pair<std::string, fs::path> sides[] = {prg.tried[i], dts.tried[i]};
+        for (const auto& side : sides) {
+            r.tried.push_back(side);
+            if (!exists_file(side.second)) continue;
+            if (!r.found) { r.chosen = side.second; r.found = true; }
+            else r.shadowed.push_back(side.second);
+        }
+    }
+    if (!r.found && !r.tried.empty()) r.chosen = r.tried.front().second;
+    return r;
+}
+
+static bool prg_first_verb(const std::string& verb) {
+    return verb == "DO" || verb == "RUN";
+}
+
 // AIF-145 script side (owner rulings S-1..S-3, 2026-12-09). A miss names
 // EVERY place the ladder looked, so "script not found" says why; a bare name
 // that exists in more than one rung runs the first and says what it shadowed.
+static bool is_prg_name(const std::string& spec) {
+    return upper_copy(std::filesystem::path(spec).extension().string()) == ".PRG";
+}
+
+// DOTSCRIPT is .dts only (AIF-220). Checked before opening anything.
+static bool refuse_dotscript_prg(const std::string& spec, const std::string& verb) {
+    if (prg_first_verb(verb) || !is_prg_name(spec)) return false;
+    cli::cmdout::emit_error(dottalk::helpdata::MessageId::DotscriptPrgRefused,
+                            xbase::error::e_cli_parse_error(), {{"file", spec}});
+    return true;
+}
+
 static std::optional<std::filesystem::path> resolve_existing_script_path(
     const std::string& spec,
-    std::string* attempts_out
+    std::string* attempts_out,
+    const std::string& verb
 ) {
-    const ScriptResolution r = shell_resolve_script(spec);
+    const bool do_command = prg_first_verb(verb);
+    const ScriptResolution r = resolve_script_for_verb(spec, do_command);
     if (attempts_out) {
         attempts_out->clear();
         if (r.tried.size() == 1) {
@@ -335,22 +456,25 @@ static std::optional<std::filesystem::path> resolve_existing_script_path(
     }
     if (!r.found) return std::nullopt;
     if (!r.shadowed.empty()) {
-        std::cout << "DOTSCRIPT: '" << spec << "' exists in more than one place; running "
+        std::cout << verb << ": '" << spec
+                  << "' exists in more than one place; running "
                   << r.chosen.string() << "\n";
         for (const auto& sh : r.shadowed)
             std::cout << "  shadowed: " << sh.string() << "\n";
-        std::cout << "  (DOTSCRIPT WHICH " << spec
+        std::cout << "  (" << verb << " WHICH " << spec
                   << " shows the search; a qualified path picks one.)\n";
     }
     return r.chosen;
 }
 
-// DOTSCRIPT WHICH <name>: the search a DO or DOTSCRIPT of <name> would make
+// DO WHICH <name> / DOTSCRIPT WHICH <name>: the search each would make
 // from here, rung by rung, and the file it would run. Runs nothing.
-static void print_which(const std::string& spec)
+static void print_which(const std::string& spec, const std::string& verb)
 {
-    const ScriptResolution r = shell_resolve_script(spec);
-    std::cout << "DOTSCRIPT WHICH " << spec << "  [" << r.rule
+    const bool do_command = prg_first_verb(verb);
+    if (refuse_dotscript_prg(spec, verb)) return;
+    const ScriptResolution r = resolve_script_for_verb(spec, do_command);
+    std::cout << verb << " WHICH " << spec << "  [" << r.rule
               << (shell_script_active() ? ", inside a script" : ", at the prompt") << "]\n";
     for (const auto& [rung, path] : r.tried) {
         std::error_code ec;
@@ -367,38 +491,53 @@ static void print_which(const std::string& spec)
             std::cout << "  (shadows " << r.shadowed.size() << " other)";
         std::cout << "\n";
     } else {
-        std::cout << "  Not found: DO " << spec << " would report script not found.\n";
+        std::cout << "  Not found: " << verb + " " << spec
+                  << " would report script not found.\n";
     }
 }
 
 static thread_local int g_dotscript_depth = 0;
 static bool g_dotscript_trace = false;
 static bool g_trace_banner_printed = false;
+static bool g_do_trace_banner_printed = false;
 
-static void print_usage() {
+static void print_usage(const std::string& verb = "DOTSCRIPT") {
+    const bool do_command = prg_first_verb(verb);
+    const std::string c = verb;
+    std::cout << "Usage:\n";
+    for (const char* form : {
+             " USAGE", " <file>", " @<file>",
+             " <file> OUT|OUTPUT <transcript-file> [APPEND]",
+             " TRACE", " TRACE ON|OFF", " TRACE <file>", " TRACE @<file>",
+             " TRACE ON|OFF <file>", " TRACE ON|OFF @<file>", " WHICH <file>"})
+        std::cout << "  " << c << form << "\n";
     std::cout
-        << "Usage:\n"
-        << "  DOTSCRIPT USAGE\n"
-        << "  DOTSCRIPT <file>\n"
-        << "  DOTSCRIPT @<file>\n"
-        << "  DOTSCRIPT <file> OUT|OUTPUT <transcript-file> [APPEND]\n"
-        << "  DOTSCRIPT TRACE\n"
-        << "  DOTSCRIPT TRACE ON|OFF\n"
-        << "  DOTSCRIPT TRACE <file>\n"
-        << "  DOTSCRIPT TRACE @<file>\n"
-        << "  DOTSCRIPT TRACE ON|OFF <file>\n"
-        << "  DOTSCRIPT TRACE ON|OFF @<file>\n"
-        << "  DOTSCRIPT WHICH <file>\n"
         << "Notes:\n"
         << "  - Bare names: the calling script's folder (inside a script), then SET PATH\n"
-        << "    SCRIPTS, then the default DATA/scripts. The first existing file wins; when\n"
-        << "    a name exists in more than one, DO names what it shadowed.\n"
-        << "  - Missing extension means .dts. Qualified relative paths use DATA, at the\n"
-        << "    prompt and inside a script alike. Never the working directory or tests/.\n"
+        << "    SCRIPTS, then the default DATA/scripts, then any configured per-user\n"
+        << "    script folders. The first existing file wins; when\n"
+        << "    a name exists in more than one, " << c << " names what it shadowed.\n";
+    if (do_command) {
+        std::cout
+            << "  - " << c << " tries NAME.prg, then NAME.dts, at each place. A fallback to .dts\n"
+            << "    prints a notice. A typed extension is exact.\n"
+            << "  - A .prg program runs as DotScript. This is not a FoxPro interpreter.\n"
+            << "  - DO and RUN are shortcuts for DOTSCRIPT and use this .prg-first search.\n"
+            << "    OS commands stay on ! (BANG).\n"
+            << "  - Qualified relative paths use DATA, at the\n"
+            << "    prompt and inside a script alike. Never the working directory or tests/.\n";
+    } else {
+        std::cout
+            << "  - Missing extension means .dts. Qualified relative paths use DATA, at the\n"
+            << "    prompt and inside a script alike. Never the working directory or tests/.\n"
+            << "  - DOTSCRIPT runs .dts scripts only. Use DO to run a .prg program; a .prg\n"
+            << "    runs as DotScript. This is not a FoxPro interpreter.\n";
+    }
+    std::cout
         << "  - WHICH shows the search and the file that would run; it runs nothing.\n"
         << "  - Absolute paths are exact.\n"
         << "  - Lines beginning with *, //, &&, or ; after trimming are skipped.\n"
-        << "  - DOTSCRIPT executes commands; side effects depend on script contents.\n"
+        << "  - " << c << " executes commands; side effects depend on script contents.\n"
         << "  - OUT/OUTPUT tees full command output to a transcript file.\n"
         << "  - At most " << dottalk::dotscript::kDotScriptMaxScriptDepth
         << " scripts may be active at once, the outermost included.\n";
@@ -411,16 +550,24 @@ static bool is_dotscript_usage_request(const std::string& raw)
     return t == "USAGE" || t == "HELP" || t == "?";
 }
 
-static void maybe_print_trace_banner() {
-    if (g_trace_banner_printed) return;
-    g_trace_banner_printed = true;
+static bool g_run_trace_banner_printed = false;
+
+static void maybe_print_trace_banner(const std::string& verb) {
+    const bool do_command = prg_first_verb(verb);
+    bool& printed = verb == "RUN" ? g_run_trace_banner_printed
+                  : do_command ? g_do_trace_banner_printed : g_trace_banner_printed;
+    if (printed) return;
+    printed = true;
+    const char* ext = do_command ? "<name>.prg, then <name>.dts" : "<name>.dts";
 
     std::cout
-        << "DOTSCRIPT TRACE: resolver search order:\n"
-        << "  1) <typed>\n"
-        << "  2) <typed>.dts (if no extension)\n"
-        << "  3) scripts/<typed>(.dts) (if no parent path)\n"
-        << "  4) tests/<typed>(.dts)   (if no parent path)\n";
+        << verb << " TRACE: resolver search order:\n"
+        << "  1) calling script's folder (inside a script): " << ext << "\n"
+        << "  2) SET PATH SCRIPTS: " << ext << "\n"
+        << "  3) DATA/scripts: " << ext << "\n"
+        << "  4) user scripts, public scripts, default user scripts (only if configured): " << ext << "\n"
+        << "  absolute: that path; qualified relative: DATA; ./ and ../ inside a script: that script's folder\n"
+        << "  a typed extension is exact; never the working directory, never tests/\n";
 }
 
 } // namespace
@@ -456,14 +603,14 @@ bool dotscript_active() { return g_dotscript_depth > 0; }
 // provenance: MDO-377G v1.1 shell transcript service source patch with usage-contract update.
 // @dottalk.contract.end
 
-void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
+static void run_script_command(DbArea& area, std::istringstream& args, const std::string& verb)
 {
     std::string rest;
     std::getline(args, rest);
     rest = trim_copy(std::move(rest));
 
     if (rest.empty() || is_dotscript_usage_request(rest)) {
-        print_usage();
+        print_usage(verb);
         return;
     }
 
@@ -478,7 +625,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         ss >> t1;
 
         if (t1.empty()) {
-            print_usage();
+            print_usage(verb);
             return;
         }
 
@@ -488,8 +635,8 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
             std::string tail;
             std::getline(ss, tail);
             tail = strip_at_prefix(unquote_copy(trim_copy(std::move(tail))));
-            if (tail.empty()) { print_usage(); return; }
-            print_which(tail);
+            if (tail.empty()) { print_usage(verb); return; }
+            print_which(tail, verb);
             return;
         }
 
@@ -497,7 +644,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
             std::string t2;
             if (!(ss >> t2) || t2.empty()) {
                 std::cout << "DOTSCRIPT TRACE is " << (g_dotscript_trace ? "ON" : "OFF") << "\n";
-                print_usage();
+                print_usage(verb);
                 return;
             }
 
@@ -544,7 +691,7 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
     file_spec = strip_at_prefix(unquote_copy(std::move(file_spec)));
 
     if (file_spec.empty()) {
-        print_usage();
+        print_usage(verb);
         return;
     }
 
@@ -558,12 +705,14 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         return;
     }
 
+    if (refuse_dotscript_prg(file_spec, verb)) return;
+
     if (trace_for_this_run) {
-        maybe_print_trace_banner();
+        maybe_print_trace_banner(verb);
     }
 
     std::string attempts;
-    const auto resolved = resolve_existing_script_path(file_spec, &attempts);
+    const auto resolved = resolve_existing_script_path(file_spec, &attempts, verb);
     if (!resolved) {
         std::cout << "DOTSCRIPT: script not found.\n" << attempts;
         return;
@@ -585,6 +734,16 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         }
         std::cout << "DOTSCRIPT OUT: " << transcript_spec
                   << (transcript_append ? " (append)" : " (write)") << "\n";
+    }
+
+    if (prg_first_verb(verb) && !std::filesystem::path(file_spec).has_extension() &&
+        upper_copy(resolved->extension().string()) == ".DTS") {
+        // Informational only; it does not change ERROR_STATUS.
+        std::string notice = cli::cmdout::message_text(
+            dottalk::helpdata::MessageId::DoFallbackToDts,
+            {{"name", file_spec}, {"path", resolved->string()}});
+        if (verb == "RUN" && notice.rfind("DO", 0) == 0) notice.replace(0, 2, "RUN");
+        std::cout << notice << "\n";
     }
 
     if (trace_for_this_run) {
@@ -726,4 +885,28 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
                   << ")\n";
         if (!caller_transaction) sqlsel::abandon_script_transaction();
     }
+}
+
+void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
+{
+    // AIF-220 (owner decisions 2026-12-30): DO and RUN stay shortcuts for
+    // DOTSCRIPT. The typed-verb record, filled before shortcut expansion,
+    // says which word was typed. DO and RUN prefer .prg and fall back to .dts.
+    // DOTSCRIPT, and a direct call with no typed verb, stay .dts only.
+    std::string verb = shell_typed_verb();
+    if (verb != "DO" && verb != "RUN") verb = "DOTSCRIPT";
+
+    if (verb == "DO" || verb == "RUN") {
+        // DO WHILE and DO CASE keep the lookup they had before this change.
+        const std::streampos pos = args.tellg();
+        std::string first;
+        args >> first;
+        args.clear();
+        // -1 means the arguments were already exhausted. Seeking to the
+        // start of the stream would reread the command word itself.
+        if (pos != std::istringstream::pos_type(-1)) args.seekg(pos);
+        const std::string u = upper_copy(first);
+        if (u == "WHILE" || u == "CASE") verb = "DOTSCRIPT";
+    }
+    run_script_command(area, args, verb);
 }

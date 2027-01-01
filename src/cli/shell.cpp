@@ -704,6 +704,7 @@ int run_shell()
             continue;
         }
 
+        const std::string typedVerb = first_token(trimmed);
         const std::string expandedLine = expand_shortcut_lead(trimmed);
         std::istringstream tok(expandedLine);
         std::string cmdToken;
@@ -749,6 +750,10 @@ int run_shell()
         ShellCommandRouteGuard route_guard(router, interactive_shell);
 
         const auto err_gen0 = xbase::error::error_generation();
+        // AIF-220: the prompt and --script loop expand shortcuts here, before
+        // shell_execute_line. Record the typed word so DO stays distinguishable
+        // from DOTSCRIPT. The scope restores the previous word afterwards.
+        ShellTypedVerbScope typed_verb(typedVerb, true);
         shell_execute_instrumented(cur, expandedLine);
 
         // --script reads its lines through this loop, so STOP_ON_ERROR has to

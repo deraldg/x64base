@@ -2835,7 +2835,10 @@ enum class MessageId {
     SqlUpdateWhereField,
     SqlEraseWhereField,
     SqlEraseRefused,
-    SqlEraseRowFailed
+    SqlEraseRowFailed,
+    // 2026-12-30, AIF-220: DO prefers .prg; DOTSCRIPT is .dts only. APPENDED.
+    DoFallbackToDts,
+    DotscriptPrgRefused
 };
 
 struct MessageDef {

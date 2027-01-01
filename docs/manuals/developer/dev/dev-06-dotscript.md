@@ -17,8 +17,39 @@ chapter; the proofs are the registered regressions.
 ## Identity
 
 DotScript is the canonical automation path for DotTalk++ command sequences.
-`DO` is an entry into DotScript execution. A script runs one logical line at a
+`DO`, `RUN` and `DOTSCRIPT` are entries into DotScript execution. A script runs one logical line at a
 time through the shell command executor.
+
+## Programs (.prg) and scripts (.dts) (AIF-220)
+
+Owner ruling 2026-12-30, updated 8:36 PM PT: a program uses the extension
+`.prg`, like FoxPro; `.dts` remains the script extension. `DO` and `RUN` stay
+shortcuts for `DOTSCRIPT` (`{ "DO", "DOTSCRIPT" }` and `{ "RUN", "DOTSCRIPT" }`).
+The runner learns which word was typed from a scoped typed-verb record filled
+before shortcut expansion. `DO` and `RUN` prefer `.prg`. `DOTSCRIPT` stays
+`.dts` only. OS commands stay on `!` (`BANG`). They share `TRACE`, `WHICH`,
+`OUT`/`OUTPUT` and `@file`. A `.prg` file runs as DotScript. This is not a
+FoxPro interpreter.
+
+A bare name searches, in order, the calling script's folder (inside a script),
+`SET PATH SCRIPTS`, the default `DATA/scripts`, then any configured per-user
+script folders. It never searches the working directory or `tests/`.
+
+| Command | Result |
+| --- | --- |
+| `DO name` | At each place, tries `name.prg`, then `name.dts`. The first place with either file wins. |
+| `DO name`, when it falls back to `.dts` | Prints `DO_FALLBACK_TO_DTS`, then runs the `.dts`. |
+| `DO name.prg`, `DO name.dts` | Runs exactly that file. An explicit `.dts` prints no fallback notice. |
+| `DOTSCRIPT name` | Tries only `name.dts`. |
+| `DOTSCRIPT name.prg` | Refused with `DOTSCRIPT_PRG_REFUSED`, which points to `DO`. |
+| `RUN name`, `RUN name.prg`, `RUN WHICH name` | Same lookup as `DO`. `RUN WHICH` shows the `.prg` then `.dts` rungs. |
+| `DO WHICH name`, `DOTSCRIPT WHICH name` | Shows that command's search and the file it would run. Executes nothing. |
+
+When other files with the same name exist, the shadowed files are reported.
+`RUN` remains a shortcut for `DOTSCRIPT`, and uses the DO lookup.
+
+Proof: `REGRESSION RUN DO_PRG_LOOKUP` (explicit-run) and ctest
+`dottalkpp_do_prg_lookup_cli_test`.
 
 ## Important setup scripts
 
@@ -272,6 +303,9 @@ The function messages are catalogued and localizable in
 `FUNC_INFO_SIGNATURE` and `FUNC_USAGE` texts. The unclosed-block messages are
 `SCRIPT_UNCLOSED_BLOCK_WARNING` and `SCRIPT_UNCLOSED_BLOCK_ERROR`. Each has an
 en-US text in the same file.
+
+The DO/DOTSCRIPT lookup messages are `DO_FALLBACK_TO_DTS` and
+`DOTSCRIPT_PRG_REFUSED`, with en-US, it, es, fr and de texts.
 
 Some DEFCMD refusals are still printed directly and have no message id, for
 example `DEFCMD: <name> is a built-in shortcut and cannot be redefined.`

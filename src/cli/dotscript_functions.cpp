@@ -419,6 +419,7 @@ struct Waiting {
     std::unique_ptr<Journal> journal;
     std::string line;
     bool expanded = false;
+    std::string typed_verb;   // AIF-220: first token before shortcut expansion
     xbase::DbArea* area = nullptr;
     std::uint64_t gen = 0;
     std::vector<std::unique_ptr<dottalk::blocks::Run>> loops;   // M4: loops open in this frame
@@ -640,6 +641,10 @@ bool drive(std::size_t base, xbase::DbArea* fallback, Value& result, std::string
                 continue;
             }
             std::string expanded_line;
+            {
+                std::istringstream typed_in(w.line);
+                typed_in >> w.typed_verb;
+            }
             w.expanded = shell_preexpand_line(w.line, expanded_line);
             w.line = std::move(expanded_line);
             if (resumable(w.line)) w.journal = std::make_unique<Journal>();
@@ -647,6 +652,11 @@ bool drive(std::size_t base, xbase::DbArea* fallback, Value& result, std::string
         Journal* j = w.journal.get();
         const std::uint64_t gen = w.gen;
         g_handoff = j;
+        // AIF-220: pre-expansion already replaced a leading DO with DOTSCRIPT.
+        // Keep the typed word across this dispatch. If this line was not
+        // expanded here, shell_execute_line records the typed word itself.
+        std::unique_ptr<ShellTypedVerbScope> typed_scope;
+        if (w.expanded) typed_scope = std::make_unique<ShellTypedVerbScope>(w.typed_verb, true);
         if (w.expanded) shell_execute_expanded_line(*w.area, w.line);
         else shell_execute_line(*w.area, w.line);
         g_handoff = nullptr;
