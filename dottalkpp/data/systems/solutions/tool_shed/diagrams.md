@@ -14,10 +14,10 @@ flowchart LR
   NEIGHBORS[("<b>Neighbors</b><br/>Number<br/>Name")]:::kept
   LOANS[("<b>Loans</b><br/>Loan<br/>Tool<br/>Neighbor<br/>Lent<br/>Back, may be empty")]:::kept
   WAITING[("<b>Waiting</b><br/>Number<br/>Tool<br/>Neighbor<br/>Set aside, may be empty")]:::kept
-  LOANS -->|"Tool"| TOOLS
-  LOANS -->|"Neighbor"| NEIGHBORS
-  WAITING -->|"Tool"| TOOLS
-  WAITING -->|"Neighbor"| NEIGHBORS
+  LOANS ---|"Tool"| TOOLS
+  LOANS ---|"Neighbor"| NEIGHBORS
+  TOOLS ---|"Tool"| WAITING
+  NEIGHBORS ---|"Neighbor"| WAITING
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -77,19 +77,15 @@ flowchart LR
     T_WAITING[("<b>Waiting</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_OUT["<b>Out now</b>"]:::out
-    O_LIST["<b>Waiting</b>"]:::out
+    O_OUT["<b>Out now</b><br/>with Tools, Neighbors"]:::out
+    O_LIST["<b>Who waits</b><br/>with Tools, Neighbors"]:::out
   end
   F_BORROW ==>|adds, removes| T_WAITING
   F_BORROW ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
   F_RETURN ==>|changes| T_WAITING
   T_LOANS --> O_OUT
-  T_TOOLS --> O_OUT
-  T_NEIGHBORS --> O_OUT
   T_WAITING --> O_LIST
-  T_TOOLS --> O_LIST
-  T_NEIGHBORS --> O_LIST
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -113,19 +109,15 @@ flowchart LR
     T_WAITING[("<b>WAITING</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_OUT["<b>OUT</b>"]:::out
-    O_LIST["<b>LIST</b>"]:::out
+    O_OUT["<b>OUT</b><br/>with TOOLS, NEIGHBORS"]:::out
+    O_LIST["<b>LIST</b><br/>with TOOLS, NEIGHBORS"]:::out
   end
   F_BORROW ==>|adds, removes| T_WAITING
   F_BORROW ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
   F_RETURN ==>|changes| T_WAITING
   T_LOANS --> O_OUT
-  T_TOOLS --> O_OUT
-  T_NEIGHBORS --> O_OUT
   T_WAITING --> O_LIST
-  T_TOOLS --> O_LIST
-  T_NEIGHBORS --> O_LIST
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -145,7 +137,7 @@ flowchart LR
 flowchart LR
   START(["<b>Tool shed</b>"]):::step
   O_OUT["<b>Out now</b><br/>Loan | Tool | Who has it | Due"]:::out
-  O_LIST["<b>Waiting</b><br/>Number | Tool | Who waits | Set aside"]:::out
+  O_LIST["<b>Who waits</b><br/>Number | Tool | Who waits | Set aside"]:::out
   F_BORROW(["<b>Borrow a tool</b><br/>Tool, picked from a list<br/>Neighbor, picked from a list"]):::form
   F_RETURN(["<b>Tool came back</b><br/>Loan, picked from a list"]):::form
   START -->|opens on| O_OUT

@@ -1223,8 +1223,9 @@ proofs:
   - dottalkpp/data/systems/solutions/test_solution.py
   notes: 'Linux cloud container, 2026-12-31 UTC. Tool shed, 15 cases: both forms go both ways, one of
     them through a decide inside a decide. Four changed words each turn a named case red. It would be
-    false if a tool set aside for one neighbor could be borrowed by another. NOT covered: Windows, and
-    pressing the buttons in the window (the cases press them the way the window does).'
+    false if a tool set aside for one neighbor could be borrowed by another. Windows, 2026-12-31: the
+    owner ran it, all 15 cases as expected, and its window opened (seen on screenshots, not kept here).
+    NOT covered: pressing the buttons in the window (the cases press them the way the window does).'
 - id: proof.gui.solution_diagrams
   label: The diagrams of a solution are drawn from its file, in two views under one lasting anchor
   state: runtime_observed
@@ -1300,8 +1301,9 @@ proofs:
     lines of fixed lengths and JSON, and in the tests a SQLite file. IMPORTSQL MAP LOAD reads each old
     file straight into the table of the app. The tests compare what the tables hold with rows written
     out by hand, and break the solution or an old file in 20 ways: each is refused and its reason reaches
-    the person. It would be false if a value differed or a broken file loaded. NOT covered: Windows, a
-    real customer''s file, and pressing the buttons in the window.'
+    the person. It would be false if a value differed or a broken file loaded. Windows, 2026-12-31: the
+    owner opened the app and its two open loans are the ones in the old JSON file (seen on a screenshot,
+    not kept here). NOT covered: a real customer''s file, and pressing the buttons in the window.'
 - id: proof.gui.solution_repeat
   label: One form sends an order with many lines, each filled from one or more bags, whole or not at all
   state: runtime_observed

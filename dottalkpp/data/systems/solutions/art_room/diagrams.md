@@ -13,8 +13,8 @@ flowchart LR
   TEAMS[("<b>Teams</b><br/>Team<br/>Name<br/>May spend")]:::kept
   SHELVES[("<b>Shelves</b><br/>Shelf<br/>Cupboard<br/>Color<br/>Use by<br/>Jars<br/>Price")]:::kept
   SALES[("<b>Sales</b><br/>Sale<br/>Team<br/>Shelf<br/>Jars<br/>Amount<br/>Pay by<br/>State")]:::kept
-  SALES -->|"Team"| TEAMS
-  SALES -->|"Shelf"| SHELVES
+  SALES ---|"Team"| TEAMS
+  SALES ---|"Shelf"| SHELVES
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111

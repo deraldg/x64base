@@ -230,6 +230,15 @@ class Drawings(Case):
         self.assertNotIn(name, second[:second.index("## Retired")])
         self.assertEqual((again, back), (second, first))
 
+    def test_lines_are_kept_apart(self):
+        """LOANS and WAITING both point at TOOLS and NEIGHBORS: one on each side. A table no form changes is named in the output's box."""
+        s = solution.Solution(HERE / "tool_shed" / "solution.yaml")
+        drawn = {a: ours for a, _t, _q, ours, _dev in solution_diagrams.drawings(s)}
+        self.assertRegex(drawn["DIAG-TOOLSHED-DATA"], r"(?m)^  LOANS ---.* TOOLS$")
+        self.assertRegex(drawn["DIAG-TOOLSHED-DATA"], r"(?m)^  TOOLS ---.* WAITING$")
+        self.assertNotIn("T_TOOLS -->", drawn["DIAG-TOOLSHED-FLOW"])
+        self.assertIn("with Tools, Neighbors", drawn["DIAG-TOOLSHED-FLOW"])
+
     def test_rules_in_sql_are_drawn_too(self):
         ours, dev = self.drawn(IN_SQL)[0]["DIAG-BOOKSHELF-LEND"]
         self.assertIn("is already out", ours)
