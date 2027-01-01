@@ -78,8 +78,8 @@ if len(sys.argv) > 1:
             first, rest = form(name, **fields)
             check(first == "OK" and says in rest, f"{g.FORMS[name][0]}: {what}", first + " " + rest)
 
-        watched = [f"SELECT COUNT(*) FROM CASCADE_{t}" for t in ("Purchase_Requests", "Request_Lines", "Purchase_Orders", "PO_Lines", "Receiving", "Stock_Levels", "Inventory_Movements", "AP_Invoices", "AP_Payments")] + [
-            "SELECT SUM(Qty_OnHand) FROM CASCADE_Stock_Levels", "SELECT SUM(Qty_Received) FROM CASCADE_PO_Lines", "SELECT SUM(Amount_Paid) FROM CASCADE_AP_Invoices"]
+        watched = [f"SELECT COUNT(*) FROM CASCADE_{t}" for t in ("Purchase_Requests", "Request_Lines", "Purchase_Orders", "PO_Lines", "Receiving", "Stock_Levels", "Inventory_Movements", "AP_Invoices", "AP_Payments", "GL_Journal", "GL_Entries")] + [
+            "SELECT SUM(Qty_OnHand) FROM CASCADE_Stock_Levels", "SELECT SUM(Qty_Received) FROM CASCADE_PO_Lines", "SELECT SUM(Amount_Paid) FROM CASCADE_AP_Invoices", "SELECT SUM(Debit) FROM CASCADE_GL_Journal"]
 
         def refuses(why, name, says, **fields):
             before = ask(*watched)
@@ -88,6 +88,17 @@ if len(sys.argv) > 1:
 
         flat = lambda rows: [[float(x) if re.fullmatch(r"-?\d+\.\d+", x or "") else x for x in r] for r in rows]  # noqa: E731
         match = lambda no: next(r for r in flat(ask(g.VIEWS["v_Order_Match"][2])[0]) if r[0] == no)[2:]  # noqa: E731
+
+        entry = lambda ref: flat(ask(f"SELECT Account_ID, Debit, Credit, Entry_Date, Period, Source_Module FROM CASCADE_GL_Journal WHERE Source_Ref = '{ref}' ORDER BY Journal_ID")[0])  # noqa: E731
+
+        def agrees(when, payable, wait):
+            """Accounts Payable and Goods Not Yet Invoiced, in the books and by the papers."""
+            got = [r[:2] + r[3:] for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0])]
+            want = [["2000", "Accounts Payable", payable, payable, 0], ["2050", "Goods Not Yet Invoiced", round(wait, 2), round(wait, 2), 0]]
+            check([r[:2] + [round(x, 2) for x in r[2:]] for r in got] == want, f"books and papers agree {when}", got)
+
+        # V1: 1530 + 912.5 + 3700 is not paid. Accepted 2586.4 + 852 + 1912.5 + 812.5 + 570 = 6733.4, and 11727.5 was asked
+        agrees("at the start", 6142.5, -4994.1)
 
         # ---- asking, and ordering
         asked = dict(WHO=16, PART1=17, QTY1=2, PART2=9, QTY2=4, PART3=1, QTY3=12, DAY="2026-04-01", NEEDED="2026-04-10")
@@ -123,6 +134,16 @@ if len(sys.argv) > 1:
         refuses("less than nothing", "RECEIVE", "still to come", LINE=4, QTY=-1)
         refuses("before it was ordered", "RECEIVE", "before it was ordered", LINE=4, DAY="2026-01-01")
         refuses("all of it is here", "RECEIVE", "Nothing of", LINE=1)
+        before = ask(*watched)
+        first, rest = form("RECEIVE", 1, LINE=4, QTY=6, REJECTED=1, DAY="2026-04-02")
+        check(first == "OK" and "Only tried" in rest and "debit  1200 Inventory: $290.00" in rest and ask(*watched) == before, "receiving can be tried: it shows the entry, and nothing is written", first + " " + rest)
+        ask(change=[("UPDATE CASCADE_GL_Periods SET Status = 'CLOSED' WHERE Period = '2026-04'", 1)])
+        refuses("the month is closed", "RECEIVE", "books of 2026-04 are closed", LINE=4, QTY=6, DAY="2026-04-02")
+        ask(change=[("UPDATE CASCADE_GL_Periods SET Status = 'OPEN' WHERE Period = '2026-04'", 1)])
+        refuses("the books do not go that far", "RECEIVE", "no month 2031-04", LINE=4, QTY=6, DAY="2031-04-02")
+        ask(change=[("UPDATE CASCADE_Posting_Rules SET Account_ID = 99 WHERE Rule_Code = 'TO_INVOICE'", 1)])
+        refuses("a posting rule names no account", "RECEIVE", "active account for TO_INVOICE", LINE=4, QTY=6, DAY="2026-04-02")
+        ask(change=[("UPDATE CASCADE_Posting_Rules SET Account_ID = 13 WHERE Rule_Code = 'TO_INVOICE'", 1)])
         does("six valve bodies, one of them bad", "RECEIVE", "5 on the shelf", LINE=4, QTY=6, REJECTED=1, INSPECTOR=11, PLACE=2, DAY="2026-04-02")
         [[came]], got, shelf, moved, [[state]] = ask(
             "SELECT Qty_Received FROM CASCADE_PO_Lines WHERE POLine_ID = 4",
@@ -131,6 +152,7 @@ if len(sys.argv) > 1:
             "SELECT Status FROM CASCADE_Purchase_Orders WHERE PO_ID = 2")
         check(float(came) == 11 and flat(got) == [["2", "4", "2026-04-02", 6, 5, 1, "11", "2", "PARTIAL"]] and float(shelf[0][0]) == 17
               and flat(moved) == [["7", "2", "RECEIPT", 5, 58, "PO", "2"]] and state == "PARTIAL", "five are on the shelf, six count as received, and the order waits for more", (came, got, shelf, moved, state))
+        check(entry("RC-260001") == [["3", 290, 0, "2026-04-02", "2026-04", "PROCUREMENT"], ["13", 0, 290, "2026-04-02", "2026-04", "PROCUREMENT"]], "five at 58 dollars are in the books, and the bad one is not", entry("RC-260001"))
         does("the rest of them", "RECEIVE", "10 pieces of the order", LINE=4, DAY="2026-04-03")
         does("the castings, and that is all", "RECEIVE", "All of the order is here", LINE=3, DAY="2026-04-03")
         does("ten motors, all bad", "RECEIVE", "10 rejected", LINE=7, REJECTED=10, DAY="2026-04-04")
@@ -138,6 +160,9 @@ if len(sys.argv) > 1:
         states, shelf, bad = ask("SELECT PO_ID, Status FROM CASCADE_Purchase_Orders WHERE PO_ID IN (2, 4, 9) ORDER BY PO_ID", "SELECT Qty_OnHand FROM CASCADE_Stock_Levels WHERE Item_ID = 1 AND Warehouse_ID = 3",
                                  "SELECT Status FROM CASCADE_Receiving WHERE POLine_ID = 7")
         check(states == [["2", "RECEIVED"], ["4", "PARTIAL"], ["9", "RECEIVED"]] and flat(shelf) == [[12.0]] and bad == [["REJECTED"]], "each order says how far it is, and a new shelf was made", (states, shelf, bad))
+        heads = ask("SELECT COUNT(*) FROM CASCADE_GL_Entries WHERE Source_Ref LIKE 'RC-%'")[0]
+        check(heads == [["4"]], "goods that were all rejected have no entry", heads)
+        agrees("after the goods", 6142.5, -4994.1 + 290 + 232 + 620 + 576)
         # accepted on PO 2: castings 10 + 10 = 20 x 62 = 1240, valve bodies 4 + 5 + 4 = 13 x 58 = 754. Together 1994. V1's invoice asks 1530
         check(match("PO-260002") == ["RECEIVED", 2110, 1994, 1530, 0, -464], "orders and invoices compare as by hand", match("PO-260002"))
 
@@ -145,6 +170,7 @@ if len(sys.argv) > 1:
         refuses("no number on it", "INVOICE", "1 to 14", PO=9, AMOUNT=576, DAY="2026-04-16")
         refuses("for nothing", "INVOICE", "more than 0", PO=9, NUMBER="A-1", AMOUNT=0, DAY="2026-04-16")
         refuses("half a cent", "INVOICE", "two decimals", PO=9, NUMBER="A-1", AMOUNT=576.005, DAY="2026-04-16")
+        refuses("a number the books cannot hold", "INVOICE", "can have letters", PO=9, NUMBER='A"1', AMOUNT=576, DAY="2026-04-16")
         refuses("one we have", "INVOICE", "here already", PO=9, NUMBER="inv-stl-2601", AMOUNT=576, DAY="2026-04-16")
         does("40 dollars too many", "INVOICE", "Look at it before you pay", PO=9, NUMBER="O'Neil-1", AMOUNT=616, DAY="2026-04-16")
         [[inv, due, state]] = ask("SELECT AP_Invoice_ID, Due_Date, Status FROM CASCADE_AP_Invoices WHERE PO_ID = 9")[0]
@@ -160,6 +186,20 @@ if len(sys.argv) > 1:
                                         f"SELECT Amount_Paid, Status FROM CASCADE_AP_Invoices WHERE AP_Invoice_ID = {inv}")
         check(flat(paid) == [["2026-05-16", 576, "CHECK", "10246"], ["2026-05-16", 40, "ACH", "ACH-260006"]] and float(sum_paid) == 616 and state == "PAID", "both payments are there, with the next numbers", (paid, sum_paid, state))
         check(match("PO-260008") == ["RECEIVED", 576, 576, 616, 616, 40], "and the 40 dollars show", match("PO-260008"))
+
+        check([r[:3] for r in entry("VI-260001")] == [["13", 616, 0], ["6", 0, 616]] and [r[:3] for r in entry("VP-260001") + entry("VP-260002")] == [["6", 576, 0], ["1", 0, 576], ["6", 40, 0], ["1", 0, 40]],
+              "the invoice and both payments are in the books", (entry("VI-260001"), entry("VP-260001"), entry("VP-260002")))
+        # one of V1's own invoices: seals, 912.50 left
+        does("an old invoice of V1's", "PAY", "paid in full", INVOICE=3)
+        agrees("at the end", 6142.5 - 912.5, -4994.1 + 290 + 232 + 620 + 576 - 616)
+        (home / "check.dts").write_text("\n".join([f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [
+            f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"]) + "\n", encoding="utf-8")
+        said = subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
+        check("OK: 18 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
+
+        # GLPOST itself says no: a line of the next entry is there already, without a head. The goods must not stay behind
+        ask(change=[("INSERT INTO CASCADE_GL_Journal (Entry_Date, Account_ID, Debit, Credit, Source_Module, Source_Ref, Period) VALUES ('2026-04-20', 3, 1, 0, 'PROCUREMENT', 'RC-260005', '2026-04')", 1)])
+        refuses("the ledger refuses the entry", "RECEIVE", "no header", LINE=8, QTY=5, DAY="2026-04-20")
 
         shown = ask(*(v[2] for v in g.VIEWS.values()), *(q for n, q in g.CHOICES.items() if n in {b[3] for f in g.MENUS[0][1] for b in g.FORMS[f][5]}))
         check(all(not r or len(r[0]) == len(v[1]) for r, v in zip(shown, g.VIEWS.values())), "every list has its columns")

@@ -19,7 +19,7 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Quality | tests, results | nonconformances, corrective actions |
 | Maintenance | | equipment, maintenance plans, maintenance jobs |
 | Human resources (HR) | departments, employees, payroll, time cards | positions, leave, training |
-| Finance | accounts, journal | budgets, bank accounts, fixed assets |
+| Finance | accounts, journal, entries, months, posting rules | budgets, bank accounts, fixed assets |
 | Payroll | payroll runs (one row for each person and period) | pay periods, pay slip lines, pay rates, deductions, pay rules, payroll taxes |
 | Projects | | projects, tasks |
 | Customer service | | service cases, service contracts |
@@ -27,7 +27,8 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
-goods we accepted are worth, and what was invoiced and paid.
+goods we accepted are worth, and what was invoiced and paid. **Entries in the books** has every entry line by line, and **Books and papers**
+puts what the books say of purchasing beside what its papers add up to: the difference must be 0.
 
 ## Supply chain
 
@@ -61,8 +62,8 @@ The second one (owner "next", 2026-12-31). Its five steps are buttons on its tab
 5. **Pay a vendor**: all or part. It refuses to pay for goods that did not come, unless "Pay it anyway" is ticked.
 
 The rules are in `scripts/cascade_purchasing.py`. What it does not do: limit what a person may approve, send a rejected part
-back or ask the vendor for a credit, take in something nobody ordered, pay several invoices with one check, send money, or write in the
-books. V1's own rows do not all agree: of the order lines it says were received, 10 and 12 have no receiving row, so
+back or ask the vendor for a credit, take in something nobody ordered, pay several invoices with one check, send money, or settle a
+difference between an invoice and the goods. V1's own rows do not all agree: of the order lines it says were received, 10 and 12 have no receiving row, so
 "Orders and invoices" shows their goods as not accepted.
 
     python gui/uidef/cascade_purchasing_test.py <dottalkpp>     every form on a copy, refusals too (about 10 seconds)
@@ -76,8 +77,21 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** V2's copy takes the accounting periods too: point `SET PATH DBF` at
-`systems/cascade_erp/v2/data/dbf` and run `GLSETUP()` (`scripts/cascade_erp_gl.dts`). No screen shows them yet.
+**The books.** Three steps of Purchasing post to the ledger, in the same commit as their papers (owner "v1 purchassing post", 2027-01-01):
+
+| Step | Debit | Credit | How much |
+| --- | --- | --- | --- |
+| Goods have come in | 1200 Inventory | 2050 Goods Not Yet Invoiced | what we accepted, at the order's prices |
+| Enter a vendor's invoice | 2050 Goods Not Yet Invoiced | 2000 Accounts Payable | what the vendor asks |
+| Pay a vendor | 2000 Accounts Payable | 1000 Cash | what we pay |
+
+Each goes through `GLPOST()` of `scripts/cascade_erp_gl.dts`, so an entry balances, a closed month refuses it, and a refusal leaves the papers as they
+were. "Try it, save nothing" shows the entry. Finance has the entries, the months (2026 and 2027) and **Posting rules**, which say which account
+each kind of posting uses: change a row there, and the next step uses it. Only Purchasing posts so far.
+
+V2 adds to V1's books account 2050 and one entry of March 31, 2026, `CATCH-UP`. V1's books have only some of its purchasing, and the entry
+adds the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. V1's invoices ask for more than its receiving
+rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.
 
 **Names.** Plain words of the trade, whoever else uses them: HR, production, material management.
 No two-letter module codes, and no table or field named after another vendor's.

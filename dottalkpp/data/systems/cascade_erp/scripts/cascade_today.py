@@ -32,6 +32,7 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parents[2]), str(Path(__file__).resolve().parent)]
 import cascade_desk as rules  # noqa: E402
 import cascade_year as year  # noqa: E402
+from cascade_books import script  # noqa: E402
 from company_kit import Problem  # noqa: E402
 from company_kit import screens as kit  # noqa: E402
 from company_kit.app_desk import AppEngine, OneAtATime  # noqa: E402
@@ -52,50 +53,6 @@ ACCOUNTS = {
     "account 2000 is what was accepted and not paid": (6, -1, ("SELECT SUM(r.Qty_Accepted * p.Unit_Price) AS V FROM CASCADE_Receiving r JOIN CASCADE_PO_Lines p ON p.POLine_ID = r.POLine_ID", 1), ("SELECT SUM(Amount) AS V FROM CASCADE_AP_Payments", -1)),
     "account 4000 is what was invoiced": (8, -1, ("SELECT SUM(Total_Amount) AS V FROM CASCADE_AR_Invoices", 1)),
 }
-
-
-def text(v):
-    """A value as DotScript writes it. Nothing a worker types as text gets here: the only text is a choice from a list."""
-    if isinstance(v, str):
-        if '"' in v or "\n" in v or "$" in v:
-            raise Refused(f"{v}: this text cannot be stored")
-        return f'"{v}"'
-    return repr(int(v)) if v == int(v) else repr(round(v, 6))
-
-
-def holds(field, v):
-    """True in DotScript when the field of the row it stands on has this value. An empty number is 0 there."""
-    return f"ALLTRIM({field}) = {text(v or '')}" if isinstance(v, str) else f"{field} = {text(v or 0)}"
-
-
-def script(step, day, lasts):
-    """A step as DotScript, in three parts: put it in the buffers, save it, and let go of the tables. lasts: the key of the last row of each
-    table that gets new rows, which the keys in the step were counted from. The first part also says how many fields it must have stored."""
-    tables = sorted({t for t, *_ in step.sets} | {t for t, _row in step.new})
-    put = ["DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "VAR opened = GLOPEN()", 'VAR why = ""', 'VAR said = ""',
-           'IF $opened <> "OPEN"', '  VAR why = $opened', 'ENDIF', *(f"USE CASCADE_{t} IN FREE" for t in tables), "VAR g = ERROR_GEN()"]
-    for t in tables:
-        put += [f"SELECT CASCADE_{t}", "LOCK TABLE", "TABLE BUFFER ON PERSISTENT"]
-    put += ["IF ERROR_GEN() > $g", '  VAR why = "REFUSED: another program is using the tables; try again"', "ENDIF"]
-    bad = lambda test, why: [f"IF NOT ({test})", f'  VAR why = "REFUSED: {why}"', "ENDIF"]  # noqa: E731
-    for t, last in lasts.items():
-        put += [f"SELECT CASCADE_{t}", "GO BOTTOM", *bad(f"{KEYS[t]} = {last}", "somebody else did something in between; look again")]
-    fields = 0
-    for t, key, n, changes in step.sets:
-        if changes:
-            put += [f"SELECT CASCADE_{t}", f"LOCATE FOR {key} = {n}", *bad(" AND ".join(["FOUND()", *(holds(f, "" if was is None and isinstance(now, str) else was) for f, (was, now) in changes.items())]),
-                    "somebody else changed this in between; look again"), *(f"REPLACE {f} WITH {text(now)}" for f, (_was, now) in changes.items())]
-            fields += len(changes)
-    for t, row in step.new:
-        put += [f"SELECT CASCADE_{t}", "APPEND", *(f"REPLACE {f} WITH {text(v)}" for f, v in row.items()), *bad(" AND ".join(holds(f, v) for f, v in row.items()), "a value did not store; nothing was saved")]
-        fields += len(row)
-    save = ["GROUPCOMMIT", 'VAR said = "SAVED"']
-    if step.entry:
-        module, ref, about, lines = step.entry
-        side = lambda way: ", ".join(text(max(way * c, 0) / 100) for _a, c in lines)  # noqa: E731
-        save = [f"VAR a = {{{', '.join(str(a) for a, _c in lines)}}}", f"VAR d = {{{side(1)}}}", f"VAR c = {{{side(-1)}}}", f'VAR said = GLPOST("{day}", "{module}", "{ref}", "{about}", $a, $d, $c, {len(lines)})']
-    free = [x for t in tables for x in (f"SELECT CASCADE_{t}", "ROLLBACK", "TABLE OFF", "UNLOCK ALL")]      # whatever still waits is dropped. After a commit nothing does
-    return put, fields, save, free
 
 
 KEYS = {**rules.KEY, "Status_Log": "Log_ID", "Inventory_Movements": "Movement_ID"}
@@ -168,7 +125,7 @@ class Company:
             if step.seal() != seal:
                 raise Refused("Something changed since you looked. Look again before you press the button")
             lasts = self.last(sorted({t for t, _row in step.new}))
-            put, fields, save, free = script(step, self.today.isoformat(), lasts)
+            put, fields, save, free = script(step, self.today.isoformat(), lasts, KEYS)
             program, said = self.program(), ""
             tell = lambda name: [f'? "==said==" + ${name}']  # noqa: E731
             word = lambda out: next((x.partition("==said==")[2].strip() for x in reversed(out) if "==said==" in x), None)  # noqa: E731

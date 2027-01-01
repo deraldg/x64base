@@ -20,15 +20,25 @@
   PAY         all of what is left, or a part. Not for more than the goods we accepted are worth, unless the box for that is ticked.
               Nothing here sends money: it writes down that it was paid.
 
-Nothing is written in the books yet.
+  THE BOOKS   three steps write in the ledger, each in the same commit as its papers, through GLPOST (cascade_erp_gl.dts):
+                receive     Inventory / Goods Not Yet Invoiced      what we accepted, at the order's prices
+                invoice     Goods Not Yet Invoiced / Accounts Payable       what the vendor asks
+                pay         Accounts Payable / Cash
+              So Accounts Payable is what vendors asked and we have not paid, and Goods Not Yet Invoiced is what we accepted less what was
+              asked for it. When an order is done, what is left there is a difference somebody must look at.
+              The accounts are rows of Posting_Rules, not in this file. A step dated in a closed month is refused, papers and all.
+
+That goods wait in an account of their own until the vendor's invoice comes, and that a table says which account a kind of posting uses, we learned
+from Apache OFBiz (see CREDITS.md). None of its code is used.
 """
 from __future__ import annotations
 
 import datetime as dt
 import re
 
+from cascade_books import Step, typed, write_step
 from cascade_supply import PO_DONE, SMALL, Supply, as_day, days, num, whole  # noqa: F401
-from company_kit.steps import Refused, literal
+from company_kit.steps import Refused
 
 
 def usd(v):
@@ -37,13 +47,39 @@ def usd(v):
 
 class Office(Supply):
     """Purchasing's steps, beside the supply chain's."""
-    T = [*Supply.T, *(f"CASCADE_{t}" for t in ("Employees", "Purchase_Requests", "Request_Lines", "Receiving", "AP_Invoices", "AP_Payments"))]
+    T = [*Supply.T, *(f"CASCADE_{t}" for t in ("Employees", "Purchase_Requests", "Request_Lines", "Receiving", "AP_Invoices", "AP_Payments",
+                                                   "GL_Accounts", "GL_Journal", "GL_Entries", "GL_Periods", "Posting_Rules"))]
 
     def person(self, n, what):
         found = self.ask(f"SELECT First_Name, Last_Name, Status FROM CASCADE_Employees WHERE Employee_ID = {n}")
         if not found or found[0][2] != "ACTIVE":
             raise Refused(f"{what} must be somebody who works here now")
         return f"{found[0][0]} {found[0][1]}"
+
+    # ---- the books
+    def post(self, step, day, module, letters, about, dollars, debit, credit):
+        """Writes a step with its entry: dollars from one kind of account to another, as Posting_Rules names them. Returns its lines, to be read."""
+        found = self.ask(f"SELECT Status FROM CASCADE_GL_Periods WHERE Period = '{day:%Y-%m}'")
+        if not found:
+            raise Refused(f"The books have no month {day:%Y-%m}")
+        if found[0][0] != "OPEN":
+            raise Refused(f"The books of {day:%Y-%m} are closed")
+        cents, said = round(dollars * 100), []
+        if cents:
+            sides = []
+            for rule, sign in ((debit, 1), (credit, -1)):
+                account = self.ask(f"SELECT a.Account_ID, a.Account_Code, a.Account_Name, a.Active FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID WHERE r.Rule_Code = '{rule}'")
+                if len(account) != 1 or not num(account[0][3]):
+                    raise Refused(f"Posting_Rules must name one active account for {rule}")
+                sides.append((whole(account[0][0]), sign * cents))
+                said.append(f"  {'debit ' if sign > 0 else 'credit'} {account[0][1]} {account[0][2]}: {usd(cents / 100)}")
+            if sides[0][0] == sides[1][0]:
+                raise Refused(f"Posting_Rules names the same account for {debit} and {credit}")
+            ref = self.number("GL_Entries", "Source_Ref", letters, day)
+            step.entry = (module, ref, about, sides)
+            said.insert(0, f"In the books, {ref}:")
+        write_step(self.data, step, day)
+        return said
 
     # ---- asking and ordering
     def request(self, who, goods, day, needed=None):
@@ -132,21 +168,25 @@ class Office(Supply):
         if there not in places:
             raise Refused("There is no such warehouse")
         good, item, po = qty - rejected, whole(item), whole(po)
-        todo = [*self.rows("Receiving", [dict(PO_ID=po, POLine_ID=line, Receipt_Date=str(day), Qty_Received=qty, Qty_Accepted=good, Qty_Rejected=rejected, Inspector_ID=inspector,
-                                             Warehouse_ID=there, Status="ACCEPTED" if not rejected else "PARTIAL" if good else "REJECTED")]),
-                (f"UPDATE CASCADE_PO_Lines SET Qty_Received = Qty_Received + {qty!r} WHERE POLine_ID = {line}", 1)]
+        step = Step()
+        step.add("Receiving", PO_ID=po, POLine_ID=line, Receipt_Date=str(day), Qty_Received=qty, Qty_Accepted=good, Qty_Rejected=rejected, Inspector_ID=inspector,
+                 Warehouse_ID=there, Status="ACCEPTED" if not rejected else "PARTIAL" if good else "REJECTED")
+        step.change("PO_Lines", "POLine_ID", line, Qty_Received=(num(came), round(num(came) + qty, 6)))
         if good:
-            todo += self.put(there, [(item, good)])
-            todo += self.rows("Inventory_Movements", [dict(Item_ID=item, Warehouse_ID=there, Movement_Type="RECEIPT", Qty=good, Unit_Cost=num(price), Reference_Type="PO", Reference_ID=po,
-                                                          Movement_Date=str(day), Created_By=inspector)])
+            if shelf := self.ask(f"SELECT Stock_ID, Qty_OnHand FROM CASCADE_Stock_Levels WHERE Item_ID = {item} AND Warehouse_ID = {there}"):
+                step.change("Stock_Levels", "Stock_ID", whole(shelf[0][0]), Qty_OnHand=(num(shelf[0][1]), round(num(shelf[0][1]) + good, 6)))
+            else:
+                step.add("Stock_Levels", Item_ID=item, Warehouse_ID=there, Qty_OnHand=good, Qty_Committed=0, Qty_OnOrder=0)
+            step.add("Inventory_Movements", Item_ID=item, Warehouse_ID=there, Movement_Type="RECEIPT", Qty=good, Unit_Cost=num(price), Reference_Type="PO", Reference_ID=po,
+                     Movement_Date=str(day), Created_By=inspector)
         others = sum(max(0.0, num(a) - num(b)) for a, b in self.ask(f"SELECT Qty_Ordered, Qty_Received FROM CASCADE_PO_Lines WHERE PO_ID = {po} AND POLine_ID <> {line}"))
         more = others + left - qty
-        todo.append((f"UPDATE CASCADE_Purchase_Orders SET Status = '{'PARTIAL' if more > SMALL else 'RECEIVED'}' WHERE PO_ID = {po}", 1))
-        self.data.write(todo)
+        step.change("Purchase_Orders", "PO_ID", po, Status=(state, "PARTIAL" if more > SMALL else "RECEIVED"))
+        books = self.post(step, day, "PROCUREMENT", "RC", f"Goods of {no}", good * num(price), "STOCK", "TO_INVOICE")
         said = [f"{no}: {qty:g} of {sku} came in, {good:g} on the shelf of {places[there][1]}"]
         if rejected:
             said.append(f"{rejected:g} rejected. They are not on the shelf, and no more will come for them unless you order again")
-        return said + ["All of the order is here" if more <= SMALL else f"{more:g} pieces of the order are still to come"]
+        return [*said, "All of the order is here" if more <= SMALL else f"{more:g} pieces of the order are still to come", *books]
 
     # ---- the vendor's invoice, and paying it
     def accepted(self, po):
@@ -162,6 +202,7 @@ class Office(Supply):
         number, self_day = number.strip(), self.dated(day)
         if not 1 <= len(number.encode()) <= 14:
             raise Refused("The vendor's invoice number must be 1 to 14 letters long")
+        typed(number, "The vendor's invoice number")
         if not 0.005 <= amount < 1e9:
             raise Refused("An invoice asks for more than 0 dollars")
         if round(amount, 2) != amount:
@@ -173,18 +214,20 @@ class Office(Supply):
         net = re.fullmatch(r"NET(\d{1,3})", terms or "")
         due = day + dt.timedelta(int(net[1]) if net else 30)
         before = sum(num(a) for a, in self.ask(f"SELECT Total_Amount FROM CASCADE_AP_Invoices WHERE PO_ID = {po}"))
-        self.data.write(self.rows("AP_Invoices", [dict(Vendor_ID=whole(vendor), Invoice_Number=number, Invoice_Date=str(day), Due_Date=str(due), Total_Amount=amount, Amount_Paid=0, Status="OPEN", PO_ID=po)]))
+        step = Step()
+        step.add("AP_Invoices", Vendor_ID=whole(vendor), Invoice_Number=number, Invoice_Date=str(day), Due_Date=str(due), Total_Amount=amount, Amount_Paid=0, Status="OPEN", PO_ID=po)
+        books = self.post(step, day, "PROCUREMENT", "VI", f"Invoice {number}", amount, "TO_INVOICE", "PAYABLE")
         worth, asks = self.accepted(po), round(before + amount, 2)
         said = [f"{name}'s invoice {number} for {no}: {usd(amount)}, due {due}"]
         if asks == worth:
-            return [*said, "It asks for what we accepted"]
-        return [*said, f"Look at it before you pay: for this order we are asked {usd(asks)} in all, and the goods we accepted are worth {usd(worth)}"]
+            return [*said, "It asks for what we accepted", *books]
+        return [*said, f"Look at it before you pay: for this order we are asked {usd(asks)} in all, and the goods we accepted are worth {usd(worth)}", *books]
 
     def pay(self, invoice, amount=None, method="CHECK", number="", day=None, anyway=False):
-        found = self.ask(f"SELECT i.Invoice_Number, i.Invoice_Date, i.Due_Date, i.Total_Amount, i.Amount_Paid, i.PO_ID, v.Vendor_Name FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.AP_Invoice_ID = {invoice}")
+        found = self.ask(f"SELECT i.Invoice_Number, i.Invoice_Date, i.Due_Date, i.Total_Amount, i.Amount_Paid, i.PO_ID, v.Vendor_Name, i.Status FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.AP_Invoice_ID = {invoice}")
         if not found:
             raise Refused(f"There is no invoice {invoice}")
-        no, dated, due, total, paid, po, name = found[0]
+        no, dated, due, total, paid, po, name, was = found[0]
         left, day, po = round(num(total) - num(paid), 2), self.dated(day or as_day(due)), whole(po)
         amount = left if amount is None else amount
         if left <= 0:
@@ -207,9 +250,12 @@ class Office(Supply):
             number = f"{last + 1}" if method == "CHECK" else f"{start}{last + 1:04d}"
         if len(number.encode()) > 10:
             raise Refused("The number of a check or a transfer can be 10 letters long")
+        typed(number, "The number of a check or a transfer")
         if number in used:
             raise Refused(f"{number} is used already")
         state = "PAID" if amount == left else "PARTIAL"
-        self.data.write([*self.rows("AP_Payments", [dict(AP_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Check_Number=number)]),
-                         (f"UPDATE CASCADE_AP_Invoices SET Amount_Paid = {round(num(paid) + amount, 2)!r}, Status = {literal(state)} WHERE AP_Invoice_ID = {invoice}", 1)])
-        return [f"{name}'s invoice {no}: {usd(amount)} paid by {method} {number}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left"]
+        step = Step()
+        step.add("AP_Payments", AP_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Check_Number=number)
+        step.change("AP_Invoices", "AP_Invoice_ID", invoice, Amount_Paid=(num(paid), round(num(paid) + amount, 2)), Status=(was, state))
+        books = self.post(step, day, "FINANCE", "VP", f"Paid {no}", amount, "PAYABLE", "CASH")
+        return [f"{name}'s invoice {no}: {usd(amount)} paid by {method} {number}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left", *books]
