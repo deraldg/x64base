@@ -26,7 +26,7 @@ const char* origin_name(FunctionOrigin origin) {
 
 EnterStatus CallStack::check(const FunctionDef& function, std::size_t argc) const {
     if (argc != function.params.size()) return EnterStatus::ParamCount;
-    if (frames_.size() >= kDotScriptMaxCallDepth) return EnterStatus::Depth;
+    if (frames_.size() + outside >= kDotScriptMaxCallDepth) return EnterStatus::Depth;
     return EnterStatus::Ok;
 }
 

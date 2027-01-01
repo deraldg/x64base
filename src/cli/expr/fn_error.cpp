@@ -19,6 +19,12 @@
 
 namespace dottalk::expr {
 
+std::string error_code_text(xbase::error::code c) {
+    char buf[11] = {};
+    std::snprintf(buf, sizeof(buf), "0x%08X", static_cast<unsigned int>(c.value));
+    return std::string(buf);
+}
+
 namespace {
 
 std::string trim_upper(std::string s) {
@@ -29,11 +35,6 @@ std::string trim_upper(std::string s) {
     return s;
 }
 
-std::string hresult_hex(xbase::error::code c) {
-    char buf[11] = {};
-    std::snprintf(buf, sizeof(buf), "0x%08X", static_cast<unsigned int>(c.value));
-    return std::string(buf);
-}
 
 // ERROR_STATE([part])
 // Read-only probe over the thread-local canonical last error (xbase_error_context.hpp).
@@ -55,7 +56,7 @@ static std::string err_state(const std::vector<std::string>& args) {
         return c.ok() ? ".T." : ".F.";
     }
     if (part == "CODE" || part == "HRESULT") {
-        return hresult_hex(c);
+        return error_code_text(c);
     }
     if (part == "FACILITY") {
         if (c.ok()) return "";

@@ -19,6 +19,8 @@
 #include "xbase_error_codes.hpp"
 #include "xbase_error_context.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -39,7 +41,7 @@ enum class Op {
     Call, CallBuiltin, Return,
     Print, Throw,
     StartFor, TestFor, StepFor, StartEach, NextEach,
-    Try, Query, Using, OpenTable,
+    Try, Query, Using, OpenTable, Do,
     Leave                     // the end of a TRY or USING block
 };
 
@@ -62,6 +64,7 @@ struct Program {
     std::vector<Value> constants;
     std::vector<std::string> names;
     std::vector<std::vector<std::string>> queries;
+    int parameters = 0;                 // the first file slots
     int file_slots = 0, global_slots = 0;
 };
 
@@ -71,6 +74,8 @@ public:
     {
         out_.file_slots = checked.file_slots;
         out_.global_slots = checked.global_slots;
+        if (!program.kids.empty() && program.kids[0]->kind == K::Parameters)
+            out_.parameters = static_cast<int>(program.kids[0]->names.size());
         out_.routines.resize(1);
         for (const auto& item : program.kids) {
             if (item->kind != K::Function) continue;
@@ -241,6 +246,7 @@ private:
             emit(Op::Return);
             break;
         case K::Throw: values(n); emit(Op::Throw, count(n)); break;
+        case K::Do: values(n); emit(Op::Do, name(n.text), count(n)); break;
         case K::CallLine: value(*n.kids[0]); emit(Op::Drop); break;
         case K::Assign: {
             const Node& target = *n.kids[0];
@@ -326,26 +332,30 @@ private:
 // What CATCH gives the program (DL49).
 class CaughtError final : public Object {
 public:
-    CaughtError(Error e, std::string file) : error(std::move(e)), file_(std::move(file)) {}
+    explicit CaughtError(Error e) : error(std::move(e)) {}
     std::string title() const override { return "Error"; }
     Value get(const std::string& name) const override
     {
         if (name == "CODE") return error.code;
         if (name == "MESSAGE") return error.text;
         if (name == "LINE") return number(error.line);
-        if (name == "FILE") return file_;
+        if (name == "FILE") return error.file;
         return Object::get(name);
     }
     const Error error;
-private:
-    std::string file_;
 };
 
 class Machine {
 public:
-    Machine(const Program& program, std::string file)
+    Machine(const Program& program, std::string file, std::vector<Value> values)
         : program_(program), file_name_(std::move(file)), file_(static_cast<std::size_t>(program.file_slots)),
-          globals_(static_cast<std::size_t>(program.global_slots)) {}
+          globals_(static_cast<std::size_t>(program.global_slots))
+    {
+        if (values.size() != static_cast<std::size_t>(program.parameters))
+            raise(Message::FuncParamCount, {{"name", file_name_}, {"expected", std::to_string(program.parameters)},
+                                            {"actual", std::to_string(values.size())}}, 1);
+        std::move(values.begin(), values.end(), file_.begin());
+    }
 
     ~Machine() { leave_blocks(0); }
 
@@ -357,6 +367,7 @@ public:
                 while (!frames_.empty()) step();
             } catch (Error& e) {
                 if (e.line == 0) e.line = line_;
+                if (e.file.empty()) e.file = file_name_;
                 while (!blocks_.empty() && blocks_.back().workspace) leave_block();
                 if (blocks_.empty()) throw;
                 const Block h = blocks_.back();
@@ -364,7 +375,7 @@ public:
                 frames_.resize(h.frame + 1);
                 stack_.resize(h.height);
                 frames_.back().next = h.at;
-                stack_[frames_.back().base + static_cast<std::size_t>(h.slot)] = std::make_shared<CaughtError>(std::move(e), file_name_);
+                stack_[frames_.back().base + static_cast<std::size_t>(h.slot)] = std::make_shared<CaughtError>(std::move(e));
             }
         }
     }
@@ -575,6 +586,12 @@ private:
             local(i.a) = std::move(workspace);
             break;
         }
+        case Op::Do: {
+            std::vector<Value> v = pop(i.b);
+            const dottalk::dotscript::WaitingDotCalls waiting(frames_.size() - 1);
+            run_do(name(i.a), i.b > 0, std::move(v));
+            break;
+        }
         case Op::OpenTable: open_table(name(i.a)); break;
         case Op::Leave: leave_block(); break;
         }
@@ -591,31 +608,69 @@ void check_version(const std::string& source)
     if (version != "1.0") raise(Message::DotVersion, {{"version", version}}, 1);
 }
 
+Program load(const std::filesystem::path& file, std::vector<Error>& errors)
+{
+    std::ifstream in(file, std::ios::binary);
+    const std::string source{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    check_version(source);
+    const NodeRef tree = parse(source);
+    const Checked checked = check(*tree);
+    errors = checked.errors;
+    return errors.empty() ? Compiler().run(*tree, checked) : Program{};
+}
+
+// A value from DotScript. Its numbers are doubles; a whole one is exact here (DL94).
+Value from_dotscript(const dottalk::array::Value& v)
+{
+    if (auto* b = std::get_if<bool>(&v)) return *b;
+    if (auto* s = std::get_if<std::string>(&v)) return *s;
+    if (auto* d = std::get_if<double>(&v)) {
+        if (*d == std::floor(*d) && std::fabs(*d) < 9007199254740992.0) return number(static_cast<long long>(*d));
+        return *d;
+    }
+    if (auto* a = std::get_if<dottalk::array::ArrayRef>(&v); a && *a) {   // DotScript allows 64 levels and no loops
+        auto copy = std::make_shared<Array>();
+        for (const auto& item : (*a)->elements) copy->items.push_back(from_dotscript(item));
+        return copy;
+    }
+    return {};
+}
+
 } // namespace
 
-bool run_file(const std::filesystem::path& file)
+bool run_file(const std::filesystem::path& file, const std::vector<dottalk::array::Value>& values)
 {
     const std::string name = file.filename().string();
     const auto report = [&](const Error& e) {
-        cli::cmdout::print_line("DOT: " + name + ":" + std::to_string(e.line) + ": error " + e.code + ": " + e.text);
+        cli::cmdout::print_line("DOT: " + (e.file.empty() ? name : e.file) + ":" + std::to_string(e.line) + ": error " + e.code + ": " + e.text);
         xbase::error::set_last_error(xbase::error::e_cli_parse_error());
     };
     try {
-        std::ifstream in(file, std::ios::binary);
-        const std::string source{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-        check_version(source);
-        const NodeRef tree = parse(source);
-        const Checked checked = check(*tree);
-        if (!checked.errors.empty()) {
-            for (const Error& e : checked.errors) report(e);
-            return false;
-        }
-        const Program program = Compiler().run(*tree, checked);
-        Machine(program, name).run();
+        std::vector<Error> errors;
+        const Program program = load(file, errors);
+        for (const Error& e : errors) report(e);
+        if (!errors.empty()) return false;
+        std::vector<Value> given;
+        for (const auto& v : values) given.push_back(from_dotscript(v));
+        Machine(program, name, std::move(given)).run();
         return true;
     } catch (const Error& e) {
         report(e);
         return false;
+    }
+}
+
+void run_called_file(const std::filesystem::path& file, std::vector<Value> values)
+{
+    const std::string name = file.filename().string();
+    try {
+        std::vector<Error> errors;
+        const Program program = load(file, errors);
+        if (!errors.empty()) throw errors.front();
+        Machine(program, name, std::move(values)).run();
+    } catch (Error& e) {
+        if (e.file.empty()) e.file = name;
+        throw;
     }
 }
 

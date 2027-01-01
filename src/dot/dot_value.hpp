@@ -30,6 +30,7 @@ struct Error {
     std::string code;
     std::string text;
     int line = 0;
+    std::string file = {};   // empty until the file is known
 };
 
 Error make_error(Message id, const Vars& vars = {}, int line = 0);

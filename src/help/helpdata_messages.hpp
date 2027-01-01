@@ -2894,7 +2894,12 @@ enum class MessageId {
     DotTableMissing,
     DotTableMemoTwice,
     DotOpenFailed,
-    DotWorkspaceLimit
+    DotWorkspaceLimit,
+    // 2027-01-01, AIF-224: DO in Dot, and DO ... WITH. APPENDED.
+    DotCrossing,
+    DotFileMissing,
+    DotFileRunning,
+    DotFileLimit
 };
 
 struct MessageDef {

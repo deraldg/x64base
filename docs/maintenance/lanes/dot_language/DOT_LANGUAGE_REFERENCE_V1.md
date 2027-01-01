@@ -490,16 +490,21 @@ DOT: <file>:<line>: error <id>: <message>
 ## 14. DO, REQUIRE and crossing between the languages
 
 - **DL91 [inherited]** `DO` finds the file as DotScript does (AIF-220). An
-  ending other than `.prg` or `.dts`, or a path, needs quotes.
+  ending other than `.prg` or `.dts`, or a path, needs quotes. In Dot a file that
+  is not there is `DOT_FILE_MISSING`, one that is running already is
+  `DOT_FILE_RUNNING`, and a 17th file inside 16 others is `DOT_FILE_LIMIT`.
 - **DL92 [new]** A Dot program names what it accepts on its second line:
   `PARAMETERS year, dept`. The count is exact, as for a function. A `.prg` has
   no signature line to put them on.
-- **DL93 [brief]** In DotScript, `WITH` outside quotes ends the file name. Today
-  the whole rest of the line is the file name: `DO "my pay.prg" WITH 2026` looks
-  for a file called `"my pay.prg" WITH 2026` (measured).
+- **DL93 [brief]** In DotScript, `WITH` outside quotes ends the file name of `DO`
+  and `RUN`. Before Dot the whole rest of the line was the file name, so a name
+  with ` WITH ` in it now needs quotes. `OUT` may follow the values. A call of a
+  user function among the values is refused, as in other commands: store it with
+  `VAR` first.
 - **DL94 [brief]** Values that cross from DotScript are numbers, text, logicals,
-  NULL and arrays of these. NIL arrives as NULL. Arrays are copied. Anything else
-  is `DOT_CROSSING`.
+  NULL and arrays of these. NIL arrives as NULL. Arrays are copied. Numbers of
+  DotScript are doubles: a whole one arrives as an exact number, any other stays a
+  double [new].
 - **DL95 [new]** DotScript has no date value; it holds dates as eight digits of
   text. So a date arrives in Dot as text, and the program converts it with
   `CTOD()`. Dot does not guess, because eight digits can be an order number.
@@ -509,10 +514,14 @@ DOT: <file>:<line>: error <id>: <message>
   DotScript 1.0 has no way for a script to receive values, and Dot does not
   change DotScript.
 - **DL97 [new]** Between two Dot programs every kind of value may be passed, and
-  arrays and objects are shared as in a function call.
+  arrays and objects are shared as in a function call. An error that the called
+  program does not catch goes on to the caller, with the file and line where it
+  happened. If the check refuses the called file, that is its first error.
 - **DL98 [brief]** An error in a called `.dts` is found by comparing
   `ERROR_GEN()` before and after. It arrives as an error with the id the script
-  recorded. This finds only errors that DotScript records. Measured: an unknown
+  recorded, which is `ERROR_STATE("CODE")`, such as `0xC0050001`, when its last
+  recorded error is not a mere warning. An error that Dot catches does not stop a
+  calling script under `STOP_ON_ERROR`. This finds only errors that DotScript records. Measured: an unknown
   command and a failed `USE` are recorded, but a division by zero in `?`, a
   failed `VAR`, `GO` with no table and `DO` of a missing script are not. Dot
   cannot catch those until DotScript records them, which is item E4b of
@@ -557,7 +566,7 @@ a `.prg` is checked.
 | --- | --- |
 | The language by itself: variables, functions, loops, arrays, dates, NULL, `TRY`, built-ins, globals | Runs |
 | `QUERY`, `FOR EACH` over a result, `USING WORKSPACE`, `OPEN TABLES` | Runs |
-| `DO ... WITH`, `PARAMETERS`, and errors that cross to and from DotScript | Next |
+| `DO ... WITH`, `PARAMETERS`, and errors that cross to and from DotScript | Runs |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
@@ -612,6 +621,9 @@ that raises them is built:
 | `DOT_TABLE_MEMO_TWICE` | run | `{table} has memo fields and is open in another workspace, so it cannot be opened again. Close it there first.` |
 | `DOT_OPEN_FAILED` | run | `{table} could not be opened: {reason}` |
 | `DOT_WORKSPACE_LIMIT` | run | `No room for another workspace: at most {limit} may be nested, and one free work area is needed.` |
+| `DOT_FILE_MISSING` | run | `There is no program or script {file}.` |
+| `DOT_FILE_RUNNING` | run | `{file} is running already and cannot start itself again.` |
+| `DOT_FILE_LIMIT` | run | `{file} cannot start: {limit} programs and scripts are running inside each other already.` |
 | `DOT_NOT_BUILT` | check | `{word} is part of Dot, and this build does not include it yet.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
 | `TREE_DEPTH` | run | `The tree is deeper than the limit of {limit}.` |
@@ -673,3 +685,5 @@ copied.
   DL107 are new, with `DOT_FUNCTION`, `DOT_NESTING` and `DOT_NOT_BUILT`.
 - 2027-01-01 PT: added while building queries and workspaces: DL108, DL109, the
   code of an SQL error in DL53, and four error ids.
+- 2027-01-01 PT: added while building `DO`: three error ids, and the details in
+  DL91, DL93, DL94, DL97 and DL98.
