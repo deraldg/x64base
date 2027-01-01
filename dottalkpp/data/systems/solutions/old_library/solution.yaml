@@ -83,6 +83,22 @@ input:
     button: Make the file
     boxes:
       MEMBER: {ask: Member, pick: ALL_MEMBERS}
+  NEW_BOOK:
+    title: A new book
+    button: Add it
+    boxes:
+      BOOK:   {ask: "Number, such as 000099", type: text}
+      TITLE:  {ask: Title, type: text}
+      AUTHOR: {ask: Author, type: text}
+      BOUGHT: {ask: Bought, type: date, if_empty: today}
+      PRICE:  {ask: Price, type: money}
+  NEW_MEMBER:
+    title: A new member
+    button: Add them
+    about: The number comes by itself, one higher than the last of the old ones.
+    boxes:
+      NAME: {ask: Name, type: text}
+      KIND: {ask: Kind, pick: KINDS}
 
 choices:
   ON_SHELF: >
@@ -91,6 +107,7 @@ choices:
     WHERE o.LOAN IS NULL ORDER BY TITLE
   ALL_MEMBERS: SELECT MEMBER, NAME FROM MEMBERS ORDER BY NAME
   OUT_NOW: SELECT LOAN, TITLE, NAME FROM OUT ORDER BY TITLE
+  KINDS: SELECT KIND, COUNT(*) AS MEMBERS FROM MEMBERS GROUP BY KIND ORDER BY KIND
 
 process:
   LEND:
@@ -123,12 +140,19 @@ process:
         dates: MM/DD/YYYY
         else: "{name} has nothing out"
     - say:   What {name} has out is in a file.
+  NEW_BOOK:
+    - check: {that: "{PRICE} at least 0", else: A price cannot be below 0}
+    - store: {in: BOOKS, BOOK: "{BOOK}", TITLE: "{TITLE}", AUTHOR: "{AUTHOR}", BOUGHT: "{BOUGHT}", PRICE: "{PRICE}"}
+    - say:   "{TITLE} can be lent now"
+  NEW_MEMBER:
+    - store: {in: MEMBERS, MEMBER: new, NAME: "{NAME}", JOINED: "{today}", KIND: "{KIND}"}
+    - say:   "{NAME} is member {new MEMBERS.MEMBER}"
 
 output:
   OUT:
     title: Out now
     about: Books that are out now, the longest at the top
-    buttons: [LEND, RETURN]
+    buttons: [LEND, RETURN, NEW_BOOK, NEW_MEMBER]
     columns:
       LOAN:  [whole, Loan]
       TITLE: [text 30, Book]
@@ -172,3 +196,8 @@ try:
   - {do: GIVE_BOOKS, get: done, same as: old/BOOKS.DAT}
   - {do: GIVE_OUT, with: {MEMBER: 1001}, get: done, because: "File with 1 row: out_1001.csv"}
   - {do: GIVE_OUT, with: {MEMBER: 1007}, get: refused, because: Dev Example has nothing out}
+  # a new book and a new member, beside the old ones
+  - {do: NEW_BOOK, with: {BOOK: "000099", TITLE: Number the Stars, AUTHOR: Lois Lowry, PRICE: 7.50}, get: done}
+  - {do: NEW_MEMBER, with: {NAME: Flo Example, KIND: adult}, get: done, because: Flo Example is member}
+  - {see: SHELF, where: {BOOK: "000099"}, shows: {BOUGHT: today, PRICE: 7.50}}
+  - {do: LEND, with: {BOOK: "000099", MEMBER: 1001}, get: done, because: Ana Example has Number the Stars}

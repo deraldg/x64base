@@ -70,6 +70,19 @@ input:
     boxes:
       LOAN: {ask: Loan, pick: OUT_NOW}
       DAY:  {ask: Day, type: date, if_empty: today}
+  NEW_BOOK:
+    title: A new book
+    button: Add it
+    boxes:
+      BOOK:   {ask: "Number, such as B007", type: text}
+      TITLE:  {ask: Title, type: text}
+      AUTHOR: {ask: Author, type: text}
+  NEW_READER:
+    title: A new reader
+    button: Add them
+    boxes:
+      READER: {ask: "Number, such as R005", type: text}
+      NAME:   {ask: Name, type: text}
 
 choices:
   ON_SHELF: >
@@ -93,13 +106,19 @@ process:
     - check: {that: "{DAY} at least {lent}", else: It cannot come back before it was lent}
     - save:  {in: LOANS, BACK: "{DAY}"}
     - say:   Loan {LOAN} is back
+  NEW_BOOK:
+    - store: {in: BOOKS, BOOK: "{BOOK}", TITLE: "{TITLE}", AUTHOR: "{AUTHOR}"}
+    - say:   "{TITLE} is on the shelf"
+  NEW_READER:
+    - store: {in: READERS, READER: "{READER}", NAME: "{NAME}"}
+    - say:   "{NAME} may borrow now"
 
 # ---- OUTPUT: what we want to know. The first one is what the app opens on
 output:
   OUT:
     title: Out now
     about: Books that are out now, the one due first at the top
-    buttons: [LEND, RETURN]
+    buttons: [LEND, RETURN, NEW_BOOK, NEW_READER]
     columns:
       LOAN:  [whole, Loan]
       TITLE: [text 40, Book]
@@ -138,3 +157,8 @@ try:
   - {do: RETURN, with: {LOAN: 2}, get: refused, because: already back}
   - {do: LEND, with: {BOOK: B006, READER: R002}, get: done}
   - {see: POPULAR, where: {BOOK: B001}, shows: {TIMES: 2}}
+  # a number that is taken, and then a new book for a new reader
+  - {do: NEW_BOOK, with: {BOOK: B006, TITLE: The Hobbit, AUTHOR: J. R. R. Tolkien}, get: refused, because: already one with the number B006}
+  - {do: NEW_BOOK, with: {BOOK: B007, TITLE: The Hobbit, AUTHOR: J. R. R. Tolkien}, get: done}
+  - {do: NEW_READER, with: {READER: R005, NAME: Eli Example}, get: done}
+  - {do: LEND, with: {BOOK: B007, READER: R005}, get: done, because: Eli Example has The Hobbit}

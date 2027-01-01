@@ -85,6 +85,20 @@ input:
     about: Fills every line, from the bag that must be used first. The order goes out whole or not at all.
     boxes:
       ORDER_NO: {ask: Order, pick: WAITING}
+  NEW_SEED:
+    title: A new kind of seed
+    button: Add it
+    boxes:
+      SEED:  {ask: "Seed, such as CORN", type: text}
+      NAME:  {ask: Name, type: text}
+      PRICE: {ask: Price of a packet, type: money}
+  NEW_BAG:
+    title: A new bag
+    button: Add it
+    boxes:
+      SEED:    {ask: Seed, pick: ALL_SEEDS}
+      USE_BY:  {ask: Use by, type: date}
+      PACKETS: {ask: Packets, type: whole}
 
 choices:
   ALL_SEEDS: SELECT SEED, NAME FROM SEEDS ORDER BY NAME
@@ -127,6 +141,14 @@ process:
           - save: {in: ORDERS, AMOUNT: "AMOUNT + {qty} * {price}"}
     - find:  {amount: ORDERS.AMOUNT}
     - say:   "Order {ORDER_NO} is sent to {member}: {amount}"
+  NEW_SEED:
+    - check: {that: "{PRICE} at least 0", else: A price cannot be below 0}
+    - store: {in: SEEDS, SEED: "{SEED}", NAME: "{NAME}", PRICE: "{PRICE}"}
+    - say:   "{NAME} can be ordered, when there is a bag of it"
+  NEW_BAG:
+    - check: {that: "{PACKETS} more than 0", else: An empty bag is no help}
+    - store: {in: BAGS, BAG: new, SEED: "{SEED}", USE_BY: "{USE_BY}", PACKETS: "{PACKETS}"}
+    - say:   "Bag {new BAGS.BAG} has {PACKETS} packets of {SEED}"
 
 output:
   OPEN:
@@ -146,6 +168,7 @@ output:
   LEFT_OVER:
     title: Packets left
     about: What is in each bag
+    buttons: [NEW_BAG, NEW_SEED]
     columns:
       BAG:     [whole, Bag]
       NAME:    [text 30, Seed]
@@ -186,3 +209,10 @@ try:
   - {do: ADD, with: {ORDER_NO: 4, SEED: PEAS, QTY: 3}, get: done}
   - {do: SEND, with: {ORDER_NO: 4}, get: done, because: "9.75"}
   - {do: ADD, with: {ORDER_NO: 4, SEED: PEAS, QTY: 1}, get: refused, because: already sent}
+  # a new kind, a bag of it, and an order that takes it all
+  - {do: NEW_SEED, with: {SEED: CORN, NAME: Sweet corn, PRICE: 2}, get: done}
+  - {do: NEW_BAG, with: {SEED: CORN, USE_BY: today+60, PACKETS: 0}, get: refused, because: empty bag}
+  - {do: NEW_BAG, with: {SEED: CORN, USE_BY: today+60, PACKETS: 3}, get: done, because: Bag 5 has 3 packets}
+  - {do: ASK, with: {MEMBER: Eli Example, SEED: CORN, QTY: 3}, get: done, because: Order 5}
+  - {do: SEND, with: {ORDER_NO: 5}, get: done, because: "Eli Example: 6.00"}
+  - {see: LEFT_OVER, where: {BAG: 5}, shows: {NAME: Sweet corn, PACKETS: 0}}

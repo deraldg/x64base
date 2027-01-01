@@ -66,6 +66,8 @@ flowchart LR
     F_RETURN(["<b>Book came back</b>"]):::form
     F_GIVE_BOOKS(["<b>Books for the old program</b>"]):::form
     F_GIVE_OUT(["<b>What a member has out</b>"]):::form
+    F_NEW_BOOK(["<b>A new book</b>"]):::form
+    F_NEW_MEMBER(["<b>A new member</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_MEMBERS[("<b>Members</b>")]:::kept
@@ -81,6 +83,8 @@ flowchart LR
   end
   F_LEND ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
+  F_NEW_BOOK ==>|adds| T_BOOKS
+  F_NEW_MEMBER ==>|adds| T_MEMBERS
   T_LOANS --> O_OUT
   T_MEMBERS --> O_OWING
   T_BOOKS --> O_SHELF
@@ -103,6 +107,8 @@ flowchart LR
     F_RETURN(["<b>RETURN</b>"]):::form
     F_GIVE_BOOKS(["<b>GIVE_BOOKS</b><br/>reads BOOKS"]):::form
     F_GIVE_OUT(["<b>GIVE_OUT</b><br/>reads MEMBERS, LOANS"]):::form
+    F_NEW_BOOK(["<b>NEW_BOOK</b>"]):::form
+    F_NEW_MEMBER(["<b>NEW_MEMBER</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_MEMBERS[("<b>MEMBERS</b>")]:::kept
@@ -118,6 +124,8 @@ flowchart LR
   end
   F_LEND ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
+  F_NEW_BOOK ==>|adds| T_BOOKS
+  F_NEW_MEMBER ==>|adds| T_MEMBERS
   T_LOANS --> O_OUT
   T_MEMBERS --> O_OWING
   T_BOOKS --> O_SHELF
@@ -148,11 +156,15 @@ flowchart LR
   F_RETURN(["<b>Book came back</b><br/>Loan, picked from a list<br/>Day"]):::form
   F_GIVE_BOOKS(["<b>Books for the old program</b>"]):::form
   F_GIVE_OUT(["<b>What a member has out</b><br/>Member, picked from a list"]):::form
+  F_NEW_BOOK(["<b>A new book</b><br/>Number, such as 000099<br/>Title<br/>Author<br/>Bought<br/>Price"]):::form
+  F_NEW_MEMBER(["<b>A new member</b><br/>Name<br/>Kind, picked from a list"]):::form
   START -->|opens on| O_OUT
   START -->|menu Reports| O_OWING
   START -->|menu Reports| O_SHELF
   O_OUT -->|"button Lend it"| F_LEND
   O_OUT -->|"button It is back"| F_RETURN
+  O_OUT -->|"button Add it"| F_NEW_BOOK
+  O_OUT -->|"button Add them"| F_NEW_MEMBER
   START -->|menu Do| F_GIVE_BOOKS
   START -->|menu Do| F_GIVE_OUT
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
@@ -175,11 +187,15 @@ flowchart LR
   F_RETURN(["<b>RETURN</b><br/>LOAN: choice OUT_NOW<br/>DAY: date"]):::form
   F_GIVE_BOOKS(["<b>GIVE_BOOKS</b>"]):::form
   F_GIVE_OUT(["<b>GIVE_OUT</b><br/>MEMBER: choice ALL_MEMBERS"]):::form
+  F_NEW_BOOK(["<b>NEW_BOOK</b><br/>BOOK: text<br/>TITLE: text<br/>AUTHOR: text<br/>BOUGHT: date<br/>PRICE: number"]):::form
+  F_NEW_MEMBER(["<b>NEW_MEMBER</b><br/>NAME: text<br/>KIND: choice KINDS"]):::form
   START -->|opens on| O_OUT
   START -->|menu Reports| O_OWING
   START -->|menu Reports| O_SHELF
   O_OUT -->|"button LEND"| F_LEND
   O_OUT -->|"button RETURN"| F_RETURN
+  O_OUT -->|"button NEW_BOOK"| F_NEW_BOOK
+  O_OUT -->|"button NEW_MEMBER"| F_NEW_MEMBER
   START -->|menu Do| F_GIVE_BOOKS
   START -->|menu Do| F_GIVE_OUT
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
@@ -374,6 +390,92 @@ flowchart TB
   n1 --> n2
   n2 --> n3
   n3 --> n4
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-OLDLIBRARY-NEW_BOOK"></a>
+## A new book
+
+`DIAG-OLDLIBRARY-NEW_BOOK` Would you refuse this too?
+
+```mermaid
+flowchart TB
+  n1(["<b>A new book</b><br/>Number, such as 000099<br/>Title<br/>Author<br/>Bought<br/>Price"]):::form
+  n2{{"[Price] at least 0?"}}:::ask
+  n3["<b>Refused</b><br/>A price cannot be below 0"]:::no
+  n4["<b>Keep a new row in Books</b><br/>Number = [Number, such as 000099]<br/>Title<br/>Author<br/>Bought<br/>Price"]:::kept
+  n5(["<b>Done</b><br/>[Title] can be lent now"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_BOOK</b><br/>BOOK: text<br/>TITLE: text<br/>AUTHOR: text<br/>BOUGHT: date<br/>PRICE: money"]):::form
+  n2{{"{PRICE} at least 0?"}}:::ask
+  n3["<b>Refused</b><br/>A price cannot be below 0"]:::no
+  n4["<b>Keep a new row in BOOKS</b><br/>BOOK = {BOOK}<br/>TITLE = {TITLE}<br/>AUTHOR = {AUTHOR}<br/>BOUGHT = {BOUGHT}<br/>PRICE = {PRICE}"]:::kept
+  n5(["<b>Done</b><br/>{TITLE} can be lent now"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-OLDLIBRARY-NEW_MEMBER"></a>
+## A new member
+
+`DIAG-OLDLIBRARY-NEW_MEMBER` Is this what must happen?
+
+```mermaid
+flowchart TB
+  n1(["<b>A new member</b><br/>Name<br/>Kind"]):::form
+  n2["<b>Keep a new row in Members</b><br/>Number = the next number<br/>Name<br/>Joined = [today]<br/>Kind"]:::kept
+  n3(["<b>Done</b><br/>[Name] is member [the new number]"]):::out
+  n1 --> n2
+  n2 --> n3
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_MEMBER</b><br/>NAME: text<br/>KIND: text"]):::form
+  n2["<b>Keep a new row in MEMBERS</b><br/>MEMBER = the next number<br/>NAME = {NAME}<br/>JOINED = {today}<br/>KIND = {KIND}"]:::kept
+  n3(["<b>Done</b><br/>{NAME} is member {new MEMBERS.MEMBER}"]):::out
+  n1 --> n2
+  n2 --> n3
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111

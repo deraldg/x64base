@@ -88,9 +88,9 @@ with the same indent. Run `-Check` again.
   books, and that is the most`. Nothing is written.
 - **Step 3.** `2 went wrong`. Case 7 expected a refusal, and the book was lent. Case 11 then goes wrong too,
   because the book it wants to lend is already out. One change, two red cases, one cause.
-- **Step 4.** `WRONG case 13: LEND B001, R001: done. Ana Example has Charlotte's Web for 14 days`,
+- **Step 4.** `WRONG case 17: LEND B001, R001: done. Ana Example has Charlotte's Web for 14 days`,
   then `you expected refused, because: had it before`, and `1 went wrong`.
-- **Step 5.** `5 reasons to refuse`, 13 cases, and `All went as expected`.
+- **Step 5.** `5 reasons to refuse`, 17 cases, and `All went as expected`.
 
 ## How it works
 
