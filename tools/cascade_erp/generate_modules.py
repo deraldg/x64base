@@ -19,8 +19,10 @@ own (row `cascade2` of HOUSE_Apps, folder systems/cascade_erp/v2). Its data copy
 from V1's own schemas and CSV rows, plus the stub tables below.
 
 A STUB is an empty table with its key and its links, a tab that shows it, and nothing
-else: no form, no rule, no posting. A table stops being a stub when something uses it;
-there is no switch for that yet, because none has got there.
+else: no form, no rule, no posting. A table stops being a stub when something uses it:
+then its name goes in BUILT. Supply chain is the first module that got there (owner
+"continue" 2026-12-31): its rules are systems/cascade_erp/scripts/cascade_supply.py, and
+its input forms are FORMS below.
 
 NAMES. Plain words of the trade: Human resources (HR), Material management, Production.
 No module codes (two-letter short names), and no table or field named after another
@@ -35,7 +37,7 @@ These are V1's own field shapes, so a stub joins to V1's tables as they are.
 It writes, under systems/cascade_erp/v2:
   tables/    a schema for each table (V1's are copies of V1's), CASCADE_Modules' rows, and cascade_v2_tables.dts
   display/   captions for the stubs (V1's own are used for V1's tables)
-  menu/, screens/   the CSV of each; with --engine also their tables
+  menu/, screens/, work/   the CSV of each; with --engine also their tables
 Stdlib only; the same input gives the same bytes. --check writes nothing and says what differs.
 """
 from __future__ import annotations
@@ -79,11 +81,12 @@ STUBS = [
     ("Forecasts", "FCT", "what we expect to sell", "Forecast_ID key, Forecast_Name c40, From_Date d, To_Date d, Status c12"),
     ("Forecast_Lines", "FCL", "one item in one month of a forecast", "Forecast_Line_ID key, Forecast_ID >Forecasts, Item_ID >Items, Period c7, Qty_Forecast qty"),
     ("Supply_Plans", "SPL", "one run of planning what to make and buy", "Plan_ID key, Plan_Name c40, Forecast_ID >Forecasts, Run_Date d, Days_Ahead n, Status c12"),
-    ("Planned_Orders", "PLO", "an order the plan suggests", "Planned_Order_ID key, Plan_ID >Supply_Plans, Item_ID >Items, Make_Or_Buy c4, Qty_Planned qty, Start_Date d, Due_Date d, Status c12"),
+    ("Planned_Orders", "PLO", "an order the plan suggests", "Planned_Order_ID key, Plan_ID >Supply_Plans, Item_ID >Items, Make_Or_Buy c4, Qty_Planned qty, Start_Date d, Due_Date d, "
+     "Needed_By d, Days_Late n, Needed_For c24, Vendor_ID >Vendors, Status c12, Order_Number c12"),
     ("Stock_Transfers", "TRF", "goods moving between our warehouses", "Transfer_ID key, Transfer_Number c20, From_Warehouse_ID >Warehouses, To_Warehouse_ID >Warehouses, Ship_Date d, Arrive_Date d, Status c12"),
     ("Transfer_Lines", "TRL", "one item on a transfer", "Transfer_Line_ID key, Transfer_ID >Stock_Transfers, Line_Number n, Item_ID >Items, Qty_Sent qty, Qty_Arrived qty"),
     ("Carriers", "CAR", "a company that moves freight", "Carrier_ID key, Carrier_Code c12, Carrier_Name c40, Phone c20, Active flag"),
-    ("Loads", "LOD", "one truck or container on its way", "Load_ID key, Load_Number c20, Carrier_ID >Carriers, Pickup_Date d, Delivery_Date d, Freight_Cost money, Status c12"),
+    ("Loads", "LOD", "one truck or container on its way", "Load_ID key, Load_Number c20, Carrier_ID >Carriers, Shipment_ID >Shipments, Transfer_ID >Stock_Transfers, Pickup_Date d, Delivery_Date d, Freight_Cost money, Status c12"),
     # Production
     ("Shop_Schedule", "SCH", "when a work order is on a work center", "Schedule_ID key, WO_ID >Work_Orders, Center_ID >Work_Centers, Schedule_Date d, Start_Time c5, Planned_Hours qty"),
     ("Engineering_Changes", "ECH", "a change to a product or how it is made", "Change_ID key, Change_Number c20, Item_ID >Items, Description c60, Effective_Date d, Status c12"),
@@ -117,6 +120,77 @@ STUBS = [
     ("Exchange_Rates", "XRT", "what a currency was worth on a day", "Rate_ID key, Currency_ID >Currencies, Rate_Date d, Exchange_Rate meas"),
 ]
 
+# The tables of STUBS that something uses by now. Their rows here are samples, made up for this app.
+BUILT = {"Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads"}
+_MONTHS = ("2026-04", "2026-05", "2026-06")
+ROWS = {
+    "Forecasts": [[1, "Spring 2026", "2026-04-01", "2026-06-30", "ACTIVE"]],
+    "Forecast_Lines": [[n, 1, item, month, qty] for n, (item, month, qty) in enumerate(
+        ((item, month, qty) for item, each in ((14, (12, 14, 15)), (15, (15, 15, 18)), (16, (20, 18, 22))) for month, qty in zip(_MONTHS, each)), 1)],
+    "Carriers": [[1, "UPS", "UPS Freight", "", 1], [2, "FEDEX", "FedEx Freight", "", 1], [3, "OWN", "Our own truck", "", 1]],   # V1's shipments name them
+    "Loads": [[1, "LD-260001", 1, 1, "", "2026-03-28", "2026-03-31", 84.5, "DELIVERED"], [2, "LD-260002", 2, 2, "", "2026-03-29", "2026-03-31", 62, "DELIVERED"],
+              [3, "LD-260003", 3, 3, "", "2026-03-20", "2026-03-20", 0, "DELIVERED"], [4, "LD-260004", 1, 4, "", "2026-03-25", "", 118, "BOOKED"]],
+}
+ADD_ROWS = {"Forecasts", "Forecast_Lines", "Carriers", "Loads"}    # the other built tables are written by the forms
+
+# A view of V2's own: what it shows, its columns (name, kind as in STUBS, caption), and its SELECT.
+_SUM = "(SELECT {0} AS Item_ID, SUM({1}) AS Q FROM {2} GROUP BY {0})"
+VIEWS = {
+    "v_Supply_Plans": ("The plans, the newest first", [
+        ("Plan_ID", "key", "Plan"), ("Plan_Name", "c40", "Name"), ("Status", "c12", "Status"), ("Forecast_ID", "key", "Forecast ID"), ("Forecast_Name", "c40", "Forecast"), ("Run_Date", "d", "First day"),
+        ("Days_Ahead", "n", "Days ahead"), ("Orders", "n", "Orders"), ("Still_Open", "n", "Not ordered yet")],
+        "SELECT p.Plan_ID, p.Plan_Name, p.Status, p.Forecast_ID, f.Forecast_Name, p.Run_Date, p.Days_Ahead, COALESCE(n.Orders, 0) AS Orders, COALESCE(n.Still_Open, 0) AS Still_Open FROM CASCADE_Supply_Plans p "
+        "LEFT JOIN CASCADE_Forecasts f ON f.Forecast_ID = p.Forecast_ID LEFT JOIN (SELECT Plan_ID, COUNT(*) AS Orders, SUM(CASE WHEN Status = 'PLANNED' THEN 1 ELSE 0 END) AS Still_Open "
+        "FROM CASCADE_Planned_Orders GROUP BY Plan_ID) n ON n.Plan_ID = p.Plan_ID ORDER BY Plan_ID DESC"),
+    "v_Planned_Orders": ("A plan's orders, with names", [
+        ("Plan_ID", "key", "Plan ID"), ("Planned_Order_ID", "key", "Number"), ("Status", "c12", "Status"), ("Make_Or_Buy", "c4", "Make or buy"), ("SKU", "c13", "SKU"),
+        ("Description", "c28", "Description"), ("Qty_Planned", "qty", "How many"), ("Start_Date", "d", "Start or order on"), ("Due_Date", "d", "Ready on"), ("Needed_By", "d", "Needed by"),
+        ("Days_Late", "n", "Days late"), ("Needed_For", "c24", "Needed for"), ("Vendor_Name", "c40", "Vendor"), ("Order_Number", "c12", "Became order")],
+        "SELECT o.Plan_ID, o.Planned_Order_ID, o.Status, o.Make_Or_Buy, i.SKU, i.Description, o.Qty_Planned, o.Start_Date, o.Due_Date, o.Needed_By, o.Days_Late, o.Needed_For, v.Vendor_Name, "
+        "o.Order_Number FROM CASCADE_Planned_Orders o JOIN CASCADE_Items i ON i.Item_ID = o.Item_ID LEFT JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID ORDER BY Planned_Order_ID"),
+    "v_Supply_Outlook": ("What we have, what is coming and what is asked for", [
+        ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Usable", "qty", "On hand, not on hold"), ("Buying", "qty", "On purchase orders"), ("Making", "qty", "On work orders"),
+        ("Sold", "qty", "Asked for by customers"), ("Planned", "qty", "Planned, not ordered yet"), ("Reorder_Point", "qty", "Reorder point")],
+        "SELECT i.SKU, i.Description, COALESCE(s.Q, 0) AS Usable, COALESCE(p.Q, 0) AS Buying, COALESCE(w.Q, 0) AS Making, COALESCE(c.Q, 0) AS Sold, COALESCE(n.Q, 0) AS Planned, i.Reorder_Point "
+        "FROM CASCADE_Items i "
+        "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_OnHand", "CASCADE_Stock_Levels x JOIN CASCADE_Warehouses h ON h.Warehouse_ID = x.Warehouse_ID WHERE h.Warehouse_Code <> 'QA'") + " s ON s.Item_ID = i.Item_ID "
+        "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Ordered - x.Qty_Received", "CASCADE_PO_Lines x JOIN CASCADE_Purchase_Orders h ON h.PO_ID = x.PO_ID WHERE h.Status NOT IN ('RECEIVED', 'CLOSED', 'CANCELLED')") + " p ON p.Item_ID = i.Item_ID "
+        "LEFT JOIN " + _SUM.format("Item_ID", "Qty_Ordered - Qty_Completed - Qty_Scrapped", "CASCADE_Work_Orders WHERE Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED', 'DRAFT')") + " w ON w.Item_ID = i.Item_ID "
+        "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Ordered - x.Qty_Shipped", "CASCADE_SO_Lines x JOIN CASCADE_Sales_Orders h ON h.SO_ID = x.SO_ID WHERE h.Status NOT IN ('SHIPPED', 'CLOSED', 'CANCELLED')") + " c ON c.Item_ID = i.Item_ID "
+        "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Planned", "CASCADE_Planned_Orders x JOIN CASCADE_Supply_Plans h ON h.Plan_ID = x.Plan_ID WHERE h.Status = 'CURRENT' AND x.Status = 'PLANNED'") + " n ON n.Item_ID = i.Item_ID "
+        "WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU"),
+}
+SHOWN_AS = {t: "v_" + t for t in ("Supply_Plans", "Planned_Orders")}      # a table whose lists are shown through a view
+# What a box on an input form offers: the first column is the value, the others are what is read.
+CHOICES = {
+    "C_Forecasts": "SELECT CAST(Forecast_ID AS INT) AS Forecast_ID, Forecast_Name, From_Date FROM CASCADE_Forecasts WHERE Status = 'ACTIVE' ORDER BY Forecast_ID",
+    "C_Planned": "SELECT CAST(o.Planned_Order_ID AS INT) AS Planned_Order_ID, CAST(o.Planned_Order_ID AS INT) || ' ' || o.Make_Or_Buy AS What, CAST(o.Qty_Planned AS INT) || ' of ' || i.SKU AS Goods, o.Start_Date "
+                 "FROM CASCADE_Planned_Orders o JOIN CASCADE_Supply_Plans p ON p.Plan_ID = o.Plan_ID JOIN CASCADE_Items i ON i.Item_ID = o.Item_ID "
+                 "WHERE o.Status = 'PLANNED' AND p.Status = 'CURRENT' ORDER BY Planned_Order_ID",
+    "C_Warehouses": "SELECT CAST(Warehouse_ID AS INT) AS Warehouse_ID, Warehouse_Name FROM CASCADE_Warehouses ORDER BY Warehouse_ID",
+    "C_Goods": "SELECT CAST(Item_ID AS INT) AS Item_ID, SKU, Description FROM CASCADE_Items WHERE Item_Type <> 'SERVICE' ORDER BY SKU",
+    "C_Carriers": "SELECT CAST(Carrier_ID AS INT) AS Carrier_ID, Carrier_Name FROM CASCADE_Carriers WHERE Active = 1 ORDER BY Carrier_Name",
+    "C_On_The_Way": "SELECT CAST(t.Transfer_ID AS INT) AS Transfer_ID, t.Transfer_Number, w.Warehouse_Name, t.Arrive_Date FROM CASCADE_Stock_Transfers t "
+                    "JOIN CASCADE_Warehouses w ON w.Warehouse_ID = t.To_Warehouse_ID WHERE t.Status = 'SENT' ORDER BY Transfer_ID",
+}
+# The input forms. A form: (title, its button, the button that opens it, what it does, on which masters' tabs,
+# [(field, caption, kind, choices, take, preset, needed, help)]). work.py beside them does the step.
+FORMS = {
+    "PLAN": ("Make a supply plan", "Make the plan", "Make a supply plan", "Works out what to make and buy from the stock, the open orders and a forecast. Nothing is ordered yet.", ["Forecasts", "Supply_Plans"], [
+        ("FORECAST", "Forecast", "choice", "C_Forecasts", "Forecast_ID", "", "Y", ""), ("DAY", "First day", "date", "", "", "", "", "Leave it empty for the forecast's first day"),
+        ("AHEAD", "Days ahead", "number", "", "", "", "", "Leave it empty to plan to the end of the forecast"), ("NAME", "Name", "text", "", "", "", "", "Leave it empty for its first day")]),
+    "ORDER": ("Turn a planned order into a real one", "Order it", "Order it", "What we buy becomes a purchase order to the vendor we prefer. What we make becomes a work order, with its materials and operations.", ["Supply_Plans"], [
+        ("PLANNED", "Planned order", "choice", "C_Planned", "Planned_Order_ID", "", "Y", "Only the newest plan's orders are here"), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day the plan says")]),
+    "SEND": ("Send goods to another warehouse", "They have left", "Send goods", "Takes the goods off one warehouse's stock. They are on no shelf until they arrive.", ["Stock_Transfers"], [
+        ("FROM", "From", "choice", "C_Warehouses", "", "", "Y", ""), ("TO", "To", "choice", "C_Warehouses", "", "", "Y", ""),
+        ("PART1", "What", "choice", "C_Goods", "", "", "Y", ""), ("QTY1", "How many", "number", "", "", "", "Y", ""), ("PART2", "And", "choice", "C_Goods", "", "", "", ""), ("QTY2", "How many", "number", "", "", "", "", ""),
+        ("PART3", "And", "choice", "C_Goods", "", "", "", ""), ("QTY3", "How many", "number", "", "", "", "", ""), ("DAY", "Day they leave", "date", "", "", "", "Y", ""),
+        ("ARRIVE", "Day they arrive", "date", "", "", "", "", "Leave it empty for the day after"), ("CARRIER", "Carried by", "choice", "C_Carriers", "", "", "", "With a carrier, a load is written too"),
+        ("FREIGHT", "Freight", "number", "", "", "", "", "What the carrier asks for it, in dollars")]),
+    "ARRIVED": ("Goods have arrived", "They are here", "They have arrived", "Puts all of a transfer on the shelves of the warehouse it was sent to.", ["Stock_Transfers"], [
+        ("TRANSFER", "Transfer", "choice", "C_On_The_Way", "Transfer_ID", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day they were expected")]),
+}
+
 # (screen id, caption, what it does, [(master, [children])]). A screen id is fixed once shipped.
 MODULES = [
     ("SALES", "Sales", "Quotes, orders, shipments, invoices and returns", [
@@ -131,7 +205,7 @@ MODULES = [
         ("Warehouses", ["Stock_Levels", "Inventory_Movements", "Bins"]), ("Lots", ["Serial_Numbers"]), ("Stock_Counts", ["Count_Lines"])]),
     ("SUPPLY", "Supply chain", "Forecasts, supply plans, transfers between warehouses and freight", [
         ("Forecasts", ["Forecast_Lines", "Supply_Plans"]), ("Supply_Plans", ["Planned_Orders"]),
-        ("Stock_Transfers", ["Transfer_Lines"]), ("Carriers", ["Loads"])]),
+        ("Stock_Transfers", ["Transfer_Lines", "Loads"]), ("Carriers", ["Loads"])]),
     ("PRODUCTION", "Production", "Bills of material, work centers, work orders and the shop's schedule", [
         ("BOM_Headers", ["BOM_Details", "Work_Orders"]), ("Work_Centers", ["Routings", "WO_Operations", "Time_Cards", "Shop_Schedule"]),
         ("Work_Orders", ["WO_Materials", "WO_Operations", "Time_Cards", "Shop_Schedule"]), ("Engineering_Changes", [])]),
@@ -150,7 +224,8 @@ MODULES = [
     ("COMPANY", "Company setup", "Companies, sites, currencies and exchange rates", [("Companies", ["Sites"]), ("Currencies", ["Exchange_Rates"])]),
 ]
 HOME = ("MODULES", "Modules", "Every module: what it does and how far it is")
-STUB = {t: (code, what, fields) for t, code, what, fields in STUBS}
+STUB = {t: (code, what, fields) for t, code, what, fields in STUBS}     # every table of V2's own, built or not
+EMPTY = [t for t in STUB if t not in ROWS]
 V1_TABLES = [t for t in v1.TABLES if t not in v1.REPORTS]
 KINDS = {"d": ("C", 10), "qty": ("N", 20, 6), "money": ("N", 20, 6), "pct": ("N", 20, 6), "meas": ("N", 20, 6),
          "n": ("N", 20, 0), "flag": ("N", 20, 0), "key": ("N", 20, 0)}
@@ -191,7 +266,7 @@ def head(table, what):
 
 def stub_schema(table):
     fields = fields_of(table)
-    out = head(table, f"Stub. One row: {STUB[table][1]}.")
+    out = head(table, f"{'' if table in BUILT else 'Stub. '}One row: {STUB[table][1]}.")
     out["primary_key"] = [fields[0][0]]
     out["fields"] = [dict(field_json(n, k), required=k == "key") for n, k, _p in fields]
     out["relations"] = [{
@@ -214,14 +289,14 @@ def stub_display(table):
 
 
 # The list of modules is a table too, with its state counted from the map above.
-MODULE_FIELDS = [("Module_ID", "key", "ID"), ("Module_Name", "c24", "Module"), ("State", "c10", "State"), ("Tables_Ready", "n", "Tables with data"),
+MODULE_FIELDS = [("Module_ID", "key", "ID"), ("Module_Name", "c24", "Module"), ("State", "c10", "State"), ("Tables_Ready", "n", "Tables in use"),
                  ("Tables_Stub", "n", "Stub tables"), ("What_It_Does", "c72", "What it does"), ("Screen_ID", "c12", "Screen")]
 
 
 def module_rows():
     for i, (sid, cap, does, tabs) in enumerate(MODULES, 1):
         tables = {t for m, kids in tabs for t in [m] + kids}
-        stubs = len(tables & set(STUB))
+        stubs = len(tables & (set(STUB) - BUILT))
         state = "Stub" if stubs == len(tables) else "Part stub" if stubs else "Ready"
         yield [i, cap, state, len(tables) - stubs, stubs, does, sid]
 
@@ -251,6 +326,10 @@ def check_map():
         raise SystemExit(f"REFUSED: on no screen: {sorted(missing)}; not a table: {sorted(shown - set(V1_TABLES) - set(STUB))}")
     if set(STUB) & set(V1_TABLES):
         raise SystemExit("REFUSED: a stub has the name of a V1 table")
+    wrong = [t for t, rows in ROWS.items() for r in rows if t not in BUILT or len(r) != len(fields_of(t))]
+    wrong += [f for f, form in FORMS.items() for m in form[4] if m not in BUILT] + [b[0] for form in FORMS.values() for b in form[5] if b[3] and b[3] not in CHOICES]
+    if wrong or BUILT - set(STUB):
+        raise SystemExit(f"REFUSED: sample rows, a form or BUILT do not fit the tables: {wrong} {sorted(BUILT - set(STUB))}")
     for t in STUB:   # a link is named as the key it points at, or ends with it: To_Warehouse_ID
         for n, _k, p in fields_of(t):
             if p and not ("_" + n).endswith("_" + key_of(p)):
@@ -267,23 +346,31 @@ def tab_id(table):
 
 def screens_csv():
     def cap(t):
-        return v1.caption(t) + (" (stub)" if t in STUB else "")
+        return v1.caption(t) + (" (stub)" if t in STUB and t not in BUILT else "")
+
+    def child(m, k):
+        view = SHOWN_AS.get(k, "")
+        return erp_pages.Child(f"{code(m)}_{code(k)}", cap(k), v1.alias(view or k), k in ADD_ROWS, view)
     pages = [erp_pages.Page(HOME[0], HOME[1], [erp_pages.Tab("MODULE_LIST", "All modules", v1.alias("Modules"), [], False)])]
     for sid, name, _does, tabs in MODULES:
         pages.append(erp_pages.Page(sid, name, [
-            erp_pages.Tab(tab_id(m), cap(m), v1.alias(m), [erp_pages.Child(f"{code(m)}_{code(k)}", cap(k), v1.alias(k)) for k in kids],
-                          m in STUB or m in {t for _m, t in v1.EDITABLE}, STUB_NOTE if m in STUB else "")
+            erp_pages.Tab(tab_id(m), cap(m), v1.alias(SHOWN_AS.get(m, m)), [child(m, k) for k in kids],
+                          m in ADD_ROWS or m in STUB and m not in BUILT or m in {t for _m, t in v1.EDITABLE}, STUB_NOTE if m in STUB and m not in BUILT else "",
+                          [(f, form[2], form[3]) for f, form in FORMS.items() if m in form[4]],
+                          (2, 3) if m in BUILT else (3, 2), SHOWN_AS.get(m, ""))   # a plan is one line, and its orders are many
             for m, kids in tabs]))
     reports = erp_pages.Page("REPORTS", "Reports", [
-        erp_pages.Report(v1.screen_id(r), v1.caption(r), v1.alias(r), r if r in v1.VIEWS else "") for r in v1.REPORTS])
+        erp_pages.Report(v1.screen_id(r), v1.caption(r), v1.alias(r), r if r in v1.VIEWS else "") for r in v1.REPORTS] + [
+        erp_pages.Report("OUTLOOK", "Supply outlook", v1.alias("v_Supply_Outlook"), "v_Supply_Outlook")])
     ids = [p.id for p in pages + [reports]] + [t.id for p in pages + [reports] for t in p.tabs] + [c.id for p in pages for t in p.tabs for c in t.children]
     wrong = sorted({i for i in ids if len(i) > 12 or ids.count(i) > 1})
     if wrong:
         raise SystemExit(f"REFUSED: screen ids longer than 12 characters or used twice: {wrong}")
-    tables = ["Modules"] + V1_TABLES + list(STUB) + v1.REPORTS
+    tables = ["Modules"] + V1_TABLES + list(STUB) + v1.REPORTS + list(VIEWS)
     source = "\n".join([f"Alias = {v1.alias(t)}\nTable = CASCADE_{t}.dbf" for t in tables] +
                        [f"Relation = {v1.alias(p)} -> {v1.alias(c)} ON {f}" for p, c, f in links()] +
-                       [f"View = {n} AS {sql}" for n, sql in v1.VIEWS.items()])
+                       [f"Relation = {v1.alias(SHOWN_AS.get(p, p))} -> {v1.alias(SHOWN_AS.get(c, c))} ON {f}" for p, c, f in links() if p in SHOWN_AS or c in SHOWN_AS] +
+                       [f"View = {n} AS {sql}" for n, sql in [*v1.VIEWS.items(), *((n, v[2]) for n, v in VIEWS.items()), *CHOICES.items()]])
     with tempfile.TemporaryDirectory() as tmp:
         stem = str(Path(tmp) / "CASCADE2")
         found = erp_pages.write(stem, "Cascade ERP V2", "CASCADE ERP V2", source, pages, reports)
@@ -309,6 +396,8 @@ def menu_csv():
         if r[0] == "42":
             r[3] = "&About Cascade V2"
     rows.append(["5", "0", "40", "&Modules", "", "", "", ""])
+    rows.append(["6", "0", "35", "&Supply chain", "", "", "", ""])
+    rows += [[str(600 + i), "6", str(10 * i), form[0] + "...", "", "work.form", fid, form[3].partition(". ")[0].rstrip(".")] for i, (fid, form) in enumerate(FORMS.items(), 1)]
     state = {r[6]: r[2] for r in module_rows()}
     entries = [HOME] + [m[:3] for m in MODULES] + [("REPORTS", "Reports", "Aging, stock, matching and other reports")]
     for i, (sid, name, does) in enumerate(entries):
@@ -317,11 +406,28 @@ def menu_csv():
     return as_csv(rows)
 
 
+def work_csv():
+    rows = [["Form_ID", "Ordinal", "Field", "Caption", "Kind", "Choices", "Take", "Preset", "Needed", "Help"]]
+    for fid, (title, button, _short, about, _where, boxes) in FORMS.items():
+        rows.append([fid, 0, "", title, "", "", "", button, "", about])
+        rows += [[fid, i * 10, *b] for i, b in enumerate(boxes, 1)]
+    return as_csv(rows)
+
+
+def view_files(name):
+    """A view's table has no rows: it only gives its columns their captions."""
+    what, cols, _sql = VIEWS[name]
+    doc = head(name, f"{what}. No rows: the list runs its SELECT.")
+    ties = next((f for _p, c, f in links() if SHOWN_AS.get(c) == name), "")     # every row under a master would say the same
+    return (dict(doc, fields=[field_json(n, k) for n, k, _c in cols], relations=[]),
+            dict(doc, fields=[dict(field_json(n, k), display={"caption": c, **({"domain": DOMAIN[k]} if k in DOMAIN else {}), **({"hidden": True} if n == ties else {})}) for n, k, c in cols]))
+
+
 def tables_dts():
     """What the launcher runs to build the app's copy."""
     out = [f"* {BY}", "* Builds Cascade V2's tables in the app's own copy. The launcher runs it from the data root,",
            "* with the DBF, INDEXES, LMDB and TMP paths set to the copy. V1's tables come from V1's own",
-           "* schemas and CSV files, which are only read. The stubs start empty.", ""]
+           "* schemas and CSV files, which are only read. V2's own start empty, or with the sample rows beside this file.", ""]
 
     def table(name, schema, feed="", tags=(), show=""):
         full = f"CASCADE_{name}"
@@ -345,12 +451,14 @@ def tables_dts():
             if c == t and f not in tags:
                 tags.append(f)
         if t in STUB:
-            table(t, f"{at}/v2/tables/CASCADE_{t}.schema.json", "", tags)
+            table(t, f"{at}/v2/tables/CASCADE_{t}.schema.json", f"{at}/v2/tables/CASCADE_{t}.csv" if t in ROWS else "", tags)
         else:
             table(t, f"{at}/v2/tables/CASCADE_{t}.schema.json", f"{at}/sqlite/data/{t}.csv", tags, f"{at}/display/CASCADE_{t}.display.json")
     out.append("* The reports. Six run their view each time; their tables only give the columns captions.")
     for r in v1.REPORTS:
         table(r, f"{at}/v2/tables/CASCADE_{r}.schema.json", f"{at}/sqlite/x64base_mirror/views/{r}.csv", (), f"{at}/display/CASCADE_{r}.display.json")
+    for n in VIEWS:
+        table(n, f"{at}/v2/tables/CASCADE_{n}.schema.json", "", (), f"{at}/v2/display/CASCADE_{n}.display.json")
     return "\n".join(out)
 
 
@@ -370,11 +478,17 @@ def files():
     for t in STUB:
         out[f"tables/CASCADE_{t}.schema.json"] = js(stub_schema(t))
         out[f"display/CASCADE_{t}.display.json"] = js(stub_display(t))
+    for t, rows in ROWS.items():
+        out[f"tables/CASCADE_{t}.csv"] = as_csv([[f[0] for f in fields_of(t)]] + rows)
+    for n in VIEWS:
+        schema, display = view_files(n)
+        out[f"tables/CASCADE_{n}.schema.json"], out[f"display/CASCADE_{n}.display.json"] = js(schema), js(display)
     out["tables/cascade_v2_tables.dts"] = tables_dts()
+    out["work/CASCADE_App_Work.csv"] = work_csv()
     out["menu/CASCADE_App_Menu.csv"] = menu_csv()
     out["menu/CASCADE_App_Menu.schema.json"] = (ERP / "app/menu/CASCADE_App_Menu.schema.json").read_text(encoding="utf-8")
     out["screens/CASCADE_App_Screens.csv"] = screens_csv()
-    for kind, schema in (("Menu", "../systems/cascade_erp/v2/menu/CASCADE_App_Menu.schema.json"), ("Screens", "../apps/UIDEF_Screen.schema.json")):
+    for kind, schema in (("Menu", "../systems/cascade_erp/v2/menu/CASCADE_App_Menu.schema.json"), ("Screens", "../apps/UIDEF_Screen.schema.json"), ("Work", "../apps/UIDEF_Work.schema.json")):
         d = f"../systems/cascade_erp/v2/{kind.lower()}/CASCADE_App_{kind}"
         out[f"{kind.lower()}/cascade_v2_{kind.lower()}.dts"] = f"* {BY}\n* Run from the data root; generate_modules.py --engine does it.\n" \
             f"DDL CREATE DBF X64 {d}.dbf FROM {schema} OVERWRITE SEED CSV {d}.csv\n"
@@ -383,7 +497,7 @@ def files():
 
 def main():
     ap = argparse.ArgumentParser(description="Write Cascade V2's app files.")
-    ap.add_argument("--engine", help="a dottalkpp program: also make the menu's and the screens' tables")
+    ap.add_argument("--engine", help="a dottalkpp program: also make the tables of the menu, the screens and the forms")
     ap.add_argument("--check", action="store_true", help="write nothing; say which files differ")
     a = ap.parse_args()
     want = files()
@@ -399,9 +513,9 @@ def main():
     for n in differ:
         (V2 / n).parent.mkdir(parents=True, exist_ok=True)
         (V2 / n).write_text(want[n], encoding="utf-8", newline="\n")
-    print(f"{len(MODULES)} modules, {len(V1_TABLES)} V1 tables, {len(STUB)} stub tables; {len(differ)} of {len(want)} files written")
+    print(f"{len(MODULES)} modules, {len(V1_TABLES)} V1 tables, {len(BUILT)} built and {len(STUB) - len(BUILT)} stub tables; {len(differ)} of {len(want)} files written")
     if a.engine:
-        for d in ("menu", "screens"):
+        for d in ("menu", "screens", "work"):
             made = subprocess.run([str(Path(a.engine).resolve()), "--script", str(V2 / d / f"cascade_v2_{d}.dts")], cwd=DATA,
                                   stdin=subprocess.DEVNULL, capture_output=True, text=True)
             print("\n".join(line for line in made.stdout.splitlines() if "DDL" in line or "rror" in line))

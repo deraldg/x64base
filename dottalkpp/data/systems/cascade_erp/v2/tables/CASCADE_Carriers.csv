@@ -1,0 +1,4 @@
+Carrier_ID,Carrier_Code,Carrier_Name,Phone,Active
+1,UPS,UPS Freight,,1
+2,FEDEX,FedEx Freight,,1
+3,OWN,Our own truck,,1
