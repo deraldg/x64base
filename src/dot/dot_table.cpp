@@ -109,21 +109,24 @@ Value* TableRow::field(const std::string& name)
 void TableRow::set(const std::string& name, Value v)
 {
     Value* place = field(name);
-    if (state_ == State::New) given_[static_cast<std::size_t>(place - fields_.data())] = true;
+    if (!given_.empty()) given_[static_cast<std::size_t>(place - fields_.data())] = true;
     *place = std::move(v);
 }
 
 // The record that was read. Its key alone is not enough: SQLSEL compares text
-// without regard to case.
+// without regard to case. A row that the transaction adds has no key yet.
 std::string TableRow::where() const
 {
     std::string out = " WHERE ";
-    for (const std::size_t k : layout_->keys) out += layout_->columns[k] + " = " + literal(cell(columns_[k], read_, k)) + " AND ";
+    for (const std::size_t k : layout_->keys)
+        if (const Value key = cell(columns_[k], read_, k); !is_null(key)) out += layout_->columns[k] + " = " + literal(key) + " AND ";
+        else out += "EMPTY(" + layout_->columns[k] + ") AND ";
     return out + "RECNO() = " + std::to_string(record_);
 }
 
 bool TableRow::unchanged() const
 {
+    if (adding_) return true;   // nobody else has it
     const sqlsel::QueryResult now = select_rows("SELECT * FROM " + layout_->table + where());
     return now.rows.size() == 1 && now.rows[0].values == read_.values && now.rows[0].cell_kinds == read_.cell_kinds;
 }
@@ -134,20 +137,76 @@ void TableRow::write(const std::string& sql)
     bool changed = false;
     std::exception_ptr unread;   // another program's commit can refuse the read: SQLSEL
                                  // must end its transaction first, then this error goes on
-    const auto result = sqlsel::dml_result(sql + where(), [&] {
+    const auto result = transaction::write(sql + where(), [&] {
         try { changed = !unchanged(); } catch (const Error&) { unread = std::current_exception(); }
         return changed || unread ? layout_->table : std::string();
     });
     if (unread) std::rethrow_exception(unread);
     if (!changed && result.has_error()) refuse(result.diagnostics, sql);
-    if (changed || result.affected != 1) raise(Message::DotRowChanged, {{"table", layout_->table}});
+    if (changed || (result.affected != 1 && !adding_)) raise(Message::DotRowChanged, {{"table", layout_->table}});
 }
 
 void TableRow::need_stored(const char* word) const
 {
     if (state_ == State::Gone) raise(Message::DotRowChanged, {{"table", layout_->table}});
     if (state_ == State::New) raise(Message::DotContext, {{"word", word}, {"context", message(Message::DotBeforeSave)}});
-    if (state_ == State::Pending) raise(Message::DotContext, {{"word", word}, {"context", message(Message::DotBeforeCommit)}});
+}
+
+// ---- in a transaction -----------------------------------------------------------------
+
+void TableRow::join()
+{
+    if (!transaction::open() || before_) return;
+    before_ = std::make_unique<Before>(Before{columns_, read_, record_, state_});
+    transaction::join(weak_from_this());
+}
+
+void TableRow::join_if_new()
+{
+    if (!sqlsel::transaction_active()) return;
+    if (!sqlsel::transaction_adds(area_of(layout_->table), record_)) return;
+    join();
+    if (before_) before_->state = State::Gone;   // if it is rolled back, there is no such row
+    adding_ = true;
+    workspace_ = tw::current();
+}
+
+void TableRow::read_again()
+{
+    sqlsel::QueryResult now = select_rows("SELECT * FROM " + layout_->table + " WHERE RECNO() = " + std::to_string(record_));
+    // A record of another program can have this number meanwhile. The new rows come last.
+    if (now.rows.size() == 1 || (adding_ && !now.rows.empty())) take(now.columns, std::move(now.rows.back()));
+}
+
+// Now the row has its number in the table and its key.
+void TableRow::committed(const std::vector<dottalk::rowkeys::MintedRow>& added)
+{
+    before_.reset();
+    if (!std::exchange(adding_, false) || state_ == State::Gone) return;
+    tw::Entered back;
+    const bool away = tw::current() != workspace_ && tw::visit(workspace_, back);
+    state_ = State::Gone;   // unless it is found
+    try {
+        const std::string& path = area_of(layout_->table).filename();
+        for (const auto& row : added)
+            if (row.staged == record_ && row.path == path) {
+                record_ = row.recno;
+                read_again();
+                break;
+            }
+    } catch (const Error&) {}   // the transaction is saved: the next use of the row will say what is wrong
+    if (away) tw::go_back(back);
+}
+
+void TableRow::rolled_back() noexcept
+{
+    adding_ = false;
+    if (!before_) return;
+    columns_ = std::move(before_->columns);
+    read_ = std::move(before_->read);
+    record_ = before_->record;
+    state_ = before_->state;
+    before_.reset();
 }
 
 void TableRow::save()
@@ -163,9 +222,8 @@ void TableRow::save()
         return;
     }
     write("UPDATE " + layout_->table + " SET " + set);
-    // What is stored may differ from what was given: a number is rounded to its column.
-    sqlsel::QueryResult now = select_rows("SELECT * FROM " + layout_->table + " WHERE RECNO() = " + std::to_string(record_));
-    if (now.rows.size() == 1) take(now.columns, std::move(now.rows[0]));
+    join();
+    read_again();   // what is stored may differ from what was given: a number is rounded to its column
 }
 
 void TableRow::insert()
@@ -178,19 +236,23 @@ void TableRow::insert()
     }
     if (names.empty()) { names = layout_->columns[0]; values = "DEFAULT"; }
 
-    const bool waits = sqlsel::transaction_active();
     dottalk::rowkeys::minted_rows_arm();
-    const auto result = sqlsel::dml_result("INSERT INTO " + layout_->table + " (" + names + ") VALUES (" + values + ")");
+    const auto result = transaction::write("INSERT INTO " + layout_->table + " (" + names + ") VALUES (" + values + ")");
     const auto minted = dottalk::rowkeys::minted_rows_take();
     if (result.has_error()) refuse(result.diagnostics, names);
-    state_ = State::Pending;
-    if (waits) return;
-
+    if (const std::uint64_t added = sqlsel::transaction_last_new_row(area_of(layout_->table))) {
+        join();
+        adding_ = true;
+        workspace_ = tw::current();
+        record_ = added;
+        read_again();
+        return;
+    }
     const std::string mine = upper(area_of(layout_->table).logicalName());
     for (const auto& row : minted) {
         if (upper(row.table) != mine) continue;
-        sqlsel::QueryResult now = select_rows("SELECT * FROM " + layout_->table + " WHERE RECNO() = " + std::to_string(row.recno));
-        if (now.rows.size() == 1) take(now.columns, std::move(now.rows[0]));
+        record_ = row.recno;
+        read_again();
         return;
     }
 }
@@ -199,10 +261,18 @@ void TableRow::remove()
 {
     need_stored("Delete()");
     write("DELETE FROM " + layout_->table);
+    join();
     state_ = State::Gone;
 }
 
-TableRowRef TableRows::at(std::size_t index) const { return std::make_shared<TableRow>(layout, rows.columns, rows.rows[index]); }
+TableRowRef stored_row(const LayoutRef& layout, const TupleColumns& columns, const TupleRow& row)
+{
+    auto out = std::make_shared<TableRow>(layout, columns, row);
+    out->join_if_new();
+    return out;
+}
+
+TableRowRef TableRows::at(std::size_t index) const { return stored_row(layout, rows.columns, rows.rows[index]); }
 
 TableRowRef find_row(const std::string& table, const std::vector<Value>& key)
 {
@@ -220,7 +290,7 @@ TableRowRef find_row(const std::string& table, const std::vector<Value>& key)
     for (const TupleRow& row : found.rows) {   // more than one: text that differs only in case
         bool all = true;
         for (std::size_t i = 0; i < key.size(); ++i) all = all && same(key[i], cell(found.columns[layout->keys[i]], row, layout->keys[i]));
-        if (all) return std::make_shared<TableRow>(layout, found.columns, row);
+        if (all) return stored_row(layout, found.columns, row);
     }
     return nullptr;
 }

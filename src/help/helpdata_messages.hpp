@@ -2871,7 +2871,6 @@ enum class MessageId {
     DotReadOnly,
     DotTxnNested,
     DotThrown,
-    DotNotBuilt,
     DotNesting,
     DotFunction,
     DotKindNumber,
@@ -2910,10 +2909,12 @@ enum class MessageId {
     DotTableNoKey,
     DotForTableClass,
     DotBeforeSave,
-    DotBeforeCommit,
     TreeLoop,
     TreeDepth,
-    DotOutsideTableClass
+    DotOutsideTableClass,
+    DotInTransaction,
+    DotTxnWorkspace,
+    SqlselThisTransactionChangesTheTableInAnotherWorkArea
 };
 
 struct MessageDef {
