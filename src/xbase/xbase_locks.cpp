@@ -36,6 +36,9 @@
   #include <unistd.h>
   #include <fcntl.h>
   #include <sys/utsname.h>
+  #ifdef __linux__
+    #include <sys/vfs.h>   // statfs: is boot_id the kernel's own
+  #endif
   #include <signal.h>
   #include <cerrno>
   #ifdef __APPLE__
@@ -157,12 +160,38 @@ static std::string padded(std::string s, std::size_t width) {
 }
 
 #ifdef __linux__
-// Hash of the kernel's boot id, 16 hex digits; empty when it cannot be read.
+// Is boot_id the kernel's own? A container manager may mount a made-up one over
+// it (systemd-nspawn does). Two programs on one running kernel then read
+// different boot ids, and a live owner looked like one from before a restart
+// (reproduced by member.ai.codex.local, second opinion on PR 1328). So it counts
+// only when it is a file of procfs and nothing is mounted on it by name.
+static bool boot_id_is_the_kernels(const char* path) {
+    struct statfs fs_info{};
+    if (::statfs(path, &fs_info) != 0 || static_cast<unsigned long>(fs_info.f_type) != 0x9fa0ul) return false;   // PROC_SUPER_MAGIC
+    std::ifstream mounts("/proc/self/mountinfo");
+    std::string line;
+    bool any = false;
+    while (std::getline(mounts, line)) {
+        // "36 35 98:0 /root /mount/point rw ...": field 5 is the mount point.
+        std::istringstream fields(line);
+        std::string skip, point;
+        if (!(fields >> skip >> skip >> skip >> skip >> point)) return false;
+        any = true;
+        const std::string tail = "/sys/kernel/random/boot_id";
+        if (point.size() >= tail.size() && point.compare(point.size() - tail.size(), tail.size(), tail) == 0) return false;
+    }
+    return any;
+}
+
+// Hash of the kernel's boot id, 16 hex digits; empty when it cannot be read or
+// is not the kernel's own.
 static const std::string& boot_hash() {
     static const std::string g = [] {
-        std::ifstream in("/proc/sys/kernel/random/boot_id");
+        const char* path = "/proc/sys/kernel/random/boot_id";
+        std::ifstream in(path);
         std::string id;
-        return in && std::getline(in, id) && !id.empty() ? padded(fnv64_hex(id), 16) : std::string();
+        return in && std::getline(in, id) && !id.empty() && boot_id_is_the_kernels(path)
+                   ? padded(fnv64_hex(id), 16) : std::string();
     }();
     return g;
 }
@@ -191,7 +220,7 @@ static std::string own_namespace(const char* kind) {
 // member.ai.grok.xai in the second opinion on PR 1328; older than that change).
 //
 //   Linux:   "nix-" + hash of the boot id "." PID namespace, "?" for a part
-//            that cannot be read
+//            that cannot be read or, for the boot id, trusted
 //   Others:  empty, one process space per host
 static std::string own_pid_space() {
 #ifdef __linux__
@@ -918,6 +947,7 @@ static PidSpace pid_space_of(const LockMeta& meta) {
     const bool boot_known = only(theirs[0], kHex, 16, 16);
     if (!boot_known && theirs[0] != "?") return PidSpace::CannotTell;
     // This machine has started again since: no process of that boot is left.
+    // Both ids are the kernel's own (boot_id_is_the_kernels).
     if (boot_known && only(theirs[1], kDec, 1, 20) && ours[0] != "?" && theirs[0] != ours[0])
         return PidSpace::EarlierBoot;
     return only(theirs[1], kDec, 1, 20) && theirs == ours ? PidSpace::Here : PidSpace::CannotTell;

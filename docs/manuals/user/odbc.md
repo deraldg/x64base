@@ -407,7 +407,9 @@ back on with a transaction open commits it.
   files. If such a program crashes, its locks stay until the computer restarts.
   To clear them sooner, close every program that uses the table, in every
   container, then delete the same files. This also applies to a restarted
-  container and to a WSL distribution that was terminated.
+  container and to a WSL distribution that was terminated. Some containers
+  (systemd-nspawn) hide when the computer last started; their locks stay after a
+  restart too, and you clear them the same way.
 - Isolation is READ COMMITTED. `SQL_TXN_READ_UNCOMMITTED` is raised to it
   (`01S02`); REPEATABLE READ and SERIALIZABLE are `HYC00`.
 

@@ -154,7 +154,9 @@ same-session callers are unaffected, which is why every test to date passes.
   used to let a second writer in, both ways round. Now a number from another
   process space, or from one that cannot be read, is never evidence. The price: a
   crashed lock of one container stays until that lock is cleared by hand or the
-  computer restarts (another boot id means the owner is gone).
+  computer restarts (another boot id means the owner is gone). The boot id counts
+  only when it is the kernel's own: systemd-nspawn, for one, mounts a made-up one
+  over it, and that is recorded as `?` and proves nothing.
   As it was: liveness is pid-only; `ms=` is written and
   never read back. A dead owner whose pid is recycled by any unrelated live process
   looks permanently alive, and the lock is never reclaimed. The failure direction is

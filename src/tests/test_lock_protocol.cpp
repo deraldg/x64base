@@ -980,7 +980,15 @@ int main(int argc, char** argv) {
                 return body.replace(at, end - at, value.empty() ? std::string() : "\n" + key + "=" + value);
             };
             const auto at = live.find("\npstart=");
-            ok &= require(at != std::string::npos && at < live.find("\npid="), "G14 a lock records the start time, before the process number: " + live);
+#ifdef __linux__
+            // Here the kernel's boot id is hidden (some containers): no start
+            // time is written, and only the older rule can be checked.
+            const bool no_boot = live.find("\npidspace=nix-?.") != std::string::npos;
+            if (no_boot) std::cout << "G14 skipped: the kernel's boot id cannot be read here\n";
+#else
+            const bool no_boot = false;
+#endif
+            ok &= require(no_boot || (at != std::string::npos && at < live.find("\npid=")), "G14 a lock records the start time, before the process number: " + live);
             if (at != std::string::npos) {
                 const std::string token = live.substr(at + 8, live.find('\n', at + 1) - at - 8);
                 std::string other = token;
@@ -1025,6 +1033,8 @@ int main(int argc, char** argv) {
                     refused(with(gone,"pidspace",boot+"."), "unseen owner, PID namespace missing");
                     refused(with(gone,"pidspace",boot.substr(0,boot.size()-1)+space.substr(boot.size())), "unseen owner, boot cut short");
                     refused(with(gone,"pidspace","?"), "unseen owner, damaged process space");
+                    refused(with(gone,"pidspace","nix-?.1"), "unseen owner, boot id not the kernel's");
+                    refused(with(gone,"pidspace","nix-?"+space.substr(boot.size())), "same PID namespace, boot id not the kernel's");
                     refused(with(live,"pid","4294967295"), "process number out of range");
                 }
 #endif

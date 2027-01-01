@@ -454,7 +454,7 @@ that started at another time than the recorded `pstart=` (2027-01-01;
 writer) is judged by the host name in its owner token, and one without
 `pstart=` by its pid alone. On Linux the pid counts only in the PID namespace
 and boot that `pidspace=` records: a lock from another namespace is kept, one
-from an earlier boot is reclaimed. Another
+from an earlier boot is reclaimed if both boot ids are the kernel's own. Another
 host's lock is `40001`, never reclaimed (`wm12.*`).
 
 **Formats and values.** Only x64 tables are writable; dBASE, FoxPro and VFP
