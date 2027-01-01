@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: header
-// owns: the look a person picks in a desktop app: theme, light or dark, grid lines
+// owns: the look a person picks in a desktop app: theme, light or dark, grid lines, and the Preferences window
 // project: project.x64base.gui
 // lane: AIF-120, AIF-215
 // owner: member.derald
@@ -14,7 +14,9 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
+class wxDialog;
 class wxFrame;
 
 namespace uidef::look {
@@ -26,5 +28,15 @@ void start(const std::string& path, const std::string& own);
 // Adds Colors to the frame's View menu. The program adds it, not the menu
 // table: a data copy keeps the menu table it was made with.
 void menu(wxFrame* frame);
+
+// The Preferences window (owner 2027-01-01 PT: "we need a prefs menu object
+// anyway"): a line for each row of HOUSE_Prefs (uidef_prefs.hpp). It changes
+// the same settings as the Colors menu and the text size keys, at once. The
+// action edit.preferences opens it, so an app has it when its menu table asks.
+// path: the table; pieces: the optional pieces the app has.
+void preferences_from(const std::string& path, std::vector<std::string> pieces);
+std::string no_preferences();           // why there is no window; empty = there is
+void preferences(wxFrame* frame);       // shows it until it is closed
+wxDialog* preferences_window(wxFrame* frame);   // the window itself, each list named by its Pref_ID
 
 } // namespace uidef::look

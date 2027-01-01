@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "name": "HOUSE_Prefs",
+  "table": "HOUSE_Prefs",
+  "encoding": "UTF-8",
+  "null_policy": "EMPTY_AS_NULL",
+  "primary_key": ["Pref_ID"],
+  "fields": [
+    { "name": "Pref_ID",  "type": "C", "length": 16,  "required": true },
+    { "name": "Ordinal",  "type": "N", "length": 4,   "decimals": 0, "required": true },
+    { "name": "Caption",  "type": "C", "length": 40,  "required": true },
+    { "name": "Unset",    "type": "C", "length": 40,  "required": true },
+    { "name": "Choices",  "type": "C", "length": 120, "required": false },
+    { "name": "Piece",    "type": "C", "length": 16,  "required": false },
+    { "name": "Message",  "type": "C", "length": 120, "required": false }
+  ]
+}

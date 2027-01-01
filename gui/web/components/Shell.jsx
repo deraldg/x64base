@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: gui
-// owns: what every page shares: the menu's commands, the practice copy's buttons, the dialogs, the text size, the grid lines, light or dark and the status bar
+// owns: what every page shares: the menu's commands, the practice copy's buttons, the dialogs, the preferences (text size, theme, light or dark, grid lines, row selector) and the status bar
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
@@ -41,7 +41,7 @@ export function Shell({ app, children }) {
   const onSql = path === '/sql' || path === `${base}/sql`;   // the server draws the page at the first, the browser is at the second
   const [hint, setHint] = useState('');
   const [place, setPlace] = useState('');
-  const [dialog, setDialog] = useState('');   // 'open', 'about' or 'menu'
+  const [dialog, setDialog] = useState('');   // 'open', 'prefs', 'about' or 'menu'
   const [size, setSize] = useState(100);
   const [grid, setGrid] = useState(false);
   const [light, setLight] = useState('');
@@ -92,7 +92,7 @@ export function Shell({ app, children }) {
   useEffect(() => { document.documentElement.toggleAttribute('data-grid', grid); }, [grid]);
 
   const resize = (to) => { setSize(to); localStorage.setItem(SIZE_KEY, to); };
-  const flipGrid = () => { setGrid(!grid); localStorage.setItem(GRID_KEY, grid ? 'off' : 'on'); };
+  const pickGrid = (to) => { setGrid(to); localStorage.setItem(GRID_KEY, to ? 'on' : 'off'); };
   const pickLight = (to) => { setLight(to); document.documentElement.dataset.light = to; localStorage.setItem(LIGHT_KEY, to); };
   const pickSelector = (to) => {
     setSelector(to);
@@ -103,6 +103,18 @@ export function Shell({ app, children }) {
   const pickTheme = (to) => {
     document.cookie = `${THEME_COOKIE}=${to === app.theme.own ? '' : encodeURIComponent(to)}; path=/; max-age=${to === app.theme.own ? 0 : 31536000}; samesite=lax`;
     router.refresh();
+  };
+  // The lines of the Preferences window: each uses what the header and the View menu use.
+  const settings = {
+    TEXT_SIZE: { now: size === 100 ? '' : String(size), pick: (to) => resize(Number(to) || 100), choices: SIZES.filter((n) => n !== 100).map((n) => ({ value: String(n), text: `${n}%` })) },
+    THEME: {
+      now: app.theme.id === app.theme.own ? '' : app.theme.id, pick: (to) => pickTheme(to || app.theme.own),
+      unset: app.theme.all.find((t) => t.id === app.theme.own)?.title,
+      choices: app.theme.all.filter((t) => t.id !== app.theme.own).map((t) => ({ value: t.id, text: t.title })),
+    },
+    LIGHT: { now: light, pick: pickLight },
+    GRID_LINES: { now: grid ? 'on' : '', pick: (to) => pickGrid(to === 'on') },
+    ROW_SELECTOR: { now: selector, pick: pickSelector },
   };
   const copyRow = async () => {
     if (!row.current) return setHint('Click a row first, then copy it.');
@@ -118,6 +130,7 @@ export function Shell({ app, children }) {
       case 'open.screen': return router.push(`${base}/screens/${encodeURIComponent(target)}`);
       case 'open.table': return router.push(`${base}/tables/${encodeURIComponent(target)}`);
       case 'edit.copy': return copyRow();
+      case 'edit.preferences': return setDialog('prefs');
       case 'view.text_larger': return resize(SIZES[Math.min(step + 1, SIZES.length - 1)]);
       case 'view.text_smaller': return resize(SIZES[Math.max(step - 1, 0)]);
       case 'view.text_normal': return resize(100);
@@ -180,7 +193,7 @@ export function Shell({ app, children }) {
           <option value="both">Holes: both</option>
           <option value="none">Holes: none</option>
         </select>
-        <button type="button" aria-pressed={grid} title="Lines around every row and column, on or off" onClick={flipGrid}>Grid lines</button>
+        <button type="button" aria-pressed={grid} title="Lines around every row and column, on or off" onClick={() => pickGrid(!grid)}>Grid lines</button>
         <span className="do">
           {app.show && <a href={app.show} title="Its moving screens: one dial takes the whole company through its year">Watch it work</a>}
           {app.practice && !practicing && <button type="button" disabled={!!busy} title="You get a copy of this data that is only yours, to change as you like" onClick={() => practice('begin')}>{busy === 'begin' ? 'Making your copy...' : 'Try editing'}</button>}
@@ -208,6 +221,25 @@ export function Shell({ app, children }) {
       </footer>
       {form && <RowForm key={`${form.todo} ${form.table} ${form.id}`} {...form} onChanged={changed} onClose={closeForm} />}
       {dialog === 'open' && <Dialog title="Open a table" onClose={close}><TableList tables={app.tables} onOpen={close} /></Dialog>}
+      {dialog === 'prefs' && (
+        <Dialog title="Preferences" onClose={close}>
+          <div className="prefs">
+            {app.prefs.map(({ id, caption, unset, message, choices }) => {
+              const s = settings[id];
+              return (
+                <label key={id} title={message}>
+                  <span>{caption}</span>
+                  <select value={s.now} onChange={(e) => s.pick(e.target.value)}>
+                    <option value="">{unset}{s.unset ? ` (${s.unset})` : ''}</option>
+                    {(s.choices ?? choices).map((c) => <option key={c.value} value={c.value}>{c.text}</option>)}
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+          <p>A change shows at once, and holds for this browser.</p>
+        </Dialog>
+      )}
       {dialog === 'about' && (
         <Dialog title={`About ${app.title}`} onClose={close}>
           {app.about && <p>{app.about}</p>}
@@ -221,6 +253,7 @@ export function Shell({ app, children }) {
           {app.problems.length > 0 && <><p>Rows to fix:</p><ul>{app.problems.map((p) => <li key={p}>{p}</li>)}</ul></>}
           {app.theme.id && <p>The colors are the theme {app.theme.title}, a row of the table <Link href={`${base}/tables/${encodeURIComponent(app.themeTable)}`} onClick={close}>{app.themeTable}</Link>.</p>}
           {app.theme.problems.length > 0 && <><p>Colors to fix:</p><ul>{app.theme.problems.map((p) => <li key={p}>{p}</li>)}</ul></>}
+          {app.prefs.length > 0 && <p>The lines of Edit, Preferences are the table <Link href={`${base}/tables/${encodeURIComponent(app.prefsTable)}`} onClick={close}>{app.prefsTable}</Link>.</p>}
           {app.screenTable && <p>The screens it goes to are the table <Link href={`${base}/tables/${encodeURIComponent(app.screenTable)}`} onClick={close}>{app.screenTable}</Link>.</p>}
           {app.screenProblems.length > 0 && <><p>Screens to fix:</p><ul>{app.screenProblems.map((p) => <li key={p}>{p}</li>)}</ul></>}
         </Dialog>

@@ -82,6 +82,7 @@ $repo     = (Resolve-Path (Join-Path $dataRoot '..\..')).Path
 # A solution (systems\solutions) has a table of its own, which solution.run.ps1 names.
 $apps     = if ($env:HOUSE_APPS_TABLE) { $env:HOUSE_APPS_TABLE } else { Join-Path $PSScriptRoot 'HOUSE_Apps.dbf' }
 $themesShipped = Join-Path $PSScriptRoot 'HOUSE_Themes.dbf'
+$prefsShipped  = Join-Path $PSScriptRoot 'HOUSE_Prefs.dbf'
 
 # The newest build of a program, or $null. It looks where a build puts its
 # programs (build*, up to two folders down, and Release and the like below that);
@@ -133,6 +134,7 @@ $dbfDir      = Join-Path $dataDir 'dbf'
 $menuShipped = Join-Path (Join-Path $appDir 'menu') ($row.Menu + '.dbf')
 $menuCopy    = Join-Path $dbfDir ($row.Menu + '.dbf')
 $themesCopy  = Join-Path $dbfDir 'HOUSE_Themes.dbf'
+$prefsCopy   = Join-Path $dbfDir 'HOUSE_Prefs.dbf'
 $listed      = @($row.Table_List -split '\s+' | Where-Object { $_ })
 
 # True when the app takes this file's table: every table, or the ones listed.
@@ -165,6 +167,11 @@ function Add-AppTables {
         Write-Host "Added the table of themes to the app's data copy: $themes"
     } elseif ((Get-FileHash -LiteralPath $themes).Hash -ne (Get-FileHash -LiteralPath $themesShipped).Hash) {
         Write-Host "The themes in the app's data copy are not the ones that ship; the app uses the copy: $themes"
+    }
+    # The lines of the Preferences window, for an app whose menu has it.
+    if (-not (Test-Path -LiteralPath $prefsCopy) -and (Select-String -LiteralPath $menuCopy -Pattern 'edit.preferences' -SimpleMatch -Quiet)) {
+        Copy-Item -LiteralPath $prefsShipped -Destination $prefsCopy
+        Write-Host "Added the table of preferences to the app's data copy: $prefsCopy"
     }
     if (-not $Web -or -not $row.Screens) { return }
     $shipped = Join-Path (Join-Path $appDir 'screens') ($row.Screens + '.dbf')
@@ -250,6 +257,7 @@ function Start-Web {
         $env:UIDEF_WEB_MENU  = $row.Menu
         $env:UIDEF_WEB_SCREENS = $row.Screens
         $env:UIDEF_WEB_THEMES = 'HOUSE_Themes'
+        $env:UIDEF_WEB_PREFS = 'HOUSE_Prefs'
         # A checker built before the column Theme does not say it: then the house's usual one.
         $env:UIDEF_WEB_THEME = if ($row.ContainsKey('Theme')) { $row.Theme } else { 'GREENBAR' }
         $env:UIDEF_WEB_FIRST = if ($row.First_Action -eq 'open.screen') { $row.First_Target } else { '' }
@@ -289,6 +297,7 @@ function Start-Client {
     if ($Web) { Start-Web; return }
     $env:UIDEF_MENU = if (Test-Path -LiteralPath $menuCopy) { $menuCopy } else { $menuShipped }
     $env:UIDEF_THEMES = if (Test-Path -LiteralPath $themesCopy) { $themesCopy } else { $themesShipped }
+    $env:UIDEF_PREFS = if (Test-Path -LiteralPath $prefsCopy) { $prefsCopy } else { $prefsShipped }
     $null = Test-App -Quiet
     Start-App (Join-Path $appDir 'client') "Client mode: server $Server as $Member (no local tables opened)"
 }
@@ -526,6 +535,7 @@ $env:UIDEF_DBF_ROOT  = $dbfDir
 $env:UIDEF_LMDB_ROOT = $dataDir
 $env:UIDEF_MENU      = $menuCopy
 $env:UIDEF_THEMES    = $themesCopy
+$env:UIDEF_PREFS     = if (Test-Path -LiteralPath $prefsCopy) { $prefsCopy } else { $prefsShipped }
 if ($row.Work) {   # an app with input forms: what runs work\work.py, and what writes its tables
     $env:UIDEF_PYTHON = Get-HousePython
     $env:UIDEF_ENGINE = Join-Path $repo 'dottalkpp\bin\dottalkpp.exe'

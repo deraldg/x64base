@@ -42,6 +42,10 @@ choices here, made in **View, Colors**. A missing key is the usual look.
 | `grid_lines` | `true` = lines around every row and column of a list. |
 | `row_selector` | `left`, `right`, `both` or `none`: where every list has its row selector; missing = where its screen says (`RowSelector` of the grid), and on the left when it says nothing and a theme is in use. |
 
+An app whose menu asks for it also has **Edit, Preferences** (added 2027-01-01
+PT): one window for these four and the text size. It reads and writes the same
+keys, and a size picked there is `font_size`; "Normal" is the reset below.
+
 The other apps ignore them and keep them. The web page serves browsers, on any
 computer, so it keeps its own choices in the browser.
 

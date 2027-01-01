@@ -373,6 +373,65 @@ int main(int argc, char** argv) {
               !(list->GetWindowStyleFlag() & wxLC_HRULES), "no theme: the computer's own colors again");
         pick("Green-bar paper (this app's own)");
         check(uidef_text::read_look().theme.empty(), "the app's own theme is no choice of another");
+
+        // The Preferences window and the older menu change the same settings (HOUSE_Prefs).
+        const auto file = [&] {
+            std::ifstream in(tmp / "x64base" / "ui" / "text_size.json");
+            return std::string((std::istreambuf_iterator<char>(in)), {});
+        };
+        uidef::look::preferences_from((tmp / "NOPE.dbf").string(), {});
+        check(!uidef::look::no_preferences().empty() && !uidef::look::preferences_window(frame), "no table of preferences: no window, and a reason");
+        uidef::look::preferences_from(HOUSE_PREFS_DBF, {});
+        check(uidef::look::no_preferences().empty(), "the preferences that ship can be used: " + uidef::look::no_preferences());
+        // Opens the window, looks at one line, and picks `to` in it unless it is empty.
+        const auto prefer = [&](const char* id, const wxString& to = {}) {
+            wxDialog* window = uidef::look::preferences_window(frame);
+            auto* choice = window ? dynamic_cast<wxChoice*>(wxWindow::FindWindowByName(id, window)) : nullptr;
+            if (!choice) { check(false, std::string("the window has no line ") + id); return wxString(); }
+            if (!to.empty()) {
+                check(choice->SetStringSelection(to), std::string(id) + " offers " + std::string(to.utf8_str()));
+                wxCommandEvent e(wxEVT_CHOICE, choice->GetId());
+                e.SetEventObject(choice);
+                e.SetInt(choice->GetSelection());
+                choice->GetEventHandler()->ProcessEvent(e);
+            }
+            const wxString shown = choice->GetStringSelection();
+            delete window;
+            return shown;
+        };
+        const wxString own_theme = "Same as the app (Green-bar paper)";
+        pick("System default");   // dark was picked above
+        uidef_text::step(frame, 0);
+        check(prefer("TEXT_SIZE") == "Normal" && prefer("THEME") == own_theme && prefer("LIGHT") == "System default" &&
+              prefer("GRID_LINES") == "Off" && prefer("ROW_SELECTOR") == "As the screen says", "nothing picked: every line says so");
+        struct Case { const char *id, *words, *item, *unset, *back; };
+        for (const Case& c : {Case{"THEME", "FoxPro", "FoxPro", "Same as the app (Green-bar paper)", "Green-bar paper (this app's own)"},
+                              Case{"THEME", "No theme", "No theme", "Same as the app (Green-bar paper)", "Green-bar paper (this app's own)"},
+                              Case{"LIGHT", "Dark", "Dark", "System default", "System default"},
+                              Case{"GRID_LINES", "On", "Grid lines", "Off", "Grid lines"},
+                              Case{"ROW_SELECTOR", "Both", "Both", "As the screen says", "As the screen says"}}) {
+            const std::string none = file();
+            prefer(c.id, c.words);
+            const std::string window = file();
+            check(window != none, std::string(c.id) + ": the window's choice is kept");
+            prefer(c.id, c.unset);
+            check(file() == none, std::string(c.id) + ": and it can be put back");
+            pick(c.item);
+            check(file() == window && prefer(c.id) == c.words, std::string(c.id) + ": the menu keeps the same, and the window shows it");
+            pick(c.back);
+            check(file() == none && prefer(c.id) == c.unset, std::string(c.id) + ": back from the menu too");
+        }
+        const std::string normal = file();
+        uidef_text::step(frame, +1);
+        const int larger = uidef_text::size();
+        const std::string by_key = file();
+        check(prefer("TEXT_SIZE") == wxString::Format("%d points", larger), "the window shows the size the keys made");
+        prefer("TEXT_SIZE", "20 points");
+        check(uidef_text::size() == 20 && list->GetFont().GetPointSize() == 20, "a size picked shows at once");
+        prefer("TEXT_SIZE", wxString::Format("%d points", larger));
+        check(file() == by_key, "the window and the keys keep the same size in the same place");
+        prefer("TEXT_SIZE", "Normal");
+        check(file() == normal && uidef_text::size() == 0, "and Normal is the keys' normal size");
         frame->Destroy();
         other->Destroy();
     }

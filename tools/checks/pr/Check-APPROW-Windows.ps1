@@ -15,6 +15,7 @@
 # screens are made again. It checks every app's row now, and those apps' lists.
 # And after Cascade V2, every module with stubs, became a row (2026-12-31).
 # And after the columns Language, Region and Time_Zone (2027-01-01): the checker asks Windows for its time zones.
+# And after the Preferences window (2027-01-01): uidef_menu_test compares it with View, Colors and the text size keys.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:

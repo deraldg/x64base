@@ -15,6 +15,7 @@ import { CannotRead, databaseOf, hasEditLogin, hasSqlLogin, read as readFrom, wh
 import { KEPT } from './kept.js';
 import { menuRows, planMenu } from './menu.js';
 import { Copies, PRACTICE_COOKIE } from './practice.js';
+import { readPrefs } from './prefs.js';
 import { HOME, LIMITS, PUBLIC } from './public.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
@@ -93,6 +94,12 @@ const loadTheme = async () => {
   return readTheme(await select(`SELECT * FROM ${real}`), asked, (await cookies()).get(THEME_COOKIE)?.value);
 };
 
+/** The lines of the Preferences window (lib/prefs.js); none when the database has no table of them. */
+const loadPrefs = async () => {
+  const { prefs: table, pieces } = await thisApp(), real = table && await realTable(table);
+  return real ? readPrefs(await select(`SELECT * FROM ${real}`), pieces) : { rows: [], problems: [] };
+};
+
 /** The app: its name, its menu, its screens, its theme and its tables. Read once for each page. */
 export const loadApp = cache(async () => {
   const mine = await thisApp(), { menu: menuTable, screens: screenTable } = mine;
@@ -101,7 +108,7 @@ export const loadApp = cache(async () => {
     apps: APPS.length > 1 ? APPS.map((a) => ({ title: a.title, base: a.base, show: a.show })) : [],
     menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(), public: !!PUBLIC, home: HOME,
     practice: mine.slot ? 'on' : mine.lost ? 'lost' : mine.copies ? 'off' : '',
-    themeTable: mine.themes, theme: plainTheme(),
+    themeTable: mine.themes, theme: plainTheme(), prefs: [], prefsTable: mine.prefs,
   };
   const found = await answer(async () => {
     const tables = await tableNames();
@@ -115,7 +122,11 @@ export const loadApp = cache(async () => {
     const real = await realTable(menuTable);
     if (!real) return { ...known, problems: [menuTable ? `The database has no menu table ${menuTable}.` : 'This app names no menu table.'] };
     try {
-      return { ...known, ...planMenu(menuRows(await select(`SELECT * FROM ${real}`)), tables, doc.screens, app.practice) };
+      const rows = menuRows(await select(`SELECT * FROM ${real}`));
+      // An app has the Preferences window when its menu asks for it.
+      const prefs = rows.some((r) => r.action === 'edit.preferences') ? await loadPrefs() : { rows: [], problems: [] };
+      const { bar, problems } = planMenu(rows, tables, doc.screens, app.practice, prefs.rows.length > 0);
+      return { ...known, bar, problems: [...problems, ...prefs.problems], prefs: prefs.rows };
     } catch (e) {
       return { ...known, problems: [e.message] };   // the tables still open without a menu
     }
@@ -139,7 +150,7 @@ export const keyOf = cache(async (table) => {
 /** Can a visitor change this table's rows? Only on a practice copy, and not what draws the page itself. */
 export const editable = cache(async (table) => {
   const app = await thisApp();
-  return !!app.slot && ![app.menu, app.screens, app.themes].some((t) => t.toLowerCase() === table.toLowerCase()) && !!(await keyOf(table));
+  return !!app.slot && ![app.menu, app.screens, app.themes, app.prefs].some((t) => t.toLowerCase() === table.toLowerCase()) && !!(await keyOf(table));
 });
 
 /**

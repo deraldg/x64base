@@ -24,6 +24,7 @@
 #include "uidef_data.hpp"
 #include "uidef_form.hpp"
 #include "uidef_grid.hpp"
+#include "uidef_look.hpp"
 #include "uidef_record.hpp"
 
 namespace uidef::menu {
@@ -167,6 +168,8 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
                           if (auto* b = box(frame)) b->Copy(); else uidef::grid::copy_row(frame);
                       },
                       [frame] { auto* b = box(frame); return b ? b->CanCopy() : uidef::grid::can_copy(frame); }, {}};
+    a["edit.preferences"] = {[frame](const std::string&) { uidef::look::preferences(frame); }, {},
+                             [](const std::string&) { return uidef::look::no_preferences(); }};
     a["row.edit"] = row(Do::Edit);
     a["row.add"] = row(Do::Add);
     a["row.delete"] = row(Do::Delete);

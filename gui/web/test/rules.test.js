@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import { caption, menuRows, planMenu } from '../lib/menu.js';
 import { applyForType } from '../lib/picture.js';
 import { findScreen, listOf, readScreens, screenRows, sheetOf } from '../lib/screens.js';
+import { readPrefs } from '../lib/prefs.js';
 import { shownText } from '../lib/shown.js';
 import { asWord, askedBy, literal, rowsOf } from '../lib/sql.js';
 import { readTheme } from '../lib/theme.js';
@@ -219,6 +220,31 @@ test('a reader picks a theme, and the app\'s own is used when there is no such o
   const { own, all } = readTheme({ columns, rows }, 'greenbar', 'FOXPRO');
   assert.deepEqual([own, all], ['GREENBAR', [{ id: 'GREENBAR', title: 'Green-bar paper' }, { id: 'FOXPRO', title: 'FoxPro' }]]);
   assert.equal(readTheme({ columns, rows }, 'PLAID', '').all.length, 2, 'a wrong name still leaves the choice');
+});
+
+test('the preferences that ship are all drawn, in the student app, whose menu asks for them', () => {
+  const { rows, problems } = readPrefs(csv('../../../apps/HOUSE_Prefs.csv'));
+  assert.deepEqual(problems, []);
+  assert.deepEqual(rows.map((p) => p.id), ['TEXT_SIZE', 'THEME', 'LIGHT', 'GRID_LINES', 'ROW_SELECTOR']);
+  assert.deepEqual([rows[2].unset, rows[2].choices], ['System default', [{ value: 'light', text: 'Light' }, { value: 'dark', text: 'Dark' }]]);
+  const menu = menuRows(csv('../../student_app/menu/STUDENT_App_Menu.csv'));
+  const item = (prefs) => planMenu(menu, [], [], '', prefs).bar[1].under.find((i) => i.action === 'edit.preferences');
+  assert.equal(item(true).why, undefined);
+  assert.match(item(false).why, /no table of preferences/);
+  assert.ok(!menuRows(csv('menu/CASCADE_App_Menu.csv')).some((r) => r.action === 'edit.preferences'), 'another app has no such window');
+});
+
+test('a preference that is wrong is left out, and the reason says what is right', () => {
+  const columns = ['Pref_ID', 'Ordinal', 'Caption', 'Unset', 'Choices', 'Piece', 'Message'].map((name) => ({ name }));
+  const row = (id, choices, piece = '', text = 'A line', at = '1') => [id, at, text, 'None', choices, piece, ''];
+  const { rows, problems } = readPrefs({ columns, rows: [row('THEME', ''), row('theme', ''), row('FONT', ''), row('constructor', ''), row('LIGHT', 'light=Light; blue=Blue'),
+    row('LIGHT', 'dark=Dark', '', 'A line', '0'), row('GRID_LINES', ''), row('ROW_SELECTOR', 'left'), row('TEXT_SIZE', '', '', '')] });
+  assert.deepEqual(rows.map((p) => p.id), ['LIGHT', 'THEME']);
+  assert.equal(problems.length, 7);
+  assert.match(problems.join(' '), /ROW_SELECTOR: Choices must be value=words.*the values are both, left, none, right; not "left"/);
+  const zone = { columns, rows: [row('THEME', ''), row('LIGHT', 'dark=Dark', 'Time_Zone')] };
+  assert.deepEqual([readPrefs(zone), readPrefs(zone, ['Time_Zone'])].map((t) => [t.rows.length, t.problems.length]), [[1, 0], [2, 0]]);
+  assert.match(readPrefs({ columns: columns.slice(1), rows: [] }).problems[0], /no column pref_id/);
 });
 
 test('a query that a link brings', () => {
