@@ -451,6 +451,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     registry().add("SMTP",      [](DbArea& A, std::istringstream& S) { cmd_SMTP(A,S); });
     registry().add("MOODLE",    [](DbArea& A, std::istringstream& S) { cmd_MOODLE(A,S); });
     registry().add("M365",      [](DbArea& A, std::istringstream& S) { cmd_M365(A,S); });
+    registry().add("GOOGLE",    [](DbArea& A, std::istringstream& S) { cmd_GOOGLE(A,S); });
     registry().add("CANVAS",    [](DbArea& A, std::istringstream& S) { cmd_CANVAS(A,S); });
     registry().add("ODBC",      [](DbArea& A, std::istringstream& S) { cmd_ODBC(A,S); });
 #endif

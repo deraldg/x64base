@@ -304,6 +304,7 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/lms/lms_oauth.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/canvas_oauth.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_m365.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_google.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_canvas.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_odbc.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/odbc_catalog.cpp"
@@ -1029,6 +1030,10 @@ if (BUILD_TESTING)
       # offline fixture server (fake keys and tokens; scratch state only).
       add_test(NAME canvas_oauth_e2e
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/labtalk/canvas/fixtures/canvas_oauth_e2e.py
+                --exe $<TARGET_FILE:dottalkpp>)
+      # AIF-223: GOOGLE end to end against a stand-in server on this machine.
+      add_test(NAME google_e2e
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/dottalkpp/tools/google/google_e2e.py
                 --exe $<TARGET_FILE:dottalkpp>)
     endif()
   endif()

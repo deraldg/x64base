@@ -110,6 +110,7 @@ CMD_FOXTUI,FOXTUI,command,public,cmd_FOXTUI,T
 CMD_FUNCTION,FUNCTION,command,public,cmd_FUNCTION,T
 CMD_GENERIC,GENERIC,command,public,cmd_GENERIC,T
 CMD_GO,GO,command,public,cmd_GO,T
+CMD_GOOGLE,GOOGLE,command,public,cmd_GOOGLE,T
 CMD_GOTO,GOTO,command,public,cmd_GOTO,T
 CMD_GPS,GPS,command,public,cmd_GPS,T
 CMD_GROUPCOMMIT,GROUPCOMMIT,command,public,cmd_GROUPCOMMIT,T

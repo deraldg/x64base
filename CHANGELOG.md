@@ -13,6 +13,11 @@ This project follows a lightweight form of Keep a Changelog.
 
 ### Added
 
+- `GOOGLE` (experimental, DEVELOPMENT build): sign in to your Google account
+  through your browser and copy a table's events to a calendar that `GOOGLE`
+  makes itself (`GOOGLE PUT CAL`). It cannot see your other calendars. You make
+  the client once at Google; no Python is needed. Manual page:
+  `docs/manuals/user/google.md`. Tested against a stand-in server only. (AIF-223.)
 - `M365 AUTH` signs in through your browser. The typed code is now
   `M365 AUTH DEVICE`, for a machine without a browser; Microsoft advises
   organizations to block that kind of sign-in. A registration of your own needs

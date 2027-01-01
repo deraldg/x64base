@@ -1,0 +1,211 @@
+# google_e2e, Linux cloud container, 2027-01-01 UTC, AIF-223. Stand-in server on this machine, made-up data.
+# python3 dottalkpp/tools/google/google_e2e.py --exe build-wb/src/dottalkpp --transcript ...
+PASS  STATUS and AUTH before a client say what to do
+PASS  a web client is refused
+PASS  CLIENT SET keeps the client
+PASS  network off: AUTH refused
+PASS  the test address must be this machine
+PASS  Cancel in the browser changes nothing
+PASS  a forged answer is refused
+PASS  AUTH signs in, ME says who
+PASS  PUT CAL without the permission says what to run
+PASS  an unticked calendar box is noticed
+PASS  AUTH FOR CAL gives the permission
+PASS  CHECK shows the rows and sends nothing
+PASS  PUT CAL makes the calendar and 3 events
+PASS  a day is all day, with its place and note
+PASS  the last day of a longer event is included
+PASS  a local time becomes the right moment
+PASS  the same rows again change nothing
+PASS  one added, one changed, one removed
+PASS  an event typed in Google is left alone
+PASS  a removed event can come back
+PASS  LIST CAL reads them back, in local time
+PASS  'slow down' is waited out
+PASS  an old token is renewed
+PASS  no rows: refused, nothing removed
+PASS  one bad row: nothing is sent
+PASS  another table shares the calendar and removes nothing
+PASS  a calendar removed in Google is made again
+PASS  an ended sign-in says run AUTH
+PASS  LOGOUT revokes at Google and here
+PASS  after LOGOUT and AUTH the same calendar is used
+PASS  no secret or token on the console
+PASS  the files are this user's only
+google_e2e: 32 of 32 passed
+
+# The console of every case
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE STATUS
+  client      : no client yet -- make one at Google (Desktop app), then GOOGLE CLIENT SET FROM <json-file>
+  sign-in     : not signed in -- run GOOGLE AUTH
+  network     : on
+  http client : libcurl
+  files       : <scratch>/state
+  server      : <stand-in> (a test server, not Google)
+. GOOGLE AUTH: no client yet -- make one at Google (Desktop app), then GOOGLE CLIENT SET FROM <json-file>
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE CLIENT SET: that client is for a web site; create one of type Desktop app and use its file
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE CLIENT SET: client stored in <scratch>/state/google-test.client
+GOOGLE CLIENT SET: next GOOGLE AUTH FOR CAL. Keep the downloaded file out of shared folders and out of git.
+. GOOGLE STATUS
+  client      : stored
+  sign-in     : not signed in -- run GOOGLE AUTH
+  network     : on
+  http client : libcurl
+  files       : <scratch>/state
+  server      : <stand-in> (a test server, not Google)
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE AUTH: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE STATUS: X64BASE_GOOGLE_TEST_BASE accepts only a loopback address (a test server on this machine)
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE AUTH: sign in with your Google account in your browser (waiting up to 30 s):
+  <stand-in>/o/oauth2/v2/auth?client_id=1234567890-fakefakefake.apps.googleusercontent.com&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A36281&scope=openid+email&state=...&code_challenge=...&code_challenge_method=S256
+GOOGLE AUTH: Google said access_denied -- you chose Cancel, or this account is not on the app's list of test users; nothing changed
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE AUTH: sign in with your Google account in your browser (waiting up to 30 s):
+  <stand-in>/o/oauth2/v2/auth?client_id=1234567890-fakefakefake.apps.googleusercontent.com&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A35331&scope=openid+email&state=...&code_challenge=...&code_challenge_method=S256
+GOOGLE AUTH: refused -- the answer does not belong to this sign-in (an old tab?); nothing changed
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE AUTH: sign in with your Google account in your browser (waiting up to 30 s):
+  <stand-in>/o/oauth2/v2/auth?client_id=1234567890-fakefakefake.apps.googleusercontent.com&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A53173&scope=openid+email&state=...&code_challenge=...&code_challenge_method=S256
+GOOGLE AUTH: signed in as sample.person@example.com
+. GOOGLE ME: sample.person@example.com
+. Created <scratch>/data/dbf/GEVENTS.dbf [X64]
+Opened <scratch>/data/dbf/GEVENTS.dbf with 0 records.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. USE: 'GEVENTS.dbf' is already open in current area 0.
+. GOOGLE PUT CAL: this sign-in has no calendar permission -- run GOOGLE AUTH FOR CAL and leave the calendar box ticked
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE AUTH: sign in with your Google account in your browser (waiting up to 30 s):
+  <stand-in>/o/oauth2/v2/auth?client_id=1234567890-fakefakefake.apps.googleusercontent.com&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A47133&scope=openid+email+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.app.created&state=...&code_challenge=...&code_challenge_method=S256
+GOOGLE AUTH: signed in as sample.person@example.com
+GOOGLE AUTH: the calendar box was not ticked, so PUT CAL will not work; run GOOGLE AUTH FOR CAL again to change that
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE AUTH: sign in with your Google account in your browser (waiting up to 30 s):
+  <stand-in>/o/oauth2/v2/auth?client_id=1234567890-fakefakefake.apps.googleusercontent.com&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A56363&scope=openid+email+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.app.created&state=...&code_challenge=...&code_challenge_method=S256
+GOOGLE AUTH: signed in as sample.person@example.com
+GOOGLE AUTH: calendar permission given (only calendars GOOGLE makes itself)
+. GOOGLE STATUS
+  client      : stored
+  sign-in     : sample.person@example.com, since 2027-01-01 06:30 UTC UTC
+  calendar    : allowed, GOOGLE's own calendars only
+  network     : on
+  http client : libcurl
+  files       : <scratch>/state
+  server      : <stand-in> (a test server, not Google)
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Opened GEVENTS (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+.   2027-01-06 all day  Plant the beans  (North bed)
+  2027-01-06 18:30 to 2027-01-06 20:00  Club supper
+  2027-01-07 to 2027-01-08  Seed fair  (Hall)
+GOOGLE PUT CAL CHECK: 3 event(s) for the calendar Garden club; nothing sent
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Opened GEVENTS (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+. GOOGLE PUT CAL: Garden club (new calendar): 3 added, 0 changed, 0 removed, 0 already right
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Opened GEVENTS (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+. GOOGLE PUT CAL: Garden club: 0 added, 0 changed, 0 removed, 3 already right
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Opened GEVENTS (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+. SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: DELETE affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. USE: 'GEVENTS.dbf' is already open in current area 0.
+. GOOGLE PUT CAL: Garden club: 1 added, 1 changed, 1 removed, 1 already right
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Opened GEVENTS (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. USE: 'GEVENTS.dbf' is already open in current area 0.
+. GOOGLE PUT CAL: Garden club: 1 added, 0 changed, 0 removed, 3 already right
+.   2027-01-06 all day  Plant the peas  (North bed)
+  2027-01-06 all day  Typed in Google
+  2027-01-06 all day  Water
+  2027-01-07 all day  Seed fair  (Hall)
+  2027-01-06 18:30    Club supper
+GOOGLE LIST CAL: 5 event(s) in Garden club for 30 day(s)
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+.   2027-01-06 all day  Plant the peas  (North bed)
+  2027-01-06 all day  Typed in Google
+  2027-01-06 all day  Water
+  2027-01-07 all day  Seed fair  (Hall)
+  2027-01-06 18:30    Club supper
+GOOGLE LIST CAL: 5 event(s) in Garden club for 30 day(s)
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Opened GEVENTS (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+. GOOGLE PUT CAL: Garden club: 0 added, 0 changed, 0 removed, 4 already right
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Opened GEVENTS (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+. SET FILTER: TO EVKEY = 'nothing'
+. GOOGLE PUT CAL: the table has no rows to send, which would remove every event this table put in Garden club; add EMPTYOK if that is what you want. Nothing sent
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Created <scratch>/data/dbf/GBAD.dbf [X64]
+Opened <scratch>/data/dbf/GBAD.dbf with 0 records.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. USE: 'GBAD.dbf' is already open in current area 0.
+. GOOGLE PUT CAL: row 2: STARTS is not a date or time; nothing sent
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Created <scratch>/data/dbf/GOTHER.dbf [X64]
+Opened <scratch>/data/dbf/GOTHER.dbf with 0 records.
+. SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.
+. GOOGLE PUT CAL: Garden club: 1 added, 0 changed, 0 removed, 0 already right
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. Opened GEVENTS (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+. GOOGLE PUT CAL: Garden club (new calendar): 4 added, 0 changed, 0 removed, 0 already right
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE ME: Google did not renew the sign-in: HTTP 400 invalid_grant (Token has been expired or revoked.) -- it was removed or has run out (an app in Testing mode lasts 7 days); run GOOGLE AUTH
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE LOGOUT: sign-in removed here, and revoked at Google
+. GOOGLE STATUS
+  client      : stored
+  sign-in     : not signed in -- run GOOGLE AUTH
+  network     : on
+  http client : libcurl
+  files       : <scratch>/state
+  server      : <stand-in> (a test server, not Google)
+. GOOGLE ME: not signed in -- run GOOGLE AUTH
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. GOOGLE AUTH: sign in with your Google account in your browser (waiting up to 30 s):
+  <stand-in>/o/oauth2/v2/auth?client_id=1234567890-fakefakefake.apps.googleusercontent.com&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A33905&scope=openid+email+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.app.created&state=...&code_challenge=...&code_challenge_method=S256
+GOOGLE AUTH: signed in as sample.person@example.com
+GOOGLE AUTH: calendar permission given (only calendars GOOGLE makes itself)
+. Opened GEVENTS (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+. GOOGLE PUT CAL: Garden club: 0 added, 0 changed, 0 removed, 4 already right

@@ -18,6 +18,7 @@ GitHub holds no copy of these. The backups on Grimwood were not looked at.
 | App | What it is | Start |
 | --- | --- | --- |
 | Cascade Precision Mfg | A sample manufacturing company: customers to finance. | `.\house_app.run.ps1 cascade` |
+| Cascade ERP V2 | Cascade with every module: the ones with data, a supply chain that plans, purchasing, and stubs for the rest. V1 stays as it is. | `.\house_app.run.ps1 cascade2` |
 | My Community College | A small student database: people, courses and enrollments. This app is rows in tables; it has no program of its own. | `.\house_app.run.ps1 students` |
 | Students (FoxPro form) | The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records. | `.\house_app.run.ps1 foxpro` |
 | Pseudo-SAP ERP | An S/4-style teaching ERP: made-up data in SAP's table names. Not affiliated with or endorsed by SAP SE. | `.\house_app.run.ps1 sap` |
@@ -107,6 +108,8 @@ What each one's own header says. Retired scripts, and those already shown above,
 | `run_tests.ps1` | runs .dt scripts and diffs results; its defaults (..\build, ..\data) assume it lives in a subfolder, so they are wrong from the root | review-needed |
 | `runsmoke.ps1` | pipes five smoke_*.txt scripts into build\Release\dottalkpp.exe; the scripts live in tests\ and the exe path is stale | review-needed |
 | `shakedown_ccode.ps1` | comprehensive smoke/regression shakedown; its usage line names tools\shakedown_ccode.ps1, which does not exist | review-needed |
+| `solution.run.ps1` | root entry point for a solution: one file in, checked, tried, and its app opened | experimental |
+| `solution.run.sh` | Linux entry point for a solution: one file in, checked, tried, and its app opened (solution.run.ps1 on Windows) | experimental |
 | `start_sqld.sh` | start, stop, restart and status of the SQL server x64base_sqld on Linux | candidate |
 | `unflatten_sources.ps1` | rebuilds files from a flatten_sources.ps1 dump (// --- File: <path> --- markers); WRITES the files it finds | experimental |
 | `verify_bible_sql.ps1` | checks the KJV Bible SQLite bundle (dottalkpp/data/bible_kjv_x64_rdbms) has its files and prints the SQLite size and SHA-256; read-only | candidate |
@@ -119,17 +122,17 @@ What each one's own header says. Retired scripts, and those already shown above,
 
 A script lasts when a check, a scheduled task, a rule book or several other files name it
 ([the rule](../tools/selfdoc/durable_scripts.py)). Its header says what it does and who runs it.
-**Behind:** 307 of 668 have no header yet.
+**Behind:** 309 of 695 have no header yet.
 
 | Folder | Scripts | With a header |
 | --- | --- | --- |
 | `tools` | 6 | 2 |
 | `tools/ai_plugins` | 1 | 1 |
 | `tools/analysis` | 1 | 0 |
-| `tools/backup_tools` | 8 | 8 |
+| `tools/backup_tools` | 9 | 9 |
 | `tools/bbs` | 18 | 11 |
 | `tools/bench` | 1 | 1 |
-| `tools/cascade_erp` | 6 | 1 |
+| `tools/cascade_erp` | 7 | 2 |
 | `tools/checks` | 10 | 6 |
 | `tools/ci` | 3 | 3 |
 | `tools/comments` | 3 | 0 |
@@ -174,15 +177,15 @@ A script lasts when a check, a scheduled task, a rule book or several other file
 | `tools/vfp` | 2 | 1 |
 | `tools/x64de` | 1 | 1 |
 | `tools/xbase_family` | 1 | 1 |
-| main folder | 37 | 37 |
-| everywhere else | 288 | 132 |
+| main folder | 39 | 39 |
+| everywhere else | 311 | 153 |
 
 ## Manuals
 
 - Student manual: [cover page](../docs/manuals/student/README.md), no chapters yet
 - Command reference: [command_reference](../docs/manuals/command_reference)
 
-### User manual, 19 chapters
+### User manual, 20 chapters
 
 | Chapter | State |
 | --- | --- |
@@ -192,6 +195,7 @@ A script lasts when a check, a scheduled task, a rule book or several other file
 | [Core commands: change, delete, recall, pack](../docs/manuals/user/core-commands.md) | development runtime verified |
 | [DuckDB (optional)](../docs/manuals/user/duckdb.md) | not stated |
 | [Getting started](../docs/manuals/user/getting-started.md) | development runtime verified |
+| [Putting an app's dates on your Google Calendar (GOOGLE)](../docs/manuals/user/google.md) | development runtime verified |
 | [Indexes and orders on x64 tables](../docs/manuals/user/indexes-and-orders.md) | development runtime verified |
 | [Installing DotTalk++](../docs/manuals/user/install.md) | development runtime verified |
 | [Reading and Writing x64base Tables over JDBC](../docs/manuals/user/jdbc.md) | development runtime verified |
@@ -377,7 +381,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 | [Did It Arrive?](lessons/student/did_it_arrive_v0.md) | student | draft | 1 |
 | [Every Dollar Twice](lessons/student/every_dollar_twice_v0.md) | student | draft | 1 |
 | [Follow the Ring](lessons/student/follow_the_ring_v0.md) | student | draft | 1 |
-| From a Problem to an App | student | draft | 1 |
+| [From a Problem to an App](lessons/student/from_a_problem_to_an_app_v0.md) | student | draft | 2 |
 | [How Much Should We Make?](lessons/student/how_much_should_we_make_v0.md) | student | draft | 1 |
 | [Long Messages, Like TCP](lessons/student/long_messages_like_tcp_v0.md) | student | draft | 0 |
 | [Records, Fields, and Tables](lessons/student/records_fields_tables_v0.md) | student | draft | 2 |
@@ -414,7 +418,7 @@ AI helpers also start from 11 seeds, listed in [ai_portal.yaml](registries/ai_po
 ## Other teaching material
 
 - 10 campus buildings: [campus_buildings.yaml](registries/campus_buildings.yaml)
-- 143 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
+- 157 proofs, for the engine as well as the lessons: [proofs.d](registries/proofs.d)
 - 16 case studies: [docs/cases](../docs/cases)
 - Science and maths needs, field by field: [stem](stem)
 - Moodle connection and learning tool: [lms](lms), [lti](lti)

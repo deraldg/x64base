@@ -297,6 +297,7 @@ void cmd_SFTP(DbArea&, std::istringstream&);
 void cmd_SMTP(DbArea&, std::istringstream&);
 void cmd_MOODLE(DbArea&, std::istringstream&);   // AIF-197: Moodle Web Services, read-only
 void cmd_M365(DbArea&, std::istringstream&);     // AIF-199: Microsoft Graph (M365), sign-in + ME
+void cmd_GOOGLE(DbArea&, std::istringstream&);   // AIF-223: Google sign-in and a calendar of our own
 void cmd_ODBC(DbArea&, std::istringstream&);     // AIF-205 C0: read other databases over ODBC, read-only
 void cmd_CANVAS(DbArea&, std::istringstream&);   // AIF-198: Canvas LMS REST, read-only (C1: local verbs)
 

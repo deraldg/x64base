@@ -717,3 +717,6 @@ scripts/build/
 dottalkpp/data/sqld.json
 # Xbase++ (Alaska Software, commercial) sample data: local test input only, not redistributed (DQ-0221)
 xbasepp_datasets/
+
+# Google client files (AIF-223): never in git.
+client_secret*.json
