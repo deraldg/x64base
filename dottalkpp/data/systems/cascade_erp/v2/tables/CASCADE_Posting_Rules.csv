@@ -1,0 +1,5 @@
+Rule_ID,Rule_Code,Used_For,Account_ID
+1,STOCK,Goods on our shelves,3
+2,TO_INVOICE,"Goods we accepted, until the vendor's invoice comes",13
+3,PAYABLE,What we owe vendors,6
+4,CASH,Money we pay with,1

@@ -269,14 +269,14 @@ CDX ADDTAG Employee_ID
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/display/CASCADE_Payroll_Runs.display.json TO CASCADE_Payroll_Runs.dbf
 
-DDL CREATE DBF X64 CASCADE_GL_Accounts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_GL_Accounts.schema.json SEED CSV systems/cascade_erp/sqlite/data/GL_Accounts.csv
+DDL CREATE DBF X64 CASCADE_GL_Accounts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_GL_Accounts.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_GL_Accounts.csv
 USE CASCADE_GL_Accounts NOINDEX
 CDX CREATE
 CDX ADDTAG Account_ID
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/display/CASCADE_GL_Accounts.display.json TO CASCADE_GL_Accounts.dbf
 
-DDL CREATE DBF X64 CASCADE_GL_Journal.dbf FROM systems/cascade_erp/v2/tables/CASCADE_GL_Journal.schema.json SEED CSV systems/cascade_erp/sqlite/data/GL_Journal.csv
+DDL CREATE DBF X64 CASCADE_GL_Journal.dbf FROM systems/cascade_erp/v2/tables/CASCADE_GL_Journal.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_GL_Journal.csv
 USE CASCADE_GL_Journal NOINDEX
 CDX CREATE
 CDX ADDTAG Journal_ID
@@ -549,6 +549,25 @@ CDX ADDTAG Bank_Txn_ID
 CDX ADDTAG Bank_Account_ID
 CLOSE ALL
 
+DDL CREATE DBF X64 CASCADE_GL_Entries.dbf FROM systems/cascade_erp/v2/tables/CASCADE_GL_Entries.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_GL_Entries.csv
+USE CASCADE_GL_Entries NOINDEX
+CDX CREATE
+CDX ADDTAG Entry_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_GL_Periods.dbf FROM systems/cascade_erp/v2/tables/CASCADE_GL_Periods.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_GL_Periods.csv
+USE CASCADE_GL_Periods NOINDEX
+CDX CREATE
+CDX ADDTAG Period_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Posting_Rules.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Posting_Rules.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Posting_Rules.csv
+USE CASCADE_Posting_Rules NOINDEX
+CDX CREATE
+CDX ADDTAG Rule_ID
+CDX ADDTAG Account_ID
+CLOSE ALL
+
 DDL CREATE DBF X64 CASCADE_Fixed_Assets.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Fixed_Assets.schema.json
 USE CASCADE_Fixed_Assets NOINDEX
 CDX CREATE
@@ -676,6 +695,16 @@ DDL CREATE DBF X64 CASCADE_v_Order_Match.dbf FROM systems/cascade_erp/v2/tables/
 USE CASCADE_v_Order_Match NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Order_Match.display.json TO CASCADE_v_Order_Match.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Entry_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Entry_Lines.schema.json
+USE CASCADE_v_Entry_Lines NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Entry_Lines.display.json TO CASCADE_v_Entry_Lines.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Books_Match.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Books_Match.schema.json
+USE CASCADE_v_Books_Match NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Books_Match.display.json TO CASCADE_v_Books_Match.dbf
 
 DDL CREATE DBF X64 CASCADE_v_Supply_Outlook.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Supply_Outlook.schema.json
 USE CASCADE_v_Supply_Outlook NOINDEX
