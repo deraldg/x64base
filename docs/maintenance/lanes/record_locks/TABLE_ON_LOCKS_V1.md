@@ -83,13 +83,31 @@ COMMIT, cloud Linux, unoptimized build, 1,000 records, medians, before -> after:
 Grimwood, medians of six: 6.6 -> 9.6 ms, 85 -> 105 ms, 100 -> 122 ms, 56 -> 56 ms. The machine was not idle, and an
 earlier run had the first two faster after the repair, so the sizes are approximate. The test passes there, 43 of 43.
 
+## After a crash (repaired 2026-12-31 PT)
+
+Codex's third reading (BBS #2764). A program killed in the middle of a journaled COMMIT gives its locks back. Another
+program that already has the table open can then change a record the log still names, and the next `USE` wrote the old
+value back over it. Two programs on Linux, the COMMIT killed at a random moment: lost in 10 of 30 rounds, and in every
+round where the kill came before the end. A plain `TABLE ON` COMMIT of less than one chunk keeps no log and is not
+affected; chunked COMMITs, `SQLSEL` and the ODBC driver keep one.
+
+- **The log says what each record held before** (TBJ6, a `V` record: hashes, one for each disk sector the record touches).
+  Recovery writes a record only if it still holds that, or finishes one a power cut left half written. A record
+  something else has changed keeps that change. `USE` names it, and the log goes to `<table>.dbf.tbj.conflict`, so the
+  value the COMMIT had is not lost.
+- **A COMMIT that stops short says what still waits** (a `W` record). Records that did land are not replayed.
+- **Changes made after the last marker are not replayed.** They were never committed.
+- Recovery takes the table lock, or each record's lock. A record somebody holds is left, and the log stays for the next `USE`.
+- An older build refuses a TBJ6 log and keeps it.
+- `LOCK TABLE` taken before a big job stays the user's: the job no longer turns it into a lock that ends with COMMIT.
+
+A group that commits two work areas on the same table keeps no `V` records, because both may change one record; its log is
+replayed as before.
+
 ## What stays open
 
 - Editors that `set()` a field and call `writeCurrent()` themselves do not wait for these locks. The check at COMMIT
   catches a change they made.
-- When a chunked COMMIT stops on a record changed in the gap, its journal is kept until COMMIT or ROLLBACK. A program
-  killed right then replays it at the next `USE`, over that change. It takes a lock file deleted from outside within
-  the gap, another program's write in the same gap, and then the kill.
 - An older program takes no lock under TABLE ON. Beside it, the check at COMMIT protects only the newer one.
 - A program that stands still with waiting changes keeps its records locked. The refusal names it; nothing times out.
 
@@ -133,4 +151,5 @@ running; differences under about 10% are noise. The two-program test passes ther
 TABLE ON. All hold; the program before this change fails 10. Since 2026-12-31 PT 43 cases: the 10 new ones are for two
 work areas and lost lock files, and the program before that repair fails all 10. The 8 after them
 (51 cases) are for lost locks at COMMIT and borrowed table locks; the program before them fails 7, and the eighth
-checks that a borrow does not keep the table locked.
+checks that a borrow does not keep the table locked. Since 2026-12-31 PT 54 cases: `LOCK TABLE` before a big job, and a
+COMMIT killed halfway. `src/tests/test_journal_insert_once.cpp` has 35 new checks of the replay itself.

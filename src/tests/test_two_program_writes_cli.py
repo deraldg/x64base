@@ -25,6 +25,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[2] / "dottalkpp" / "data"
@@ -237,6 +238,12 @@ LOCKS = [
     ("LOCK TABLE beside a big job says when the lock ends",
      [(1, ["SET LOCKESCALATE TO 2", BUFFERED, ALL, *TWICE, "LOCK TABLE", "SELECT 1"], "until COMMIT or ROLLBACK"), (2, [ADD], "table locked"),
       (1, ["COMMIT"], "complete"), (2, [ADD], "Replaced")], [(12, 100), (21, 200), (31, 300)]),
+    ("LOCK TABLE outlasts a big job's COMMIT",
+     [(1, ["LOCK TABLE", "SET LOCKESCALATE TO 2", BUFFERED, ALL, "COMMIT"], "complete"), (2, [ADD], "table locked"), (1, ["UNLOCK TABLE"], None),
+      (2, [ADD], "Replaced")], [(12, 100), (21, 200), (31, 300)]),
+    ("and its ROLLBACK",
+     [(1, ["LOCK TABLE", "SET LOCKESCALATE TO 2", BUFFERED, ALL, "ROLLBACK"], "discarded 3"), (2, [ADD], "table locked"), (1, ["UNLOCK TABLE"], None),
+      (2, [ADD], "Replaced")], [(11, 100), *UNTOUCHED[1:]]),
     ("and with the history kept", [(1, [BUFFERED, "TABLE BUFFER HISTORY ON", ADD, ADD, "COMMIT"], None)], [(12, 100), *UNTOUCHED[1:]]),
 ]
 
@@ -276,10 +283,44 @@ def lock_case(engine, steps, want):
     return got == want and not missing, "; ".join([f"{got}", *missing]), said
 
 
+def killed_case(engine):
+    """A big COMMIT is killed halfway; the second program changes its last record before anyone opens the table again."""
+    last, said = 1103, ""   # more than one chunk of records
+    for _ in range(10):
+        with tempfile.TemporaryDirectory() as folder:
+            fixture(engine, folder)
+            one, two = Program(engine, folder), Program(engine, folder, table=None)
+            one.say("TABLE ON")
+            for _ in range(22):
+                one.say(*["APPEND", "REPLACE A WITH 10"] * 50)
+            one.say("COMMIT", "SET COMMIT CHUNK 1000", "REPLACE ALL A WITH 20")
+            two.say("USE LU")
+            log = Path(folder) / "dbf" / "LU.dbf.tbj"
+            one.process.stdin.write("COMMIT\n")
+            one.process.stdin.flush()
+            until = time.monotonic() + 20
+            while time.monotonic() < until and not (log.exists() and b"\nC " in log.read_bytes()):
+                time.sleep(0.0005)
+            one.process.kill()
+            one.process.communicate()
+            caught = log.exists()
+            said = two.say(f"GO {last}", "REPLACE A WITH A + 500")
+            kept = re.findall(r"ROW +(\d+)", two.say('? "ROW " + STR(A,6)'))
+            two.quit()
+            three = Program(engine, folder)
+            said += three.say("CLOSE", "USE LU")
+            got = re.findall(r"ROW +(\d+)", three.say(f"GO {last}", '? "ROW " + STR(A,6)', "GO 1", '? "ROW " + STR(A,6)', "GO 1001", '? "ROW " + STR(A,6)'))
+            three.quit()
+            if caught:
+                return got == [*kept, "20", "20"], f"{got}, the second program left {kept}", said
+    return False, "the COMMIT was never caught halfway", said
+
+
 def main():
     engine = str(Path(sys.argv[1]).resolve())
     cases = [(name, row_case, args) for name, *args in ROWS]
     cases += [("TABLE ON: " + name, lock_case, args) for name, *args in LOCKS]
+    cases += [("a COMMIT killed halfway leaves the other program's change", killed_case, [])]
     if "--rows-only" not in sys.argv:
         cases += [("CNX: " + name, index_case, args) for name, *args in INDEX]
     failed = 0

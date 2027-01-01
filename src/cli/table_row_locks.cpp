@@ -57,6 +57,8 @@ bool table_lock_covers(xbase::DbArea& area, RowLocks& s) {
 bool escalate(xbase::DbArea& area, RowLocks& s, std::size_t wanted) {
     const std::size_t limit = xbase::locks::row_lock_escalation();
     if (limit == 0) return false;
+    // The user's own LOCK TABLE covers the records already, and stays his.
+    if (table_lock_covers(area, s)) return true;
     const std::size_t total = s.rows.size() + wanted;
     if (total < limit || total < s.ask_again_at) return false;
     const auto& me = xbase::locks::current_owner();

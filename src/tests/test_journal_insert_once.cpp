@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: tests
 // layer: test
-// owns: recovery puts each new row of a killed COMMIT in the table once (TBJ5 B and L records)
+// owns: recovery puts each new row of a killed COMMIT in the table once (TBJ5 B and L records), and writes an existing row only where nothing else did (TBJ6 V and W records)
 // project: project.x64base.runtime
 // lane: engine_integrity
 // owner: member.derald
@@ -24,6 +24,7 @@
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -121,6 +122,40 @@ struct Table {
         a.close();
     }
 };
+
+// The V record of a row as it stands in the file now: one FNV-1a hash for each
+// piece a write can be cut into.
+std::string before(const Table& t, std::uint64_t recno) {
+    const std::string all = slurp(t.dbf);
+    std::string out = "V " + std::to_string(recno);
+    for (std::uint64_t from = 0; from < t.reclen;) {
+        const std::uint64_t to = std::min({from + 512 - (t.at(recno) + from) % 512, (from / 4096 + 1) * 4096, t.reclen});
+        std::uint64_t h = 1469598103934665603ULL;
+        for (auto i = from; i < to; ++i) {
+            h ^= static_cast<unsigned char>(all[static_cast<std::size_t>(t.at(recno) + i)]);
+            h *= 1099511628211ULL;
+        }
+        std::string x(16, '0');
+        for (int i = 15; i >= 0; --i, h >>= 4) x[static_cast<std::size_t>(i)] = "0123456789abcdef"[h & 15];
+        out += " " + x;
+        from = to;
+    }
+    return out + "\n";
+}
+
+void put(const Table& t, std::uint64_t recno, const std::string& mark, const std::string& qty = "7",
+         const std::string& note = kNote) {
+    xbase::DbArea a;
+    a.open(t.dbf.string());
+    a.gotoRec64(recno); a.readCurrent();
+    a.set(1, mark); a.set(2, qty); a.set(3, note);
+    a.writeCurrent();
+    a.close();
+}
+
+std::string change(int recno, const std::string& mark) {
+    return "U " + std::to_string(recno) + " 1 S 1:" + hex(mark) + "\n";
+}
 
 std::string insert(int key, const std::string& mark) {
     return "I " + std::to_string(key) + " 1 S\n"     // APPEND BLANK, then the values
@@ -310,6 +345,130 @@ int main() {
         }
     }
 
+    // Changes to existing rows (TBJ6). Rows 1 to 3 are seed, b, c; the log makes them X, Y, Z.
+    const auto three = [&] { Table t = table(); t.add("b"); t.add("c"); return t; };
+    const auto changes = [&](const Table& t, const std::string& tail = "C 3\n") {
+        return "TBJ6 T\n" + change(1, "X") + change(2, "Y") + change(3, "Z") + before(t, 1) + before(t, 2) +
+               before(t, 3) + tail;
+    };
+    const auto aside = [](const Table& t, int n = 1) {
+        return fs::exists(t.dbf.string() + ".tbj.conflict" + (n == 1 ? "" : std::to_string(n)));
+    };
+    const auto expect_aside = [&](const std::string& what, const Table& t, const Rows& want, bool want_aside) {
+        expect(what, t, want);
+        ++g_cases;
+        if (aside(t) == want_aside) return;
+        ++g_failures;
+        std::cout << "FAIL  " << what << ": the log was " << (want_aside ? "not " : "") << "set aside\n";
+    };
+    for (int k = 0; k <= 3; ++k) {
+        Table t = three();
+        const std::string log = changes(t);
+        const Rows want{"X", "Y", "Z"};
+        for (int i = 1; i <= k; ++i) put(t, static_cast<std::uint64_t>(i), want[static_cast<std::size_t>(i - 1)]);
+        t.log(log);
+        t.recover();
+        expect_aside(std::to_string(k) + " changes written", t, want, false);
+        t.log(log);
+        t.recover();
+        expect_aside(std::to_string(k) + " changes written, replayed again", t, want, false);
+    }
+    {
+        Table t = three();
+        const std::string log = changes(t);
+        put(t, 1, "X");
+        put(t, 3, "theirs");
+        t.log(log);
+        t.recover();
+        expect_aside("somebody else changed a row before its turn", t, {"X", "Y", "theirs"}, true);
+        t.log(log);
+        t.recover();
+        expect("the next one does not replace the log set aside", t, {"X", "Y", "theirs"});
+        ++g_cases;
+        if (!aside(t, 2)) { ++g_failures; std::cout << "FAIL  no second log set aside\n"; }
+    }
+    {
+        Table t = three();
+        const std::string log = changes(t);
+        put(t, 2, "theirs");
+        t.log(log);
+        t.recover();
+        expect_aside("or after it", t, {"X", "theirs", "Z"}, true);
+    }
+    {
+        Table t = three();
+        const std::string log = changes(t);
+        put(t, 1, "X", "9");   // another field of a row that had its change
+        t.log(log);
+        t.recover();
+        expect_aside("another field of a written row", t, {"X", "Y", "Z"}, false);
+        ++g_cases;
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        a.gotoRec64(1); a.readCurrent();
+        if (a.get(2).find('9') == std::string::npos) { ++g_failures; std::cout << "FAIL  their field is gone\n"; }
+        a.close();
+    }
+    {   // COMMIT stopped short, alive: only row 2 waits. Row 3 was changed again since.
+        Table t = three();
+        const std::string log = changes(t, "C 3\nW 2\n");
+        put(t, 1, "X"); put(t, 3, "later");
+        t.log(log);
+        t.recover();
+        expect_aside("a W record: the rows it does not name are done", t, {"X", "Y", "later"}, false);
+    }
+    {   // Stopped short on row 2, typed again with a new value for row 1, which is done by the K.
+        Table t = three();
+        const std::string first = changes(t, "C 3\nK 1 1\nW 2 3\n");
+        put(t, 1, "X");
+        t.log(first + change(1, "XX") + before(t, 1) + before(t, 2) + before(t, 3) + "C 4\n");
+        t.recover();
+        expect_aside("a COMMIT given twice, with a later change", t, {"XX", "Y", "Z"}, false);
+    }
+    {
+        Table t = three();
+        const std::string log = changes(t, "C 3\nW 2\n" + change(3, "never committed"));
+        put(t, 1, "X"); put(t, 3, "Z");
+        t.log(log);
+        t.recover();
+        expect_aside("a change logged after the marker was not committed", t, {"X", "Y", "Z"}, false);
+    }
+    {   // Changed and deleted: killed between the two writes; and only deleted.
+        Table t = three();
+        const std::string log = "TBJ6 T\n" + change(1, "X") + "D 1 2\nD 2 1\nD 3 1\n" + before(t, 1) + before(t, 2) +
+                                before(t, 3) + "C 4\n";
+        put(t, 1, "X"); put(t, 3, "theirs");
+        t.log(log);
+        t.recover();
+        expect_aside("deletes", t, {"*X", "*b", "theirs"}, true);
+    }
+    {   // A change of the long field, cut off at a disk sector.
+        Table t = three();
+        const std::string note(1200, 'm');
+        const std::string old = slurp(t.dbf);
+        const std::string log = "TBJ6 T\nU 2 1 S 1:" + hex("Y") + " 3:" + hex(note) + "\n" + before(t, 2) + "C 1\n";
+        put(t, 2, "Y", "7", note);
+        std::string all = slurp(t.dbf);
+        for (auto i = static_cast<std::size_t>((t.at(2) / 512 + 2) * 512); i < t.at(3); ++i) all[i] = old[i];
+        spew(t.dbf, all);
+        t.log(log);
+        t.recover();
+        ++g_cases;
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        a.gotoRec64(2); a.readCurrent();
+        if (a.get(1).compare(0, 1, "Y") != 0 || a.get(3).compare(0, 1200, note) != 0 || aside(t)) {
+            ++g_failures; std::cout << "FAIL  a change torn at a sector is not finished\n";
+        }
+        a.close();
+    }
+    {
+        Table t = three();
+        t.log("TBJ5 T\n" + change(1, "X") + before(t, 1) + "C 1\n");
+        t.recover();
+        expect("a V record in a TBJ5 log is refused", t, {"seed", "b", "c"}, true);
+    }
+
     // Controls.
     {
         Table t = table();
@@ -334,6 +493,6 @@ int main() {
     std::error_code ec;
     fs::remove_all(dir, ec);
     std::cout << g_cases << " cases, " << g_failures << " failed\n";
-    if (g_cases != 34) { std::cout << "FAIL: 34 cases were expected\n"; return 1; }
+    if (g_cases != 69) { std::cout << "FAIL: 69 cases were expected\n"; return 1; }
     return g_failures == 0 ? 0 : 1;
 }
