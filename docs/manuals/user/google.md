@@ -112,6 +112,10 @@ calendar is named `DotTalk++`.
 
 `GOOGLE LIST CAL CALENDAR Garden club` shows what is on that calendar now.
 
+An app made from a solution file can do this from a button. The case calendar does:
+`.\solution.run.ps1 case_calendar -Google`. See "A Google calendar" in
+[the guide to solutions](../../../dottalkpp/data/systems/solutions/README.md).
+
 ## 4. Leave
 
 `GOOGLE LOGOUT` ends the sign-in at Google and removes it here. The calendar

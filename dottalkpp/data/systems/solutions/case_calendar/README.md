@@ -26,7 +26,7 @@ how may a report be sent, and may a name be kept here? The first two are numbers
   account you sign in to the computer with. Try it: `.\solution.run.ps1 case_calendar -As P1` shows the names, `-As P2` covers them, and without `-As` they are covered too. In a real
   copy, put the real accounts in the table of people and take out `practice: yes`.
 - Without names here, the list of which tree is which child belongs with the program's own papers, and not on this computer.
-- It sends nothing. It needs no account, no mail and no internet. What a form says back to you has the tree in it and never the name.
+- Started as above it sends nothing, and it needs no account, no mail and no internet. Started with `-Google` it can send one list, as told below. What a form says back to you has the tree in it and never the name.
 
 Days and times alone can still tell something to a person who knows the family. Treat them with care.
 
@@ -51,6 +51,18 @@ The papers you printed are pages in `app/data/papers`. They have trees on them, 
 
 "Print my month", under "What I did", asks for the first and the last day and opens a page in the browser: every visit, meeting and court day that was done, with
 minutes and miles, a total for each case and one for all. Ctrl+P prints it or keeps it as a PDF. No name is on it.
+
+## On a Google calendar, for who wants it
+
+```powershell
+cd D:\code\ccode
+.\solution.run.ps1 case_calendar -Google
+```
+
+"For my Google calendar", under Reports, shows every line that would go: the day, the time, what it is, and the tree. No name is among them. "To my Google calendar" puts them on
+a calendar called Case calendar, which the app makes in your own Google account. Press it again after a change, and the calendar follows. What is done or called off goes away there.
+
+What is needed once is in [the guide to GOOGLE](../../../../../docs/manuals/user/google.md). An account of an organization may need its administrator to allow the app first.
 
 ## How it counts
 

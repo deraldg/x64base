@@ -1,0 +1,41 @@
+# A button puts an app's dates on a Google calendar (AIF-120, AIF-223), Linux cloud container, 2027-01-01 UTC
+# Against the pretend Google of dottalkpp/tools/google/fake_google.py. Not run against Google itself, and not on Windows.
+
+## solution.py case_calendar (the lines about the calendar)
+Case calendar: 9 tables kept, 17 input forms, 23 reasons to refuse, 4 outputs, 78 cases
+  ok    output AGENDA can be asked: 4 rows
+  ok    case 2: AGENDA shows 4 rows
+  ok    case 3: GOOGLE: done. Your calendar at Google and this list are the same now Google calendar Case calendar, 4 events: 2027-01-04 Report due, Maple 2027-01-06 15:30 to 16:30 Visit, Maple 2027-01-06 15:30 to 16:30 Supervisor meeting 2027-01-18 09:30 to 10:30 Court, Maple. The calendar says: 15:30 to 16:30 Visit, Maple
+All went as expected
+
+## test_solution.py -v AtGoogle
+test_a_row_is_an_event (__main__.AtGoogle.test_a_row_is_an_event)
+Written out by hand. A time past midnight ends the next day, and a day without a time has no end. ... ok
+test_a_wrong_step_is_named (__main__.AtGoogle.test_a_wrong_step_is_named) ... ok
+test_nothing_goes_without_the_switch (__main__.AtGoogle.test_nothing_goes_without_the_switch) ... ok
+test_the_calendar_follows_the_rows (__main__.AtGoogle.test_the_calendar_follows_the_rows) ... ok
+test_the_password_is_not_repeated (__main__.AtGoogle.test_the_password_is_not_repeated) ... ok
+test_who_is_not_ready_is_told (__main__.AtGoogle.test_who_is_not_ready_is_told) ... ok
+test_who_is_ready_is_told (__main__.AtGoogle.test_who_is_ready_is_told) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.231s
+
+OK
+
+## test_solution.py, all of it
+----------------------------------------------------------------------
+Ran 62 tests in 49.384s
+
+OK
+
+## The button, pressed in the window: ./solution.run.sh case_calendar --google, login member.derald, Xvfb
+Google is ready: sample.person@example.com. Nothing goes there until you press the button.
+What the form said:
+Your calendar at Google and this list are the same now
+Google calendar Case calendar (new): 4 added, 0 changed, 0 removed, 0 already right
+What the pretend Google then held, in the calendar Case calendar:
+Report due, Maple      2027-01-04, the whole day
+Visit, Maple           2027-01-06 15:30 to 16:30 (the container's clock is UTC)
+Supervisor meeting     2027-01-06 15:30 to 16:30
+Court, Maple           2027-01-18 09:30 to 10:30

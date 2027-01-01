@@ -17,6 +17,7 @@ cd D:\code\ccode
 | `.\solution.run.ps1 book_shelf -Reset` | opens it on the rows it started with; the old copy is moved aside |
 | `.\solution.run.ps1 book_shelf -Draw` | draws its diagrams and opens them in the browser; needs no build |
 | `.\solution.run.ps1 shared_purse -As P2` | opens an example as that person, without a sign-in; see "A second person says yes" |
+| `.\solution.run.ps1 case_calendar -Google` | asks for your DotTalk++ login first, so that a button can put events on your own Google calendar; see "A Google calendar" |
 | `.\solution.run.ps1 toy_library -Send` | shows each letter in its outbox, and sends the ones you say yes to; see "A letter" |
 | `.\solution.run.ps1 toy_library -Send -ToMe` | a trial: they go to your own mailbox, and stay in the outbox |
 | `.\solution.run.ps1 -Look C:\old\books.csv` | shows what a customer's old file holds, and writes nothing |
@@ -91,6 +92,7 @@ process:
 | `export` | hands rows over in a file others can open | see below |
 | `paper` | prints rows on a page, with totals | see below |
 | `send` | puts a letter in the outbox. A person sends it | see below |
+| `calendar` | puts rows on a Google calendar of your own | see below |
 | `repeat` | does steps for each row of a table | see below |
 | `split` | spreads an amount over rows, one after another | see below |
 | `say` | tells what was done; always the last step | `"{title} is lent"` |
@@ -274,6 +276,31 @@ people:
 - Cases never send. `letter: words` in a case says what must be in one: `{do: REMIND, get: done, letter: "Subject: Wooden train is late"}`.
   The words of a letter may be on more lines than yours.
 
+**A Google calendar.** `calendar` makes a calendar in the person's own Google account the same as the rows of a table or an output:
+
+```yaml
+    - calendar:
+        name: Case calendar
+        from: AGENDA
+        key: EVENT
+        title: [WHAT, TREE]
+        day: DAY
+        time: CLOCK
+        minutes: 60
+```
+
+- `name`, `from`, `title` and `day` are needed, and `key` for an output: the column that tells the events apart and never changes. A kept table has its own.
+- `title`, `place` and `note` are one column or a list of them, and empty ones are left out. `time` is a text column with times such as `15:30`. A row without a time is
+  an event of the whole day. An event with one takes `minutes`, or an hour. `where` picks rows, as everywhere.
+- Press the button again when the rows change. New rows are added, changed ones are changed, and the event of a row that is gone is taken off. Nobody has to remember what went before.
+- The engine's own `GOOGLE PUT CAL` does it, on a calendar it made itself. It cannot see or change the other calendars of the account. The guide is
+  [`google.md`](../../../../docs/manuals/user/google.md). Parts 1 and 2 of it are needed once: a client of your own at Google, and the sign-in.
+- Nothing goes to Google unless the app was started with `-Google`. That asks for your DotTalk++ member name and password, because the engine lets only a member who may use
+  `host.shell` go to the network. They are kept while the app is open, and in no file. When nobody is signed in at Google yet, your browser opens for it.
+- What is covered cannot go to a calendar. Give the events an output of their own, as the case calendar does: then the page shows exactly what goes.
+- `calendar` goes alone: a form with it changes no table, and a solution has one such form. So when Google says no, nothing is half done.
+- Cases send nothing. `calendar: words` in a case says what must be among the events: `{do: GOOGLE, get: done, calendar: "15:30 to 16:30 Visit, Maple"}`.
+
 **SQL, for what the words cannot say.** A step can be `run: UPDATE ...`, or `run: {run: UPDATE ..., rows: 3}` when it must change
 3 rows. `find` can take a whole SELECT, and `check: {no rows: SELECT ..., else: ...}` refuses when the SELECT finds a row. A form can also
 have all its rules as SQL, in four parts: `find`, `refuse` (each a `when` and a `say`), `do` and `say`.
@@ -416,6 +443,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - `decide` looks at one comparison. For more than one, put a `decide` inside the other, or `total` the rows for which all of it is true.
 - `send` writes plain letters to one address each, and adds no file to them. `export` makes a file, and a person takes it from there.
 - `paper` prints one table of rows on a page, with words above it. It has no picture, no logo and no line to sign on.
+- `calendar` sends to Google and reads nothing back. What is typed in Google does not come into the app.
 - `export` makes no Excel or SQLite file, and does not write into another database.
 - `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.
 - `remove` marks a row as deleted, as the engine does. No list shows it, but it is in the file until the table is packed.
@@ -429,6 +457,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - `solution_import.py`: shows a customer's old file, and writes the map file by which the engine reads it
 - `solution_export.py`: writes the map file by which the engine writes a file for somebody else
 - `solution_paper.py`: makes the page of a paper
+- `solution_calendar.py`: hands events to the engine, for a Google calendar
 - `solution_send.py`: puts letters in the outbox, and goes through them with a person
 - `solution_diagrams.py`: draws the diagrams, in both views
 - `solution_work.py`: carries out the steps when a button is pressed

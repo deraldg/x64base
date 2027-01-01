@@ -186,6 +186,8 @@ class Rules:
             return self.node(ends, label(f"rows of {self.table(table)}", self.rows(table, a.get("where")), head=f"Make the file {t(a['file'])}"), "out")
         if word == "paper":
             return self.node(ends, label(f"rows of {self.table(table)}", self.rows(table, a.get("where")), head=f"Print {t(a['title'])}"), "out")
+        if word == "calendar":
+            return self.node(ends, label(f"rows of {self.table(table)}", self.rows(table, a.get("where")), head=f"Put on the Google calendar {t(a['name'])}"), "out")
         if word == "send":
             if "else" in a:
                 ends = self.check(ends, label(f"Is there an address in {t(a['to'])}?"), a["else"])
@@ -263,6 +265,8 @@ def flow(s, dev):
                 files.append((form, "File", step["export"]))
             if "paper" in step:
                 files.append((form, "Paper", step["paper"]["title"]))
+            if "calendar" in step:
+                files.append((form, "Google calendar", step["calendar"]))
             if "send" in step:
                 files.append((form, "Letter", step["subject"]))
     out.append(f"  subgraph IN[{label(head='What goes in')}]")

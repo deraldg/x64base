@@ -1,0 +1,13 @@
+id: proof.gui.solution_calendar
+label: A button in an app puts its dates on a Google calendar, against a pretend Google
+state: runtime_observed
+source: labtalk/proofs/runs/20270101_solution_calendar_cloud.txt
+item_id: dottalkpp/data/systems/solutions/solution_calendar.py
+return_code: 0
+related:
+- dottalkpp/data/systems/solutions/case_calendar/solution.yaml
+- dottalkpp/data/systems/solutions/test_solution.py
+- dottalkpp/tools/google/fake_google.py
+notes: 'Linux cloud container, 2027-01-01 UTC. The word calendar hands rows of an output to the engine command GOOGLE PUT CAL. The button of the case calendar was pressed in the window, and the
+  pretend Google then held the four lines of the list. Tests add, move and remove rows and look at what the pretend Google holds. It would be false if something went without -Google, if a covered name could be
+  sent, if an event stayed after its row was gone, or if the password came back in a message. NOT covered: Google itself, Windows, and the PowerShell launcher beyond a check that it can be read.'
