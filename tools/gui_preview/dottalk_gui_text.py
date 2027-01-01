@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from typing import Mapping
 
@@ -18,22 +19,9 @@ class LocaleContext:
 
 
 def normalize_locale(locale: str) -> str:
-    lowered = (locale or "en-US").replace("_", "-").split(".", 1)[0].lower()
-    if lowered in {"default", "en", "en-us", "enus"}:
-        return "en-US"
-    if lowered in {"es", "es-es", "es-mx"}:
-        return "es"
-    if lowered in {"fr", "fr-fr", "fr-ca"}:
-        return "fr"
-    if lowered in {"de", "de-de"}:
-        return "de"
-    if lowered in {"it", "it-it"}:
-        return "it"
-    if lowered in {"pt", "pt-br", "pt-pt"}:
-        return "pt-BR"
-    if lowered in {"nl", "nl-nl", "nl-be"}:
-        return "nl"
-    return "en-US"
+    """The supported code with this language, whatever its country: de_AT.UTF-8 is de."""
+    language = re.split(r"[-_.@]", (locale or "").lower(), maxsplit=1)[0]
+    return next((code for code in SUPPORTED_LOCALES if code.lower().split("-")[0] == language), "en-US")
 
 
 def locale_context_from_message_locale(locale: str) -> LocaleContext:

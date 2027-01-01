@@ -15,6 +15,7 @@
 
 #include <cstdio>
 #include <string>
+#include <tuple>
 
 namespace {
 
@@ -37,7 +38,7 @@ int main() {
     check(!uidef::app::find(apps, "nobody"), "an app that is not there is not found");
     if (!cascade || !students) return 1;
     const auto columns = uidef::app::columns(*students);
-    check(columns.size() == 16 && columns[0].second == "students" && columns[15].first == "Theme",
+    check(columns.size() == 19 && columns[0].second == "students" && columns[15].first == "Theme" && columns[18].first == "Time_Zone",
           "a launcher gets every column by name");
 
     const App* foxpro = uidef::app::find(apps, "foxpro");
@@ -81,6 +82,16 @@ int main() {
     check(said([](App& a) { a.screens = "screens/A"; }).find("Screens is a table's name") != std::string::npos, "a table of screens that is a path");
     check(uidef::app::screens_path(*students, "d").empty() && foxpro && uidef::app::screens_path(*foxpro, "d") == "d/systems/student_app/screens/STUDENTS_Form.dbf", "where the table of screens is");
     check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
+    for (const App& a : apps.all) check(a.language.empty() && a.region.empty() && a.time_zone.empty(), a.id + " has no language, region or time zone yet");
+    for (const auto& [l, r, z] : {std::tuple("auto", "auto", "auto"), std::tuple("it", "de-DE", "America/Los_Angeles"), std::tuple("pt-BR", "zh-Hant-TW", "UTC")})
+        check(said([&](App& a) { a.language = l; a.region = r; a.time_zone = z; }).empty(), std::string("right pieces: ") + l + " " + r + " " + z);
+    check(said([](App& a) { a.language = "xx"; }).find("no language \"xx\". It can be auto, de, en-US, es") != std::string::npos, "a language that is not there");
+    check(said([](App& a) { a.language = "de-AT"; }).find("write \"de\", not \"de-AT\"") != std::string::npos, "a language spelled another way");
+    check(said([](App& a) { a.language = "ja"; }).find("no texts in \"ja\" yet") != std::string::npos, "a reserved language");
+    for (const char* wrong : {"de", "de-de", "DE", "Germany", "de_DE", "de-DE-"})
+        check(said([&](App& a) { a.region = wrong; }).find("Region must be") != std::string::npos, std::string("a wrong region: ") + wrong);
+    for (const char* wrong : {"Pacific", "America/Los Angeles", "/UTC", "+8"})
+        check(said([&](App& a) { a.time_zone = wrong; }).find("Time_Zone must be") != std::string::npos, std::string("a wrong time zone: ") + wrong);
     check(said([](App& a) { a.title.clear(); }).find("Title is empty") != std::string::npos, "no title");
 
     const std::string themes = std::string(HOUSE_APPS_DBF).replace(std::string(HOUSE_APPS_DBF).rfind("HOUSE_Apps"), 10, "HOUSE_Themes");
