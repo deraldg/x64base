@@ -1,4 +1,33 @@
 Form_ID,Ordinal,Field,Caption,Kind,Choices,Take,Preset,Needed,Help
+SELL,0,,Take a customer's order,,,,Take the order,,Writes an order at the customer's best price. It refuses an order over the credit limit.
+SELL,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,Y,
+SELL,20,PART1,What,choice,C_Sold,,,Y,
+SELL,30,QTY1,How many,number,,,,Y,
+SELL,40,PART2,And,choice,C_Sold,,,,
+SELL,50,QTY2,How many,number,,,,,
+SELL,60,PART3,And,choice,C_Sold,,,,
+SELL,70,QTY3,How many,number,,,,,
+SELL,80,DAY,Day,date,,,,Y,
+SELL,90,WANTED,Wanted on,date,,,,,Leave it empty for the same day
+SELL,100,REP,Sales person,choice,C_People,,,,
+SELL,110,ANYWAY,Take it anyway,check,,,,,Also when it is over the credit limit
+SHIP,0,,Send a customer's goods,,,,They have left,,Takes the goods off the shelf and posts what they cost. What is not there stays on the order.
+SHIP,10,ORDER,Order,choice,C_To_Ship,SO_ID,,Y,
+SHIP,20,LINE,Only this line,choice,C_Ship_Lines,,,,Leave it empty for all that is still to go
+SHIP,30,QTY,How many,number,,,,,Of that line. Leave it empty for the rest of it
+SHIP,40,PLACE,From,choice,C_Warehouses,,,,"Leave it empty for the shipping dock first, then the main warehouse"
+SHIP,50,CARRIER,Carried by,choice,C_Carriers,,,,
+SHIP,60,NUMBER,Tracking number,text,,,,,
+SHIP,70,DAY,Day,date,,,,,Leave it empty for the day they are wanted
+BILL,0,,Invoice a customer,,,,Send the invoice,,"Asks for what was shipped and not invoiced yet, and posts it."
+BILL,10,ORDER,Order,choice,C_To_Invoice,SO_ID,,Y,Only orders with something to invoice are here
+BILL,20,DAY,Day,date,,,,,Leave it empty for the day the last goods left
+PAID,0,,A customer has paid,,,,It is here,,Writes down what came in and posts it.
+PAID,10,INVOICE,Invoice,choice,C_Due,AR_Invoice_ID,,Y,
+PAID,20,AMOUNT,Dollars,number,,,,,Leave it empty for all that is left
+PAID,30,METHOD,How,choice,C_Paid_By,,,,Leave it empty for ACH
+PAID,40,NUMBER,Reference,text,,,,,Leave it empty for the next one
+PAID,50,DAY,Day,date,,,,,Leave it empty for the day it is due
 REQUEST,0,,Ask for something to be bought,,,,Ask for it,,"Writes a purchase request. Somebody else approves it, and then it is ordered."
 REQUEST,10,WHO,Who asks,choice,C_People,,,Y,
 REQUEST,20,PART1,What,choice,C_Bought,,,Y,

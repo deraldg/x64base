@@ -25,7 +25,7 @@ DATA = ROOT / "dottalkpp/data"
 ERP = DATA / "systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
-from cascade_purchasing import Office  # noqa: E402
+from cascade_sales import Seller  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 
 failures = 0
@@ -56,7 +56,7 @@ if len(sys.argv) > 1:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Office.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Seller.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))
@@ -93,7 +93,7 @@ if len(sys.argv) > 1:
 
         def agrees(when, payable, wait):
             """Accounts Payable and Goods Not Yet Invoiced, in the books and by the papers."""
-            got = [r[:2] + r[3:] for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0])]
+            got = [r[:2] + r[3:] for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if r[0] in ("2000", "2050")]
             want = [["2000", "Accounts Payable", payable, payable, 0], ["2050", "Goods Not Yet Invoiced", round(wait, 2), round(wait, 2), 0]]
             check([r[:2] + [round(x, 2) for x in r[2:]] for r in got] == want, f"books and papers agree {when}", got)
 
@@ -195,13 +195,13 @@ if len(sys.argv) > 1:
         (home / "check.dts").write_text("\n".join([f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [
             f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"]) + "\n", encoding="utf-8")
         said = subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
-        check("OK: 18 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
+        check("OK: 19 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
 
         # GLPOST itself says no: a line of the next entry is there already, without a head. The goods must not stay behind
         ask(change=[("INSERT INTO CASCADE_GL_Journal (Entry_Date, Account_ID, Debit, Credit, Source_Module, Source_Ref, Period) VALUES ('2026-04-20', 3, 1, 0, 'PROCUREMENT', 'RC-260005', '2026-04')", 1)])
         refuses("the ledger refuses the entry", "RECEIVE", "no header", LINE=8, QTY=5, DAY="2026-04-20")
 
-        shown = ask(*(v[2] for v in g.VIEWS.values()), *(q for n, q in g.CHOICES.items() if n in {b[3] for f in g.MENUS[0][1] for b in g.FORMS[f][5]}))
+        shown = ask(*(v[2] for v in g.VIEWS.values()), *(q for n, q in g.CHOICES.items() if n in {b[3] for f in dict(g.MENUS)["&Purchasing"] for b in g.FORMS[f][5]}))
         check(all(not r or len(r[0]) == len(v[1]) for r, v in zip(shown, g.VIEWS.values())), "every list has its columns")
         left = ask(g.CHOICES["C_To_Come"])[0]
         check([r[0] for r in left] == ["8", "13", "14"], "the box offers only what is still to come", left)

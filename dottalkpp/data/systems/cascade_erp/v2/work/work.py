@@ -10,14 +10,14 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py or cascade_purchasing.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py or cascade_sales.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_purchasing import Office  # noqa: E402  (also puts the kit on the path)
+from cascade_sales import Seller  # noqa: E402  (also puts the kit on the path)
 from company_kit import app_desk  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
 
@@ -66,9 +66,13 @@ class Desk(app_desk.Desk):
             "RECEIVE": lambda: do.receive(self.need("LINE", "line of an order"), self.number("QTY"), self.number("REJECTED", 0.0), self.key("INSPECTOR"), self.key("PLACE"), self.date("DAY")),
             "INVOICE": lambda: do.invoice(self.need("PO", "order"), self["NUMBER"], self.amount("AMOUNT"), self.day_of("DAY")),
             "PAY": lambda: do.pay(self.need("INVOICE", "invoice"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.date("DAY"), bool(self["ANYWAY"])),
+            "SELL": lambda: do.sell(self.need("CUSTOMER", "customer"), self.some(), self.day_of("DAY"), self.date("WANTED"), self.key("REP"), bool(self["ANYWAY"])),
+            "SHIP": lambda: do.ship(self.need("ORDER", "order"), self.key("LINE"), self.number("QTY"), self.key("PLACE"), self.key("CARRIER"), self["NUMBER"], self.date("DAY")),
+            "BILL": lambda: do.bill(self.need("ORDER", "order"), self.date("DAY")),
+            "PAID": lambda: do.paid(self.need("INVOICE", "invoice"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.date("DAY")),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
         }
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Office, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Seller, ERP.parents[1]))
