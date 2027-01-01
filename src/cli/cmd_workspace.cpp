@@ -590,6 +590,7 @@
 #include <fstream>
 #include <atomic>
 #include "xbase/ramfs.hpp"
+#include "xbase/x64_memo_slot.hpp"
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -644,6 +645,7 @@
 // this file still documents it; nothing here calls it today.
 #include "xbase/workspace_naming.hpp"
 #include "workarea_util.hpp"
+#include "temporary_workspace.hpp"
 #include "cli/workspace_image_event.hpp"
 #include "security/token_crypto.hpp"   // sha256_hex -- payload identity
 
@@ -5677,6 +5679,84 @@ static bool workspace_enter_for_open(const std::string& nm, const fs::path& dir)
 // removed -- it lives in include/xbase/workspace_naming.hpp for the GUI (R122:
 // src/gui does not link src/cli), and removing a shared rule because one of
 // its two callers stopped asking would be the R5 shape in reverse.
+
+// ---- temporary workspaces (AIF-224, temporary_workspace.hpp) ---------------------
+
+namespace cli::temporary_workspace {
+
+bool enter(const std::string& name, std::uint64_t parent, Entered& out) {
+    namespace ws = xbase::workspace;
+    auto* eng = shell_engine();
+    const std::uint64_t previous = ws::current_handle();
+    if (parent == 0) parent = previous;
+    const int area = workspace_entry_area(0);
+    if (!eng || area < 0 || ws::depth_of(parent) >= ws::kMaxWorkspaceDepth) return false;
+
+    // The name belongs to the block that uses it. An open workspace, or an outer
+    // call of the same function, may have the name already.
+    std::string label = name;
+    for (int n = 2; ws::find_by_name_ci(label) != 0; ++n) label = name + "#" + std::to_string(n);
+
+    cli::workspace_roots_ensure_stamped(previous);   // as WORKSPACE NEW does: the child inherits
+    const std::uint64_t handle = ws::create(label, parent);
+    if (handle == 0) return false;
+    out = {handle, previous, eng->currentArea()};
+    cli::workspace_roots_bind_from_slots(handle);
+    ws::set_current_handle(handle);
+    (void)select_engine_area(area);
+    return true;
+}
+
+Opened open_table(const std::string& name, std::string& detail) {
+    const std::uint64_t handle = xbase::workspace::current_handle();
+    if (cli::find_open_area_in_workspace_ci(name, handle, "Dot OPEN TABLES")) return Opened::Yes;
+
+    detail = s8(dbf_root());
+    fs::path dbf = dbf_root() / (name + ".dbf");
+    if (!xbase::ramfs::is_virtual(s8(dbf))) {
+        dbf = dottalk::diskcase::on_disk(dbf);
+        if (!file_exists(dbf)) return Opened::Missing;
+    }
+
+    IndexMode mode = IndexMode::Auto;
+    if (const int other = find_open_area_for_path(dbf); other >= 0) {
+        xbase::DbArea& held = get_area_0based(other);
+        const bool x64 = held.versionByte() == xbase::DBF_VERSION_64;
+        for (const auto& f : held.fields())
+            if (xbase::type_uses_object_store(f.type, x64)) return Opened::MemoOpenElsewhere;
+        mode = IndexMode::None;   // one process may not open one index container twice
+    }
+
+    bool broke = false;
+    const int area = cli::find_free_area_for_current_workspace(broke);
+    if (area < 0 || area >= xbase::MAX_AREA) return Opened::NoFreeArea;
+    const OpenResult r = workspace_open_single_into_current(get_area_0based(area), dbf, mode, false);
+    if (!r.opened) {
+        detail = r.error;
+        return Opened::Failed;
+    }
+    // SQLSEL reads the workspace of the selected area.
+    auto* eng = shell_engine();
+    if (eng->area(eng->currentArea()).wsHandle() != handle) (void)select_engine_area(area);
+    return Opened::Yes;
+}
+
+void leave(const Entered& entered) {
+    namespace ws = xbase::workspace;
+    if (ws::exists(entered.handle)) {
+        close_workspace_members(entered.handle);
+        cli::views::clear(entered.handle);
+        clear_relations_for_workspace_safe(entered.handle);
+        workspace_origin_table().erase(entered.handle);
+        ws::destroy(entered.handle);
+    }
+    const std::uint64_t back = ws::exists(entered.previous) ? entered.previous : ws::kDefaultHandle;
+    ws::set_current_handle(back);
+    (void)cli::workspace_roots_apply_to_slots(back);
+    if (entered.previous_area >= 0) (void)select_engine_area(entered.previous_area);
+}
+
+} // namespace cli::temporary_workspace
 
 void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
     string arg_line;

@@ -35,6 +35,10 @@ bool try_execute_select(const std::string& tail);
 // reason is printed, as for a SELECT at the prompt.
 bool select_rows(const std::string& statement, QueryResult& out);
 
+// The same, and it prints nothing: what a SELECT would print besides its rows is
+// in the diagnostics, in the user's language. rows.ok is false when it was refused.
+SelectResult select_result(const std::string& statement);
+
 // Execute any canonical SQLsel statement. SELECT remains backward-compatible
 // with the keyword-optional SQLSEL form; INSERT/UPDATE/DELETE and transaction
 // control require their SQL keyword.

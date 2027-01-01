@@ -64,6 +64,9 @@ public:
     virtual Value get(const std::string& name) const;
     virtual Value call(const std::string& name, const std::vector<Value>& args);
     void put(const std::string& name);   // refuses: nothing in this build can be changed
+    // What FOR EACH goes through. item() is false after the last one.
+    virtual bool is_list() const { return false; }
+    virtual bool item(std::size_t, Value&) const { return false; }
 };
 
 inline bool is_null(const Value& v) { return v.index() == 0; }
@@ -88,6 +91,7 @@ int compare_numbers(const Value& a, const Value& b);      // -1, 0, 1 (DL16)
 Value logical(const std::string& word, const Value& v);
 inline bool is_true(const Value& v) { return std::holds_alternative<bool>(v) && std::get<bool>(v); }
 
+std::size_t position(const Value& index, std::size_t size);   // from 0; `index` counts from 1
 Value& element(const Value& array, const Value& index);
 void store(const Value& array, const Value& index, Value v);
 

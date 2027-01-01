@@ -10,6 +10,7 @@
 #include "dot/dot_program.hpp"
 
 #include "dot/dot_builtin.hpp"
+#include "dot/dot_query.hpp"
 #include "dot/dot_syntax.hpp"
 
 #include "cli/command_output.hpp"
@@ -38,7 +39,8 @@ enum class Op {
     Call, CallBuiltin, Return,
     Print, Throw,
     StartFor, TestFor, StepFor, StartEach, NextEach,
-    Try, EndTry
+    Try, Query, Using, OpenTable,
+    Leave                     // the end of a TRY or USING block
 };
 
 struct Instruction {
@@ -59,6 +61,7 @@ struct Program {
     std::vector<Routine> routines;      // the first is the top of the file
     std::vector<Value> constants;
     std::vector<std::string> names;
+    std::vector<std::vector<std::string>> queries;
     int file_slots = 0, global_slots = 0;
 };
 
@@ -89,13 +92,13 @@ public:
     }
 
 private:
-    struct Loop { std::vector<std::size_t> exits, continues; int tries; };
+    struct Loop { std::vector<std::size_t> exits, continues; int blocks; };
 
     Program out_;
     std::map<std::string, int> index_, name_index_;
     Routine* now_ = nullptr;
     std::vector<Loop> loops_;
-    int tries_ = 0, line_ = 0;
+    int blocks_ = 0, line_ = 0;   // blocks_: the TRY and USING blocks around this place
 
     void begin(int index, const Node& n, const std::string& name)
     {
@@ -104,7 +107,7 @@ private:
         now_->parameters = static_cast<int>(n.names.size());
         now_->slots = n.slots;
         loops_.clear();
-        tries_ = 0;
+        blocks_ = 0;
     }
 
     std::size_t emit(Op op, int a = 0, int b = 0, Space space = Space::None)
@@ -208,22 +211,31 @@ private:
         }
         case K::Exit: case K::Continue: {
             Loop& loop = loops_.back();
-            for (int i = loop.tries; i < tries_; ++i) emit(Op::EndTry);
+            for (int i = loop.blocks; i < blocks_; ++i) emit(Op::Leave);
             (n.kind == K::Exit ? loop.exits : loop.continues).push_back(emit(Op::Jump));
             break;
         }
         case K::Try: {
             const std::size_t handler = emit(Op::Try, n.slot);
-            ++tries_;
+            ++blocks_;
             block(*n.kids[0]);
-            --tries_;
-            emit(Op::EndTry);
+            --blocks_;
+            emit(Op::Leave);
             const std::size_t done = emit(Op::Jump);
             aim(handler);
             block(*n.kids[1]);
             aim(done);
             break;
         }
+        case K::Using:
+            if (n.kids.size() > 1) value(*n.kids[0]);
+            emit(Op::Using, n.slot, name(n.name), n.kids.size() > 1 ? Space::Local : Space::None);
+            ++blocks_;
+            block(*n.kids.back());
+            --blocks_;
+            emit(Op::Leave);
+            break;
+        case K::Open: for (const auto& table : n.names) emit(Op::OpenTable, name(table)); break;
         case K::Return:
             if (n.kids.empty()) emit(Op::Nothing); else value(*n.kids[0]);
             emit(Op::Return);
@@ -247,7 +259,7 @@ private:
     void values_before_block(const Node& n) { for (std::size_t i = 0; i + 1 < n.kids.size(); ++i) value(*n.kids[i]); }
     void loop_body(const Node& n)
     {
-        loops_.push_back({{}, {}, tries_});
+        loops_.push_back({{}, {}, blocks_});
         block(*n.kids.back());
     }
 
@@ -301,6 +313,11 @@ private:
             else emit(Op::CallBuiltin, name(n.name), count(n));
             break;
         }
+        case K::Query:
+            values(n);
+            out_.queries.push_back(n.names);
+            emit(Op::Query, static_cast<int>(out_.queries.size()) - 1, count(n));
+            break;
         default: break;
         }
     }
@@ -330,6 +347,8 @@ public:
         : program_(program), file_name_(std::move(file)), file_(static_cast<std::size_t>(program.file_slots)),
           globals_(static_cast<std::size_t>(program.global_slots)) {}
 
+    ~Machine() { leave_blocks(0); }
+
     void run()
     {
         enter(0, 0);
@@ -338,9 +357,10 @@ public:
                 while (!frames_.empty()) step();
             } catch (Error& e) {
                 if (e.line == 0) e.line = line_;
-                if (tries_.empty()) throw;
-                const Handler h = tries_.back();
-                tries_.pop_back();
+                while (!blocks_.empty() && blocks_.back().workspace) leave_block();
+                if (blocks_.empty()) throw;
+                const Block h = blocks_.back();
+                blocks_.pop_back();
                 frames_.resize(h.frame + 1);
                 stack_.resize(h.height);
                 frames_.back().next = h.at;
@@ -351,14 +371,26 @@ public:
 
 private:
     struct Frame { const Routine* routine; std::size_t next, base; };
-    struct Handler { std::size_t frame, height, at; int slot; };
+    // An open TRY or USING block. For TRY: where CATCH starts, and its variable.
+    struct Block { std::size_t frame, height, at; int slot; std::shared_ptr<WorkspaceObject> workspace; };
 
     const Program& program_;
     const std::string file_name_;
     std::vector<Value> file_, globals_, stack_;
     std::vector<Frame> frames_;
-    std::vector<Handler> tries_;
+    std::vector<Block> blocks_;
     int line_ = 0;
+
+    void leave_block()
+    {
+        if (blocks_.back().workspace) blocks_.back().workspace->close();
+        blocks_.pop_back();
+    }
+    // Leaves every block that was opened in frame `frame` or above, innermost first.
+    void leave_blocks(std::size_t frame)
+    {
+        while (!blocks_.empty() && blocks_.back().frame >= frame) leave_block();
+    }
 
     Value pop()
     {
@@ -466,7 +498,7 @@ private:
             Value v = pop();
             stack_.resize(frame.base);
             frames_.pop_back();
-            while (!tries_.empty() && tries_.back().frame >= frames_.size()) tries_.pop_back();
+            leave_blocks(frames_.size());
             if (!frames_.empty()) push(std::move(v));
             break;
         }
@@ -510,23 +542,41 @@ private:
         case Op::StepFor: local(i.a) = arithmetic('+', local(i.a), local(i.a + 2)); break;
         case Op::StartEach: {
             const Value v = pop();
-            auto* a = std::get_if<ArrayRef>(&v);
-            if (!a) wrong_kind("FOR EACH", v);
-            local(i.a) = std::make_shared<Array>((*a)->items);   // a change in the loop does not change the loop
+            auto* o = std::get_if<ObjectRef>(&v);
+            if (auto* a = std::get_if<ArrayRef>(&v)) local(i.a) = std::make_shared<Array>((*a)->items);   // a change in the loop does not change the loop
+            else if (o && (*o)->is_list()) local(i.a) = v;
+            else wrong_kind("FOR EACH", v);
             local(i.a + 1) = 0.0;
             break;
         }
         case Op::NextEach: {
-            const auto& items = std::get<ArrayRef>(local(i.a))->items;
-            double& at = std::get<double>(local(i.a + 1));
-            if (at >= static_cast<double>(items.size())) { jump(); break; }
-            Value next = items[static_cast<std::size_t>(at)];
-            at += 1;
-            push(std::move(next));
+            double& next = std::get<double>(local(i.a + 1));
+            const auto at = static_cast<std::size_t>(next);
+            Value item;
+            if (auto* a = std::get_if<ArrayRef>(&local(i.a))) {
+                if (at >= (*a)->items.size()) { jump(); break; }
+                item = (*a)->items[at];
+            } else if (!std::get<ObjectRef>(local(i.a))->item(at, item)) { jump(); break; }
+            next += 1;
+            push(std::move(item));
             break;
         }
-        case Op::Try: tries_.push_back({frames_.size() - 1, stack_.size(), static_cast<std::size_t>(i.b), i.a}); break;
-        case Op::EndTry: tries_.pop_back(); break;
+        case Op::Try: blocks_.push_back({frames_.size() - 1, stack_.size(), static_cast<std::size_t>(i.b), i.a, nullptr}); break;
+        case Op::Query: { const std::vector<Value> v = pop(i.b); push(run_query(program_.queries[static_cast<std::size_t>(i.a)], v)); break; }
+        case Op::Using: {
+            ObjectRef parent;
+            if (i.space == Space::Local) {
+                const Value v = pop();
+                if (auto* o = std::get_if<ObjectRef>(&v)) parent = *o;
+                if (!dynamic_cast<WorkspaceObject*>(parent.get())) wrong_kind("UNDER", v);
+            }
+            auto workspace = std::make_shared<WorkspaceObject>(name(i.b), dynamic_cast<WorkspaceObject*>(parent.get()));
+            blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, workspace});
+            local(i.a) = std::move(workspace);
+            break;
+        }
+        case Op::OpenTable: open_table(name(i.a)); break;
+        case Op::Leave: leave_block(); break;
         }
     }
 };

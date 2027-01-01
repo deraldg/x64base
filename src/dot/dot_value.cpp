@@ -358,16 +358,20 @@ Value logical(const std::string& word, const Value& v)
 
 // ---- arrays ------------------------------------------------------------------------
 
+std::size_t position(const Value& index, std::size_t size)
+{
+    const double at = is_number(index) ? to_double(index) : 0.5;
+    if (at != std::floor(at)) raise(Message::ArrayIndexType, {{"index", show(index)}});
+    if (at < 1 || at > static_cast<double>(size))
+        raise(Message::ArrayIndexRange, {{"index", show(index)}, {"length", std::to_string(size)}});
+    return static_cast<std::size_t>(at) - 1;
+}
+
 Value& element(const Value& array, const Value& index)
 {
     auto* a = std::get_if<ArrayRef>(&array);
     if (!a) raise(Message::ArrayExpected, {{"target", kind_of(array)}});
-    const double at = is_number(index) ? to_double(index) : 0.5;
-    if (at != std::floor(at)) raise(Message::ArrayIndexType, {{"index", show(index)}});
-    auto& items = (*a)->items;
-    if (at < 1 || at > static_cast<double>(items.size()))
-        raise(Message::ArrayIndexRange, {{"index", show(index)}, {"length", std::to_string(items.size())}});
-    return items[static_cast<std::size_t>(at) - 1];
+    return (*a)->items[position(index, (*a)->items.size())];
 }
 
 void store(const Value& array, const Value& index, Value v)

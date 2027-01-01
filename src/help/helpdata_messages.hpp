@@ -2887,7 +2887,14 @@ enum class MessageId {
     DotOriginProgram,
     DotOriginClass,
     DotOriginGlobal,
-    DotEndOfLine
+    DotEndOfLine,
+    // 2027-01-01, AIF-224: queries and temporary workspaces. APPENDED.
+    DotMemberAmbiguous,
+    DotClosed,
+    DotTableMissing,
+    DotTableMemoTwice,
+    DotOpenFailed,
+    DotWorkspaceLimit
 };
 
 struct MessageDef {

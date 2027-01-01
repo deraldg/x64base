@@ -208,13 +208,11 @@ private:
             return;
         case K::ForEach: case K::For: case K::Walk: case K::Using: {
             for (std::size_t i = 0; i + 1 < n.kids.size(); ++i) walk(*n.kids[i], scope, where);
-            Node parent;
-            if (!n.names.empty()) use(parent, n.names[0], scope, where, n.line);
             Where inside = where;
             (n.kind == K::Using ? inside.in_using : inside.loop) = true;
             named_block(n, scope, inside);
             if (n.kind == K::Walk) not_built(n, "WALK");
-            if (n.kind == K::Using) not_built(n, "USING");
+            if (n.text == "=") not_built(n, "USING WORKSPACE =");   // a workspace class
             return;
         }
         case K::While: {
@@ -241,7 +239,6 @@ private:
             return;
         case K::Open:
             if (!where.in_using) add(Message::DotContext, n, {{"word", "OPEN TABLES"}, {"context", message(Message::DotOutsideUsing)}});
-            not_built(n, "OPEN TABLES");
             return;
         case K::Return:
             if (where.top && !n.kids.empty()) add(Message::ReturnOutsideFrame, n);
@@ -255,8 +252,9 @@ private:
             if (const K left = n.kids[0]->kind; left != K::Name && left != K::Member && left != K::Index) add(Message::DotAssign, n);
             break;
         case K::Query: case K::Sql:
-            for (const auto& [name, line] : bound_names(n)) { Node place; use(place, name, scope, where, line); }
-            not_built(n, n.kind == K::Query ? "QUERY" : "SQL");
+            cut_sql(n);
+            each(n, scope, where);
+            if (n.kind == K::Sql) not_built(n, "SQL");
             return;
         case K::This: case K::Super:
             if (!where.owner)
@@ -303,26 +301,32 @@ private:
         }
     }
 
-    // The variables that SQL text asks for, each with the line of its first use.
-    static std::vector<std::pair<std::string, int>> bound_names(const Node& n)
+    // Cuts SQL text at each :name outside quotes. The pieces go to `names`, and
+    // the variables become kids.
+    static void cut_sql(Node& n)
     {
-        std::vector<std::pair<std::string, int>> out;
+        const auto letter = [](char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_'; };
         const std::string& s = n.text;
         int line = n.line;
         char quote = 0;
-        const auto letter = [](char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_'; };
+        n.names.assign(1, "");
         for (std::size_t i = 0; i < s.size(); ++i) {
             if (s[i] == '\n') ++line;
-            if (quote) { if (s[i] == quote) quote = 0; continue; }
-            if (s[i] == '"' || s[i] == '\'') { quote = s[i]; continue; }
-            if (s[i] != ':' || i + 1 == s.size() || !letter(s[i + 1])) continue;
-            std::string name;
-            for (++i; i < s.size() && (letter(s[i]) || (s[i] >= '0' && s[i] <= '9')); ++i)
-                name += s[i] >= 'a' && s[i] <= 'z' ? static_cast<char>(s[i] - 'a' + 'A') : s[i];
-            --i;
-            if (std::none_of(out.begin(), out.end(), [&](const auto& p) { return p.first == name; })) out.emplace_back(name, line);
+            if (quote ? s[i] == quote : s[i] == '"' || s[i] == '\'') quote = quote ? 0 : s[i];
+            if (quote || s[i] != ':' || i + 1 == s.size() || !letter(s[i + 1])) {
+                n.names.back() += s[i] == '\n' && !quote ? ' ' : s[i];
+                continue;
+            }
+            auto variable = std::make_unique<Node>();
+            variable->kind = K::Name;
+            variable->line = line;
+            while (i + 1 < s.size() && (letter(s[i + 1]) || (s[i + 1] >= '0' && s[i + 1] <= '9'))) {
+                const char c = s[++i];
+                variable->name += c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+            }
+            n.kids.push_back(std::move(variable));
+            n.names.emplace_back();
         }
-        return out;
     }
 };
 

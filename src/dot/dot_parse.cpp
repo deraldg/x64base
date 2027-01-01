@@ -482,8 +482,8 @@ private:
             ++at_;
             need("WORKSPACE");
             n->name = name();
-            if (take("=")) n->kids.push_back(expr());
-            else if (take("UNDER")) n->names.push_back(name());
+            if (take("=")) { n->text = "="; n->kids.push_back(expr()); }
+            else if (take("UNDER")) { n->kids.push_back(make(K::Name)); n->kids[0]->name = name(); }
             end_line();
             body(*n, "ENDUSING");
             return n;
