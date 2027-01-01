@@ -10,20 +10,20 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py or cascade_purchasing.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_supply import Supply  # noqa: E402  (also puts the kit on the path)
+from cascade_purchasing import Office  # noqa: E402  (also puts the kit on the path)
 from company_kit import app_desk  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
 
 
 class Desk(app_desk.Desk):
-    free_text = ("NAME",)
+    free_text = ("NAME", "NUMBER")
 
     def key(self, name, otherwise=None):
         """The number of a row a box holds."""
@@ -44,16 +44,31 @@ class Desk(app_desk.Desk):
             raise Refused("Say which day")
         return day
 
+    def some(self):
+        """What and how many, from three pairs of boxes."""
+        return [(int(float(i)), q) for i, q in self.goods(3)]
+
+    def amount(self, name):
+        found = self.number(name)
+        if found is None:
+            raise Refused("Say how much")
+        return found
+
     def steps(self, _today):
         do = self.office
         return {
             "PLAN": lambda: do.plan(self.need("FORECAST", "forecast"), self.date("DAY"), self.number("AHEAD"), self["NAME"]),
             "ORDER": lambda: do.order(self.need("PLANNED", "planned order"), self.date("DAY")),
-            "SEND": lambda: do.send(self.need("FROM", "warehouse they leave"), self.need("TO", "warehouse they go to"), [(int(float(i)), q) for i, q in self.goods(3)],
+            "SEND": lambda: do.send(self.need("FROM", "warehouse they leave"), self.need("TO", "warehouse they go to"), self.some(),
                                     self.day_of("DAY"), self.date("ARRIVE"), self.key("CARRIER"), self.number("FREIGHT")),
+            "REQUEST": lambda: do.request(self.need("WHO", "person asks"), self.some(), self.day_of("DAY"), self.date("NEEDED")),
+            "APPROVE": lambda: do.approve(self.need("REQUEST", "request"), self.need("WHO", "person approves it"), self.date("DAY")),
+            "RECEIVE": lambda: do.receive(self.need("LINE", "line of an order"), self.number("QTY"), self.number("REJECTED", 0.0), self.key("INSPECTOR"), self.key("PLACE"), self.date("DAY")),
+            "INVOICE": lambda: do.invoice(self.need("PO", "order"), self["NUMBER"], self.amount("AMOUNT"), self.day_of("DAY")),
+            "PAY": lambda: do.pay(self.need("INVOICE", "invoice"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.date("DAY"), bool(self["ANYWAY"])),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
         }
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Supply, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Office, ERP.parents[1]))

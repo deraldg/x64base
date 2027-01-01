@@ -158,29 +158,28 @@ class Supply:
             out.append((f"INSERT INTO CASCADE_{table} ({', '.join(some[0])}) VALUES " + ", ".join("(" + ", ".join(map(literal, r.values())) + ")" for r in some), len(some)))
         return out
 
-    def write(self, table, key, row, name, rest):
-        """One new row, and everything that carries its key: rest(key) gives those statements. The new row is saved first, as DRAFT, and its
-        Status is set in the same transaction as the rest. So a step that is cut off leaves a DRAFT with nothing under it, which nothing here counts."""
-        def all_of(n):
-            return [*rest(n), (f"UPDATE CASCADE_{table} SET Status = {literal(row['Status'])} WHERE {key} = {n}", 1)]
-        draft = self.rows(table, [{**row, "Status": "DRAFT"}])
-        self.data._transaction([*draft, *rest(1)], "ROLLBACK")         # the rehearsal, with any key
+    def write(self, *new):
+        """New rows, and everything that carries their keys. Each of new is (table, its key, the row, a column nobody else has the value of, rest),
+        and rest(key) gives the statements that go with it. The new rows are saved first, as DRAFT, and get their Status in the same transaction as
+        all the rest. So a step that is cut off leaves a DRAFT with nothing under it, which nothing here counts."""
+        drafts = [q for table, _key, row, _name, _rest in new for q in self.rows(table, [{**row, "Status": "DRAFT"}])]
+        self.data._transaction([*drafts, *(q for *_, rest in new for q in rest(1))], "ROLLBACK")         # the rehearsal, with any key
         if self.data.only_try:
-            return None
-        self.data.write(draft)
-        n = whole(self.ask(f"SELECT MAX({key}) FROM CASCADE_{table} WHERE {name} = {literal(row[name])} AND Status = 'DRAFT'")[0][0])
+            return
+        self.data.write(drafts)
+        keys = [whole(self.ask(f"SELECT MAX({key}) FROM CASCADE_{table} WHERE {name} = {literal(row[name])} AND Status = 'DRAFT'")[0][0]) for table, key, row, name, _rest in new]
         try:
-            self.data.write(all_of(n))
+            self.data.write([q for n, (table, key, row, _name, rest) in zip(keys, new)
+                             for q in [*rest(n), (f"UPDATE CASCADE_{table} SET Status = {literal(row['Status'])} WHERE {key} = {n}", 1)]])
         except RuntimeError:
-            self.data.write([(f"DELETE FROM CASCADE_{table} WHERE {key} = {n}", 1)])
+            self.data.write([(f"DELETE FROM CASCADE_{table} WHERE {key} = {n}", 1) for n, (table, key, *_) in zip(keys, new)])
             raise
-        return n
 
-    def number(self, table, column, letters, day):
-        """The next number of a series, such as PO-260007."""
+    def number(self, table, column, letters, day, skip=0):
+        """The next number of a series, such as PO-260007. skip: how many of them this step took already."""
         start = f"{letters}-{day:%y}"
         used = [r[0] for r in self.ask(f"SELECT {column} FROM CASCADE_{table}") if (r[0] or "").startswith(start)]
-        return f"{start}{max([int(u[len(start):]) for u in used if u[len(start):].isdigit()], default=0) + 1:04d}"
+        return f"{start}{max([int(u[len(start):]) for u in used if u[len(start):].isdigit()], default=0) + 1 + skip:04d}"
 
     # ---- reading
     def items(self):
@@ -188,13 +187,13 @@ class Supply:
         out = {}
         for i, sku, text, kind, lead, floor, lot in self.ask("SELECT Item_ID, SKU, Description, Item_Type, Lead_Days, Reorder_Point, Reorder_Qty FROM CASCADE_Items WHERE Item_Type <> 'SERVICE'"):
             i = whole(i)
-            out[i] = dict(sku=sku, text=text, lead=whole(lead) or 0, floor=num(floor), lot=num(lot), make=i in makes or kind in ("WIP", "FINISHED"), vendor=None, price=0.0)
+            out[i] = dict(sku=sku, text=text, lead=whole(lead) or 0, floor=num(floor), lot=num(lot), make=i in makes or kind in ("WIP", "FINISHED"), vendor=None, price=0.0, least=0.0)
         # the vendor we prefer, else the cheapest
         for i, v, price, lead, least, _first in sorted(self.ask("SELECT Item_ID, Vendor_ID, Unit_Price, Lead_Days, Min_Order_Qty, Is_Preferred FROM CASCADE_Vendor_Items"),
                                                         key=lambda r: (-num(r[5]), num(r[2]))):
             it = out.get(whole(i))
             if it and not it["make"] and it["vendor"] is None:
-                it.update(vendor=whole(v), price=num(price), lead=whole(lead) or 0, lot=max(it["lot"], num(least)))
+                it.update(vendor=whole(v), price=num(price), least=num(least), lead=whole(lead) or 0, lot=max(it["lot"], num(least)))
         return out
 
     def recipe(self, item):
@@ -275,7 +274,7 @@ class Supply:
                 Plan_ID=n, Item_ID=o["item"], Make_Or_Buy="MAKE" if o["make"] else "BUY", Qty_Planned=o["qty"], Start_Date=str(o["start"]), Due_Date=str(o["due"]), Needed_By=str(o["needed"]),
                 Days_Late=o["late"], Needed_For=o["why"], Vendor_ID=items[o["item"]]["vendor"], Status="PLANNED") for o in orders]),
                 *[(f"UPDATE CASCADE_Supply_Plans SET Status = 'REPLACED' WHERE Plan_ID = {p}", 1) for p in old]]
-        self.write("Supply_Plans", "Plan_ID", dict(Plan_Name=name, Forecast_ID=forecast, Run_Date=str(start), Days_Ahead=ahead, Status="CURRENT"), "Plan_Name", rest)
+        self.write(("Supply_Plans", "Plan_ID", dict(Plan_Name=name, Forecast_ID=forecast, Run_Date=str(start), Days_Ahead=ahead, Status="CURRENT"), "Plan_Name", rest))
         late, made = [o for o in orders if o["late"]], sum(o["make"] for o in orders)
         said = [f"{name}: {start} to {end}, for {title}", f"{len(orders)} orders to start: {made} to make and {len(orders) - made} to buy"]
         if late:
@@ -308,8 +307,8 @@ class Supply:
             if it["vendor"] is None:
                 raise Refused(f"No vendor sells us {it['sku']}. Add one under Purchasing, Vendors, Vendor items")
             no, total = self.number("Purchase_Orders", "PO_Number", "PO", day), round(qty * it["price"], 2)
-            self.write("Purchase_Orders", "PO_ID", dict(PO_Number=no, Vendor_ID=it["vendor"], Order_Date=str(day), Expected_Date=str(ready), Status="SENT", Total_Amount=total, Notes=note[:21]),
-                       "PO_Number", lambda n: [*self.rows("PO_Lines", [dict(PO_ID=n, Item_ID=item, Line_Number=1, Qty_Ordered=qty, Qty_Received=0, Unit_Price=it["price"], Line_Total=total)]), done(no)])
+            self.write(("Purchase_Orders", "PO_ID", dict(PO_Number=no, Vendor_ID=it["vendor"], Order_Date=str(day), Expected_Date=str(ready), Status="SENT", Total_Amount=total, Notes=note[:21]),
+                       "PO_Number", lambda n: [*self.rows("PO_Lines", [dict(PO_ID=n, Item_ID=item, Line_Number=1, Qty_Ordered=qty, Qty_Received=0, Unit_Price=it["price"], Line_Total=total)]), done(no)]))
             vendor = self.ask(f"SELECT Vendor_Name FROM CASCADE_Vendors WHERE Vendor_ID = {it['vendor']}")[0][0]
             said = [f"Purchase order {no}: {qty:g} of {it['sku']} from {vendor}, ${total:,.2f}", f"Expected {ready}"]
         else:
@@ -319,10 +318,10 @@ class Supply:
             main = whole(self.ask("SELECT MIN(Warehouse_ID) FROM CASCADE_Warehouses WHERE Warehouse_Code = 'MAIN'")[0][0])
             steps = [(whole(r), whole(s), whole(c)) for r, s, c in self.ask(f"SELECT Routing_ID, Step_Number, Center_ID FROM CASCADE_Routings WHERE Item_ID = {item} ORDER BY Step_Number")]
             no = self.number("Work_Orders", "WO_Number", "WO", day)
-            self.write("Work_Orders", "WO_ID", dict(WO_Number=no, Item_ID=item, BOM_ID=bom, Qty_Ordered=qty, Qty_Completed=0, Qty_Scrapped=0, Status="PLANNED", Priority=5,
+            self.write(("Work_Orders", "WO_ID", dict(WO_Number=no, Item_ID=item, BOM_ID=bom, Qty_Ordered=qty, Qty_Completed=0, Qty_Scrapped=0, Status="PLANNED", Priority=5,
                                                     Start_Date=str(day), Due_Date=str(ready), Notes=note[:31]), "WO_Number", lambda n: [
                 *self.rows("WO_Materials", [dict(WO_ID=n, Item_ID=p, Qty_Required=round(per * qty, 6), Qty_Issued=0, Warehouse_ID=main) for p, per in parts]),
-                *self.rows("WO_Operations", [dict(WO_ID=n, Routing_ID=r, Step_Number=s, Center_ID=c, Status="PENDING", Actual_Hours=0, Qty_Good=0, Qty_Scrap=0) for r, s, c in steps]), done(no)])
+                *self.rows("WO_Operations", [dict(WO_ID=n, Routing_ID=r, Step_Number=s, Center_ID=c, Status="PENDING", Actual_Hours=0, Qty_Good=0, Qty_Scrap=0) for r, s, c in steps]), done(no)]))
             said = [f"Work order {no}: make {qty:g} of {it['sku']}, {len(parts)} materials and {len(steps)} operations", f"Starts {day}, due {ready}"]
         if ready > as_day(due):
             said.append(f"That is {days((ready - as_day(due)).days)} later than the plan says")
@@ -367,8 +366,14 @@ class Supply:
             if load:
                 out += self.rows("Loads", [dict(Load_Number=load, Carrier_ID=carrier, Transfer_ID=n, Pickup_Date=str(day), Delivery_Date=str(arrive), Freight_Cost=freight, Status="ON THE WAY")])
             return out
-        self.write("Stock_Transfers", "Transfer_ID", dict(Transfer_Number=no, From_Warehouse_ID=here, To_Warehouse_ID=there, Ship_Date=str(day), Arrive_Date=str(arrive), Status="SENT"), "Transfer_Number", rest)
+        self.write(("Stock_Transfers", "Transfer_ID", dict(Transfer_Number=no, From_Warehouse_ID=here, To_Warehouse_ID=there, Ship_Date=str(day), Arrive_Date=str(arrive), Status="SENT"), "Transfer_Number", rest))
         return [f"Transfer {no}: from {names[here]} to {names[there]}, there on {arrive}", *(f"  {q:g} of {s}" for s, q in skus.items()), *([f"Load {load}"] if load else [])]
+
+    def put(self, there, goods):
+        """Goods onto the shelf of a warehouse, also when it never had them before."""
+        shelf = {whole(i): whole(s) for i, s in self.ask(f"SELECT Item_ID, Stock_ID FROM CASCADE_Stock_Levels WHERE Warehouse_ID = {there}")}
+        return [*((f"UPDATE CASCADE_Stock_Levels SET Qty_OnHand = Qty_OnHand + {q!r} WHERE Stock_ID = {shelf[i]}", 1) for i, q in goods if i in shelf),
+                *self.rows("Stock_Levels", [dict(Item_ID=i, Warehouse_ID=there, Qty_OnHand=q, Qty_Committed=0, Qty_OnOrder=0) for i, q in goods if i not in shelf])]
 
     def moves(self, transfer, day, warehouse, goods):
         return self.rows("Inventory_Movements", [dict(Item_ID=i, Warehouse_ID=warehouse, Movement_Type="TRANSFER", Qty=q, Unit_Cost=c, Reference_Type="TR", Reference_ID=transfer, Movement_Date=str(day))
@@ -387,9 +392,7 @@ class Supply:
             raise Refused(f"It cannot arrive on {day}, before it left on {sent}")
         goods = [(whole(i), num(q), num(c), sku) for i, q, c, sku in self.ask(
             f"SELECT l.Item_ID, l.Qty_Sent, i.Standard_Cost, i.SKU FROM CASCADE_Transfer_Lines l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Transfer_ID = {transfer} ORDER BY l.Line_Number")]
-        shelf = {whole(i): whole(s) for i, s in self.ask(f"SELECT Item_ID, Stock_ID FROM CASCADE_Stock_Levels WHERE Warehouse_ID = {there}")}
-        todo = [(f"UPDATE CASCADE_Stock_Levels SET Qty_OnHand = Qty_OnHand + {q!r} WHERE Stock_ID = {shelf[i]}", 1) for i, q, _c, _s in goods if i in shelf]
-        todo += self.rows("Stock_Levels", [dict(Item_ID=i, Warehouse_ID=there, Qty_OnHand=q, Qty_Committed=0, Qty_OnOrder=0) for i, q, _c, _s in goods if i not in shelf])
+        todo = self.put(there, [(i, q) for i, q, _c, _s in goods])
         todo += self.moves(transfer, day, there, [(i, q, c) for i, q, c, _s in goods])
         todo.append((f"UPDATE CASCADE_Transfer_Lines SET Qty_Arrived = Qty_Sent WHERE Transfer_ID = {transfer}", len(goods)))
         todo.append((f"UPDATE CASCADE_Stock_Transfers SET Status = 'ARRIVED', Arrive_Date = '{day}' WHERE Transfer_ID = {transfer}", 1))
