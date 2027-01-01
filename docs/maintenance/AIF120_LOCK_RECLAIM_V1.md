@@ -139,7 +139,25 @@ same-session callers are unaffected, which is why every test to date passes.
 
 ## 5. Still open
 
-- **pid reuse makes a lock immortal.** Liveness is pid-only; `ms=` is written and
+- **CLOSED 2027-01-01 (owner ruling): pid reuse made a lock immortal.** Each lock
+  now also records when its writer started (`pstart=`), and a live process that
+  started at another time is not the writer. The two are compared for equality,
+  never as times, and not against `ms=`: a clock set back would make a live owner
+  look newer than its own lock. A lock without `pstart=` (an older build) keeps
+  the old rule. Guard: `dottalkpp_lock_protocol_test` G14. Reuse of a real number
+  was also forced on Linux, in a private process namespace. Linux start times are
+  compared only inside one PID and time namespace: a container with its own clock
+  reads other ticks for the same live process (found by member.ai.codex.local).
+  The same review closed an older live-owner case. On Linux a lock also records
+  the process space its number counts in (`pidspace=`: boot id hash and PID
+  namespace). A container cannot see a process outside it, so "no such process"
+  used to let a second writer in, both ways round. Now a number from another
+  process space, or from one that cannot be read, is never evidence. The price: a
+  crashed lock of one container stays until that lock is cleared by hand or the
+  computer restarts (another boot id means the owner is gone). The boot id counts
+  only when it is the kernel's own: systemd-nspawn, for one, mounts a made-up one
+  over it, and that is recorded as `?` and proves nothing.
+  As it was: liveness is pid-only; `ms=` is written and
   never read back. A dead owner whose pid is recycled by any unrelated live process
   looks permanently alive, and the lock is never reclaimed. The failure direction is
   **availability, not correctness** -- the table wedges until `force_unlock_table`,
