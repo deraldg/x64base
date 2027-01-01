@@ -31,17 +31,6 @@ xbase::DbArea& area_of(const std::string& table)
     return *area;
 }
 
-LayoutRef layout_of(const std::string& table)
-{
-    const xbase::DbArea& area = area_of(table);
-    auto out = std::make_shared<TableLayout>();
-    out->table = table;
-    for (const auto& field : area.fields()) out->columns.push_back(upper(field.name));
-    for (const int field1 : area.primaryKeyFields()) out->keys.push_back(static_cast<std::size_t>(field1 - 1));
-    if (out->keys.empty()) raise(Message::DotTableNoKey, {{"table", table}});
-    return out;
-}
-
 bool same(const Value& a, const Value& b)
 {
     if (is_null(a) || is_null(b)) return is_null(a) && is_null(b);
@@ -63,6 +52,17 @@ bool fits(char type, const Value& v)
 }
 
 } // namespace
+
+LayoutRef layout_of(const std::string& table)
+{
+    const xbase::DbArea& area = area_of(table);
+    auto out = std::make_shared<TableLayout>();
+    out->table = table;
+    for (const auto& field : area.fields()) out->columns.push_back(upper(field.name));
+    for (const int field1 : area.primaryKeyFields()) out->keys.push_back(static_cast<std::size_t>(field1 - 1));
+    if (out->keys.empty()) raise(Message::DotTableNoKey, {{"table", table}});
+    return out;
+}
 
 TableRow::TableRow(LayoutRef layout, const TupleColumns& columns, TupleRow row) : layout_(std::move(layout))
 {

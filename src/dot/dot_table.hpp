@@ -38,6 +38,7 @@ public:
     explicit TableRow(LayoutRef layout);   // a new one, with the defaults of the table
 
     const TableLayout& layout() const { return *layout_; }
+    std::uint64_t record() const { return record_; }   // 0: it is not stored yet
     Value* field(const std::string& name);   // null: no such field
     void set(const std::string& name, Value v);
     void save();
@@ -69,6 +70,7 @@ struct TableRows {
     TableRowRef at(std::size_t index) const;
 };
 
+LayoutRef layout_of(const std::string& table);   // the table is open in the current workspace
 TableRowRef find_row(const std::string& table, const std::vector<Value>& key);   // null: there is none
 std::shared_ptr<TableRows> all_rows(const std::string& table);                   // in key order
 TableRowRef new_row(const std::string& table);

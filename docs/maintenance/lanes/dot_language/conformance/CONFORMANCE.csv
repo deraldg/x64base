@@ -20,7 +20,7 @@ campus,4,run,,,DL71 DL72 DL73 DL74,"A workspace class, and what happens to it af
 bicycle,5,run,,,DL77 DL79 DL82,"The six-part bicycle costs 60, by recursion and by WALK"
 shared_part,5,run,,,DL78 DL80 DL84,A bolt used in two places is visited twice: (2 + 3) bolts at 4 is 20
 tree_loop,5,run,,,DL81,"A loop in the data is an error, and NOCYCLE marks where it was cut"
-tree_depth,5,run,,1,DL83,A walk deeper than the limit says so; this one is built with a limit of 1
+tree_depth,5,run,,1,DL83,"A walk deeper than the limit says so; the model runs it with a limit of 1, the engine with its own limit and a deeper table"
 transaction,6,run,,,DL11 DL50 DL85 DL87 DL88 DL100,Only reaching ENDTRANSACTION commits
 transaction_nested,6,run,,,DL86,"A transaction reached through a call inside another is an error, and both roll back"
 bad_version,3,refuse,DOT_VERSION:1,,DL3,An unknown version is refused before anything runs
@@ -55,6 +55,7 @@ builtins,3,engine,"NULL in gives NULL out; a wrong kind is DOT_TYPE; the count i
 nesting,3,engine,"DOT_NESTING past 64, without a crash on a 1 MB stack",,DL107,"Cases in src/tests/test_dot_programs_cli.py"
 row_kinds,3,engine,"Each column type arrives as its Dot kind",,DL108,"Cases in src/tests/test_dot_programs_cli.py"
 members,4,engine,"Two members of one name are FUNC_NAME_CONFLICT; SUPER alone is DOT_SYNTAX",,DL59 DL60 DL110,"Cases in src/tests/test_dot_programs_cli.py"
+trees,5,engine,"Members of a visit, number and text keys, link tables, changes during a WALK, and what a TREE refuses",,DL77 DL78 DL79 DL80 DL81 DL82 DL84,"Cases in src/tests/test_dot_programs_cli.py"
 objects_cross,4,engine,"An object runs the code of its own program; rings of objects do not use up memory",,DL97 DL111,"Cases in src/tests/test_dot_programs_cli.py"
 row_members,4,engine,"Find, All, New, Save and Delete; keys of several fields; what each one refuses",,DL61 DL62 DL63 DL64,"Cases in src/tests/test_dot_programs_cli.py"
 row_race,4,engine,"Two engines count up in one row at the same time and no step is lost",,DL63,"Cases in src/tests/test_dot_programs_cli.py"
