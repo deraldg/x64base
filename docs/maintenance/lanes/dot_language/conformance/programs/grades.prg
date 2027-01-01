@@ -1,0 +1,16 @@
+DOT 1.0
+FUNCTION Grades()
+    USING WORKSPACE Term
+        OPEN TABLES STUDENTS, ENROLL
+        RETURN QUERY
+            SELECT S.LNAME, E.CLS_ID, E.GRADE
+            FROM STUDENTS S LEFT JOIN ENROLL E ON E.SID = S.SID
+            ORDER BY S.LNAME, E.CLS_ID
+        ENDQUERY
+    ENDUSING
+ENDFUNC
+
+FOR EACH r IN Grades()
+    ? r.LNAME, r.CLS_ID, r.GRADE
+ENDFOR
+? Grades().Count, Grades().First().CLS_ID IS NULL

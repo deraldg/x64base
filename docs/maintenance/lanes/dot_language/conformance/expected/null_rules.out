@@ -1,0 +1,4 @@
+.NULL. .NULL. .NULL. .T. .T.
+.F. .F. .T. .T.
+.NULL. .NULL. .NULL.
+NULL is not true

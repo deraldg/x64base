@@ -1,0 +1,586 @@
+# Dot language reference, version 1 (draft)
+
+    status  : DRAFT FOR REVIEW. Design only; no engine code exists and nothing
+              here runs in x64base yet. Owner (member.derald), 2027-01-01,
+              6:24 AM PT: "go" for this reference and its test programs.
+    date    : 2027-01-01 (Pacific)
+    author  : Claude (member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm), thread
+              "Design the Dot programming language"
+    project : project.x64base.dotscript, AIF-109 umbrella
+    brief   : DOT_LANGUAGE_DESIGN_BRIEF_V1.md (approved decisions)
+    tests   : conformance/ (programs, expected results, and the model that
+              checks them)
+    base    : development 4ce3b746
+
+This is step 2 of the brief's build order: the grammar, the value rules, the
+error codes and the test programs, before any code. The brief says what Dot is
+and why. This file says exactly what a Dot program may contain and what it must
+do. Where the two differ, section 15 names the difference.
+
+## 1. How to read this
+
+Each rule has a number (DL1, DL2 and so on) and a tag:
+
+| Tag | Meaning |
+| --- | --- |
+| [brief] | Stated in the approved design brief |
+| [inherited] | Already true of DotScript 1.0 or of the engine, and kept |
+| [new] | Chosen here because the brief left it open. The ones that matter most are in section 15 for the owner |
+
+"Measured" means run on a Linux build of commit ffd3a77 (December 30, 2026).
+
+### What already exists and is reused
+
+| Piece | Where | What Dot takes |
+| --- | --- | --- |
+| Call frames, limits, error ids | `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md` | Exact argument count, 1,000 calls, the `FUNC_*` ids |
+| Arrays | `docs/maintenance/DOTSCRIPT_ARRAYS_SPEC_V1.md` | Braces, one-based, shared reference, the `ARRAY_*` ids |
+| Unclosed blocks | `docs/maintenance/DOTSCRIPT_ERROR_HANDLING_SPEC_V1.md` | The error names the line that opened the block |
+| Exact numbers | DQ-0235, `src/cli/expr/rhs_eval.cpp` | Up to 38 digits for `+`, `-` and `*` |
+| NULL | `docs/maintenance/DESIGN_X64_NATIVE_NULL_V1.md` | NULL is not blank, and prints as `.NULL.` |
+| Typed results | `include/sqlsel/query_result.hpp`, `tuple_types.hpp` | What `QUERY` returns |
+| File lookup | AIF-220, DEV-06 | How `DO` finds a `.prg` |
+| Message catalog | `src/help/helpdata_messages.cpp` | All error text, in the seven house languages |
+
+## 2. The file
+
+- **DL1 [brief]** The first line of a Dot program is `DOT 1.0`. It may carry a
+  `&&` comment. Nothing may come before it, not even a blank line, so a reader
+  can decide from one line.
+- **DL2 [brief]** A `.prg` without that line runs as DotScript, as today. It is
+  never turned into Dot, with or without a message.
+- **DL3 [brief]** Any other version is refused with `DOT_VERSION` before
+  anything runs. A build without Dot refuses with `DOT_NOT_AVAILABLE`, and
+  never runs a `.dts` of the same name instead.
+- **DL4 [brief]** The whole file is checked before its first line runs. If the
+  check finds an error, nothing has run and nothing has been printed by the
+  program.
+- **DL5 [new]** A syntax error stops the check at that line. Errors of meaning,
+  such as an unknown name, are all reported together in line order.
+- **DL6 [inherited]** One statement per line. A `;` at the end of a line
+  continues it on the next.
+- **DL7 [inherited]** `&&` starts a comment that runs to the end of the line,
+  unless it is inside quotes. DotScript's `//` and `#` comments are not
+  comments in Dot [new].
+- **DL8 [inherited]** Words and names are not case-sensitive, and words are
+  written in full. A name is a letter or `_`, then letters, digits or `_`.
+
+## 3. Grammar
+
+`conformance/dot_model.py` reads the block below and parses the test programs
+with it, so this text is the grammar that was tested, not a copy of it.
+
+Notation: `"WORD"` is a word or sign, `[ ]` is optional, `{ }` is zero or more,
+`|` tries the left side first. `NAME` is a name that is not reserved, `WORD` is
+any name, `NUMBER`, `TEXT` and `DATE` are literals, `NEWLINE` ends a line, and
+`SQL` is statement text that is handed to the SQL engine.
+
+```text
+program      := "DOT" NUMBER NEWLINE [ parameters ] { require } { item }
+parameters   := "PARAMETERS" names NEWLINE
+require      := "REQUIRE" TEXT NEWLINE
+item         := function | class | statement
+names        := NAME { "," NAME }
+
+function     := "FUNCTION" NAME "(" [ names ] ")" NEWLINE block "ENDFUNC" NEWLINE
+
+class        := "CLASS" NAME [ "INHERITS" NAME ] [ "FOR" "TABLE" WORD ] NEWLINE
+                { member } "ENDCLASS" NEWLINE
+member       := tables | tree | data | property | method
+tables       := "TABLES" WORD { "," WORD } NEWLINE
+tree         := "TREE" "KEY" WORD ( link | "PARENT" WORD ) NEWLINE
+link         := "LINK" WORD "PARENT" WORD "CHILD" WORD [ "QUANTITY" WORD ]
+data         := "DATA" NAME [ "=" expr ] NEWLINE
+property     := "PROPERTY" NAME "=" expr NEWLINE
+method       := "METHOD" NAME "(" [ names ] ")" NEWLINE block "ENDMETHOD" NEWLINE
+
+block        := { statement }
+statement    := local | print | if | foreach | for | while | walk | using
+              | open | try | transaction | return | exit | continue | throw
+              | do | sql | assign | call
+local        := "LOCAL" local_item { "," local_item } NEWLINE
+local_item   := NAME [ "=" value ]
+print        := "?" [ args ] NEWLINE
+if           := "IF" expr NEWLINE block
+                { "ELSEIF" expr NEWLINE block }
+                [ "ELSE" NEWLINE block ] "ENDIF" NEWLINE
+foreach      := "FOR" "EACH" NAME "IN" value NEWLINE block "ENDFOR" NEWLINE
+for          := "FOR" NAME "=" expr "TO" expr [ "STEP" expr ] NEWLINE
+                block "ENDFOR" NEWLINE
+while        := "WHILE" expr NEWLINE block "ENDWHILE" NEWLINE
+walk         := "WALK" NAME "FROM" expr [ "NOCYCLE" ] [ direction ] [ order ]
+                NEWLINE block "ENDWALK" NEWLINE
+direction    := "DEPTH" "FIRST" | "BREADTH" "FIRST"
+order        := "ORDER" "BY" order_item { "," order_item }
+order_item   := WORD [ "ASC" | "DESC" ]
+using        := "USING" "WORKSPACE" NAME [ "=" expr | "UNDER" NAME ] NEWLINE
+                block "ENDUSING" NEWLINE
+open         := "OPEN" "TABLES" WORD { "," WORD } NEWLINE
+try          := "TRY" NEWLINE block "CATCH" NAME NEWLINE block "ENDTRY" NEWLINE
+transaction  := "TRANSACTION" NEWLINE block "ENDTRANSACTION" NEWLINE
+return       := "RETURN" [ value ] NEWLINE
+exit         := "EXIT" NEWLINE
+continue     := "CONTINUE" NEWLINE
+throw        := "THROW" expr [ "," expr ] NEWLINE
+do           := "DO" ( TEXT | WORD [ "." WORD ] ) [ "WITH" args ] NEWLINE
+sql          := SQL NEWLINE
+assign       := postfix "=" value NEWLINE
+call         := postfix NEWLINE
+
+value        := query | expr
+query        := "QUERY" NEWLINE SQL NEWLINE "ENDQUERY"
+args         := expr { "," expr }
+expr         := and_expr { "OR" and_expr }
+and_expr     := not_expr { "AND" not_expr }
+not_expr     := "NOT" not_expr | compare
+compare      := sum [ "IS" [ "NOT" ] "NULL" | comparison sum ]
+comparison   := "=" | "<>" | "!=" | "<=" | ">=" | "<" | ">"
+sum          := product { ( "+" | "-" ) product }
+product      := unary { ( "*" | "/" ) unary }
+unary        := ( "-" | "+" ) unary | postfix
+postfix      := primary { member_of | call_args | index }
+member_of    := "." WORD
+call_args    := "(" [ args ] ")"
+index        := "[" args "]"
+primary      := NUMBER | TEXT | DATE | "TRUE" | "FALSE" | "NULL" | "THIS"
+              | "SUPER" | array | "(" expr ")" | NAME
+array        := "{" [ args [ "," ] ] "}"
+```
+
+Reserved words. Every other word of the grammar, such as `KEY` or `DATA`, is an
+ordinary name outside its own statement:
+
+```reserved
+AND CATCH CLASS CONTINUE DELETE DO DOT ELSE ELSEIF ENDCLASS ENDFOR ENDFUNC
+ENDIF ENDMETHOD ENDQUERY ENDTRANSACTION ENDTRY ENDUSING ENDWALK ENDWHILE EXIT
+FALSE FOR FUNCTION IF INSERT IS LOCAL METHOD NOT NULL OPEN OR PARAMETERS QUERY
+REQUIRE RETURN SUPER THIS THROW TRANSACTION TRUE TRY UPDATE USING WALK WHILE
+```
+
+- **DL9 [new]** After a `.`, any word is allowed, reserved or not. A table with
+  a field called `CLASS` or `ORDER` needs no special spelling.
+- **DL10 [brief]** Every block is closed by its own word. A missing closer is
+  `DOT_BLOCK`, and it names the line of the opener (the rule U10 of DotScript).
+- **DL11 [new]** A line that starts with `INSERT`, `UPDATE` or `DELETE` is SQL
+  to the end of the line. Between `QUERY` and `ENDQUERY` everything is SQL.
+- **DL12 [new]** In SQL, `:name` hands over the value of a variable. It is never
+  pasted into the text, so quotes in a value cannot change the statement. A
+  `:name` inside SQL quotes is plain text. The name must be a variable, not an
+  expression.
+- **DL13 [new]** A `=` at the start of a statement assigns; inside an expression
+  it compares. The left side of an assignment is a variable, a member or an
+  array element, else `DOT_ASSIGN`. A call statement must end in a call.
+
+## 4. Values
+
+| Kind | Written as | `?` prints | Comes from |
+| --- | --- | --- | --- |
+| Number, exact | `12`, `3.50` | `12`, `3.5` | Literals, N, F, I and Y fields |
+| Number, floating | -- | `0.3333333333` | `/`, B fields, functions such as `SQRT` |
+| Text | `"a"` or `'a'` | `a` | C, V and memo text |
+| Logical | `TRUE`, `FALSE`, `.T.`, `.F.` | `.T.`, `.F.` | L fields, comparisons |
+| Date | `{^2027-01-31}` | `2027-01-31` | D fields, `TODAY()` |
+| Date-time | `{^2027-01-31 14:30:00}` | `2027-01-31 14:30:00` | T fields |
+| NULL | `NULL`, `.NULL.` | `.NULL.` | Nullable fields, unmatched joins, a `LOCAL` with no value |
+| Array | `{1, 2}` | `{array:2}` | Literals |
+| Object | -- | `{Student}` | Classes, results, rows |
+
+- **DL14 [inherited]** `+`, `-` and `*` on exact numbers give an exact number of
+  up to 38 digits. More than 38 is `DOT_NUMBER_RANGE`. `/` gives a floating
+  number, and a floating operand makes the result floating. Measured: `0.1+0.2`
+  is `0.3`.
+- **DL15 [inherited]** Dividing by zero is an error, `DOT_DIVIDE_ZERO`.
+- **DL16 [inherited]** Two exact numbers compare exactly. If either is floating,
+  a difference under 0.000000001 counts as equal.
+- **DL17 [new]** Dot does not convert silently. `"a" + 1` and `1 = "1"` are
+  `DOT_TYPE`. In DotScript the first gives `a1` and the second gives `.T.`
+  (measured). Use `STR()` and `VAL()`.
+- **DL18 [new]** Text that looks like a date is text. In DotScript `"20261231" +
+  1` gives `20270101` (measured); in Dot it is `DOT_TYPE`.
+- **DL19 [inherited]** Text compares letter by letter, and case matters. The
+  blanks that pad a C field are not part of its value.
+- **DL20 [new]** A quote is written inside text by doubling it, or by using the
+  other kind of quote.
+- **DL21 [new]** A date plus or minus a number is a date, in days. A date minus
+  a date is a number. A date literal that is not a real date is `DOT_SYNTAX`.
+  Version 1 reads, compares and prints a date-time but does no arithmetic on it.
+- **DL22 [new]** `?` prints its values with one blank between them. `?` alone
+  prints an empty line.
+
+### NULL
+
+- **DL23 [new]** Arithmetic or a comparison with NULL gives NULL. So
+  `x = NULL` is never true; write `x IS NULL`.
+- **DL24 [new]** `FALSE AND NULL` is false and `TRUE OR NULL` is true. Otherwise
+  NULL in `AND`, `OR` and `NOT` gives NULL.
+- **DL25 [new]** `IF`, `ELSEIF` and `WHILE` run only on true. NULL is not true.
+  A condition that is neither logical nor NULL is `DOT_TYPE`.
+- **DL26 [inherited]** NULL is not blank. A blank C field is `""`. The result of
+  a `LEFT JOIN` with no match is NULL.
+
+These are the SQL rules. Ruling R5 of the NULL design left the existing xBase
+commands alone because changing them would be costly. Dot is new, so it can
+start with one set of NULL rules in its expressions and its queries.
+
+### Operators, tightest first
+
+| Level | Operators |
+| --- | --- |
+| 1 | `.` member, `( )` call, `[ ]` index |
+| 2 | `-` and `+` in front of a value |
+| 3 | `*` `/` |
+| 4 | `+` `-` |
+| 5 | `=` `<>` `!=` `<` `<=` `>` `>=` `IS NULL` `IS NOT NULL` |
+| 6 | `NOT` |
+| 7 | `AND` |
+| 8 | `OR` |
+
+- **DL27 [brief]** `AND` and `OR` stop as soon as the answer is known. The right
+  side then does not run at all.
+- **DL28 [new]** `NOT a = b` means `NOT (a = b)`. In DotScript `NOT` binds to
+  `a` first (`parse_unary` in `rhs_eval.cpp`).
+- **DL29 [new]** Comparisons do not chain. `1 < x < 5` is `DOT_SYNTAX`.
+
+### Arrays and objects
+
+- **DL30 [inherited]** Arrays are one-based, hold any kinds, and are shared:
+  after `b = a`, both names mean the same array. `a[2, 3]` is `a[2][3]`. An
+  array may not contain itself (`ARRAY_CYCLE`).
+- **DL31 [inherited]** `=` on two arrays compares their contents.
+- **DL32 [new]** Objects are shared like arrays. `=` on two objects asks whether
+  they are the same object.
+
+## 5. Variables and scope
+
+- **DL33 [brief]** A variable exists only after `LOCAL`, as a parameter, or as
+  the name in `FOR`, `FOR EACH`, `WALK`, `USING` or `CATCH`. Any other use of
+  the name is `DOT_NAME_UNKNOWN`, found by the check.
+- **DL34 [new]** A variable is seen from its declaration to the end of the
+  block it is in. Inside one function, a name may not be declared again while it
+  is still seen (`LOCAL_REDECLARED`).
+- **DL35 [brief]** A variable is private. A function or a script that is called
+  cannot see it.
+- **DL36 [new]** That includes a `LOCAL` at the top of the file. It belongs to
+  the top-level lines, and functions in the same file get values through their
+  parameters.
+- **DL37 [new]** `LOCAL x` with no value starts as NULL, each time the line runs.
+- **DL38 [brief]** A bare name is never a field. Fields are reached through an
+  object, as `s.LNAME`.
+- **DL100 [new]** A name directly followed by `(` is a function or a class, never
+  a variable, so `major = Major(id)` is clear. A variable may not have the name
+  of a class of the program (`FUNC_NAME_CONFLICT`), because `Student.Find(1)`
+  would then have two meanings.
+
+## 6. Functions and calls
+
+- **DL39 [inherited]** The number of arguments is exact (`FUNC_PARAM_COUNT`).
+  Arguments are evaluated once, left to right. Simple values are copied; arrays
+  and objects are shared.
+- **DL40 [new]** Functions and classes may be used above the line that defines
+  them, because the whole file is read first. They exist only for that program
+  and do not stay in the session as DotScript functions do.
+- **DL41 [inherited]** `RETURN` ends the function. With no value, or at
+  `ENDFUNC`, the result is NULL. At the top of the file `RETURN` ends the
+  program and may not carry a value (`RETURN_OUTSIDE_FRAME`).
+- **DL42 [inherited]** Built-in functions are those of DotScript. A program
+  cannot redefine one (`FUNC_REDEFINE_BUILTIN`).
+- **DL43 [new]** Built-ins that read the current work area or the error flag are
+  refused with `FUNC_CALL_CONTEXT`: `RECNO`, `EOF`, `BOF`, `FOUND`, `DELETED`,
+  `RECCOUNT`, `ERROR_STATE` and `ERROR_GEN`. Dot has rows and `CATCH` instead.
+- **DL44 [brief]** 1,000 calls, 16 nested files and 64 nested DEFCMD runs are
+  the limits, and calls in both languages count together. Call 1,001 is
+  `FUNC_DEPTH`.
+
+## 7. Flow
+
+- **DL45 [new]** `FOR` evaluates its start, end and step once. A step of
+  zero is `DOT_RANGE`. The loop variable cannot be seen after `ENDFOR`.
+- **DL46 [new]** `FOR EACH` goes through an array, a result or the value of
+  `Children()`. Anything else, NULL included, is `DOT_TYPE`.
+- **DL47 [new]** `WHILE` only repeats its block. It does not move a record, as
+  DotScript's `WHILE` does.
+- **DL48 [new]** `EXIT` leaves the nearest loop, and `CONTINUE` starts its next
+  pass. `WALK` counts as a loop. Outside a loop they are `DOT_LOOP_WORD`.
+
+## 8. Errors
+
+- **DL49 [brief]** An error inside `TRY` jumps to `CATCH`. `err.Code` is the
+  message id as text, `err.Message` the text in the user's language and
+  `err.Line` the line that failed. `err.File` names its file [new].
+- **DL50 [brief]** Blocks left by an error are closed first, innermost first: a
+  transaction rolls back and a workspace closes.
+- **DL51 [new]** `THROW "text"` raises `DOT_THROWN`. `THROW "text", "MY_CODE"`
+  gives it a code of your own. `THROW err` passes a caught error on unchanged.
+- **DL52 [new]** An error that nobody catches ends the program, prints one line
+  in the form below, and sets the session's error state at error severity, so
+  `STOP_ON_ERROR` in a calling script sees it.
+
+```text
+DOT: <file>:<line>: error <id>: <message>
+```
+
+- **DL53 [new]** Errors from the engine and from SQL keep the id they already
+  have. Dot adds no second name for them.
+
+## 9. Classes
+
+- **DL54 [brief]** A class has at most one parent. A loop of parents or an
+  unknown parent is `DOT_CLASS_PARENT`.
+- **DL55 [new]** `Name(args)` makes an object and then runs its method `INIT`
+  with those arguments. Without an `INIT`, no arguments are allowed.
+- **DL56 [new]** `DATA` is what an object stores. Its starting value is worked
+  out for each new object. Anyone may read it; only the object's own methods,
+  through `THIS`, may change it (`DOT_READ_ONLY`).
+- **DL57 [brief]** `PROPERTY` is worked out each time it is read, and cannot be
+  assigned.
+- **DL58 [brief]** A method may replace its parent's method of the same name.
+  The argument count must match (`DOT_OVERRIDE`), except for `INIT` [new].
+  `SUPER.Name(args)` calls the parent's version [new].
+- **DL59 [new]** `THIS` and `SUPER` outside a class are `DOT_CONTEXT`.
+- **DL60 [new]** A missing member is `DOT_MEMBER`. Any member of NULL is
+  `DOT_NULL_OBJECT`.
+
+### Row classes: FOR TABLE
+
+- **DL61 [brief]** The class takes its fields, types, key, defaults and rules
+  from the table. A `DATA`, `PROPERTY` or `METHOD` with the name of a field is
+  `DOT_FIELD_CLASH`, found when the class first meets the table [new].
+- **DL62 [new]** The class itself answers `Find(key)`, which gives a row or
+  NULL, `All()`, which gives a result in key order, and `New()`, which gives an
+  empty row with its defaults.
+- **DL63 [new]** A row object is a copy. Assigning to a field changes the copy,
+  and `Save()` writes it. `Save()` and `Delete()` meet the same rules as every
+  other program. If someone changed the row since it was read, `Save()` refuses
+  with `DOT_ROW_CHANGED`.
+- **DL64 [new]** The table is the one of that name in the current workspace. If
+  it is not open there, Dot opens it and closes it when that block or program
+  ends.
+
+## 10. Queries and results
+
+- **DL65 [brief]** `QUERY` runs one `SELECT` and returns a finished, read-only
+  result held in memory. It outlives its workspace. Changing a row of it is
+  `DOT_READ_ONLY`.
+- **DL66 [new]** A result has `Count`, `Columns` (an array of names), `Row(n)`,
+  `First()` (a row or NULL) and can be used in `FOR EACH`.
+- **DL67 [brief]** A row keeps its qualified column names. `r.LNAME` works when
+  one column has that name; if two do, it is `DOT_MEMBER_AMBIGUOUS`, and
+  `r.Value("E.SID")` or an `AS` name in the query picks one [new].
+- **DL68 [brief]** A memo in a result is copied up to the memory budget. Past
+  it, reading the memo after the workspace has closed is `DOT_CLOSED`. An old
+  row never points at a table opened later in the same work area.
+- **DL69 [new]** SQL finds its tables as SQLSEL does, in the current workspace.
+
+## 11. Workspaces
+
+- **DL70 [brief]** `USING WORKSPACE Term` opens a temporary child of the current
+  workspace, and `UNDER Campus` picks another open one as its parent. It is not
+  written to the catalog, and its name is free again after `ENDUSING`. It closes
+  however the block is left.
+- **DL71 [brief]** `USING WORKSPACE c = Campus()` does the same with a workspace
+  class and opens its `TABLES`. Inside the block `c`, or `Term` above, is the
+  workspace object.
+- **DL72 [new]** A workspace class can be made only in a `USING` line
+  (`DOT_CONTEXT`), so none can be left open by accident.
+- **DL73 [brief]** Tables are reached by name, `c.Tables("STUDENTS")`, never by
+  a work area number. After the workspace closes, the workspace object and its
+  table objects give `DOT_CLOSED`.
+- **DL74 [new]** A method of a workspace class runs in its own workspace.
+- **DL75 [new]** `OPEN TABLES` is allowed only inside `USING` (`DOT_CONTEXT`).
+- **DL76 [brief]** Workspaces nest up to 32 deep, the engine's limit.
+
+## 12. Trees and WALK
+
+- **DL77 [brief]** `TREE KEY PART_ID PARENT PARENT_ID` says that each row names
+  its parent. A row whose parent is NULL, blank or zero is a root [new].
+- **DL78 [new]** `TREE KEY PART_ID LINK BOM PARENT PARENT_ID CHILD CHILD_ID
+  QUANTITY QTY` says that the parent and child pairs are rows of the table
+  `BOM`. The brief asks for shared parts but gives no way to write them.
+- **DL79 [brief]** `WALK p FROM x` visits `x` and everything below it. A visit
+  has the row's own fields and methods plus:
+
+| Member | Meaning |
+| --- | --- |
+| `p.Depth` | 0 for `x`, 1 for its children |
+| `p.Parent()` | The visit above this one, or NULL |
+| `p.Path` | The keys from `x` to here, joined by `/` |
+| `p.Root()` | The visit of `x` |
+| `p.Children()` | The visits directly below |
+| `p.Quantity` | How many of this row its parent uses; 1 without a link table |
+| `p.PathQuantity` | All quantities on the path multiplied |
+| `p.LoopSkipped` | True when `NOCYCLE` skipped a child of this row |
+| `p.Row` | The plain row, for a field whose name is in this list |
+
+- **DL80 [brief]** A row used twice is visited twice, each time with its own
+  parent, path and quantity.
+- **DL81 [brief]** A row that is its own ancestor is `TREE_LOOP`. With `NOCYCLE`
+  it is not visited again, and the row above it has `LoopSkipped` set.
+- **DL82 [brief]** `DEPTH FIRST` is the default. `ORDER BY` sorts the children
+  of each parent. Without it, children come in key order [new].
+- **DL83 [brief]** A walk that would go deeper than the limit stops with
+  `TREE_DEPTH`. The limit is a build vector; the proposed default is 1,000 [new].
+  Workspaces keep their own limit of 32 and relations of 24.
+- **DL84 [new]** `Children()` of a row gives visits too, so a recursive method
+  can read `p.Quantity`. A loop in the data then ends in `FUNC_DEPTH`.
+
+## 13. Transactions
+
+- **DL85 [brief]** Only reaching `ENDTRANSACTION` commits. An error, `RETURN`,
+  `EXIT` or `CONTINUE` that leaves the block rolls everything back.
+- **DL86 [brief]** A transaction inside another is `DOT_TXN_NESTED`, also when
+  the inner one is in a function that was called. The outer one then rolls back
+  like after any error, unless a `TRY` inside it catches it.
+- **DL87 [brief]** `Save()` and `Delete()` inside a transaction belong to it.
+- **DL88 [new]** An `INSERT`, `UPDATE` or `DELETE` line outside a transaction
+  commits by itself.
+- **DL89 [new]** A `DO` that runs a `.dts` inside a transaction is refused with
+  `DOT_CONTEXT`. A script may contain `COMMIT`, which would break DL85. This is
+  the reason the brief left `COMMAND` out.
+- **DL90 [inherited]** A `SELECT` inside a transaction does not see its unsaved
+  changes. This is an engine gap in the brief, and the manual must say so.
+
+## 14. DO, REQUIRE and crossing between the languages
+
+- **DL91 [inherited]** `DO` finds the file as DotScript does (AIF-220). An
+  ending other than `.prg` or `.dts`, or a path, needs quotes.
+- **DL92 [new]** A Dot program names what it accepts on its second line:
+  `PARAMETERS year, dept`. The count is exact, as for a function. A `.prg` has
+  no signature line to put them on.
+- **DL93 [brief]** In DotScript, `WITH` outside quotes ends the file name. Today
+  the whole rest of the line is the file name: `DO "my pay.prg" WITH 2026` looks
+  for a file called `"my pay.prg" WITH 2026` (measured).
+- **DL94 [brief]** Values that cross from DotScript are numbers, text, logicals,
+  NULL and arrays of these. NIL arrives as NULL. Arrays are copied. Anything else
+  is `DOT_CROSSING`.
+- **DL95 [new]** DotScript has no date value; it holds dates as eight digits of
+  text. So a date arrives in Dot as text, and the program converts it with
+  `CTOD()`. Dot does not guess, because eight digits can be an order number.
+- **DL96 [new]** `DO script.dts WITH ...` is refused with `DOT_CROSSING`.
+  DotScript 1.0 has no way for a script to receive values, and Dot does not
+  change DotScript.
+- **DL97 [new]** Between two Dot programs every kind of value may be passed, and
+  arrays and objects are shared as in a function call.
+- **DL98 [brief]** An error in a called `.dts` is found by comparing
+  `ERROR_GEN()` before and after. It arrives as an error with the id the script
+  recorded.
+- **DL99 [new]** `REQUIRE "campus.prg"` loads the functions and classes of
+  another Dot file. That file may contain definitions only (`DOT_CONTEXT`). Each
+  file is loaded once, and two definitions of one name are `FUNC_NAME_CONFLICT`.
+
+## 15. For the owner
+
+### Where this differs from the brief
+
+| Brief | Here | Why |
+| --- | --- | --- |
+| Values cross from Dot to DotScript | Refused in version 1 (DL96) | A `.dts` has no way to receive them |
+| Nothing about scripts inside a transaction | Refused (DL89) | A script can run `COMMIT` |
+| Shared parts, no syntax | `TREE ... LINK` (DL78) | The quantity has to come from somewhere |
+| `PROPERTY` only | `PROPERTY` and `DATA` (DL56) | One is worked out, the other is stored. One word for both would leave the reader guessing. `DATA` is Harbour's word |
+
+### Choices worth a second look
+
+None of these stops the work. Each can change before step 3 without loss.
+
+| # | Choice | Alternative |
+| --- | --- | --- |
+| 1 | No silent conversion (DL17) | Convert as DotScript does |
+| 2 | SQL rules for NULL (DL23 to DL25) | Treat NULL as blank |
+| 3 | Functions cannot see the file's own `LOCAL` (DL36) | Let them read it |
+| 4 | Only an object's own methods change its `DATA` (DL56) | Anyone may |
+| 5 | `?` prints a date as `2027-01-31` (section 4) | Follow `SET DATE` |
+
+### The first engine change should be the first line
+
+Today's engine does not know `DOT 1.0`. Measured: `DO` on a marked file prints
+`Unknown command: DOT` and then runs every following line as DotScript. So a
+copy of x64base that is older than Dot will run a Dot program as nonsense, and a
+line that is also a DotScript command will act. The check of DL3 is small, needs
+none of the language, and protects more people the earlier it ships. This is a
+recommendation; no code is approved.
+
+## 16. Error ids
+
+Ids already in the catalog are reused as they are: `FUNC_DEPTH`,
+`FUNC_PARAM_COUNT`, `FUNC_UNDEFINED`, `FUNC_REDEFINE_BUILTIN`,
+`FUNC_NAME_CONFLICT`, `FUNC_CALL_CONTEXT`, `LOCAL_REDECLARED`,
+`RETURN_OUTSIDE_FRAME`, `ARRAY_EXPECTED`, `ARRAY_INDEX_TYPE`,
+`ARRAY_INDEX_RANGE`, `ARRAY_INTERMEDIATE_TYPE` and `ARRAY_CYCLE`.
+
+New ids. They go into the same catalog, in all seven languages, when the step
+that raises them is built:
+
+| Id | Found | Template |
+| --- | --- | --- |
+| `DOT_VERSION` | check | `This engine runs DOT 1.0, not DOT {version}.` |
+| `DOT_NOT_AVAILABLE` | check | `{file} is a Dot program, and this build does not include Dot.` |
+| `DOT_SYNTAX` | check | `Not understood: {text}.` |
+| `DOT_BLOCK` | check | `{opener} on line {line} is not closed; {closer} is missing.` |
+| `DOT_NAME_UNKNOWN` | check | `{name} is not declared.` |
+| `DOT_ASSIGN` | check | `The left side of = cannot be assigned.` |
+| `DOT_LOOP_WORD` | check | `{word} is allowed only inside a loop.` |
+| `DOT_CONTEXT` | both | `{word} is not allowed {context}.` |
+| `DOT_CLASS_PARENT` | check | `{name} cannot inherit from {parent}.` |
+| `DOT_OVERRIDE` | check | `{name} takes {actual} argument(s), but the method it replaces takes {expected}.` |
+| `DOT_FIELD_CLASH` | run | `{name} is already a field of table {table}.` |
+| `DOT_TYPE` | run | `{operation} does not work with {kinds}.` |
+| `DOT_RANGE` | run | `{value} is out of range for {operation}.` |
+| `DOT_NUMBER_RANGE` | run | `The exact result needs more than 38 digits.` |
+| `DOT_DIVIDE_ZERO` | run | `Division by zero.` |
+| `DOT_MEMBER` | run | `{kind} has no member named {name}.` |
+| `DOT_MEMBER_AMBIGUOUS` | run | `More than one column is named {name}.` |
+| `DOT_NULL_OBJECT` | run | `{name} was asked of NULL.` |
+| `DOT_READ_ONLY` | run | `{name} cannot be changed.` |
+| `DOT_ROW_CHANGED` | run | `The row of {table} was changed by someone else after it was read.` |
+| `DOT_CLOSED` | run | `{name} belongs to a workspace that is closed.` |
+| `DOT_TXN_NESTED` | both | `A transaction is already open.` |
+| `DOT_CROSSING` | run | `{what} cannot be passed between Dot and DotScript.` |
+| `DOT_THROWN` | run | `{text}` |
+| `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
+| `TREE_DEPTH` | run | `The tree is deeper than the limit of {limit}.` |
+
+"check" means found before the program runs.
+
+## 17. Not in version 1
+
+`COMMAND`, user-written interfaces, Dot code in a minidb, code blocks (`{|` stays
+reserved), default or optional arguments, private methods, `FINALLY` (the blocks
+close themselves), date-time arithmetic, and writing through a query result.
+Minidb, memo and agent objects are step 7 of the build order. Their members are
+in the brief, and their exact rules are written before that step.
+
+## 18. Tests
+
+`conformance/CONFORMANCE.csv` lists every program with the build step it
+belongs to, its expected result and the rules it covers.
+
+| Kind | What must happen |
+| --- | --- |
+| run | The output equals `expected/<id>.out`, line for line |
+| refuse | The check refuses the file with the listed ids and lines, and the program prints nothing |
+| engine | Needs the real engine, such as two languages or a build without Dot. The steps are in the row |
+
+`dot_model.py` is a small model of this reference in Python, with SQLite standing
+in for the SQL engine. It is a check on this document, not a version of Dot: it
+proves that the grammar parses the programs and that the rules give the expected
+results. It proves nothing about x64base.
+
+```text
+python3 docs/maintenance/lanes/dot_language/conformance/dot_model.py
+```
+
+The programs stay out of `dottalkpp/data/scripts`, because `DO` would run them
+as DotScript today.
+
+## 19. Credits
+
+The brief lists the sources of the ideas. New here: `DATA` for stored members
+comes from Harbour and Clipper's class systems; `{^2027-01-31}` and `THROW` from
+Visual FoxPro (Microsoft); the three-valued logic from SQL; and marking, not
+returning, the row that closes a loop from Oracle's `NOCYCLE`. The array and
+function rules are from DotScript 1.0, built by Grok (xAI). No outside code is
+copied.
+
+## Change log
+
+- 2027-01-01 PT: first draft for review.
