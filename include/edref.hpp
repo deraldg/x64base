@@ -72,6 +72,10 @@ struct Item {
     // initialisers still compile unchanged (C++20 permits aggregates with
     // default member initialisers). New entries should use designated
     // initialisers: { .topic = "...", .kind = Kind::Exercise, ... }.
+    // CORRECTED (AIF-225): write them POSITIONALLY, every field in order, as
+    // the EX_ entries do. Every tool that reads this file (edrefcheck_v1,
+    // edref_csv_v1, refcheck_v1, the reference inventory) finds an entry by
+    // its opening brace and name, and would silently skip a designated one.
     //
     // Doing this at 29 entries rather than 200 is the whole point. The shape
     // of a catalog is cheap to change while it is still mostly empty and
@@ -314,15 +318,18 @@ DotTalk++ loop families
         ENDLOOP
 
 2. WHILE
-    Repeats while a condition stays true.
+    Repeats over records while a condition stays true.
+    Each turn moves to the next record. It stops at the end of the table.
 
-    Example concept
-        WHILE counter < 10
-            ...
+    Example
+        GO TOP
+        WHILE GPA > 3.0
+            DISPLAY
         ENDWHILE
 
 3. UNTIL
-    Repeats until a condition becomes true.
+    Repeats over records until a condition becomes true.
+    It also moves one record each turn.
 
 4. SCAN
     Record-oriented loop over table rows.
@@ -333,8 +340,10 @@ DotTalk++ loop families
         ENDSCAN
 
 Teaching point
-    LOOP / WHILE / UNTIL are general control-flow constructs.
-    SCAN is a data-aware loop specialized for table traversal.)",
+    LOOP n is the loop for counting.
+    WHILE, UNTIL and SCAN walk through the records of a table. With no table
+    open, WHILE and UNTIL run once and stop, so WHILE counter < 10 does not
+    count to 10.)",
             true,
             "LOOP, WHILE, UNTIL and SCAN: four ways to repeat work."
         },
@@ -1019,6 +1028,15 @@ R"(A practical study order
     LOOP / ENDLOOP
     SCAN / ENDSCAN
 
+10. Run the CS101 examples, in this order
+    HELP /ED EX_VALUES        values, types and text
+    HELP /ED EX_DECISIONS     IF, ELSE, and one answer out of many
+    HELP /ED EX_LOOPS         counting and adding up
+    HELP /ED EX_BITS          binary, letters, true and false
+    HELP /ED EX_FUNCTIONS     functions and recursion
+    HELP /ED EX_SORTING       arrays, a sort, and counting its work
+    HELP /ED EX_STACKS        a stack and a queue
+
 Teaching principle
     Move from single table -> ordered navigation -> predicate logic ->
     projection -> relations -> scripting.)",
@@ -1092,6 +1110,286 @@ Work area
     Active open-table slot.)",
             true,
             "Quick definitions for the vocabulary used throughout."
+        },
+
+        // --- CS101 examples (AIF-225) ---------------------------------------
+        // Each runs the script named in script_ref. The lines under
+        // "You should see" are compared with a real run, line by line, by
+        // src/tests/test_cs101_examples_cli.py: change one and the other must
+        // change too. Topic list: labtalk/CS101_TOPIC_MAP_v0.md.
+
+        {
+            "EX_VALUES",
+            "EXAMPLE 1: VALUES, TYPES AND TEXT",
+R"(CS101 example 1: variables, types, expressions and strings
+
+Idea
+    A variable is a name for a value. An expression works out a new value.
+    A value has a type: number, text, true/false, date.
+
+Before you run it
+    Write down what you expect for 7 apples shared by 2 friends.
+    What should "1" + "1" give?
+
+You should see
+    each friend gets: 3.5
+    whole apples each: 3
+    apples left over: 1
+    total is still: 70
+    upper case: LOVELACE
+    how many letters: 8
+    the first four: love
+    joined: Ada lovelace
+    2
+    a11
+
+What it means
+    - VAR stores a value. Read it back with a $ in front: $apples.
+    - total keeps 70 after apples changes. It stored the answer, not the sum.
+    - "1" + "1" gives 2 here, not 11. Text that looks like a number is added
+      as a number. "a1" + "1" is joined, because a1 is not a number.
+
+Try it
+    Change 7 and 2. When is nothing left over?)",
+            true,
+            "Name a value, work with it, and see how text and numbers differ.",
+            Kind::Example, Level::Both, 1,
+            "EXPRESSION",
+            "dottalkpp/data/scripts/cs101/values.dts"
+        },
+
+        {
+            "EX_DECISIONS",
+            "EXAMPLE 2: DECISIONS",
+R"(CS101 example 2: IF, ELSE, and choosing one of many
+
+Idea
+    IF asks a yes/no question. To choose among many answers, ask several
+    questions in order and stop at the first yes. Other languages write this
+    as CASE or SWITCH. DotScript has no such statement yet.
+
+Before you run it
+    Write down the grades for 95, 87, 70 and 12.
+
+You should see
+    pass
+    95 gets: A
+    87 gets: B
+    70 gets: C
+    12 gets: F
+    95 with the order wrong: C
+
+What it means
+    - 95 is also over 80 and over 70. It gets an A because 90 is asked first.
+    - Ask about 70 first and everyone who passes gets a C. Nothing crashes.
+      The program is simply wrong.
+    - 70 gets a C because the question is >= and not >. Always test the edge.
+
+Try it
+    Add a D for 60 to 69. Where does its question have to go?)",
+            true,
+            "IF and ELSE at work, and how to choose one answer out of many.",
+            Kind::Example, Level::Both, 2,
+            "DECISION, EX_VALUES",
+            "dottalkpp/data/scripts/cs101/decisions.dts"
+        },
+
+        {
+            "EX_LOOPS",
+            "EXAMPLE 3: LOOPS",
+R"(CS101 example 3: counting, adding up, and a loop inside a loop
+
+Idea
+    A loop repeats work. Most loops keep two variables: one that counts and
+    one that collects the answer.
+
+Before you run it
+    Work out 1 + 2 + ... + 10 by hand. What will i be when the loop ends?
+
+You should see
+    1 + 2 + ... + 10: 55
+    i ends at: 11
+    3 rows of 4 seats: 12
+    WHILE k < 3 left k at: 1
+
+What it means
+    - i ends at 11, not 10. It is raised once more after the last addition.
+    - The inner loop runs completely for each turn of the outer loop: 3 * 4.
+    - WHILE here is a loop over records. With no table open there is no next
+      record, so it stops after one turn. To count, use LOOP n.
+
+Try it
+    Add up only the even numbers from 2 to 20.)",
+            true,
+            "Count, add up, and put a loop inside a loop.",
+            Kind::Example, Level::Both, 3,
+            "LOOPS, EX_VALUES",
+            "dottalkpp/data/scripts/cs101/loops.dts"
+        },
+
+        {
+            "EX_BITS",
+            "EXAMPLE 4: BINARY, LETTERS AND LOGIC",
+R"(CS101 example 4: binary numbers, character codes, and true/false logic
+
+Idea
+    A computer stores everything as 0 and 1. Numbers, letters and yes/no
+    answers are different ways to read the same bits.
+
+Before you run it
+    Write 13 as a sum of 8, 4, 2 and 1, using each at most once.
+
+You should see
+    remainder: 1
+    remainder: 0
+    remainder: 1
+    remainder: 1
+    13 in binary: 1101
+    back again: 13
+    the code of A: 65
+    the letter with code 66: B
+    from A to a: 32
+    AND: stay in
+    OR: walk
+    NOT: take a coat
+
+What it means
+    - Halve the number and keep each remainder. Read them from last to first.
+    - ASC gives the number behind a letter. CHR goes the other way.
+    - AND needs both. OR needs one. .NOT. turns the answer around.
+    - Here 1101 is a decimal number made of ones and zeros, so this way only
+      suits small numbers.
+
+Try it
+    Turn 10 into binary. Then make LOOP 4 into LOOP 5 and try 21.
+    ASCII RANGE 65 90 prints the capital letters.)",
+            true,
+            "Turn 13 into binary, letters into numbers, and combine yes and no.",
+            Kind::Example, Level::Both, 4,
+            "PREDICATE, EX_DECISIONS, EX_LOOPS",
+            "dottalkpp/data/scripts/cs101/bits.dts"
+        },
+
+        {
+            "EX_FUNCTIONS",
+            "EXAMPLE 5: FUNCTIONS AND RECURSION",
+R"(CS101 example 5: functions, local names and recursion
+
+Idea
+    A function gives a piece of work a name. Values go in, one comes back.
+    Recursion is a function that calls itself on a smaller problem. It needs
+    a case where it stops.
+
+Before you run it
+    Work out 5 * 4 * 3 * 2 * 1. Guess how many calls FIB(10) takes.
+
+You should see
+    3 by 4: 12
+    two areas added: 13
+    inside, x is: 99
+    outside, x is still: 1
+    5 * 4 * 3 * 2 * 1: 120
+    the 10th Fibonacci number: 55
+    calls it took: 177
+
+What it means
+    - LOCAL gives the function an x of its own. The x outside is not touched.
+    - FACT stops at 1. Without that line it would call itself until the
+      engine refuses, at 1000 calls deep.
+    - FIB works out the same small answers again and again: 177 calls for
+      one number. Right is not the same as fast.
+
+Try it
+    Write a function that gives the larger of two numbers.
+    How many calls does FIB(15) take?)",
+            true,
+            "Write a function, keep its names private, and let it call itself.",
+            Kind::Example, Level::Both, 5,
+            "SCRIPT, EX_DECISIONS",
+            "dottalkpp/data/scripts/cs101/functions.dts"
+        },
+
+        {
+            "EX_SORTING",
+            "EXAMPLE 6: ARRAYS, SORTING AND COST",
+R"(CS101 example 6: arrays, a sort, and counting its work
+
+Idea
+    An array holds many values under one name. The first place is number 1.
+    Bubble sort compares neighbours and swaps them when they are the wrong
+    way round, again and again, until all are in order.
+
+Before you run it
+    Sort 5 1 4 2 3 by hand, swapping neighbours only. Count your swaps.
+
+You should see
+    first: 5
+    last: 3
+    place 1: 1
+    place 2: 2
+    place 3: 3
+    place 4: 4
+    place 5: 5
+    compares: 16
+    swaps: 6
+    compares for 5 items: 16
+    compares for 50 items: 2401
+    compares for 500 items: 249001
+
+What it means
+    - Ten times as many items is more than a hundred times as much work.
+      That growth is what "time complexity" is about.
+    - The last three lines come from a formula, (n - 1) * (n - 1). Only the
+      five-item sort was really run.
+    - An array here has a fixed size. It cannot grow. LEN counts the letters
+      of its printed form, not its items.
+
+Try it
+    Start with the five numbers already in order. Which count changes?
+    HELP /ED INDEX shows how a database avoids sorting every time.)",
+            true,
+            "Sort five numbers, count the work, and see how the work grows.",
+            Kind::Example, Level::Both, 6,
+            "EX_LOOPS, EX_FUNCTIONS",
+            "dottalkpp/data/scripts/cs101/sorting.dts"
+        },
+
+        {
+            "EX_STACKS",
+            "EXAMPLE 7: A STACK AND A QUEUE",
+R"(CS101 example 7: a stack and a queue, kept in a table
+
+Idea
+    A stack is a pile of plates: the last one in is the first one out.
+    A queue is a line of people: the first one in is the first one out.
+    Both are only rules about which end you take from.
+
+Before you run it
+    Red, green and blue go in, in that order. Which one does each give?
+
+Careful
+    This one closes your open tables and points DotTalk++ at the SANDBOX.
+    It makes one small table there and erases it at the end. Start
+    DotTalk++ again before you go on with other work.
+
+You should see
+    stack gives: blue
+    queue gives: red
+    still waiting: green
+    1
+
+What it means
+    - The script also prints what APPEND, REPLACE and DELETE did.
+    - DELETE marks a record. With SET DELETED ON it is no longer visited.
+    - The last number is COUNT: one plate is left.
+
+Try it
+    Put in a fourth plate after the first take. What does the stack give?)",
+            true,
+            "Last in, first out; first in, first out: both with one small table.",
+            Kind::Example, Level::Both, 7,
+            "TABLE_RECORD_FIELD, NAVIGATION",
+            "dottalkpp/data/scripts/cs101/stacks.dts"
         }
     };
 

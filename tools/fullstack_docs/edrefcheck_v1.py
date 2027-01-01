@@ -63,6 +63,13 @@ ENTRY_RE = re.compile(
 )
 FIELD_RE = re.compile(r'\.(\w+)\s*=\s*([^,}]+)')
 
+# The fields after the title, written positionally (AIF-225):
+#   , "title", Kind::Example, Level::Both, 1, "A, B", "path/to/script.dts"
+POSITIONAL_RE = re.compile(
+    r'\s*,\s*"(?:[^"\\]|\\.)*"\s*,\s*(?:Kind::)?(\w+)\s*,\s*Level::(\w+)\s*,\s*(\d+)'
+    r'\s*,\s*"([^"]*)"(?:\s*,\s*"([^"]*)")?(?:\s*,\s*"([^"]*)")?'
+)
+
 KINDS = {"Concept", "Example", "Exercise", "StudyGuide", "Assessment", "Glossary"}
 LEVELS = {"Both", "Ap", "College"}
 
@@ -86,6 +93,12 @@ def parse_catalog(path: Path):
     for m in ENTRY_RE.finditer(body):
         topic, syntax, summary, supported, tail = m.groups()
         fields = {k: v.strip() for k, v in FIELD_RE.findall(tail or "")}
+        pos = POSITIONAL_RE.match(tail or "")
+        if pos:
+            for key, value in zip(
+                ("kind", "level", "sequence", "prereq", "script_ref", "lab_ref"), pos.groups()
+            ):
+                fields.setdefault(key, value or "")
         # `title` is the FIFTH POSITIONAL field, not a designated one, so it
         # appears in the tail as: ,\n "one sentence"
         # C++20 forbids mixing designated and positional initialisers in one
@@ -126,6 +139,24 @@ def check(root: Path) -> list[str]:
         ]
 
     names = {e["topic"] for e in entries}
+
+    # Count the entries a second way. An entry this parser cannot read would
+    # otherwise vanish without a finding (a designated one starts `.topic =`).
+    written = len(re.findall(r'(?m)^        \{\s*(?:"|\.topic)', path.read_text(encoding="utf-8").split("catalog()", 1)[-1]))
+    if written != len(entries):
+        findings.append(f"{written} entries are written but {len(entries)} were read; write every entry positionally")
+
+    # An example that nothing runs is the defect script_ref exists to prevent.
+    for e in entries:
+        if e["kind"] == "Example" and not e["script_ref"]:
+            findings.append(f"{e['topic']}: an Example needs a script_ref")
+
+    # Reading order: a placed entry may not need one that is placed after it.
+    place = {e["topic"]: int(e["sequence"]) for e in entries}
+    for e in entries:
+        for p in [x.strip() for x in e["prereq"].split(",") if x.strip()]:
+            if place.get(p, 0) > place[e["topic"]] > 0:
+                findings.append(f"{e['topic']}: needs {p}, which comes later in the reading order")
 
     # Enum values must be spelled correctly; the compiler catches this in C++,
     # but the catalog may also be read by tools that never compile it.

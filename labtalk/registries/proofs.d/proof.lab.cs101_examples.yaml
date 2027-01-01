@@ -1,0 +1,12 @@
+id: proof.lab.cs101_examples
+label: The seven CS101 examples in HELP /ED print what their pages say
+state: runtime_observed
+source: labtalk/proofs/runs/20270101_cs101_examples_cloud.txt
+item_id: src/tests/test_cs101_examples_cli.py
+return_code: 0
+related:
+- include/edref.hpp
+- labtalk/CS101_TOPIC_MAP_v0.md
+notes: 'Linux cloud container, 2027-01-01. Each script ran in a temporary folder and its output equalled
+  the "You should see" block; some answers were also worked out in Python. One changed number made the
+  test fail. NOT covered: Windows, and whether anyone learns from them.'

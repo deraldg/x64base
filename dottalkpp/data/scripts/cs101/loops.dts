@@ -1,0 +1,30 @@
+* loops.dts -- CS101 example: counting, adding up, and a loop inside a loop.
+* HELP /ED EX_LOOPS explains it. Opens no table and changes no data.
+* Run: DOTSCRIPT scripts/cs101/loops.dts
+
+* ---- add 1 to 10 ----
+VAR i = 1
+VAR sum = 0
+LOOP 10
+    VAR sum = $sum + $i
+    VAR i = $i + 1
+ENDLOOP
+? "1 + 2 + ... + 10: " + $sum
+? "i ends at: " + $i
+
+* ---- a loop inside a loop: 3 rows of 4 ----
+VAR seats = 0
+LOOP 3
+    LOOP 4
+        VAR seats = $seats + 1
+    ENDLOOP
+ENDLOOP
+? "3 rows of 4 seats: " + $seats
+
+* ---- watch out: WHILE is a loop over records ----
+* With no table open there is no next record, so it runs once and stops.
+VAR k = 0
+WHILE $k < 3
+    VAR k = $k + 1
+ENDWHILE
+? "WHILE k < 3 left k at: " + $k

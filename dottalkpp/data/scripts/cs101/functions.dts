@@ -1,0 +1,41 @@
+* functions.dts -- CS101 example: functions, local names and recursion.
+* HELP /ED EX_FUNCTIONS explains it. Opens no table and changes no data.
+* Run: DOTSCRIPT scripts/cs101/functions.dts
+
+* ---- a function takes values in and gives one back ----
+FUNCTION CS_AREA($wide, $high)
+    RETURN $wide * $high
+ENDFUNC
+? "3 by 4: " + CS_AREA(3, 4)
+? "two areas added: " + (CS_AREA(3, 4) + CS_AREA(1, 1))
+
+* ---- LOCAL keeps a name inside the function ----
+VAR x = 1
+FUNCTION CS_LOCAL()
+    LOCAL $x
+    VAR x = 99
+    RETURN $x
+ENDFUNC
+? "inside, x is: " + CS_LOCAL()
+? "outside, x is still: " + $x
+
+* ---- recursion: a function that calls itself, and a case where it stops ----
+FUNCTION CS_FACT($n)
+    IF $n <= 1
+        RETURN 1
+    ENDIF
+    RETURN $n * CS_FACT($n - 1)
+ENDFUNC
+? "5 * 4 * 3 * 2 * 1: " + CS_FACT(5)
+
+* ---- recursion can be costly: count the calls ----
+VAR calls = 0
+FUNCTION CS_FIB($n)
+    VAR calls = $calls + 1
+    IF $n < 2
+        RETURN $n
+    ENDIF
+    RETURN CS_FIB($n - 1) + CS_FIB($n - 2)
+ENDFUNC
+? "the 10th Fibonacci number: " + CS_FIB(10)
+? "calls it took: " + $calls

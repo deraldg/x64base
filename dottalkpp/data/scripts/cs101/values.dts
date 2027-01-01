@@ -1,0 +1,26 @@
+* values.dts -- CS101 example: variables, types, expressions and strings.
+* HELP /ED EX_VALUES explains it. Opens no table and changes no data.
+* Run: DOTSCRIPT scripts/cs101/values.dts
+
+* ---- a variable is a name for a value ----
+VAR apples = 7
+VAR friends = 2
+? "each friend gets: " + ($apples / $friends)
+? "whole apples each: " + INT($apples / $friends)
+? "apples left over: " + MOD($apples, $friends)
+
+* ---- changing a variable does not change what was worked out from it ----
+VAR total = $apples * 10
+VAR apples = 100
+? "total is still: " + $total
+
+* ---- a string is text ----
+VAR word = "lovelace"
+? "upper case: " + UPPER($word)
+? "how many letters: " + LEN($word)
+? "the first four: " + SUBSTR($word, 1, 4)
+? "joined: Ada " + $word
+
+* ---- watch out: text that looks like a number is added like a number ----
+? "1" + "1"
+? "a1" + "1"

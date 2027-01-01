@@ -1,0 +1,15 @@
+CS101 examples in HELP /ED, 2027-01-01, Linux cloud container, core preset, LMDB index mode
+source: development 6348add2 plus the AIF-225 change
+$ python3 src/tests/test_cs101_examples_cli.py build/core/src/dottalkpp
+ok   EX_VALUES
+ok   EX_DECISIONS
+ok   EX_LOOPS
+ok   EX_BITS
+ok   EX_FUNCTIONS
+ok   EX_SORTING
+ok   EX_STACKS
+7 examples, 0 fault(s)
+return code: 0
+
+One number changed in sorting.dts on purpose ({1, 5, 4, 2, 3}), to see the test fail, then put back:
+FAIL EX_SORTING; 7 examples, 2 fault(s)
