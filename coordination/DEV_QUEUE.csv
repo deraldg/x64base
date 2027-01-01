@@ -414,3 +414,4 @@ DQ-0440,"A .prg that starts with DOT 1.0 is refused, because this build does not
 DQ-0441,"ODBC: a test that an index keeps its row when a program exits without closing, and a user guide note on leftover lock files",test,AIF-177,P3,S,,done,claude,,,2027-01-01,PR 1318,Driver tests passed on Windows and Linux for both flavors,
 DQ-0442,"HELP /ED: seven CS101 examples that run, and a corrected loops page",feature,AIF-225,P3,M,,open,,,,2027-01-01,PR 1324,Done once built on Grimwood; CMDHELP shows the new topics after the next HELP rebuild,
 DQ-0443,"Cascade V2: one calendar for people and production, and several companies and currencies",feature,AIF-105,P2,L,,open,,,,2027-01-01,PR 1325 and PR 1327,Done once seen on Grimwood,
+DQ-0444,"House apps step 3: region and date format (HOUSE_Regions, @D), student app as pilot",feature,AIF-120,P3,M,,done,,,,2027-01-01,PR 1333,,
