@@ -37,7 +37,7 @@ DATA = "dottalkpp/data/"
 # What the shell says around an example. Anything else counts as output of the example.
 SHELL = re.compile(
     r"VAR stored: |(LOOP|WHILE): buffering |END(LOOP|WHILE): |DOTSCRIPT: running "
-    r"|SETPATH: |Closed\.$|ERASE|  Deleted: |Created |Opened |Deleted visibility: "
+    r"|SETPATH: |Closed\.$|REL: cleared all$|ERASE|  Deleted: |Created |Opened |Deleted visibility: "
     r"|Appended blank record |REPLACE: Replaced |Recno: |\d+ deleted$|$")
 
 
