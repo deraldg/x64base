@@ -18,6 +18,7 @@
 # And after the Preferences window (2027-01-01): uidef_menu_test compares it with View, Colors and the text size keys.
 # And after the region and the date format (2027-01-01): uidef_app_test answers the web page's cases, and wxUILocale is new here.
 # And after the shared words in seven languages (2027-01-01): uidef_menu_test opens Preferences in French.
+# And after designed screens in seven languages (2027-01-01): the FoxPro form and Chinook.
 # And after the student app's own words (2027-01-01): its check names any text with no translation.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after

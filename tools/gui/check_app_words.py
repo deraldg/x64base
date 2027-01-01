@@ -69,7 +69,7 @@ CALL = {"cpp": re.compile(r"\b(?:tr|trw)\("), "js": re.compile(r"(?<![\w.])t(?:\
 LITERAL = {"cpp": re.compile(r'"((?:[^"\\\n]|\\.)*)"'), "js": re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`")}
 SENTENCE = re.compile(r"[A-Za-z']{2,}[,;:]? (?:[a-z']+|[A-Z][a-z]+)\b")
 # A label in a call that shows it, in one word too.
-SHOWS = re.compile(r"\b(?:SetLabel|SetTitle|SetToolTip|SetStatusText|SetHint|wxStaticText|wxButton|wxCheckBox|wxDialog|wxFrame|Append\w*|AddTool|SetName)\([^;]*?\"([A-Z][a-z]+[^\"]*)\"")
+SHOWS = re.compile(r"\b(?:SetLabel|SetTitle|SetToolTip|SetStatusText|SetHint|wxStaticText|wxButton|wxCheckBox|wxDialog|wxFrame|Append\w*|AddTool|SetName)\([^;]*?\"([A-Z][a-z]+[^\"]*)\"|\b(?:button|label|item|head|line)\(\"([A-Z][a-z]+[^\"]*)\"")
 JSX = re.compile(r"(?<!=)>([^<>{}=;()`]*[A-Za-z]{2,}[^<>{}=;()`]*)(?=<|\{)|(?<=\})([^<>{}=;()`]*[A-Za-z]{2,}[^<>{}=;()`]*)(?=</)|\b(?:title|aria-label|placeholder|label|empty|alt)=\"([^\"]*[A-Za-z]{2,}[^\"]*)\"")
 
 

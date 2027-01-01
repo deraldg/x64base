@@ -68,6 +68,16 @@ Forms read(const std::string& path, const std::function<bool(const std::string&)
     return out;
 }
 
+void Forms::say(const std::function<std::string(const std::string&)>& say) {
+    const auto one = [&](std::string& s) { if (!s.empty()) s = say(s); };
+    for (auto& [id, f] : all) {
+        if (f.title != id) one(f.title);
+        if (f.button != uidef::words::tr("Do it")) one(f.button);
+        one(f.about);
+        for (Field& b : f.fields) { if (b.caption != b.name) one(b.caption); one(b.help); }
+    }
+}
+
 std::string refuse(const Forms& forms, const std::string& target) {
     if (!forms.error.empty()) return forms.error;
     return forms.all.count(upper(target)) ? std::string() : "there is no work form \"" + target + "\".";

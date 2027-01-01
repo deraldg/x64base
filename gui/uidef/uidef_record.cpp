@@ -318,21 +318,21 @@ public:
     void buttons_in(wxPanel* panel) {
         bar_ = panel;
         auto* rows = new wxGridSizer(4, 2, 2);
-        const auto button = [&](const char* label, auto does) {
-            auto* b = new wxButton(panel, wxID_ANY, trw(label));
+        const auto button = [&](const wxString& label, auto does) {
+            auto* b = new wxButton(panel, wxID_ANY, label);
             rows->Add(b, 0, wxEXPAND);
             b->Bind(wxEVT_BUTTON, [does](wxCommandEvent&) { does(); });
             return b;
         };
-        first_ = button("First", [this] { go(0); });
-        previous_ = button("Previous", [this] { if (at_) go(at_ - 1); });
-        next_ = button("Next", [this] { go(at_ + 1); });
-        last_ = button("Last", [this] { last(); });
+        first_ = button(trw("First"), [this] { go(0); });
+        previous_ = button(trw("Previous"), [this] { if (at_) go(at_ - 1); });
+        next_ = button(trw("Next"), [this] { go(at_ + 1); });
+        last_ = button(trw("Last"), [this] { last(); });
         if (edit_) {
-            add_ = button("Add row", [this] { act(uidef::grid::Do::Add); });
-            delete_ = button("Delete row", [this] { act(uidef::grid::Do::Delete); });
-            commit_ = button("Commit edits", [this] { act(uidef::grid::Do::Commit); });
-            rollback_ = button("Roll back", [this] { act(uidef::grid::Do::RollBack); });
+            add_ = button(trw("Add row"), [this] { act(uidef::grid::Do::Add); });
+            delete_ = button(trw("Delete row"), [this] { act(uidef::grid::Do::Delete); });
+            commit_ = button(trw("Commit edits"), [this] { act(uidef::grid::Do::Commit); });
+            rollback_ = button(trw("Roll back"), [this] { act(uidef::grid::Do::RollBack); });
             commit_->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) { e.Enable(!adding_ && can_act(uidef::grid::Do::Commit)); });
             rollback_->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) { e.Enable(can_act(uidef::grid::Do::RollBack)); });
         }

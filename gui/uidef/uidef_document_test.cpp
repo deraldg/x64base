@@ -76,6 +76,14 @@ int main() {
     check(d.record_alias == "pets" && d.record_fields.at("NAME") == "NAME", "the box's field");
     check(d.objects.at("W").prop("caption") == "Pets" && d.objects.at("W").props.size() == 1, "a value without its quotes; a line that is no property");
 
+    {
+        auto spoken = d;
+        std::string heard;
+        spoken.say([&](const std::string& s) { heard += s + ";"; return s == "Pets" ? std::string("Tiere") : s; });
+        check(spoken.objects.at("W").prop("caption") == "Tiere" && spoken.screens()[0].path == "Tiere" && spoken.objects.at("P1").id == "P1" && heard.find(";;") == std::string::npos,
+              "its captions in another language, its ids as they were: " + heard);
+    }
+
     wrong("a kind that cannot be drawn", object("T", "P1", 3, "tree"), "T is left out: a tree cannot be drawn");
     wrong("a kind that is not one", object("T", "P1", 3, "gird"), "a gird cannot be drawn");
     wrong("a parent that is not there", object("T", "P9", 3, "label"), "T is left out: it is not in the window W");
