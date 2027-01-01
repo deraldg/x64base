@@ -125,6 +125,7 @@ flowchart LR
     F_FORGET(["<b>Take a case out</b>"]):::form
     F_HOURS(["<b>Add up my hours</b>"]):::form
     F_SHEET(["<b>Print my month</b>"]):::form
+    F_GOOGLE(["<b>To my Google calendar</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_PEOPLE[("<b>People</b>")]:::kept
@@ -141,7 +142,9 @@ flowchart LR
     O_COMING["<b>What comes next</b><br/>with Kinds, Clock"]:::out
     O_MINE["<b>My cases</b>"]:::out
     O_LOG["<b>What I did</b><br/>with Kinds"]:::out
+    O_AGENDA["<b>For my Google calendar</b><br/>with Kinds"]:::out
     X1[/"<b>Paper Hours and miles, [First day] to</b><br/><b>[Last day]</b>"/]:::out
+    X2[/"<b>Google calendar Case calendar</b>"/]:::out
   end
   F_VISIT ==>|adds| T_EVENTS
   F_COURT ==>|adds| T_EVENTS
@@ -170,7 +173,10 @@ flowchart LR
   T_EVENTS --> O_MINE
   T_EVENTS --> O_LOG
   T_CASES --> O_LOG
+  T_EVENTS --> O_AGENDA
+  T_CASES --> O_AGENDA
   F_SHEET -->|makes| X1
+  F_GOOGLE -->|makes| X2
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -200,6 +206,7 @@ flowchart LR
     F_FORGET(["<b>FORGET</b>"]):::form
     F_HOURS(["<b>HOURS</b><br/>reads EVENTS"]):::form
     F_SHEET(["<b>SHEET</b><br/>reads EVENTS, KINDS, CASES"]):::form
+    F_GOOGLE(["<b>GOOGLE</b><br/>reads EVENTS, KINDS, CASES"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_PEOPLE[("<b>PEOPLE</b>")]:::kept
@@ -216,7 +223,9 @@ flowchart LR
     O_COMING["<b>COMING</b><br/>with KINDS, CLOCK"]:::out
     O_MINE["<b>MINE</b>"]:::out
     O_LOG["<b>LOG</b><br/>with KINDS"]:::out
+    O_AGENDA["<b>AGENDA</b><br/>with KINDS"]:::out
     X1[/"<b>Paper Hours and miles, {SINCE} to</b><br/><b>{UNTIL}</b>"/]:::out
+    X2[/"<b>Google calendar Case calendar</b>"/]:::out
   end
   F_VISIT ==>|adds| T_EVENTS
   F_COURT ==>|adds| T_EVENTS
@@ -245,7 +254,10 @@ flowchart LR
   T_EVENTS --> O_MINE
   T_EVENTS --> O_LOG
   T_CASES --> O_LOG
+  T_EVENTS --> O_AGENDA
+  T_CASES --> O_AGENDA
   F_SHEET -->|makes| X1
+  F_GOOGLE -->|makes| X2
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -267,6 +279,7 @@ flowchart LR
   O_COMING["<b>What comes next</b><br/>Number | Day | Time | What | Case |<br/>Name | Days from now | Watch out"]:::out
   O_MINE["<b>My cases</b><br/>Case | Child | Name | Last seen | See<br/>again before | Next visit | Court |<br/>Report due | State"]:::out
   O_LOG["<b>What I did</b><br/>Number | Done on | What | Case |<br/>Minutes | Miles"]:::out
+  O_AGENDA["<b>For my Google calendar</b><br/>Number | Day | Starts at | What | Case"]:::out
   F_VISIT(["<b>Plan a visit</b><br/>Case, picked from a list<br/>Day<br/>Time, picked from a list"]):::form
   F_COURT(["<b>A court day</b><br/>Case, picked from a list<br/>Court day<br/>Time, picked from a list<br/>Report due on"]):::form
   F_REPORT(["<b>Another report</b><br/>Case, picked from a list<br/>Due on"]):::form
@@ -283,9 +296,11 @@ flowchart LR
   F_FORGET(["<b>Take a case out</b><br/>Case, picked from a list<br/>My program has my notes and hours"]):::form
   F_HOURS(["<b>Add up my hours</b><br/>From<br/>Up to and with"]):::form
   F_SHEET(["<b>Print my month</b><br/>First day<br/>Last day"]):::form
+  F_GOOGLE(["<b>To my Google calendar</b>"]):::form
   START -->|opens on| O_COMING
   START -->|menu Reports| O_MINE
   START -->|menu Reports| O_LOG
+  START -->|menu Reports| O_AGENDA
   O_COMING -->|"button Plan a visit"| F_VISIT
   O_COMING -->|"button Add a court day"| F_COURT
   O_COMING -->|"button Add a report"| F_REPORT
@@ -302,6 +317,7 @@ flowchart LR
   O_MINE -->|"button Take it out"| F_FORGET
   O_LOG -->|"button Add up my hours"| F_HOURS
   O_LOG -->|"button Print my month"| F_SHEET
+  O_AGENDA -->|"button Put it on my Google calendar"| F_GOOGLE
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -318,6 +334,7 @@ flowchart LR
   O_COMING["<b>COMING</b><br/>EVENT | DAY | SHOWN | WHAT | TREE |<br/>NAME | DAYS | WATCH"]:::out
   O_MINE["<b>MINE</b><br/>TREE | NR | NAME | LAST | SEE_BY |<br/>VISIT | COURT | REPORT | STATE"]:::out
   O_LOG["<b>LOG</b><br/>EVENT | DONE | WHAT | TREE | MINUTES |<br/>MILES"]:::out
+  O_AGENDA["<b>AGENDA</b><br/>EVENT | DAY | CLOCK | WHAT | TREE"]:::out
   F_VISIT(["<b>VISIT</b><br/>CASE_NO: choice OPEN_CASES<br/>DAY: date<br/>CLOCK: choice TIMES"]):::form
   F_COURT(["<b>COURT</b><br/>CASE_NO: choice OPEN_CASES<br/>DAY: date<br/>CLOCK: choice TIMES<br/>REPORT: date"]):::form
   F_REPORT(["<b>REPORT</b><br/>CASE_NO: choice OPEN_CASES<br/>DAY: date"]):::form
@@ -334,9 +351,11 @@ flowchart LR
   F_FORGET(["<b>FORGET</b><br/>CASE_NO: choice CLOSED_CASES<br/>GIVEN: check"]):::form
   F_HOURS(["<b>HOURS</b><br/>SINCE: date<br/>UNTIL: date"]):::form
   F_SHEET(["<b>SHEET</b><br/>SINCE: date<br/>UNTIL: date"]):::form
+  F_GOOGLE(["<b>GOOGLE</b>"]):::form
   START -->|opens on| O_COMING
   START -->|menu Reports| O_MINE
   START -->|menu Reports| O_LOG
+  START -->|menu Reports| O_AGENDA
   O_COMING -->|"button VISIT"| F_VISIT
   O_COMING -->|"button COURT"| F_COURT
   O_COMING -->|"button REPORT"| F_REPORT
@@ -353,6 +372,7 @@ flowchart LR
   O_MINE -->|"button FORGET"| F_FORGET
   O_LOG -->|"button HOURS"| F_HOURS
   O_LOG -->|"button SHEET"| F_SHEET
+  O_AGENDA -->|"button GOOGLE"| F_GOOGLE
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -1519,6 +1539,45 @@ flowchart TB
   n4 --> n5
   n5 --> n6
   n6 --> n7
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-CASECALENDAR-GOOGLE"></a>
+## To my Google calendar
+
+`DIAG-CASECALENDAR-GOOGLE` Is this what must happen?
+
+```mermaid
+flowchart TB
+  n1(["<b>To my Google calendar</b>"]):::form
+  n2["<b>Put on the Google calendar Case</b><br/><b>calendar</b><br/>rows of For my Google calendar"]:::out
+  n3(["<b>Done</b><br/>Your calendar at Google and this list<br/>are the same now"]):::out
+  n1 --> n2
+  n2 --> n3
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>GOOGLE</b>"]):::form
+  n2["<b>Put on the Google calendar Case</b><br/><b>calendar</b><br/>rows of AGENDA"]:::out
+  n3(["<b>Done</b><br/>Your calendar at Google and this list<br/>are the same now"]):::out
+  n1 --> n2
+  n2 --> n3
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111

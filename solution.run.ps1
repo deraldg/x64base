@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: experimental
-# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset] [-Draw] [-As <person>] [-Send [-ToMe]] | -Look <file>
+# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset] [-Draw] [-As <person>] [-Google] [-Send [-ToMe]] | -Look <file>
 # invoked_by: manual
 #
 #   .\solution.run.ps1                      lists the solutions
@@ -15,6 +15,7 @@
 #   .\solution.run.ps1 book_shelf -Reset    opens it on the rows it started with; the old copy is moved aside
 #   .\solution.run.ps1 book_shelf -Draw     draws its diagrams from solution.yaml and opens them in the browser; needs no build
 #   .\solution.run.ps1 shared_purse -As P2  opens it as that person, without a sign-in; only an app with practice: yes allows it
+#   .\solution.run.ps1 case_calendar -Google   asks for your DotTalk++ login, so that a button can put events on your own Google calendar
 #   .\solution.run.ps1 toy_library -Send   shows each letter in its outbox, and sends the ones you say yes to
 #   .\solution.run.ps1 toy_library -Send -ToMe   a trial: they go to your own mailbox, and stay in the outbox
 #   .\solution.run.ps1 -Look C:\old\books.csv    shows what a customer's old file holds, and writes nothing
@@ -30,6 +31,7 @@ param(
     [switch]$Reset,
     [switch]$Draw,
     [string]$As = '',
+    [switch]$Google,
     [switch]$Send,
     [switch]$ToMe,
     [string]$Look = '',
@@ -77,9 +79,30 @@ $code = $LASTEXITCODE
 if ($Check) { exit $code }
 if ($code -ne 0) { Write-Host 'The app is not opened until this is right.'; exit $code }
 
+$memberBefore = $env:SOLUTION_MEMBER
+$passwordBefore = $env:SOLUTION_PASSWORD
+$env:SOLUTION_MEMBER = ''
+$env:SOLUTION_PASSWORD = ''
+if ($Google) {
+    Write-Host 'The app may use the network for a member of DotTalk++ only. What you type is kept while the app is open, and in no file.'
+    $env:SOLUTION_MEMBER = (Read-Host 'Your member name, such as member.somebody').Trim()
+    $typed = Read-Host 'Your password (Enter when you have none)' -AsSecureString
+    $env:SOLUTION_PASSWORD = [System.Net.NetworkCredential]::new('', $typed).Password
+    & $python -I $maker $Name --engine $engine --google
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        $env:SOLUTION_MEMBER = $memberBefore
+        $env:SOLUTION_PASSWORD = $passwordBefore
+        Write-Host 'The app is not opened. Without -Google it opens as always, and sends nothing.'
+        exit $code
+    }
+}
 $before = $env:HOUSE_APPS_TABLE
 $playedBefore = $env:SOLUTION_AS
 $env:SOLUTION_AS = $As
 $env:HOUSE_APPS_TABLE = Join-Path (Join-Path (Join-Path $solutions $Name) 'app') 'HOUSE_Apps.dbf'
 try { & (Join-Path $PSScriptRoot 'house_app.run.ps1') $Name -Reset:$Reset }
-finally { $env:HOUSE_APPS_TABLE = $before; $env:SOLUTION_AS = $playedBefore }
+finally {
+    $env:HOUSE_APPS_TABLE = $before; $env:SOLUTION_AS = $playedBefore
+    $env:SOLUTION_MEMBER = $memberBefore; $env:SOLUTION_PASSWORD = $passwordBefore
+}

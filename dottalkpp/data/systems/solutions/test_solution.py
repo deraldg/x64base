@@ -30,6 +30,7 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import solution  # noqa: E402
+import solution_calendar  # noqa: E402
 import solution_diagrams  # noqa: E402
 import solution_work  # noqa: E402
 import solution_export  # noqa: E402
@@ -351,6 +352,121 @@ class Paper(Case):
         self.assertEqual(s.problems, [])
         paper = next(x["paper"] for x in s.plan["SHEET"]["rules"]["steps"] if "paper" in x)
         self.assertEqual([c[0] for c in paper["columns"]], ["CASE_NO", "TREE", "OPENED", "CLOSED"])
+
+
+class AtGoogle(Case):
+    """The calendar at Google, against the pretend Google that the engine's own test uses (dottalkpp/tools/google/fake_google.py)."""
+    ROWS = [["1", "Visit, Maple", "20270106", "15:30"], ["2", 'Report | "50%" && more & Gr\u00fc\u00dfe', "20270107", None], ["3", "Court", "20271231", "23:30"]]
+
+    def events(self, rows=None):
+        return [solution_calendar.event(k, title, day, clock, 60, "", "") for k, title, day, clock in (self.ROWS if rows is None else rows)]
+
+    def google(self, signed_in=True):
+        """A pretend Google with a client stored here, and somebody signed in."""
+        sys.path.insert(0, str(HERE.parents[2] / "tools" / "google"))
+        import fake_google
+        import google_e2e
+        httpd, state, base = fake_google.serve()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        folder = Path(tempfile.mkdtemp(prefix="solution-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        env = mock.patch.dict(os.environ, {"X64BASE_GOOGLE_STATE": str(folder), "X64BASE_GOOGLE_TEST_BASE": base, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1",
+                                           "TZ": "America/Los_Angeles", "SOLUTION_MEMBER": "member.derald", "SOLUTION_PASSWORD": ""})
+        env.start()
+        self.addCleanup(env.stop)
+        if not ENGINE:
+            self.skipTest("needs --engine")
+        said = solution_calendar.engine(ENGINE, ("member.derald", ""), ["GOOGLE STATUS"], 60)
+        if "logged in as" not in said or "http client : none" in said:
+            self.skipTest("member.derald has a password here, or this dottalkpp was built without an HTTP client")
+        if signed_in:
+            client = folder / "client.json"
+            client.write_text(json.dumps({"installed": {"client_id": fake_google.CLIENT_ID, "client_secret": fake_google.CLIENT_SECRET}}), encoding="utf-8")
+            lines = f"USER LOGIN member.derald\nGOOGLE CLIENT SET FROM {client}\nGOOGLE AUTH FOR CAL NOBROWSER WAIT 30\nQUIT\n"
+            run = subprocess.Popen([str(ENGINE)], cwd=solution.DATA, env={**os.environ, "DOTTALK_ALLOW_HOST_COMMANDS": "1", "DOTTALK_ALLOW_NETWORK": "1"},
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+            run.stdin.write(lines)
+            run.stdin.close()
+            said = ""
+            for line in run.stdout:
+                said += line
+                if "/o/oauth2/v2/auth?" in line:
+                    threading.Thread(target=google_e2e.browser, args=(line.strip(), "ok"), daemon=True).start()
+            run.stdout.close()
+            run.wait()
+            self.assertIn("calendar permission given", said)
+        return state
+
+    def put(self, rows=None):
+        calendar = solution_calendar.Calendar("case_calendar")
+        calendar.add("Case calendar", self.events(rows))
+        said = calendar.finish(ENGINE, TRIAL)
+        self.assertEqual(list(TRIAL.glob("google-*")), [])             # the rows do not stay behind
+        return said
+
+    def test_a_row_is_an_event(self):
+        """Written out by hand. A time past midnight ends the next day, and a day without a time has no end."""
+        self.assertEqual([r[1:4] for r in self.events()], [["Visit, Maple", "2027-01-06 15:30", "2027-01-06 16:30"], ['Report / "50%" && more & Gr\u00fc\u00dfe', "2027-01-07", ""],
+                                                           ["Court", "2027-12-31 23:30", "2028-01-01 00:30"]])
+        for row, words in ((["1", "A", None, None], "A has no day"), (["1", "A", "20270106", "3:30 pm"], "is not a time such as 15:30"), (["1", "", "20270106", None], "needs a key and a title"),
+                           (["1", "A" * 201, "20270106", None], "title can be 200 letters long")):
+            with self.subTest(words), self.assertRaisesRegex(solution_work.Refused, words):
+                self.events([row])
+        with self.assertRaisesRegex(solution_work.Refused, "the same key"):
+            solution_calendar.Calendar("x").add("x", self.events([self.ROWS[0], self.ROWS[0]]))
+
+    def test_nothing_goes_without_the_switch(self):
+        with mock.patch.dict(os.environ, {"SOLUTION_MEMBER": ""}), mock.patch.object(solution_calendar.subprocess, "run") as run:
+            with self.assertRaisesRegex(solution_work.Refused, "not started with -Google"):
+                self.put()
+            run.assert_not_called()
+
+    def test_the_password_is_not_repeated(self):
+        self.assertEqual(solution_calendar.told(". USER LOGIN: no secret1 for x\nother secret1\n", ("x", "secret1")), ["USER LOGIN: no ... for x"])
+        self.assertTrue(solution_calendar.wrong_login(("member.x", "a && QUIT")) and solution_calendar.wrong_login(("x y", "")))
+
+    def test_the_calendar_follows_the_rows(self):
+        google = self.google()
+        self.assertEqual(self.put(), ["Google calendar Case calendar (new): 3 added, 0 changed, 0 removed, 0 already right"])
+        there = next(iter(google.calendars.values()))["events"]
+        self.assertEqual(sorted(e["summary"] for e in there.values() if e.get("status") != "cancelled"), ["Court", 'Report / "50%" && more & Gr\u00fc\u00dfe', "Visit, Maple"])
+        self.assertEqual(self.put(), ["Google calendar Case calendar: 0 added, 0 changed, 0 removed, 3 already right"])
+        moved = [["1", "Visit, Maple", "20270108", "15:30"], self.ROWS[1]]
+        self.assertEqual(self.put(moved), ["Google calendar Case calendar: 0 added, 1 changed, 1 removed, 1 already right"])
+        self.assertEqual(self.put([]), ["Google calendar Case calendar: 0 added, 0 changed, 2 removed, 0 already right"])
+
+    def test_who_is_not_ready_is_told(self):
+        google = self.google(signed_in=False)
+        for member, words in (("member.nobody", "The login did not work"), ("member.derald", "no Google client yet")):
+            with self.subTest(words), mock.patch.dict(os.environ, {"SOLUTION_MEMBER": member}), contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertFalse(solution_calendar.ready(ENGINE))
+                self.assertIn(words, said.getvalue())
+        with self.assertRaisesRegex(RuntimeError, "not signed in"):
+            self.put()
+        with mock.patch.dict(os.environ, {"SOLUTION_MEMBER": "member.nobody"}), self.assertRaisesRegex(RuntimeError, "login did not work"):
+            self.put()
+        self.assertEqual(google.calendars, {})
+
+    def test_who_is_ready_is_told(self):
+        self.google()
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertTrue(solution_calendar.ready(ENGINE))
+        self.assertIn("Google is ready", said.getvalue())
+
+    def test_a_wrong_step_is_named(self):
+        for old, new, words in (
+                ("        title: [WHAT, TREE]\n", "", "needs title"),
+                ("        key: EVENT\n", "", "needs key"),
+                ("        day: DAY\n", "        day: WHAT\n", "it must be a day"),
+                ("        time: CLOCK\n", "        time: EVENT\n", "a text such as 15:30"),
+                ("        minutes: 60\n", "        minutes: 0\n", "from 1 to 1440"),
+                ("        name: Case calendar\n", "        name: \"{x}\"\n", "what the calendar is called"),
+                ("        from: AGENDA\n        key: EVENT\n        title: [WHAT, TREE]\n        day: DAY\n        time: CLOCK\n", "        from: CASES\n        title: NAME\n        day: OPENED\n", "NAME of CASES is covered"),
+                ("    - say:   Your calendar at Google", "    - store: {in: TREES, TREE: Elm}\n    - say:   Your calendar at Google", "calendar goes alone: put store in another form"),
+                ('calendar: "15:30 to 16:30 Visit, Maple"', 'calendar: ""', "calendar is words")):
+            with self.subTest(new):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, CALENDAR)).problems))
 
 
 class WhoIsWho(unittest.TestCase):

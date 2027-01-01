@@ -320,6 +320,8 @@ __pycache__/
 # nightly data.zip backup carries them. Rebuild script (tracked):
 # dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts
 /dottalkpp/data/metadata/reports/
+# one small record for each GOOGLE, M365 or CANVAS call (verb, status and counts)
+/dottalkpp/data/metadata/bbs/
 /dottalkpp/data/indexes/metadata/reports/
 
 # ---------------------------------------------------------------------------

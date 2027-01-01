@@ -77,9 +77,10 @@ All of these are Claude's, open to the owner.
 
 ## What could come next
 
-Order not decided. Recommended, smallest permission first:
+Order not decided by the owner. Recommended, smallest permission first:
 
-1. a step word in the solution file, so an app's own button runs `PUT CAL`
+1. done: the word `calendar` in the solution file, so an app's own button runs
+   `PUT CAL` (`dottalkpp/data/systems/solutions/README.md`)
 2. `GOOGLE SEND`, mail from one's own Gmail (`gmail.send`). `SMTP` sends mail today
 3. reading one's own calendar into a table (`calendar.events.readonly`)
 4. reading mail or Drive (restricted; only if an app needs it)

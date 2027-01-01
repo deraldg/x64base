@@ -32,6 +32,7 @@ from pathlib import Path
 from company_kit import app_desk
 from company_kit.steps import Refused, literal
 from solution_export import Files, rows_in
+from solution_calendar import Calendar, event
 from solution_paper import Papers, body_of
 from solution_send import Letters
 
@@ -169,6 +170,7 @@ class Desk(app_desk.Desk):
         files = Files((home if trial else self.app) / "out", office.data)       # a case is tried on a copy, and its files go away with it
         letters = Letters((home if trial else self.app) / "outbox")
         papers = Papers(self)
+        calendar = Calendar(self.app.parent.name)
         ask = lambda select: [[None if v == "<UNMATCHED>" else v for v in row] for row in office.data.ask(select, [q for q, _rows in noted])]  # noqa: E731
         for name, box in boxes.items():
             typed = self[name].strip() or box["if_empty"]
@@ -244,6 +246,17 @@ class Desk(app_desk.Desk):
                 if not rows:
                     raise Refused(words(step["none"]))
                 papers.add(words(about["title"]), body_of(about | dict(text=words(about["text"])), rows, spoken), len(rows))
+            elif "calendar" in step:
+                rows = ask(sql(step["select"]))
+                if len(rows) > MOST_ROWS:
+                    raise Refused(f"That is {len(rows)} events, and a button can put {MOST_ROWS} on a calendar")
+                events = []
+                for row in rows:
+                    of = {head: value(v or "", kind, head, 1e15) for v, kind, head in zip(row, step["kinds"], step["heads"])}
+                    joined = {w: ", ".join(spoken(of[c], dict(zip(step["heads"], step["kinds"]))[c]) for c in cols if of[c] is not None) for w, cols in step["used"].items()}
+                    day = of[step["used"]["day"][0]]
+                    events.append(event(joined["key"], joined["title"], day and re.sub(r"\D", "", day)[:8], joined["time"], step["minutes"], joined["place"], joined["note"]))
+                calendar.add(step["calendar"], events)
             elif "send" in step:
                 to = words(step["send"]) if "{" not in step["send"] or hole(HOLE.fullmatch(step["send"])) else ""
                 if not to:
@@ -301,8 +314,9 @@ class Desk(app_desk.Desk):
                         raise Refused(f"There is already one with the number {twice[1]}") from None
                     raise
             if office.data.only_try:
-                return ["Only tried. Nothing was written. It would do this:", "", *said, *(f"{rows_in(n)}: {name}" for _part, name, n in files.made), *(f"Letter to {to}" for _draft, to in letters.made), *(line for *_, line in papers.made)]
-            return said + files.finish() + letters.finish() + papers.finish()
+                return ["Only tried. Nothing was written. It would do this:", "", *said, *(f"{rows_in(n)}: {name}" for _part, name, n in files.made), *(f"Letter to {to}" for _draft, to in letters.made), *(line for *_, line in papers.made), *calendar.lines()]
+            at_google = calendar.keep(home / "calendar") if trial else calendar.finish(os.environ.get("UIDEF_ENGINE", ""), home)
+            return said + files.finish() + letters.finish() + papers.finish() + at_google
         finally:
             files.drop()
             letters.drop()

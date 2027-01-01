@@ -273,6 +273,10 @@ input:
     boxes:
       SINCE: {ask: First day, type: date}
       UNTIL: {ask: Last day, type: date, if_empty: today}
+  GOOGLE:
+    title: To my Google calendar
+    button: Put it on my Google calendar
+    about: Puts this list, and nothing else, on a calendar of its own in your Google account. It works only when the app was started with -Google.
 
 choices:
   FREE_TREES:   SELECT t.TREE AS TREE FROM TREES t LEFT JOIN CASES c ON c.TREE = t.TREE WHERE c.OPENED IS NULL ORDER BY TREE
@@ -492,6 +496,16 @@ process:
         add up: [MINUTES, MILES]
         else: Nothing was done between {SINCE} and {UNTIL}
     - say:   "{hours} hours and {miles} miles"
+  GOOGLE:
+    - calendar:
+        name: Case calendar
+        from: AGENDA
+        key: EVENT
+        title: [WHAT, TREE]
+        day: DAY
+        time: CLOCK
+        minutes: 60
+    - say:   Your calendar at Google and this list are the same now
 
 # ---- OUTPUT: what we want to know. The first one is what the app opens on
 output:
@@ -555,11 +569,27 @@ output:
     select: >
       SELECT e.EVENT AS EVENT, e.DONE AS DONE, k.NAME AS WHAT, m.TREE AS TREE, e.MINUTES AS MINUTES, e.MILES AS MILES
       FROM EVENTS e JOIN KINDS k ON k.KIND = e.KIND LEFT JOIN CASES m ON m.CASE_NO = e.CASE_NO WHERE e.DONE IS NOT NULL ORDER BY DONE DESC, EVENT DESC
+  AGENDA:
+    title: For my Google calendar
+    about: Every line here, and not a word more, goes to Google when you press the button. Trees, and no names
+    buttons: [GOOGLE]
+    columns:
+      EVENT: [whole, Number]
+      DAY:   [date, Day]
+      CLOCK: [text 5, Starts at]
+      WHAT:  [text 20, What]
+      TREE:  [text 10, Case]
+    select: >
+      SELECT e.EVENT AS EVENT, e.DAY AS DAY, e.CLOCK AS CLOCK, k.NAME AS WHAT, m.TREE AS TREE
+      FROM EVENTS e JOIN KINDS k ON k.KIND = e.KIND LEFT JOIN CASES m ON m.CASE_NO = e.CASE_NO WHERE e.DONE IS NULL ORDER BY DAY, CLOCK, EVENT
 
 # ---- TRY: cases, with the answer we expect. They run in order, on a copy
 try:
   # what it opens with: a visit and a meeting at the same time, and a child who was not seen for 35 days
   - {see: COMING, rows: 4}
+  # what would go to Google. A case sends nothing
+  - {see: AGENDA, rows: 4}
+  - {do: GOOGLE, get: done, because: "Case calendar, 4 events", calendar: "15:30 to 16:30 Visit, Maple"}
   - {see: COMING, where: {EVENT: 6}, shows: {WHAT: Visit, SHOWN: 3:30 pm, DAYS: 5, WATCH: SAME TIME}}
   - {see: COMING, where: {EVENT: 5}, shows: {WHAT: Report due, WATCH: ""}}
   - {see: MINE, where: {TREE: Cedar}, shows: {LAST: today-35, SEE_BY: today-5, STATE: VISIT LATE}}

@@ -44,6 +44,7 @@ import uidef  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.app_maker import App, as_json, table_csv  # noqa: E402
 from company_kit.steps import literal  # noqa: E402
+import solution_calendar  # noqa: E402
 import solution_import  # noqa: E402
 import solution_send  # noqa: E402
 from solution_paper import words_of  # noqa: E402
@@ -299,6 +300,7 @@ class Solution:
         # ---- input and process
         self.checks = 0         # how many reasons to refuse the file gives
         self.forms, self.plan, process = {}, {}, self.part(doc, "process", "process")
+        self.calendar = ""                              # the form that fills a calendar at Google
         self.approvals, self.changes = {}, []           # what approve guards, and every other change the words make: (form, word, table, column, value)
         for name in process:
             if name not in forms:
@@ -493,7 +495,7 @@ class Solution:
         if not isinstance(case, dict) or ("do" in case) == ("see" in case):
             self.say(where, "needs either do (a form) or see (an output)")
         elif "do" in case:
-            self.only(case, ("do", "as", "with", "get", "because", "same as", "letter", "paper"), where)
+            self.only(case, ("do", "as", "with", "get", "because", "same as", "letter", "paper", "calendar"), where)
             if case["do"] not in self.plan:
                 self.say(where, f"input has no form {case['do']}")
             elif extra := set(self.part(case, "with", where)) - set(self.plan[case["do"]]["boxes"]):
@@ -513,6 +515,8 @@ class Solution:
                 self.say(where, "letter is words that must be in a letter. The form must be done, and put it in the outbox")
             if "paper" in case and (case.get("get") != "done" or not isinstance(case["paper"], str) or not case["paper"]):
                 self.say(where, "paper is words that must be on a printed paper. The form must be done, and make one")
+            if "calendar" in case and (case.get("get") != "done" or not isinstance(case["calendar"], str) or not case["calendar"]):
+                self.say(where, "calendar is words that must be among the events for the calendar. The form must be done, and have some")
             if case.get("get") == "refused" and not case.get("because"):
                 self.say(where, "a refusal needs a because: words of the sentence you expect, or it may be refused for another reason")
         else:
@@ -739,9 +743,13 @@ def try_cases(s, maker, program):
                 if "paper" in case and ok:
                     ok = any(" ".join(case["paper"].split()) in text for text in papers)
                     rest += ". A paper says" + ("" if ok else " not") + f": {case['paper']}" + ("" if ok else f". The papers are: {' / '.join(papers) or 'none'}")
-                if got != "done" and (made or letters or papers):
-                    ok, rest = False, rest + ". It left a file, a letter or a paper behind"
-                for folder in ("out", "outbox", "papers"):                # each case starts with empty folders
+                dates = [" ".join(p.read_text(encoding="utf-8").split()) for p in sorted((home / "calendar").glob("*"))]
+                if "calendar" in case and ok:
+                    ok = any(" ".join(case["calendar"].split()) in text for text in dates)
+                    rest += ". The calendar says" + ("" if ok else " not") + f": {case['calendar']}"
+                if got != "done" and (made or letters or papers or dates):
+                    ok, rest = False, rest + ". It left a file, a letter, a paper or events behind"
+                for folder in ("out", "outbox", "papers", "calendar"):                # each case starts with empty folders
                     shutil.rmtree(home / folder, ignore_errors=True)
                 tell(ok, f"case {n}: {case['as'] + ' does ' if 'as' in case else ''}{' '.join(p for p in (case['do'], ', '.join((case.get('with') or {}).values())) if p)}: {got}. {rest}", f"you expected {case['get']}" + (f", because: {case['because']}" if case.get("because") else ""))
             else:
@@ -770,6 +778,7 @@ def main() -> int:
     ap.add_argument("--as", dest="who", metavar="PERSON", help="only say whether this person can be played. Only an app with practice: yes allows it")
     ap.add_argument("--send", action="store_true", help="show each letter in the outbox of the app, and send the ones a person says yes to")
     ap.add_argument("--to-me", action="store_true", help="with --send: a trial. They go to your own mailbox, and stay in the outbox")
+    ap.add_argument("--google", action="store_true", help="only ask whether a login and a sign-in at Google are there, and sign in when not. Sends nothing")
     ap.add_argument("--engine", type=Path, help="the dottalkpp program")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # a name may have letters the console cannot show
@@ -798,6 +807,11 @@ def main() -> int:
             return 2
         return solution_send.outbox(path.parent / "app", a.engine.resolve(), a.to_me)
     s = Solution(path)
+    if a.google:
+        if not s.calendar:
+            print(f"{a.name} has no calendar for Google in its solution.yaml, so start it without -Google")
+            return 2
+        return 0 if solution_calendar.ready(a.engine.resolve()) else 1
     if s.problems:
         print(f"{a.name}: {len(s.problems)} to fix in solution.yaml")
         for p in s.problems:

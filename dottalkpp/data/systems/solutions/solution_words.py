@@ -15,7 +15,8 @@
     - say: "{title} is lent"
 
 Evaluations and processing (find, choose, total, calculate, decide, check) write nothing. The tasks (store, save, transfer, remove, run) are
-noted, seen by every step after them, and written at the end, all of them or none. export makes a file, paper a page to print and send a letter in the outbox, at the end too. repeat does steps for each row of a table, and split
+noted, seen by every step after them, and written at the end, all of them or none. export makes a file, paper a page to print and send a letter in the outbox, at the end too, and calendar
+puts rows on a Google calendar. repeat does steps for each row of a table, and split
 spreads an amount over rows. decide gives one of two words, or does one of two lists of steps. say comes last. README.md has a table of them.
 
 Every name is looked up in the tables of the solution, and every value must be of its column's kind, so a slip is named before anything runs.
@@ -31,7 +32,7 @@ from solution_send import ADDRESS, one_line
 from solution_work import COMPARE, HOLE, day_of, tree_of
 
 FIRST = ("find", "choose", "total", "calculate", "decide", "check")
-TASKS = ("store", "save", "transfer", "remove", "approve", "export", "paper", "send", "run")
+TASKS = ("store", "save", "transfer", "remove", "approve", "export", "paper", "send", "calendar", "run")
 AGAIN = ("repeat", "split")                 # these and decide hold steps of their own
 WORDS = (*FIRST, *TASKS, *AGAIN, "say")
 ELSEWHERE = {"pick": "a person picks in a box: write pick in the box, under input", "sort": "rows are sorted in a choice or an output, with ORDER BY",
@@ -60,12 +61,15 @@ class Rules:
         self.s, self.where = solution, f"process, {form}"
         self.boxes, self.kinds = boxes, {b: "text" if v["kind"] == "check" else v["kind"] for b, v in boxes.items()}
         self.every, self.steps, self.said, self.hidden, self.checks = dict(self.kinds), [], None, 0, 0      # every: also the words of steps inside others
+        self.met = set()                        # the words of this form
         self.deep = 0                           # how many decides we are in
         if solution.people:                     # {me}: the person who is signed in
             self.kinds["me"] = self.every["me"] = kind_of(solution.tables[solution.people["table"]]["cols"][0][1])
 
     def read(self, steps):
         self.each(steps, f"{self.where}, step ")
+        if "calendar" in self.met and (more := sorted(self.met & {*TASKS, *AGAIN} - {"calendar"})):       # when Google says no, nothing here may be half done
+            self.s.say(self.where, f"calendar goes alone: put {', '.join(more)} in another form")
         if not self.said:
             self.s.say(self.where, "has no say: what the form tells when it is done")
         return dict(steps=self.steps, say=self.said if isinstance(self.said, str) else "", kinds=self.every)
@@ -84,6 +88,7 @@ class Rules:
                     raise Slip("say is the last step")
                 if not isinstance(about, str if word == "say" else (dict, str) if word == "run" else dict):
                     raise Slip("needs a sentence" if word == "say" else "needs names with something after each, in { }")
+                self.met.add(word)
                 self.checks += word in ("check", "transfer", "split", "approve")
                 if word in AGAIN or word == "decide" and "if" in about:
                     getattr(self, word)(about, f"{at}, {word}, ")
@@ -641,6 +646,41 @@ class Rules:
             raise Slip("to is one mail address, or one name in { } with a text, such as {mail}")
         self.steps.append(dict(send=to, subject=one_line(self.text(about["subject"])), text="\n".join(self.text(line) if line.strip() else "" for line in self.plain(about["text"]).strip().splitlines()),
                                none=self.text(about["else"]) if "else" in about else "There is no address to write to"))
+
+    def calendar(self, about):
+        """Rows of a table or an output on a Google calendar. solution_calendar.py hands them to the engine's GOOGLE command."""
+        if extra := self.names(about, ("name", "from", "title", "day"), ("key", "time", "minutes", "place", "note", "where")):
+            raise Slip(f"does not know {', '.join(extra)}")
+        if not isinstance(about["name"], str) or not re.fullmatch(r"[^{}|\n&%\"]{1,100}", about["name"]):
+            raise Slip("name is what the calendar is called at Google: up to 100 letters, without { } | & % and \"")
+        if self.s.calendar:
+            raise Slip(f"the form {self.s.calendar} has one already. A solution fills one calendar, and two forms would take out what the other put there")
+        table = about["from"]
+        name, columns, key = self.source(table)
+        key = about.get("key") or key
+        if not key:
+            raise Slip("needs key: the column that tells the events apart and never changes")
+        listed = lambda w: about[w] if isinstance(about.get(w), list) else [about[w]] if w in about else []  # noqa: E731
+        used = dict(key=[key], title=listed("title"), day=[about["day"]], time=listed("time"), place=listed("place"), note=listed("note"))
+        for cols in used.values():
+            for col in cols:
+                self.column(columns, col, table)
+        for word in ("day", "time"):
+            if len(used[word]) > 1:
+                raise Slip(f"{word} is one column")
+        self.may_read([c for cols in used.values() for c in cols], table)
+        if columns[about["day"]] not in ("date", "any"):
+            raise Slip(f"day: {about['day']} is {columns[about['day']]}, and it must be a day")
+        if used["time"] and columns[used["time"][0]] not in ("text", "any"):
+            raise Slip(f"time: {used['time'][0]} is {columns[used['time'][0]]}, and it must be a text such as 15:30")
+        minutes = about.get("minutes", "60")
+        if not re.fullmatch(r"[1-9]\d{0,3}", str(minutes)) or int(minutes) > 1440:
+            raise Slip("minutes is how long an event with a time takes, from 1 to 1440")
+        rows = self.rows(about, table, columns, None)[0]
+        heads = list(dict.fromkeys(c for cols in used.values() for c in cols))
+        self.s.calendar = self.where[9:]
+        self.steps.append(dict(calendar=about["name"], select=self.select(", ".join(heads), name, rows, f" ORDER BY {about['day']}, {key}"), heads=heads, kinds=[columns[c] for c in heads],
+                               used=used, minutes=int(minutes)))
 
     def run(self, about):
         """A statement of SQL, for what the words cannot say."""
