@@ -37,3 +37,5 @@ Journal_ID,Entry_Date,Account_ID,Description,Debit,Credit,Source_Module,Source_R
 36,2026-03-31,16,Pay V1 has not in its books,5889.77,0,FINANCE,CATCH-PAY,2026-03,1
 37,2026-03-31,15,Pay V1 has not in its books,0,18429.26,FINANCE,CATCH-PAY,2026-03,1
 38,2026-03-31,1,Pay V1 has not in its books,0,36598.52,FINANCE,CATCH-PAY,2026-03,1
+39,2026-03-31,1,The owners put money in,193078.77,0,FINANCE,CATCH-BANK,2026-03,1
+40,2026-03-31,7,The owners put money in,0,193078.77,FINANCE,CATCH-BANK,2026-03,1

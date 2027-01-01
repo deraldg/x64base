@@ -1,0 +1,11 @@
+Tax_Rate_ID,Tax_Area_ID,Tax_Office_ID,Tax_Name,Rate,Resale_Free,From_Date,Source
+1,2,1,Washington state sales tax,6.5,1,2026-01-01,https://dor.wa.gov/taxes-rates/sales-use-tax-rates
+2,2,1,Seattle local sales tax,4.05,1,2026-01-01,https://dor.wa.gov/taxes-rates/sales-use-tax-rates
+3,3,1,Washington state sales tax,6.5,1,2026-01-01,https://dor.wa.gov/taxes-rates/sales-use-tax-rates
+4,3,1,Tacoma local sales tax,3.8,1,2026-01-01,https://dor.wa.gov/taxes-rates/sales-use-tax-rates
+5,3,1,Tacoma local sales tax,3.9,1,2026-04-01,https://dor.wa.gov/taxes-rates/sales-use-tax-rates
+6,3,1,Tacoma local sales tax,4.0,1,2026-07-01,https://dor.wa.gov/taxes-rates/sales-use-tax-rates
+7,4,1,Washington state sales tax,6.5,1,2026-01-01,https://dor.wa.gov/taxes-rates/sales-use-tax-rates
+8,4,1,Spokane local sales tax,2.6,1,2026-01-01,https://dor.wa.gov/taxes-rates/sales-use-tax-rates
+9,5,2,GST,5.0,0,2026-01-01,https://www.canada.ca/en/revenue-agency GST/HST guide RC4027
+10,5,3,BC PST,7.0,1,2026-01-01,https://www2.gov.bc.ca Small Business Guide to PST

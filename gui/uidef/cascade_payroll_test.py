@@ -125,7 +125,7 @@ else:
         def agrees(when):
             """The books, and what the papers add up to, of every account."""
             got = [r for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if abs(r[5]) > .004]
-            check(not got and len(ask(g.VIEWS["v_Books_Match"][2])[0]) == 12, f"books and papers agree {when}", got)
+            check(not got and len(ask(g.VIEWS["v_Books_Match"][2])[0]) == 13, f"books and papers agree {when}", got)
 
         slip = lambda who, start="2026-03-16": ask(f"SELECT Payroll_ID, Hours_Regular, Hours_OT, Gross_Pay, Net_Pay FROM CASCADE_Payroll_Runs WHERE Employee_ID = {who} AND Period_Start = '{start}'")[0]  # noqa: E731
         agrees("at the start")
@@ -268,7 +268,7 @@ else:
         (home / "check.dts").write_text("\n".join([f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [
             f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"]) + "\n", encoding="utf-8")
         said = subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
-        check("OK: 17 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
+        check("OK: 18 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
 
         ask(change=[("UPDATE CASCADE_Pay_Lines SET Amount = Amount + 1 WHERE Pay_Line_ID = 1", 1)])
         names = sorted({b[3] for f in (*dict(g.MENUS)["H&uman resources"], *dict(g.MENUS)["Pa&yroll"]) for b in g.FORMS[f][5] if b[3]})

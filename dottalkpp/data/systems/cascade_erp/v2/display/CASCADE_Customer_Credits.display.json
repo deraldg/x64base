@@ -95,6 +95,16 @@
    }
   },
   {
+   "name": "Tax_Amount",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Tax amount",
+    "domain": "MONEY"
+   }
+  },
+  {
    "name": "Amount_Used",
    "type": "N",
    "length": 20,
@@ -167,6 +177,16 @@
    "decimals": 6,
    "display": {
     "caption": "Books total",
+    "domain": "MONEY"
+   }
+  },
+  {
+   "name": "Books_Tax",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Books tax",
     "domain": "MONEY"
    }
   },

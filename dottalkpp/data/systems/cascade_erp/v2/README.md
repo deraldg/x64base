@@ -19,12 +19,13 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Quality | tests, results | nonconformances, corrective actions |
 | Maintenance | | equipment, maintenance plans, maintenance jobs |
 | Human resources (HR) | departments, employees, job history, time cards, time off, training, people's shifts | positions |
-| Finance | accounts, journal, entries, months, posting rules | budgets, bank accounts, fixed assets |
+| Finance | accounts, journal, entries, months, posting rules | budgets, fixed assets |
 | Payroll | pay periods, pay slips and their lines, pay rates, deductions, pay rules, payroll taxes, payroll services | |
 | Scheduling | the calendar: shifts of people, times of jobs, training | |
 | Projects | | projects, tasks |
 | Customer service | | service cases, service contracts |
 | Company setup | companies, sites, warehouses, currencies, exchange rates | |
+| Bank and sales tax | bank accounts, statements and their lines, tax offices, areas, rates, permits, tax paid over | |
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
@@ -37,6 +38,8 @@ Oregon asks for. **Entries in the books** has every entry line by line, and **Bo
 puts what the books say of purchasing, sales, production, stock differences and payroll beside what their papers add up to, for each company in its own money: the difference must be 0.
 **Books of each company** has what each account stands at, **All companies together** adds them up in our money at the newest rate, **Owed in other currencies** says what open foreign invoices
 are worth now and what they were booked at, and **Goods between our companies** has what one of them owes another.
+**Bank and books** puts each bank account beside the books, and what neither explains must be 0. **Bank and books, what is open** lists what only one of the two has. **Payments, and what they were for** has each
+payment with its invoices, and **Sales tax, and the limits** says how near each company is to having to collect somewhere.
 
 ## Supply chain
 
@@ -69,7 +72,7 @@ The second one (owner "next", 2026-12-31). Its five steps are buttons on its tab
 4. **Enter a vendor's invoice**: for an order, due by the vendor's terms, compared with the goods we accepted.
 5. **Pay a vendor**: all or part. It refuses to pay for goods that did not come, unless "Pay it anyway" is ticked.
 
-The rules are in `scripts/cascade_purchasing.py`. Goods that go back to the vendor are under Returns and credits below. What it does not do: limit what a person may approve, take in something nobody ordered, pay several invoices with one check, send money, or settle a
+The rules are in `scripts/cascade_purchasing.py`. Goods that go back to the vendor are under Returns and credits below. What it does not do: limit what a person may approve, take in something nobody ordered, send money, or settle a
 difference between an invoice and the goods. V1's own rows do not all agree: of the order lines it says were received, 10 and 12 have no receiving row, so
 "Orders and invoices" shows their goods as not accepted.
 
@@ -86,8 +89,8 @@ The third one (2027-01-01). Its four steps are buttons on its tabs and rows of t
 3. **Invoice a customer**: what was shipped and not invoiced yet, due by the customer's terms.
 4. **A customer has paid**: all or part. An order that is shipped, invoiced and paid is closed.
 
-The rules are in `scripts/cascade_sales.py`. What it does not do: work out sales tax, reserve stock for an order,
-take one payment for several invoices, or print the invoice. Goods that come back are under Returns and credits below. Quotes are still a stub. V1 invoiced orders 1, 3 and 5 before they were
+The rules are in `scripts/cascade_sales.py`. Sales tax, and one payment for several invoices, are under Bank and sales tax below. What it does not do: reserve stock for an order,
+or print the invoice. Goods that come back are under Returns and credits below. Quotes are still a stub. V1 invoiced orders 1, 3 and 5 before they were
 shipped, so those have nothing to invoice when their goods leave.
 
     python gui/uidef/cascade_sales_test.py <dottalkpp>     every form on a copy, refusals too (about 10 seconds)
@@ -264,6 +267,51 @@ for several lines, or send money. V1's own list of overdue invoices does not sho
 
     python gui/uidef/cascade_returns_test.py <dottalkpp>     every form on a copy, refusals too, in dollars and euros (about a minute)
 
+## Bank and sales tax
+
+The money side (owner "yes", 2027-01-01, to sales tax, one payment over several invoices, and matching the bank statement).
+
+**Sales tax.** Cascade is in Oregon, which has none, so what counts is where the customer is:
+
+1. **Say how a customer is taxed**: the area they are in, their permit when they buy to sell again, or that they are exempt.
+2. **Start to collect sales tax** for a tax office, from a day on, company by company. Until then no tax is asked there, and the sample starts so.
+3. **Write down a sales tax rate** when one changes, or that somebody looked and nothing did.
+4. **Pay sales tax over** to an office for all days until one: by area and rate, with the day it is due.
+
+- **It says when we must start.** Every sale is counted where the customer is, taxed or not, and each invoice says how near the office's limit is, and warns from 80 % on.
+- **An old rate is never used in silence.** An area says until when its rates were looked up. After that day an invoice waits until somebody looks again.
+- **Each line says why.** An invoice keeps each tax with its rate, or why there is none: an exempt customer, a permit and its number, or a place we do not collect for.
+- **A permit that ran out is noticed.** From the next day on that customer is taxed. Canada's GST is asked from a reseller too, and British Columbia's tax is not.
+- **A credit gives its tax back**, at the rates the invoice had.
+
+**One payment over several invoices.** In Sales and in Purchasing:
+
+1. **One payment for several invoices**, from a customer. Name the invoices, or only the amount: it finds the one set of open invoices that comes to exactly that. When there is none, the oldest due ones come first, and it says so.
+2. **Use money we keep for a customer**: what came over the invoices can be kept, used later, or paid back. It counts in their credit limit.
+3. **Pay a vendor several invoices at once**: those you choose, or all that are due until a day. An invoice for goods that did not come is left out, and it says why.
+
+For a payment in other money, give what the bank has, and the rest is an exchange difference.
+
+**Bank statements.** A file that you downloaded from the bank. The app goes on no network and keeps four digits of an account's number:
+
+1. **Bring in a bank statement**: OFX or QFX, CSV, or camt.053. It is taken whole or not at all: what was there plus the lines must be what the bank has, to the cent. Files may overlap.
+2. It matches by itself, and **Match a bank account by itself** does so again: by our check's or the payment's number, by the amount when only one fits, or by one day's money in one deposit.
+3. **Say what a bank line is** when the books do not have it: who paid, whom we paid, a charge, or interest. That writes the payment with the bank's day and amount, and matches it in the same commit. Nothing is typed twice.
+4. **Match a bank line by hand**, with up to three entries and a small difference, or **undo a match**.
+5. **Finish a bank statement**: only when the bank and the books explain each other to the cent. After that it does not change.
+
+- **It never guesses.** When two things fit, it says so and leaves the line to you. For a line that is not in the books it says who it looks like, and for which invoices.
+- **A check that was cashed for another amount than we wrote is shown**, and not matched.
+
+The sample `v2/samples/april-2026.ofx` has five lines, and is used when no file is named.
+
+The rules are in `scripts/cascade_tax.py`, `cascade_payments.py`, `cascade_statement.py` (the files) and `cascade_bank.py`. What they do not do: tax some goods otherwise than others, or freight; look an address up; know a county's or a city's limits apart;
+work out the tax on what we buy, or take the GST we paid off the GST we owe; file a return; take off a discount for paying early; send money or talk to a bank; keep a bank account in other money than its company's books; or match one entry with several
+bank lines. The rates of Washington and British Columbia are real ones of 2026, looked up on 2027-01-01, each with its source in its row; **have an accountant confirm the rates, the limits and who must collect before real use**. The two
+banks, their balances and the sample statement are made up, and so is that everything before April 1, 2026 is settled at the bank.
+
+    python gui/uidef/cascade_money_test.py <dottalkpp>     every form on a copy, refusals too, and the files that banks send (about 90 seconds)
+
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
 it: no form does a step with it, no rule checks it, and nothing is posted from it. Its
@@ -273,7 +321,7 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management, two of Payroll, returns and credits, and goods between two companies post to the ledger, in the same commit as their papers:
+**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management, two of Payroll, returns and credits, goods between two companies, sales tax and the bank post to the ledger, in the same commit as their papers:
 
 | Step | Debit | Credit | How much |
 | --- | --- | --- | --- |
@@ -281,7 +329,7 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | Enter a vendor's invoice | 2050 Goods Not Yet Invoiced | 2000 Accounts Payable | what the vendor asks |
 | Pay a vendor | 2000 Accounts Payable | 1000 Cash | what we pay |
 | Send a customer's goods | 5000 Cost of Goods Sold | 1200 Inventory | the goods at their standard cost |
-| Invoice a customer | 1100 Accounts Receivable | 4000 Sales Revenue | what we ask |
+| Invoice a customer | 1100 Accounts Receivable | 4000 Sales Revenue, and 2200 Sales Tax Owed for the tax | what we ask |
 | A customer has paid | 1000 Cash | 1100 Accounts Receivable | what came in |
 | Give a work order its parts | 1300 Work In Process | 1200 Inventory | the parts at their standard cost |
 | Goods are finished | 1200 Inventory, and 5200 Materials Expense for scrap | 1300 Work In Process, and the rest 5300 Manufacturing Overhead | the pieces at their standard cost, and the parts in them |
@@ -289,7 +337,7 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | Approve and pay | 5300 Manufacturing Overhead for hours on work orders, 5100 Payroll Expense for other pay, and 5150 Company Payroll Taxes | 1000 Cash for what people get, and 2100 Payroll Taxes Owed for the rest. With a service, all of it 1000 Cash | the pay slips |
 | Pay a payroll tax | 2100 Payroll Taxes Owed | 1000 Cash | that tax |
 | Returned goods are here | 1200 Inventory, and 5200 Materials Expense for scrap | 5000 Cost of Goods Sold | what they cost when they left |
-| Give a customer credit | 4100 Returns and Credits | 1100 Accounts Receivable | the price they paid, less what we keep |
+| Give a customer credit | 4100 Returns and Credits, and 2200 Sales Tax Owed for the tax | 1100 Accounts Receivable | the price they paid, less what we keep |
 | A credit is paid back | 1100 Accounts Receivable | 1000 Cash | what we pay |
 | Send goods back to a vendor | 2050 Goods Not Yet Invoiced | 1200 Inventory | the goods at the order's prices. Nothing for goods rejected at the door |
 | Enter a vendor's credit | 2000 Accounts Payable | 2050 Goods Not Yet Invoiced | what the vendor gives back |
@@ -297,6 +345,10 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | Invoice from a vendor, or a payment or credit either way, in another currency | 5500 Exchange Differences when it is a loss | the same account when it is a gain | what the rate did since the paper before it |
 | Goods leave for another company of ours | 1150 Owed by Our Companies | 1200 Inventory | standard cost, in the sender's money |
 | They arrive | 1200 Inventory | 2150 Owed to Our Companies | the same cost, in the receiver's money that day |
+| Money kept for a customer is paid back | 1100 Accounts Receivable | 1000 Cash | what we pay. Keeping it is part of the payment's own entry, and using it on an invoice posts nothing |
+| Pay sales tax over | 2200 Sales Tax Owed | 1000 Cash | what was collected, less what credits gave back |
+| A charge of the bank | 5600 Bank Charges | 1000 Cash | what the bank took |
+| Interest | 1000 Cash | 4200 Interest Earned | what the bank paid |
 
 Each goes through `GLPOST()` of `scripts/cascade_erp_gl.dts`, so an entry balances, a closed month refuses it, and a refusal leaves the papers as they
 were. "Try it, save nothing" shows the entry. Finance has the entries, the months (2026 and 2027) and **Posting rules**, which say which account
@@ -304,7 +356,7 @@ each kind of posting uses: change a row there, and the next step uses it. Purcha
 makes a difference in account 1300.
 Goods come in at the order's price and leave at standard cost, so where the two differ account 1200 keeps the difference: nothing settles it yet.
 
-V2 adds to V1's books accounts 1150, 2050, 2100, 2150, 4100, 5150, 5400 and 5500, and four entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales, `CATCH-MAKE` for production and `CATCH-PAY` for payroll. V1's books have only some of
+V2 adds to V1's books accounts 1150, 2050, 2100, 2150, 2200, 4100, 4200, 5150, 5400, 5500 and 5600, and five entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales, `CATCH-MAKE` for production, `CATCH-PAY` for payroll, and `CATCH-BANK`, made-up money of the owners that brings Cash to the $150,000.00 that the sample bank has. V1's books have only some of
 them, and the entries add the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. `CATCH-SALES` also takes back the cost of V1's order 1, which was in the books
 before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.

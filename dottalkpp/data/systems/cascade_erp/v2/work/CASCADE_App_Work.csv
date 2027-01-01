@@ -29,6 +29,91 @@ PAID,20,AMOUNT,How much,number,,,,,In the invoice's money. Leave it empty for al
 PAID,30,METHOD,How,choice,C_Paid_By,,,,Leave it empty for ACH
 PAID,40,NUMBER,Reference,text,,,,,Leave it empty for the next one
 PAID,50,DAY,Day,date,,,,,Leave it empty for the day it is due
+PAIDMANY,0,,One payment for several invoices,,,,It is here,,"A customer paid several invoices at once. When you name none, it finds the ones that come to this amount, else takes the oldest due ones first."
+PAIDMANY,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,Y,
+PAIDMANY,20,AMOUNT,How much,number,,,,,Leave it empty for all of the invoices you choose
+PAIDMANY,30,BILL1,For invoice,choice,C_Due,,,,"Leave these empty, and it finds them"
+PAIDMANY,40,BILL2,And,choice,C_Due,,,,
+PAIDMANY,50,BILL3,And,choice,C_Due,,,,
+PAIDMANY,60,METHOD,How,choice,C_Paid_By,,,,Leave it empty for ACH
+PAIDMANY,70,NUMBER,Reference,text,,,,,Leave it empty for the next one
+PAIDMANY,80,DAY,Day,date,,,,Y,
+PAIDMANY,90,KEEP,Keep the rest for them,check,,,,,When more came than the invoices ask for
+PAIDMANY,100,BANKAMT,The bank has,number,,,,,Only for other money than the company's own
+PAIDMANY,110,FIRM,Paid to,choice,C_Companies,,,,Only when they owe several of our companies
+KEPT,0,,Use money we keep for a customer,,,,Do it,,"Takes it off an invoice of theirs, or writes down that it was paid back. It sends no money."
+KEPT,10,KEPT,Money of,choice,C_Kept,Receipt_ID,,Y,
+KEPT,20,INVOICE,On invoice,choice,C_Due,,,,Leave it empty to pay all of it back
+KEPT,30,AMOUNT,How much,number,,,,,Leave it empty for all that fits
+KEPT,40,METHOD,How,choice,C_Paid_By,,,,When it is paid back. Leave it empty for ACH
+KEPT,50,NUMBER,Reference,text,,,,,Leave it empty for the next one
+KEPT,60,DAY,Day,date,,,,Y,
+PAYMANY,0,,Pay a vendor several invoices at once,,,,Pay them,,"One check or transfer, and one entry in the books. It sends no money."
+PAYMANY,10,VENDOR,Vendor,choice,C_Vendors,Vendor_ID,,Y,
+PAYMANY,20,UNTIL,All that is due until,date,,,,,Or choose the invoices
+PAYMANY,30,BILL1,Invoice,choice,C_Owed,,,,
+PAYMANY,40,BILL2,And,choice,C_Owed,,,,
+PAYMANY,50,BILL3,And,choice,C_Owed,,,,
+PAYMANY,60,METHOD,How,choice,C_Methods,,,,Leave it empty for a check
+PAYMANY,70,NUMBER,Check number,text,,,,,Leave it empty for the next one
+PAYMANY,80,DAY,Day,date,,,,,Leave it empty for the day above
+PAYMANY,90,ANYWAY,Pay it anyway,check,,,,,Also for goods that did not come
+PAYMANY,100,BANKAMT,The bank has,number,,,,,Only for other money than the company's own
+PAYMANY,110,FIRM,Paid by,choice,C_Companies,,,,Only when several of our companies owe them
+COLLECT,0,,Start to collect sales tax,,,,We collect it,,"A company of ours is registered with a tax office. From that day on, its invoices there have sales tax."
+COLLECT,10,OFFICE,For,choice,C_Tax_Offices,Tax_Office_ID,,Y,
+COLLECT,20,FIRM,Company,choice,C_Companies,,,,Leave it empty for the first company
+COLLECT,30,DAY,From,date,,,,Y,
+COLLECT,40,NUMBER,The number they gave us,text,,,,,
+COLLECT,50,OFTEN,Paid over,text,,,,,MONTHLY or QUARTERLY. They say which. Leave it empty for monthly
+TAXED,0,,Say how a customer is taxed,,,,Write it down,,"Where a customer is, and whether they buy to sell again. Invoices that are there do not change."
+TAXED,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,Y,
+TAXED,20,AREA,Is in,choice,C_Tax_Areas,,,,Leave it empty for where they are now
+TAXED,30,PERMIT,Their permit to sell again,text,,,,,Empty: they pay sales tax. Keep a copy of it
+TAXED,40,UNTIL,It is good until,date,,,,,
+TAXED,50,EXEMPT,They are exempt,check,,,,,"They pay no sales tax at all, and have a paper that says so"
+TAXRATE,0,,Write down a sales tax rate,,,,Write it down,,"A new rate of an area, or only that somebody looked and nothing changed. An old rate is never used after the day it was looked up for."
+TAXRATE,10,AREA,In,choice,C_Tax_Areas,Tax_Area_ID,,Y,
+TAXRATE,20,TAX,Which tax,choice,C_Tax_Names,,,,Leave these three empty when nothing changed
+TAXRATE,30,RATE,Percent,number,,,,,
+TAXRATE,40,DAY,From,date,,,,,
+TAXRATE,50,UNTIL,Looked up until,date,,,,,"Until then, nobody has to look again"
+TAXOVER,0,,Pay sales tax over,,,,Pay it,,"Adds up what we collected for a tax office until a day, by area and rate, and posts the payment. It sends no money and files nothing."
+TAXOVER,10,OFFICE,To,choice,C_Collecting,Tax_Office_ID,,Y,
+TAXOVER,20,FIRM,Company,choice,C_Companies,,,,Leave it empty for the first company
+TAXOVER,30,UNTIL,For all days until,date,,,,Y,The last day of a month or a quarter
+TAXOVER,40,DAY,Paid on,date,,,,,Leave it empty for the day it is due
+STATEMENT,0,,Bring in a bank statement,,,,Read the file,,"Reads a file you downloaded from the bank, and matches what it can with the books. It talks to no bank."
+STATEMENT,10,ACCOUNT,Account,choice,C_Banks,Bank_Account_ID,,Y,
+STATEMENT,20,FILE,File,text,,,,,"OFX, QFX, CSV or camt.053. Leave it empty for the sample of April 2026"
+STATEMENT,30,END,The bank has at the end,number,,,,,Only when the file does not say it
+STATEMENT,40,DAY,Last day,date,,,,,Only when it is later than the last line
+MATCHALL,0,,Match a bank account by itself,,,,Match it,,"Looks again at the lines that are not matched, after something was posted. It matches nothing on a guess."
+MATCHALL,10,ACCOUNT,Account,choice,C_Banks,Bank_Account_ID,,Y,
+BANKLINE,0,,Say what a bank line is,,,,That is it,,"For what the books do not have yet. It writes the payment or the charge with the bank's own day and amount, and matches the line with it."
+BANKLINE,10,LINE,Line,choice,C_Bank_Open,Bank_Txn_ID,,Y,
+BANKLINE,20,CUSTOMER,This customer paid,choice,C_Customers,,,,
+BANKLINE,30,VENDOR,Or we paid this vendor,choice,C_Vendors,,,,
+BANKLINE,40,KIND,Or it is,choice,C_Bank_Kinds,,,,
+BANKLINE,50,BILL1,Customer's invoice,choice,C_Due,,,,"Leave the invoices empty, and it finds them"
+BANKLINE,60,BILL2,And,choice,C_Due,,,,
+BANKLINE,70,DUE1,Or vendor's invoice,choice,C_Owed,,,,
+BANKLINE,80,DUE2,And,choice,C_Owed,,,,
+BANKLINE,90,AMOUNT,In their own money,number,,,,,Only when a customer paid in another currency
+BANKLINE,100,KEEP,Keep the rest for them,check,,,,,
+BANKLINE,110,ANYWAY,Write it anyway,check,,,,,Also when the books have the same amount already
+BYHAND,0,,Match a bank line by hand,,,,They are the same,,A line of the bank with one to three entries of the books. A small difference can be posted.
+BYHAND,10,LINE,Line,choice,C_Bank_Open,Bank_Txn_ID,,Y,
+BYHAND,20,ENTRY1,Is,choice,C_Not_At_Bank,,,Y,
+BYHAND,30,ENTRY2,And,choice,C_Not_At_Bank,,,,
+BYHAND,40,ENTRY3,And,choice,C_Not_At_Bank,,,,
+BYHAND,50,KIND,The difference is,choice,C_Bank_Kinds,,,,Leave it empty when there is none
+BYHAND,60,ANYWAY,Match it anyway,check,,,,,Also when the difference is more than 5 %
+UNMATCH,0,,Undo a match,,,,Undo it,,The line is open again. What is in the books stays there.
+UNMATCH,10,LINE,Line,choice,C_Bank_Matched,Bank_Txn_ID,,Y,
+BANKDONE,0,,Finish a bank statement,,,,Finish it,,Only when the bank and the books explain each other to the cent. After that it does not change.
+BANKDONE,10,STATEMENT,Statement,choice,C_Statements,Statement_ID,,Y,
+BANKDONE,20,DAY,Day,date,,,,,Leave it empty for its last day
 AGREE,0,,Agree to take goods back,,,,Agree to it,,Writes down what a customer may send back. The price is the one they paid. Nothing is posted until the goods are here.
 AGREE,10,PART1,What,choice,C_Sent_Lines,,,Y,A line of the order it was sold on
 AGREE,20,QTY1,How many,number,,,,Y,

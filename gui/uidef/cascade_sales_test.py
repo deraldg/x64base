@@ -182,7 +182,7 @@ else:
         (home / "check.dts").write_text("\n".join([f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [
             f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"]) + "\n", encoding="utf-8")
         said = subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
-        check("OK: 24 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
+        check("OK: 25 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
 
         # GLPOST itself says no: a line of the next entry is there already, without a head. Neither the goods nor the shipment's own row may stay behind
         ask(change=[("INSERT INTO CASCADE_GL_Journal (Entry_Date, Account_ID, Debit, Credit, Source_Module, Source_Ref, Period) VALUES ('2026-05-20', 3, 1, 0, 'SALES', 'SH-260006', '2026-05')", 1)])
@@ -190,7 +190,7 @@ else:
 
         names = sorted({b[3] for f in dict(g.MENUS)["Sa&les"] for b in g.FORMS[f][5] if b[3]})
         boxes = dict(zip(names, ask(*(g.CHOICES[n] for n in names))))
-        check([n for n in names if not boxes[n]] == ["C_Coming_Back", "C_Lots", "C_Our_Credits", "C_Returns_Here"], "every box offers something, but for those of returns, where there are none", [n for n in names if not boxes[n]])
+        check([n for n in names if not boxes[n]] == ["C_Coming_Back", "C_Kept", "C_Lots", "C_Our_Credits", "C_Returns_Here"], "every box offers something, but for those of returns and of kept money, where there are none", [n for n in names if not boxes[n]])
         check([r[0] for r in boxes["C_To_Invoice"]] == [big] and sorted(r[0] for r in boxes["C_Paid_By"]) == ["ACH", "CHECK", "CREDIT_CARD", "WIRE"] and order not in [r[0] for r in boxes["C_To_Ship"]], "the boxes offer only what can be done", (boxes["C_To_Invoice"], boxes["C_Paid_By"], boxes["C_To_Ship"]))
 
 print("FAILED" if failures else "ALL PASS")

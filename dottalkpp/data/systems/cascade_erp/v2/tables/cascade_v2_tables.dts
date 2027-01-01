@@ -14,6 +14,7 @@ DDL CREATE DBF X64 CASCADE_Customers.dbf FROM systems/cascade_erp/v2/tables/CASC
 USE CASCADE_Customers NOINDEX
 CDX CREATE
 CDX ADDTAG Customer_ID
+CDX ADDTAG Tax_Area_ID
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_Customers.display.json TO CASCADE_Customers.dbf
 
@@ -81,6 +82,7 @@ USE CASCADE_AR_Payments NOINDEX
 CDX CREATE
 CDX ADDTAG Payment_ID
 CDX ADDTAG AR_Invoice_ID
+CDX ADDTAG Receipt_ID
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_AR_Payments.display.json TO CASCADE_AR_Payments.dbf
 
@@ -337,6 +339,13 @@ CDX ADDTAG AR_Invoice_ID
 CDX ADDTAG Credit_ID
 CDX ADDTAG AP_Invoice_ID
 CDX ADDTAG Vendor_Credit_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Receipts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Receipts.schema.json
+USE CASCADE_Receipts NOINDEX
+CDX CREATE
+CDX ADDTAG Receipt_ID
+CDX ADDTAG Customer_ID
 CLOSE ALL
 
 DDL CREATE DBF X64 CASCADE_Purchase_Requests.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Purchase_Requests.schema.json
@@ -624,9 +633,16 @@ CDX ADDTAG Account_ID
 CDX ADDTAG Budget_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Bank_Accounts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Bank_Accounts.schema.json
+DDL CREATE DBF X64 CASCADE_Bank_Accounts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Bank_Accounts.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Bank_Accounts.csv
 USE CASCADE_Bank_Accounts NOINDEX
 CDX CREATE
+CDX ADDTAG Bank_Account_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Bank_Statements.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Bank_Statements.schema.json
+USE CASCADE_Bank_Statements NOINDEX
+CDX CREATE
+CDX ADDTAG Statement_ID
 CDX ADDTAG Bank_Account_ID
 CLOSE ALL
 
@@ -635,6 +651,58 @@ USE CASCADE_Bank_Transactions NOINDEX
 CDX CREATE
 CDX ADDTAG Bank_Txn_ID
 CDX ADDTAG Bank_Account_ID
+CDX ADDTAG Statement_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Bank_Matches.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Bank_Matches.schema.json
+USE CASCADE_Bank_Matches NOINDEX
+CDX CREATE
+CDX ADDTAG Bank_Match_ID
+CDX ADDTAG Bank_Txn_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Tax_Offices.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Tax_Offices.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Tax_Offices.csv
+USE CASCADE_Tax_Offices NOINDEX
+CDX CREATE
+CDX ADDTAG Tax_Office_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Tax_Areas.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Tax_Areas.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Tax_Areas.csv
+USE CASCADE_Tax_Areas NOINDEX
+CDX CREATE
+CDX ADDTAG Tax_Area_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Tax_Rates.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Tax_Rates.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Tax_Rates.csv
+USE CASCADE_Tax_Rates NOINDEX
+CDX CREATE
+CDX ADDTAG Tax_Rate_ID
+CDX ADDTAG Tax_Office_ID
+CDX ADDTAG Tax_Area_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Tax_Permits.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Tax_Permits.schema.json
+USE CASCADE_Tax_Permits NOINDEX
+CDX CREATE
+CDX ADDTAG Tax_Permit_ID
+CDX ADDTAG Tax_Office_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Tax_Returns.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Tax_Returns.schema.json
+USE CASCADE_Tax_Returns NOINDEX
+CDX CREATE
+CDX ADDTAG Tax_Return_ID
+CDX ADDTAG Tax_Office_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Tax_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Tax_Lines.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Tax_Lines.csv
+USE CASCADE_Tax_Lines NOINDEX
+CDX CREATE
+CDX ADDTAG Tax_Line_ID
+CDX ADDTAG AR_Invoice_ID
+CDX ADDTAG Credit_ID
+CDX ADDTAG Tax_Office_ID
+CDX ADDTAG Tax_Return_ID
 CLOSE ALL
 
 DDL CREATE DBF X64 CASCADE_GL_Entries.dbf FROM systems/cascade_erp/v2/tables/CASCADE_GL_Entries.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_GL_Entries.csv
@@ -919,6 +987,41 @@ DDL CREATE DBF X64 CASCADE_v_Credit_Uses.dbf FROM systems/cascade_erp/v2/tables/
 USE CASCADE_v_Credit_Uses NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Credit_Uses.display.json TO CASCADE_v_Credit_Uses.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Tax_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Tax_Lines.schema.json
+USE CASCADE_v_Tax_Lines NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Tax_Lines.display.json TO CASCADE_v_Tax_Lines.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Tax_Watch.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Tax_Watch.schema.json
+USE CASCADE_v_Tax_Watch NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Tax_Watch.display.json TO CASCADE_v_Tax_Watch.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Receipts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Receipts.schema.json
+USE CASCADE_v_Receipts NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Receipts.display.json TO CASCADE_v_Receipts.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Payments.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Payments.schema.json
+USE CASCADE_v_Payments NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Payments.display.json TO CASCADE_v_Payments.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Bank_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Bank_Lines.schema.json
+USE CASCADE_v_Bank_Lines NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Bank_Lines.display.json TO CASCADE_v_Bank_Lines.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Bank_Books.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Bank_Books.schema.json
+USE CASCADE_v_Bank_Books NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Bank_Books.display.json TO CASCADE_v_Bank_Books.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Bank_Open.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Bank_Open.schema.json
+USE CASCADE_v_Bank_Open NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Bank_Open.display.json TO CASCADE_v_Bank_Open.dbf
 
 DDL CREATE DBF X64 CASCADE_v_Open_Returns.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Open_Returns.schema.json
 USE CASCADE_v_Open_Returns NOINDEX

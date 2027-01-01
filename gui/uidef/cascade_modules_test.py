@@ -98,8 +98,9 @@ if len(sys.argv) > 1:
         wrong = [t for t in old if put_right(t) + more[t] != without(t)]
         check(len(old) == 43 and not wrong, f"{len(old)} tables and reports of V1 have V1's values, keys and all, but for the first payday, and {sum(map(bool, more.values()))} have rows of V2's own after them", ", ".join(wrong[:5]))
 
-        empty = [t for t in g.ADDED if any("" in r[len(r) - len(g.fields_of(t)):] for r in rows(tmp / "v2" / f"CASCADE_{t}.csv"))]
-        check(not empty, f"the fields V2 adds to {len(g.ADDED)} of those tables have a value in every row", ", ".join(empty))
+        numbers = {t: [k for k, (_n, kind, _p) in enumerate(reversed(g.fields_of(t)), 1) if kind != "d" and not (kind[0] == "c" and kind[1:].isdigit())] for t in g.ADDED}      # a text may be empty, and a number may not
+        empty = [t for t in g.ADDED if any(r[-k] == "" for r in rows(tmp / "v2" / f"CASCADE_{t}.csv") for k in numbers[t])]
+        check(not empty, f"the numbers V2 adds to {len(g.ADDED)} of those tables have a value in every row", ", ".join(empty))
 
         said = run(engine, tmp / "gl.dts", at + ["DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"])
         check("OK:" in said and "REFUSED" not in said, "the books are in the same tables, and the ledger's own check finds nothing wrong", said[-400:])
