@@ -45,6 +45,8 @@ from 0.3.9 or later; from 0.3.8 or earlier, read the 0.3.9 notes first.
   of its day.
 - **Faster:** `WHERE RECNO() = n` reads one row instead of the whole table, and a
   transaction that adds many rows no longer gets slower with every row.
+- **New in each download: the license.** `LICENSE` is x64base's own. The lmdb flavor
+  also has `licenses/lmdb.txt`, the license of LMDB.
 
 ## 0.3.16 -- foreign keys are checked
 

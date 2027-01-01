@@ -139,3 +139,6 @@ dottalkpp/data/systems/oregon_rain_forest/app/tables/**    text eol=lf
 dottalkpp/data/systems/oregon_rain_forest/app/display/**   text eol=lf
 dottalkpp/data/systems/oregon_rain_forest/app/**/*.csv     text eol=lf
 dottalkpp/data/systems/oregon_rain_forest/app/**/*.dts     text eol=lf
+
+# License texts of outside pieces go into the ODBC packages byte for byte.
+bindings/odbc/licenses/** -text
