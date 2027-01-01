@@ -15,7 +15,7 @@
     - say: "{title} is lent"
 
 Evaluations and processing (find, choose, total, calculate, decide, check) write nothing. The tasks (store, save, transfer, remove, run) are
-noted, seen by every step after them, and written at the end, all of them or none. export makes a file and send a letter in the outbox, at the end too. repeat does steps for each row of a table, and split
+noted, seen by every step after them, and written at the end, all of them or none. export makes a file, paper a page to print and send a letter in the outbox, at the end too. repeat does steps for each row of a table, and split
 spreads an amount over rows. decide gives one of two words, or does one of two lists of steps. say comes last. README.md has a table of them.
 
 Every name is looked up in the tables of the solution, and every value must be of its column's kind, so a slip is named before anything runs.
@@ -31,11 +31,11 @@ from solution_send import ADDRESS, one_line
 from solution_work import COMPARE, HOLE, day_of, tree_of
 
 FIRST = ("find", "choose", "total", "calculate", "decide", "check")
-TASKS = ("store", "save", "transfer", "remove", "approve", "export", "send", "run")
+TASKS = ("store", "save", "transfer", "remove", "approve", "export", "paper", "send", "run")
 AGAIN = ("repeat", "split")                 # these and decide hold steps of their own
 WORDS = (*FIRST, *TASKS, *AGAIN, "say")
 ELSEWHERE = {"pick": "a person picks in a box: write pick in the box, under input", "sort": "rows are sorted in a choice or an output, with ORDER BY",
-             "report": "an output is the report. Write it under output",
+             "report": "an output is the report. Write it under output, and paper prints it",
     "import": "a form cannot read a file. Write import under a kept table, in place of its rows"}
 NUMBERS = ("whole", "number", "money")
 SIDES = re.compile(r"(.+?) (is not|is|before|after|less than|more than|at least|at most) (.+)")
@@ -244,7 +244,7 @@ class Rules:
         if not isinstance(where, dict) or not where:
             raise Slip(f"{word} needs columns with a value after each, such as {{BACK: empty}}")
         parts = []
-        for col, v in where.items():
+        for col, v in ((col, v) for col, one in where.items() for v in (one if isinstance(one, list) and one else [one])):
             kind = self.column(columns, col, table)
             if v in ("empty", "not empty"):
                 parts.append(f"{col} IS {'NOT ' if v[:3] == 'not' else ''}NULL")
@@ -589,6 +589,48 @@ class Rules:
         else:                                   # an output keeps the order it has
             select = self.s.expanded(next(r["sql"] for r in self.s.lists if r["name"] == name))
         self.steps.append(dict(export=file, select=select, map=map_file(about, [(c, t, columns[c]) for c, t in theirs.items()], about["file"]), none=self.text(about["else"]) if "else" in about else None))
+
+    def paper(self, about):
+        """Rows of a table or an output on a page to print. solution_paper.py makes it."""
+        if extra := self.names(about, ("title", "from"), ("columns", "where", "first by", "last by", "add up", "total per", "text", "else")):
+            raise Slip(f"does not know {', '.join(extra)}")
+        table = about["from"]
+        name, columns, key = self.source(table)
+        captions = {c[0]: c[3] for c in self.s.tables[table]["cols"]} if table in self.s.tables else {c[0]: c[2] for c in next(r for r in self.s.lists if r["name"] == name)["cols"]}
+        shown, add, per = about.get("columns") or [c for c in captions if not any(c in of for of in self.s.covered.values())], about.get("add up") or [], about.get("total per")
+        if isinstance(shown, list):
+            shown = {c: captions.get(c) for c in shown if isinstance(c, str)}
+        if not isinstance(shown, dict) or not shown:
+            raise Slip("columns is a list, such as [TITLE, AUTHOR], or has a caption after each")
+        for col in (*shown, *([per] if per else [])):
+            self.column(columns, col, table)
+        if not all(isinstance(v, str) and v for v in shown.values()):
+            raise Slip("columns has a caption of its own after each, or is a list without any")
+        self.may_read([*shown, *([per] if per else [])], table)
+        if not isinstance(add, list) or not set(add) <= set(shown):
+            raise Slip(f"add up is a list of columns that are on the paper: {', '.join(shown)}")
+        if wrong := [c for c in add if columns[c] not in NUMBERS]:
+            raise Slip(f"{wrong[0]} is {columns[wrong[0]]}, and only numbers can be added up")
+        if add and next(iter(shown)) in add:
+            raise Slip("the first column says what a line is, so it cannot be added up. Put another one first")
+        if per and not add:
+            raise Slip("total per needs add up: which columns to add up for each")
+        rows = self.rows(about, table, columns, None)[0]
+        by = [w for w in ("first by", "last by") if w in about]
+        if len(by) > 1:
+            raise Slip("takes first by or last by, not both")
+        if by:
+            self.column(columns, about[by[0]], table)
+        order = [*([per] if per else []), *([f"{about[by[0]]}{' DESC' if by == ['last by'] else ''}"] if by else []), *([key] if key else [])]
+        order = [o for i, o in enumerate(order) if o.split()[0] not in {x.split()[0] for x in order[:i]}]
+        if rows or order:
+            heads = list(dict.fromkeys([*shown, *(o.split()[0] for o in order)]))
+            select = self.select(", ".join(heads), name, rows, f" ORDER BY {', '.join(order)}" if order else "")
+        else:                                   # an output keeps the order it has
+            heads, select = list(columns), self.s.expanded(next(r["sql"] for r in self.s.lists if r["name"] == name))
+        self.steps.append(dict(paper=dict(title=self.text(about["title"]), text=self.text(about["text"]) if "text" in about else "", heads=heads, kinds=[columns[c] for c in heads],
+                                          columns=[[c, caption, columns[c]] for c, caption in shown.items()], add=add, per=dict(column=per, caption=shown.get(per) or captions[per], kind=columns[per]) if per else None),
+                               select=select, none=self.text(about["else"]) if "else" in about else "There is nothing to print"))
 
     def send(self, about):
         """A letter for the outbox. It goes out when a person says so, with -Send."""

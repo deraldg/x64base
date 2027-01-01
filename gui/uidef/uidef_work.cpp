@@ -210,11 +210,7 @@ private:
             (void)std::strtod(v.c_str(), &end);
             if (*end) why = name + " must be a number.";
         }
-        if (b.field->kind == "date") {
-            wxDateTime day;
-            wxString::const_iterator end;
-            if (!day.ParseFormat(text(v), "%Y-%m-%d", &end) || end != text(v).end()) why = name + " must be a day such as 2026-01-15.";
-        }
+        if (b.field->kind == "date" && !uidef::datetext::is_day(v)) why = name + " must be a day such as 2026-01-15.";
         return v;
     }
 

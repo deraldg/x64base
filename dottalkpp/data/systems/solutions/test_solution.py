@@ -33,6 +33,7 @@ import solution  # noqa: E402
 import solution_diagrams  # noqa: E402
 import solution_work  # noqa: E402
 import solution_export  # noqa: E402
+import solution_paper  # noqa: E402
 import solution_send  # noqa: E402
 
 SHELF = (HERE / "book_shelf" / "solution.yaml").read_text(encoding="utf-8")
@@ -298,6 +299,58 @@ class Drawings(Case):
             for line in text.splitlines():
                 self.assertIn(line.count('"'), (0, 2), line)
         self.assertNotIn("<script>x", page)
+
+
+class Paper(Case):
+    """What a paper says is what the rows say, and the sums are of the rows on it."""
+    HEADS = dict(heads=["ITEM", "DAY", "COST", "SHOP"], columns=[["ITEM", "What", "text"], ["DAY", "Day", "date"], ["COST", "Cost", "money"]], add=["COST"], text="")
+    ROWS = [["Tea & <b>", "20270102", 0.1, "North"], ["Ink", None, 0.2, "North"], ["Pen", "20270103", None, None]]
+
+    def body(self, rows=None, **about):
+        return solution_paper.words_of("</style>" + solution_paper.body_of(dict(per=None) | self.HEADS | about, rows or self.ROWS, solution_work.spoken))
+
+    def test_rows_and_totals(self):
+        """Written out by hand, so that no program of ours says what is right."""
+        self.assertEqual(self.body(), "What Day Cost Tea & <b> 2027-01-02 0.10 Ink 0.20 Pen 2027-01-03 Together 0.30")
+        per = dict(column="SHOP", caption="Shop", kind="text")
+        self.assertEqual(self.body(per=per, text="One\n\nTwo"), "One Two What Day Cost Tea & <b> 2027-01-02 0.10 Ink 0.20 Together North 0.30 Pen 2027-01-03 Together, no shop 0.00 All together 0.30")
+        self.assertEqual(self.body(add=[]), "What Day Cost Tea & <b> 2027-01-02 0.10 Ink 0.20 Pen 2027-01-03")
+        self.assertNotIn("<b>", solution_paper.body_of(self.HEADS | dict(per=None), self.ROWS, solution_work.spoken))
+
+    def test_a_paper_is_a_page_of_the_app(self):
+        desk = solution_work.Desk(mock.Mock(), {}, TRIAL / "papers")
+        desk.firm, desk.office.today.return_value = "A & B", "2027-01-01"
+        papers = solution_paper.Papers(desk)
+        papers.add("../Bills: x", "<p>one", 1)
+        papers.add("Bills, x", "<p>two", 2)
+        self.assertFalse((TRIAL / "papers").exists())           # nothing before the tables are written
+        self.assertEqual(papers.finish()[:2], ["Paper with 1 row: ../Bills: x", "Paper with 2 rows: Bills, x"])
+        self.assertEqual([p.name for p in desk.pages], ["bills-x.html", "bills-x-2.html"])
+        page = desk.pages[0].read_text(encoding="utf-8")
+        self.assertIn("Made by the app A &amp; B on 2027-01-01.</small>", page)
+        self.assertNotIn("PSAP", page)
+
+    def test_a_wrong_step_is_named(self):
+        for old, new, words in (
+                ("        title: \"Hours and", "        titel: \"Hours and", "needs title"),
+                ("        from: LOG\n", "        from: LOGS\n", "LOGS is no kept table or output"),
+                ("columns: [DONE, WHAT, TREE, MINUTES, MILES]", "columns: [DONE, WAT, MINUTES, MILES]", "has no column WAT"),
+                ("columns: [DONE, WHAT, TREE, MINUTES, MILES]", "columns: {DONE: Day, MINUTES: \"\", MILES: Miles}", "a caption of its own after each"),
+                ("columns: [DONE, WHAT, TREE, MINUTES, MILES]", "columns: [MINUTES, MILES]", "Put another one first"),
+                ("columns: [DONE, WHAT, TREE, MINUTES, MILES]", "columns: [DONE, MINUTES]", "add up is a list of columns that are on the paper"),
+                ("add up: [MINUTES, MILES]", "add up: [WHAT]", "only numbers can be added up"),
+                ("        add up: [MINUTES, MILES]\n", "", "total per needs add up"),
+                ("total per: TREE", "total per: TREES", "has no column TREES"),
+                ("from: LOG\n        columns: [DONE, WHAT, TREE, MINUTES, MILES]", "from: CASES\n        columns: [OPENED, NAME]", "NAME of CASES is covered"),
+                ("paper: \"Together Maple 75 18\"", "paper: \"\"", "paper is words that must be on a printed paper")):
+            with self.subTest(new):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, CALENDAR)).problems))
+
+    def test_a_covered_name_is_left_out_by_itself(self):
+        s = self.read(broken("        from: LOG\n        columns: [DONE, WHAT, TREE, MINUTES, MILES]\n        where: {DONE: [\"at least {SINCE}\", \"at most {UNTIL}\"]}\n        first by: DONE\n        total per: TREE\n        add up: [MINUTES, MILES]\n", "        from: CASES\n", CALENDAR))
+        self.assertEqual(s.problems, [])
+        paper = next(x["paper"] for x in s.plan["SHEET"]["rules"]["steps"] if "paper" in x)
+        self.assertEqual([c[0] for c in paper["columns"]], ["CASE_NO", "TREE", "OPENED", "CLOSED"])
 
 
 class WhoIsWho(unittest.TestCase):

@@ -46,6 +46,7 @@ from company_kit.app_maker import App, as_json, table_csv  # noqa: E402
 from company_kit.steps import literal  # noqa: E402
 import solution_import  # noqa: E402
 import solution_send  # noqa: E402
+from solution_paper import words_of  # noqa: E402
 from solution_words import Rules  # noqa: E402
 from solution_work import HOLE, account, day_of  # noqa: E402
 
@@ -492,7 +493,7 @@ class Solution:
         if not isinstance(case, dict) or ("do" in case) == ("see" in case):
             self.say(where, "needs either do (a form) or see (an output)")
         elif "do" in case:
-            self.only(case, ("do", "as", "with", "get", "because", "same as", "letter"), where)
+            self.only(case, ("do", "as", "with", "get", "because", "same as", "letter", "paper"), where)
             if case["do"] not in self.plan:
                 self.say(where, f"input has no form {case['do']}")
             elif extra := set(self.part(case, "with", where)) - set(self.plan[case["do"]]["boxes"]):
@@ -510,6 +511,8 @@ class Solution:
                 self.say(where, "same as names a file in the folder of the solution. The form must be done, and hand over a file that says the same")
             if "letter" in case and (case.get("get") != "done" or not isinstance(case["letter"], str) or not case["letter"]):
                 self.say(where, "letter is words that must be in a letter. The form must be done, and put it in the outbox")
+            if "paper" in case and (case.get("get") != "done" or not isinstance(case["paper"], str) or not case["paper"]):
+                self.say(where, "paper is words that must be on a printed paper. The form must be done, and make one")
             if case.get("get") == "refused" and not case.get("because"):
                 self.say(where, "a refusal needs a because: words of the sentence you expect, or it may be refused for another reason")
         else:
@@ -732,9 +735,13 @@ def try_cases(s, maker, program):
                 if "letter" in case and ok:
                     ok = any(" ".join(case["letter"].split()) in text for text in letters)
                     rest += ". A letter says" + ("" if ok else " not") + f": {case['letter']}" + ("" if ok else f". The letters are: {' / '.join(letters) or 'none'}")
-                if got != "done" and (made or letters):
-                    ok, rest = False, rest + ". It left a file or a letter behind"
-                for folder in ("out", "outbox"):                # each case starts with empty folders
+                papers = [words_of(p.read_text(encoding="utf-8")) for p in sorted((home / "papers").glob("*"))]
+                if "paper" in case and ok:
+                    ok = any(" ".join(case["paper"].split()) in text for text in papers)
+                    rest += ". A paper says" + ("" if ok else " not") + f": {case['paper']}" + ("" if ok else f". The papers are: {' / '.join(papers) or 'none'}")
+                if got != "done" and (made or letters or papers):
+                    ok, rest = False, rest + ". It left a file, a letter or a paper behind"
+                for folder in ("out", "outbox", "papers"):                # each case starts with empty folders
                     shutil.rmtree(home / folder, ignore_errors=True)
                 tell(ok, f"case {n}: {case['as'] + ' does ' if 'as' in case else ''}{' '.join(p for p in (case['do'], ', '.join((case.get('with') or {}).values())) if p)}: {got}. {rest}", f"you expected {case['get']}" + (f", because: {case['because']}" if case.get("because") else ""))
             else:

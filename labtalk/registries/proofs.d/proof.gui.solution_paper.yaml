@@ -1,0 +1,15 @@
+id: proof.gui.solution_paper
+label: A solution prints rows with totals, and a date can be typed in a form again
+state: runtime_observed
+source: labtalk/proofs/runs/20270101_solution_paper_cloud.txt
+item_id: dottalkpp/data/systems/solutions/solution_paper.py
+return_code: 0
+related:
+- dottalkpp/data/systems/solutions/case_calendar/solution.yaml
+- dottalkpp/data/systems/solutions/test_solution.py
+- gui/uidef/uidef_work_test.cpp
+notes: 'Linux cloud container, 2027-01-01 UTC. The word paper prints rows of a table or an output with totals. The month sheet of the case calendar was made by pressing its button in the window,
+  and the browser was asked to open the page (a stand-in noted the address; the page was looked at in Chromium, on screen and as a PDF). The sums of one paper are written out by hand in a test.
+  Pressing the button showed a fault in the forms of every app: a date that a person typed was always refused, because the check compared places in two copies of the text.
+  The cases and tests had missed it, since they call the step without the window. The check is now a function with a test. It would be false if a sum did not match the rows on the paper, if a covered name came on one,
+  if a refused form left a paper, or a good day was refused. NOT covered: Windows, and a real printer.'
