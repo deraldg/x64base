@@ -1,7 +1,7 @@
 Module_ID,Module_Name,State,Tables_Ready,Tables_Stub,What_It_Does,Screen_ID
 1,Sales,Part stub,9,4,"Quotes, orders, shipments, invoices and returns",SALES
 2,Purchasing,Ready,9,0,"Requests, vendors, purchase orders and what we owe",PURCHASING
-3,Material management,Part stub,7,5,"Items, warehouses, bins, lots and stock counts",MATERIALS
+3,Material management,Part stub,14,1,"Items, warehouses, bins, lots and stock counts",MATERIALS
 4,Supply chain,Ready,8,0,"Forecasts, supply plans, transfers between warehouses and freight",SUPPLY
 5,Production,Part stub,8,2,"Bills of material, work centers, work orders and the shop's schedule",PRODUCTION
 6,Quality,Part stub,2,2,"Tests, results, and what is done when something is wrong",QUALITY

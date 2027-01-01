@@ -7,7 +7,7 @@
 # lane: AIF-105
 # owner: member.derald
 # status: experimental
-# invoked_by: cascade_today.py; cascade_purchasing.py; cascade_sales.py; cascade_production.py
+# invoked_by: cascade_today.py; cascade_purchasing.py; cascade_sales.py; cascade_production.py; cascade_materials.py
 """One step of Cascade: the papers, the shelf and the ledger, all of it or none of it.
 
 script() writes a step as DotScript. It locks the tables, looks that nothing changed since, puts the changes in the buffers and calls GLPOST
@@ -81,6 +81,7 @@ class Step:
 
     def __init__(self):
         self.sets, self.new, self.entry = [], [], None
+        self.placed = False                 # True: it says itself which bins and lots change
 
     def change(self, table, key, n, **to):
         """Each field as (the value it has now, the value it gets)."""

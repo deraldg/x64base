@@ -326,7 +326,7 @@ CDX ADDTAG Request_ID
 CDX ADDTAG PO_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Bins.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Bins.schema.json
+DDL CREATE DBF X64 CASCADE_Bins.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Bins.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Bins.csv
 USE CASCADE_Bins NOINDEX
 CDX CREATE
 CDX ADDTAG Bin_ID
@@ -358,6 +358,30 @@ USE CASCADE_Count_Lines NOINDEX
 CDX CREATE
 CDX ADDTAG Count_Line_ID
 CDX ADDTAG Count_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Stock_Reasons.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Stock_Reasons.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Stock_Reasons.csv
+USE CASCADE_Stock_Reasons NOINDEX
+CDX CREATE
+CDX ADDTAG Reason_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Stock_Places.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Stock_Places.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Stock_Places.csv
+USE CASCADE_Stock_Places NOINDEX
+CDX CREATE
+CDX ADDTAG Place_ID
+CDX ADDTAG Item_ID
+CDX ADDTAG Bin_ID
+CDX ADDTAG Lot_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Stock_Trail.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Stock_Trail.schema.json
+USE CASCADE_Stock_Trail NOINDEX
+CDX CREATE
+CDX ADDTAG Trail_ID
+CDX ADDTAG Item_ID
+CDX ADDTAG Lot_ID
+CDX ADDTAG Reason_ID
 CLOSE ALL
 
 DDL CREATE DBF X64 CASCADE_Forecasts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Forecasts.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Forecasts.csv
@@ -730,6 +754,31 @@ DDL CREATE DBF X64 CASCADE_v_Books_Match.dbf FROM systems/cascade_erp/v2/tables/
 USE CASCADE_v_Books_Match NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Books_Match.display.json TO CASCADE_v_Books_Match.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Lots.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Lots.schema.json
+USE CASCADE_v_Lots NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Lots.display.json TO CASCADE_v_Lots.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Stock_Places.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Stock_Places.schema.json
+USE CASCADE_v_Stock_Places NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Stock_Places.display.json TO CASCADE_v_Stock_Places.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Count_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Count_Lines.schema.json
+USE CASCADE_v_Count_Lines NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Count_Lines.display.json TO CASCADE_v_Count_Lines.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Stock_Trail.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Stock_Trail.schema.json
+USE CASCADE_v_Stock_Trail NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Stock_Trail.display.json TO CASCADE_v_Stock_Trail.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Where_Stock_Is.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Where_Stock_Is.schema.json
+USE CASCADE_v_Where_Stock_Is NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Where_Stock_Is.display.json TO CASCADE_v_Where_Stock_Is.dbf
 
 DDL CREATE DBF X64 CASCADE_v_Supply_Outlook.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Supply_Outlook.schema.json
 USE CASCADE_v_Supply_Outlook NOINDEX

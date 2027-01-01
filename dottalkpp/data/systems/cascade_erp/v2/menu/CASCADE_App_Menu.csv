@@ -41,6 +41,14 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 902,9,20,Give a work order its parts...,,work.form,PARTS,Takes the parts it still needs off the shelf and posts them
 903,9,30,Work was done...,,work.form,WORKED,"Writes the hours and the pieces of one step, and a time card"
 904,9,40,Goods are finished...,,work.form,MADE,"Puts what passed the last step on the shelf, writes off what was scrapped, and posts it"
+10,0,38,Ma&terial management,,,,
+1001,10,10,Start a stock count...,,work.form,COUNT,"Lists what the books say is in each bin and lot of a warehouse, to be counted"
+1002,10,20,Write down what was counted...,,work.form,COUNTED,Writes how many there are of one line of a count
+1003,10,30,Finish a stock count...,,work.form,FINISH,Puts the differences on the shelf and in the books
+1004,10,40,Adjust stock...,,work.form,ADJUST,"Changes how many we have of one item, with a reason, and posts it at standard cost"
+1005,10,50,Put goods away...,,work.form,PUTAWAY,"Gives goods that came in a bin, a lot, or both"
+1006,10,60,Move goods to another bin...,,work.form,MOVE,Their lot goes with them
+1007,10,70,"Hold a lot, or release it...",,work.form,HOLD,Nothing is taken from a lot on hold
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
 52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices and returns (partly a stub)"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, purchase orders and what we owe"

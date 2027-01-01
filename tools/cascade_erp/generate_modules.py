@@ -21,8 +21,9 @@ from V1's own schemas and CSV rows, plus the stub tables below.
 A STUB is an empty table with its key and its links, a tab that shows it, and nothing
 else: no form, no rule, no posting. A table stops being a stub when something uses it:
 then its name goes in BUILT. Supply chain got there first (owner "continue" 2026-12-31),
-then Purchasing ("next", the same day), and Sales' orders and Production's work orders (2027-01-01):
-their rules are cascade_supply.py, cascade_purchasing.py, cascade_sales.py and cascade_production.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
+then Purchasing ("next", the same day), and Sales' orders and Production's work orders (2027-01-01),
+and Material management's counts, bins and lots ("do we have mm", "yes", the same day): their rules are cascade_supply.py,
+cascade_purchasing.py, cascade_sales.py, cascade_production.py and cascade_materials.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
 
 NAMES. Plain words of the trade: Human resources (HR), Material management, Production.
 No module codes (two-letter short names), and no table or field named after another
@@ -74,10 +75,15 @@ STUBS = [
     ("Request_Lines", "PRL", "one item on a purchase request", "Request_Line_ID key, Request_ID >Purchase_Requests, Line_Number n, Item_ID >Items, Qty_Requested qty, PO_ID >Purchase_Orders"),
     # Material management
     ("Bins", "BIN", "a place in a warehouse", "Bin_ID key, Warehouse_ID >Warehouses, Bin_Code c12, Zone c12, Active flag"),
-    ("Lots", "LOT", "units made or received together", "Lot_ID key, Lot_Number c24, Item_ID >Items, Made_Date d, Expiry_Date d, Qty_OnHand qty, Status c12"),
+    ("Lots", "LOT", "units made or received together", "Lot_ID key, Lot_Number c24, Item_ID >Items, Made_Date d, Expiry_Date d, Status c12"),
     ("Serial_Numbers", "SER", "one unit with a number of its own", "Serial_ID key, Serial_Number c30, Item_ID >Items, Lot_ID >Lots, Status c12"),
     ("Stock_Counts", "CNT", "a count of what is on the shelves", "Count_ID key, Count_Number c20, Warehouse_ID >Warehouses, Count_Date d, Status c12"),
-    ("Count_Lines", "CNL", "one item that was counted", "Count_Line_ID key, Count_ID >Stock_Counts, Item_ID >Items, Bin_ID >Bins, Qty_Expected qty, Qty_Counted qty"),
+    ("Count_Lines", "CNL", "one item that was counted", "Count_Line_ID key, Count_ID >Stock_Counts, Item_ID >Items, Bin_ID >Bins, Lot_ID >Lots, Qty_Expected qty, Qty_Counted qty, Counted_Date d, "
+     "Employee_ID >Employees, Reason_ID >Stock_Reasons"),
+    ("Stock_Reasons", "RSN", "why stock was not what the books said", "Reason_ID key, Reason_Code c12, Reason_Name c40, Active flag"),
+    ("Stock_Places", "PLC", "an item in a bin, of a lot, or both", "Place_ID key, Item_ID >Items, Warehouse_ID >Warehouses, Bin_ID >Bins, Lot_ID >Lots, Qty_Here qty"),
+    ("Stock_Trail", "TRC", "goods in or out of a bin or a lot, and every change of stock with its reason", "Trail_ID key, Item_ID >Items, Warehouse_ID >Warehouses, Bin_ID >Bins, Lot_ID >Lots, Qty qty, Unit_Cost money, "
+     "Trail_Date d, What c12, Reference_Type c2, Reference_ID n, Reason_ID >Stock_Reasons, Employee_ID >Employees"),
     # Supply chain
     ("Forecasts", "FCT", "what we expect to sell", "Forecast_ID key, Forecast_Name c40, From_Date d, To_Date d, Status c12"),
     ("Forecast_Lines", "FCL", "one item in one month of a forecast", "Forecast_Line_ID key, Forecast_ID >Forecasts, Item_ID >Items, Period c7, Qty_Forecast qty"),
@@ -132,7 +138,8 @@ STUBS = [
 ]
 
 # The tables of STUBS that something uses by now. Their rows here are samples, made up for this app.
-BUILT = {"Purchase_Requests", "Request_Lines", "Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads", "GL_Entries", "GL_Periods", "Posting_Rules"}
+BUILT = {"Purchase_Requests", "Request_Lines", "Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads", "Bins", "Lots", "Stock_Counts", "Count_Lines",
+         "Stock_Reasons", "Stock_Places", "Stock_Trail", "GL_Entries", "GL_Periods", "Posting_Rules"}
 _MONTHS = ("2026-04", "2026-05", "2026-06")
 ROWS = {
     "Forecasts": [[1, "Spring 2026", "2026-04-01", "2026-06-30", "ACTIVE"]],
@@ -147,6 +154,17 @@ ROWS = {
 def v1_rows(table):
     with open(ERP / "sqlite/data" / f"{table}.csv", encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
+
+
+def place_rows():
+    """V1 names one bin for each row of its stock. V2 starts with all goods in them, and no lots."""
+    services = {r["Item_ID"] for r in v1_rows("Items") if r["Item_Type"] == "SERVICE"}
+    stock = [r for r in v1_rows("Stock_Levels") if r["Item_ID"] not in services]
+    bins = {k: n for n, k in enumerate(dict.fromkeys((int(r["Warehouse_ID"]), r["Bin_Location"]) for r in stock), 1)}
+    return {"Bins": [[n, w, code, code[:1], 1] for (w, code), n in bins.items()],
+            "Stock_Places": [[n, int(r["Item_ID"]), int(r["Warehouse_ID"]), bins[int(r["Warehouse_ID"]), r["Bin_Location"]], "", float(r["Qty_OnHand"])] for n, r in enumerate(stock, 1)],
+            "Stock_Reasons": [[n, code, name, 1] for n, (code, name) in enumerate((("MISCOUNT", "Counted or written down wrong before"), ("DAMAGED", "Damaged"), ("LOST", "Lost, and nobody knows where"),
+                                                                                  ("FOUND", "Found again"), ("EXPIRED", "Too old to use"), ("USED", "Used, and not written down")), 1)]}
 
 
 def book_rows():
@@ -189,24 +207,26 @@ def book_rows():
         h = heads.setdefault((r["Source_Module"], r["Source_Ref"]), [r["Entry_Date"], r["Description"], 0.0, 0])
         h[2], h[3] = round(h[2] + float(r["Debit"]), 2), h[3] + 1
     months = [dt.date(y, m, 1) for y in (2026, 2027) for m in range(1, 13)]
-    return {"GL_Accounts": [[wait, "2050", "Goods Not Yet Invoiced", "LIABILITY", "CREDIT", "", 1]], "GL_Journal": more}, {
+    return {"GL_Accounts": [[wait, "2050", "Goods Not Yet Invoiced", "LIABILITY", "CREDIT", "", 1], [wait + 1, "5400", "Stock Differences", "EXPENSE", "DEBIT", "", 1]], "GL_Journal": more}, {
         "GL_Entries": [[n, d, d[:7], module, name, what, total, count, 0] for n, ((module, name), (d, what, total, count)) in enumerate(heads.items(), 1)],
         "GL_Periods": [[n, f"{m:%Y-%m}", str(m), str((m + dt.timedelta(31)).replace(day=1) - dt.timedelta(1)), "OPEN", "", ""] for n, m in enumerate(months, 1)],
         "Posting_Rules": [[1, "STOCK", "Goods on our shelves", stock], [2, "TO_INVOICE", "Goods we accepted, until the vendor's invoice comes", wait],
                           [3, "PAYABLE", "What we owe vendors", payable], [4, "CASH", "Money we pay with", cash], [5, "RECEIVABLE", "What customers owe us", receivable],
                           [6, "SALES", "What we invoiced customers for", sales], [7, "COST", "What the goods we shipped had cost us", cost], [8, "PROCESS", "Parts in work orders that are not finished", process],
-                          [9, "SCRAP", "Pieces that were scrapped", scrap], [10, "WORK", "The work in what we make, and differences", work]]}
+                          [9, "SCRAP", "Pieces that were scrapped", scrap], [10, "WORK", "The work in what we make, and differences", work],
+                          [11, "DIFFERENCE", "Stock that was counted or adjusted", wait + 1]]}
 
 
 MORE, _BOOKS = book_rows()      # MORE: rows V2 adds to V1's own in a table of V1's
 ROWS.update(_BOOKS)
-ADD_ROWS = {"Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules"}    # the other built tables are written by the forms
+ROWS.update(place_rows())
+ADD_ROWS = {"Bins", "Stock_Reasons", "Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules"}    # the other built tables are written by the forms
 
 # A view of V2's own: what it shows, its columns (name, kind as in STUBS, caption), and its SELECT.
 _GONE = "(SELECT SO_ID, SUM(Qty_Shipped * Unit_Price * (1 - Discount_Pct / 100)) AS Q FROM CASCADE_SO_Lines GROUP BY SO_ID)"
 _SUM = "(SELECT {0} AS Item_ID, SUM({1}) AS Q FROM {2} GROUP BY {0})"
 _BOOK = "COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END"
-_PAPER = "COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) + COALESCE(c.Q, 0) + COALESCE(s.Q, 0) + COALESCE(w.Q, 0)"
+_PAPER = "COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) + COALESCE(c.Q, 0) + COALESCE(s.Q, 0) + COALESCE(w.Q, 0) + COALESCE(t.Q, 0)"
 _DONE = "(w.Qty_Completed + w.Qty_Scrapped)"
 VIEWS = {
     "v_Supply_Plans": ("The plans, the newest first", [
@@ -273,7 +293,7 @@ VIEWS = {
         ("Description", "c28", "Description"), ("Debit", "money", "Debit"), ("Credit", "money", "Credit")],
         "SELECT e.Entry_ID, j.Entry_Date, j.Source_Module, j.Source_Ref, a.Account_Code, a.Account_Name, j.Description, j.Debit, j.Credit FROM CASCADE_GL_Journal j "
         "JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref JOIN CASCADE_GL_Accounts a ON a.Account_ID = j.Account_ID ORDER BY Entry_ID DESC, j.Journal_ID"),
-    "v_Books_Match": ("What the books say of purchasing, sales and production, beside what their papers add up to", [
+    "v_Books_Match": ("What the books say of purchasing, sales, production and stock differences, beside what their papers add up to", [
         ("Account_Code", "c4", "Account"), ("Account_Name", "c22", "Name"), ("Used_For", "c60", "What it is"), ("In_Books", "money", "In the books"), ("By_Papers", "money", "By the papers"), ("Difference", "money", "Difference")],
         "SELECT a.Account_Code, a.Account_Name, r.Used_For, " + _BOOK + " AS In_Books, " + _PAPER + " AS By_Papers, " + _BOOK + " - (" + _PAPER + ") AS Difference FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID "
         "LEFT JOIN (SELECT Account_ID, SUM(Credit - Debit) AS Q FROM CASCADE_GL_Journal GROUP BY Account_ID) j ON j.Account_ID = r.Account_ID "
@@ -285,20 +305,56 @@ VIEWS = {
         "LEFT JOIN (SELECT 'PROCESS' AS Code, SUM(CASE WHEN w.Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED') AND m.Qty_Issued * w.Qty_Ordered > m.Qty_Required * " + _DONE + " "
         "THEN ROUND((m.Qty_Issued - m.Qty_Required * " + _DONE + " / w.Qty_Ordered) * i.Standard_Cost, 2) ELSE 0 END) AS Q FROM CASCADE_WO_Materials m "
         "JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID) w ON w.Code = r.Rule_Code "
-        "WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'PROCESS') ORDER BY Account_Code"),
+        "LEFT JOIN (SELECT 'DIFFERENCE' AS Code, SUM(0 - ROUND(Qty * Unit_Cost, 2)) AS Q FROM CASCADE_Stock_Trail WHERE Reason_ID > 0) t ON t.Code = r.Rule_Code "
+        "WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'PROCESS', 'DIFFERENCE') ORDER BY Account_Code"),
+    "v_Lots": ("Lots, and how many of each are here", [
+        ("Lot_ID", "key", "Lot ID"), ("Item_ID", "key", "Item ID"), ("Lot_Number", "c24", "Lot"), ("SKU", "c13", "SKU"), ("Status", "c12", "Status"), ("Made_Date", "d", "Made"), ("Expiry_Date", "d", "Expires"), ("Qty_Here", "qty", "Here")],
+        "SELECT l.Lot_ID, l.Item_ID, l.Lot_Number, i.SKU, l.Status, l.Made_Date, l.Expiry_Date, COALESCE(p.Q, 0) AS Qty_Here FROM CASCADE_Lots l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID "
+        "LEFT JOIN (SELECT Lot_ID, SUM(Qty_Here) AS Q FROM CASCADE_Stock_Places GROUP BY Lot_ID) p ON p.Lot_ID = l.Lot_ID ORDER BY Lot_ID"),
+    "v_Stock_Places": ("What is in which bin, and of which lot", [
+        ("Place_ID", "key", "Place ID"), ("Item_ID", "key", "Item ID"), ("Warehouse_ID", "key", "Warehouse ID"), ("Bin_ID", "key", "Bin ID"), ("Lot_ID", "key", "Lot ID"), ("SKU", "c13", "SKU"), ("Description", "c28", "Description"),
+        ("Warehouse_Name", "c20", "Warehouse"), ("Bin_Code", "c12", "Bin"), ("Lot_Number", "c24", "Lot"), ("Expiry_Date", "d", "Expires"), ("Qty_Here", "qty", "How many")],
+        "SELECT p.Place_ID, p.Item_ID, p.Warehouse_ID, p.Bin_ID, p.Lot_ID, i.SKU, i.Description, h.Warehouse_Name, COALESCE(b.Bin_Code, '') AS Bin_Code, COALESCE(l.Lot_Number, '') AS Lot_Number, COALESCE(l.Expiry_Date, '') AS Expiry_Date, p.Qty_Here FROM CASCADE_Stock_Places p "
+        "JOIN CASCADE_Items i ON i.Item_ID = p.Item_ID JOIN CASCADE_Warehouses h ON h.Warehouse_ID = p.Warehouse_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = p.Bin_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = p.Lot_ID "
+        "WHERE p.Qty_Here > 0 ORDER BY Place_ID"),
+    "v_Count_Lines": ("What is counted, with names, and the difference", [
+        ("Count_Line_ID", "key", "Line ID"), ("Count_ID", "key", "Count ID"), ("Count_Number", "c20", "Count"), ("SKU", "c13", "SKU"), ("Bin_Code", "c12", "Bin"), ("Lot_Number", "c24", "Lot"), ("Qty_Expected", "qty", "By the books"),
+        ("Qty_Counted", "qty", "Counted"), ("Difference", "qty", "Difference"), ("Counted_Date", "d", "Counted on"), ("Reason_Name", "c40", "Why")],
+        "SELECT c.Count_Line_ID, c.Count_ID, n.Count_Number, i.SKU, COALESCE(b.Bin_Code, '') AS Bin_Code, COALESCE(l.Lot_Number, '') AS Lot_Number, c.Qty_Expected, c.Qty_Counted, CASE WHEN c.Counted_Date > '' THEN c.Qty_Counted - c.Qty_Expected ELSE 0 END AS Difference, "
+        "c.Counted_Date, COALESCE(r.Reason_Name, '') AS Reason_Name FROM CASCADE_Count_Lines c JOIN CASCADE_Stock_Counts n ON n.Count_ID = c.Count_ID JOIN CASCADE_Items i ON i.Item_ID = c.Item_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = c.Bin_ID "
+        "LEFT JOIN CASCADE_Lots l ON l.Lot_ID = c.Lot_ID LEFT JOIN CASCADE_Stock_Reasons r ON r.Reason_ID = c.Reason_ID ORDER BY Count_Line_ID"),
+    "v_Stock_Trail": ("Goods in and out of bins and lots, the paper they were for, and why", [
+        ("Trail_ID", "key", "Number"), ("Item_ID", "key", "Item ID"), ("Lot_ID", "key", "Lot ID"), ("Reason_ID", "key", "Reason ID"), ("Trail_Date", "d", "Date"), ("What", "c12", "What"), ("SKU", "c13", "SKU"),
+        ("Lot_Number", "c24", "Lot"), ("Bin_Code", "c12", "Bin"), ("Qty", "qty", "How many"), ("Paper", "c20", "For"), ("Customer_Name", "c40", "Customer"), ("Reason_Name", "c40", "Why")],
+        "SELECT t.Trail_ID, t.Item_ID, t.Lot_ID, t.Reason_ID, t.Trail_Date, t.What, i.SKU, COALESCE(l.Lot_Number, '') AS Lot_Number, COALESCE(b.Bin_Code, '') AS Bin_Code, t.Qty, "
+        "CASE WHEN t.Reference_Type = 'SO' THEN o.SO_Number WHEN t.Reference_Type = 'WO' THEN w.WO_Number WHEN t.Reference_Type = 'TR' THEN f.Transfer_Number WHEN t.Reference_Type = 'CT' THEN n.Count_Number ELSE '' END AS Paper, "
+        "CASE WHEN t.Reference_Type = 'SO' THEN c.Customer_Name ELSE '' END AS Customer_Name, COALESCE(r.Reason_Name, '') AS Reason_Name FROM CASCADE_Stock_Trail t JOIN CASCADE_Items i ON i.Item_ID = t.Item_ID "
+        "LEFT JOIN CASCADE_Lots l ON l.Lot_ID = t.Lot_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = t.Bin_ID LEFT JOIN CASCADE_Sales_Orders o ON o.SO_ID = t.Reference_ID LEFT JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID "
+        "LEFT JOIN CASCADE_Work_Orders w ON w.WO_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Transfers f ON f.Transfer_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Counts n ON n.Count_ID = t.Reference_ID "
+        "LEFT JOIN CASCADE_Stock_Reasons r ON r.Reason_ID = t.Reason_ID ORDER BY Trail_ID DESC"),
+    "v_Where_Stock_Is": ("Each item in each warehouse: in bins and lots, and not put away yet", [
+        ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Warehouse_Name", "c20", "Warehouse"), ("On_Hand", "qty", "On hand"), ("In_Places", "qty", "In a bin or a lot"), ("Not_Put_Away", "qty", "Not put away"),
+        ("On_Hold", "qty", "In a lot on hold"), ("Last_Count_Date", "d", "Last counted")],
+        "SELECT i.SKU, i.Description, h.Warehouse_Name, s.Qty_OnHand AS On_Hand, COALESCE(p.Q, 0) AS In_Places, s.Qty_OnHand - COALESCE(p.Q, 0) AS Not_Put_Away, COALESCE(k.Q, 0) AS On_Hold, s.Last_Count_Date "
+        "FROM CASCADE_Stock_Levels s JOIN CASCADE_Items i ON i.Item_ID = s.Item_ID JOIN CASCADE_Warehouses h ON h.Warehouse_ID = s.Warehouse_ID "
+        "LEFT JOIN (SELECT Item_ID, Warehouse_ID, SUM(Qty_Here) AS Q FROM CASCADE_Stock_Places GROUP BY Item_ID, Warehouse_ID) p ON p.Item_ID = s.Item_ID AND p.Warehouse_ID = s.Warehouse_ID "
+        "LEFT JOIN (SELECT x.Item_ID, x.Warehouse_ID, SUM(x.Qty_Here) AS Q FROM CASCADE_Stock_Places x JOIN CASCADE_Lots l ON l.Lot_ID = x.Lot_ID WHERE l.Status = 'HOLD' GROUP BY x.Item_ID, x.Warehouse_ID) k "
+        "ON k.Item_ID = s.Item_ID AND k.Warehouse_ID = s.Warehouse_ID WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU, Warehouse_Name"),
     "v_Supply_Outlook": ("What we have, what is coming and what is asked for", [
         ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Usable", "qty", "On hand, not on hold"), ("Buying", "qty", "On purchase orders"), ("Making", "qty", "On work orders"),
         ("Sold", "qty", "Asked for by customers"), ("Planned", "qty", "Planned, not ordered yet"), ("Reorder_Point", "qty", "Reorder point")],
-        "SELECT i.SKU, i.Description, COALESCE(s.Q, 0) AS Usable, COALESCE(p.Q, 0) AS Buying, COALESCE(w.Q, 0) AS Making, COALESCE(c.Q, 0) AS Sold, COALESCE(n.Q, 0) AS Planned, i.Reorder_Point "
+        "SELECT i.SKU, i.Description, COALESCE(s.Q, 0) - COALESCE(k.Q, 0) AS Usable, COALESCE(p.Q, 0) AS Buying, COALESCE(w.Q, 0) AS Making, COALESCE(c.Q, 0) AS Sold, COALESCE(n.Q, 0) AS Planned, i.Reorder_Point "
         "FROM CASCADE_Items i "
         "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_OnHand", "CASCADE_Stock_Levels x JOIN CASCADE_Warehouses h ON h.Warehouse_ID = x.Warehouse_ID WHERE h.Warehouse_Code <> 'QA'") + " s ON s.Item_ID = i.Item_ID "
+        "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Here", "CASCADE_Stock_Places x JOIN CASCADE_Lots l ON l.Lot_ID = x.Lot_ID JOIN CASCADE_Warehouses h ON h.Warehouse_ID = x.Warehouse_ID WHERE l.Status = 'HOLD' AND h.Warehouse_Code <> 'QA'") + " k ON k.Item_ID = i.Item_ID "
         "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Ordered - x.Qty_Received", "CASCADE_PO_Lines x JOIN CASCADE_Purchase_Orders h ON h.PO_ID = x.PO_ID WHERE h.Status NOT IN ('RECEIVED', 'CLOSED', 'CANCELLED')") + " p ON p.Item_ID = i.Item_ID "
         "LEFT JOIN " + _SUM.format("Item_ID", "Qty_Ordered - Qty_Completed - Qty_Scrapped", "CASCADE_Work_Orders WHERE Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED', 'DRAFT')") + " w ON w.Item_ID = i.Item_ID "
         "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Ordered - x.Qty_Shipped", "CASCADE_SO_Lines x JOIN CASCADE_Sales_Orders h ON h.SO_ID = x.SO_ID WHERE h.Status NOT IN ('SHIPPED', 'CLOSED', 'CANCELLED')") + " c ON c.Item_ID = i.Item_ID "
         "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Planned", "CASCADE_Planned_Orders x JOIN CASCADE_Supply_Plans h ON h.Plan_ID = x.Plan_ID WHERE h.Status = 'CURRENT' AND x.Status = 'PLANNED'") + " n ON n.Item_ID = i.Item_ID "
         "WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU"),
 }
-SHOWN_AS = {t: "v_" + t for t in ("Supply_Plans", "Planned_Orders", "PO_Lines", "SO_Lines", "Request_Lines", "WO_Materials", "WO_Operations")}      # a table whose lists are shown through a view
+SHOWN_AS = {t: "v_" + t for t in ("Supply_Plans", "Planned_Orders", "PO_Lines", "SO_Lines", "Request_Lines", "WO_Materials", "WO_Operations",
+                                   "Lots", "Stock_Places", "Count_Lines", "Stock_Trail")}      # a table whose lists are shown through a view
 # What a box on an input form offers: the first column is the value, the others are what is read.
 CHOICES = {
     "C_People": "SELECT CAST(Employee_ID AS INT) AS Employee_ID, First_Name || ' ' || Last_Name AS Name, Position FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Name",
@@ -337,6 +393,17 @@ CHOICES = {
                  "WHERE o.Status = 'PLANNED' AND p.Status = 'CURRENT' ORDER BY Planned_Order_ID",
     "C_Warehouses": "SELECT CAST(Warehouse_ID AS INT) AS Warehouse_ID, Warehouse_Name FROM CASCADE_Warehouses ORDER BY Warehouse_ID",
     "C_Goods": "SELECT CAST(Item_ID AS INT) AS Item_ID, SKU, Description FROM CASCADE_Items WHERE Item_Type <> 'SERVICE' ORDER BY SKU",
+    "C_Counts": "SELECT CAST(c.Count_ID AS INT) AS Count_ID, c.Count_Number, w.Warehouse_Name, c.Count_Date FROM CASCADE_Stock_Counts c JOIN CASCADE_Warehouses w ON w.Warehouse_ID = c.Warehouse_ID "
+                "WHERE c.Status = 'COUNTING' ORDER BY Count_ID",
+    "C_Count_Lines": "SELECT CAST(x.Count_Line_ID AS INT) AS Count_Line_ID, c.Count_Number, i.SKU, CASE WHEN x.Bin_ID > 0 THEN 'bin ' || b.Bin_Code WHEN x.Lot_ID > 0 THEN 'no bin' ELSE 'not put away' END AS Bin, COALESCE(l.Lot_Number, '') AS Lot_Number, "
+                     "CASE WHEN x.Counted_Date > '' THEN 'counted' ELSE '' END AS Done FROM CASCADE_Count_Lines x JOIN CASCADE_Stock_Counts c ON c.Count_ID = x.Count_ID JOIN CASCADE_Items i ON i.Item_ID = x.Item_ID "
+                     "LEFT JOIN CASCADE_Bins b ON b.Bin_ID = x.Bin_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = x.Lot_ID WHERE c.Status = 'COUNTING' ORDER BY Count_Line_ID",
+    "C_Reasons": "SELECT CAST(Reason_ID AS INT) AS Reason_ID, Reason_Name FROM CASCADE_Stock_Reasons WHERE Active = 1 ORDER BY Reason_ID",
+    "C_Bins": "SELECT CAST(b.Bin_ID AS INT) AS Bin_ID, b.Bin_Code, w.Warehouse_Name FROM CASCADE_Bins b JOIN CASCADE_Warehouses w ON w.Warehouse_ID = b.Warehouse_ID WHERE b.Active = 1 ORDER BY Bin_ID",
+    "C_Lots": "SELECT CAST(l.Lot_ID AS INT) AS Lot_ID, l.Lot_Number, i.SKU, l.Status FROM CASCADE_Lots l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Status <> 'DRAFT' ORDER BY Lot_ID",
+    "C_Places": "SELECT CAST(p.Place_ID AS INT) AS Place_ID, i.SKU, w.Warehouse_Name, CASE WHEN p.Bin_ID > 0 THEN 'bin ' || b.Bin_Code ELSE 'no bin' END AS Bin, COALESCE(l.Lot_Number, '') AS Lot_Number, CAST(p.Qty_Here AS INT) || ' there' AS Goods FROM CASCADE_Stock_Places p "
+                "JOIN CASCADE_Items i ON i.Item_ID = p.Item_ID JOIN CASCADE_Warehouses w ON w.Warehouse_ID = p.Warehouse_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = p.Bin_ID "
+                "LEFT JOIN CASCADE_Lots l ON l.Lot_ID = p.Lot_ID WHERE p.Qty_Here > 0 ORDER BY Place_ID",
     "C_Carriers": "SELECT CAST(Carrier_ID AS INT) AS Carrier_ID, Carrier_Name FROM CASCADE_Carriers WHERE Active = 1 ORDER BY Carrier_Name",
     "C_On_The_Way": "SELECT CAST(t.Transfer_ID AS INT) AS Transfer_ID, t.Transfer_Number, w.Warehouse_Name, t.Arrive_Date FROM CASCADE_Stock_Transfers t "
                     "JOIN CASCADE_Warehouses w ON w.Warehouse_ID = t.To_Warehouse_ID WHERE t.Status = 'SENT' ORDER BY Transfer_ID",
@@ -390,6 +457,27 @@ FORMS = {
         ("INVOICE", "Invoice", "choice", "C_Owed", "AP_Invoice_ID", "", "Y", ""), ("AMOUNT", "Dollars", "number", "", "", "", "", "Leave it empty for all that is left"),
         ("METHOD", "How", "choice", "C_Methods", "", "", "", "Leave it empty for a check"), ("NUMBER", "Its number", "text", "", "", "", "", "Leave it empty for the next one"),
         ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it is due"), ("ANYWAY", "Pay it anyway", "check", "", "", "", "", "Also when it is more than the goods we accepted are worth")]),
+    "COUNT": ("Start a stock count", "Start it", "Start a count", "Lists what the books say is in each bin and lot of a warehouse, to be counted. Goods can go on moving.", ["Warehouses", "Stock_Counts"], [
+        ("PLACE", "Warehouse", "choice", "C_Warehouses", "Warehouse_ID", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "COUNTED": ("Write down what was counted", "Write it down", "Write down a count", "Writes how many there are of one line of a count. No stock changes until the count is finished.", ["Stock_Counts"], [
+        ("COUNT", "Count", "choice", "C_Counts", "Count_ID", "", "Y", ""), ("LINE", "Line", "choice", "C_Count_Lines", "", "", "", "Counting a line again replaces what was written"),
+        ("ITEM", "Or something not on the list", "choice", "C_Goods", "", "", "", "Leave the line empty then"), ("BIN", "In bin", "choice", "C_Bins", "", "", "", "Only for something not on the list"),
+        ("QTY", "How many are there", "number", "", "", "", "Y", ""), ("WHO", "Who counted", "choice", "C_People", "", "", "Y", ""), ("WHY", "Why it differs", "choice", "C_Reasons", "", "", "", "Needed when it is not what the books say"),
+        ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day the count began")]),
+    "FINISH": ("Finish a stock count", "Finish it", "Finish the count", "Puts the differences on the shelf and in the books. Who counted a difference cannot approve it.", ["Stock_Counts"], [
+        ("COUNT", "Count", "choice", "C_Counts", "Count_ID", "", "Y", ""), ("WHO", "Who approves it", "choice", "C_People", "", "", "Y", "Not the one who counted a difference"),
+        ("LEAVE", "Leave out what was not counted", "check", "", "", "", "", "Those lines stay as they are"), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day the last line was counted")]),
+    "ADJUST": ("Adjust stock", "Adjust it", "Adjust stock", "Changes how many we have of one item, with a reason, and posts it at standard cost.", ["Items"], [
+        ("ITEM", "What", "choice", "C_Goods", "Item_ID", "", "Y", ""), ("PLACE", "Warehouse", "choice", "C_Warehouses", "", "", "", "Leave it empty for where the bin is, or the main warehouse"), ("SPOT", "Bin or lot", "choice", "C_Places", "", "", "", "Leave it empty for goods that are not put away"),
+        ("CHANGE", "How many more or less", "number", "", "", "", "Y", "2 for two more, -2 for two less"), ("WHY", "Why", "choice", "C_Reasons", "", "", "Y", ""), ("WHO", "Who says so", "choice", "C_People", "", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "PUTAWAY": ("Put goods away", "Put them away", "Put goods away", "Gives goods that came in a bin, a lot, or both. Nothing is posted.", ["Items"], [
+        ("ITEM", "What", "choice", "C_Goods", "Item_ID", "", "Y", ""), ("PLACE", "Warehouse", "choice", "C_Warehouses", "", "", "", "Leave it empty for the main warehouse"), ("QTY", "How many", "number", "", "", "", "", "Leave it empty for all that is not put away"),
+        ("BIN", "In bin", "choice", "C_Bins", "", "", "", ""), ("LOT", "Lot", "choice", "C_Lots", "", "", "", "One we have already"), ("NUMBER", "Or a new lot number", "text", "", "", "", "", ""),
+        ("MADE", "Made on", "date", "", "", "", "", "Of a new lot"), ("EXPIRES", "Expires on", "date", "", "", "", "", "Of a new lot. Nothing is taken from it after that day"), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "MOVE": ("Move goods to another bin", "Move them", "Move goods", "Their lot goes with them. Nothing is posted.", ["Bins"], [
+        ("SPOT", "What", "choice", "C_Places", "", "", "Y", ""), ("BIN", "To bin", "choice", "C_Bins", "", "", "Y", "In the same warehouse"), ("QTY", "How many", "number", "", "", "", "", "Leave it empty for all of it"), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "HOLD": ("Hold a lot, or release it", "Do it", "Hold or release", "Nothing is taken from a lot on hold. It also says where the lot went, through what was made of it, to the customers.", ["Lots"], [
+        ("LOT", "Lot", "choice", "C_Lots", "Lot_ID", "", "Y", ""), ("RELEASE", "Release it", "check", "", "", "", "", "It is good again")]),
     "PLAN": ("Make a supply plan", "Make the plan", "Make a supply plan", "Works out what to make and buy from the stock, the open orders and a forecast. Nothing is ordered yet.", ["Forecasts", "Supply_Plans"], [
         ("FORECAST", "Forecast", "choice", "C_Forecasts", "Forecast_ID", "", "Y", ""), ("DAY", "First day", "date", "", "", "", "", "Leave it empty for the forecast's first day"),
         ("AHEAD", "Days ahead", "number", "", "", "", "", "Leave it empty to plan to the end of the forecast"), ("NAME", "Name", "text", "", "", "", "", "Leave it empty for its first day")]),
@@ -405,7 +493,8 @@ FORMS = {
         ("TRANSFER", "Transfer", "choice", "C_On_The_Way", "Transfer_ID", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day they were expected")]),
 }
 
-MENUS = [("Sa&les", ["SELL", "SHIP", "BILL", "PAID"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"])]
+MENUS = [("Sa&les", ["SELL", "SHIP", "BILL", "PAID"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"]),
+         ("Ma&terial management", ["COUNT", "COUNTED", "FINISH", "ADJUST", "PUTAWAY", "MOVE", "HOLD"])]
 
 # (screen id, caption, what it does, [(master, [children])]). A screen id is fixed once shipped.
 MODULES = [
@@ -417,8 +506,9 @@ MODULES = [
         ("Vendors", ["Vendor_Items", "Purchase_Orders", "AP_Invoices"]), ("Purchase_Requests", ["Request_Lines"]),
         ("Purchase_Orders", ["PO_Lines", "Receiving", "AP_Invoices", "Request_Lines"]), ("AP_Invoices", ["AP_Payments"])]),
     ("MATERIALS", "Material management", "Items, warehouses, bins, lots and stock counts", [
-        ("Items", ["Stock_Levels", "Inventory_Movements", "SO_Lines", "PO_Lines", "Vendor_Items", "Lots"]),
-        ("Warehouses", ["Stock_Levels", "Inventory_Movements", "Bins"]), ("Lots", ["Serial_Numbers"]), ("Stock_Counts", ["Count_Lines"])]),
+        ("Items", ["Stock_Levels", "Inventory_Movements", "SO_Lines", "PO_Lines", "Vendor_Items", "Lots", "Stock_Places", "Stock_Trail"]),
+        ("Warehouses", ["Stock_Levels", "Inventory_Movements", "Bins"]), ("Bins", ["Stock_Places"]), ("Lots", ["Stock_Places", "Stock_Trail", "Serial_Numbers"]),
+        ("Stock_Counts", ["Count_Lines"]), ("Stock_Reasons", ["Stock_Trail"])]),
     ("SUPPLY", "Supply chain", "Forecasts, supply plans, transfers between warehouses and freight", [
         ("Forecasts", ["Forecast_Lines", "Supply_Plans"]), ("Supply_Plans", ["Planned_Orders"]),
         ("Stock_Transfers", ["Transfer_Lines", "Loads"]), ("Carriers", ["Loads"])]),
@@ -580,6 +670,8 @@ def screens_csv():
     reports = erp_pages.Page("REPORTS", "Reports", [
         erp_pages.Report(v1.screen_id(r), v1.caption(r), v1.alias(r), r if r in v1.VIEWS else "") for r in v1.REPORTS] + [
         erp_pages.Report("OUTLOOK", "Supply outlook", v1.alias("v_Supply_Outlook"), "v_Supply_Outlook"),
+        erp_pages.Report("WHERE", "Where stock is", v1.alias("v_Where_Stock_Is"), "v_Where_Stock_Is"),
+        erp_pages.Report("TRAIL", "Bins and lots, in and out", v1.alias("v_Stock_Trail"), "v_Stock_Trail"),
         erp_pages.Report("ORDER_MATCH", "Orders and invoices", v1.alias("v_Order_Match"), "v_Order_Match"),
         erp_pages.Report("SALES_MATCH", "Customers' orders", v1.alias("v_Sales_Match"), "v_Sales_Match"),
         erp_pages.Report("RUNS", "Production runs", v1.alias("v_Production_Runs"), "v_Production_Runs"),

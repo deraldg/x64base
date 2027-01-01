@@ -84,6 +84,49 @@ PAY,30,METHOD,How,choice,C_Methods,,,,Leave it empty for a check
 PAY,40,NUMBER,Its number,text,,,,,Leave it empty for the next one
 PAY,50,DAY,Day,date,,,,,Leave it empty for the day it is due
 PAY,60,ANYWAY,Pay it anyway,check,,,,,Also when it is more than the goods we accepted are worth
+COUNT,0,,Start a stock count,,,,Start it,,"Lists what the books say is in each bin and lot of a warehouse, to be counted. Goods can go on moving."
+COUNT,10,PLACE,Warehouse,choice,C_Warehouses,Warehouse_ID,,Y,
+COUNT,20,DAY,Day,date,,,,Y,
+COUNTED,0,,Write down what was counted,,,,Write it down,,Writes how many there are of one line of a count. No stock changes until the count is finished.
+COUNTED,10,COUNT,Count,choice,C_Counts,Count_ID,,Y,
+COUNTED,20,LINE,Line,choice,C_Count_Lines,,,,Counting a line again replaces what was written
+COUNTED,30,ITEM,Or something not on the list,choice,C_Goods,,,,Leave the line empty then
+COUNTED,40,BIN,In bin,choice,C_Bins,,,,Only for something not on the list
+COUNTED,50,QTY,How many are there,number,,,,Y,
+COUNTED,60,WHO,Who counted,choice,C_People,,,Y,
+COUNTED,70,WHY,Why it differs,choice,C_Reasons,,,,Needed when it is not what the books say
+COUNTED,80,DAY,Day,date,,,,,Leave it empty for the day the count began
+FINISH,0,,Finish a stock count,,,,Finish it,,Puts the differences on the shelf and in the books. Who counted a difference cannot approve it.
+FINISH,10,COUNT,Count,choice,C_Counts,Count_ID,,Y,
+FINISH,20,WHO,Who approves it,choice,C_People,,,Y,Not the one who counted a difference
+FINISH,30,LEAVE,Leave out what was not counted,check,,,,,Those lines stay as they are
+FINISH,40,DAY,Day,date,,,,,Leave it empty for the day the last line was counted
+ADJUST,0,,Adjust stock,,,,Adjust it,,"Changes how many we have of one item, with a reason, and posts it at standard cost."
+ADJUST,10,ITEM,What,choice,C_Goods,Item_ID,,Y,
+ADJUST,20,PLACE,Warehouse,choice,C_Warehouses,,,,"Leave it empty for where the bin is, or the main warehouse"
+ADJUST,30,SPOT,Bin or lot,choice,C_Places,,,,Leave it empty for goods that are not put away
+ADJUST,40,CHANGE,How many more or less,number,,,,Y,"2 for two more, -2 for two less"
+ADJUST,50,WHY,Why,choice,C_Reasons,,,Y,
+ADJUST,60,WHO,Who says so,choice,C_People,,,Y,
+ADJUST,70,DAY,Day,date,,,,Y,
+PUTAWAY,0,,Put goods away,,,,Put them away,,"Gives goods that came in a bin, a lot, or both. Nothing is posted."
+PUTAWAY,10,ITEM,What,choice,C_Goods,Item_ID,,Y,
+PUTAWAY,20,PLACE,Warehouse,choice,C_Warehouses,,,,Leave it empty for the main warehouse
+PUTAWAY,30,QTY,How many,number,,,,,Leave it empty for all that is not put away
+PUTAWAY,40,BIN,In bin,choice,C_Bins,,,,
+PUTAWAY,50,LOT,Lot,choice,C_Lots,,,,One we have already
+PUTAWAY,60,NUMBER,Or a new lot number,text,,,,,
+PUTAWAY,70,MADE,Made on,date,,,,,Of a new lot
+PUTAWAY,80,EXPIRES,Expires on,date,,,,,Of a new lot. Nothing is taken from it after that day
+PUTAWAY,90,DAY,Day,date,,,,Y,
+MOVE,0,,Move goods to another bin,,,,Move them,,Their lot goes with them. Nothing is posted.
+MOVE,10,SPOT,What,choice,C_Places,,,Y,
+MOVE,20,BIN,To bin,choice,C_Bins,,,Y,In the same warehouse
+MOVE,30,QTY,How many,number,,,,,Leave it empty for all of it
+MOVE,40,DAY,Day,date,,,,Y,
+HOLD,0,,"Hold a lot, or release it",,,,Do it,,"Nothing is taken from a lot on hold. It also says where the lot went, through what was made of it, to the customers."
+HOLD,10,LOT,Lot,choice,C_Lots,Lot_ID,,Y,
+HOLD,20,RELEASE,Release it,check,,,,,It is good again
 PLAN,0,,Make a supply plan,,,,Make the plan,,"Works out what to make and buy from the stock, the open orders and a forecast. Nothing is ordered yet."
 PLAN,10,FORECAST,Forecast,choice,C_Forecasts,Forecast_ID,,Y,
 PLAN,20,DAY,First day,date,,,,,Leave it empty for the forecast's first day

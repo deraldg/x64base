@@ -10,14 +10,14 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py or cascade_production.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py or cascade_materials.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_production import Shop  # noqa: E402  (also puts the kit on the path)
+from cascade_materials import Keeper  # noqa: E402  (also puts the kit on the path)
 from company_kit import app_desk  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
 
@@ -74,9 +74,16 @@ class Desk(app_desk.Desk):
             "PARTS": lambda: do.give(self.need("ORDER", "work order"), self.key("PLACE"), self.date("DAY")),
             "WORKED": lambda: do.worked(self.need("STEP", "step"), self.need("WHO", "person did it"), self.number("HOURS", 0.0), self.number("GOOD", 0.0), self.number("SCRAP", 0.0), self.day_of("DAY")),
             "MADE": lambda: do.made(self.need("ORDER", "work order"), self.number("GOOD"), self.number("SCRAP"), self.key("PLACE"), self.date("DAY")),
+            "COUNT": lambda: do.count(self.need("PLACE", "warehouse"), self.day_of("DAY")),
+            "COUNTED": lambda: do.counted(self.need("COUNT", "count"), self.key("LINE"), self.key("ITEM"), self.key("BIN"), self.amount("QTY"), self.need("WHO", "person counted"), self.key("WHY"), self.date("DAY")),
+            "FINISH": lambda: do.finish(self.need("COUNT", "count"), self.need("WHO", "person approves it"), bool(self["LEAVE"]), self.date("DAY")),
+            "ADJUST": lambda: do.adjust(self.need("ITEM", "item"), self.key("PLACE"), self.key("SPOT"), self.amount("CHANGE"), self.need("WHY", "reason"), self.need("WHO", "person says so"), self.day_of("DAY")),
+            "PUTAWAY": lambda: do.put_away(self.need("ITEM", "item"), self.key("PLACE"), self.number("QTY"), self.key("BIN"), self.key("LOT"), self["NUMBER"], self.date("MADE"), self.date("EXPIRES"), self.day_of("DAY")),
+            "MOVE": lambda: do.move(self.need("SPOT", "goods"), self.need("BIN", "bin"), self.number("QTY"), self.day_of("DAY")),
+            "HOLD": lambda: do.hold(self.need("LOT", "lot"), bool(self["RELEASE"])),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
         }
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Shop, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Keeper, ERP.parents[1]))

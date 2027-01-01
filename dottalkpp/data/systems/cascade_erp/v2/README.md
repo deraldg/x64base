@@ -13,7 +13,7 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | --- | --- | --- |
 | Sales | customers, orders, shipments, invoices, payments, prices | quotes, returns |
 | Purchasing | purchase requests, vendors, purchase orders, receiving, invoices, payments | |
-| Material management | items, warehouses, stock levels, movements | bins, lots, serial numbers, stock counts |
+| Material management | items, warehouses, stock levels, movements, bins, lots, stock counts, reasons | serial numbers |
 | Supply chain | forecasts, supply plans, planned orders, stock transfers, carriers, loads, and the orders and stock of the others | |
 | Production | bills of material, work centers, routings, work orders | shop schedule, engineering changes |
 | Quality | tests, results | nonconformances, corrective actions |
@@ -28,9 +28,10 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
 goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid.
-**Production runs** has one row for each work order: pieces ordered, good and scrapped, hours and what they cost at the work centers' rates, parts, and the value of what
+**Where stock is** has each item in each warehouse: on hand, in bins and lots, not put away, on hold, and when it was counted.
+**Bins and lots, in and out** has every movement with its lot, its bin, the paper it was for, and why. **Production runs** has one row for each work order: pieces ordered, good and scrapped, hours and what they cost at the work centers' rates, parts, and the value of what
 was made. **Entries in the books** has every entry line by line, and **Books and papers**
-puts what the books say of purchasing, sales and production beside what their papers add up to: the difference must be 0.
+puts what the books say of purchasing, sales, production and stock differences beside what their papers add up to: the difference must be 0.
 
 ## Supply chain
 
@@ -102,6 +103,37 @@ back parts, stop a run half way, ask for a quality test before goods go on the s
 
     python gui/uidef/cascade_production_test.py <dottalkpp>     every form on a copy, refusals too (about 15 seconds)
 
+## Material management
+
+The fifth (owner "yes", 2027-01-01). Its steps are buttons on its tabs and rows of the **Material management** menu:
+
+1. **Start a stock count** of a warehouse: a line for each bin and lot. Goods can go on moving while it is open.
+2. **Write down what was counted**, line by line, or something that is not on the list. A difference needs a reason.
+3. **Finish a stock count**: somebody else than who counted a difference approves it. It changes the shelf and posts the differences.
+4. **Adjust stock**: one item, more or less, with a reason and a name.
+5. **Put goods away**: goods that came in get a bin, a lot, or both. A new lot number makes the lot, with the day it expires.
+6. **Move goods to another bin**.
+7. **Hold a lot, or release it**. Nothing leaves from a lot on hold.
+
+What other ERPs make people type, this works out:
+
+- **A count does not stop the warehouse.** Each line is compared with the books at the moment it is written down, and the difference is what is posted,
+  not the counted number. So goods that are sold between the counting and the approval stay right.
+- **Every module uses the lots.** When Sales ships, Production takes parts or Supply chain sends goods, they come out of the lot that expires first, then of what has been there longest, and never
+  from one that is on hold or has expired. Nobody chooses a lot.
+- **A bad lot is followed by itself.** What a production run makes is a lot with the run's number. So holding a lot of motors also says which runs used it, which
+  lots came out of them, and which customers have those.
+
+V1 names one bin for each row of its stock, and V2 starts with all goods in them. `Stock_Places` says what is in which bin and lot, and `Stock_Trail` keeps every movement.
+`Stock_Levels` is still how many we have; what it has more than the places is "not put away".
+
+The rules are in `scripts/cascade_materials.py`, and what every module shares is in `scripts/cascade_places.py`. What it does not do: follow single units by serial number
+(still a stub), let somebody choose the lot when goods leave, read a bar code, ask a second person for a single adjustment, put what was made of a bad lot on hold by itself,
+or say which items to count first. The lot that leaves is the rule's choice. If somebody takes another one from the shelf, the trail is wrong until it is counted.
+Goods that were shipped or used before they were put away have no lot, and cannot be followed.
+
+    python gui/uidef/cascade_materials_test.py <dottalkpp>     every form on a copy, refusals too (about 20 seconds)
+
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
 it: no form does a step with it, no rule checks it, and nothing is posted from it. Its
@@ -111,7 +143,7 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales and two of Production post to the ledger, in the same commit as their papers:
+**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production and two of Material management post to the ledger, in the same commit as their papers:
 
 | Step | Debit | Credit | How much |
 | --- | --- | --- | --- |
@@ -123,14 +155,15 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | A customer has paid | 1000 Cash | 1100 Accounts Receivable | what came in |
 | Give a work order its parts | 1300 Work In Process | 1200 Inventory | the parts at their standard cost |
 | Goods are finished | 1200 Inventory, and 5200 Materials Expense for scrap | 1300 Work In Process, and the rest 5300 Manufacturing Overhead | the pieces at their standard cost, and the parts in them |
+| Finish a stock count, or adjust stock | 5400 Stock Differences when there are fewer, 1200 Inventory when there are more | the other one | the difference at standard cost |
 
 Each goes through `GLPOST()` of `scripts/cascade_erp_gl.dts`, so an entry balances, a closed month refuses it, and a refusal leaves the papers as they
 were. "Try it, save nothing" shows the entry. Finance has the entries, the months (2026 and 2027) and **Posting rules**, which say which account
-each kind of posting uses: change a row there, and the next step uses it. Purchasing, Sales and Production post so far. A standard cost that is changed while a work order is open
+each kind of posting uses: change a row there, and the next step uses it. Purchasing, Sales, Production and Material management post so far. A standard cost that is changed while a work order is open
 makes a difference in account 1300.
 Goods come in at the order's price and leave at standard cost, so where the two differ account 1200 keeps the difference: nothing settles it yet.
 
-V2 adds to V1's books account 2050 and three entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales and `CATCH-MAKE` for production. V1's books have only some of
+V2 adds to V1's books accounts 2050 and 5400, and three entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales and `CATCH-MAKE` for production. V1's books have only some of
 them, and the entries add the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. `CATCH-SALES` also takes back the cost of V1's order 1, which was in the books
 before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.
@@ -141,7 +174,7 @@ No two-letter module codes, and no table or field named after another vendor's.
 **To change it:** edit `tools/cascade_erp/generate_modules.py`, which holds the whole map, then
 
     python tools/cascade_erp/generate_modules.py --engine <dottalkpp>
-    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the four tests above
+    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the five tests above
 
 Everything here but this page and `work/work.py` is written by the first line. A stub that something uses
 goes in its `BUILT`, and its input forms in `FORMS`.
