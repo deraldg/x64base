@@ -32,3 +32,8 @@ Journal_ID,Entry_Date,Account_ID,Description,Debit,Credit,Source_Module,Source_R
 31,2026-03-31,3,V1's work not in its books,2120.0,0,FINANCE,CATCH-MAKE,2026-03,1
 32,2026-03-31,11,V1's work not in its books,220.0,0,FINANCE,CATCH-MAKE,2026-03,1
 33,2026-03-31,12,V1's work not in its books,0,2124.5,FINANCE,CATCH-MAKE,2026-03,1
+34,2026-03-31,12,Pay V1 has not in its books,1264.0,0,FINANCE,CATCH-PAY,2026-03,1
+35,2026-03-31,10,Pay V1 has not in its books,47874.01,0,FINANCE,CATCH-PAY,2026-03,1
+36,2026-03-31,16,Pay V1 has not in its books,5889.77,0,FINANCE,CATCH-PAY,2026-03,1
+37,2026-03-31,15,Pay V1 has not in its books,0,18429.26,FINANCE,CATCH-PAY,2026-03,1
+38,2026-03-31,1,Pay V1 has not in its books,0,36598.52,FINANCE,CATCH-PAY,2026-03,1

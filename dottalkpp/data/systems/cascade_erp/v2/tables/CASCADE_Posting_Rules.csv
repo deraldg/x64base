@@ -10,3 +10,6 @@ Rule_ID,Rule_Code,Used_For,Account_ID
 9,SCRAP,Pieces that were scrapped,11
 10,WORK,"The work in what we make, and differences",12
 11,DIFFERENCE,Stock that was counted or adjusted,14
+12,PAYROLL,"Pay, but for hours on work orders",10
+13,PAYTAX,Payroll taxes that we owe on top of pay,16
+14,TAX_OWED,Payroll taxes that are not paid over yet,15

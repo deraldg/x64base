@@ -213,7 +213,7 @@ CDX ADDTAG WO_ID
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/display/CASCADE_WO_Operations.display.json TO CASCADE_WO_Operations.dbf
 
-DDL CREATE DBF X64 CASCADE_Time_Cards.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Time_Cards.schema.json SEED CSV systems/cascade_erp/sqlite/data/Time_Cards.csv
+DDL CREATE DBF X64 CASCADE_Time_Cards.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Time_Cards.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Time_Cards.csv
 USE CASCADE_Time_Cards NOINDEX
 CDX CREATE
 CDX ADDTAG TimeCard_ID
@@ -259,9 +259,9 @@ CDX CREATE
 CDX ADDTAG Employee_ID
 CDX ADDTAG Dept_ID
 CLOSE ALL
-DDL DISPLAY FROM systems/cascade_erp/display/CASCADE_Employees.display.json TO CASCADE_Employees.dbf
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_Employees.display.json TO CASCADE_Employees.dbf
 
-DDL CREATE DBF X64 CASCADE_Payroll_Runs.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Payroll_Runs.schema.json SEED CSV systems/cascade_erp/sqlite/data/Payroll_Runs.csv
+DDL CREATE DBF X64 CASCADE_Payroll_Runs.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Payroll_Runs.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Payroll_Runs.csv
 USE CASCADE_Payroll_Runs NOINDEX
 CDX CREATE
 CDX ADDTAG Payroll_ID
@@ -492,7 +492,7 @@ CDX ADDTAG Position_ID
 CDX ADDTAG Dept_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Leave_Requests.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Leave_Requests.schema.json
+DDL CREATE DBF X64 CASCADE_Leave_Requests.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Leave_Requests.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Leave_Requests.csv
 USE CASCADE_Leave_Requests NOINDEX
 CDX CREATE
 CDX ADDTAG Leave_ID
@@ -506,44 +506,65 @@ CDX ADDTAG Training_ID
 CDX ADDTAG Employee_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Pay_Periods.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Periods.schema.json
+DDL CREATE DBF X64 CASCADE_People_Shifts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_People_Shifts.schema.json
+USE CASCADE_People_Shifts NOINDEX
+CDX CREATE
+CDX ADDTAG Shift_ID
+CDX ADDTAG Center_ID
+CDX ADDTAG Employee_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Job_History.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Job_History.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Job_History.csv
+USE CASCADE_Job_History NOINDEX
+CDX CREATE
+CDX ADDTAG Job_History_ID
+CDX ADDTAG Employee_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Pay_Periods.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Periods.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Pay_Periods.csv
 USE CASCADE_Pay_Periods NOINDEX
 CDX CREATE
 CDX ADDTAG Pay_Period_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Pay_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Lines.schema.json
+DDL CREATE DBF X64 CASCADE_Pay_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Lines.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Pay_Lines.csv
 USE CASCADE_Pay_Lines NOINDEX
 CDX CREATE
 CDX ADDTAG Pay_Line_ID
 CDX ADDTAG Payroll_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Pay_Rates.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Rates.schema.json
+DDL CREATE DBF X64 CASCADE_Pay_Rates.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Rates.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Pay_Rates.csv
 USE CASCADE_Pay_Rates NOINDEX
 CDX CREATE
 CDX ADDTAG Pay_Rate_ID
 CDX ADDTAG Employee_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Pay_Deductions.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Deductions.schema.json
+DDL CREATE DBF X64 CASCADE_Pay_Deductions.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Deductions.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Pay_Deductions.csv
 USE CASCADE_Pay_Deductions NOINDEX
 CDX CREATE
 CDX ADDTAG Pay_Deduction_ID
 CDX ADDTAG Employee_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Pay_Rules.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Rules.schema.json
+DDL CREATE DBF X64 CASCADE_Pay_Rules.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Rules.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Pay_Rules.csv
 USE CASCADE_Pay_Rules NOINDEX
 CDX CREATE
 CDX ADDTAG Pay_Rule_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Payroll_Taxes.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Payroll_Taxes.schema.json
+DDL CREATE DBF X64 CASCADE_Payroll_Taxes.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Payroll_Taxes.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Payroll_Taxes.csv
 USE CASCADE_Payroll_Taxes NOINDEX
 CDX CREATE
 CDX ADDTAG Payroll_Tax_ID
 CDX ADDTAG Pay_Period_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Payroll_Services.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Payroll_Services.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Payroll_Services.csv
+USE CASCADE_Payroll_Services NOINDEX
+CDX CREATE
+CDX ADDTAG Service_ID
 CLOSE ALL
 
 DDL CREATE DBF X64 CASCADE_Budgets.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Budgets.schema.json
@@ -754,6 +775,26 @@ DDL CREATE DBF X64 CASCADE_v_Books_Match.dbf FROM systems/cascade_erp/v2/tables/
 USE CASCADE_v_Books_Match NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Books_Match.display.json TO CASCADE_v_Books_Match.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Payroll_Runs.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Payroll_Runs.schema.json
+USE CASCADE_v_Payroll_Runs NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Payroll_Runs.display.json TO CASCADE_v_Payroll_Runs.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Pay_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Pay_Lines.schema.json
+USE CASCADE_v_Pay_Lines NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Pay_Lines.display.json TO CASCADE_v_Pay_Lines.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Hours_And_Pay.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Hours_And_Pay.schema.json
+USE CASCADE_v_Hours_And_Pay NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Hours_And_Pay.display.json TO CASCADE_v_Hours_And_Pay.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Overtime_By_Law.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Overtime_By_Law.schema.json
+USE CASCADE_v_Overtime_By_Law NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Overtime_By_Law.display.json TO CASCADE_v_Overtime_By_Law.dbf
 
 DDL CREATE DBF X64 CASCADE_v_Lots.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Lots.schema.json
 USE CASCADE_v_Lots NOINDEX

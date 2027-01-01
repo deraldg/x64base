@@ -127,6 +127,71 @@ MOVE,40,DAY,Day,date,,,,Y,
 HOLD,0,,"Hold a lot, or release it",,,,Do it,,"Nothing is taken from a lot on hold. It also says where the lot went, through what was made of it, to the customers."
 HOLD,10,LOT,Lot,choice,C_Lots,Lot_ID,,Y,
 HOLD,20,RELEASE,Release it,check,,,,,It is good again
+HIRE,0,,Hire somebody,,,,Hire them,,"Writes a new person, with a job, a boss and their pay. Payroll knows them from their first day."
+HIRE,10,FIRST,First name,text,,,,Y,
+HIRE,20,LAST,Last name,text,,,,Y,
+HIRE,30,DEPT,Department,choice,C_Departments,Dept_ID,,Y,
+HIRE,40,JOB,Job,text,,,,Y,
+HIRE,50,KIND,Paid by,choice,C_Pay_Types,,,Y,"The hour, or the year"
+HIRE,60,RATE,Dollars,number,,,,Y,For an hour or a year
+HIRE,70,FILING,Taxes as,choice,C_Filings,,,,Leave it empty for SINGLE
+HIRE,80,ALLOW,Oregon allowances,number,,,,,Leave it empty for 0
+HIRE,90,BOSS,Reports to,choice,C_People,,,,Leave it empty for the department's manager
+HIRE,100,BY,Who hires them,choice,C_People,,,Y,
+HIRE,110,DAY,First day,date,,,,Y,
+CHANGE,0,,Change a job or pay,,,,Change it,,"Another job, department, boss or pay from a day on. What was true before is kept."
+CHANGE,10,WHO,Who,choice,C_People,Employee_ID,,Y,
+CHANGE,20,DAY,From,date,,,,Y,
+CHANGE,30,JOB,New job,text,,,,,Leave empty what stays as it is
+CHANGE,40,DEPT,New department,choice,C_Departments,,,,
+CHANGE,50,BOSS,New boss,choice,C_People,,,,
+CHANGE,60,RATE,"New pay, dollars",number,,,,,
+CHANGE,70,KIND,Paid by,choice,C_Pay_Types,,,,Only when that changes
+CHANGE,80,FILING,Taxes as,choice,C_Filings,,,,
+CHANGE,90,ALLOW,Oregon allowances,number,,,,,
+CHANGE,100,WHY,Why,text,,,,,
+CHANGE,110,BY,Who approves it,choice,C_People,,,Y,Not the same person
+TIMEOFF,0,,Give time off,,,,Give it,,"Sick time, vacation or time off without pay, by the day. Payroll takes it from here."
+TIMEOFF,10,WHO,Who,choice,C_People,Employee_ID,,Y,
+TIMEOFF,20,KIND,What,choice,C_Off,,,Y,
+TIMEOFF,30,FROM,First day,date,,,,Y,
+TIMEOFF,40,TO,Last day,date,,,,,Leave it empty for one day
+TIMEOFF,50,HOURS,Hours a day,number,,,,,Leave it empty for 8
+TIMEOFF,60,BY,Who approves it,choice,C_People,,,Y,Not the same person
+TIMEOFF,70,ANYWAY,Give it anyway,check,,,,,Also when it is over the limit for a year
+HOURS,0,,Write down hours,,,,Write them down,,Hours that are not on a work order. Those on one are written down in Production.
+HOURS,10,WHO,Who,choice,C_People,Employee_ID,,Y,
+HOURS,20,DAY,Day,date,,,,Y,
+HOURS,30,HOURS,Hours,number,,,,Y,
+HOURS,40,CARD,Or put this card right,choice,C_Cards,,,,"One that is not approved yet, of any work"
+TIMEOK,0,,Approve time cards,,,,Approve them,,Payroll pays approved cards only. Nobody approves their own.
+TIMEOK,10,BY,Who approves them,choice,C_People,,,Y,
+TIMEOK,20,UNTIL,Until,date,,,,Y,All cards of that day and before
+TIMEOK,30,WHO,Only of,choice,C_People,,,,Leave it empty for everybody
+LEFT,0,,Somebody leaves,,,,They leave,,Writes their last day. The next payday pays what is owed to them.
+LEFT,10,WHO,Who,choice,C_People,Employee_ID,,Y,
+LEFT,20,DAY,Last day,date,,,,Y,
+LEFT,30,WHY,Why,text,,,,,
+LEFT,40,BOSS,Their people report to,choice,C_People,,,,Needed when they have any
+LEFT,50,BY,Who says so,choice,C_People,,,Y,
+PAYWORK,0,,Work out the pay,,,,Work it out,,"Makes a slip for each person, from approved time cards, salaries and time off. Nothing is paid or posted."
+PAYWORK,10,PERIOD,Period,choice,C_Periods,Pay_Period_ID,,Y,The oldest one that is not paid
+PAYWORK,20,SKIP,Leave out what is not approved,check,,,,,The next payday pays it
+HOURSOUT,0,,Send the hours to a payroll service,,,,Write the file,,Writes the hours in a file for ADP or another service. Skip it when Cascade does the payroll alone.
+HOURSOUT,10,PERIOD,Period,choice,C_Worked,Pay_Period_ID,,Y,
+HOURSOUT,20,SERVICE,Service,choice,C_Services,,,Y,
+RESULTS,0,,Bring back a service's results,,,,Read the file,,"Reads what the service paid, and compares every figure with Cascade's own."
+RESULTS,10,PERIOD,Period,choice,C_Worked,Pay_Period_ID,,Y,
+RESULTS,20,FILE,File,text,,,,,Leave it empty for the one in the same folder as the hours
+PAYDAY,0,,Approve and pay,,,,It is right,,"Checks the slips against the time cards once more, and posts the pay. It sends no money."
+PAYDAY,10,PERIOD,Period,choice,C_Worked,Pay_Period_ID,,Y,
+PAYDAY,20,BY,Who approves it,choice,C_People,,,Y,
+PAYDAY,30,ANYWAY,Pay it anyway,check,,,,,Also when a payroll service's figures are not ours
+PAYTAX,0,,Pay a payroll tax,,,,It is paid,,Writes down that a tax was paid over and posts it. It sends no money and files no return.
+PAYTAX,10,TAX,Tax,choice,C_Taxes,,,Y,
+PAYTAX,20,DAY,Day,date,,,,,Leave it empty for the day it is due
+SLIP,0,,Read a pay slip,,,,Show it,,"Every line of somebody's pay, and why it is there, as a page to print."
+SLIP,10,SLIP,Slip,choice,C_Slips,Payroll_ID,,Y,
 PLAN,0,,Make a supply plan,,,,Make the plan,,"Works out what to make and buy from the stock, the open orders and a forecast. Nothing is ordered yet."
 PLAN,10,FORECAST,Forecast,choice,C_Forecasts,Forecast_ID,,Y,
 PLAN,20,DAY,First day,date,,,,,Leave it empty for the forecast's first day

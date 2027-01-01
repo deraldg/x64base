@@ -1,0 +1,10 @@
+Payroll_Tax_ID,Pay_Period_ID,Tax_Name,Amount,Due_Date,Paid_Date
+1,1,Federal income tax and Social Security,11921.81,2026-04-15,
+2,1,Oregon income tax,3374.04,2026-04-15,
+3,1,Oregon statewide transit tax,51.35,2026-04-30,
+4,1,Paid Leave Oregon,308.03,2026-04-30,
+5,1,Workers' Benefit Fund,23.2,2026-04-30,
+6,1,Federal unemployment tax,308.03,2026-04-30,
+7,1,Oregon unemployment tax,1232.11,2026-04-30,
+8,1,Lane Transit tax,410.69,2026-04-30,
+9,1,Health plan,800.0,2026-04-15,

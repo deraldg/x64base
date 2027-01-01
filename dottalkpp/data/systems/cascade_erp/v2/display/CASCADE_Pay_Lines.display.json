@@ -49,7 +49,7 @@
   {
    "name": "Description",
    "type": "C",
-   "length": 40,
+   "length": 72,
    "display": {
     "caption": "Description"
    }
@@ -65,6 +65,16 @@
    }
   },
   {
+   "name": "Rate",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Rate",
+    "domain": "MONEY"
+   }
+  },
+  {
    "name": "Amount",
    "type": "N",
    "length": 20,
@@ -72,6 +82,54 @@
    "display": {
     "caption": "Amount",
     "domain": "MONEY"
+   }
+  },
+  {
+   "name": "Pay_Rule_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Pay rule ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "TimeCard_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Time card ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "Leave_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Leave ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "WO_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "WO ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "Week_Start",
+   "type": "C",
+   "length": 10,
+   "display": {
+    "caption": "Week start"
    }
   }
  ]

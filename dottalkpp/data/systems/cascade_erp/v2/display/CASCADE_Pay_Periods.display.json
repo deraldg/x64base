@@ -19,6 +19,14 @@
    }
   },
   {
+   "name": "Period_Name",
+   "type": "C",
+   "length": 8,
+   "display": {
+    "caption": "Period name"
+   }
+  },
+  {
    "name": "Period_Start",
    "type": "C",
    "length": 10,
@@ -48,6 +56,26 @@
    "length": 12,
    "display": {
     "caption": "Status"
+   }
+  },
+  {
+   "name": "Employee_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Employee ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "Service_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Service ID",
+    "domain": "KEY"
    }
   }
  ]

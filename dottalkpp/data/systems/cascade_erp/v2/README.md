@@ -18,9 +18,9 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Production | bills of material, work centers, routings, work orders | shop schedule, engineering changes |
 | Quality | tests, results | nonconformances, corrective actions |
 | Maintenance | | equipment, maintenance plans, maintenance jobs |
-| Human resources (HR) | departments, employees, payroll, time cards | positions, leave, training |
+| Human resources (HR) | departments, employees, job history, time cards, time off | positions, training, people's shifts |
 | Finance | accounts, journal, entries, months, posting rules | budgets, bank accounts, fixed assets |
-| Payroll | payroll runs (one row for each person and period) | pay periods, pay slip lines, pay rates, deductions, pay rules, payroll taxes |
+| Payroll | pay periods, pay slips and their lines, pay rates, deductions, pay rules, payroll taxes, payroll services | |
 | Projects | | projects, tasks |
 | Customer service | | service cases, service contracts |
 | Company setup | | companies, sites, currencies, exchange rates |
@@ -30,8 +30,9 @@ is on hand, coming, asked for and planned. **Orders and invoices** has one row f
 goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid.
 **Where stock is** has each item in each warehouse: on hand, in bins and lots, not put away, on hold, and when it was counted.
 **Bins and lots, in and out** has every movement with its lot, its bin, the paper it was for, and why. **Production runs** has one row for each work order: pieces ordered, good and scrapped, hours and what they cost at the work centers' rates, parts, and the value of what
-was made. **Entries in the books** has every entry line by line, and **Books and papers**
-puts what the books say of purchasing, sales, production and stock differences beside what their papers add up to: the difference must be 0.
+was made. **Hours and pay** puts each person's hours beside what they were paid, and **Overtime by law** keeps what federal law asks for apart from what only
+Oregon asks for. **Entries in the books** has every entry line by line, and **Books and papers**
+puts what the books say of purchasing, sales, production, stock differences and payroll beside what their papers add up to: the difference must be 0.
 
 ## Supply chain
 
@@ -99,7 +100,7 @@ The fourth (2027-01-01). Its four steps are buttons on its tabs and rows of the 
 4. **Goods are finished**: what passed the last step goes on the shelf, and scrap is written off. The last piece completes the run.
 
 The rules are in `scripts/cascade_production.py`. What it does not do: make one run of several items, use other parts than the bill of material says, give
-back parts, stop a run half way, ask for a quality test before goods go on the shelf, or plan the hours of a work center. Hours are kept and shown, and not posted.
+back parts, stop a run half way, ask for a quality test before goods go on the shelf, or plan the hours of a work center. Hours are kept and shown here, and Payroll posts what they were paid.
 
     python gui/uidef/cascade_production_test.py <dottalkpp>     every form on a copy, refusals too (about 15 seconds)
 
@@ -134,6 +135,49 @@ Goods that were shipped or used before they were put away have no lot, and canno
 
     python gui/uidef/cascade_materials_test.py <dottalkpp>     every form on a copy, refusals too (about 20 seconds)
 
+## Human resources (HR)
+
+The sixth, with Payroll (owner "we need at least a stub of an HR to connect the employees", 2027-01-01). Its steps are buttons on its tabs and rows of its menu:
+
+1. **Hire somebody**: with a department, a boss, a pay rate and how they are taxed. Less than Oregon's lowest pay is refused.
+2. **Change a job or pay**, from a day. The old rate stays, so hours before that day are still paid at it. Nobody approves their own.
+3. **Give time off**: sick time, vacation, or without pay, within what a year has.
+4. **Write down hours**, or put a card right that is not approved yet. **Work was done** in Production writes the same kind of card.
+5. **Approve time cards**: somebody else does. It warns of more than 13 hours in a day and 55 in a week.
+6. **Somebody leaves**: their people get another boss, and the next payday pays them until the last day.
+
+**People's shifts** is a stub: a table for who works when, and where. It is not the production schedule, and no step reads it yet.
+No table holds a Social Security or bank number.
+
+## Payroll
+
+The seventh (owner "a payroll module that works independently or interfaces with ADP et al", 2027-01-01). Cascade can do all of it, or a payroll service can pay:
+
+1. **Work out the pay** of a period, from approved time cards, salaries and time off. Do it again as often as you like: nothing is paid or posted.
+2. With a service only: **Send the hours to a payroll service** writes a file, in ADP Workforce Now's columns or plain ones, in `payroll/` of the app's own copy.
+   **Bring back a service's results** reads its file and compares every figure with Cascade's own.
+3. **Approve and pay** works everything out once more, and refuses when a card, a rate or a rule changed since. Then it posts.
+4. **Pay a payroll tax**: what each payday owes, to whom and by when. With a service there are none: it takes them with the pay.
+5. **Read a pay slip**: every line with its rule, its rate and its time card, and a page to print.
+
+What other payroll programs make people do, this works out:
+
+- **There is one set of hours.** The job, the pay and the books read the same time cards. Hours on a work order are paid into account 5300, where Production takes the work in what it makes.
+- **A slip says why.** "Days over 10 hours, week of 2026-03-22: 6.00 hours at 14.50" has the rule and its law behind it.
+- **Overtime is split by law.** A factory in Oregon owes the larger of two: over 40 hours in a week (federal), or over 10 in a day (Oregon). The W-2 treats the two
+  differently, so they have lines of their own. Let an accountant confirm how they are reported.
+- **A service is checked.** What its figures have more or less than ours is a line on the slip. More than a dollar for a person, and somebody must say "Pay it anyway".
+
+The steps are in `scripts/cascade_people.py` and `scripts/cascade_payroll.py`, and the rules of one slip, each with its source, in `scripts/cascade_pay_rules.py`. The rates are those of 2026, and a payday
+of another year is refused until its rates are added. What it does not do: send money, file a return, connect to ADP (files only, and the file of results has our own columns: **neither
+was tried with ADP**), print a W-2, pay vacation that is left or a last check on the spot when somebody leaves, take deductions before tax, put days that
+are worked and not paid yet in the month's books, know when a shift starts and ends, or hide pay from somebody who can open the app.
+
+V1's first payday did not agree with itself: it paid 648 hours and had 41 on time cards, its gross pay was not hours times rate, and some net pay did not add up. **V2 puts that
+right in its own copy**: made-up time cards carry the 648 hours, and the slips of March 1 to 15 are worked out again from them. The entry `CATCH-PAY` brings the books to those slips.
+
+    python gui/uidef/cascade_payroll_test.py <dottalkpp>     the rules against worked examples, and every form of both on a copy (about 20 seconds)
+
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
 it: no form does a step with it, no rule checks it, and nothing is posted from it. Its
@@ -143,7 +187,7 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production and two of Material management post to the ledger, in the same commit as their papers:
+**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management and two of Payroll post to the ledger, in the same commit as their papers:
 
 | Step | Debit | Credit | How much |
 | --- | --- | --- | --- |
@@ -156,14 +200,16 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | Give a work order its parts | 1300 Work In Process | 1200 Inventory | the parts at their standard cost |
 | Goods are finished | 1200 Inventory, and 5200 Materials Expense for scrap | 1300 Work In Process, and the rest 5300 Manufacturing Overhead | the pieces at their standard cost, and the parts in them |
 | Finish a stock count, or adjust stock | 5400 Stock Differences when there are fewer, 1200 Inventory when there are more | the other one | the difference at standard cost |
+| Approve and pay | 5300 Manufacturing Overhead for hours on work orders, 5100 Payroll Expense for other pay, and 5150 Company Payroll Taxes | 1000 Cash for what people get, and 2100 Payroll Taxes Owed for the rest. With a service, all of it 1000 Cash | the pay slips |
+| Pay a payroll tax | 2100 Payroll Taxes Owed | 1000 Cash | that tax |
 
 Each goes through `GLPOST()` of `scripts/cascade_erp_gl.dts`, so an entry balances, a closed month refuses it, and a refusal leaves the papers as they
 were. "Try it, save nothing" shows the entry. Finance has the entries, the months (2026 and 2027) and **Posting rules**, which say which account
-each kind of posting uses: change a row there, and the next step uses it. Purchasing, Sales, Production and Material management post so far. A standard cost that is changed while a work order is open
+each kind of posting uses: change a row there, and the next step uses it. Purchasing, Sales, Production, Material management and Payroll post so far. A standard cost that is changed while a work order is open
 makes a difference in account 1300.
 Goods come in at the order's price and leave at standard cost, so where the two differ account 1200 keeps the difference: nothing settles it yet.
 
-V2 adds to V1's books accounts 2050 and 5400, and three entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales and `CATCH-MAKE` for production. V1's books have only some of
+V2 adds to V1's books accounts 2050, 2100, 5150 and 5400, and four entries of March 31, 2026: `CATCH-UP` for purchasing, `CATCH-SALES` for sales, `CATCH-MAKE` for production and `CATCH-PAY` for payroll. V1's books have only some of
 them, and the entries add the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. `CATCH-SALES` also takes back the cost of V1's order 1, which was in the books
 before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.
@@ -174,7 +220,7 @@ No two-letter module codes, and no table or field named after another vendor's.
 **To change it:** edit `tools/cascade_erp/generate_modules.py`, which holds the whole map, then
 
     python tools/cascade_erp/generate_modules.py --engine <dottalkpp>
-    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the five tests above
+    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the six tests above
 
 Everything here but this page and `work/work.py` is written by the first line. A stub that something uses
 goes in its `BUILT`, and its input forms in `FORMS`.

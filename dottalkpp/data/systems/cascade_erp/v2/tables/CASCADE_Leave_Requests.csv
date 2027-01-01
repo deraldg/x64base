@@ -1,0 +1,2 @@
+Leave_ID,Employee_ID,Leave_Type,From_Date,To_Date,Hours,Status,By_Employee_ID
+1,14,SICK,2026-03-26,2026-03-26,8.0,APPROVED,2

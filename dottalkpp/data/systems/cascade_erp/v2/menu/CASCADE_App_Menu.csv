@@ -20,35 +20,49 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 41,4,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
 42,4,20,&About Cascade V2,,help.about,,The version of the app and the engine
 5,0,40,&Modules,,,,
-6,0,34,Sa&les,,,,
-601,6,10,Take a customer's order...,,work.form,SELL,Writes an order at the customer's best price
-602,6,20,Send a customer's goods...,,work.form,SHIP,Takes the goods off the shelf and posts what they cost
-603,6,30,Invoice a customer...,,work.form,BILL,"Asks for what was shipped and not invoiced yet, and posts it"
-604,6,40,A customer has paid...,,work.form,PAID,Writes down what came in and posts it
-7,0,35,&Purchasing,,,,
-701,7,10,Ask for something to be bought...,,work.form,REQUEST,Writes a purchase request
-702,7,20,Approve a request and order it...,,work.form,APPROVE,"Makes a purchase order for each vendor, from the vendor we prefer for each item"
-703,7,30,Goods have come in...,,work.form,RECEIVE,Checks goods in against a line of an order
-704,7,40,Enter a vendor's invoice...,,work.form,INVOICE,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it"
-705,7,50,Pay a vendor...,,work.form,PAY,Writes down a payment and posts it
-8,0,36,&Supply chain,,,,
-801,8,10,Make a supply plan...,,work.form,PLAN,"Works out what to make and buy from the stock, the open orders and a forecast"
-802,8,20,Turn a planned order into a real one...,,work.form,ORDER,What we buy becomes a purchase order to the vendor we prefer
-803,8,30,Send goods to another warehouse...,,work.form,SEND,Takes the goods off one warehouse's stock
-804,8,40,Goods have arrived...,,work.form,ARRIVED,Puts all of a transfer on the shelves of the warehouse it was sent to
-9,0,37,P&roduction,,,,
-901,9,10,Start a production run...,,work.form,RUN,Makes a work order with the parts and steps of what you make
-902,9,20,Give a work order its parts...,,work.form,PARTS,Takes the parts it still needs off the shelf and posts them
-903,9,30,Work was done...,,work.form,WORKED,"Writes the hours and the pieces of one step, and a time card"
-904,9,40,Goods are finished...,,work.form,MADE,"Puts what passed the last step on the shelf, writes off what was scrapped, and posts it"
-10,0,38,Ma&terial management,,,,
-1001,10,10,Start a stock count...,,work.form,COUNT,"Lists what the books say is in each bin and lot of a warehouse, to be counted"
-1002,10,20,Write down what was counted...,,work.form,COUNTED,Writes how many there are of one line of a count
-1003,10,30,Finish a stock count...,,work.form,FINISH,Puts the differences on the shelf and in the books
-1004,10,40,Adjust stock...,,work.form,ADJUST,"Changes how many we have of one item, with a reason, and posts it at standard cost"
-1005,10,50,Put goods away...,,work.form,PUTAWAY,"Gives goods that came in a bin, a lot, or both"
-1006,10,60,Move goods to another bin...,,work.form,MOVE,Their lot goes with them
-1007,10,70,"Hold a lot, or release it...",,work.form,HOLD,Nothing is taken from a lot on hold
+600,0,32,Sa&les,,,,
+601,600,10,Take a customer's order...,,work.form,SELL,Writes an order at the customer's best price
+602,600,20,Send a customer's goods...,,work.form,SHIP,Takes the goods off the shelf and posts what they cost
+603,600,30,Invoice a customer...,,work.form,BILL,"Asks for what was shipped and not invoiced yet, and posts it"
+604,600,40,A customer has paid...,,work.form,PAID,Writes down what came in and posts it
+700,0,33,&Purchasing,,,,
+701,700,10,Ask for something to be bought...,,work.form,REQUEST,Writes a purchase request
+702,700,20,Approve a request and order it...,,work.form,APPROVE,"Makes a purchase order for each vendor, from the vendor we prefer for each item"
+703,700,30,Goods have come in...,,work.form,RECEIVE,Checks goods in against a line of an order
+704,700,40,Enter a vendor's invoice...,,work.form,INVOICE,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it"
+705,700,50,Pay a vendor...,,work.form,PAY,Writes down a payment and posts it
+800,0,34,&Supply chain,,,,
+801,800,10,Make a supply plan...,,work.form,PLAN,"Works out what to make and buy from the stock, the open orders and a forecast"
+802,800,20,Turn a planned order into a real one...,,work.form,ORDER,What we buy becomes a purchase order to the vendor we prefer
+803,800,30,Send goods to another warehouse...,,work.form,SEND,Takes the goods off one warehouse's stock
+804,800,40,Goods have arrived...,,work.form,ARRIVED,Puts all of a transfer on the shelves of the warehouse it was sent to
+900,0,35,P&roduction,,,,
+901,900,10,Start a production run...,,work.form,RUN,Makes a work order with the parts and steps of what you make
+902,900,20,Give a work order its parts...,,work.form,PARTS,Takes the parts it still needs off the shelf and posts them
+903,900,30,Work was done...,,work.form,WORKED,"Writes the hours and the pieces of one step, and a time card"
+904,900,40,Goods are finished...,,work.form,MADE,"Puts what passed the last step on the shelf, writes off what was scrapped, and posts it"
+1000,0,36,Ma&terial management,,,,
+1001,1000,10,Start a stock count...,,work.form,COUNT,"Lists what the books say is in each bin and lot of a warehouse, to be counted"
+1002,1000,20,Write down what was counted...,,work.form,COUNTED,Writes how many there are of one line of a count
+1003,1000,30,Finish a stock count...,,work.form,FINISH,Puts the differences on the shelf and in the books
+1004,1000,40,Adjust stock...,,work.form,ADJUST,"Changes how many we have of one item, with a reason, and posts it at standard cost"
+1005,1000,50,Put goods away...,,work.form,PUTAWAY,"Gives goods that came in a bin, a lot, or both"
+1006,1000,60,Move goods to another bin...,,work.form,MOVE,Their lot goes with them
+1007,1000,70,"Hold a lot, or release it...",,work.form,HOLD,Nothing is taken from a lot on hold
+1100,0,37,H&uman resources,,,,
+1101,1100,10,Hire somebody...,,work.form,HIRE,"Writes a new person, with a job, a boss and their pay"
+1102,1100,20,Change a job or pay...,,work.form,CHANGE,"Another job, department, boss or pay from a day on"
+1103,1100,30,Give time off...,,work.form,TIMEOFF,"Sick time, vacation or time off without pay, by the day"
+1104,1100,40,Write down hours...,,work.form,HOURS,Hours that are not on a work order
+1105,1100,50,Approve time cards...,,work.form,TIMEOK,Payroll pays approved cards only
+1106,1100,60,Somebody leaves...,,work.form,LEFT,Writes their last day
+1200,0,38,Pa&yroll,,,,
+1201,1200,10,Work out the pay...,,work.form,PAYWORK,"Makes a slip for each person, from approved time cards, salaries and time off"
+1202,1200,20,Send the hours to a payroll service...,,work.form,HOURSOUT,Writes the hours in a file for ADP or another service
+1203,1200,30,Bring back a service's results...,,work.form,RESULTS,"Reads what the service paid, and compares every figure with Cascade's own"
+1204,1200,40,Approve and pay...,,work.form,PAYDAY,"Checks the slips against the time cards once more, and posts the pay"
+1205,1200,50,Pay a payroll tax...,,work.form,PAYTAX,Writes down that a tax was paid over and posts it
+1206,1200,60,Read a pay slip...,,work.form,SLIP,"Every line of somebody's pay, and why it is there, as a page to print"
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
 52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices and returns (partly a stub)"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, purchase orders and what we owe"
@@ -57,9 +71,9 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 56,5,60,Production,Ctrl+5,open.screen,PRODUCTION,"Bills of material, work centers, work orders and the shop's schedule (partly a stub)"
 57,5,70,Quality,Ctrl+6,open.screen,QUALITY,"Tests, results, and what is done when something is wrong (partly a stub)"
 58,5,80,Maintenance,Ctrl+7,open.screen,MAINTENANCE,"Machines, the service they need and repairs (stub)"
-59,5,90,Human resources (HR),Ctrl+8,open.screen,HR,"Departments, people, pay, time off and training (partly a stub)"
+59,5,90,Human resources (HR),Ctrl+8,open.screen,HR,"Departments, people, shifts, hours, time off and training (partly a stub)"
 60,5,100,Finance,Ctrl+9,open.screen,FINANCE,"Accounts, the journal, budgets, banks and fixed assets (partly a stub)"
-61,5,110,Payroll,,open.screen,PAYROLL,"Pay runs, rates, deductions, and the taxes to pay (partly a stub)"
+61,5,110,Payroll,,open.screen,PAYROLL,"Paydays, pay slips, rates, rules, payroll services and taxes"
 62,5,120,Projects,,open.screen,PROJECTS,Projects and their tasks (stub)
 63,5,130,Customer service,,open.screen,SERVICE,Customers' questions and service contracts (stub)
 64,5,140,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates (stub)"

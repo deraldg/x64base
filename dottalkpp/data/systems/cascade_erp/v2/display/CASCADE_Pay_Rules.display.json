@@ -35,13 +35,37 @@
    }
   },
   {
-   "name": "Rate_Pct",
+   "name": "Law",
+   "type": "C",
+   "length": 12,
+   "display": {
+    "caption": "Law"
+   }
+  },
+  {
+   "name": "Paid_By",
+   "type": "C",
+   "length": 12,
+   "display": {
+    "caption": "Paid by"
+   }
+  },
+  {
+   "name": "How",
+   "type": "C",
+   "length": 12,
+   "display": {
+    "caption": "How"
+   }
+  },
+  {
+   "name": "Rate",
    "type": "N",
    "length": 20,
    "decimals": 6,
    "display": {
-    "caption": "Rate %",
-    "domain": "PCT"
+    "caption": "Rate",
+    "domain": "QTY"
    }
   },
   {
@@ -60,6 +84,14 @@
    "length": 10,
    "display": {
     "caption": "From date"
+   }
+  },
+  {
+   "name": "Source",
+   "type": "C",
+   "length": 60,
+   "display": {
+    "caption": "Source"
    }
   }
  ]

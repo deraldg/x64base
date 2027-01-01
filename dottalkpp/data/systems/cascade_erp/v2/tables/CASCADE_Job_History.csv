@@ -1,0 +1,17 @@
+Job_History_ID,Employee_ID,What,From_Date,Dept_ID,Position,Reason,By_Employee_ID
+1,1,HIRED,2018-01-08,1,President,,
+2,2,HIRED,2019-03-18,2,Controller,,1
+3,3,HIRED,2017-06-05,3,Plant Manager,,1
+4,4,HIRED,2020-02-20,4,Sales Manager,,1
+5,5,HIRED,2019-11-12,5,Quality Manager,,3
+6,6,HIRED,2021-04-01,3,CNC Lead,,3
+7,7,HIRED,2022-01-10,3,Assembler,,3
+8,8,HIRED,2021-09-22,3,Test Technician,,3
+9,9,HIRED,2020-08-15,3,Warehouse Coordinator,,3
+10,10,HIRED,2022-05-03,5,Inspector,,5
+11,11,HIRED,2023-02-14,5,Inspector,,5
+12,12,HIRED,2021-07-12,4,Account Executive,,4
+13,13,HIRED,2022-03-07,4,Customer Success,,4
+14,14,HIRED,2021-12-01,2,AP Specialist,,2
+15,15,HIRED,2022-06-17,2,AR Specialist,,2
+16,16,HIRED,2020-10-25,3,Maintenance Tech,,3

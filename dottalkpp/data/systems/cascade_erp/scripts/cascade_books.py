@@ -35,8 +35,10 @@ def text(v):
 
 
 def holds(field, v):
-    """True in DotScript when the field of the row it stands on has this value. An empty number is 0 there."""
-    return f"ALLTRIM({field}) = {text(v or '')}" if isinstance(v, str) else f"{field} = {text(v or 0)}"
+    """True in DotScript when the field of the row it stands on has this value. An empty number counts as 0."""
+    if not isinstance(v, str) and not v:
+        return f"({field} = 0 OR EMPTY({field}))"
+    return f"ALLTRIM({field}) = {text(v or '')}" if isinstance(v, str) else f"{field} = {text(v)}"
 
 
 def script(step, day, lasts, keys):

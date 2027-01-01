@@ -47,6 +47,32 @@
    }
   },
   {
+   "name": "Filing",
+   "type": "C",
+   "length": 12,
+   "display": {
+    "caption": "Filing"
+   }
+  },
+  {
+   "name": "Allowances",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Allowances",
+    "domain": "COUNT"
+   }
+  },
+  {
+   "name": "Overtime_Rule",
+   "type": "C",
+   "length": 12,
+   "display": {
+    "caption": "Overtime rule"
+   }
+  },
+  {
    "name": "From_Date",
    "type": "C",
    "length": 10,
