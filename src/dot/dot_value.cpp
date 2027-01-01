@@ -29,18 +29,21 @@ Error make_error(Message id, const Vars& vars, int line)
 
 void raise(Message id, const Vars& vars, int line) { throw make_error(id, vars, line); }
 
-Array::~Array()
+void let_go(std::vector<Value> rest)
 {
-    std::vector<Value> rest = std::move(items);
     while (!rest.empty()) {
         Value v = std::move(rest.back());
         rest.pop_back();
         if (auto* a = std::get_if<ArrayRef>(&v); a && a->use_count() == 1) {
             for (Value& item : (*a)->items) rest.push_back(std::move(item));
             (*a)->items.clear();
+        } else if (auto* o = std::get_if<ObjectRef>(&v); o && o->use_count() == 1) {
+            (*o)->hand_over(rest);
         }
     }
 }
+
+Array::~Array() { let_go(std::move(items)); }
 
 Value Object::get(const std::string& name) const { raise(Message::DotMember, {{"kind", title()}, {"name", name}}); }
 Value Object::call(const std::string& name, const std::vector<Value>&)

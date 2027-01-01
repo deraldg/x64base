@@ -39,10 +39,13 @@ enum class Space { None, Local, File, Global };
 struct Node {
     K kind = K::Null;
     int line = 0;
+    int file = 0;                      // 0: the program; else a file that REQUIRE loaded
     std::string name;                  // upper case
     std::string text;                  // a literal, SQL, or one sign for each kid after the first
     std::vector<std::string> names;    // parameters, the parent of a class, tables, and SQL cut at each :name
     std::vector<std::unique_ptr<Node>> kids;
+    std::vector<std::string> tables;   // the TABLES of a class
+    bool tree = false;                 // a class with TREE KEY
     Space space = Space::None;         // where a variable lives; set by the check
     int slot = -1;
     int slots = 0;                     // Program, Function: how many locals
@@ -52,15 +55,16 @@ using NodeRef = std::unique_ptr<Node>;
 // Statements and expressions inside each other, and links of one a.b[c] chain.
 inline constexpr int kMaxNesting = 64;
 
-// Reads the whole file. Throws the first syntax error.
-NodeRef parse(const std::string& source);
+// Reads the whole file. Throws the first syntax error. `file` goes into every node.
+NodeRef parse(const std::string& source, int file = 0);
 
 struct Checked {
     std::vector<Error> errors;         // in line order
     int file_slots = 0;
     int global_slots = 0;
 };
-Checked check(Node& program);
+// `files` are the names of the files in the program, the program itself first.
+Checked check(Node& program, const std::vector<std::string>& files);
 
 bool is_builtin_name(const std::string& name);       // may not be defined again (DL42)
 bool is_callable_builtin(const std::string& name);

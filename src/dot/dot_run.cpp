@@ -14,6 +14,7 @@
 #include "dot/dot_syntax.hpp"
 
 #include "cli/command_output.hpp"
+#include "cli/dot_program_header.hpp"
 #include "cli/dotscript_frames.hpp"
 #include "cli/dotscript_functions.hpp"
 #include "xbase_error_codes.hpp"
@@ -24,6 +25,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <set>
 #include <utility>
 
 namespace dottalk::dot {
@@ -39,6 +41,7 @@ enum class Op {
     Jump, Unless,
     MakeArray, Index, StoreElement, Member, StoreMember, CallMember, CallValue,
     Call, CallBuiltin, Return,
+    This, New, SetData, Init, Super, OfClass,   // OfClass: a member of a class itself
     Print, Throw,
     StartFor, TestFor, StepFor, StartEach, NextEach,
     Try, Query, Using, OpenTable, Do,
@@ -56,22 +59,41 @@ struct Routine {
     std::string name;
     int parameters = 0;
     int slots = 0;
+    std::string file;
     std::vector<Instruction> code;
 };
+
+// A class with the members of its parents in it. `at` is a slot of the object's
+// data for DATA, else a routine.
+struct Member { K kind = K::Data; int at = 0; };
+struct Class {
+    std::string name, title;   // STUDENT, Student
+    int parent = -1;
+    int maker = 0;             // the routine that fills a new object and runs its INIT
+    int data = 0;
+    std::map<std::string, Member> members;
+};
+inline const Member* find_member(const Class& c, const std::string& name)
+{
+    const auto found = c.members.find(name);
+    return found == c.members.end() ? nullptr : &found->second;
+}
 
 struct Program {
     std::vector<Routine> routines;      // the first is the top of the file
     std::vector<Value> constants;
     std::vector<std::string> names;
     std::vector<std::vector<std::string>> queries;
+    std::vector<Class> classes;
     int parameters = 0;                 // the first file slots
     int file_slots = 0, global_slots = 0;
 };
 
 class Compiler {
 public:
-    Program run(const Node& program, const Checked& checked)
+    Program run(const Node& program, const Checked& checked, const std::vector<std::string>& files)
     {
+        files_ = files;
         out_.file_slots = checked.file_slots;
         out_.global_slots = checked.global_slots;
         if (!program.kids.empty() && program.kids[0]->kind == K::Parameters)
@@ -79,9 +101,10 @@ public:
         out_.routines.resize(1);
         for (const auto& item : program.kids) {
             if (item->kind != K::Function) continue;
-            index_[item->name] = static_cast<int>(out_.routines.size());
-            out_.routines.emplace_back();
+            index_[item->name] = new_routine();
         }
+        for (const auto& item : program.kids) if (item->kind == K::Class) { nodes_[item->name] = item.get(); }
+        for (const auto& [name, node] : nodes_) declare(*node);
         begin(0, program, "");
         for (const auto& item : program.kids) if (item->kind != K::Function) statement(*item);
         emit(Op::Nothing);
@@ -93,6 +116,7 @@ public:
             emit(Op::Nothing);
             emit(Op::Return);
         }
+        for (const auto& [name, node] : nodes_) define(*node, classes_[name]);
         return std::move(out_);
     }
 
@@ -100,10 +124,78 @@ private:
     struct Loop { std::vector<std::size_t> exits, continues; int blocks; };
 
     Program out_;
-    std::map<std::string, int> index_, name_index_;
+    std::vector<std::string> files_;
+    std::map<std::string, int> index_, name_index_, classes_;
+    std::map<std::string, const Node*> nodes_;   // the classes
+    int owner_ = -1;                             // the class of the code being compiled
     Routine* now_ = nullptr;
     std::vector<Loop> loops_;
     int blocks_ = 0, line_ = 0;   // blocks_: the TRY and USING blocks around this place
+
+    int new_routine() { out_.routines.emplace_back(); return static_cast<int>(out_.routines.size()) - 1; }
+
+    // Gives a class its place, its parents first. The check has refused a loop.
+    int declare(const Node& n)
+    {
+        if (const auto known = classes_.find(n.name); known != classes_.end()) return known->second;
+        Class c;
+        const auto parent = n.names.empty() ? nodes_.end() : nodes_.find(n.names[0]);
+        if (parent != nodes_.end()) {
+            const int at = declare(*parent->second);
+            c = out_.classes[static_cast<std::size_t>(at)];
+            c.parent = at;
+        }
+        c.name = c.title = n.name;
+        for (std::size_t i = 1; i < c.title.size(); ++i)
+            if (c.title[i] >= 'A' && c.title[i] <= 'Z') c.title[i] = static_cast<char>(c.title[i] - 'A' + 'a');
+        for (const auto& member : n.kids) {
+            if (member->kind != K::Data) c.members[member->name] = {member->kind, new_routine()};
+            else if (!c.members.count(member->name)) c.members[member->name] = {K::Data, c.data++};
+        }
+        c.maker = new_routine();
+        out_.classes.push_back(std::move(c));
+        return classes_[n.name] = static_cast<int>(out_.classes.size()) - 1;
+    }
+
+    void define(const Node& n, int index)
+    {
+        const Class c = out_.classes[static_cast<std::size_t>(index)];
+        for (const auto& member : n.kids) {
+            if (member->kind == K::Data) continue;
+            begin(c.members.at(member->name).at, *member, member->name);
+            owner_ = index;
+            if (member->kind == K::Method) { block(*member->kids[0]); emit(Op::Nothing); }
+            else { line_ = member->line; value(*member->kids[0]); }
+            emit(Op::Return);
+        }
+        // The maker: the starting values, those of the parents first, and then INIT.
+        // Its locals are the arguments of INIT.
+        begin(c.maker, n, c.name);
+        std::vector<const Node*> family{&n};
+        while (!family.back()->names.empty()) family.push_back(nodes_.at(family.back()->names[0]));
+        const auto init = c.members.find("INIT");
+        now_->parameters = now_->slots = init == c.members.end() ? 0 : init_parameters(family);
+        for (auto at = family.rbegin(); at != family.rend(); ++at)
+            for (const auto& member : (*at)->kids) {
+                if (member->kind != K::Data) continue;
+                line_ = member->line;
+                now_->file = files_[static_cast<std::size_t>(member->file)];
+                owner_ = classes_.at((*at)->name);
+                if (member->kids.empty()) emit(Op::Nothing); else value(*member->kids[0]);
+                emit(Op::SetData, c.members.at(member->name).at);
+            }
+        line_ = n.line;
+        if (init != c.members.end()) emit(Op::Init, init->second.at, now_->parameters);
+        emit(Op::This);
+        emit(Op::Return);
+    }
+    static int init_parameters(const std::vector<const Node*>& family)
+    {
+        for (const Node* n : family)
+            for (const auto& member : n->kids)
+                if (member->kind == K::Method && member->name == "INIT") return static_cast<int>(member->names.size());
+        return 0;
+    }
 
     void begin(int index, const Node& n, const std::string& name)
     {
@@ -111,6 +203,7 @@ private:
         now_->name = name;
         now_->parameters = static_cast<int>(n.names.size());
         now_->slots = n.slots;
+        now_->file = files_[static_cast<std::size_t>(n.file)];
         loops_.clear();
         blocks_ = 0;
     }
@@ -269,6 +362,14 @@ private:
         block(*n.kids.back());
     }
 
+    // `n` is a member of a class itself, as Student.Find. The check has left its name without a place.
+    bool of_class(const Node& n)
+    {
+        if (n.kids[0]->kind != K::Name || n.kids[0]->space != Space::None) return false;
+        emit(Op::OfClass, classes_.at(n.kids[0]->name), name(n.name));
+        return true;
+    }
+
     void value(const Node& n)
     {
         switch (n.kind) {
@@ -309,13 +410,28 @@ private:
         case K::Plus: value(*n.kids[0]); emit(Op::Check); break;
         case K::ArrayOf: values(n); emit(Op::MakeArray, count(n)); break;
         case K::Index: values(n); emit(Op::Index, count(n, 1)); break;
-        case K::Member: value(*n.kids[0]); emit(Op::Member, name(n.name)); break;
-        case K::MethodCall: values(n); emit(Op::CallMember, name(n.name), count(n, 1)); break;
+        case K::This: emit(Op::This); break;
+        case K::Member:
+            if (of_class(n)) break;
+            value(*n.kids[0]); emit(Op::Member, name(n.name)); break;
+        case K::MethodCall:
+            if (of_class(n)) break;
+            if (n.kids[0]->kind == K::Super) {
+                const int parent = out_.classes[static_cast<std::size_t>(owner_)].parent;
+                const Member* m = parent < 0 ? nullptr : find_member(out_.classes[static_cast<std::size_t>(parent)], n.name);
+                if (!m || m->kind != K::Method) { emit(Op::OfClass, parent < 0 ? owner_ : parent, name(n.name)); break; }
+                values(n, 1);
+                emit(Op::Super, m->at, count(n, 1));
+                break;
+            }
+            values(n);
+            emit(Op::CallMember, name(n.name), count(n, 1)); break;
         case K::CallValue: value(*n.kids[0]); emit(Op::CallValue); break;
         case K::Call: {
             values(n);
             const auto f = index_.find(n.name);
             if (f != index_.end()) emit(Op::Call, f->second, count(n));
+            else if (const auto c = classes_.find(n.name); c != classes_.end()) emit(Op::New, c->second, count(n));
             else emit(Op::CallBuiltin, name(n.name), count(n));
             break;
         }
@@ -345,29 +461,71 @@ public:
     const Error error;
 };
 
+// A program that runs, or has run: its objects keep it, so that their methods
+// work in the program that got them through DO.
+struct Module {
+    explicit Module(Program p)
+        : program(std::move(p)), file(static_cast<std::size_t>(program.file_slots)),
+          globals(static_cast<std::size_t>(program.global_slots)) {}
+    const Program program;
+    std::vector<Value> file, globals;
+};
+using ModuleRef = std::shared_ptr<Module>;
+
+// An object of a class that the program defines.
+class Instance final : public Object {
+public:
+    Instance(ModuleRef m, const Class& c) : module(std::move(m)), type(c), data(static_cast<std::size_t>(c.data)) {}
+    ~Instance() override { let_go(std::move(data)); }
+    std::string title() const override { return type.title; }
+    void hand_over(std::vector<Value>& out) override
+    {
+        for (Value& v : data) out.push_back(std::move(v));
+        data.clear();
+    }
+    const Member* member(const std::string& name) const { return find_member(type, name); }
+    [[noreturn]] void missing(const std::string& name) const { raise(Message::DotMember, {{"kind", type.title}, {"name", name}}); }
+
+    const ModuleRef module;
+    const Class& type;
+    std::vector<Value> data;
+};
+using InstanceRef = std::shared_ptr<Instance>;
+
 class Machine {
 public:
-    Machine(const Program& program, std::string file, std::vector<Value> values)
-        : program_(program), file_name_(std::move(file)), file_(static_cast<std::size_t>(program.file_slots)),
-          globals_(static_cast<std::size_t>(program.global_slots))
+    Machine(Program program, std::string file, std::vector<Value> values)
+        : module_(std::make_shared<Module>(std::move(program))), given_(std::move(values))
     {
-        if (values.size() != static_cast<std::size_t>(program.parameters))
-            raise(Message::FuncParamCount, {{"name", file_name_}, {"expected", std::to_string(program.parameters)},
-                                            {"actual", std::to_string(values.size())}}, 1);
-        std::move(values.begin(), values.end(), file_.begin());
+        const auto expected = static_cast<std::size_t>(module_->program.parameters);
+        if (given_.size() != expected)
+            raise(Message::FuncParamCount, {{"name", file}, {"expected", std::to_string(expected)},
+                                            {"actual", std::to_string(given_.size())}}, 1);
+        std::copy(given_.begin(), given_.end(), module_->file.begin());
+        running_.push_back(this);
     }
 
-    ~Machine() { leave_blocks(0); }
+    ~Machine()
+    {
+        leave_blocks(0);
+        // Globals last as long as their program (DL104). An object may outlive it, if
+        // the caller got it; its methods then find them NULL.
+        frames_.clear();
+        let_go(std::move(stack_));
+        empty(*module_);
+        running_.erase(std::find(running_.begin(), running_.end(), this));
+        if (running_.empty()) drop_unreachable();
+    }
 
     void run()
     {
-        enter(0, 0);
+        enter(module_, 0, 0);
         while (!frames_.empty()) {
             try {
                 while (!frames_.empty()) step();
             } catch (Error& e) {
                 if (e.line == 0) e.line = line_;
-                if (e.file.empty()) e.file = file_name_;
+                if (e.file.empty()) e.file = frames_.back().routine->file;
                 while (!blocks_.empty() && blocks_.back().workspace) leave_block();
                 if (blocks_.empty()) throw;
                 const Block h = blocks_.back();
@@ -381,14 +539,18 @@ public:
     }
 
 private:
-    struct Frame { const Routine* routine; std::size_t next, base; };
+    struct Frame { const Routine* routine; std::size_t next, base, calls; ModuleRef module; InstanceRef self; };
     // An open TRY or USING block. For TRY: where CATCH starts, and its variable.
     struct Block { std::size_t frame, height, at; int slot; std::shared_ptr<WorkspaceObject> workspace; };
 
-    const Program& program_;
-    const std::string file_name_;
-    std::vector<Value> file_, globals_, stack_;
+    const ModuleRef module_;
+    const std::vector<Value> given_;      // what the caller handed over, and may see afterwards
+    std::vector<Value> stack_;
     std::vector<Frame> frames_;
+    // The programs that run now, one inside the other, and the objects of them all.
+    inline static thread_local std::vector<Machine*> running_;
+    inline static thread_local std::vector<std::weak_ptr<Instance>> born_;
+    inline static thread_local std::size_t look_at_ = 10000;   // so many call for drop_unreachable()
     std::vector<Block> blocks_;
     int line_ = 0;
 
@@ -418,25 +580,78 @@ private:
     }
     void push(Value v) { stack_.push_back(std::move(v)); }
 
-    // The arguments are on the stack and become the first locals.
-    void enter(int index, int arguments)
+    static void empty(Module& m)
     {
-        const Routine& r = program_.routines[static_cast<std::size_t>(index)];
+        let_go(std::exchange(m.file, std::vector<Value>(m.file.size())));
+        let_go(std::exchange(m.globals, std::vector<Value>(m.globals.size())));
+    }
+
+    // Objects may point at each other in a circle, which counting references never
+    // frees. This empties those that no running program can reach any more.
+    static void drop_unreachable()
+    {
+        std::set<const void*> seen;
+        std::vector<const Value*> rest;
+        const auto all = [&](const std::vector<Value>& values) { for (const Value& v : values) rest.push_back(&v); };
+        const auto module = [&](const ModuleRef& m) {
+            if (m && seen.insert(m.get()).second) { all(m->file); all(m->globals); }
+        };
+        const auto instance = [&](const Instance* o) {
+            if (o && seen.insert(o).second) { all(o->data); module(o->module); }
+        };
+        for (const Machine* m : running_) {
+            module(m->module_);
+            all(m->given_);
+            all(m->stack_);
+            for (const Frame& f : m->frames_) { module(f.module); instance(f.self.get()); }
+        }
+        while (!rest.empty()) {
+            const Value* v = rest.back();
+            rest.pop_back();
+            if (auto* a = std::get_if<ArrayRef>(v)) { if (seen.insert(a->get()).second) all((*a)->items); }
+            else if (auto* o = std::get_if<ObjectRef>(v)) instance(dynamic_cast<const Instance*>(o->get()));
+        }
+        std::vector<InstanceRef> lost;
+        std::vector<std::weak_ptr<Instance>> kept;
+        for (const auto& weak : born_)
+            if (InstanceRef o = weak.lock()) { if (seen.count(o.get())) kept.push_back(weak); else lost.push_back(std::move(o)); }
+        born_ = std::move(kept);
+        look_at_ = std::max<std::size_t>(10000, 2 * born_.size());
+        std::vector<Value> values;
+        for (const auto& o : lost) {
+            o->hand_over(values);
+            if (!seen.count(o->module.get())) empty(*o->module);   // its program is over
+        }
+        let_go(std::move(values));
+    }
+
+    // The arguments are on the stack and become the first locals. `self` is THIS.
+    void enter(ModuleRef module, int index, int arguments, InstanceRef self = nullptr, bool counts = true)
+    {
+        const Routine& r = module->program.routines[static_cast<std::size_t>(index)];
+        if (r.parameters != arguments)
+            raise(Message::FuncParamCount, {{"name", r.name}, {"expected", std::to_string(r.parameters)}, {"actual", std::to_string(arguments)}});
         // Calls of both languages count together (DL44). The top of the file is no call.
-        if (index != 0 && frames_.size() - 1 + dottalk::dotscript::active_call_depth() >= dottalk::dotscript::kDotScriptMaxCallDepth)
+        const std::size_t calls = frames_.empty() ? 0 : frames_.back().calls + counts;
+        if (calls + dottalk::dotscript::active_call_depth() > dottalk::dotscript::kDotScriptMaxCallDepth)
             raise(Message::FuncDepth, {{"name", r.name}, {"limit", std::to_string(dottalk::dotscript::kDotScriptMaxCallDepth)}});
         const std::size_t base = stack_.size() - static_cast<std::size_t>(arguments);
         stack_.resize(base + static_cast<std::size_t>(r.slots));
-        frames_.push_back({&r, 0, base});
+        frames_.push_back({&r, 0, base, calls, std::move(module), std::move(self)});
     }
 
     Value& place(const Instruction& i)
     {
         const auto slot = static_cast<std::size_t>(i.a);
-        return i.space == Space::File ? file_[slot] : i.space == Space::Global ? globals_[slot] : local(i.a);
+        Module& m = *frames_.back().module;
+        return i.space == Space::File ? m.file[slot] : i.space == Space::Global ? m.globals[slot] : local(i.a);
     }
     Value& local(int slot) { return stack_[frames_.back().base + static_cast<std::size_t>(slot)]; }
-    const std::string& name(int at) const { return program_.names[static_cast<std::size_t>(at)]; }
+    const Program& program() const { return frames_.back().module->program; }
+    const std::string& name(int at) const { return program().names[static_cast<std::size_t>(at)]; }
+
+    // Runs a member of `o`, found as `m`. The arguments are on the stack.
+    void run_member(const InstanceRef& o, const Member& m, int arguments) { enter(o->module, m.at, arguments, o); }
 
     Object& object(const Value& v, const std::string& member)
     {
@@ -453,7 +668,7 @@ private:
         line_ = i.line;
         const auto jump = [&] { frame.next = static_cast<std::size_t>(i.b); };
         switch (i.op) {
-        case Op::Constant: push(program_.constants[static_cast<std::size_t>(i.a)]); break;
+        case Op::Constant: push(program().constants[static_cast<std::size_t>(i.a)]); break;
         case Op::Nothing: push({}); break;
         case Op::Load: push(place(i)); break;
         case Op::Store: { Value v = pop(); place(i) = std::move(v); break; }
@@ -494,16 +709,64 @@ private:
             store(owner, at.back(), std::move(v));
             break;
         }
-        case Op::Member: { const Value v = pop(); push(object(v, name(i.a)).get(name(i.a))); break; }
-        case Op::StoreMember: { const Value owner = pop(); pop(); object(owner, name(i.a)).put(name(i.a)); break; }
+        case Op::Member: {
+            const Value v = pop();
+            Object& owner = object(v, name(i.a));
+            const InstanceRef o = std::dynamic_pointer_cast<Instance>(std::get<ObjectRef>(v));
+            if (!o) { push(owner.get(name(i.a))); break; }
+            const Member* m = o->member(name(i.a));
+            if (!m || m->kind == K::Method) o->missing(name(i.a));
+            if (m->kind == K::Data) push(o->data[static_cast<std::size_t>(m->at)]);
+            else run_member(o, *m, 0);
+            break;
+        }
+        case Op::StoreMember: {
+            const Value owner = pop();
+            Value v = pop();
+            Object& target = object(owner, name(i.a));
+            auto* o = dynamic_cast<Instance*>(&target);
+            if (!o) target.put(name(i.a));
+            const Member* m = o->member(name(i.a));
+            if (!m || m->kind == K::Method) o->missing(name(i.a));
+            if (m->kind != K::Data || o != frame.self.get()) raise(Message::DotReadOnly, {{"name", name(i.a)}});
+            o->data[static_cast<std::size_t>(m->at)] = std::move(v);
+            break;
+        }
+        case Op::This: push(ObjectRef(frame.self)); break;
+        case Op::SetData: { Value v = pop(); frame.self->data[static_cast<std::size_t>(i.a)] = std::move(v); break; }
+        case Op::New: {
+            if (born_.size() >= look_at_) drop_unreachable();
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            auto o = std::make_shared<Instance>(frame.module, c);
+            born_.push_back(o);
+            enter(frame.module, c.maker, i.b, std::move(o));
+            break;
+        }
+        case Op::Init: {
+            for (int k = 0; k < i.b; ++k) { Value v = local(k); push(std::move(v)); }
+            enter(frame.module, i.a, i.b, frame.self, false);   // making the object is one call
+            break;
+        }
+        case Op::Super: enter(frame.module, i.a, i.b, frame.self); break;
+        case Op::OfClass:
+            raise(Message::DotMember, {{"kind", program().classes[static_cast<std::size_t>(i.a)].title}, {"name", name(i.b)}});
         case Op::CallMember: {
+            const Value& target = *(stack_.end() - i.b - 1);
+            object(target, name(i.a));
+            if (const InstanceRef o = std::dynamic_pointer_cast<Instance>(std::get<ObjectRef>(target))) {
+                const Member* m = o->member(name(i.a));
+                if (!m || m->kind != K::Method) o->missing(name(i.a));
+                stack_.erase(stack_.end() - i.b - 1);
+                run_member(o, *m, i.b);
+                break;
+            }
             const std::vector<Value> args = pop(i.b);
             const Value v = pop();
             push(object(v, name(i.a)).call(name(i.a), args));
             break;
         }
         case Op::CallValue: wrong_kind("( )", pop());
-        case Op::Call: enter(i.a, i.b); break;
+        case Op::Call: enter(frame.module, i.a, i.b); break;
         case Op::CallBuiltin: { const std::vector<Value> args = pop(i.b); push(call_builtin(name(i.a), args)); break; }
         case Op::Return: {
             Value v = pop();
@@ -573,7 +836,7 @@ private:
             break;
         }
         case Op::Try: blocks_.push_back({frames_.size() - 1, stack_.size(), static_cast<std::size_t>(i.b), i.a, nullptr}); break;
-        case Op::Query: { const std::vector<Value> v = pop(i.b); push(run_query(program_.queries[static_cast<std::size_t>(i.a)], v)); break; }
+        case Op::Query: { const std::vector<Value> v = pop(i.b); push(run_query(program().queries[static_cast<std::size_t>(i.a)], v)); break; }
         case Op::Using: {
             ObjectRef parent;
             if (i.space == Space::Local) {
@@ -588,7 +851,7 @@ private:
         }
         case Op::Do: {
             std::vector<Value> v = pop(i.b);
-            const dottalk::dotscript::WaitingDotCalls waiting(frames_.size() - 1);
+            const dottalk::dotscript::WaitingDotCalls waiting(frame.calls);
             run_do(name(i.a), i.b > 0, std::move(v));
             break;
         }
@@ -608,15 +871,47 @@ void check_version(const std::string& source)
     if (version != "1.0") raise(Message::DotVersion, {{"version", version}}, 1);
 }
 
-Program load(const std::filesystem::path& file, std::vector<Error>& errors)
+NodeRef read(const std::filesystem::path& file, int index)
 {
     std::ifstream in(file, std::ios::binary);
     const std::string source{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (!dottalk::dotprogram::is_dot_program(file)) {   // a required file that is DotScript
+        const std::string first = source.substr(0, source.find_first_of("\r\n"));
+        raise(Message::DotSyntax, {{"text", first.empty() ? file.filename().string() : first}}, 1);
+    }
     check_version(source);
-    const NodeRef tree = parse(source);
-    const Checked checked = check(*tree);
+    return parse(source, index);
+}
+
+// Reads a program and every file that it or they REQUIRE, each once (DL99), and
+// checks them as one program.
+Program load(const std::filesystem::path& main, std::vector<Error>& errors)
+{
+    std::vector<std::filesystem::path> files{main};
+    std::vector<std::string> names{main.filename().string()};
+    NodeRef program;
+    for (std::size_t k = 0; k < files.size(); ++k) {
+        try {
+            NodeRef tree = read(files[k], static_cast<int>(k));
+            for (const auto& item : tree->kids) {
+                if (item->kind != K::Require) continue;
+                const std::filesystem::path wanted = find_required(item->text, files[k]);
+                if (wanted.empty()) raise(Message::DotFileMissing, {{"file", item->text}}, item->line);
+                std::error_code ec;
+                if (std::any_of(files.begin(), files.end(), [&](const auto& f) { return std::filesystem::equivalent(f, wanted, ec); })) continue;
+                files.push_back(wanted);
+                names.push_back(wanted.filename().string());
+            }
+            if (k == 0) program = std::move(tree);
+            else std::move(tree->kids.begin(), tree->kids.end(), std::back_inserter(program->kids));
+        } catch (Error& e) {
+            e.file = names[k];
+            throw;
+        }
+    }
+    const Checked checked = check(*program, names);
     errors = checked.errors;
-    return errors.empty() ? Compiler().run(*tree, checked) : Program{};
+    return errors.empty() ? Compiler().run(*program, checked, names) : Program{};
 }
 
 // A value from DotScript. Its numbers are doubles; a whole one is exact here (DL94).
@@ -647,12 +942,12 @@ bool run_file(const std::filesystem::path& file, const std::vector<dottalk::arra
     };
     try {
         std::vector<Error> errors;
-        const Program program = load(file, errors);
+        Program program = load(file, errors);
         for (const Error& e : errors) report(e);
         if (!errors.empty()) return false;
         std::vector<Value> given;
         for (const auto& v : values) given.push_back(from_dotscript(v));
-        Machine(program, name, std::move(given)).run();
+        Machine(std::move(program), name, std::move(given)).run();
         return true;
     } catch (const Error& e) {
         report(e);
@@ -665,9 +960,9 @@ void run_called_file(const std::filesystem::path& file, std::vector<Value> value
     const std::string name = file.filename().string();
     try {
         std::vector<Error> errors;
-        const Program program = load(file, errors);
+        Program program = load(file, errors);
         if (!errors.empty()) throw errors.front();
-        Machine(program, name, std::move(values)).run();
+        Machine(std::move(program), name, std::move(values)).run();
     } catch (Error& e) {
         if (e.file.empty()) e.file = name;
         throw;
