@@ -249,6 +249,7 @@ class Taxes:
         if tax < 0:
             raise Refused(f"Credits took back {money(-tax)} more tax than these days had. Take a later day, so that the next sales are in it")
         no = self.number("Tax_Returns", "Return_Number", "TX", day)
+        self.allowed("PAY", day, [("", tax, firm["money"])], no)
         late = sum(as_day(r[6]) < first for r in rows)
         said = [f"{no}: sales tax of {firm['name']} for {office['name']}, {first} to {until}", f"Sales {money(sales)}, not taxed {money(round(sales - taxed, 2))}, taxed {money(taxed)}", *(f"  {place}, {name}, {rate:g} %: {money(t)} on {money(b)}" for (place, name, rate), (b, t) in sorted(each.items()) if round(b, 2) or round(t, 2)),
                 f"{money(tax)} is paid over on {day}" if tax else "There is nothing to pay. They may still want a return that says so", f"It is due on {due}" if day <= due else f"IT WAS DUE ON {due}"]

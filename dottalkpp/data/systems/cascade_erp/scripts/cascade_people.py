@@ -262,7 +262,11 @@ class People(Keeper):
         cards = [dict(id=whole(n), who=whole(e), day=as_day(d), hours=num(r) + num(o), done=num(a)) for n, e, d, r, o, a in self.ask(
             f"SELECT TimeCard_ID, Employee_ID, Work_Date, Hours_Regular, Hours_OT, Approved FROM CASCADE_Time_Cards WHERE Work_Date <= '{until}' ORDER BY TimeCard_ID")]
         open_ones = [c for c in cards if not c["done"] and who in (None, c["who"])]
-        mine, todo = [c for c in open_ones if c["who"] == by], [c for c in open_ones if c["who"] != by]
+        mine, others = [c for c in open_ones if c["who"] == by], {c["who"] for c in open_ones if c["who"] != by}
+        mays = {e for e in others if self.may_approve(by, e, until)}
+        todo = [c for c in open_ones if c["who"] in mays]
+        if others and not mays:
+            raise Refused(f"{name} is not the boss of anybody whose cards wait, and does not look after people")
         if not todo:
             raise Refused(f"{name} cannot approve their own hours. Somebody else must" if mine else f"Every card until {until} is approved already")
         names = {whole(e): f"{a} {b}" for e, a, b in self.ask("SELECT Employee_ID, First_Name, Last_Name FROM CASCADE_Employees")}
@@ -281,7 +285,7 @@ class People(Keeper):
         ids = [c["id"] for c in todo]
         self.data.write([(f"UPDATE CASCADE_Time_Cards SET Approved = 1 WHERE TimeCard_ID IN ({', '.join(map(str, ids[k:k + 50]))})", len(ids[k:k + 50])) for k in range(0, len(ids), 50)])
         return [f"{name} approved {len(ids)} time cards until {until}:", *(f"  {names[e]}: {h:g} hours" for e, h in sorted(total.items())),
-                *([f"{len(mine)} cards are {name}'s own. Somebody else must approve them"] if mine else []), *(["Look at this, before it happens again:", *dict.fromkeys(long)] if long else [])]
+                *([f"{len(mine)} cards are {name}'s own. Somebody else must approve them"] if mine else []), *(["Their own bosses still have to approve those of " + ", ".join(names[e] for e in sorted(others - mays))] if others - mays else []), *(["Look at this, before it happens again:", *dict.fromkeys(long)] if long else [])]
 
     # ---- leaving
     def leave(self, who, last, why="", boss=None, by=None):

@@ -26,6 +26,8 @@ sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
 from cascade_returns import Returner  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
+from cascade_rights import Keyholder  # noqa: E402
+from cascade_signed_in import EVERYBODY, signed_in  # noqa: E402
 
 RETURNS = ("AGREE", "BACK", "CREDIT", "USECREDIT", "SENDBACK", "VCREDIT", "VUSE")
 failures = 0
@@ -52,7 +54,7 @@ else:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Returner.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))
@@ -60,8 +62,11 @@ else:
             finally:
                 data.close()
 
+        ask(change=EVERYBODY)
+
         def form(name, only_try=0, **fields):
             known = {b[0]: "" for b in g.FORMS[name][5]}
+            fields = signed_in(home, name, fields)
             assert set(fields) <= set(known), (name, fields)
             request, answer = home / "request.txt", home / "answer.txt"
             request.write_text("".join(f"{k}={v}\n" for k, v in {"form": name, "try": only_try, "dbf": dbf.as_posix(), "lmdb": (home / "data").as_posix(), **known, **fields}.items()), encoding="utf-8")

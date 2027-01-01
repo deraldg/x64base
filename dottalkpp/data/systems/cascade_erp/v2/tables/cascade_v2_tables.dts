@@ -798,6 +798,46 @@ CDX ADDTAG Rate_ID
 CDX ADDTAG Currency_ID
 CLOSE ALL
 
+DDL CREATE DBF X64 CASCADE_Roles.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Roles.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Roles.csv
+USE CASCADE_Roles NOINDEX
+CDX CREATE
+CDX ADDTAG Role_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Rights.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Rights.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Rights.csv
+USE CASCADE_Rights NOINDEX
+CDX CREATE
+CDX ADDTAG Right_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Role_Rights.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Role_Rights.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Role_Rights.csv
+USE CASCADE_Role_Rights NOINDEX
+CDX CREATE
+CDX ADDTAG Role_Right_ID
+CDX ADDTAG Role_ID
+CDX ADDTAG Right_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Person_Roles.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Person_Roles.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Person_Roles.csv
+USE CASCADE_Person_Roles NOINDEX
+CDX CREATE
+CDX ADDTAG Person_Role_ID
+CDX ADDTAG Employee_ID
+CDX ADDTAG Role_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Kept_Apart.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Kept_Apart.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Kept_Apart.csv
+USE CASCADE_Kept_Apart NOINDEX
+CDX CREATE
+CDX ADDTAG Kept_Apart_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Step_Log.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Step_Log.schema.json
+USE CASCADE_Step_Log NOINDEX
+CDX CREATE
+CDX ADDTAG Step_Log_ID
+CLOSE ALL
+
 * The reports. Six run their view each time; their tables only give the columns captions.
 DDL CREATE DBF X64 CASCADE_v_Open_Sales_Orders.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Open_Sales_Orders.schema.json SEED CSV systems/cascade_erp/sqlite/x64base_mirror/views/v_Open_Sales_Orders.csv
 USE CASCADE_v_Open_Sales_Orders NOINDEX
@@ -1098,3 +1138,33 @@ DDL CREATE DBF X64 CASCADE_v_Supply_Outlook.dbf FROM systems/cascade_erp/v2/tabl
 USE CASCADE_v_Supply_Outlook NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Supply_Outlook.display.json TO CASCADE_v_Supply_Outlook.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Role_Rights.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Role_Rights.schema.json
+USE CASCADE_v_Role_Rights NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Role_Rights.display.json TO CASCADE_v_Role_Rights.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Person_Roles.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Person_Roles.schema.json
+USE CASCADE_v_Person_Roles NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Person_Roles.display.json TO CASCADE_v_Person_Roles.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Step_Log.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Step_Log.schema.json
+USE CASCADE_v_Step_Log NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Step_Log.display.json TO CASCADE_v_Step_Log.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Kept_Apart.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Kept_Apart.schema.json
+USE CASCADE_v_Kept_Apart NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Kept_Apart.display.json TO CASCADE_v_Kept_Apart.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Who_May.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Who_May.schema.json
+USE CASCADE_v_Who_May NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Who_May.display.json TO CASCADE_v_Who_May.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Two_Jobs.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Two_Jobs.schema.json
+USE CASCADE_v_Two_Jobs NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Two_Jobs.display.json TO CASCADE_v_Two_Jobs.dbf

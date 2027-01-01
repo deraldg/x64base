@@ -1,0 +1,22 @@
+Right_ID,Right_Code,Right_Name,Has_Limit,Covers
+1,ORDER,Approve and order,1,"Purchase requests, and orders from a supply plan"
+2,PAY,Pay,1,"Vendors, payroll taxes, sales tax, and money back to customers"
+3,PAYDAY,Approve a payday,1,"The pay of a period, before taxes"
+4,CREDIT,Approve credits,1,What customers get back
+5,DIFFERENCE,Approve stock differences,1,"Counts and adjustments, at standard cost"
+6,OVER,Sell against a warning,1,"Over a credit limit, or below cost: the whole order or quote"
+7,SELL,Sell,0,"Quotes, orders, and agreeing to take goods back"
+8,SHIP,Send goods,0,To customers
+9,BILL,Invoice customers,0,Invoices
+10,MONEY_IN,Take customers' money,0,"Payments, and credits used on invoices"
+11,INVOICES,Enter vendors' invoices,0,Their invoices and credits
+12,RECEIVE,Receive goods,0,"From vendors, back from customers, and back to vendors"
+13,STOCK,Look after stock,0,"Counts, bins, lots, and goods between warehouses"
+14,PLAN,Plan,0,"Supply plans, production runs, shifts and the shop's schedule"
+15,WORK,Work in the shop,0,"Parts, hours and pieces of work orders"
+16,PEOPLE,Look after people,0,"Hiring, pay, time off, hours, and who leaves"
+17,PAYROLL,Work out the pay,0,"Pay slips, and files for a payroll service"
+18,BANK,Match the bank,0,Statements and their lines
+19,TAX,Look after sales tax,0,"Areas, rates and permits"
+20,SETUP,Set up companies,0,"Companies, sites, currencies and exchange rates"
+21,ROLES,Give roles,0,"Roles, limits, and who has them"

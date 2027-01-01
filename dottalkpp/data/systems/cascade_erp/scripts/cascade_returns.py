@@ -174,6 +174,7 @@ class Returner(Group):
             raise Refused(f"Nothing of {sku} is still to come back on {no}")
         o, name = self.sale(order), self.person(who, "Whoever looked at them")
         firm, day = o["firm"], self.dated(day or as_day(since))
+        self.note(no)
         qty = left if qty is None else qty
         if day < as_day(since):
             raise Refused(f"It cannot be back on {day}, before it was agreed on {since}")
@@ -320,6 +321,7 @@ class Returner(Group):
             looked = self.ask(f"SELECT Employee_ID, Last_Date FROM CASCADE_Return_Lines WHERE Return_ID = {back} AND Qty_Back > 0")
             if who in [whole(n) for n, _d in looked]:
                 raise Refused(f"{name} looked at the goods, so somebody else must approve the credit")
+            self.two_people(["BACK"], no, "wrote down that these goods came back", "CREDIT", day or as_day(max(d for _n, d in looked)))
             came = as_day(max(d for _n, d in looked))
             day, why = day or came, why or reason["name"]
             if day < came:
@@ -360,6 +362,7 @@ class Returner(Group):
         tax, tax_booked, taxed = self.tax_back(order, net, round(asked - given, 2), money, rate, firm, day) if net else (0.0, 0.0, [])
         total = round(net + tax, 2)
         booked = self.worth(total, money, rate, firm)
+        self.allowed("CREDIT", day, [(f"C{whole(o['customer'])}", total, money)], number)
         said = [f"Credit {number} to {o['name']} for {o['no']}: {self.show(total, money)}, approved by {name}"]
         if keep:
             said.append(f"The goods are {self.show(goods, money)}, and we keep {self.show(keep, money)}")
@@ -433,6 +436,8 @@ class Returner(Group):
         else:
             took = left if amount is None else amount
             self.amount_in(took, money)
+            if side == "customer":
+                self.allowed("PAY", day, [(f"C{whole(who)}", took, money)], no)
             if (method := method.strip().upper() or "ACH") not in METHODS:
                 raise Refused("It is paid back by " + ", ".join(METHODS[:-1]) + " or " + METHODS[-1])
             reference = typed(reference.strip(), "The reference") or self.number("Credit_Uses", "Reference", "RF", day)
