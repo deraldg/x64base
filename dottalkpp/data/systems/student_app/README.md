@@ -9,6 +9,7 @@ step 3, owner "yes" 2026-12-24 PT).
 | The app itself, one row | `dottalkpp/data/apps/HOUSE_Apps`, row `students` |
 | Its menu, one row for each item | `menu/STUDENT_App_Menu`, built by `menu/student_app_menu.dts` |
 | Its Preferences window (Edit, Preferences) | `dottalkpp/data/apps/HOUSE_Prefs`, one row for each line |
+| How its dates and numbers look (Region `auto`) | `dottalkpp/data/apps/HOUSE_Regions`, one row for each region |
 | The words on its screens | `display/*.display.json`, stored in the copy with `DDL DISPLAY` |
 | Its tables | defined in `tables/*.schema.json`, built into the copy by `tables/student_app_tables.dts` with the rows of `labtalk/house_schema/feed` |
 | Your copy, with your edits | `data/` (gitignored) |

@@ -280,6 +280,10 @@ static void use_theme() {
         if (!value.empty()) pieces.push_back(name);
     uidef::look::preferences_from(prefs && *prefs ? std::string(prefs)
         : (std::filesystem::path(std::getenv("UIDEF_APPS")).parent_path() / "HOUSE_Prefs.dbf").string(), pieces);
+    const char* regions = std::getenv("UIDEF_REGIONS");
+    if (!row->region.empty())
+        uidef::look::regions_from(regions && *regions ? std::string(regions)
+            : (std::filesystem::path(std::getenv("UIDEF_APPS")).parent_path() / "HOUSE_Regions.dbf").string(), row->region);
 }
 #endif
 

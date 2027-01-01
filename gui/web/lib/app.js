@@ -17,6 +17,7 @@ import { menuRows, planMenu } from './menu.js';
 import { Copies, PRACTICE_COOKIE } from './practice.js';
 import { readPrefs } from './prefs.js';
 import { HOME, LIMITS, PUBLIC } from './public.js';
+import { DATE_COOKIE, REGION_COOKIE, browserCode, chosenRegion, ownRegion, readRegions, styleOf } from './region.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
 import { literal, rowsOf } from './sql.js';
@@ -100,6 +101,17 @@ const loadPrefs = async () => {
   return real ? readPrefs(await select(`SELECT * FROM ${real}`), pieces) : { rows: [], problems: [] };
 };
 
+/** How this reader's region writes dates and numbers (lib/region.js), for an app that has a region, else null:
+ *  { style, id, own, person, format, rows, problems }. own is the region the app's row gives; person and format are the reader's picks. */
+const loadRegion = cache(async () => {
+  const { region: app, regions: table } = await thisApp();
+  if (!app) return null;
+  const real = table && await realTable(table), jar = await cookies();
+  const { rows, problems } = real ? readRegions(await select(`SELECT * FROM ${real}`)) : { rows: [], problems: [`The database has no table ${table}, so dates and numbers look as they do without a region.`] };
+  const wishes = { app, computer: browserCode((await headers()).get('accept-language')), person: jar.get(REGION_COOKIE)?.value ?? '', format: jar.get(DATE_COOKIE)?.value ?? '' };
+  return { rows, problems, style: styleOf(rows, wishes), id: chosenRegion(rows, wishes)?.id ?? '', own: ownRegion(rows, wishes) ?? null, person: wishes.person, format: wishes.format };
+});
+
 /** The app: its name, its menu, its screens, its theme and its tables. Read once for each page. */
 export const loadApp = cache(async () => {
   const mine = await thisApp(), { menu: menuTable, screens: screenTable } = mine;
@@ -109,6 +121,7 @@ export const loadApp = cache(async () => {
     menuTable, bar: [], problems: [], screenTable, screenProblems: [], first: '', tables: [], server: '', sql: hasSqlLogin(), public: !!PUBLIC, home: HOME,
     practice: mine.slot ? 'on' : mine.lost ? 'lost' : mine.copies ? 'off' : '',
     themeTable: mine.themes, theme: plainTheme(), prefs: [], prefsTable: mine.prefs,
+    region: null, regionTable: mine.regions,
   };
   const found = await answer(async () => {
     const tables = await tableNames();
@@ -116,7 +129,7 @@ export const loadApp = cache(async () => {
     const server = await read(async (db) => `${db.welcome.serverName} ${db.welcome.serverVersion}`);
     const doc = await loadScreens();
     const known = {
-      tables, server, theme: await loadTheme(), first: doc.screens[0] ? sheetOf(doc, mine.first || doc.screens[0].id)?.id ?? '' : '',
+      tables, server, theme: await loadTheme(), region: await loadRegion(), first: doc.screens[0] ? sheetOf(doc, mine.first || doc.screens[0].id)?.id ?? '' : '',
       screenProblems: screenTable ? [doc.error, ...doc.problems].filter(Boolean) : [],
     };
     const real = await realTable(menuTable);
@@ -150,7 +163,7 @@ export const keyOf = cache(async (table) => {
 /** Can a visitor change this table's rows? Only on a practice copy, and not what draws the page itself. */
 export const editable = cache(async (table) => {
   const app = await thisApp();
-  return !!app.slot && ![app.menu, app.screens, app.themes, app.prefs].some((t) => t.toLowerCase() === table.toLowerCase()) && !!(await keyOf(table));
+  return !!app.slot && ![app.menu, app.screens, app.themes, app.prefs, app.regions].some((t) => t.toLowerCase() === table.toLowerCase()) && !!(await keyOf(table));
 });
 
 /**
@@ -162,6 +175,7 @@ export const editable = cache(async (table) => {
  * x64base holds it. edit is there when the rows can be changed: { table, ids }, each row's key.
  */
 async function readRows({ table, limit, fields = [], where = '', view = '', keep = [] }) {
+  const style = (await loadRegion())?.style;
   const hints = await hintsOf(table), key = !view && await editable(table) ? await keyOf(table) : '';
   const data = await select(rowsOf(table, view, where), limit);
   const total = data.rows.length < limit ? data.rows.length
@@ -180,7 +194,7 @@ async function readRows({ table, limit, fields = [], where = '', view = '', keep
     limit, total,
     edit: named < 0 ? null : { table, ids: data.rows.map((row) => nativeText(row[named]).trim()) },
     columns: shown.map((c) => c.head),
-    rows: data.rows.map((row) => shown.map((c) => shownText(row[c.i], c.type, c.format, c.date))),
+    rows: data.rows.map((row) => shown.map((c) => shownText(row[c.i], c.type, c.format, c.date, style))),
     keys: Object.fromEntries(kept.map(([name, i]) => [name, data.rows.map((row) => nativeText(row[i]).trim())])),
   };
 }

@@ -1,0 +1,55 @@
+# How dates and numbers are written, for the desktop apps and the web page alike: gui/uidef/uidef_app_test.cpp
+# and test/rules.test.js both run every line over dottalkpp/data/apps/HOUSE_Regions. Written by hand.
+# The app's Region, the computer's or browser's code, the person's region, their date format,
+# the field's type, its picture, the value as stored, and what is shown, ended by |.
+# A tab between two columns; ~ stands for a space that no line breaks at.
+auto	en-US			D		20261231	12/31/2026|
+auto	de-DE			D		20261231	31.12.2026|
+auto	de_DE.UTF-8			D		20261231	31.12.2026|
+auto	sv-SE			D		20260105	2026-01-05|
+auto	nl			D		20260105	05-01-2026|
+auto	ja-JP			D		20260105	2026/01/05|
+auto	zh-Hant-TW			D		20260105	2026/01/05|
+auto	en-DE			D		20260105	05.01.2026|
+auto	es-PR			D		20260105	05/01/2026|
+auto	xx-YY			D		20260105	2026-01-05|
+auto	C			D		20260105	2026-01-05|
+auto				D		20260105	2026-01-05|
+	en-US			D		20260105	2026-01-05|
+fr-FR	en-US			D		20260105	05/01/2026|
+fr-FR	en-US	de-DE		D		20260105	05.01.2026|
+fr-FR	en-US	xx-YY		D		20260105	05/01/2026|
+fr-FR	en-US	de-DE	AMERICAN	D		20260105	01/05/2026|
+fr-FR	en-US	de-DE	american	D		20260105	01/05/2026|
+fr-FR	en-US		PLAID	D		20260105	05/01/2026|
+auto	en-US		ANSI	D		20260105	2026.01.05|
+auto	en-US		BRITISH	D		20260105	05/01/2026|
+auto	en-US		FRENCH	D		20260105	05/01/2026|
+auto	en-US		GERMAN	D		20260105	05.01.2026|
+auto	en-US		ITALIAN	D		20260105	05-01-2026|
+auto	en-US		JAPAN	D		20260105	2026/01/05|
+auto	en-US		TAIWAN	D		20260105	2026/01/05|
+auto	en-US		USA	D		20260105	01-05-2026|
+auto	en-US		MDY	D		20260105	01/05/2026|
+auto	en-US		DMY	D		20260105	05/01/2026|
+auto	en-US		YMD	D		20260105	2026/01/05|
+auto	en-US		GERMAN	N	999,999.99	1234.5	  1,234.50|
+auto	de-DE			N	999,999.99	1234.5	  1.234,50|
+auto	fr-FR			N	999,999.99	1234.5	  1~234,50|
+auto	de-CH			N	999,999.99	1234.5	  1'234.50|
+auto	de-DE			N	999,999.99	-1234.5	 -1.234,50|
+auto	de-DE			N	@$ 999,999.99	1234.5	 $1.234,50|
+auto	de-DE			N	999	12345	***|
+auto	de-DE			N		3.75	3,75|
+auto	de-DE			N		50000001	50000001|
+auto	en-US			N		3.75	3.75|
+auto	de-DE			B		-0.5	-0,5|
+auto	de-DE			C		3.75	3.75|
+auto	de-DE			C		20261231	20261231|
+auto	de-DE			C	@D	2026-12-31	31.12.2026|
+auto	de-DE			C	@D	20261231	31.12.2026|
+auto	de-DE			C	@D	soon	soon|
+auto	de-DE			C	@D	2026-12	2026-12|
+auto	de-DE			T	@D	20261231 13:45:00	31.12.2026|
+auto	de-DE			D	@R 9999-99-99	20261231	2026-12-31|
+auto	de-DE			C	@R 999.999,99	12345678	123.456,78|

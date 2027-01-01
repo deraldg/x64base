@@ -380,6 +380,7 @@ public:
         const auto n = data_.staged(slot_);
         return n.here || n.elsewhere || boxes_.typed();
     }
+    void reread() { if (started_ && cursor_ && !adding_ && boxes_.settle()) read(at_); }
     void drop() { cursor_.reset(); }
     wxFrame* frame() const { return frame_; }
 
@@ -687,6 +688,8 @@ void start(Form& f, wxWindow* body) { f.start(body); }
 bool can_act(wxWindow* top) { const Form* f = of(top); return f && f->can_act(); }
 bool can_act(wxWindow* top, uidef::grid::Do what) { const Form* f = of(top); return f && f->can_act(what); }
 void act(wxWindow* top, uidef::grid::Do what) { if (Form* f = of(top)) f->act(what); }
+
+void read_all_again() { for (const auto& f : g_forms) f->reread(); }
 
 void clear() { for (const auto& f : g_forms) f->drop(); }
 

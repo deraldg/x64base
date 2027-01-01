@@ -1,0 +1,61 @@
+Region_ID,Ordinal,Title,Date_Order,Date_Mark,Decimal_Mark,Thousands_Mark
+en-US,10,United States (English),MDY,/,.,","
+en-GB,20,United Kingdom (English),DMY,/,.,","
+es-ES,30,Spain (Spanish),DMY,/,",",.
+fr-FR,40,France (French),DMY,/,",",space
+de-DE,50,Germany (German),DMY,.,",",.
+it-IT,60,Italy (Italian),DMY,/,",",.
+pt-BR,70,Brazil (Portuguese),DMY,/,",",.
+nl-NL,80,Netherlands (Dutch),DMY,-,",",.
+en-CA,90,Canada (English),YMD,-,.,","
+fr-CA,100,Canada (French),YMD,-,",",space
+en-AU,110,Australia (English),DMY,/,.,","
+en-NZ,120,New Zealand (English),DMY,/,.,","
+en-IE,130,Ireland (English),DMY,/,.,","
+en-IN,140,India (English),DMY,/,.,","
+en-ZA,150,South Africa (English),YMD,/,",",space
+en-SG,160,Singapore (English),DMY,/,.,","
+en-PH,170,Philippines (English),MDY,/,.,","
+es-MX,180,Mexico (Spanish),DMY,/,.,","
+es-US,190,United States (Spanish),DMY,/,.,","
+es-AR,200,Argentina (Spanish),DMY,/,",",.
+es-CL,210,Chile (Spanish),DMY,-,",",.
+es-CO,220,Colombia (Spanish),DMY,/,",",.
+es-PE,230,Peru (Spanish),DMY,/,.,","
+pt-PT,240,Portugal (Portuguese),DMY,/,",",space
+fr-BE,250,Belgium (French),DMY,/,",",space
+nl-BE,260,Belgium (Dutch),DMY,/,",",.
+fr-CH,270,Switzerland (French),DMY,.,",",'
+de-CH,280,Switzerland (German),DMY,.,.,'
+it-CH,290,Switzerland (Italian),DMY,.,.,'
+de-AT,300,Austria (German),DMY,.,",",space
+da-DK,310,Denmark (Danish),DMY,.,",",.
+sv-SE,320,Sweden (Swedish),YMD,-,",",space
+nb-NO,330,Norway (Norwegian Bokmal),DMY,.,",",space
+fi-FI,340,Finland (Finnish),DMY,.,",",space
+is-IS,350,Iceland (Icelandic),DMY,.,",",.
+pl-PL,360,Poland (Polish),DMY,.,",",space
+cs-CZ,370,Czechia (Czech),DMY,.,",",space
+sk-SK,380,Slovakia (Slovak),DMY,.,",",space
+hu-HU,390,Hungary (Hungarian),YMD,.,",",space
+ro-RO,400,Romania (Romanian),DMY,.,",",.
+bg-BG,410,Bulgaria (Bulgarian),DMY,.,",",space
+hr-HR,420,Croatia (Croatian),DMY,.,",",.
+sl-SI,430,Slovenia (Slovenian),DMY,.,",",.
+el-GR,440,Greece (Greek),DMY,/,",",.
+tr-TR,450,Turkiye (Turkish),DMY,.,",",.
+ru-RU,460,Russia (Russian),DMY,.,",",space
+uk-UA,470,Ukraine (Ukrainian),DMY,.,",",space
+lt-LT,480,Lithuania (Lithuanian),YMD,-,",",space
+lv-LV,490,Latvia (Latvian),DMY,.,",",space
+et-EE,500,Estonia (Estonian),DMY,.,",",space
+he-IL,510,Israel (Hebrew),DMY,.,.,","
+ja-JP,520,Japan (Japanese),YMD,/,.,","
+zh-CN,530,China (Chinese),YMD,/,.,","
+zh-TW,540,Taiwan (Chinese),YMD,/,.,","
+zh-HK,550,Hong Kong SAR China (Chinese),DMY,/,.,","
+ko-KR,560,South Korea (Korean),YMD,.,.,","
+vi-VN,570,Vietnam (Vietnamese),DMY,/,",",.
+id-ID,580,Indonesia (Indonesian),DMY,/,",",.
+ms-MY,590,Malaysia (Malay),DMY,/,.,","
+hi-IN,600,India (Hindi),DMY,/,.,","

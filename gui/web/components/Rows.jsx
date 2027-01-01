@@ -11,7 +11,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useShell } from './Shell.jsx';
 
 const STEPS = { ArrowDown: 1, ArrowUp: -1, PageDown: 20, PageUp: -20, Home: -Infinity, End: Infinity };
-const count = (n) => n.toLocaleString('en-US');
 
 /**
  * `data` is what lib/app.js reads. `total` null means there are more rows than these.
@@ -24,7 +23,7 @@ const count = (n) => n.toLocaleString('en-US');
  */
 export function Rows({ id = 'rows', label, data, selected, onSelect, current = true, busy = false, empty, selector, preset, children }) {
   const { columns, rows, total, limit } = data;
-  const { setRow, setPlace, setTarget, openForm, last } = useShell();
+  const { count, setRow, setPlace, setTarget, openForm, last } = useShell();
   const { edit } = data;
   const body = useRef(null);
   const rest = useRef(null);
@@ -50,7 +49,7 @@ export function Rows({ id = 'rows', label, data, selected, onSelect, current = t
     const of = all ? count(total) : `${count(rows.length)} shown, ${total === null ? 'and there are more' : `${count(total)} in all`}`;
     setPlace(selected < 0 ? `${of}${all ? (total === 1 ? ' row' : ' rows') : ''}` : `Row ${count(selected + 1)} of ${of}`);
     return () => { setRow(null); setPlace(''); };
-  }, [current, selected, rows, total, setRow, setPlace]);
+  }, [current, selected, rows, total, count, setRow, setPlace]);
 
   useEffect(() => {
     if (!current || !setTarget) return undefined;

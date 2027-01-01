@@ -83,6 +83,7 @@ $repo     = (Resolve-Path (Join-Path $dataRoot '..\..')).Path
 $apps     = if ($env:HOUSE_APPS_TABLE) { $env:HOUSE_APPS_TABLE } else { Join-Path $PSScriptRoot 'HOUSE_Apps.dbf' }
 $themesShipped = Join-Path $PSScriptRoot 'HOUSE_Themes.dbf'
 $prefsShipped  = Join-Path $PSScriptRoot 'HOUSE_Prefs.dbf'
+$regionsShipped = Join-Path $PSScriptRoot 'HOUSE_Regions.dbf'
 
 # The newest build of a program, or $null. It looks where a build puts its
 # programs (build*, up to two folders down, and Release and the like below that);
@@ -135,6 +136,7 @@ $menuShipped = Join-Path (Join-Path $appDir 'menu') ($row.Menu + '.dbf')
 $menuCopy    = Join-Path $dbfDir ($row.Menu + '.dbf')
 $themesCopy  = Join-Path $dbfDir 'HOUSE_Themes.dbf'
 $prefsCopy   = Join-Path $dbfDir 'HOUSE_Prefs.dbf'
+$regionsCopy = Join-Path $dbfDir 'HOUSE_Regions.dbf'
 $listed      = @($row.Table_List -split '\s+' | Where-Object { $_ })
 
 # True when the app takes this file's table: every table, or the ones listed.
@@ -172,6 +174,20 @@ function Add-AppTables {
     if (-not (Test-Path -LiteralPath $prefsCopy) -and (Select-String -LiteralPath $menuCopy -Pattern 'edit.preferences' -SimpleMatch -Quiet)) {
         Copy-Item -LiteralPath $prefsShipped -Destination $prefsCopy
         Write-Host "Added the table of preferences to the app's data copy: $prefsCopy"
+    }
+    # An app with a region also has the table of regions, and a table of preferences that
+    # knows of them (one made before 2027-01-01 afternoon does not).
+    if ($row.ContainsKey('Region') -and $row.Region) {
+        if (-not (Test-Path -LiteralPath $regionsCopy)) {
+            Copy-Item -LiteralPath $regionsShipped -Destination $regionsCopy
+            Write-Host "Added the table of regions to the app's data copy: $regionsCopy"
+        }
+        if ((Test-Path -LiteralPath $prefsCopy) -and -not (Select-String -LiteralPath $prefsCopy -Pattern 'DATE_FORMAT' -SimpleMatch -Quiet)) {
+            try {
+                Copy-Item -LiteralPath $prefsShipped -Destination $prefsCopy -Force
+                Write-Host "The app's data copy has the new table of preferences: $prefsCopy"
+            } catch { Write-Warning "The table of preferences is in use, so Preferences has no Region yet; the next start tries again. $_" }
+        }
     }
     if (-not $Web -or -not $row.Screens) { return }
     $shipped = Join-Path (Join-Path $appDir 'screens') ($row.Screens + '.dbf')
@@ -258,6 +274,8 @@ function Start-Web {
         $env:UIDEF_WEB_SCREENS = $row.Screens
         $env:UIDEF_WEB_THEMES = 'HOUSE_Themes'
         $env:UIDEF_WEB_PREFS = 'HOUSE_Prefs'
+        $env:UIDEF_WEB_REGIONS = 'HOUSE_Regions'
+        $env:UIDEF_WEB_REGION = if ($row.ContainsKey('Region')) { $row.Region } else { '' }
         # A checker built before the column Theme does not say it: then the house's usual one.
         $env:UIDEF_WEB_THEME = if ($row.ContainsKey('Theme')) { $row.Theme } else { 'GREENBAR' }
         $env:UIDEF_WEB_FIRST = if ($row.First_Action -eq 'open.screen') { $row.First_Target } else { '' }
@@ -298,6 +316,7 @@ function Start-Client {
     $env:UIDEF_MENU = if (Test-Path -LiteralPath $menuCopy) { $menuCopy } else { $menuShipped }
     $env:UIDEF_THEMES = if (Test-Path -LiteralPath $themesCopy) { $themesCopy } else { $themesShipped }
     $env:UIDEF_PREFS = if (Test-Path -LiteralPath $prefsCopy) { $prefsCopy } else { $prefsShipped }
+    $env:UIDEF_REGIONS = if (Test-Path -LiteralPath $regionsCopy) { $regionsCopy } else { $regionsShipped }
     $null = Test-App -Quiet
     Start-App (Join-Path $appDir 'client') "Client mode: server $Server as $Member (no local tables opened)"
 }
@@ -536,6 +555,7 @@ $env:UIDEF_LMDB_ROOT = $dataDir
 $env:UIDEF_MENU      = $menuCopy
 $env:UIDEF_THEMES    = $themesCopy
 $env:UIDEF_PREFS     = if (Test-Path -LiteralPath $prefsCopy) { $prefsCopy } else { $prefsShipped }
+$env:UIDEF_REGIONS   = if (Test-Path -LiteralPath $regionsCopy) { $regionsCopy } else { $regionsShipped }
 if ($row.Work) {   # an app with input forms: what runs work\work.py, and what writes its tables
     $env:UIDEF_PYTHON = Get-HousePython
     $env:UIDEF_ENGINE = Join-Path $repo 'dottalkpp\bin\dottalkpp.exe'
