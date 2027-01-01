@@ -681,8 +681,7 @@ Home of all of them: `labtalk/registries/portal_recall_graph.yaml`. Entry added 
 - **DotTalking** -- programming in Dot, the planned object-oriented database language for
   `.prg` files. The language is named Dot; DotTalking is only the phrase for writing it, and it
   is not DotTalk++, the program. Dot is in design and does not run yet. Owner wording
-  2026-12-31. Home: `docs/maintenance/lanes/dotscript_language/DOTSCRIPT_PARADIGM_RFC_V1.md`
-  (the design's starting point).
+  2026-12-31. Home: `docs/maintenance/lanes/dot_language/DOT_LANGUAGE_DESIGN_BRIEF_V1.md`.
 - **DotScripting** -- writing DotScript, the `.dts` script language that runs today; the
   companion phrase to DotTalking. Owner wording 2026-12-31. Home:
   `docs/manuals/developer/dev/dev-06-dotscript.md`.
