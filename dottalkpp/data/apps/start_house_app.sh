@@ -25,7 +25,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"                 # dottalkpp/data
 REPO="$(cd "$ROOT/../.." && pwd)"
 BUILD="${HOUSE_APP_BUILD:-${CASCADE_APP_BUILD:-$REPO/build-wb}}"
-APPS="$HERE/HOUSE_Apps.dbf"
+APPS="${HOUSE_APPS_TABLE:-$HERE/HOUSE_Apps.dbf}"   # a solution (systems/solutions) has a table of its own
 CLI="$BUILD/src/dottalkpp"
 CHECK="$BUILD/uidef/house_app_check"
 [[ -x "$CHECK" ]] || { echo "house_app_check is not built at $CHECK (set HOUSE_APP_BUILD)"; exit 1; }

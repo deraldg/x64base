@@ -9,7 +9,7 @@
 
 // cmd_maint.cpp
 // DotTalk++ native MAINT command
-// First-wave maintenance/SDLC inspection surface.
+// Read-only guide to repository maintenance and development controls.
 //
 // @dottalk.usage v1
 // owner: DOT|MAINT
@@ -49,20 +49,13 @@
 // usage: MAINT CONTRACTS INTAKE
 // usage: MAINT CONTRACTS DRIFT
 // usage: MAINT CONTRACTS GATES
-// note: MAINT is read-only first wave.
+// note: MAINT is a read-only guide. It lists references and does not inspect live repository state.
 // note: MAINT does not run maintenance scripts or mutate HELP, CMDHELPCHK, DBFs, source, runtime scripts, or publications.
-// note: MAINT AI is a read-only native visibility surface for AI Portal partner onboarding, curation, and routing.
-// note: The AI Portal is an Alpha Python/registry surface; MAINT AI does not launch it or authorize mutation.
-// note: MAINT CONTRACTS is the first contract-lane manager mode; it reports docs/tooling only and does not edit the registry.
+// note: MAINT AI describes AI Portal startup, handoffs, intake, and review.
+// note: MAINT AI does not launch the portal or authorize changes.
+// note: MAINT CONTRACTS lists documents and tools. It does not run the scanner or edit the registry.
 // note: MAINT explains the maintenance/SDLC control surface; BBOX teaches the Blackbox model.
-// note: MAINT AI BOOK was listed here as its own subcommand until 2026-08-28.
-//   It is not one. BOOK, ASSIMILATION, PORTAL, ONBOARD and ONBOARDING all
-//   reach print_ai_assimilate() -- the SAME handler as ASSIMILATE
-//   (cmd_maint.cpp:302-305). Listing two of six spellings as two entries
-//   advertised two capabilities where there is one.
-// note: sixteen spellings dispatch that this contract never named. They are
-//   now on their canonical subcommand's line. None is new behaviour; every
-//   one of them already worked.
+// note: BOOK is an alias of ASSIMILATE. Both refer to the startup order in AI_README.md.
 // related: BBOX
 // related: CMDHELP
 // related: DDICT
@@ -84,6 +77,7 @@
 #include <cctype>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 
 namespace {
 
@@ -142,146 +136,59 @@ void print_bbox_relation() {
 }
 
 void print_docs() {
-    cli::cmdout::print_line("MAINT DOCS - durable information classes");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Most useful document classes for AI/maintenance work:");
-    cli::cmdout::print_line("  contracts      - durable rules that constrain future work");
-    cli::cmdout::print_line("  usage contracts- source-level command/user-IO help obligations");
-    cli::cmdout::print_line("  architecture   - layer boundaries, ownership, and source-of-truth decisions");
-    cli::cmdout::print_line("  workflow       - repeatable staged/parallel implementation procedures");
-    cli::cmdout::print_line("  smoke/proof    - commands, transcripts, and observed runtime evidence");
-    cli::cmdout::print_line("  status/closeout- current truth, known gaps, next gates, and accepted risk");
-    cli::cmdout::print_line("  catalog docs   - HELP, messaging, datadict, manualgen, and GUI catalog shape");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Rules:");
-    cli::cmdout::print_line("  - Keep source comments and @dottalk.usage as harvested evidence.");
-    cli::cmdout::print_line("  - Keep contracts short, explicit, and registered when active.");
-    cli::cmdout::print_line("  - Keep status docs current; stale status is worse than missing status.");
-    cli::cmdout::print_line("  - Keep message/localization keys stable; translate wording, not identity.");
+    cli::cmdout::print_message(MessageId::MaintDocsText);
 }
 
 void print_gui() {
-    cli::cmdout::print_line("MAINT GUI - open architecture GUI synchronization lane");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Purpose:");
-    cli::cmdout::print_line("  keep wxWidgets, Python/Tkinter, and ArcticTalk/FoxTalk aligned over one");
-    cli::cmdout::print_line("  DotTalk++ / x64base runtime truth.");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Primary docs:");
-    cli::cmdout::print_line("  docs/gui/GUI_SYNC_DEVELOPMENT_WORKFLOW_V1.md");
-    cli::cmdout::print_line("  docs/gui/UNIFIED_GUI_CORE_V1.md");
-    cli::cmdout::print_line("  docs/gui/GUI_LOCALIZATION_MESSAGE_CONTRACT_V1.md");
-    cli::cmdout::print_line("  docs/ui/CORE_UI_PRINCIPLES_V1.md");
-    cli::cmdout::print_line("  docs/ui/GUI_THREADING_RAII_CONTRACT_V1.md");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Current lanes:");
-    cli::cmdout::print_line("  wx      : primary native desktop workbench");
-    cli::cmdout::print_line("  Python  : rapid mirror/prototype and inspection lane");
-    cli::cmdout::print_line("  TUI     : command taxonomy and shell/session reference");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Messaging:");
-    cli::cmdout::print_line("  GUI message seeds live in dottalkpp/data/messaging/gui_messages.csv.");
-    cli::cmdout::print_line("  C++ and Python consume generated GUI message adapters.");
-    cli::cmdout::print_line("  This is aligned with the messaging lane, but not yet one physical DBF-backed catalog.");
+    cli::cmdout::print_message(MessageId::MaintGuiText);
 }
 
 void print_ai_usage() {
-    cli::cmdout::print_line("MAINT AI - read-only AI Portal partner visibility");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Usage:");
-    cli::cmdout::print_line("  MAINT AI");
-    cli::cmdout::print_line("  MAINT AI USAGE");
-    cli::cmdout::print_line("  MAINT AI STATUS");
-    cli::cmdout::print_line("  MAINT AI DASHBOARD");
-    cli::cmdout::print_line("  MAINT AI ASSIMILATE");
-    cli::cmdout::print_line("  MAINT AI BOOK");
-    cli::cmdout::print_line("  MAINT AI INTAKE");
-    cli::cmdout::print_line("  MAINT AI GATES");
-    cli::cmdout::print_line("  MAINT AI VISIBILITY");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Notes:");
-    cli::cmdout::print_line("  - MAINT AI is read-only.");
-    cli::cmdout::print_line("  - It does not import chat, run scanners, mutate queues, edit HELP, or publish manuals.");
-    cli::cmdout::print_line("  - The Alpha AI Portal is Python/registry based; this native command reports its entry paths only.");
-    cli::cmdout::print_line("  - AI interaction material is source material until distilled, anchored, and routed.");
+    cli::cmdout::print_message(MessageId::MaintAiUsageText);
+}
+
+// Optional reference paths are display data. Translations own the prose.
+const std::unordered_map<std::string, std::string>& ai_reference_paths() {
+    static const std::unordered_map<std::string, std::string> paths{
+        {"readme", "AI_README.md"},
+        {"portal", "AI_PORTAL.md"},
+        {"portal_script", "labtalk/portal/labtalk_portal.py"},
+        {"registry", "labtalk/registries/ai_portal.yaml"},
+        {"guidance", "labtalk/ai_portal"},
+        {"reference", "docs/ai-friendly"},
+        {"dashboard", "docs/ai-friendly/AI_FRIENDLY_DASHBOARD_V1.md"},
+        {"snapshot", "labtalk/ai_portal/TIER0_STATE.md"},
+        {"verify", "labtalk/ai_portal/generate_tier0_state.py"},
+        {"seed", "labtalk/ai_portal/AI_TIER1_SEED_V1.md"},
+        {"laws", "labtalk/ai_portal/AI_AGENT_LAWS_SEED_V1.md"},
+        {"checklist", "labtalk/ai_portal/LOCAL_ACCESS_AGENT_CHECKLIST_V1.md"},
+        {"queue", "docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md"},
+    };
+    return paths;
 }
 
 void print_ai_status() {
-    cli::cmdout::print_line("MAINT AI status");
-    cli::cmdout::print_line("  lane          : AI Portal / AI Friendly");
-    cli::cmdout::print_line("  mode          : Alpha Python/registry portal plus read-only native visibility");
-    cli::cmdout::print_line("  root entry    : AI_PORTAL.md");
-    cli::cmdout::print_line("  portal        : labtalk/portal/labtalk_portal.py");
-    cli::cmdout::print_line("  seeds         : labtalk/ai_portal");
-    cli::cmdout::print_line("  registry      : labtalk/registries/ai_portal.yaml");
-    cli::cmdout::print_line("  legacy docs   : docs/AI-Friendly");
-    cli::cmdout::print_line("  dashboard     : docs/AI-Friendly/AI_FRIENDLY_DASHBOARD_V1.md");
-    cli::cmdout::print_line("  book          : docs/AI-Friendly/AI_ASSIMILATION_BOOK_V1.md");
-    cli::cmdout::print_line("  manifest      : docs/AI-Friendly/AI_FRIENDLY_LANE_MANIFEST_V1.md");
-    cli::cmdout::print_line("  workflow      : docs/AI-Friendly/AI_FRIENDLY_WORKFLOW_V1.md");
-    cli::cmdout::print_line("  intake queue  : docs/AI-Friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md");
-    cli::cmdout::print_line("  purpose       : fast-start AI development partners with durable authority, SDLC, contracts, and proof");
-    cli::cmdout::print_line("  native scope  : reports paths only; does not launch the portal or grant source mutation");
+    cli::cmdout::print_message(MessageId::MaintAiStatusText, ai_reference_paths());
 }
 
 void print_ai_dashboard() {
-    cli::cmdout::print_line("MAINT AI dashboard");
-    cli::cmdout::print_line("  user surface  : docs/AI-Friendly/AI_FRIENDLY_DASHBOARD_V1.md");
-    cli::cmdout::print_line("  shows         : lane state, status buckets, authority levels, work log, review needs, proof needs, drift risks");
-    cli::cmdout::print_line("  current state : seeded");
-    cli::cmdout::print_line("  portal state  : Alpha/Experimental");
-    cli::cmdout::print_line("  portal entry  : AI_PORTAL.md");
-    cli::cmdout::print_line("  portal launch : launch_portal.ps1");
-    cli::cmdout::print_line("  implementation: Python plus reviewed YAML/Markdown registries; no native autonomous AI runtime");
+    cli::cmdout::print_message(MessageId::MaintAiDashboardText, ai_reference_paths());
 }
 
 void print_ai_assimilate() {
-    cli::cmdout::print_line("MAINT AI assimilate");
-    cli::cmdout::print_line("  purpose       : durable AI development-partner fast start when prior chat/provider memory is unavailable");
-    cli::cmdout::print_line("  root entry    : AI_PORTAL.md");
-    cli::cmdout::print_line("  portal launch : launch_portal.ps1");
-    cli::cmdout::print_line("  first reads   :");
-    cli::cmdout::print_line("    1. AI_PORTAL.md");
-    cli::cmdout::print_line("    2. labtalk/ai_portal/DEVELOPMENT_FLOW_AUTHORITY_SEEDS_V1.md");
-    cli::cmdout::print_line("    3. labtalk/ai_portal/SDLC_FAST_START_SEED_V1.md");
-    cli::cmdout::print_line("    4. labtalk/ai_portal/SOURCE_MUTATION_CONTRACT_GATE_SEED_V1.md");
-    cli::cmdout::print_line("    5. labtalk/ai_portal/DOTTALKPP_DOTSCRIPT_READINESS_SEEDS_V1.md");
-    cli::cmdout::print_line("  rule          : use repo-local evidence and contracts; do not rely on lost chat history or model memory");
-    cli::cmdout::print_line("  boundary      : MAINT AI reports onboarding paths only; portal execution remains external and guarded");
+    cli::cmdout::print_message(MessageId::MaintAiAssimilateText, ai_reference_paths());
 }
 
 void print_ai_intake() {
-    cli::cmdout::print_line("MAINT AI intake");
-    cli::cmdout::print_line("  queue         : docs/AI-Friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md");
-    cli::cmdout::print_line("  shape         : ID, Source, Classification, Candidate route, Evidence anchor, Status, Notes");
-    cli::cmdout::print_line("  authority     : read the queue for current rows; MAINT does not hardcode queue counts");
-    cli::cmdout::print_line("  rule          : add distilled candidates, not entire conversations");
-    cli::cmdout::print_line("  preference    : existing destinations before new documents");
+    cli::cmdout::print_message(MessageId::MaintAiIntakeText, ai_reference_paths());
 }
 
 void print_ai_gates() {
-    cli::cmdout::print_line("MAINT AI gates");
-    cli::cmdout::print_line("  1. capture only interaction material with reuse value");
-    cli::cmdout::print_line("  2. classify the candidate route and evidence class");
-    cli::cmdout::print_line("  3. distill long material into a small durable artifact");
-    cli::cmdout::print_line("  4. anchor to source, proof, HELP/CMDHELP, CMDHELPCHK, SelfDoc, contracts, LabTalk, or manualgen");
-    cli::cmdout::print_line("  5. route to the existing lane before creating new AI Friendly material");
-    cli::cmdout::print_line("  6. promote only with honest authority status");
+    cli::cmdout::print_message(MessageId::MaintAiGatesText);
 }
 
 void print_ai_visibility() {
-    cli::cmdout::print_line("MAINT AI visibility");
-    cli::cmdout::print_line("  user needs to see:");
-    cli::cmdout::print_line("    - what AI is working on");
-    cli::cmdout::print_line("    - what evidence it read");
-    cli::cmdout::print_line("    - what files or systems it touched");
-    cli::cmdout::print_line("    - whether mutation was performed or only proposed");
-    cli::cmdout::print_line("    - where each useful interaction was routed");
-    cli::cmdout::print_line("    - what still needs review, proof, or promotion");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("  authority levels:");
-    cli::cmdout::print_line("    chat-only, captured, draft, design-intended, source-defined, runtime-proven,");
-    cli::cmdout::print_line("    HELP-documented, CMDHELPCHK-validated, publication-ready, student-ready, rejected, superseded");
+    cli::cmdout::print_message(MessageId::MaintAiVisibilityText, ai_reference_paths());
 }
 
 void print_ai(const std::string& topic) {
@@ -317,76 +224,37 @@ void print_ai(const std::string& topic) {
         return;
     }
 
-    cli::cmdout::print_info("MAINT", "unknown AI topic: " + trim_copy(after_first_word(topic)));
+    cli::cmdout::print_prefixed_message(
+        "MAINT", MessageId::MaintAiUnknownTopic, {{"topic", subtopic}});
     print_ai_usage();
 }
 
 void print_contracts_usage() {
-    cli::cmdout::print_line("MAINT CONTRACTS - read-only contract lane manager");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Usage:");
-    cli::cmdout::print_line("  MAINT CONTRACTS");
-    cli::cmdout::print_line("  MAINT CONTRACTS USAGE");
-    cli::cmdout::print_line("  MAINT CONTRACTS STATUS");
-    cli::cmdout::print_line("  MAINT CONTRACTS SCAN");
-    cli::cmdout::print_line("  MAINT CONTRACTS REGISTRY");
-    cli::cmdout::print_line("  MAINT CONTRACTS INTAKE");
-    cli::cmdout::print_line("  MAINT CONTRACTS DRIFT");
-    cli::cmdout::print_line("  MAINT CONTRACTS GATES");
-    cli::cmdout::print_line("");
-    cli::cmdout::print_line("Notes:");
-    cli::cmdout::print_line("  - MAINT CONTRACTS is read-only.");
-    cli::cmdout::print_line("  - It does not edit source, DBFs, HELP, registry docs, intake queues, or publications.");
-    cli::cmdout::print_line("  - BBOX CONTRACTS explains the lane model; DDICT may later catalog contract rows.");
+    cli::cmdout::print_message(MessageId::MaintContractsUsageText);
 }
 
 void print_contracts_status() {
-    cli::cmdout::print_line("MAINT CONTRACTS status");
-    cli::cmdout::print_line("  manager mode : MAINT CONTRACTS");
-    cli::cmdout::print_line("  lane docs    : docs/contracts");
-    cli::cmdout::print_line("  registry     : docs/contracts/CONTRACT_REGISTRY_V1.md");
-    cli::cmdout::print_line("  lifecycle    : docs/contracts/CONTRACT_LIFECYCLE_V1.md");
-    cli::cmdout::print_line("  intake queue : docs/contracts/CONTRACT_INTAKE_QUEUE_V1.md");
-    cli::cmdout::print_line("  scanner      : tools/contracts/contract_scan.py");
-    cli::cmdout::print_line("  mode         : read-only first wave");
+    cli::cmdout::print_message(MessageId::MaintContractsStatusText);
 }
 
 void print_contracts_scan() {
-    cli::cmdout::print_line("MAINT CONTRACTS scan baseline");
-    cli::cmdout::print_line("  scanner command      : python tools\\contracts\\contract_scan.py --summary");
-    cli::cmdout::print_line("  baseline report      : docs/contracts/reports/CONTRACT_SCAN_BASELINE_V1.md");
-    cli::cmdout::print_line("  current counts       : generated by the scanner; not embedded in this command");
-    cli::cmdout::print_line("  runtime behavior     : reports the proof path; does not execute the scanner");
+    cli::cmdout::print_message(MessageId::MaintContractsScanText);
 }
 
 void print_contracts_registry() {
-    cli::cmdout::print_line("MAINT CONTRACTS registry");
-    cli::cmdout::print_line("  active registry: docs/contracts/CONTRACT_REGISTRY_V1.md");
-    cli::cmdout::print_line("  purpose        : durable index of contracts meant to constrain future work");
-    cli::cmdout::print_line("  evidence rule  : do not claim runtime-proven behavior without runtime/test/report proof");
+    cli::cmdout::print_message(MessageId::MaintContractsRegistryText);
 }
 
 void print_contracts_intake() {
-    cli::cmdout::print_line("MAINT CONTRACTS intake");
-    cli::cmdout::print_line("  queue: docs/contracts/CONTRACT_INTAKE_QUEUE_V1.md");
-    cli::cmdout::print_line("  use : capture implied or missing contracts before they graduate to the registry");
+    cli::cmdout::print_message(MessageId::MaintContractsIntakeText);
 }
 
 void print_contracts_drift() {
-    cli::cmdout::print_line("MAINT CONTRACTS drift");
-    cli::cmdout::print_line("  first drift class     : discovered contract-like docs not yet normalized into registry rows");
-    cli::cmdout::print_line("  second drift class    : registry rows whose source is not detected by the current scanner");
-    cli::cmdout::print_line("  current counts        : run python tools\\contracts\\contract_scan.py --summary");
-    cli::cmdout::print_line("  current report        : docs/contracts/reports/CONTRACT_SCAN_BASELINE_V1.md");
+    cli::cmdout::print_message(MessageId::MaintContractsDriftText);
 }
 
 void print_contracts_gates() {
-    cli::cmdout::print_line("MAINT CONTRACTS gates");
-    cli::cmdout::print_line("  1. inventory contract-like docs and source markers");
-    cli::cmdout::print_line("  2. map usage contracts through metacollect/SRCUSAGE evidence");
-    cli::cmdout::print_line("  3. classify discovered candidates as active, historical, superseded, rejected, or note-only");
-    cli::cmdout::print_line("  4. add registry rows for active contracts with honest evidence class");
-    cli::cmdout::print_line("  5. promote source-defined/runtime-proven contracts into HELP/SelfDoc/manualgen where appropriate");
+    cli::cmdout::print_message(MessageId::MaintContractsGatesText);
 }
 
 void print_contracts(const std::string& topic) {
@@ -421,7 +289,8 @@ void print_contracts(const std::string& topic) {
         return;
     }
 
-    cli::cmdout::print_info("MAINT", "unknown CONTRACTS topic: " + trim_copy(after_first_word(topic)));
+    cli::cmdout::print_prefixed_message(
+        "MAINT", MessageId::MaintContractsUnknownTopic, {{"topic", subtopic}});
     print_contracts_usage();
 }
 

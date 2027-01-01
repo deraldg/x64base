@@ -361,7 +361,9 @@ def main() -> int:
              '<div class="small dim" style="margin-top:7px">Derives every figure from the ruling '
              'sheet and Tier 0. Runs no git and writes to no store.</div></div>')
 
-    cls, msg = bands.get('internal', ('band int', 'INTERNAL'))
+    cls = bands.get('restricted', ('band priv', ''))[0]
+    msg = ('RESTRICTED -- DO NOT PUBLISH. Owner decisions in progress and the open error ledger. '
+           'Local use only. See docs/reports/REPORTS_PUBLICATION_NOTE_V1.md')
     src = ', '.join(s['path'].name for s in sheets)
     page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

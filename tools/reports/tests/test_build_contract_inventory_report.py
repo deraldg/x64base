@@ -100,7 +100,7 @@ class ContractInventoryReportTests(unittest.TestCase):
         self.assertIn("No worked example in the contract", page)  # BETA
         self.assertIn("src/cli/cmd_gamma.cpp", page)          # no contract at all
         self.assertIn("empty lane:", page)                    # committed BETA header
-        self.assertIn("PRIVATE -- DO NOT PUBLISH", page)
+        self.assertIn("RESTRICTED -- DO NOT PUBLISH", page)
 
     def test_uncommitted_write_is_not_in_window(self):
         # cmd_beta.cpp was rewritten moments ago (fresh mtime) but its last

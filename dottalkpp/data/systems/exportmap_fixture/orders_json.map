@@ -1,0 +1,7 @@
+[FILE]
+FORMAT=JSON
+[COLUMNS]
+ORDERNO=order
+NAME=customer
+DAY=day
+PAID=paid

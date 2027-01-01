@@ -1,0 +1,203 @@
+# A solution: the problem, and the app that answers it, in one file.
+# Make it, try it and open it: .\solution.run.ps1 toy_library       The guide is ../README.md
+# Its letters: .\solution.run.ps1 toy_library -Send
+
+name: Toy library
+problem: >
+  We lend toys to families. Reminders are forgotten, or somebody gets two in one week. One button should write a letter to everybody who
+  is late. Nobody gets a second one within a week, and who has no mail is on a list to call. A person looks at each letter before it goes.
+
+numbers:
+  DAYS: 14            # how long a toy can stay away
+  QUIET: 7            # days between two letters about the same toy
+
+# ---- KEPT: what must be remembered
+kept:
+  FAMILIES:
+    about: Who borrows here
+    columns:
+      FAMILY: [text 4, Number]
+      NAME:   [text 30, Name]
+      MAIL:   [text 60, Mail address, may be empty]
+      PHONE:  [text 20, Phone]
+    rows:
+      - [F1, Ada Example, ada@example.com, 555-0101]
+      - [F2, Bo Example, "", 555-0102]
+      - [F3, Cy Example, cy@example.com, 555-0103]
+  TOYS:
+    about: The toys on our shelf
+    columns:
+      TOY:  [text 4, Number]
+      NAME: [text 30, Name]
+    rows:
+      - [T1, Wooden train]
+      - [T2, Marble run]
+      - [T3, "Blocks \"Big & Small\""]
+      - [T4, Kite]
+  LOANS:
+    about: Who has what, and since when
+    columns:
+      LOAN:     [whole, Number]
+      TOY:      [text 4, Toy, from TOYS]
+      FAMILY:   [text 4, Family, from FAMILIES]
+      LENT:     [date, Lent on]
+      BACK:     [date, Back on, may be empty]
+      REMINDED: [date, Reminded on, may be empty]
+    rows:
+      - [1, T1, F1, today-20, "", ""]
+      - [2, T2, F2, today-30, "", ""]
+      - [3, T3, F3, today-25, "", today-9]
+      - [4, T4, F1, today-3, "", ""]
+
+# ---- INPUT: the forms
+input:
+  REMIND:
+    title: Remind everybody who is late
+    button: Write the letters
+  RETURN:
+    title: A toy came back
+    button: It is back
+    boxes:
+      LOAN:  {ask: Toy, pick: AWAY}
+      THANK: {ask: Write a thank-you letter, type: check}
+
+  NEW_FAMILY:
+    title: A new family
+    button: Add them
+    boxes:
+      FAMILY: {ask: "Number, such as F4", type: text}
+      NAME:   {ask: Name, type: text}
+      MAIL:   {ask: Mail address, type: text, optional: yes}
+      PHONE:  {ask: Phone, type: text}
+  NEW_TOY:
+    title: A new toy
+    button: Add it
+    boxes:
+      TOY:  {ask: "Number, such as T5", type: text}
+      NAME: {ask: Name, type: text}
+  LEND:
+    title: Lend a toy
+    button: Lend it
+    boxes:
+      TOY:    {ask: Toy, pick: HERE}
+      FAMILY: {ask: Family, pick: ALL_FAMILIES}
+
+choices:
+  HERE: >
+    SELECT t.TOY AS TOY, t.NAME AS NAME FROM TOYS t LEFT JOIN (SELECT TOY, LOAN FROM LOANS WHERE BACK IS NULL) o ON o.TOY = t.TOY
+    WHERE o.LOAN IS NULL ORDER BY NAME
+  ALL_FAMILIES: SELECT FAMILY, NAME FROM FAMILIES ORDER BY NAME
+  AWAY: SELECT LOAN, t.NAME AS TOYNAME, f.NAME AS NAME FROM LOANS l JOIN TOYS t ON t.TOY = l.TOY JOIN FAMILIES f ON f.FAMILY = l.FAMILY WHERE BACK IS NULL ORDER BY LOAN
+
+# ---- PROCESS: what each form does, one plain word for each step
+process:
+  REMIND:
+    - total: {letters: TO_WRITE}
+    - repeat:
+        for each: TO_WRITE
+        words: {loan: LOAN, toy: TOY, name: NAME, mail: MAIL, due: DUE}
+        else: Nobody needs a letter today
+        do:
+          - send:
+              to: "{mail}"
+              subject: "{toy} is late"
+              text: |
+                Dear {name},
+
+                "{toy}" was due back on {due}. Other children are waiting for it.
+                Please bring it on Saturday between 10 and 12.
+
+                Your toy library
+          - save: {in: LOANS, where: {LOAN: "{loan}"}, REMINDED: "{today}"}
+    - say: "{letters} letters are written"
+  RETURN:
+    - find: {which: LOANS.TOY, who: LOANS.FAMILY, back: LOANS.BACK}
+    - find: {toy: TOYS.NAME, where: {TOY: "{which}"}}
+    - find: {name: FAMILIES.NAME, mail: FAMILIES.MAIL, where: {FAMILY: "{who}"}}
+    - check: {that: "{back} is empty", else: "{toy} was back already"}
+    - save: {in: LOANS, BACK: "{today}"}
+    - decide:
+        if: "{THANK} is Y"
+        then:
+          - send:
+              to: "{mail}"
+              subject: "{toy} is back, thank you"
+              text: |
+                Dear {name},
+
+                "{toy}" is back on our shelf. Thank you!
+
+                Your toy library
+              else: "{name} has no mail address. Take the mark away, and say thank you in person"
+    - say: "{toy} is back"
+  NEW_FAMILY:
+    - store: {in: FAMILIES, FAMILY: "{FAMILY}", NAME: "{NAME}", MAIL: "{MAIL}", PHONE: "{PHONE}"}
+    - say: "{NAME} can borrow toys now"
+  NEW_TOY:
+    - store: {in: TOYS, TOY: "{TOY}", NAME: "{NAME}"}
+    - say: "{NAME} is on the shelf"
+  LEND:
+    - find:  {toy: TOYS.NAME, name: FAMILIES.NAME}
+    - check: {none in: LOANS, where: {TOY: "{TOY}", BACK: empty}, else: "{toy} is not here"}
+    - store: {in: LOANS, LOAN: new, TOY: "{TOY}", FAMILY: "{FAMILY}", LENT: "{today}"}
+    - say: "{name} has {toy} for {DAYS} days"
+
+# ---- OUTPUT: what we want to know. The first one is what the app opens on
+output:
+  LATE:
+    title: Late toys
+    about: What should be back by now
+    buttons: [REMIND, RETURN, LEND, NEW_FAMILY, NEW_TOY]
+    columns:
+      LOAN:     [whole, Loan]
+      TOY:      [text 30, Toy]
+      NAME:     [text 30, Family]
+      DUE:      [date, Due on]
+      REMINDED: [date, Reminded on]
+    select: >
+      SELECT l.LOAN AS LOAN, t.NAME AS TOY, f.NAME AS NAME, l.LENT + {DAYS} AS DUE, l.REMINDED AS REMINDED
+      FROM LOANS l JOIN TOYS t ON t.TOY = l.TOY JOIN FAMILIES f ON f.FAMILY = l.FAMILY WHERE l.BACK IS NULL AND l.LENT + {DAYS} < CURRENT_DATE ORDER BY LOAN
+  TO_WRITE:
+    title: Gets a letter
+    about: Late, has mail, and heard nothing from us for a week
+    columns:
+      LOAN: [whole, Loan]
+      TOY:  [text 30, Toy]
+      NAME: [text 30, Family]
+      MAIL: [text 60, Mail address]
+      DUE:  [date, Due on]
+    select: >
+      SELECT l.LOAN AS LOAN, t.NAME AS TOY, f.NAME AS NAME, f.MAIL AS MAIL, l.LENT + {DAYS} AS DUE
+      FROM LOANS l JOIN TOYS t ON t.TOY = l.TOY JOIN FAMILIES f ON f.FAMILY = l.FAMILY
+      WHERE l.BACK IS NULL AND l.LENT + {DAYS} < CURRENT_DATE AND f.MAIL IS NOT NULL AND (l.REMINDED IS NULL OR l.REMINDED + {QUIET} <= CURRENT_DATE) ORDER BY LOAN
+  TO_CALL:
+    title: To call
+    about: Late, and we have no mail address
+    columns:
+      LOAN:  [whole, Loan]
+      NAME:  [text 30, Family]
+      PHONE: [text 20, Phone]
+      TOY:   [text 30, Toy]
+    select: >
+      SELECT l.LOAN AS LOAN, f.NAME AS NAME, f.PHONE AS PHONE, t.NAME AS TOY
+      FROM LOANS l JOIN TOYS t ON t.TOY = l.TOY JOIN FAMILIES f ON f.FAMILY = l.FAMILY WHERE l.BACK IS NULL AND l.LENT + {DAYS} < CURRENT_DATE AND f.MAIL IS NULL ORDER BY LOAN
+
+# ---- TRY: cases, with the answer we expect. letter: words that must be in a letter
+try:
+  - {see: LATE, rows: 3}
+  - {see: TO_CALL, shows: {NAME: Bo Example, PHONE: 555-0102}}
+  - {do: REMIND, get: done, because: 2 letters are written, letter: "To: ada@example.com Subject: Wooden train is late"}
+  # the same button once more: everybody has heard from us
+  - {do: REMIND, get: refused, because: Nobody needs a letter}
+  - {see: LATE, where: {LOAN: 3}, shows: {REMINDED: today}}
+  # Bo has no mail address, so the form keeps nothing, and the toy is still away
+  - {do: RETURN, with: {LOAN: 2, THANK: Y}, get: refused, because: has no mail address}
+  - {do: RETURN, with: {LOAN: 2, THANK: N}, get: done, because: Marble run is back}
+  # a subject cannot hold every sign. The letter itself can
+  - {do: RETURN, with: {LOAN: 3, THANK: Y}, get: done, letter: "Subject: Blocks 'Big and Small' is back"}
+  - {see: LATE, rows: 1}
+  - {do: NEW_FAMILY, with: {FAMILY: F1, NAME: Di Example, PHONE: 555-0104}, get: refused, because: already one with the number F1}
+  - {do: NEW_FAMILY, with: {FAMILY: F4, NAME: Di Example, PHONE: 555-0104}, get: done, because: can borrow toys now}
+  - {do: NEW_TOY, with: {TOY: T5, NAME: Puzzle}, get: done}
+  - {do: LEND, with: {TOY: T5, FAMILY: F4}, get: done, because: Di Example has Puzzle for 14 days}
+  - {do: LEND, with: {TOY: T5, FAMILY: F1}, get: refused, because: Puzzle is not here}

@@ -1,0 +1,203 @@
+# The fourth example: an app that starts with a customer's own data, out of three old programs.
+# Look at import, under kept, and at export, under process, which hands the data back the way it came.
+# The old files are in old/, and are only read. New files go to app/out.
+#   .\solution.run.ps1 old_library
+
+name: Library from old files
+
+problem: >
+  A small library (made up) gives us what its three old programs could write out: the members as a
+  spreadsheet, the books as a file of fixed lengths, the loans as JSON. It wants one program for all
+  three, and nothing may be lost. It says there are 5 members who owe 1254.25 together, 6 books and 4 loans.
+
+numbers:
+  DAYS: 21
+
+kept:
+  MEMBERS:
+    about: Members, from members.csv
+    columns:
+      MEMBER: [whole, Number]
+      NAME:   [text 30, Name]
+      JOINED: [date, Joined]
+      OWES:   [money, Owes, may be empty]
+      KIND:   [text 8, Kind]
+    import:
+      file: old/members.csv
+      separator: semicolon
+      rows: 5                       # what the customer says. The file must agree
+      totals: {OWES: 1254.25}
+      columns: {MEMBER: Nr, NAME: Full name, JOINED: Joined, OWES: Owes, KIND: Kind}
+      left out: [Remarks]           # agreed with the customer: nobody needs them
+      dates: MM/DD/YYYY
+      empty: [n/a]
+      change: {KIND: {A: adult, C: child, S: senior}}
+  BOOKS:
+    about: Books, from BOOKS.DAT
+    columns:
+      BOOK:   [text 6, Number]
+      TITLE:  [text 30, Title]
+      AUTHOR: [text 20, Author]
+      BOUGHT: [date, Bought, may be empty]
+      PRICE:  [money, Price]
+    import:
+      file: old/BOOKS.DAT
+      fixed: {number: 1-6, title: 7-36, author: 37-56, bought: 57-64, price: 65-71}
+      rows: 6
+      columns: {BOOK: number, TITLE: title, AUTHOR: author, BOUGHT: bought, PRICE: price}
+      dates: YYYYMMDD
+      cents: [PRICE]                # 0001299 is 12.99
+  LOANS:
+    about: Loans, from loans.json
+    columns:
+      LOAN:   [whole, Loan]
+      MEMBER: [whole, Member, from MEMBERS]
+      BOOK:   [text 6, Book, from BOOKS]
+      LENT:   [date, Lent]
+      BACK:   [date, Back, may be empty]
+    import:
+      file: old/loans.json
+      rows: 4
+      number: LOAN                  # the old program had no numbers for its loans
+      columns: {MEMBER: member, BOOK: book, LENT: out, BACK: in}
+
+input:
+  LEND:
+    title: Lend a book
+    button: Lend it
+    boxes:
+      BOOK:   {ask: Book, pick: ON_SHELF}
+      MEMBER: {ask: Member, pick: ALL_MEMBERS}
+      DAY:    {ask: Day, type: date, if_empty: today}
+  RETURN:
+    title: Book came back
+    button: It is back
+    boxes:
+      LOAN: {ask: Loan, pick: OUT_NOW}
+      DAY:  {ask: Day, type: date, if_empty: today}
+  GIVE_BOOKS:
+    title: Books for the old program
+    button: Make the file
+  GIVE_OUT:
+    title: What a member has out
+    button: Make the file
+    boxes:
+      MEMBER: {ask: Member, pick: ALL_MEMBERS}
+  NEW_BOOK:
+    title: A new book
+    button: Add it
+    boxes:
+      BOOK:   {ask: "Number, such as 000099", type: text}
+      TITLE:  {ask: Title, type: text}
+      AUTHOR: {ask: Author, type: text}
+      BOUGHT: {ask: Bought, type: date, if_empty: today}
+      PRICE:  {ask: Price, type: money}
+  NEW_MEMBER:
+    title: A new member
+    button: Add them
+    about: The number comes by itself, one higher than the last of the old ones.
+    boxes:
+      NAME: {ask: Name, type: text}
+      KIND: {ask: Kind, pick: KINDS}
+
+choices:
+  ON_SHELF: >
+    SELECT b.BOOK AS BOOK, b.TITLE AS TITLE FROM BOOKS b
+    LEFT JOIN (SELECT BOOK, LOAN FROM LOANS WHERE BACK IS NULL) o ON o.BOOK = b.BOOK
+    WHERE o.LOAN IS NULL ORDER BY TITLE
+  ALL_MEMBERS: SELECT MEMBER, NAME FROM MEMBERS ORDER BY NAME
+  OUT_NOW: SELECT LOAN, TITLE, NAME FROM OUT ORDER BY TITLE
+  KINDS: SELECT KIND, COUNT(*) AS MEMBERS FROM MEMBERS GROUP BY KIND ORDER BY KIND
+
+process:
+  LEND:
+    - find:  {title: BOOKS.TITLE, name: MEMBERS.NAME}
+    - check: {none in: LOANS, where: {BOOK: "{BOOK}", BACK: empty}, else: "{title} is already out"}
+    - store: {in: LOANS, LOAN: new, MEMBER: "{MEMBER}", BOOK: "{BOOK}", LENT: "{DAY}"}
+    - say:   "{name} has {title} for {DAYS} days"
+  RETURN:
+    - find:  {back: LOANS.BACK, lent: LOANS.LENT}
+    - check: {that: "{back} is empty", else: That loan is already back}
+    - check: {that: "{DAY} at least {lent}", else: It cannot come back before it was lent}
+    - save:  {in: LOANS, BACK: "{DAY}"}
+    - say:   Loan {LOAN} is back
+  GIVE_BOOKS:                       # line for line what BOOKS.DAT was
+    - export:
+        from: BOOKS
+        file: BOOKS_{today}.DAT
+        fixed: {number: 1-6, title: 7-36, author: 37-56, bought: 57-64, price: 65-71}
+        columns: {BOOK: number, TITLE: title, AUTHOR: author, BOUGHT: bought, PRICE: price}
+        dates: YYYYMMDD
+        cents: [PRICE]
+    - say:   The books are ready for the old program.
+  GIVE_OUT:
+    - find:  {name: MEMBERS.NAME}
+    - export:
+        from: LOANS
+        where: {MEMBER: "{MEMBER}", BACK: empty}
+        file: out_{MEMBER}.csv
+        columns: {BOOK: Book, LENT: Since}
+        dates: MM/DD/YYYY
+        else: "{name} has nothing out"
+    - say:   What {name} has out is in a file.
+  NEW_BOOK:
+    - check: {that: "{PRICE} at least 0", else: A price cannot be below 0}
+    - store: {in: BOOKS, BOOK: "{BOOK}", TITLE: "{TITLE}", AUTHOR: "{AUTHOR}", BOUGHT: "{BOUGHT}", PRICE: "{PRICE}"}
+    - say:   "{TITLE} can be lent now"
+  NEW_MEMBER:
+    - store: {in: MEMBERS, MEMBER: new, NAME: "{NAME}", JOINED: "{today}", KIND: "{KIND}"}
+    - say:   "{NAME} is member {new MEMBERS.MEMBER}"
+
+output:
+  OUT:
+    title: Out now
+    about: Books that are out now, the longest at the top
+    buttons: [LEND, RETURN, NEW_BOOK, NEW_MEMBER]
+    columns:
+      LOAN:  [whole, Loan]
+      TITLE: [text 30, Book]
+      NAME:  [text 30, Who has it]
+      LENT:  [date, Lent]
+      DUE:   [date, Due]
+    select: >
+      SELECT l.LOAN AS LOAN, b.TITLE AS TITLE, m.NAME AS NAME, l.LENT AS LENT, l.LENT + {DAYS} AS DUE
+      FROM LOANS l JOIN BOOKS b ON b.BOOK = l.BOOK JOIN MEMBERS m ON m.MEMBER = l.MEMBER
+      WHERE l.BACK IS NULL ORDER BY LENT, LOAN
+  OWING:
+    title: Who owes
+    about: Members who owe something, the most at the top
+    columns:
+      MEMBER: [whole, Number]
+      NAME:   [text 30, Name]
+      KIND:   [text 8, Kind]
+      OWES:   [money, Owes]
+    select: SELECT MEMBER, NAME, KIND, OWES FROM MEMBERS WHERE OWES > 0 ORDER BY OWES DESC
+  SHELF:
+    title: Books
+    about: Every book
+    columns:
+      BOOK:   [text 6, Number]
+      TITLE:  [text 30, Title]
+      BOUGHT: [date, Bought]
+      PRICE:  [money, Price]
+    select: SELECT BOOK, TITLE, BOUGHT, PRICE FROM BOOKS ORDER BY TITLE
+
+# the first cases are rows the customer knows by heart
+try:
+  - {see: OWING, where: {MEMBER: 1003}, shows: {NAME: Cora Example, OWES: 1250, KIND: child}}
+  - {see: OWING, rows: 3}
+  - {see: SHELF, where: {BOOK: "000012"}, shows: {TITLE: Charlotte's Web, PRICE: 12.99, BOUGHT: 1999-04-12}}
+  - {see: SHELF, where: {BOOK: "000041"}, shows: {BOUGHT: ""}}
+  - {see: OUT, rows: 2}
+  - {see: OUT, where: {TITLE: Hatchet}, shows: {NAME: Dev Example, LENT: 2025-12-10}}
+  - {do: LEND, with: {BOOK: "000013", MEMBER: 1001}, get: refused, because: already out}
+  - {do: RETURN, with: {LOAN: 3}, get: done}
+  - {do: LEND, with: {BOOK: "000013", MEMBER: 1001}, get: done, because: Ana Example has Hatchet}
+  - {do: GIVE_BOOKS, get: done, same as: old/BOOKS.DAT}
+  - {do: GIVE_OUT, with: {MEMBER: 1001}, get: done, because: "File with 1 row: out_1001.csv"}
+  - {do: GIVE_OUT, with: {MEMBER: 1007}, get: refused, because: Dev Example has nothing out}
+  # a new book and a new member, beside the old ones
+  - {do: NEW_BOOK, with: {BOOK: "000099", TITLE: Number the Stars, AUTHOR: Lois Lowry, PRICE: 7.50}, get: done}
+  - {do: NEW_MEMBER, with: {NAME: Flo Example, KIND: adult}, get: done, because: Flo Example is member}
+  - {see: SHELF, where: {BOOK: "000099"}, shows: {BOUGHT: today, PRICE: 7.50}}
+  - {do: LEND, with: {BOOK: "000099", MEMBER: 1001}, get: done, because: Ana Example has Number the Stars}

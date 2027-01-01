@@ -27,13 +27,15 @@
 //   IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]
+//   IMPORTSQL FILE <file> TO <table> FORMAT SDF [(<field> <first>-<last>, ...)] [NULL AS <token>]
 //   IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>
 //   IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ
 //   IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP
 //   IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD
 //   IMPORTSQL FILE <alias> TO <table> FORMAT ODBC TABLE <source-table>
 //   IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>
-//   IMPORTSQL MAP <subcommand> <mapfile>
+//   IMPORTSQL MAP CHECK <mapfile> <file> TO <table>
+//   IMPORTSQL MAP LOAD <mapfile> <file> TO <table>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
 //   2026-09-19), and refuses with "IMPORTSQL: table locked (<reason>)" when
@@ -98,6 +100,34 @@
 //   names sit at their own place; otherwise the file is refused. The first line
 //   is always the header. Graded by REGRESSION IMPORTSQL_HEADER.
 //
+//   FORMAT SDF READS LINES OF FIXED WIDTH (2026-12-31 PT, AIF-206). SDF is what
+//   EXPORT ... SDF writes: no header, no separators, each column at its own
+//   places. Alone it takes the places EXPORT gives the open table, so a file
+//   goes out and comes back. For somebody else's file, name them, counted from
+//   1 and both ends included: FORMAT SDF (BOOK 1-6, TITLE 7-36, - 37-40). A
+//   name must be a field; - reads past places nobody needs. Text at a place
+//   nobody named refuses the file, naming the line and the place, because that
+//   is how a wrong layout shows itself. Places count bytes, as EXPORT does. A
+//   text field keeps its leading spaces and loses the padding after it; other
+//   values lose both. A short line is short of blanks; an empty line and a
+//   DOS end mark (^Z) are passed over; blanks up to the last place are a row. NULL AS '' makes a blank cell NULL. Then
+//   every rule of IMPORTSQL FILE holds: all or nothing, the key, the fence.
+//   PREVIEW, VALIDATE and SCHEMA take SDF too, and there the places are needed.
+//   Graded by REGRESSION SDF_IMPORT.
+//
+//   MAP READS SOMEBODY ELSE'S FILE BY A MAP FILE (2026-12-31 PT, DQ-0413; OI-075:
+//   until then MAP printed its words and reported success). The map file names
+//   the format, which of their columns feeds which field, how days and amounts
+//   are written, codes to change, columns left out, and the rows and totals the
+//   file must have; include/cli/import_map.hpp lists it all. Nothing is guessed
+//   or dropped in silence: a column, value, count or total the map does not
+//   account for refuses the file, and the first eight lines that are wrong are
+//   named at once. A file name with a space goes in double quotes. An empty cell is NULL in a field declared NULL
+//   and blank elsewhere. CHECK goes through every step of LOAD but the writing,
+//   and shows each field with its column and first value. LOAD then keeps every
+//   rule of IMPORTSQL FILE: all or nothing, the key, the fence.
+//   Graded by REGRESSION IMPORT_MAP.
+//
 //   DELIM COMMA IS QUOTED CSV; MEMO CELLS ARE STORED AS MEMO TEXT
 //   (2026-12-15 PT, AIF-206). COMMA reads RFC 4180 records through the
 //   reader IMPORT uses: quotes, doubled quotes, embedded commas, and line
@@ -116,6 +146,8 @@
 //   IMPORTSQL VALIDATE data\students.csv DELIM COMMA
 //   IMPORTSQL CREATE data\students.psv TO students
 //   IMPORTSQL FILE data\students.psv TO students
+//   IMPORTSQL FILE old\BOOKS.DAT TO BOOKS FORMAT SDF (BOOK 1-6, TITLE 7-36)
+//   IMPORTSQL MAP CHECK old\books.map old\BOOKS.DAT TO BOOKS
 //
 // notes:
 //   IMPORTSQL USAGE returns before file/table work.
@@ -142,6 +174,7 @@
 #include "cmd_importsql.hpp"
 
 #include <algorithm>
+#include <iomanip>
 #include "csv.hpp"
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -167,6 +200,8 @@
 #include "xbase.hpp"
 #include "xbase_cli.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/import_map.hpp"        // MAP CHECK|LOAD: the map file
+#include "cli/fixed_width_row.hpp"   // FORMAT SDF: the places EXPORT ... SDF uses
 #include "cli/rule_catalog.hpp"
 #include "cli/append_support.hpp"
 #include "cli/field_store_validation.hpp"
@@ -185,6 +220,7 @@
 #include "cli/unique_registry.hpp"
 #include "textio.hpp"
 #include "workarea_util.hpp"
+#include "cli/command_output.hpp"
 #include "sqlite/sqlite_adapter.hpp"   // FORMAT SQLITE (AIF-206 M3 S3)
 #include <algorithm>
 #include <cctype>
@@ -199,6 +235,18 @@ using dottalkpp::import::update_profile;
 
 namespace
 {
+    using dottalk::helpdata::MessageId;
+    using cli::cmdout::message_text;
+
+    // Preserve the stream representation of field type codes, paths and counts.
+    template<class T>
+    std::string display_value(const T& value)
+    {
+        std::ostringstream out;
+        out << value;
+        return out.str();
+    }
+
     // Whether the last IMPORTSQL FILE ended in "IMPORT: OK" (AIF-206). DDL
     // CREATE ... SEED CSV runs IMPORTSQL FILE and needs to know whether it
     // worked; before this it judged only by a non-zero row count, so a load
@@ -224,6 +272,19 @@ namespace
     }
     std::string g_ext_name;
     std::string g_ext_spec;
+
+    // FORMAT SDF: the places as typed, and the columns made of them.
+    std::string g_sdf_spec;
+    struct SdfColumn
+    {
+        std::string name;        // "-" is read past
+        std::size_t first = 0;   // from 0
+        std::size_t last = 0;    // one past the end
+        bool text = false;       // keeps its leading spaces
+    };
+    std::vector<SdfColumn> g_sdf_columns;
+
+    cli::import_map::Map* g_map = nullptr;   // MAP: set while its file is read
 
     struct JsonTable;   // FORMAT JSON / NDJSON rows (defined with the reader below)
 
@@ -301,6 +362,7 @@ namespace
         case '|':  return "PIPE";
         case '\t': return "TAB";
         case ',':  return "COMMA";
+        case ';':  return "SEMICOLON";
         case 'J':  return "JSON";
         case 'N':  return "NDJSON";
         case 'Q':  return "SQLITE";
@@ -312,6 +374,7 @@ namespace
         case 'I':  return "GEDINDI";
         case 'F':  return "GEDFAM";
         case 'C':  return "GEDCHILD";
+        case 'D':  return "SDF";
         case 'X':  return g_ext_name.empty() ? std::string("EXTERNAL") : g_ext_name;
         default:   return std::string(1, delim);
         }
@@ -347,10 +410,53 @@ namespace
         std::istream& in;
         char delim;
         std::size_t physicalLines = 0;
+        std::string sdfError = {};   // why an SDF line was refused; next() is false then
+
+        // One SDF line. Text at a place no column covers refuses the file.
+        bool next_sdf(std::string& record, std::size_t& startLine)
+        {
+            while (std::getline(in, record))
+            {
+                strip_trailing_cr(record);
+                startLine = ++physicalLines;
+                if (startLine == 1 && record.compare(0, 3, "\xEF\xBB\xBF") == 0)
+                    record.erase(0, 3);
+                if (!record.empty() && record.back() == '\x1A')
+                    record.pop_back();
+                // A line of blanks as long as the places is a row of blanks, as
+                // EXPORT writes one; a shorter one is an empty line.
+                if (record.find_first_not_of(' ') == std::string::npos
+                    && (record.empty() || record.size() < g_sdf_columns.back().last))
+                    continue;
+                std::size_t at = 0;
+                auto stray = [&](std::size_t end) {
+                    at = record.find_first_not_of(' ', at);
+                    return at != std::string::npos && at < end;
+                };
+                bool bad = false;
+                for (const SdfColumn& c : g_sdf_columns)   // sorted, no overlap
+                {
+                    if (at < record.size() && stray(c.first)) { bad = true; break; }
+                    at = std::max(c.last, std::min(at, record.size()));
+                }
+                if (bad || (at < record.size() && stray(record.size())))
+                {
+                    sdfError = message_text(MessageId::ImportSqlSdfStray,
+                        {{"arg1", display_value(startLine)},
+                         {"arg2", display_value(at + 1)},
+                         {"arg3", display_value(textio::trim(record.substr(at, 30)))}});
+                    return false;
+                }
+                return true;
+            }
+            return false;
+        }
 
         bool next(std::string& record, std::size_t& startLine)
         {
-            if (delim == ',')
+            if (delim == 'D')
+                return next_sdf(record, startLine);
+            if (delim == ',' || delim == ';')   // a quoted cell may hold a line break
             {
                 if (!csv::read_record(in, record))
                     return false;
@@ -368,6 +474,22 @@ namespace
 
         std::vector<std::string> split(const std::string& record, bool header = false) const
         {
+            if (delim == 'D')
+            {
+                std::vector<std::string> cells;
+                for (const SdfColumn& c : g_sdf_columns)
+                {
+                    if (c.name == "-") continue;
+                    std::string cell = c.first < record.size()
+                        ? record.substr(c.first, c.last - c.first) : std::string();
+                    if (c.text) cell.erase(cell.find_last_not_of(' ') + 1);
+                    else cell = textio::trim(cell);
+                    cells.push_back(std::move(cell));
+                }
+                return cells;
+            }
+            if (delim == ';')
+                return cli::import_map::split_quoted(record, delim);
             if (delim != ',')
                 return split_simple(record, delim);
             std::vector<std::string> cols = csv::split_line(record);
@@ -441,7 +563,7 @@ namespace
         bool number_unsigned(json::number_unsigned_t v) { return value({'n', std::to_string(v)}); }
         bool number_float(json::number_float_t, const std::string& s) { return value({'n', s}); }
         bool string(std::string& v) { return value({'s', v}); }
-        bool binary(json::binary_t&) { return fail("binary values are not JSON text"); }
+        bool binary(json::binary_t&) { return fail(message_text(MessageId::ImportSqlBinaryJson)); }
         bool start_object(std::size_t)
         {
             if (depth_ == record_depth())
@@ -461,20 +583,20 @@ namespace
                 b64_text_.clear();
                 return true;
             }
-            return fail(depth_ < record_depth() ? "expected an array of objects"
-                                                : "a nested object is not supported (flat records only)");
+            return fail(depth_ < record_depth() ? message_text(MessageId::ImportSqlExpectedArray)
+                                                : message_text(MessageId::ImportSqlNestedObject));
         }
         bool key(std::string& k)
         {
             if (in_b64_)
             {
                 if (k != "base64" || b64_has_)
-                    return fail("a nested object is not supported (flat records only)");   // a BLOB is {"base64": "..."}
+                    return fail(message_text(MessageId::ImportSqlNestedObject));   // a BLOB is {"base64": "..."}
                 return true;
             }
             for (const auto& kv : records.back())
                 if (kv.first == k)
-                    return fail("key '" + k + "' appears twice in one record");
+                    return fail(message_text(MessageId::ImportSqlDuplicateKey, {{"arg1", display_value(k)}}));
             key_ = k;
             return true;
         }
@@ -485,7 +607,7 @@ namespace
             {
                 in_b64_ = false;
                 if (!b64_has_)
-                    return fail("key '" + b64_key_ + "': a BLOB value is {\"base64\": \"...\"}; the object is empty");
+                    return fail(message_text(MessageId::ImportSqlEmptyBlob, {{"arg1", display_value(b64_key_)}}));
                 records.back().emplace_back(b64_key_, JsonCell{'x', std::move(b64_text_)});
             }
             return true;
@@ -493,14 +615,16 @@ namespace
         bool start_array(std::size_t)
         {
             if (top_is_array && depth_ == 0) { ++depth_; return true; }
-            return fail(depth_ == 0 ? "expected one object per line"
-                                    : "an array value is not supported (flat records only)");
+            return fail(depth_ == 0 ? message_text(MessageId::ImportSqlExpectedObjectLine)
+                                    : message_text(MessageId::ImportSqlArrayValue));
         }
         bool end_array() { --depth_; return true; }
         bool parse_error(std::size_t pos, const std::string&, const nlohmann::detail::exception& ex)
         {
             if (error.empty())
-                error = "not valid JSON at byte " + std::to_string(pos) + " (" + ex.what() + ")";
+                error = message_text(MessageId::ImportSqlInvalidJson,
+                    {{"arg1", std::to_string(pos)},
+                     {"arg2", display_value(ex.what())}});
             return false;
         }
 
@@ -517,14 +641,15 @@ namespace
             if (in_b64_)
             {
                 if (c.kind != 's')
-                    return fail("key '" + b64_key_ + "': \"base64\" must hold a string");
+                    return fail(message_text(MessageId::ImportSqlBase64String,
+                        {{"arg1", display_value(b64_key_)}}));
                 b64_has_ = true;
                 b64_text_ = std::move(c.text);
                 return true;
             }
             if (depth_ != record_depth() + 1)
-                return fail(depth_ <= record_depth() ? "expected an object, found a bare value"
-                                                     : "a nested value is not supported");
+                return fail(depth_ <= record_depth() ? message_text(MessageId::ImportSqlBareValue)
+                                                     : message_text(MessageId::ImportSqlNestedValue));
             records.back().emplace_back(key_, std::move(c));
             return true;
         }
@@ -544,14 +669,14 @@ namespace
         }
     }
 
-    const char* json_kind_name(char kind)
+    std::string json_kind_name(char kind)
     {
         switch (kind)
         {
-        case 's': return "a string";
-        case 'n': return "a number";
+        case 's': return message_text(MessageId::ImportSqlStringValue);
+        case 'n': return message_text(MessageId::ImportSqlNumberValue);
         case 'b': return "true/false";
-        case 'x': return "a {\"base64\": ...} BLOB value";
+        case 'x': return message_text(MessageId::ImportSqlBlobValue);
         default:  return "null";
         }
     }
@@ -570,7 +695,7 @@ namespace
         std::ifstream in(filePath, std::ios::in | std::ios::binary);
         if (!in)
         {
-            error = "unable to open " + filePath;
+            error = message_text(MessageId::ImportSqlCannotOpen, {{"arg1", display_value(filePath)}});
             return false;
         }
         std::vector<std::vector<std::pair<std::string, JsonCell>>> records;
@@ -594,8 +719,8 @@ namespace
                 const bool ok = nlohmann::json::sax_parse(line, &sax);
                 if (!ok || sax.records.size() != 1)
                 {
-                    error = "line " + std::to_string(physical) + ": " +
-                            (sax.error.empty() ? std::string("expected one object") : sax.error);
+                    error = message_text(MessageId::ImportSqlLine) + std::to_string(physical) + ": " +
+                            (sax.error.empty() ? message_text(MessageId::ImportSqlExpectedObject) : sax.error);
                     return false;
                 }
                 records.push_back(std::move(sax.records.front()));
@@ -609,8 +734,8 @@ namespace
             const bool ok = nlohmann::json::sax_parse(in, &sax);
             if (!ok)
             {
-                error = "record " + std::to_string(sax.records.size()) + ": " +
-                        (sax.error.empty() ? std::string("expected an array of objects") : sax.error);
+                error = message_text(MessageId::ImportSqlRecord) + std::to_string(sax.records.size()) + ": " +
+                        (sax.error.empty() ? message_text(MessageId::ImportSqlExpectedArray) : sax.error);
                 return false;
             }
             records = std::move(sax.records);
@@ -618,7 +743,7 @@ namespace
                 lines.push_back(r + 1);
         }
 
-        return map_json_records(records, lines, ndjson ? "line " : "record ", target, out, error);
+        return map_json_records(records, lines, ndjson ? message_text(MessageId::ImportSqlLine) : message_text(MessageId::ImportSqlRecord), target, out, error);
     }
 
     // Flat records (key, cell) -> the text cells pass one reads. Shared by
@@ -648,16 +773,18 @@ namespace
                     if (it == fieldOf.end())
                     {
                         error = where + std::to_string(lines[r]) +
-                                ": key '" + kv.first + "' matches no field of the table";
+                                message_text(MessageId::ImportSqlUnknownKey, {{"arg1", display_value(kv.first)}});
                         return false;
                     }
                     const xbase::FieldDef& fd = (*target)[it->second];
                     if (!json_kind_suits(kv.second.kind, fd.type))
                     {
                         error = where + std::to_string(lines[r]) +
-                                ": key '" + kv.first + "' holds " + json_kind_name(kv.second.kind) +
-                                ", which a " + std::string(1, fd.type) + " field (" + fd.name +
-                                ") does not take";
+                                message_text(MessageId::ImportSqlTypeMismatch,
+                                    {{"arg1", display_value(kv.first)},
+                                     {"arg2", display_value(json_kind_name(kv.second.kind))},
+                                     {"arg3", std::string(1, fd.type)},
+                                     {"arg4", display_value(fd.name)}});
                         return false;
                     }
                     width = std::max(width, it->second + 1);
@@ -726,7 +853,7 @@ namespace
         namespace sq = dottalk::sqlite;
         if (table.empty())
         {
-            error = "FORMAT SQLITE needs TABLE <name>";
+            error = message_text(MessageId::ImportSqlSqliteTable);
             return false;
         }
         sq::SqliteDb db;
@@ -776,7 +903,8 @@ namespace
                         auto it = fieldOf.find(normalize_field_name(c.name));
                         if (it == fieldOf.end())
                         {
-                            bad = "column '" + c.name + "' matches no field of the table";
+                            bad = message_text(MessageId::ImportSqlUnknownColumn,
+                                {{"arg1", display_value(c.name)}});
                             return false;
                         }
                         colToCell.push_back(it->second);
@@ -795,16 +923,18 @@ namespace
                         std::toupper(static_cast<unsigned char>((*target)[colToCell[c]].type)) == 'W';
                     if (v.kind == sq::CellKind::Blob && !to_blob)
                     {
-                        bad = "row " + std::to_string(rowNo) + ", column '" + cols[c].name +
-                              "': a BLOB value goes only into a BLOB field (type W)" +
-                              (target != nullptr ? "; field " + (*target)[colToCell[c]].name + " is not one" : std::string());
+                        bad = message_text(MessageId::ImportSqlBlobTarget,
+                            {{"arg1", display_value(rowNo)},
+                             {"arg2", display_value(cols[c].name)},
+                             {"arg3", target ? message_text(MessageId::ImportSqlNotBlobField, {{"arg1", (*target)[colToCell[c]].name}}) : std::string()}});
                         return false;
                     }
                     if (to_blob && v.kind != sq::CellKind::Blob && v.kind != sq::CellKind::Null)
                     {
-                        bad = "row " + std::to_string(rowNo) + ", column '" + cols[c].name +
-                              "': field " + (*target)[colToCell[c]].name +
-                              " is a BLOB and the value is not a BLOB (text is not bytes)";
+                        bad = message_text(MessageId::ImportSqlExpectedBlob,
+                            {{"arg1", std::to_string(rowNo)},
+                             {"arg2", display_value(cols[c].name)},
+                             {"arg3", display_value((*target)[colToCell[c]].name)}});
                         return false;
                     }
                     if (v.kind == sq::CellKind::Blob)
@@ -824,7 +954,9 @@ namespace
         if (!ok)
         {
             if (error.find("no such table") != std::string::npos)
-                error = "no table named '" + table + "' in " + filePath;
+                error = message_text(MessageId::ImportSqlMissingTable,
+                    {{"arg1", display_value(table)},
+                     {"arg2", display_value(filePath)}});
             return false;
         }
         if (!headerDone)
@@ -837,7 +969,9 @@ namespace
                 error);
             if (names.empty())
             {
-                error = "no table named '" + table + "' in " + filePath;
+                error = message_text(MessageId::ImportSqlMissingTable,
+                    {{"arg1", display_value(table)},
+                     {"arg2", display_value(filePath)}});
                 return false;
             }
             if (target == nullptr) out.header = names;
@@ -847,7 +981,7 @@ namespace
                     auto it = fieldOf.find(normalize_field_name(n));
                     if (it == fieldOf.end())
                     {
-                        error = "column '" + n + "' matches no field of the table";
+                        error = message_text(MessageId::ImportSqlUnknownColumn, {{"arg1", display_value(n)}});
                         return false;
                     }
                     width = std::max(width, it->second + 1);
@@ -898,22 +1032,22 @@ namespace
         const JNode* type = f.kind == 'o' ? f.member("type") : nullptr;
         if (!type || type->kind != 's' || type->text != "Feature")
         {
-            why = "expected a Feature (an object with \"type\": \"Feature\")";
+            why = message_text(MessageId::ImportSqlExpectedFeature);
             return false;
         }
-        if (!geo_members_ok(f, {"type", "id", "geometry", "properties"}, "a Feature", why))
+        if (!geo_members_ok(f, {"type", "id", "geometry", "properties"}, message_text(MessageId::ImportSqlFeatureLabel).c_str(), why))
             return false;
         const JNode* geom = f.member("geometry");
         if (!geom)
         {
-            why = "a Feature has no \"geometry\" member (RFC 7946 requires it; null is allowed)";
+            why = message_text(MessageId::ImportSqlMissingGeometry);
             return false;
         }
         const JNode* props = f.member("properties");
         const JNode* id = f.member("id");
         if (props && props->kind != 'o' && props->kind != 'z')
         {
-            why = "\"properties\" must be an object or null";
+            why = message_text(MessageId::ImportSqlInvalidProperties);
             return false;
         }
         if (props && props->kind == 'o')
@@ -923,16 +1057,18 @@ namespace
                 const std::string norm = normalize_field_name(m.first);
                 if (norm == "GEOMETRY" || (id && norm == "ID"))
                 {
-                    why = "property '" + m.first + "' maps to " + norm +
-                          ", which this feature's " + (norm == "ID" ? "id" : "geometry") + " uses";
+                    why = message_text(MessageId::ImportSqlPropertyConflict,
+                        {{"arg1", display_value(m.first)},
+                         {"arg2", display_value(norm)},
+                         {"arg3", display_value((norm == "ID" ? "id" : "geometry"))}});
                     return false;
                 }
                 const JNode& v = m.second;
                 if (v.kind == 'o' || v.kind == 'a')
                 {
-                    why = "property '" + m.first + "' is a nested " +
-                          std::string(v.kind == 'o' ? "object" : "array") +
-                          ", which is not supported (flat properties only, ruling G-c)";
+                    why = message_text(MessageId::ImportSqlNestedProperty,
+                        {{"arg1", display_value(m.first)},
+                         {"arg2", message_text(v.kind == 'o' ? MessageId::ImportSqlObjectValue : MessageId::ImportSqlArrayKind)}});
                     return false;
                 }
                 rec.emplace_back(m.first, JsonCell{v.kind, v.text});
@@ -942,7 +1078,7 @@ namespace
         {
             if (id->kind != 's' && id->kind != 'n')
             {
-                why = "a Feature id must be a string or a number";
+                why = message_text(MessageId::ImportSqlInvalidFeatureId);
                 return false;
             }
             rec.emplace_back("id", JsonCell{id->kind, id->text});
@@ -967,7 +1103,7 @@ namespace
         std::ifstream in(filePath, std::ios::in | std::ios::binary);
         if (!in)
         {
-            error = "unable to open " + filePath;
+            error = message_text(MessageId::ImportSqlCannotOpen, {{"arg1", display_value(filePath)}});
             return false;
         }
         std::vector<std::vector<std::pair<std::string, JsonCell>>> records;
@@ -994,25 +1130,27 @@ namespace
                 LexemeTreeSax sax;
                 if (!nlohmann::json::sax_parse(line.substr(at), &sax))
                 {
-                    error = "line " + std::to_string(physical) + ": " +
-                            (sax.error.empty() ? std::string("not valid JSON") : sax.error);
+                    error = message_text(MessageId::ImportSqlLine) + std::to_string(physical) + ": " +
+                            (sax.error.empty() ? message_text(MessageId::ImportSqlJsonSyntax) : sax.error);
                     return false;
                 }
                 records.emplace_back();
                 if (!geo_feature(sax.root, records.back(), why))
                 {
-                    error = "line " + std::to_string(physical) + ": " + why;
+                    error = message_text(MessageId::ImportSqlLineError,
+                        {{"arg1", std::to_string(physical)},
+                         {"arg2", display_value(why)}});
                     return false;
                 }
                 lines.push_back(physical);
             }
-            return map_json_records(records, lines, "line ", target, out, error);
+            return map_json_records(records, lines, message_text(MessageId::ImportSqlLine), target, out, error);
         }
 
         LexemeTreeSax sax;
         if (!nlohmann::json::sax_parse(in, &sax))
         {
-            error = sax.error.empty() ? std::string("not valid JSON") : sax.error;
+            error = sax.error.empty() ? message_text(MessageId::ImportSqlJsonSyntax) : sax.error;
             return false;
         }
         const JNode& root = sax.root;
@@ -1022,20 +1160,20 @@ namespace
             records.emplace_back();
             if (!geo_feature(root, records.back(), why))
             {
-                error = "feature 1: " + why;
+                error = message_text(MessageId::ImportSqlFirstFeature, {{"arg1", display_value(why)}});
                 return false;
             }
             lines.push_back(1);
-            return map_json_records(records, lines, "feature ", target, out, error);
+            return map_json_records(records, lines, message_text(MessageId::ImportSqlFeature), target, out, error);
         }
         if (!type || type->kind != 's' || type->text != "FeatureCollection")
         {
             error = type && type->kind == 's'
-                ? "the file is a bare " + type->text + "; GeoJSON rows come from a Feature or a FeatureCollection"
-                : std::string("expected a GeoJSON FeatureCollection or Feature");
+                ? message_text(MessageId::ImportSqlBareGeometry, {{"arg1", display_value(type->text)}})
+                : message_text(MessageId::ImportSqlExpectedCollection);
             return false;
         }
-        if (!geo_members_ok(root, {"type", "features"}, "the FeatureCollection", why))
+        if (!geo_members_ok(root, {"type", "features"}, message_text(MessageId::ImportSqlCollectionLabel).c_str(), why))
         {
             error = why;
             return false;
@@ -1043,7 +1181,7 @@ namespace
         const JNode* features = root.member("features");
         if (!features || features->kind != 'a')
         {
-            error = "the FeatureCollection has no \"features\" array";
+            error = message_text(MessageId::ImportSqlMissingFeatures);
             return false;
         }
         for (std::size_t i = 0; i < features->items.size(); ++i)
@@ -1051,12 +1189,14 @@ namespace
             records.emplace_back();
             if (!geo_feature(features->items[i], records.back(), why))
             {
-                error = "feature " + std::to_string(i + 1) + ": " + why;
+                error = message_text(MessageId::ImportSqlFeatureError,
+                    {{"arg1", std::to_string(i + 1)},
+                     {"arg2", display_value(why)}});
                 return false;
             }
             lines.push_back(i + 1);
         }
-        return map_json_records(records, lines, "feature ", target, out, error);
+        return map_json_records(records, lines, message_text(MessageId::ImportSqlFeature), target, out, error);
     }
 
     // FORMAT VCARD | VCARDPROP: A FIFTH ROW READER (AIF-206 M5 V1, 2026-12-16
@@ -1078,7 +1218,7 @@ namespace
         std::ifstream in(filePath, std::ios::in | std::ios::binary);
         if (!in)
         {
-            error = "unable to open " + filePath;
+            error = message_text(MessageId::ImportSqlCannotOpen, {{"arg1", display_value(filePath)}});
             return false;
         }
         std::vector<cli_vcard::Card> cards;
@@ -1153,7 +1293,7 @@ namespace
             rec.emplace_back("BDAY", JsonCell{'s', text("BDAY")});
             lines.push_back(card.line);
         }
-        return map_json_records(records, lines, "line ", target, out, error);
+        return map_json_records(records, lines, message_text(MessageId::ImportSqlLine), target, out, error);
     }
 
     // FORMAT GEDLINE | GEDINDI | GEDFAM | GEDCHILD: A SIXTH ROW READER
@@ -1185,7 +1325,7 @@ namespace
         std::ifstream in(filePath, std::ios::in | std::ios::binary);
         if (!in)
         {
-            error = "unable to open " + filePath;
+            error = message_text(MessageId::ImportSqlCannotOpen, {{"arg1", display_value(filePath)}});
             return false;
         }
         cli_gedcom::Document doc;
@@ -1325,7 +1465,7 @@ namespace
                     }
             }
         }
-        if (!map_json_records(records, lines, "line ", target, out, error))
+        if (!map_json_records(records, lines, message_text(MessageId::ImportSqlLine), target, out, error))
             return false;
         if (records.empty())
         {
@@ -1359,15 +1499,16 @@ namespace
         auto it = ext_registry().find(g_ext_name);
         if (it == ext_registry().end() || it->second == nullptr)
         {
-            error = "FORMAT " + g_ext_name + " is not in this build" +
-                    (g_ext_name == "ODBC" ? std::string(" (built without the ODBC client; see ODBC STATUS)")
-                                          : std::string());
+            error = message_text(MessageId::ImportSqlFormatUnavailable,
+                {{"arg1", display_value(g_ext_name)},
+                 {"arg2", g_ext_name == "ODBC" ? message_text(MessageId::ImportSqlNoOdbc) : std::string()}});
             return false;
         }
         importsql_ext::Rows got;
         if (!it->second(source, g_ext_spec, got, error))
         {
-            if (error.empty()) error = g_ext_name + " source refused";
+            if (error.empty()) error = message_text(MessageId::ImportSqlSourceRefused,
+                {{"arg1", display_value(g_ext_name)}});
             return false;
         }
         out.header.clear();
@@ -1393,7 +1534,7 @@ namespace
                 auto f = fieldOf.find(normalize_field_name(name));
                 if (f == fieldOf.end())
                 {
-                    error = "column '" + name + "' matches no field of the table";
+                    error = message_text(MessageId::ImportSqlUnknownColumn, {{"arg1", display_value(name)}});
                     return false;
                 }
                 colToCell.push_back(f->second);
@@ -1416,16 +1557,18 @@ namespace
                     std::toupper(static_cast<unsigned char>((*target)[colToCell[c]].type)) == 'W';
                 if (binary && !to_blob)
                 {
-                    error = "row " + std::to_string(rowNo) + ", column '" + got.columns[c] +
-                            "': a binary value goes only into a BLOB field (type W)" +
-                            (target != nullptr ? "; field " + (*target)[colToCell[c]].name + " is not one" : std::string());
+                    error = message_text(MessageId::ImportSqlBinaryTarget,
+                        {{"arg1", display_value(rowNo)},
+                         {"arg2", display_value(got.columns[c])},
+                         {"arg3", target ? message_text(MessageId::ImportSqlNotBlobField, {{"arg1", (*target)[colToCell[c]].name}}) : std::string()}});
                     return false;
                 }
                 if (to_blob && !binary && r[c])
                 {
-                    error = "row " + std::to_string(rowNo) + ", column '" + got.columns[c] +
-                            "': field " + (*target)[colToCell[c]].name +
-                            " is a BLOB and the value is not binary (text is not bytes)";
+                    error = message_text(MessageId::ImportSqlExpectedBinary,
+                        {{"arg1", std::to_string(rowNo)},
+                         {"arg2", display_value(got.columns[c])},
+                         {"arg3", display_value((*target)[colToCell[c]].name)}});
                     return false;
                 }
                 if (!r[c]) cells[colToCell[c]] = kJsonNull;
@@ -1455,8 +1598,62 @@ namespace
         DelimitedReader* delimited = nullptr;
         const JsonTable* json = nullptr;
         std::size_t next_row = 0;
+        std::string mapError;               // why the map refused; next() is false then
+        std::vector<std::string> held;      // a first line that is a row (HEADER=NO)
+        std::size_t heldLine = 0;
 
+        // With a map the columns are our fields, and each row is turned here.
         bool header(std::vector<std::string>& cells, std::size_t& line)
+        {
+            const bool there = source_header(cells, line);
+            if (g_map == nullptr || !there)
+                return there;
+            if (!cells.empty() && cells[0].compare(0, 3, "\xEF\xBB\xBF") == 0)
+                cells[0].erase(0, 3);
+            if (!g_map->header)
+            {
+                held = cells;
+                heldLine = line;
+                for (std::size_t i = 0; i < cells.size(); ++i) cells[i] = std::to_string(i + 1);
+            }
+            const bool bound = g_map->bind(cells, mapError);
+            cells = g_map->names();
+            return bound || !mapError.empty();
+        }
+
+        bool next(std::vector<std::string>& cells, std::size_t& line)
+        {
+            if (g_map == nullptr)
+                return source_next(cells, line);
+            if (!mapError.empty())
+                return false;
+            // A row that is wrong is passed over to look at the ones after it.
+            constexpr std::size_t kNamed = 8;
+            std::size_t wrong = 0;
+            for (;;)
+            {
+                std::vector<std::string> theirs;
+                std::string why;
+                if (!held.empty())
+                {
+                    theirs.swap(held);
+                    line = heldLine;
+                }
+                else if (!source_next(theirs, line))
+                    break;
+                if (g_map->row(theirs, line, kJsonNull, cells, why))
+                {
+                    if (wrong == 0) return true;
+                }
+                else if (++wrong <= kNamed)
+                    mapError += (mapError.empty() ? "" : "\n  ") + why;
+            }
+            if (wrong > kNamed)
+                mapError += "\n  and " + std::to_string(wrong - kNamed) + " more lines that are wrong";
+            return false;
+        }
+
+        bool source_header(std::vector<std::string>& cells, std::size_t& line)
         {
             if (json != nullptr)
             {
@@ -1466,6 +1663,14 @@ namespace
                 line = 0;
                 return true;
             }
+            if (delimited->delim == 'D')   // SDF has no header: the places name the columns
+            {
+                cells.clear();
+                for (const SdfColumn& c : g_sdf_columns)
+                    if (c.name != "-") cells.push_back(c.name);
+                line = 0;
+                return !cells.empty();
+            }
             std::string record;
             if (!delimited->next(record, line))
                 return false;
@@ -1473,7 +1678,7 @@ namespace
             return true;
         }
 
-        bool next(std::vector<std::string>& cells, std::size_t& line)
+        bool source_next(std::vector<std::string>& cells, std::size_t& line)
         {
             if (json != nullptr)
             {
@@ -1546,11 +1751,11 @@ namespace
             return;
 
         std::cout << "\n";
-        std::cout << "Warnings\n";
+        std::cout << message_text(MessageId::ImportSqlWarnings);
 
         if (issue.hasEmptyHeaders)
         {
-            std::cout << "  Empty header field(s) at column(s): ";
+            std::cout << message_text(MessageId::ImportSqlEmptyHeader);
             for (std::size_t i = 0; i < issue.emptyHeaderIndexes.size(); ++i)
             {
                 if (i > 0)
@@ -1562,7 +1767,7 @@ namespace
 
         if (issue.hasDuplicateNormalizedHeaders)
         {
-            std::cout << "  Duplicate normalized header name(s): ";
+            std::cout << message_text(MessageId::ImportSqlDuplicateHeader);
             for (std::size_t i = 0; i < issue.duplicateNormalizedNames.size(); ++i)
             {
                 if (i > 0)
@@ -1578,7 +1783,7 @@ namespace
                               const std::vector<ColumnProfile>* profiles)
     {
         std::cout << "\n";
-        std::cout << "Columns\n";
+        std::cout << message_text(MessageId::ImportSqlColumns);
 
         for (std::size_t i = 0; i < headers.size(); ++i)
         {
@@ -1597,12 +1802,10 @@ namespace
                 const int targetWidth = proposed_target_width(p);
                 const int targetDec = proposed_target_decimals(p);
 
-                std::cout << "  "
-                          << klass
-                          << "  "
-                          << "max=" << p.maxLen
-                          << "  "
-                          << "target=" << targetType;
+                std::cout << message_text(MessageId::ImportSqlColumnProfile,
+                    {{"arg1", display_value(klass)},
+                     {"arg2", display_value(p.maxLen)},
+                     {"arg3", display_value(targetType)}});
 
                 if (targetType == 'N')
                 {
@@ -1621,7 +1824,7 @@ namespace
     void print_schema_report(const ValidateResult& result)
     {
         std::cout << "\n";
-        std::cout << "Proposed DBF Schema\n";
+        std::cout << message_text(MessageId::ImportSqlProposedSchema);
 
         for (std::size_t i = 0; i < result.normalizedHeaders.size(); ++i)
         {
@@ -1649,7 +1852,7 @@ namespace
     void print_create_report(const ValidateResult& result, const std::string& tableName)
     {
         std::cout << "\n";
-        std::cout << "Proposed CREATE command\n\n";
+        std::cout << message_text(MessageId::ImportSqlProposedCreate);
         std::cout << "CREATE " << tableName << " (\n";
 
         for (std::size_t i = 0; i < result.normalizedHeaders.size(); ++i)
@@ -1680,15 +1883,109 @@ namespace
         std::cout << ")\n";
     }
 
+    // FORMAT SDF: the columns, from the places that were typed or, without any,
+    // from the open table as EXPORT ... SDF lays it out. fields is null when
+    // there is no table (PREVIEW, VALIDATE, SCHEMA).
+    bool sdf_columns(const std::vector<xbase::FieldDef>* fields, std::string& error)
+    {
+        g_sdf_columns.clear();
+        auto type_of = [](const xbase::FieldDef& f) {
+            return static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
+        };
+        auto is_text = [](char t) { return t == 'C' || t == 'V' || t == 'M'; };
+        if (g_sdf_spec.empty())
+        {
+            if (fields == nullptr)
+            {
+                error = message_text(MessageId::ImportSqlSdfNeedsPlaces);
+                return false;
+            }
+            std::size_t at = 0;
+            for (const auto& f : *fields)
+            {
+                const char t = type_of(f);
+                if (t == 'M' || t == 'G' || t == 'P' || t == 'W')
+                {
+                    // EXPORT ... SDF writes a memo's object id, which means
+                    // nothing in another table.
+                    error = message_text(MessageId::ImportSqlSdfMemo, {{"arg1", display_value(f.name)}});
+                    return false;
+                }
+                const std::size_t width = cli::fixed_width::sdf_width(f);
+                g_sdf_columns.push_back({f.name, at, at + width, is_text(t)});
+                at += width;
+            }
+            return true;
+        }
+
+        std::istringstream parts(g_sdf_spec);
+        std::string part;
+        while (std::getline(parts, part, ','))
+        {
+            std::istringstream words(part);
+            SdfColumn c;
+            std::string places, more;
+            words >> c.name >> places >> more;
+            const auto dash = places.find('-');
+            const std::string a = places.substr(0, dash);
+            const std::string b = dash == std::string::npos ? a : places.substr(dash + 1);
+            auto number = [](const std::string& s) -> std::size_t {
+                if (s.empty() || s.size() > 6 || s.find_first_not_of("0123456789") != std::string::npos) return 0;
+                return static_cast<std::size_t>(std::stoul(s));
+            };
+            c.first = number(a);
+            c.last = number(b);
+            if (!more.empty() || c.first == 0 || c.last < c.first)
+            {
+                error = message_text(MessageId::ImportSqlSdfPlaces, {{"arg1", display_value(textio::trim(part))}});
+                return false;
+            }
+            --c.first;
+            if (fields != nullptr && c.name != "-")
+            {
+                const auto f = std::find_if(fields->begin(), fields->end(), [&](const xbase::FieldDef& x) {
+                    return normalize_field_name(x.name) == normalize_field_name(c.name);
+                });
+                if (f == fields->end())
+                {
+                    error = message_text(MessageId::ImportSqlUnknownColumn, {{"arg1", display_value(c.name)}});
+                    return false;
+                }
+                c.text = is_text(type_of(*f));
+            }
+            g_sdf_columns.push_back(std::move(c));
+        }
+        std::stable_sort(g_sdf_columns.begin(), g_sdf_columns.end(),
+                         [](const SdfColumn& x, const SdfColumn& y) { return x.first < y.first; });
+        for (std::size_t i = 1; i < g_sdf_columns.size(); ++i)
+            if (g_sdf_columns[i].first < g_sdf_columns[i - 1].last)
+            {
+                error = message_text(MessageId::ImportSqlSdfOverlap,
+                    {{"arg1", display_value(g_sdf_columns[i - 1].name)},
+                     {"arg2", display_value(g_sdf_columns[i].name)}});
+                return false;
+            }
+        if (std::all_of(g_sdf_columns.begin(), g_sdf_columns.end(),
+                        [](const SdfColumn& c) { return c.name == "-"; }))
+        {
+            error = message_text(MessageId::ImportSqlSdfPlaces, {{"arg1", display_value(g_sdf_spec)}});
+            return false;
+        }
+        return true;
+    }
+
     ValidateResult run_profile_scan(const std::string& filePath, char delim,
                                     const std::string* nullToken = nullptr,
                                     const std::vector<xbase::FieldDef>* target = nullptr)
     {
         ValidateResult result;
+        const bool told = target != nullptr;   // FILE and MAP print their own IMPORT: REFUSED
+        if (g_map != nullptr)
+            target = nullptr;                  // the map, not the loader, knows our fields
 
         if (filePath.empty())
         {
-            std::cout << "IMPORTSQL requires a file path\n";
+            std::cout << message_text(MessageId::ImportSqlPathRequired);
             result.ok = false;
             return result;
         }
@@ -1696,7 +1993,7 @@ namespace
         std::ifstream in;
         if (delim != 'X' && !open_text_file(filePath, in))   // X: not a file (AIF-205 C1)
         {
-            std::cout << "Unable to open file: " << filePath << "\n";
+            std::cout << message_text(MessageId::ImportSqlOpenFile, {{"arg1", display_value(filePath)}});
             result.ok = false;
             return result;
         }
@@ -1722,8 +2019,9 @@ namespace
                 : load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError);
             if (!loaded)
             {
-                if (target == nullptr)   // IMPORTSQL FILE prints its own IMPORT: REFUSED
-                    std::cout << delimiter_label(delim) << ": REFUSED -- " << result.jsonError << "\n";
+                if (!told)   // IMPORTSQL FILE prints its own IMPORT: REFUSED
+                    std::cout << delimiter_label(delim) << message_text(MessageId::ImportSqlRefused,
+                        {{"arg1", display_value(result.jsonError)}});
                 result.ok = false;
                 return result;
             }
@@ -1734,10 +2032,30 @@ namespace
             feed.delimited = &reader;
         }
 
+        // An SDF refusal is told like a JSON one: FILE prints IMPORT: REFUSED itself.
+        auto refuse_sdf = [&](const std::string& why) {
+            result.jsonError = why;
+            result.ok = false;
+            if (!told)
+                std::cout << delimiter_label(delim) << message_text(MessageId::ImportSqlRefused,
+                    {{"arg1", display_value(why)}});
+        };
+        if (delim == 'D')
+        {
+            std::string why;
+            if (!sdf_columns(target, why))
+            {
+                refuse_sdf(why);
+                return result;
+            }
+            if (g_map != nullptr)   // the map trims what is no text
+                for (SdfColumn& c : g_sdf_columns) c.text = true;
+        }
+
         std::size_t headerLineNumber = 0;
         if (!feed.header(result.headers, headerLineNumber))
         {
-            std::cout << "File is empty: " << filePath << "\n";
+            std::cout << message_text(MessageId::ImportSqlEmptyFile, {{"arg1", display_value(filePath)}});
             result.ok = false;
             return result;
         }
@@ -1785,6 +2103,12 @@ namespace
                 update_profile(result.profiles[i], fields[i]);
             }
         }
+        if (!reader.sdfError.empty())
+            refuse_sdf(reader.sdfError);
+        else if (!feed.mapError.empty())
+            refuse_sdf(feed.mapError);
+        else if (std::string why; g_map != nullptr && result.firstBadLine == 0 && !g_map->finish(why))
+            refuse_sdf(why);
 
         // GeoJSON (ruling G-a): the geometry is a memo however short it is
         // (a Point is ~40 bytes), so the profile proposes M for GEOMETRY.
@@ -1835,21 +2159,24 @@ namespace
         if (result.headers.empty())
             return;
 
-        std::cout << "Delimiter: " << delimiter_label(delim) << "\n";
+        std::cout << message_text(MessageId::ImportSqlDelimiter,
+            {{"arg1", display_value(delimiter_label(delim))}});
         print_columns_report(result.headers, result.normalizedHeaders, &result.profiles);
         print_header_warnings(result.headerIssue);
 
         std::cout << "\n";
-        std::cout << "IMPORTSQL preview profiling hook installed successfully\n";
+        std::cout << message_text(MessageId::ImportSqlPreviewReady);
     }
 
     void print_validate_report(const ValidateResult& result, char delim)
     {
-        std::cout << "Delimiter: " << delimiter_label(delim) << "\n";
+        std::cout << message_text(MessageId::ImportSqlDelimiter,
+            {{"arg1", display_value(delimiter_label(delim))}});
         std::cout << "\n";
-        std::cout << "Validation Report\n";
-        std::cout << "  Header columns: " << result.headerColumnCount << "\n";
-        std::cout << "  Data rows checked: " << result.rowsChecked << "\n";
+        std::cout << message_text(MessageId::ImportSqlValidation);
+        std::cout << message_text(MessageId::ImportSqlHeaderColumns,
+            {{"arg1", display_value(result.headerColumnCount)}});
+        std::cout << message_text(MessageId::ImportSqlRowsChecked, {{"arg1", display_value(result.rowsChecked)}});
 
         print_columns_report(result.headers, result.normalizedHeaders, &result.profiles);
         print_header_warnings(result.headerIssue);
@@ -1857,17 +2184,18 @@ namespace
         if (result.firstBadLine != 0)
         {
             std::cout << "\n";
-            std::cout << "Errors\n";
-            std::cout << "  Line " << result.firstBadLine
-                      << ": expected " << result.expectedColumns
-                      << " column(s), found " << result.actualColumns << "\n";
+            std::cout << message_text(MessageId::ImportSqlErrors);
+            std::cout << message_text(MessageId::ImportSqlWrongWidth,
+                {{"arg1", display_value(result.firstBadLine)},
+                 {"arg2", display_value(result.expectedColumns)},
+                 {"arg3", display_value(result.actualColumns)}});
         }
 
         std::cout << "\n";
         if (result.ok)
-            std::cout << "VALIDATION: OK\n";
+            std::cout << message_text(MessageId::ImportSqlValidationOk);
         else
-            std::cout << "VALIDATION: FAILED\n";
+            std::cout << message_text(MessageId::ImportSqlValidationFailed);
     }
 
     // nullToken (AIF-169 P2): set when the tail carries NULL AS <token>. A
@@ -1879,6 +2207,8 @@ namespace
         g_sqlite_table.clear();
         g_ext_name.clear();
         g_ext_spec.clear();
+        g_sdf_spec.clear();
+        g_sdf_columns.clear();
 
         std::string kw;
         while (iss >> kw)
@@ -1909,6 +2239,19 @@ namespace
                 else if (f == "GEDFAM") delim = 'F';
                 else if (f == "GEDCHILD") delim = 'C';
                 else if (f == "CSV") delim = ',';
+                else if (f == "SDF")
+                {
+                    // FORMAT SDF [(<field> <first>-<last>, ...)], 2026-12-31 PT.
+                    delim = 'D';
+                    iss >> std::ws;
+                    if (iss.peek() == '(')
+                    {
+                        iss.get();
+                        std::getline(iss, g_sdf_spec, ')');
+                        if (textio::trim(g_sdf_spec).empty()) g_sdf_spec = "()";   // refused, by its name
+                        if (iss.eof()) g_sdf_spec += " (";                         // no ) : refused too
+                    }
+                }
                 else if (f == "PIPE") delim = '|';
                 else if (f == "TAB" || f == "TSV") delim = '\t';
                 else if (f == "ODBC" || ext_registry().count(f) != 0)
@@ -2017,7 +2360,7 @@ namespace
         {
             if (static_cast<int>(input.size()) > targetWidth)
             {
-                error = "character width overflow";
+                error = message_text(MessageId::ImportSqlCharacterOverflow);
                 return false;
             }
 
@@ -2036,13 +2379,13 @@ namespace
             if (!(dottalkpp::import::is_integer_text(input) ||
                   dottalkpp::import::is_decimal_text(input)))
             {
-                error = "invalid numeric value";
+                error = message_text(MessageId::ImportSqlInvalidNumber);
                 return false;
             }
 
             if (static_cast<int>(input.size()) > targetWidth)
             {
-                error = "numeric width overflow";
+                error = message_text(MessageId::ImportSqlNumericOverflow);
                 return false;
             }
 
@@ -2054,7 +2397,7 @@ namespace
         {
             if (!normalize_date_for_dbf(input, output))
             {
-                error = "invalid date value";
+                error = message_text(MessageId::ImportSqlInvalidDate);
                 return false;
             }
             return true;
@@ -2064,7 +2407,7 @@ namespace
         {
             if (!normalize_logical_for_dbf(input, output))
             {
-                error = "invalid logical value";
+                error = message_text(MessageId::ImportSqlInvalidLogical);
                 return false;
             }
             return true;
@@ -2076,7 +2419,7 @@ namespace
             return true;
         }
 
-        error = "unsupported target type";
+        error = message_text(MessageId::ImportSqlUnsupportedType);
         return false;
     }
 
@@ -2115,7 +2458,7 @@ namespace
         const std::size_t nc = scan.expectedColumns;
         target_of.assign(std::min(nc, nf), 0);
         for (std::size_t i = 0; i < target_of.size(); ++i) target_of[i] = i;
-        if (scan.json || nc > nf || scan.normalizedHeaders.size() != nc)
+        if ((scan.json && g_map == nullptr) || nc > nf || scan.normalizedHeaders.size() != nc)
             return true;   // mapped already, or refused by the caller's column count
 
         std::unordered_map<std::string, std::size_t> field_of;
@@ -2142,26 +2485,22 @@ namespace
         {
             target_of = by_name;
             if (moved != nc)
-                std::cout << "IMPORT: columns matched to fields by header name\n";
+                std::cout << message_text(MessageId::ImportSqlMatchedHeader);
             return true;
         }
         if (moved != nc)
         {
-            std::cout << "IMPORT: REFUSED\n";
-            std::cout << "  Column " << (moved + 1) << " is named "
-                      << scan.normalizedHeaders[moved] << " but sits where field "
-                      << area.fields()[moved].name
-                      << " is, and not every header name is a field, so the names cannot"
-                         " decide.\n";
-            std::cout << "  By position these have no field of their name: " << unknown
-                      << ". Rename the header to the field names. Nothing was imported.\n";
+            std::cout << message_text(MessageId::ImportSqlImportRefused);
+            std::cout << message_text(MessageId::ImportSqlHeaderMismatch,
+                {{"arg1", display_value((moved + 1))},
+                 {"arg2", display_value(scan.normalizedHeaders[moved])},
+                 {"arg3", display_value(area.fields()[moved].name)}});
+            std::cout << message_text(MessageId::ImportSqlHeaderRename, {{"arg1", display_value(unknown)}});
             return false;
         }
-        std::cout << "IMPORT: NOTE -- loaded by position, no field of that name: "
-                  << unknown << "\n";
+        std::cout << message_text(MessageId::ImportSqlPositionNote, {{"arg1", display_value(unknown)}});
         if (known == 0)
-            std::cout << "  No header name matches a field. The first line is always read as the"
-                         " header; if it was data, that row was not imported.\n";
+            std::cout << message_text(MessageId::ImportSqlNoHeaderMatch);
         return true;
     }
 
@@ -2169,49 +2508,51 @@ namespace
                          const std::string& filePath,
                          const std::string& tableName,
                          char delim,
-                         const std::string* nullToken = nullptr)
+                         const std::string* nullToken = nullptr,
+                         bool check_only = false)
     {
         if (filePath.empty())
         {
-            std::cout << "IMPORTSQL FILE requires a source file\n";
+            std::cout << message_text(MessageId::ImportSqlSourceRequired);
             return;
         }
 
         if (tableName.empty())
         {
-            std::cout << "IMPORTSQL FILE requires a target table name\n";
+            std::cout << message_text(MessageId::ImportSqlTargetRequired);
             return;
         }
 
         if (!current_area_matches_target(area, tableName))
         {
-            std::cout << "IMPORTSQL FILE requires target table " << tableName
-                      << " to be open in the current area\n";
-            std::cout << "Open it first with USE " << tableName << "\n";
+            std::cout << message_text(MessageId::ImportSqlTargetNotOpen, {{"arg1", display_value(tableName)}});
+            std::cout << message_text(MessageId::ImportSqlUseFirst, {{"arg1", display_value(tableName)}});
             return;
         }
 
         // FORMAT JSON / NDJSON (AIF-206): JSON has its own null, so the NULL AS
         // option is for delimited text only; keys map to the open table.
-        if (is_json_format(delim))
+        if (g_map != nullptr)
+            nullToken = &kJsonNull;   // the map says which cells are NULL
+        else if (is_json_format(delim))
         {
             if (nullToken != nullptr)
             {
-                std::cout << "IMPORT: REFUSED\n";
-                std::cout << "  NULL AS is for delimited text; " << delimiter_label(delim)
-                          << " writes null itself. Nothing was imported.\n";
+                std::cout << message_text(MessageId::ImportSqlImportRefused);
+                std::cout << message_text(MessageId::ImportSqlNullOption,
+                    {{"arg1", display_value(delimiter_label(delim))}});
                 return;
             }
             nullToken = &kJsonNull;
         }
 
         ValidateResult scan = run_profile_scan(filePath, delim, nullToken,
-                                               is_json_format(delim) ? &area.fields() : nullptr);
+                                               is_json_format(delim) || delim == 'D' || g_map != nullptr ? &area.fields() : nullptr);
 
         if (!scan.jsonError.empty())
         {
-            std::cout << "IMPORT: REFUSED\n";
-            std::cout << "  " << scan.jsonError << ". Nothing was imported.\n";
+            std::cout << message_text(MessageId::ImportSqlImportRefused);
+            std::cout << message_text(MessageId::ImportSqlSourceError, {{"arg1", display_value(scan.jsonError)}});
             return;
         }
 
@@ -2220,7 +2561,7 @@ namespace
         // and counted -- not refused as a JSON null is. SQLite has NULL in
         // every column by default; refusing would make most real databases
         // unloadable into a classic table.
-        if ((delim == 'Q' || delim == 'X') && scan.json)
+        if ((delim == 'Q' || delim == 'X') && scan.json && g_map == nullptr)
         {
             std::uint64_t blanked = 0;
             const std::size_t nf = area.fields().size();
@@ -2235,15 +2576,14 @@ namespace
                 if (!area.fieldIsNullable(static_cast<int>(c + 1)))
                     scan.nullTokenCells[c] = 0;
             if (blanked > 0)
-                std::cout << "  NULL stored as blank: " << blanked
-                          << " (fields not declared NULL; ruling S-c)\n";
+                std::cout << message_text(MessageId::ImportSqlNullBlank, {{"arg1", display_value(blanked)}});
         }
 
         // GEDCOM, ruling D-e: a pointer to an id not in the file is kept, and
         // the count is said every time.
         if (is_gedcom_format(delim))
-            std::cout << "  GEDCOM pointers to records not in the file: " << g_gedcom_dangling
-                      << " (kept; ruling D-e)\n";
+            std::cout << message_text(MessageId::ImportSqlGedPointers,
+                {{"arg1", display_value(g_gedcom_dangling)}});
 
         if (scan.headers.empty())
             return;
@@ -2252,24 +2592,25 @@ namespace
 
         if (scan.firstBadLine != 0)
         {
-            std::cout << "\nErrors\n";
-            std::cout << "  Line " << scan.firstBadLine
-                      << ": expected " << scan.expectedColumns
-                      << " column(s), found " << scan.actualColumns << "\n";
-            std::cout << "\nIMPORT: FAILED\n";
+            std::cout << message_text(MessageId::ImportSqlErrorBlock);
+            std::cout << message_text(MessageId::ImportSqlWrongWidth,
+                {{"arg1", display_value(scan.firstBadLine)},
+                 {"arg2", display_value(scan.expectedColumns)},
+                 {"arg3", display_value(scan.actualColumns)}});
+            std::cout << message_text(MessageId::ImportSqlFailedBlock);
             return;
         }
 
         if (!scan.ok)
         {
-            std::cout << "\nIMPORT: FAILED\n";
+            std::cout << message_text(MessageId::ImportSqlFailedBlock);
             return;
         }
 
         std::ifstream in;
         if (!scan.json && !open_text_file(filePath, in))   // a parsed source needs no file (FORMAT ODBC has none)
         {
-            std::cout << "Unable to open file: " << filePath << "\n";
+            std::cout << message_text(MessageId::ImportSqlOpenFile, {{"arg1", display_value(filePath)}});
             return;
         }
 
@@ -2283,7 +2624,7 @@ namespace
         std::size_t headerLineNumber = 0;
         if (!feed.header(headerCells, headerLineNumber))
         {
-            std::cout << "File is empty: " << filePath << "\n";
+            std::cout << message_text(MessageId::ImportSqlEmptyFile, {{"arg1", display_value(filePath)}});
             return;
         }
 
@@ -2309,13 +2650,11 @@ namespace
         {
             const std::string key_name =
                 area.fields()[static_cast<std::size_t>(import_pk1) - 1].name;
-            std::cout << "IMPORT: REFUSED\n";
-            std::cout << "  " << key_name
-                      << " is this table's primary key; keys are minted at append, never imported.\n";
-            std::cout << "  Source column " << (key_column - target_of.begin() + 1)
-                      << " would land on it.\n";
-            std::cout << "  Demote the source key to a data column (a field named for its meaning,"
-                         " e.g. SRC_" << key_name << ") or leave that column out of the file.\n";
+            std::cout << message_text(MessageId::ImportSqlImportRefused);
+            std::cout << message_text(MessageId::ImportSqlPrimaryKey, {{"arg1", display_value(key_name)}});
+            std::cout << message_text(MessageId::ImportSqlKeySource,
+                {{"arg1", display_value((key_column - target_of.begin() + 1))}});
+            std::cout << message_text(MessageId::ImportSqlKeyAdvice, {{"arg1", display_value(key_name)}});
             return;
         }
         // AUTOINC plan, VFP step: the same for a field the table numbers.
@@ -2351,14 +2690,12 @@ namespace
                 if (!named.empty()) named += ", ";
                 named += (k < nf ? area.fields()[k].name : scan.normalizedHeaders[i]) +
                          " (" + std::to_string(n) +
-                         (n == 1 ? " NULL cell)" : " NULL cells)");
+                         (n == 1 ? message_text(MessageId::ImportSqlNullCell) : message_text(MessageId::ImportSqlNullCells));
             }
             if (!named.empty())
             {
-                std::cout << "IMPORT: REFUSED\n";
-                std::cout << "  " << named
-                          << ": NULL cannot be stored in a field not declared NULL."
-                             " Nothing was imported.\n";
+                std::cout << message_text(MessageId::ImportSqlImportRefused);
+                std::cout << message_text(MessageId::ImportSqlNullNotAllowed, {{"arg1", display_value(named)}});
                 return;
             }
         }
@@ -2380,7 +2717,8 @@ namespace
         cli::fence::TableFence importsql_fence(area);
         if (!importsql_fence.ready)
         {
-            std::cout << "IMPORTSQL: table locked (" << importsql_fence.error << ")\n";
+            std::cout << message_text(MessageId::ImportSqlLocked,
+                {{"arg1", display_value(importsql_fence.error)}});
             return;
         }
         if (std::string why; !dottalk::rowkeys::counter_ready(area, why))
@@ -2419,10 +2757,10 @@ namespace
         const std::size_t nf = area.fields().size();
         if (scan.expectedColumns > nf)
         {
-            std::cout << "IMPORT: REFUSED\n";
-            std::cout << "  The file has " << scan.expectedColumns
-                      << " column(s) and the table has " << nf
-                      << " field(s). Nothing was imported.\n";
+            std::cout << message_text(MessageId::ImportSqlImportRefused);
+            std::cout << message_text(MessageId::ImportSqlFieldCount,
+                {{"arg1", display_value(scan.expectedColumns)},
+                 {"arg2", display_value(nf)}});
             return;
         }
 
@@ -2432,11 +2770,11 @@ namespace
         {
             if (fields.size() != scan.expectedColumns)
             {
-                std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Line " << lineNumber
-                          << ": expected " << scan.expectedColumns
-                          << " column(s), found " << fields.size()
-                          << ". Nothing was imported.\n";
+                std::cout << message_text(MessageId::ImportSqlImportFailed);
+                std::cout << message_text(MessageId::ImportSqlColumnCount,
+                    {{"arg1", display_value(lineNumber)},
+                     {"arg2", display_value(scan.expectedColumns)},
+                     {"arg3", display_value(fields.size())}});
                 return;
             }
 
@@ -2457,12 +2795,14 @@ namespace
                 const char t = static_cast<char>(
                     std::toupper(static_cast<unsigned char>(fd.type)));
                 auto refuse = [&](const std::string& why) {
-                    std::cout << "IMPORT: REFUSED\n";
-                    std::cout << "  Line " << lineNumber
-                              << ", column " << (i + 1)
-                              << " (" << scan.normalizedHeaders[i] << " -> field "
-                              << fd.name << "): " << why << ": \"" << fields[i]
-                              << "\". Nothing was imported.\n";
+                    std::cout << message_text(MessageId::ImportSqlImportRefused);
+                    std::cout << message_text(MessageId::ImportSqlInvalidCell,
+                        {{"arg1", display_value(lineNumber)},
+                         {"arg2", display_value((i + 1))},
+                         {"arg3", display_value(scan.normalizedHeaders[i])},
+                         {"arg4", display_value(fd.name)},
+                         {"arg5", display_value(why)},
+                         {"arg6", display_value(fields[i])}});
                 };
 
                 std::string value;
@@ -2475,21 +2815,26 @@ namespace
                     // empty cell is the empty BLOB. The field gate is skipped:
                     // the writer stores the bytes as a Binary object.
                     auto refuse_blob = [&](const std::string& why) {
-                        std::cout << "IMPORT: REFUSED\n";
-                        std::cout << "  Line " << lineNumber << ", column " << (i + 1)
-                                  << " (" << scan.normalizedHeaders[i] << " -> field " << fd.name
-                                  << "): " << why << ". Nothing was imported.\n";
+                        std::cout << message_text(MessageId::ImportSqlImportRefused);
+                        std::cout << message_text(MessageId::ImportSqlCellError,
+                            {{"arg1", display_value(lineNumber)},
+                             {"arg2", display_value((i + 1))},
+                             {"arg3", display_value(scan.normalizedHeaders[i])},
+                             {"arg4", display_value(fd.name)},
+                             {"arg5", display_value(why)}});
                     };
                     if (!cli_base64::decode(fields[i], value, error))
                     {
-                        refuse_blob("field " + fd.name + " is a BLOB and its cell is " + error);
+                        refuse_blob(message_text(MessageId::ImportSqlBlobCell,
+                            {{"arg1", display_value(fd.name)},
+                             {"arg2", display_value(error)}}));
                         return;
                     }
                     if (static_cast<std::uint64_t>(value.size()) > xbase::x64_blob_max_bytes())
                     {
-                        refuse_blob("the BLOB value is " + std::to_string(value.size()) +
-                               " bytes, over the BLOB limit of " +
-                               std::to_string(xbase::x64_blob_max_bytes()) + " bytes (SET BLOBMAX)");
+                        refuse_blob(message_text(MessageId::ImportSqlBlobLimit,
+                            {{"arg1", std::to_string(value.size())},
+                             {"arg2", std::to_string(xbase::x64_blob_max_bytes())}}));
                         return;
                     }
                     row.values[i] = std::move(value);
@@ -2518,15 +2863,16 @@ namespace
                             std::string shown = value.substr(0, used);
                             if (shown.size() > 60)
                                 shown = shown.substr(0, 57) + "...";
-                            std::cout << "IMPORT: REFUSED\n";
-                            std::cout << "  Line " << lineNumber
-                                      << ", column " << (i + 1)
-                                      << " (" << scan.normalizedHeaders[i] << " -> field "
-                                      << fd.name << "): the text is " << used
-                                      << " bytes and field " << fd.name << " holds "
-                                      << static_cast<unsigned>(fd.length)
-                                      << " (C); a value is never stored cut short: \""
-                                      << shown << "\". Nothing was imported.\n";
+                            std::cout << message_text(MessageId::ImportSqlImportRefused);
+                            std::cout << message_text(MessageId::ImportSqlTextTooLong,
+                                {{"arg1", display_value(lineNumber)},
+                                 {"arg2", display_value((i + 1))},
+                                 {"arg3", display_value(scan.normalizedHeaders[i])},
+                                 {"arg4", display_value(fd.name)},
+                                 {"arg5", display_value(used)},
+                                 {"arg6", display_value(fd.name)},
+                                 {"arg7", display_value(static_cast<unsigned>(fd.length))},
+                                 {"arg8", display_value(shown)}});
                             return;
                         }
                     }
@@ -2546,7 +2892,7 @@ namespace
                     std::string why;
                     if (sqlsel::iso_datetime_to_stamp(value, why) == sqlsel::IsoDatetime::Refused)
                     {
-                        refuse("invalid datetime for field (" + why + ")");
+                        refuse(message_text(MessageId::ImportSqlInvalidDatetime, {{"arg1", display_value(why)}}));
                         return;
                     }
                     roundedTimes.look(target_of[i], value);
@@ -2559,7 +2905,7 @@ namespace
                 dottalk::fieldstore::StoreRefusal refusal;
                 if (!dottalk::fieldstore::validate_and_normalize(area, f1, value, gate_err, &refusal))
                 {
-                    refuse(gate_err.empty() ? std::string("value refused by the field") : gate_err);
+                    refuse(gate_err.empty() ? message_text(MessageId::ImportSqlFieldRefusal) : gate_err);
                     return;
                 }
                 row.values[i] = std::move(value);
@@ -2577,15 +2923,14 @@ namespace
             int refused_field1 = 0;
             if (!xbase::cli::gateFieldWrites(area, row_writes, &gate_err, &refused_field1))
             {
-                std::cout << "IMPORT: REFUSED\n";
-                std::cout << "  Line " << lineNumber << ": "
-                          << (gate_err.empty() ? std::string("write refused") : gate_err);
+                std::cout << message_text(MessageId::ImportSqlImportRefused);
+                std::cout << message_text(MessageId::ImportSqlLinePrefix) << lineNumber << ": "
+                          << (gate_err.empty() ? message_text(MessageId::ImportSqlWriteRefusal) : gate_err);
                 if (refused_field1 >= 1 &&
                     refused_field1 <= static_cast<int>(area.fields().size()))
-                    std::cout << " (field "
-                              << area.fields()[static_cast<std::size_t>(refused_field1) - 1].name
-                              << ")";
-                std::cout << ". Nothing was imported.\n";
+                    std::cout << message_text(MessageId::ImportSqlField,
+                        {{"arg1", display_value(area.fields()[static_cast<std::size_t>(refused_field1) - 1].name)}});
+                std::cout << message_text(MessageId::ImportSqlNothingImported);
                 return;
             }
 
@@ -2605,9 +2950,10 @@ namespace
                 std::string why;
                 if (!new_row_rules.complete(whole, filled, why))
                 {
-                    std::cout << "IMPORT: REFUSED\n";
-                    std::cout << "  Line " << lineNumber << ": " << why
-                              << ". Nothing was imported.\n";
+                    std::cout << message_text(MessageId::ImportSqlImportRefused);
+                    std::cout << message_text(MessageId::ImportSqlRowError,
+                        {{"arg1", display_value(lineNumber)},
+                         {"arg2", display_value(why)}});
                     return;
                 }
                 for (const int f1 : filled) row.fills.emplace_back(f1, whole.values[f1]);
@@ -2633,9 +2979,8 @@ namespace
             if (memo_column && !plan.empty() &&
                 dottalk::cli::memo_field_store::memo_store_for_area(area) == nullptr)
             {
-                std::cout << "IMPORT: REFUSED\n";
-                std::cout << "  The table has a memo column but no memo store is attached"
-                             " (open it with USE). Nothing was imported.\n";
+                std::cout << message_text(MessageId::ImportSqlImportRefused);
+                std::cout << message_text(MessageId::ImportSqlNoMemoStore);
                 return;
             }
         }
@@ -2689,13 +3034,13 @@ namespace
             if (!minters_known)
             {
                 sink_opts.force_per_row = true;
-                sink_opts.force_reason = "the key-field registry could not be read";
+                sink_opts.force_reason = message_text(MessageId::ImportSqlKeyRegistry);
             }
             else if (!uncovered.empty())
             {
                 sink_opts.force_per_row = true;
-                sink_opts.force_reason = "key field " + uncovered +
-                                         " is not imported and must be minted per row";
+                sink_opts.force_reason = message_text(MessageId::ImportSqlMintKey,
+                    {{"arg1", display_value(uncovered)}});
             }
         }
         sink_opts.per_row_append = [](xbase::DbArea& a) {
@@ -2743,13 +3088,31 @@ namespace
             std::string kerr;
             if (!dottalk::keys::check_writes(area, kw, import_checks, refusal, kerr))
             {
-                std::cout << "IMPORT: REFUSED\n";
-                std::cout << "  " << (kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr));
+                std::cout << message_text(MessageId::ImportSqlImportRefused);
+                std::cout << "  " << (kerr.empty() ? refusal.message() : (message_text(MessageId::ImportSqlKeyCheck,
+                    {{"arg1", display_value(kerr)}})));
                 if (kerr.empty() && refusal.other_recno > area.recCount64())
-                    std::cout << " (record " << refusal.other_recno << " is a row of this import)";
+                    std::cout << message_text(MessageId::ImportSqlImportedRecord,
+                        {{"arg1", display_value(refusal.other_recno)}});
                 std::cout << "\n";
                 return;
             }
+        }
+
+        if (g_map != nullptr)
+        {
+            std::cout << "\n";
+            for (const std::string& l : g_map->report(kJsonNull))
+                std::cout << "  " << l << "\n";
+            std::vector<std::string> minted;
+            try { minted = dottalk::rowkeys::minted_field_names(area); } catch (...) {}
+            if (const std::string blank = g_map->unfilled(minted); !blank.empty())
+                std::cout << message_text(MessageId::ImportSqlMapUnfilled, {{"arg1", display_value(blank)}});
+        }
+        if (check_only)   // MAP CHECK: every gate passed, and nothing is written
+        {
+            std::cout << message_text(MessageId::ImportSqlMapChecked, {{"arg1", display_value(plan.size())}});
+            return;
         }
 
         if (!plan.empty())
@@ -2759,9 +3122,9 @@ namespace
             const bool bulk = sink.path() == cli::bulk::Path::Bulk;
             if (!sink.ok())
             {
-                std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Could not start the " << sink.path_name()
-                          << " write; nothing was written\n";
+                std::cout << message_text(MessageId::ImportSqlImportFailed);
+                std::cout << message_text(MessageId::ImportSqlStartWrite,
+                    {{"arg1", display_value(sink.path_name())}});
                 return;
             }
             auto written = [&]() -> std::uint64_t {
@@ -2773,10 +3136,10 @@ namespace
                 if (!sink.stage())
                 {
                     (void)sink.finish();
-                    std::cout << "IMPORT: FAILED\n";
-                    std::cout << "  Line " << row.lineNumber
-                              << (bulk ? ": bulk write failed" : ": appendBlank() failed")
-                              << " after " << written() << " row(s) were written\n";
+                    std::cout << message_text(MessageId::ImportSqlImportFailed);
+                    std::cout << message_text(MessageId::ImportSqlLinePrefix) << row.lineNumber
+                              << (bulk ? message_text(MessageId::ImportSqlBulkFailed) : message_text(MessageId::ImportSqlAppendFailed))
+                              << message_text(MessageId::ImportSqlWritten, {{"arg1", display_value(written())}});
                     return;
                 }
                 for (std::size_t i = 0; i < row.values.size(); ++i)
@@ -2817,12 +3180,13 @@ namespace
                     if (!ok)
                     {
                         (void)sink.finish();
-                        std::cout << "IMPORT: FAILED\n";
-                        std::cout << "  Line " << row.lineNumber << ", column " << (i + 1)
+                        std::cout << message_text(MessageId::ImportSqlImportFailed);
+                        std::cout << message_text(MessageId::ImportSqlLinePrefix) << row.lineNumber << message_text(MessageId::ImportSqlColumnPrefix) << (i + 1)
                                   << " (" << scan.normalizedHeaders[i] << "): "
-                                  << (row.is_null[i] ? "NULL not stored"
-                                      : (store_err.empty() ? std::string("set() failed") : store_err))
-                                  << " after " << written() << " row(s) were written\n";
+                                  << (row.is_null[i] ? message_text(MessageId::ImportSqlNullFailed)
+                                      : (store_err.empty() ? message_text(MessageId::ImportSqlSetFailed) : store_err))
+                                  << message_text(MessageId::ImportSqlWritten,
+                                      {{"arg1", display_value(written())}});
                         return;
                     }
                 }
@@ -2834,24 +3198,23 @@ namespace
                 if (!sink.commit())
                 {
                     (void)sink.finish();
-                    std::cout << "IMPORT: FAILED\n";
-                    std::cout << "  Line " << row.lineNumber
-                              << (bulk ? ": bulk write failed" : ": writeCurrent() failed")
-                              << " after " << written() << " row(s) were written\n";
+                    std::cout << message_text(MessageId::ImportSqlImportFailed);
+                    std::cout << message_text(MessageId::ImportSqlLinePrefix) << row.lineNumber
+                              << (bulk ? message_text(MessageId::ImportSqlBulkFailed) : message_text(MessageId::ImportSqlCurrentFailed))
+                              << message_text(MessageId::ImportSqlWritten, {{"arg1", display_value(written())}});
                     return;
                 }
             }
             if (!sink.finish())
             {
-                std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Final bulk write failed after " << written()
-                          << " row(s) were written\n";
+                std::cout << message_text(MessageId::ImportSqlImportFailed);
+                std::cout << message_text(MessageId::ImportSqlFinalBulk, {{"arg1", display_value(written())}});
                 return;
             }
             importedRows = static_cast<std::size_t>(written());
             indexMisses = static_cast<std::size_t>(sink.index_misses());
             // Which path wrote the rows, and why when it was not the bulk one.
-            std::cout << "IMPORT: write path " << sink.path_name();
+            std::cout << message_text(MessageId::ImportSqlWritePath, {{"arg1", display_value(sink.path_name())}});
             if (!bulk) std::cout << " (" << sink.why_per_row() << ")";
             std::cout << "\n";
             blobTally.print("IMPORT", [&](std::size_t k) { return area.fields()[k].name; }, std::cout);
@@ -2861,18 +3224,15 @@ namespace
         {
             const int area0 = cli::slot_of_area(&area);
             if (area0 >= 0) dottalk::table::set_stale(area0, true);
-            std::cout << "IMPORT: WARNING -- " << indexMisses
-                      << " imported row(s) are not in the attached index; the order is"
-                         " marked stale. Rebuild it (BUILDLMDB YES for a CDX, REINDEX"
-                         " otherwise) before relying on it.\n";
+            std::cout << message_text(MessageId::ImportSqlIndexWarning, {{"arg1", display_value(indexMisses)}});
         }
 
         roundedTimes.report([&](std::size_t k) { return area.fields()[k].name; },
                             [](const std::string& l) { std::cout << l << "\n"; });
 
         std::cout << "\n";
-        std::cout << "IMPORT: OK\n";
-        std::cout << "  Rows imported: " << importedRows << "\n";
+        std::cout << message_text(MessageId::ImportSqlImportOk);
+        std::cout << message_text(MessageId::ImportSqlRowsImported, {{"arg1", display_value(importedRows)}});
         g_importsql_last_file_ok = true;
     }
 }
@@ -2880,85 +3240,13 @@ namespace
 static void print_importsql_usage_contract()
 {
     std::cout
-        << "Usage:\n"
-        << "  IMPORTSQL USAGE\n"
-        << "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n"
-        << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n"
-        << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
-        << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
-        << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
-        << "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
-        << "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
-        << "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
-        << "  IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-        << "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC TABLE <source-table>\n"
-        << "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
-        << "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
-        << "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
-        << "  IMPORTSQL MAP <subcommand> <mapfile>\n"
-        << "Examples:\n"
-        << "  IMPORTSQL PREVIEW data\\students.psv\n"
-        << "  IMPORTSQL VALIDATE data\\students.csv DELIM COMMA\n"
-        << "  IMPORTSQL CREATE data\\students.psv TO students\n"
-        << "  IMPORTSQL FILE data\\students.psv TO students\n"
-        << "Notes:\n"
-        << "  - IMPORTSQL USAGE returns before file or table work.\n"
-        << "  - PREVIEW/VALIDATE/SCHEMA read input files.\n"
-        << "  - CREATE/FILE may create tables and import records.\n"
-        << "  - The first line of a COMMA, PIPE or TAB file is its header, and its names\n"
-        << "    decide which field a column feeds, in any order. A name that is no field\n"
-        << "    loads by position with a NOTE; the file is refused if a known name then\n"
-        << "    sits at another field's place.\n"
-        << "  - FORMAT ODBC reads from a connection the ODBC command opened (ODBC CONNECT\n"
-        << "    <alias> ...): TABLE <t> or QUERY <select>, the rest of the line, so FORMAT\n"
-        << "    comes last. Columns map to fields by name as SQLITE; NULL into a field not\n"
-        << "    declared NULL is stored blank and counted. Needs the ODBC client in the build.\n"
-        << "  - FORMAT SQLITE TABLE <t> reads one SQLite table read-only; columns map to\n"
-        << "    fields by name as JSON keys do; BLOB refused; NULL into a field not\n"
-        << "    declared NULL is stored blank and counted.\n"
-        << "  - FORMAT JSON (one array of flat objects) or NDJSON (one object per line)\n"
-        << "    maps keys to fields by name; an unknown key, a nested value, a value of\n"
-        << "    the wrong JSON type and null into a non-NULL field are refused.\n"
-        << "  - FORMAT GEOJSON (a FeatureCollection or one Feature, RFC 7946) or\n"
-        << "    GEOJSONSEQ (one Feature per line, RFC 8142): one feature is one row;\n"
-        << "    flat properties by key, the feature id into ID, the geometry as its\n"
-        << "    own GeoJSON text in memo GEOMETRY (null geometry is NULL). WGS84 only;\n"
-        << "    nested properties, other crs, open rings, bad positions and extra\n"
-        << "    members are refused; bbox is not stored.\n"
-        << "  - FORMAT VCARD (one row per card: CARD_ID, VERSION, UID, FN, N_FAMILY,\n"
-        << "    N_GIVEN, N_ADDITIONAL, N_PREFIX, N_SUFFIX, ORG, TITLE, BDAY) or VCARDPROP\n"
-        << "    (one row per property: CARD_ID, SEQ, GRP, NAME, PARAMS, VALUE) reads\n"
-        << "    vCard 2.1, 3.0 and 4.0: unfolded, unescaped, QUOTED-PRINTABLE and\n"
-        << "    CHARSET decoded, base64 kept as text, X- properties kept. A missing\n"
-        << "    BEGIN/END/VERSION, a line with no colon or a 3.0/4.0 card with no FN\n"
-        << "    is refused, naming the card and line.\n"
-        << "  - FORMAT GEDLINE (one row per GEDCOM line: REC_ID, SEQ, LEVEL, XREF, TAG,\n"
-        << "    PATH, VALUE), GEDINDI (XREF, NAME, GIVEN, SURNAME, SEX, BIRT_DATE,\n"
-        << "    BIRT_PLAC, DEAT_DATE, DEAT_PLAC), GEDFAM (XREF, HUSB, WIFE, MARR_DATE,\n"
-        << "    MARR_PLAC) or GEDCHILD (FAM_XREF, CHIL_XREF, ORD) reads GEDCOM 5.5,\n"
-        << "    5.5.1, 5.5.5 and 7.0 in UTF-8, ASCII, UTF-16 or ANSEL (decoded to UTF-8):\n"
-        << "    CONT/CONC joined, @@ decoded, dates kept as text, custom tags kept. A\n"
-        << "    pointer to a record not in the file is kept and counted. No HEAD or\n"
-        << "    TRLR, a level jump, a duplicate id or an unknown version or CHAR is\n"
-        << "    refused, naming the line.\n"
-        << "  - FILE never imports into a declared PRIMARY key: an import whose\n"
-        << "    columns would land on it is refused before the first row, and a\n"
-        << "    key field the file does not have is minted at append.\n"
-        << "    Import a source key as an ordinary data column instead.\n";
+        << message_text(MessageId::ImportSqlUsage);
 }
 
 static void print_exportsql_usage_contract()
 {
     std::cout
-        << "Usage:\n"
-        << "  EXPORTSQL USAGE\n"
-        << "  EXPORTSQL PREVIEW <table>\n"
-        << "  EXPORTSQL FILE <table> TO <file>\n"
-        << "Examples:\n"
-        << "  EXPORTSQL PREVIEW students\n"
-        << "  EXPORTSQL FILE students TO tmp\\students.sql\n"
-        << "Notes:\n"
-        << "  - EXPORTSQL USAGE returns before file or table work.\n";
+        << message_text(MessageId::ExportSqlUsage);
 }
 
 static bool import_export_sql_usage_token_contract(std::string tok)
@@ -2999,20 +3287,14 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
 
     (void)area;
 
-    std::cout << "IMPORTSQL command invoked\n";
+    std::cout << message_text(MessageId::ImportSqlInvoked);
 
     std::string subcmd;
     iss >> subcmd;
 
     if (subcmd.empty())
     {
-        std::cout << "Usage:\n";
-        std::cout << "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n";
-        std::cout << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n";
-        std::cout << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n";
-        std::cout << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
-        std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n";
-        std::cout << "  IMPORTSQL MAP <subcommand> <mapfile>\n";
+        std::cout << message_text(MessageId::ImportSqlShortUsage);
         return;
     }
 
@@ -3023,13 +3305,7 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         iss >> subcmd;
         if (subcmd.empty())
         {
-            std::cout << "Usage:\n";
-            std::cout << "  IMPORTSQL PREVIEW <file> [DELIM PIPE|TAB|COMMA]\n";
-            std::cout << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n";
-            std::cout << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n";
-            std::cout << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
-            std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n";
-            std::cout << "  IMPORTSQL MAP <subcommand> <mapfile>\n";
+            std::cout << message_text(MessageId::ImportSqlShortUsage);
             return;
         }
         mode = normalize_field_name(subcmd);
@@ -3041,9 +3317,9 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         iss >> file;
         const char delim = parse_common_options(iss);
 
-        std::cout << "Mode: PREVIEW\n";
+        std::cout << message_text(MessageId::ImportSqlPreviewMode);
         if (!file.empty())
-            std::cout << "File: " << file << "\n";
+            std::cout << message_text(MessageId::ImportSqlFile, {{"arg1", display_value(file)}});
 
         run_preview_file_profile(file, delim);
     }
@@ -3053,9 +3329,9 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         iss >> file;
         const char delim = parse_common_options(iss);
 
-        std::cout << "Mode: VALIDATE\n";
+        std::cout << message_text(MessageId::ImportSqlValidateMode);
         if (!file.empty())
-            std::cout << "File: " << file << "\n";
+            std::cout << message_text(MessageId::ImportSqlFile, {{"arg1", display_value(file)}});
 
         const ValidateResult result = run_profile_scan(file, delim);
         print_validate_report(result, delim);
@@ -3066,33 +3342,35 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         iss >> file;
         const char delim = parse_common_options(iss);
 
-        std::cout << "Mode: SCHEMA\n";
+        std::cout << message_text(MessageId::ImportSqlSchemaMode);
         if (!file.empty())
-            std::cout << "File: " << file << "\n";
+            std::cout << message_text(MessageId::ImportSqlFile, {{"arg1", display_value(file)}});
 
         const ValidateResult result = run_profile_scan(file, delim);
-        std::cout << "Delimiter: " << delimiter_label(delim) << "\n";
+        std::cout << message_text(MessageId::ImportSqlDelimiter,
+            {{"arg1", display_value(delimiter_label(delim))}});
         print_header_warnings(result.headerIssue);
 
         if (result.firstBadLine != 0)
         {
-            std::cout << "\nErrors\n";
-            std::cout << "  Line " << result.firstBadLine
-                      << ": expected " << result.expectedColumns
-                      << " column(s), found " << result.actualColumns << "\n";
-            std::cout << "\nSCHEMA: FAILED\n";
+            std::cout << message_text(MessageId::ImportSqlErrorBlock);
+            std::cout << message_text(MessageId::ImportSqlWrongWidth,
+                {{"arg1", display_value(result.firstBadLine)},
+                 {"arg2", display_value(result.expectedColumns)},
+                 {"arg3", display_value(result.actualColumns)}});
+            std::cout << message_text(MessageId::ImportSqlSchemaFailed);
             return;
         }
 
         if (!result.ok)
         {
-            std::cout << "\nSCHEMA: FAILED\n";
+            std::cout << message_text(MessageId::ImportSqlSchemaFailed);
             return;
         }
 
         print_schema_report(result);
 
-        std::cout << "\nSCHEMA: OK\n";
+        std::cout << message_text(MessageId::ImportSqlSchemaOk);
     }
     else if (mode == "CREATE")
     {
@@ -3103,17 +3381,18 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
 
         const char delim = parse_common_options(iss);
 
-        std::cout << "Mode: CREATE\n";
+        std::cout << message_text(MessageId::ImportSqlCreateMode);
         if (!file.empty())
-            std::cout << "File: " << file << "\n";
+            std::cout << message_text(MessageId::ImportSqlFile, {{"arg1", display_value(file)}});
         if (!table.empty())
-            std::cout << "Target: " << table << "\n";
-        std::cout << "Delimiter: " << delimiter_label(delim) << "\n";
+            std::cout << message_text(MessageId::ImportSqlTarget, {{"arg1", display_value(table)}});
+        std::cout << message_text(MessageId::ImportSqlDelimiter,
+            {{"arg1", display_value(delimiter_label(delim))}});
 
         if (normalize_field_name(toKw) != "TO")
         {
-            std::cout << "\nCREATE: FAILED\n";
-            std::cout << "  Expected syntax: IMPORTSQL CREATE <file> TO <table>\n";
+            std::cout << message_text(MessageId::ImportSqlCreateFailed);
+            std::cout << message_text(MessageId::ImportSqlCreateSyntax);
             return;
         }
 
@@ -3123,23 +3402,24 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
 
         if (result.firstBadLine != 0)
         {
-            std::cout << "\nErrors\n";
-            std::cout << "  Line " << result.firstBadLine
-                      << ": expected " << result.expectedColumns
-                      << " column(s), found " << result.actualColumns << "\n";
-            std::cout << "\nCREATE: FAILED\n";
+            std::cout << message_text(MessageId::ImportSqlErrorBlock);
+            std::cout << message_text(MessageId::ImportSqlWrongWidth,
+                {{"arg1", display_value(result.firstBadLine)},
+                 {"arg2", display_value(result.expectedColumns)},
+                 {"arg3", display_value(result.actualColumns)}});
+            std::cout << message_text(MessageId::ImportSqlCreateFailed);
             return;
         }
 
         if (!result.ok)
         {
-            std::cout << "\nCREATE: FAILED\n";
+            std::cout << message_text(MessageId::ImportSqlCreateFailed);
             return;
         }
 
         print_create_report(result, table);
 
-        std::cout << "\nCREATE: OK\n";
+        std::cout << message_text(MessageId::ImportSqlCreateOk);
     }
     else if (mode == "FILE")
     {
@@ -3151,42 +3431,80 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         std::optional<std::string> nullToken;
         const char delim = parse_common_options(iss, &nullToken);
 
-        std::cout << "Mode: FILE\n";
+        std::cout << message_text(MessageId::ImportSqlFileMode);
         if (!file.empty())
-            std::cout << "File: " << file << "\n";
+            std::cout << message_text(MessageId::ImportSqlFile, {{"arg1", display_value(file)}});
         if (!table.empty())
-            std::cout << "Target: " << table << "\n";
-        std::cout << "Delimiter: " << delimiter_label(delim) << "\n";
+            std::cout << message_text(MessageId::ImportSqlTarget, {{"arg1", display_value(table)}});
+        std::cout << message_text(MessageId::ImportSqlDelimiter,
+            {{"arg1", display_value(delimiter_label(delim))}});
 
         if (normalize_field_name(toKw) != "TO")
         {
-            std::cout << "\nIMPORT: FAILED\n";
-            std::cout << "  Expected syntax: IMPORTSQL FILE <file> TO <table>\n";
+            std::cout << message_text(MessageId::ImportSqlFailedBlock);
+            std::cout << message_text(MessageId::ImportSqlFileSyntax);
             return;
         }
 
         if (nullToken)
-            std::cout << "NULL token: '" << *nullToken << "'\n";
+            std::cout << message_text(MessageId::ImportSqlNullToken, {{"arg1", display_value(*nullToken)}});
         run_file_import(area, file, table, delim, nullToken ? &*nullToken : nullptr);
     }
     else if (mode == "MAP")
     {
-        std::string sub;
-        std::string mapfile;
+        std::string sub, mapfile, file, toKw, table, more;
+        // A name with a space in it goes in double quotes.
+        auto name = [&](std::string& s) { iss >> std::quoted(s, '"', '\0'); };
+        iss >> sub;
+        name(mapfile);
+        name(file);
+        iss >> toKw >> table >> more;
+        const std::string verb = normalize_field_name(sub);
 
-        iss >> sub >> mapfile;
-
-        std::cout << "Mode: MAP\n";
+        std::cout << message_text(MessageId::ImportSqlMapMode);
         if (!sub.empty())
-            std::cout << "Map subcommand: " << sub << "\n";
+            std::cout << message_text(MessageId::ImportSqlMapCommand, {{"arg1", display_value(sub)}});
         if (!mapfile.empty())
-            std::cout << "Map file: " << mapfile << "\n";
+            std::cout << message_text(MessageId::ImportSqlMapFile, {{"arg1", display_value(mapfile)}});
 
-        std::cout << "MAP hook installed successfully (implementation pending)\n";
+        if ((verb != "CHECK" && verb != "LOAD") || normalize_field_name(toKw) != "TO" || table.empty() || !more.empty())
+        {
+            std::cout << message_text(MessageId::ImportSqlMapSyntax);
+            return;
+        }
+        std::cout << message_text(MessageId::ImportSqlFile, {{"arg1", display_value(file)}});
+        std::cout << message_text(MessageId::ImportSqlTarget, {{"arg1", display_value(table)}});
+        if (!current_area_matches_target(area, table))
+        {
+            run_file_import(area, file, table, ',');   // says which table to open
+            return;
+        }
+
+        std::vector<cli::import_map::Field> fields;
+        for (std::size_t i = 0; i < area.fields().size(); ++i)
+        {
+            const auto& f = area.fields()[i];
+            fields.push_back({textio::up(textio::trim(f.name)), static_cast<char>(std::toupper(static_cast<unsigned char>(f.type))),
+                              static_cast<int>(f.decimals), area.fieldIsNullable(static_cast<int>(i + 1))});
+        }
+        cli::import_map::Map map;
+        std::string why;
+        if (!map.load(mapfile, std::move(fields), why))
+        {
+            std::cout << message_text(MessageId::ImportSqlImportRefused);
+            std::cout << message_text(MessageId::ImportSqlSourceError, {{"arg1", display_value(why)}});
+            return;
+        }
+        g_sdf_spec = map.places;
+        g_sqlite_table = map.sqlite_table;
+        std::cout << message_text(MessageId::ImportSqlDelimiter, {{"arg1", display_value(delimiter_label(map.delim))}});
+        struct MapScope { ~MapScope() { g_map = nullptr; } } scope;
+        g_map = &map;
+        run_file_import(area, file, table, map.delim, nullptr, verb == "CHECK");
     }
     else
     {
-        std::cout << "Unknown IMPORTSQL subcommand: " << subcmd << "\n";
+        std::cout << message_text(MessageId::ImportSqlUnknownCommand, {{"arg1", display_value(subcmd)}});
     }
 }
 
@@ -3250,16 +3568,14 @@ void cmd_EXPORTSQL(xbase::DbArea& area, std::istringstream& iss)
 
     (void)area;
 
-    std::cout << "EXPORTSQL command invoked\n";
+    std::cout << message_text(MessageId::ExportSqlInvoked);
 
     std::string subcmd;
     iss >> subcmd;
 
     if (subcmd.empty())
     {
-        std::cout << "Usage:\n";
-        std::cout << "  EXPORTSQL PREVIEW <table>\n";
-        std::cout << "  EXPORTSQL FILE <table> TO <file>\n";
+        std::cout << message_text(MessageId::ExportSqlShortUsage);
         return;
     }
 
@@ -3270,9 +3586,7 @@ void cmd_EXPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         iss >> subcmd;
         if (subcmd.empty())
         {
-            std::cout << "Usage:\n";
-            std::cout << "  EXPORTSQL PREVIEW <table>\n";
-            std::cout << "  EXPORTSQL FILE <table> TO <file>\n";
+            std::cout << message_text(MessageId::ExportSqlShortUsage);
             return;
         }
         mode = normalize_field_name(subcmd);
@@ -3283,11 +3597,11 @@ void cmd_EXPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         std::string table;
         iss >> table;
 
-        std::cout << "Mode: PREVIEW\n";
+        std::cout << message_text(MessageId::ImportSqlPreviewMode);
         if (!table.empty())
-            std::cout << "Table: " << table << "\n";
+            std::cout << message_text(MessageId::ImportSqlTable, {{"arg1", display_value(table)}});
 
-        std::cout << "EXPORTSQL PREVIEW hook installed successfully (implementation pending)\n";
+        std::cout << message_text(MessageId::ExportSqlPreviewPending);
     }
     else if (mode == "FILE")
     {
@@ -3297,19 +3611,19 @@ void cmd_EXPORTSQL(xbase::DbArea& area, std::istringstream& iss)
 
         iss >> table >> to_kw >> file;
 
-        std::cout << "Mode: FILE\n";
+        std::cout << message_text(MessageId::ImportSqlFileMode);
         if (!table.empty())
-            std::cout << "Table: " << table << "\n";
+            std::cout << message_text(MessageId::ImportSqlTable, {{"arg1", display_value(table)}});
         if (!to_kw.empty())
-            std::cout << "Keyword: " << to_kw << "\n";
+            std::cout << message_text(MessageId::ImportSqlKeyword, {{"arg1", display_value(to_kw)}});
         if (!file.empty())
-            std::cout << "File: " << file << "\n";
+            std::cout << message_text(MessageId::ImportSqlFile, {{"arg1", display_value(file)}});
 
-        std::cout << "EXPORTSQL FILE hook installed successfully (implementation pending)\n";
+        std::cout << message_text(MessageId::ExportSqlFilePending);
     }
     else
     {
-        std::cout << "Unknown EXPORTSQL subcommand: " << subcmd << "\n";
+        std::cout << message_text(MessageId::ExportSqlUnknownCommand, {{"arg1", display_value(subcmd)}});
     }
 }
 

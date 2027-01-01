@@ -1,0 +1,94 @@
+table 'AP Invoices'
+	lineageTag: 4088df63-b2a2-510b-b08d-0d36f8822412
+
+	measure 'We owe vendors' = CALCULATE(SUM('AP Invoices'[Total amount]) - SUM('AP Invoices'[Amount paid]), KEEPFILTERS('AP Invoices'[Status] IN {"OPEN", "PARTIAL"}))
+		formatString: #,0.00
+		lineageTag: ca226aa7-24c2-5cc1-9f97-d13cf300b0fd
+
+	measure 'Open vendor invoices' = CALCULATE(COUNTROWS('AP Invoices'), KEEPFILTERS('AP Invoices'[Status] IN {"OPEN", "PARTIAL"}))
+		formatString: #,0
+		lineageTag: 44253b58-56be-53e2-862b-8b7578ad0643
+
+	column 'AP invoice ID'
+		dataType: int64
+		isHidden
+		isKey
+		formatString: 0
+		lineageTag: 8f201601-e315-515b-ad42-ce80d5274845
+		summarizeBy: none
+		sourceColumn: AP_Invoice_ID
+
+	column 'Vendor ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 656c147f-1407-5b2c-8e75-a835ff04baf1
+		summarizeBy: none
+		sourceColumn: Vendor_ID
+
+	column 'Invoice number'
+		dataType: string
+		lineageTag: a8d4ee8f-61e4-5a2f-88be-4315d0f6be4e
+		summarizeBy: none
+		sourceColumn: Invoice_Number
+
+	column 'Invoice date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: e01697cd-3b6e-53a5-87d1-a3ba000562d0
+		summarizeBy: none
+		sourceColumn: Invoice_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Due date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 3fe9f4c7-ea43-550d-9444-c2284caa07b1
+		summarizeBy: none
+		sourceColumn: Due_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Total amount'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: a42a9ab8-cf77-564c-a1f1-8e996f1c981d
+		summarizeBy: none
+		sourceColumn: Total_Amount
+
+	column 'Amount paid'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 4a495e26-40b2-522a-a7b2-7e8bf1c7493e
+		summarizeBy: none
+		sourceColumn: Amount_Paid
+
+	column Status
+		dataType: string
+		lineageTag: 6cc53deb-7d7d-5cae-8af6-21baa9443c99
+		summarizeBy: none
+		sourceColumn: Status
+
+	column 'PO ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 799e20b2-e67c-5b1f-ae29-f76f68c09a38
+		summarizeBy: none
+		sourceColumn: PO_ID
+
+	column 'Days past due' = INT(TODAY() - 'AP Invoices'[Due date])
+		dataType: int64
+		formatString: 0
+		lineageTag: 2e83f3c7-b397-5798-8d82-04e9db2e93ef
+		summarizeBy: none
+
+	partition 'AP Invoices' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_AP_Invoices", {{"AP_Invoice_ID", "int"}, {"Vendor_ID", "int"}, {"Invoice_Number", "text"}, {"Invoice_Date", "date"}, {"Due_Date", "date"}, {"Total_Amount", "number"}, {"Amount_Paid", "number"}, {"Status", "text"}, {"PO_ID", "int"}})
+				in
+				    Rows
+

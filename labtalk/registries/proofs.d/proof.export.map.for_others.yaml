@@ -1,0 +1,14 @@
+id: proof.export.map.for_others
+label: The map file that brings a file in also writes it, and a row that would come back different is refused
+state: runtime_observed
+source: labtalk/proofs/runs/20261231_export_map_cloud.txt
+item_id: dottalkpp/data/scripts/export_map_regression.dts
+return_code: 0
+related:
+- include/cli/import_map.hpp
+- src/cli/cmd_export.cpp
+- dottalkpp/data/systems/exportmap_fixture/README.md
+notes: 'Linux cloud container, 2026-12-31 UTC. REGRESSION RUN EXPORT_MAP: 8 markers, seven files compared by bytes, and
+  the reason of every refusal. 10,000 made-up rows written by it and by the solution files'' Python writer are the same
+  bytes, with semicolons and with fixed places. It would be false if a byte differed or a refused export left a file.
+  NOT covered: Windows, and another company''s program reading the file.'

@@ -1,0 +1,98 @@
+table 'Saved Available Stock'
+	isHidden
+	lineageTag: 6378c765-d6ca-5459-9ace-cd2ca866298f
+
+	column 'Item ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 23248403-fae2-515f-85a5-64cafceec9ac
+		summarizeBy: none
+		sourceColumn: Item_ID
+
+	column SKU
+		dataType: string
+		lineageTag: 2224d939-db6c-5212-bf80-34eda2a751ca
+		summarizeBy: none
+		sourceColumn: SKU
+
+	column Description
+		dataType: string
+		lineageTag: e1d41cc3-6172-574f-911f-e796116ce8f8
+		summarizeBy: none
+		sourceColumn: Description
+
+	column 'Item type'
+		dataType: string
+		lineageTag: 1c77a870-4570-5d2f-ba8a-e0260062af06
+		summarizeBy: none
+		sourceColumn: Item_Type
+
+	column 'Warehouse code'
+		dataType: string
+		lineageTag: 6ed0f99b-c621-5d88-8015-899deb63c19a
+		summarizeBy: none
+		sourceColumn: Warehouse_Code
+
+	column 'Warehouse name'
+		dataType: string
+		lineageTag: 01642cf4-d87a-552f-b050-1373227d609d
+		summarizeBy: none
+		sourceColumn: Warehouse_Name
+
+	column 'Bin location'
+		dataType: string
+		lineageTag: 0144ee29-59b6-519f-b417-bfffe6fc2285
+		summarizeBy: none
+		sourceColumn: Bin_Location
+
+	column 'Qty on hand'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: ffef916f-c22a-5814-8218-59d476af547d
+		summarizeBy: none
+		sourceColumn: Qty_OnHand
+
+	column 'Qty committed'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: f3e830ea-464d-5922-8419-a965f0e8c85e
+		summarizeBy: none
+		sourceColumn: Qty_Committed
+
+	column 'Qty on order'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: fd78801d-4b9d-530f-9766-2e3e8d88b2b5
+		summarizeBy: none
+		sourceColumn: Qty_OnOrder
+
+	column Available
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 618e73c6-569a-57be-813d-410ec6824295
+		summarizeBy: none
+		sourceColumn: Available
+
+	column 'Reorder point'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 03970b54-5065-541b-a3ad-98f3d133f44e
+		summarizeBy: none
+		sourceColumn: Reorder_Point
+
+	column 'Reorder qty'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: af95f7b6-4bed-5853-9e04-6929508834bc
+		summarizeBy: none
+		sourceColumn: Reorder_Qty
+
+	partition 'Saved Available Stock' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_v_Available_Stock", {{"Item_ID", "int"}, {"SKU", "text"}, {"Description", "text"}, {"Item_Type", "text"}, {"Warehouse_Code", "text"}, {"Warehouse_Name", "text"}, {"Bin_Location", "text"}, {"Qty_OnHand", "number"}, {"Qty_Committed", "number"}, {"Qty_OnOrder", "number"}, {"Available", "number"}, {"Reorder_Point", "number"}, {"Reorder_Qty", "number"}})
+				in
+				    Rows
+

@@ -89,7 +89,7 @@ struct AsyncSession::Impl {
                 return 0;
             }
             task_id = next_task_id++;
-            queue.push_back(QueuedWork{task_id, std::move(work)});
+            queue.push_back(QueuedWork{task_id, std::move(work), locale});
         }
         post(progress_event(task_id, TaskState::queued, GuiTextId::TaskQueued, "Queued"));
         changed.notify_one();
@@ -142,6 +142,7 @@ struct AsyncSession::Impl {
                 item = std::move(queue.front());
                 queue.pop_front();
             }
+            session.set_locale(item.locale);
             item.work(session, item.task_id);
         }
     }
@@ -149,11 +150,13 @@ struct AsyncSession::Impl {
     struct QueuedWork {
         TaskId task_id {0};
         Work work;
+        LocaleContext locale;
     };
 
     EventSink sink;
     mutable std::mutex mutex;
     std::condition_variable changed;
+    LocaleContext locale = locale_context_from_environment();
     std::deque<QueuedWork> queue;
     std::thread worker;
     TaskId next_task_id {1};
@@ -381,6 +384,12 @@ TaskId AsyncSession::submit_table_snapshot(TableSnapshotRequest request) {
                                    failed ? GuiTextId::TaskSnapshotFailed : GuiTextId::TaskSnapshotReady,
                                    failed ? "Table snapshot failed" : "Table snapshot ready"));
     });
+}
+
+void AsyncSession::set_locale(const LocaleContext& locale) {
+    // Capture the language with each request rather than changing a running task.
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    impl_->locale = locale;
 }
 
 void AsyncSession::cancel_pending() {

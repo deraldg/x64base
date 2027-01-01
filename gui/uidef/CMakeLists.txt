@@ -151,6 +151,7 @@ endif()
 set(UIDEF_CLI_SOURCES
   src/cli/command_catalog.cpp      src/cli/command_output.cpp
   src/cli/db_tuple_stream.cpp      src/cli/memo_display.cpp
+  src/cli/filters/filter_registry.cpp # DbTupleStream checks row visibility
   src/cli/order_state.cpp          src/cli/output_router.cpp
   src/cli/predicate_chain.cpp      src/cli/predicate_eval.cpp
   src/cli/relations_status.cpp     src/cli/set_relations.cpp
@@ -168,6 +169,7 @@ set(UIDEF_CLI_SOURCES
   src/common/path_resolver.cpp     src/common/path_state.cpp
   src/sqlsel/mode.cpp              src/cli/group_log.cpp
   src/cli/row_key_plan.cpp         src/cli/unique_registry.cpp
+  src/cli/table_core_output.cpp    # localized row key diagnostics
   src/cli/rule_catalog.cpp         # AIF-184 P4: unique_registry asks the database
   src/cli/order_iterator.cpp       # db_tuple_stream walks orders through it (measured 2026-12-16)
   src/cli/display_catalog_read.cpp # AIF-201 D5a: a stream grid reads DESCRIBE (captions, formats)
@@ -602,11 +604,17 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_app_test COMMAND uidef_app_test)
   add_test(NAME uidef_document_test COMMAND uidef_document_test)
   add_test(NAME uidef_work_test COMMAND uidef_work_test)
-  foreach(_app cascade sap students foxpro boats creamery chinook)
+  foreach(_app cascade cascade2 sap students foxpro boats creamery chinook)
     add_test(NAME house_app_check_${_app} COMMAND house_app_check
       "${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Apps.dbf" ${_app} --data "${DOTTALK_ROOT}/dottalkpp/data")
   endforeach()
   add_test(NAME s4style_app_test COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/s4style_app_test.py")
+  set(_casc_engine "")
+  if(TARGET dottalkpp)
+    set(_casc_engine "$<TARGET_FILE:dottalkpp>")   # it builds the tables too (2 seconds)
+  endif()
+  add_test(NAME cascade_modules_test COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/cascade_modules_test.py" ${_casc_engine})
+  add_test(NAME cascade_supply_test COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/cascade_supply_test.py" ${_casc_engine})
   add_test(NAME orf_app_test COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/orf_app_test.py")
   add_test(NAME ltc_app_test COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/ltc_app_test.py")
   set_tests_properties(uidef_menu_test PROPERTIES SKIP_RETURN_CODE 77)

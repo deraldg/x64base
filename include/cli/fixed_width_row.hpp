@@ -71,4 +71,50 @@ inline std::string build_schema_aligned_row(xbase::DbArea& area)
     return out;
 }
 
+// ---- EXPORT ... SDF and IMPORTSQL ... FORMAT SDF (2026-12-31 PT, AIF-206)
+//
+// The room a field gets in an SDF file: what its text needs, not what it takes
+// on disk. An I, B or Y field is 4 or 8 bytes in the record, and SDF used that
+// as its width: 1234567 was written as 1234, and 123456.78 as 23456.78, while
+// EXPORT reported the row written. TUPTALK's PUSH ROW keeps the row above.
+inline std::size_t sdf_width(const xbase::FieldDef& f)
+{
+    switch (std::toupper(static_cast<unsigned char>(f.type))) {
+        case 'I': return 11u;                            // -2147483648
+        case 'Y': return 21u;                            // -922337203685477.5807
+        case 'B': return 24u;                            // 17 digits, sign, point, exponent
+        case 'T': return f.length > 18 ? f.length : 18u; // YYYYMMDDhhmmss.mmm
+        case 'M': case 'G': case 'P':
+            return f.length == 8 ? 20u : field_width(f); // an x64 object id
+        default: return field_width(f);
+    }
+}
+
+inline bool sdf_right_aligned(char type)
+{
+    const int t = std::toupper(static_cast<unsigned char>(type));
+    return right_aligned(static_cast<char>(t)) || t == 'I' || t == 'B';
+}
+
+// One SDF line. False when a value has more text than its field has room for:
+// field1 names it, and nothing is ever cut to fit.
+inline bool build_sdf_row(xbase::DbArea& area, std::string& out, int& field1)
+{
+    const auto& fields = area.fields();
+    out.clear();
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        std::string value = area.get(static_cast<int>(i + 1));
+        rtrim(value);
+        const std::size_t width = sdf_width(fields[i]);
+        if (sdf_right_aligned(fields[i].type))
+            value.erase(0, value.find_first_not_of(' ') == std::string::npos ? value.size() : value.find_first_not_of(' '));
+        if (value.size() > width) {
+            field1 = static_cast<int>(i + 1);
+            return false;
+        }
+        out += sdf_right_aligned(fields[i].type) ? lpad(value, width) : rpad(value, width);
+    }
+    return true;
+}
+
 } // namespace cli::fixed_width

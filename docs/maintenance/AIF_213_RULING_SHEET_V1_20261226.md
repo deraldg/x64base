@@ -100,4 +100,4 @@ as one register row, R155, on the precedent of R154 (one approval, lettered part
 | 213.3 | accept: replace the four-value list with a pointer | waits until `include/portal/tracking_schema.hpp` changes for another reason |
 | 213.4 | accept: the CSVs are the reviewed tier, no fragment dir; the view is `private` | applies to steps C and D |
 | 213.5 | accept: build `PASS.HANDOFFS`; age `proposed` rows with no entry, REVIEW at 30 days | its own PR (step B) |
-| 213.6 | accept: `private` and `restricted` are synonyms, one spelling | the word is `member.ai.codex`'s choice, asked on the BBS; until then each file keeps its own spelling |
+| 213.6 | accept: `private` and `restricted` are synonyms, one spelling | the word is `member.ai.codex`'s choice, asked on the BBS (post 1423). **Answered 2026-12-31 PT, post 2668: `restricted`**, and every file now uses it |

@@ -47,6 +47,9 @@ This project follows a lightweight form of Keep a Changelog.
 
 ### Fixed
 
+- A date (`D`) field compared with text that holds a date and a time, such as
+  `DUE <= '2024-12-31 23:59:59'`, now counts as midnight of its day. The two were
+  compared as text, which could keep the wrong rows with no message.
 - ArcticTalk: one drag on a window's title moves it, also when another window
   is active. The first drag used to only bring the window to the front.
 - ArcticTalk: the Output window shows its scroll bars whenever the output is

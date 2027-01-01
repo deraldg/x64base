@@ -190,6 +190,7 @@ static inline bool ieq(std::string a, std::string b) {
 
 // SQL normalizer
 #include "expr/sql_normalize.hpp"
+#include "cli/command_output.hpp"
 #include "sqlsel_statement.hpp"   // AIF-074 P3: SELECT ... FROM statement surface
 
 // AIF-074, owner ruling 2026-09-09: the legacy predicate machinery that stood
@@ -205,14 +206,7 @@ static void print_sqlsel_usage_contract()
     // how help text drifts from code (this file grew three copies once; the
     // regression caught it twice in one day).
     sqlsel::print_statement_usage();
-    std::cout
-        << "Notes:\n"
-        << "  - SQLSEL USAGE does not require an open table.\n"
-        << "  - Statement SELECT restores the current area and source cursors.\n"
-        << "  - INSERT, UPDATE, and DELETE use typed TableBuffer + WAL writes.\n"
-        << "  - Extra decimals round silently; SET VERBOSE ON prints the 01S07 note.\n"
-        << "  - The legacy predicate form was retired (AIF-074). COUNT carries that\n"
-        << "    job: COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE.\n";
+    std::cout << cli::cmdout::message_text(dottalk::helpdata::MessageId::SqlselUsageNotes);
 }
 
 static bool sqlsel_usage_contract(std::string tok)
@@ -280,11 +274,5 @@ void cmd_SQL_SELECT(xbase::DbArea& A, std::istringstream& iss) {
     // neutrality the statement path guarantees -- its own usage block said so --
     // and no spec in the tree exercised it.
     (void)A;
-    std::cout
-        << "SQLSEL: that is not a statement, and the legacy predicate form has been retired.\n"
-        << "  SQLSEL is the statement verb: SQLSEL <list> FROM <table> [WHERE ...].\n"
-        << "  For a predicate scan over the current work area use COUNT, which carries\n"
-        << "  the listing and verbose forms: COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE.\n"
-        << "  COUNT honours SET FILTER and SET DELETED as the logical rowset; this form\n"
-        << "  did not, which is why it is gone.\n";
+    std::cout << cli::cmdout::message_text(dottalk::helpdata::MessageId::SqlselPredicateRetired);
 }

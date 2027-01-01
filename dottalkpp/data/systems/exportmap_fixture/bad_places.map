@@ -1,0 +1,6 @@
+[FILE]
+FORMAT=SDF
+PLACES=order 1-4, customer 5-10
+[COLUMNS]
+ORDERNO=order
+NAME=customer

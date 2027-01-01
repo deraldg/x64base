@@ -215,12 +215,12 @@ namespace {
         std::error_code ec;
         const auto fileSize = fs::file_size(srcP, ec);
         if (ec) {
-            err = "failed to get file size: " + ec.message();
+            err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackFileSizeError, {{"detail", ec.message()}});
             return false;
         }
 
         if (fileSize < headerLen) {
-            err = "file is smaller than header length";
+            err = cli::cmdout::message_text(dottalk::helpdata::MessageId::PackShortFile);
             return false;
         }
 
@@ -327,7 +327,9 @@ void cmd_TURBOPACK(xbase::DbArea& A, std::istringstream& S)
         if (!exclusive.acquire(A, &lock_err)) {
             cli::cmdout::print_prefixed_message(
                 "TURBOPACK", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
-                {{"detail", lock_err}});
+                {{"detail", A.isReadOnly()
+                    ? cli::cmdout::message_text(dottalk::helpdata::MessageId::TableReadOnlyReason)
+                    : lock_err}});
             return;
         }
     }

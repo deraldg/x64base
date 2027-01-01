@@ -1062,6 +1062,22 @@ proofs:
     is); 81 proof/report artifacts + 57 closeouts + the WAL design doc committed; proof.wal.dbf_record
     corrected to runtime_observed citing Phase A/B/C by SHA. Same failure as the @dottalk.file gap (AIF-050)
     one layer up: there source files were invisible to the harvest, here proofs were invisible to a clone.'
+- id: proof.export.map.for_others
+  label: The map file that brings a file in also writes it, and a row that would come back different is
+    refused
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_export_map_cloud.txt
+  item_id: dottalkpp/data/scripts/export_map_regression.dts
+  return_code: 0
+  related:
+  - include/cli/import_map.hpp
+  - src/cli/cmd_export.cpp
+  - dottalkpp/data/systems/exportmap_fixture/README.md
+  notes: 'Linux cloud container, 2026-12-31 UTC. REGRESSION RUN EXPORT_MAP: 8 markers, seven files compared
+    by bytes, and the reason of every refusal. 10,000 made-up rows written by it and by the solution files''
+    Python writer are the same bytes, with semicolons and with fixed places. It would be false if a byte
+    differed or a refused export left a file. NOT covered: Windows, and another company''s program reading
+    the file.'
 - id: proof.export.sdf.fixed_width_export
   label: EXPORT SDF writes fixed-width records using the shared TUPTALK row formatter
   state: runtime_observed
@@ -1077,7 +1093,9 @@ proofs:
   - D:/code/ccode/include/dotref.hpp
   notes: 'AIF-069 closed as a runtime-observed development slice. Debug build passed and REGRESSION RUN
     EXPORT_SDF exported two schema-width rows with no header: "AB    7  12.3T" and "WXYZ123  -4.5F", each
-    length 14. The generated temp SDF file was inspected for row length and hex prefix, then removed.'
+    length 14. The generated temp SDF file was inspected for row length and hex prefix, then removed.
+    Added 2026-12-31: it tried C, N and L fields only. I, B and Y values were cut, and since that day
+    EXPORT has its own row formatter; see proof.import.sdf.fixed_width_import.'
 - id: proof.golden_rule_verify_before_assert
   label: The golden rule, earned -- host-only changes asserted "done" broke; ground truth came only on
     running
@@ -1194,6 +1212,165 @@ proofs:
     Same doctrine as proof.golden_rule_verify_before_assert, now applied across the ai<->ai seam: trust
     the measurement (the schema header), not the proposal. Evidence: the schema enumeration at bbs_schema.hpp
     lines 71-72; the paste-back correction issued the same day.'
+- id: proof.gui.solution_approve
+  label: A second person says yes, known by the account of the computer, and nobody approves their own
+    request
+  state: runtime_observed
+  source: labtalk/proofs/runs/20270101_solution_approve_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_words.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/shared_purse/solution.yaml
+  - dottalkpp/data/systems/solutions/solution_work.py
+  - dottalkpp/data/systems/solutions/test_solution.py
+  notes: 'Linux cloud container, 2027-01-01 UTC. Shared purse, 13 cases: the one who asked, somebody outside
+    the board and a second yes are each refused. Sixteen ways to write a solution in which the yes proves
+    nothing are named before anything is made. The account comes from the computer, and a forged name
+    in the request changes nothing. In the window of the app, on the same machine, a request was agreed
+    to in practice mode. It would be false if the person who asked could approve. It is a rule and not
+    a lock: whoever edits the tables directly is past it. NOT covered: Windows, where another call gives
+    the account.'
+- id: proof.gui.solution_decide
+  label: One form goes one way or the other, and a tool that comes back is kept for the first in line
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_decide_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_words.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/tool_shed/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  notes: 'Linux cloud container, 2026-12-31 UTC. Tool shed, 15 cases: both forms go both ways, one of
+    them through a decide inside a decide. Four changed words each turn a named case red. It would be
+    false if a tool set aside for one neighbor could be borrowed by another. Windows, 2026-12-31: the
+    owner ran it, all 15 cases as expected, and its window opened (seen on screenshots, not kept here).
+    NOT covered: pressing the buttons in the window (the cases press them the way the window does).'
+- id: proof.gui.solution_diagrams
+  label: The diagrams of a solution are drawn from its file, in two views under one lasting anchor
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_diagrams_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_diagrams.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/book_shelf/diagrams.md
+  - dottalkpp/data/systems/solutions/test_solution.py
+  notes: 'Linux cloud container, 2026-12-31 UTC. All five examples: every drawing is made by Mermaid 10.6.1
+    in Chromium, without a syntax error. A form taken out leaves its anchor under Retired, and gets it
+    back when it returns. It would be false if a kept diagrams.md differed from what its solution.yaml
+    gives. NOT covered: Windows, and whether a customer understands the drawings (one person has to be
+    asked).'
+- id: proof.gui.solution_export
+  label: An app hands its rows over in a file, line for line what the old program had
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_export_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_export.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/old_library/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  notes: 'Linux cloud container, 2026-12-31 UTC. Six made-up books came in from a file of fixed lengths,
+    and go out as a file with the same lines. It would be false if one place differed: a test moves one
+    column by one place, and the case turns red. Each file is read back and compared before it gets its
+    name. The button was pressed once in the window under Xvfb, by hand, and that is not in the transcript.
+    NOT covered: Windows, and another program opening the file.'
+- id: proof.gui.solution_file_book_shelf
+  label: One solution file becomes a working app, and its cases go red when a rule is broken
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_file_book_shelf_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/book_shelf/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  - labtalk/lessons/student/from_a_problem_to_an_app_v0.md
+  notes: 'Linux cloud container, 2026-12-31 UTC, engine and house_app built from the same tree. The example
+    (12 cases), the lesson''s steps 3 to 5 with their red runs, and test_solution.py (8 tests). The window
+    was opened and used by hand on the same day: a refused loan and a made one; the transcript does not
+    hold that. It would be false if a broken rule left every case green. NOT covered: Windows. solution.run.ps1
+    was run with PowerShell 7.4.6 on Linux, with stand-ins for the Windows programs.'
+- id: proof.gui.solution_import
+  label: An app starts with the files of three old programs, and every value is read back and compared
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_import_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_import.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/old_library/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  notes: 'Linux cloud container, 2026-12-31 UTC. A small made-up library, 15 rows from separated text,
+    lines of fixed lengths and JSON. The rows are counted and added up against what the customer says,
+    and after the engine loaded them every value is read back and compared. It would be false if a value
+    changed on the way: the tests change one by a cent and one by a letter, and both are caught. A SQLite
+    file is read in the tests only, without the engine. NOT covered: Windows, a real customer''s file,
+    and pressing the buttons in the window. Superseded the same day by proof.gui.solution_import_by_engine:
+    DotTalk++ now reads the old files itself, and the comparison of every value with a second reader is
+    gone.'
+- id: proof.gui.solution_import_by_engine
+  label: A solution hands a customer's old files to DotTalk++, which reads them by a map file made from
+    solution.yaml
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_import_by_engine_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_import.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/old_library/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  - include/cli/import_map.hpp
+  notes: 'Linux cloud container, 2026-12-31 UTC. The same made-up library, 15 rows from separated text,
+    lines of fixed lengths and JSON, and in the tests a SQLite file. IMPORTSQL MAP LOAD reads each old
+    file straight into the table of the app. The tests compare what the tables hold with rows written
+    out by hand, and break the solution or an old file in 20 ways: each is refused and its reason reaches
+    the person. It would be false if a value differed or a broken file loaded. Windows, 2026-12-31: the
+    owner opened the app and its two open loans are the ones in the old JSON file (seen on a screenshot,
+    not kept here). NOT covered: a real customer''s file, and pressing the buttons in the window.'
+- id: proof.gui.solution_repeat
+  label: One form sends an order with many lines, each filled from one or more bags, whole or not at all
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_repeat_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_words.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/seed_club/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  notes: 'Linux cloud container, 2026-12-31 UTC. Seed club, 17 cases: 8 packets come from two bags; two
+    lines that each fit alone but not together are refused, and nothing is written, so a later line sees
+    what an earlier line took. Three changed words each turn a named case red. It would be false if the
+    second line of order 2 were filled. NOT covered: Windows, and pressing the buttons in the window (the
+    cases press them the way the window does).'
+- id: proof.gui.solution_send
+  label: A form puts letters in an outbox, and they go out only when a person says so
+  state: runtime_observed
+  source: labtalk/proofs/runs/20270101_solution_send_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_send.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/toy_library/solution.yaml
+  - dottalkpp/data/systems/solutions/solution_words.py
+  - dottalkpp/data/systems/solutions/test_solution.py
+  - src/cli/cmd_smtp.cpp
+  notes: 'Linux cloud container, 2027-01-01 UTC. Toy library, 9 cases. The engine''s own SMTP SEND brought
+    two letters to a pretend mail server on the same computer, once each, with the address, subject and
+    text that were shown. Without a y, without a login, or without mail settings nothing went, and an
+    address at example.com is never written to. When the server took a letter and gave no answer, the
+    letter was not tried again. In the window of the app the button wrote two letters. It would be false
+    if anything reached the server that nobody had said yes to. NOT covered: a real mail server, a member
+    with a password, and Windows with its Credential Manager.'
+- id: proof.gui.solution_words
+  label: A form's rules written as plain words do what the same rules in SQL do, and a changed word turns
+    a case red
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_solution_words_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_words.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/book_shelf/solution.yaml
+  - dottalkpp/data/systems/solutions/art_room/solution.yaml
+  - dottalkpp/data/systems/solutions/test_solution.py
+  - labtalk/lessons/student/from_a_problem_to_an_app_v0.md
+  notes: 'Linux cloud container, 2026-12-31 UTC. The book shelf passes the same 12 cases with its rules
+    as words and as SQL; the art room (19 cases) uses every word; six changed words each turn a named
+    case red; the lesson''s steps 3 to 5 were run with the lines copied from the lesson. It would be false
+    if a changed word left every case green. NOT covered: Windows, and pressing the buttons in the window
+    (the cases press them the way the window does).'
 - id: proof.gui.uidef_workbench_browse
   label: Generated Workbench live table and memo views
   state: source_defined
@@ -1546,6 +1723,38 @@ proofs:
   label: CMDHELP source exists
   state: source_defined
   source: D:/code/ccode/src/cli/cmdhelp.cpp
+- id: proof.import.map.old_files
+  label: A map file brings in somebody else's file, and whatever it does not account for is refused
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_import_map_cloud.txt
+  item_id: dottalkpp/data/scripts/import_map_regression.dts
+  return_code: 0
+  related:
+  - include/cli/import_map.hpp
+  - src/cli/cmd_importsql.cpp
+  - dottalkpp/data/systems/importmap_fixture/README.md
+  notes: 'Linux cloud container, 2026-12-31 UTC. REGRESSION RUN IMPORT_MAP: 13 markers and the reason
+    of every refusal, over fixed places in code page 437, semicolons, tabs, NDJSON and SQLite. 100,000
+    made-up rows read by it and by the solution files'' Python reader agree in every value. It would be
+    false if a value differed or a file with a wrong total loaded; letting one total agree on purpose
+    turned it red. NOT covered: a real customer''s file. Windows, added the same day: Derald''s run on
+    Grimwood at 312d85f66e passed, curated suite 45 of 45 (labtalk/proofs/runs/20261231_import_map_windows.txt).'
+- id: proof.import.sdf.fixed_width_import
+  label: A table goes out to a fixed-width file and comes back, and a wrong layout is refused
+  state: runtime_observed
+  source: labtalk/proofs/runs/20261231_sdf_import_cloud.txt
+  item_id: dottalkpp/data/scripts/sdf_import_regression.dts
+  return_code: 0
+  related:
+  - src/cli/cmd_importsql.cpp
+  - include/cli/fixed_width_row.hpp
+  - dottalkpp/data/systems/sdfimport_fixture/README.md
+  notes: 'Linux cloud container, 2026-12-31 UTC, REGRESSION RUN SDF_IMPORT: 13 markers and the exported
+    bytes. It would be false if EXPORT cut a value or IMPORTSQL loaded text into the wrong column: narrowing
+    the integer field on purpose turned it red. Before this change EXPORT ... SDF wrote 1234567 from an
+    integer field as 1234 and reported success. NOT covered: a real customer''s file, and TUPTALK PUSH
+    ROW, which still uses the old widths. Windows, added the same day: Derald''s run on Grimwood at 312d85f66e
+    passed, curated suite 45 of 45 (labtalk/proofs/runs/20261231_import_map_windows.txt).'
 - id: proof.lab.database_literacy_starter.first_run
   label: Database Literacy Starter first portal/runtime transcript
   state: runtime_observed
@@ -1755,19 +1964,22 @@ proofs:
   item_id: labtalk/labs/score_against_codd/make_shed.dts
   return_code: 0
   related:
+  - labtalk/proofs/runs/20261231_score_against_codd_windows.txt
   - labtalk/labs/score_against_codd/shed.py
   - labtalk/labs/score_against_codd/test_score.py
   - labtalk/lessons/student/score_against_codd_v0.md
   - docs/maintenance/X64_FOREIGN_KEYS_SCOPING_V1.md
   notes: 'Linux cloud container, 2026-12-30 UTC, engine and pydottalk built from development 27f9f9a235:
     every command in the lesson, and 11 of 11 tests, which type the commands out of the lesson itself.
-    Two results that reading the source did not give: a record written by pydottalk is missing from the
-    index, so the same loan is in the full list and not in the answer to WHERE MEMBER = ''M99''; and an
-    SQL UPDATE of the ENFORCE field in SYSFKEY switches a foreign key off. Checked red: with DOTTALK_FKEY_CHECK=0
-    three tests about the foreign key fail. It would be false if a rule scored as kept let its bad case
-    through, or a rule scored as broken refused it. NOT covered: rule 11, permissions, several users,
-    Windows, and whether anyone learns from the lesson. One or two cases per rule do not prove that a
-    rule is always kept. Lab, lesson, tests and run by Claude (Anthropic).'
+    Windows 11, 2026-12-31 PT, development afbe038fd5: 11 of 11 tests, and steps 1 to 10 followed as printed
+    by a script; only an excerpt is kept. Two results that reading the source did not give: a record written
+    by pydottalk is missing from the index, so the same loan is in the full list and not in the answer
+    to WHERE MEMBER = ''M99''; and an SQL UPDATE of the ENFORCE field in SYSFKEY switches a foreign key
+    off. Checked red: with DOTTALK_FKEY_CHECK=0 three tests about the foreign key fail. It would be false
+    if a rule scored as kept let its bad case through, or a rule scored as broken refused it. NOT covered:
+    rule 11, permissions, several users, a person following it on Windows, and whether anyone learns from
+    the lesson. One or two cases per rule do not prove that a rule is always kept. Lab, lesson, tests
+    and run by Claude (Anthropic).'
 - id: proof.lesson.the_card_that_came_back
   label: A made-up pay batch goes from punched cards through COBOL into dBASE tables, and only when it
     balances

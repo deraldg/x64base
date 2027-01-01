@@ -1,0 +1,13 @@
+id: proof.gui.solution_export
+label: An app hands its rows over in a file, line for line what the old program had
+state: runtime_observed
+source: labtalk/proofs/runs/20261231_solution_export_cloud.txt
+item_id: dottalkpp/data/systems/solutions/solution_export.py
+return_code: 0
+related:
+- dottalkpp/data/systems/solutions/old_library/solution.yaml
+- dottalkpp/data/systems/solutions/test_solution.py
+notes: 'Linux cloud container, 2026-12-31 UTC. Six made-up books came in from a file of fixed lengths, and go out as a
+  file with the same lines. It would be false if one place differed: a test moves one column by one place, and the
+  case turns red. Each file is read back and compared before it gets its name. The button was pressed once in the
+  window under Xvfb, by hand, and that is not in the transcript. NOT covered: Windows, and another program opening the file.'

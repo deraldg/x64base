@@ -17,7 +17,7 @@
 // mutates: table-data
 // usage-access: SQLERASE USAGE
 // summary:
-//   Mark records deleted using SQL-like ERASE FROM <table> WHERE <expr> syntax.
+//   Mark matching records deleted in the open table with SQLERASE FROM <table> WHERE <expr>.
 //
 // usage:
 //   SQLERASE USAGE
@@ -53,7 +53,7 @@
 #include "expr/sql_normalize.hpp"
 #include <cctype>
 #include <cmath>
-#include <iostream>
+#include "cli/command_output.hpp"
 #include <sstream>
 #include <string>
 #include <vector>
@@ -197,16 +197,7 @@ static inline std::string up(std::string s){ for(char& c: s) c=(char)std::touppe
 
 static void print_sqlerase_usage_contract()
 {
-    std::cout
-        << "Usage:\n"
-        << "  SQLERASE USAGE\n"
-        << "  SQLERASE FROM <table> WHERE <expr>\n"
-        << "Examples:\n"
-        << "  SQLERASE FROM STUDENTS WHERE SID = 1001\n"
-        << "  SQLERASE FROM STUDENTS WHERE GPA < 1.0\n"
-        << "Notes:\n"
-        << "  - SQLERASE USAGE does not require an open table.\n"
-        << "  - SQLERASE requires WHERE and marks matching records deleted.\n";
+    cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseUsageText);
 }
 
 static bool sqlerase_usage_contract(std::string tok)
@@ -238,10 +229,16 @@ void cmd_SQL_ERASE(xbase::DbArea& A, std::istringstream& iss){
         }
     }
 
-    if(!A.isOpen()){ std::cout<<"No file open\n"; return; }
+    if(!A.isOpen()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlDmlNoFile);
+        return;
+    }
 
     std::string rest; std::getline(iss, rest); rest = dt_trim(rest);
-    if(up(rest).rfind("FROM ", 0)!=0){ std::cout<<"ERASE syntax: ERASE FROM <table> WHERE <expr>\n"; return; }
+    if(up(rest).rfind("FROM ", 0)!=0) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseSyntax);
+        return;
+    }
     std::string tail = dt_trim(rest.substr(5));
 
     std::string table = tail;
@@ -253,7 +250,10 @@ void cmd_SQL_ERASE(xbase::DbArea& A, std::istringstream& iss){
         wherePart = dt_trim(tail.substr(wpos+7));
     }
 
-    if(wherePart.empty()){ std::cout<<"ERASE requires WHERE\n"; return; }
+    if(wherePart.empty()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseWhere);
+        return;
+    }
 
     // FROM must be the open table's file name (check by Codex). The whole operand
     // is compared: cutting a path to its last part could match another table.
@@ -262,11 +262,14 @@ void cmd_SQL_ERASE(xbase::DbArea& A, std::istringstream& iss){
     const std::string open = up(file), target = up(table);
     const bool dbf = open.size() > 4 && open.compare(open.size() - 4, 4, ".DBF") == 0;
     if(target != open && !(dbf && target == open.substr(0, open.size() - 4))){
-        std::cout<<"ERASE: refused -- FROM names "<<table<<" but the open table is "<<file<<"; nothing was deleted.\n"; return;
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseTargetMismatch,
+            {{"target", table}, {"open", file}});
+        return;
     }
 
     if(const std::string bad = sqlmini::unknown_field(A, wherePart); !bad.empty()){
-        std::cout<<"ERASE: refused -- unknown field "<<bad<<" in WHERE; nothing was deleted.\n"; return;
+        cli::cmdout::print_prefixed_message("ERASE", dottalk::helpdata::MessageId::SqlEraseWhereField, {{"field", bad}});
+        return;
     }
 
     // The rows are found first and deleted after (AIF-184 FK2): the foreign
@@ -284,16 +287,18 @@ void cmd_SQL_ERASE(xbase::DbArea& A, std::istringstream& iss){
     dottalk::fkeys::HoldsPtr holds;
     std::string why;
     if(dottalk::fkeys::check_delete(A, hits, holds, why) != dottalk::fkeys::Verdict::Ok){
-        std::cout<<"ERASE: refused -- "<<why<<".\n";
+        cli::cmdout::print_prefixed_message("ERASE", dottalk::helpdata::MessageId::SqlEraseRefused, {{"detail", why}});
         return;
     }
     for(const auto r: hits){
         if(!A.gotoRec64(r) || !A.readCurrent() || !A.deleteCurrent()){
-            std::cout<<"ERASE: could not delete rec "<<r<<"\n"; break;
+            cli::cmdout::print_prefixed_message("ERASE", dottalk::helpdata::MessageId::SqlEraseRowFailed, {{"rn", std::to_string(r)}});
+            break;
         }
         ++touched;
     }
-    std::cout<<touched<<" row(s) erased (scanned "<<scanned<<")\n";
+    cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlEraseCount,
+        {{"count", std::to_string(touched)}, {"scanned", std::to_string(scanned)}});
 }
 
 

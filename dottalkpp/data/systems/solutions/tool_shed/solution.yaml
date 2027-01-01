@@ -1,0 +1,177 @@
+# Two forms that can go one way or the other. The guide is README.md, one folder up. Look at decide, under process.
+#   .\solution.run.ps1 tool_shed
+
+name: Tool shed
+
+problem: >
+  Our street shares its tools: one ladder, one drill, one of each. When a tool is out, I write the
+  next neighbor on a list. When it comes back I forget to look at the list, and the tool goes to
+  whoever stands there. The neighbor at the top of the list must get it.
+
+numbers:
+  DAYS: 7
+
+kept:
+  TOOLS:
+    about: One of each
+    columns:
+      TOOL: [text 4, Number]
+      NAME: [text 30, Tool]
+    rows:
+      - [T1, Ladder]
+      - [T2, Drill]
+      - [T3, Hedge trimmer]
+  NEIGHBORS:
+    about: Who may borrow (made-up people)
+    columns:
+      NEIGHBOR: [text 4, Number]
+      NAME:     [text 30, Name]
+    rows:
+      - [N1, Ana Example]
+      - [N2, Ben Example]
+      - [N3, Cora Example]
+  LOANS:
+    about: Every loan, with the day it came back
+    columns:
+      LOAN:     [whole, Loan]
+      TOOL:     [text 4, Tool, from TOOLS]
+      NEIGHBOR: [text 4, Neighbor, from NEIGHBORS]
+      LENT:     [date, Lent]
+      BACK:     [date, Back, may be empty]
+    rows:
+      - [1, T1, N1, today-5, ""]
+  WAITING:
+    about: Who wants a tool that is out. HELD is the day it came back and was set aside for them
+    columns:
+      WAIT:     [whole, Number]
+      TOOL:     [text 4, Tool, from TOOLS]
+      NEIGHBOR: [text 4, Neighbor, from NEIGHBORS]
+      HELD:     [date, Set aside, may be empty]
+    rows: []
+
+input:
+  BORROW:
+    title: Borrow a tool
+    button: Borrow
+    about: When the tool is not free, the neighbor goes on the list.
+    boxes:
+      TOOL:     {ask: Tool, pick: ALL_TOOLS}
+      NEIGHBOR: {ask: Neighbor, pick: ALL_NEIGHBORS}
+  RETURN:
+    title: Tool came back
+    button: It is back
+    about: Says who gets the tool next, or that it goes in the shed.
+    boxes:
+      LOAN: {ask: Loan, pick: OUT_NOW}
+  NEW_TOOL:
+    title: A new tool
+    button: Add it
+    boxes:
+      TOOL: {ask: "Number, such as T4", type: text}
+      NAME: {ask: Tool, type: text}
+  NEW_PERSON:
+    title: A new neighbor
+    button: Add them
+    boxes:
+      NEIGHBOR: {ask: "Number, such as N4", type: text}
+      NAME:     {ask: Name, type: text}
+
+choices:
+  ALL_TOOLS: SELECT TOOL, NAME FROM TOOLS ORDER BY NAME
+  ALL_NEIGHBORS: SELECT NEIGHBOR, NAME FROM NEIGHBORS ORDER BY NAME
+  OUT_NOW: SELECT LOAN, TOOL, NAME FROM OUT ORDER BY TOOL
+
+process:
+  BORROW:
+    - find:      {tool: TOOLS.NAME, name: NEIGHBORS.NAME}
+    - check:     {none in: LOANS, where: {TOOL: "{TOOL}", NEIGHBOR: "{NEIGHBOR}", BACK: empty}, else: "{name} has the {tool} already"}
+    - total:     {out: LOANS, where: {TOOL: "{TOOL}", BACK: empty}}
+    - total:     {held: WAITING, where: {TOOL: "{TOOL}", NEIGHBOR: "not {NEIGHBOR}", HELD: not empty}}
+    - total:     {listed: WAITING, where: {TOOL: "{TOOL}", NEIGHBOR: "{NEIGHBOR}"}}
+    - decide:
+        if: "{out} + {held} more than 0"                # it is out, or set aside for somebody else
+        then:
+          - check: {that: "{listed} is 0", else: "{name} is on the list for the {tool} already"}
+          - store: {in: WAITING, WAIT: new, TOOL: "{TOOL}", NEIGHBOR: "{NEIGHBOR}"}
+          - say:   "The {tool} is not free. {name} is on the list."
+        else:
+          - decide:
+              if: "{listed} is 1"                       # their turn has come
+              then:
+                - remove: {in: WAITING, where: {TOOL: "{TOOL}", NEIGHBOR: "{NEIGHBOR}"}}
+          - store: {in: LOANS, LOAN: new, TOOL: "{TOOL}", NEIGHBOR: "{NEIGHBOR}", LENT: "{today}"}
+          - say:   "{name} has the {tool} for {DAYS} days."
+  RETURN:
+    - find:  {back: LOANS.BACK, which: LOANS.TOOL}
+    - check: {that: "{back} is empty", else: That loan is already back}
+    - find:  {tool: TOOLS.NAME, where: {TOOL: "{which}"}}
+    - save:  {in: LOANS, BACK: "{today}"}
+    - total: {line: WAITING, where: {TOOL: "{which}"}}
+    - decide:
+        if: "{line} more than 0"
+        then:
+          - choose: {next: WAITING.WAIT, first by: WAIT, where: {TOOL: "{which}"}}
+          - find:   {who: WAITING.NEIGHBOR, where: {WAIT: "{next}"}}
+          - find:   {name: NEIGHBORS.NAME, where: {NEIGHBOR: "{who}"}}
+          - save:   {in: WAITING, where: {WAIT: "{next}"}, HELD: "{today}"}
+          - calculate: {rest: "{line} - 1"}
+          - say:    "Keep the {tool} for {name}. {rest} more on the list."
+        else:
+          - say:    The {tool} goes in the shed.
+  NEW_TOOL:
+    - store: {in: TOOLS, TOOL: "{TOOL}", NAME: "{NAME}"}
+    - say:   The {NAME} is in the shed.
+  NEW_PERSON:
+    - store: {in: NEIGHBORS, NEIGHBOR: "{NEIGHBOR}", NAME: "{NAME}"}
+    - say:   "{NAME} may borrow now."
+
+output:
+  OUT:
+    title: Out now
+    about: Tools that are out, and who has them
+    buttons: [BORROW, RETURN, NEW_TOOL, NEW_PERSON]
+    columns:
+      LOAN: [whole, Loan]
+      TOOL: [text 30, Tool]
+      NAME: [text 30, Who has it]
+      DUE:  [date, Due]
+    select: >
+      SELECT l.LOAN AS LOAN, t.NAME AS TOOL, n.NAME AS NAME, l.LENT + {DAYS} AS DUE
+      FROM LOANS l JOIN TOOLS t ON t.TOOL = l.TOOL JOIN NEIGHBORS n ON n.NEIGHBOR = l.NEIGHBOR
+      WHERE l.BACK IS NULL ORDER BY DUE, LOAN
+  LIST:
+    title: Who waits
+    about: Who waits for what, the first in line at the top
+    columns:
+      WAIT: [whole, Number]
+      TOOL: [text 30, Tool]
+      NAME: [text 30, Who waits]
+      HELD: [date, Set aside]
+    select: >
+      SELECT w.WAIT AS WAIT, t.NAME AS TOOL, n.NAME AS NAME, w.HELD AS HELD
+      FROM WAITING w JOIN TOOLS t ON t.TOOL = w.TOOL JOIN NEIGHBORS n ON n.NEIGHBOR = w.NEIGHBOR ORDER BY WAIT
+
+try:
+  - {do: BORROW, with: {TOOL: T2, NEIGHBOR: N3}, get: done, because: Cora Example has the Drill}
+  # the ladder is out, so two neighbors go on the list
+  - {do: BORROW, with: {TOOL: T1, NEIGHBOR: N2}, get: done, because: Ben Example is on the list}
+  - {do: BORROW, with: {TOOL: T1, NEIGHBOR: N3}, get: done, because: Cora Example is on the list}
+  - {do: BORROW, with: {TOOL: T1, NEIGHBOR: N2}, get: refused, because: on the list for the Ladder already}
+  - {do: BORROW, with: {TOOL: T1, NEIGHBOR: N1}, get: refused, because: has the Ladder already}
+  - {see: OUT, rows: 2}
+  # it comes back and is set aside for the first in line, not for whoever stands there
+  - {do: RETURN, with: {LOAN: 1}, get: done, because: Keep the Ladder for Ben Example. 1 more}
+  - {see: LIST, where: {WAIT: 1}, shows: {NAME: Ben Example, HELD: today}}
+  - {see: LIST, where: {WAIT: 2}, shows: {HELD: ""}}
+  - {do: BORROW, with: {TOOL: T1, NEIGHBOR: N1}, get: done, because: Ana Example is on the list}
+  - {do: BORROW, with: {TOOL: T1, NEIGHBOR: N2}, get: done, because: Ben Example has the Ladder}
+  - {see: LIST, rows: 2}
+  # nobody waits for the drill
+  - {do: RETURN, with: {LOAN: 2}, get: done, because: The Drill goes in the shed}
+  - {do: RETURN, with: {LOAN: 2}, get: refused, because: already back}
+  - {see: OUT, rows: 1}
+  # somebody moves in, and brings a tool
+  - {do: NEW_PERSON, with: {NEIGHBOR: N3, NAME: Dev Example}, get: refused, because: already one with the number N3}
+  - {do: NEW_PERSON, with: {NEIGHBOR: N4, NAME: Dev Example}, get: done}
+  - {do: NEW_TOOL, with: {TOOL: T4, NAME: Wheelbarrow}, get: done}
+  - {do: BORROW, with: {TOOL: T4, NEIGHBOR: N4}, get: done, because: Dev Example has the Wheelbarrow}

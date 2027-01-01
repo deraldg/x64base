@@ -1,0 +1,190 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.8.0/schema.json",
+  "name": "bom",
+  "position": {
+    "x": 24,
+    "y": 368,
+    "z": 3000,
+    "height": 330,
+    "width": 800,
+    "tabOrder": 3000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BOM Headers"
+                    }
+                  },
+                  "Property": "BOM name"
+                }
+              },
+              "queryRef": "BOM Headers.BOM name",
+              "nativeQueryRef": "BOM name"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BOM Headers"
+                    }
+                  },
+                  "Property": "Revision"
+                }
+              },
+              "queryRef": "BOM Headers.Revision",
+              "nativeQueryRef": "Revision"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BOM Details"
+                    }
+                  },
+                  "Property": "Sequence"
+                }
+              },
+              "queryRef": "BOM Details.Sequence",
+              "nativeQueryRef": "Sequence"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BOM Details"
+                    }
+                  },
+                  "Property": "Component SKU"
+                }
+              },
+              "queryRef": "BOM Details.Component SKU",
+              "nativeQueryRef": "Component SKU"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BOM Details"
+                    }
+                  },
+                  "Property": "Component"
+                }
+              },
+              "queryRef": "BOM Details.Component",
+              "nativeQueryRef": "Component"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BOM Details"
+                    }
+                  },
+                  "Property": "Quantity per"
+                }
+              },
+              "queryRef": "BOM Details.Quantity per",
+              "nativeQueryRef": "Quantity per"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BOM Details"
+                    }
+                  },
+                  "Property": "UOM"
+                }
+              },
+              "queryRef": "BOM Details.UOM",
+              "nativeQueryRef": "UOM"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BOM Details"
+                    }
+                  },
+                  "Property": "Scrap %"
+                }
+              },
+              "queryRef": "BOM Details.Scrap %",
+              "nativeQueryRef": "Scrap %"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "BOM Headers"
+                  }
+                },
+                "Property": "BOM name"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Bills of material'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

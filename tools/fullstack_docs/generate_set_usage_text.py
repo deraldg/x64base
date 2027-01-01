@@ -33,12 +33,10 @@ BUILD GATES ARE HONOURED (M4b)
     header above nothing is its own small lie.
 
 WHAT THIS OWNS
-    OWNS   the option lines. Command syntax is NOT translatable content -- the
-           keywords are English in every locale, so a translator has nothing to
-           do here and can only introduce error.
-    LEAVES the framing prose in the message catalog, where translators reach it.
-    (Splitting framing and options into two MessageIds is the cleaner end state
-    and needs a C++ change to print_set_usage(); recorded as owed.)
+    The command contracts supply the syntax and build guards. HEADINGS supplies
+    the three translatable headings per locale. One renderer writes the
+    English descriptor and all five locale rows. Edit HEADINGS to translate
+    a heading, then run --write and --check.
 
 REGION MARKERS
     The generated text is delimited by @generated:set-usage-text BEGIN/END so
@@ -66,12 +64,12 @@ END = "// @generated:set-usage-text END"
 # --------------------------------------------------------------------------- #
 # TWO copies, not one (found 2026-07-27, after generating the first)
 # --------------------------------------------------------------------------- #
-# helpdata_messages.cpp carries the SET usage text TWICE:
+# helpdata_messages.cpp stores SET usage in two tables.
 #
 #   1. the DESCRIPTOR table  { MessageId::SetUsageText, "SET_USAGE_TEXT",
 #                              "COMMAND:SET", "USAGE", "INFO", <text> }
 #      -- symbol, subject, category, severity, and the DEFAULT text
-#   2. the LOCALE table      { MessageId::SetUsageText, "en-US", <text> }
+#   2. the LOCALE table      { MessageId::SetUsageText, <locale>, <text> }
 #
 # The first version of this generator rewrote only the locale row. The
 # descriptor copy stayed on the old text -- missing ERRORSTOP and INDEXTXN,
@@ -98,6 +96,16 @@ DESCRIPTOR_PREFIX = [
 HEAD = ["Usage:", "  SET", "  SET USAGE", "  SET <option> [args]"]
 PUBLIC_HDR = "Public options:"
 DEV_HDR = "Developer / transitional:"
+# Only headings vary. The command grammar and build guards are shared.
+HEADINGS = {
+    "en-US": (HEAD[0], PUBLIC_HDR, DEV_HDR),
+    "es": ("Uso:", "Opciones públicas:", "Desarrollo / transición:"),
+    "fr": ("Utilisation :", "Options publiques :", "Développement / transition :"),
+    "de": ("Verwendung:", "Öffentliche Optionen:", "Entwicklung / Übergang:"),
+    "it": ("Uso:", "Opzioni pubbliche:", "Sviluppo / transizione:"),
+    "pt-BR": ("Uso:", "Opções públicas:", "Desenvolvimento / transição:"),
+    "nl": ("Gebruik:", "Openbare opties:", "Ontwikkeling / overgang:"),
+}
 
 # --------------------------------------------------------------------------- #
 # Alias visibility -- DECLARED, not mechanical
@@ -199,14 +207,10 @@ def emit_region(contracts: list[dict], indent: str,
            "// Adjacent string literals concatenate after preprocessing, so this stays a",
            "// single compile-time constant.",
            "//",
-           "// This text exists TWICE (descriptor table + locale table). Both are",
+           "// The descriptor and all message locales are",
            "// generated from this one body; see the note by BEGIN2 for why that",
            "// matters and how the second copy was missed.",
            ]
-    if prefix is None:
-        out.append(f'{indent}{{ MessageId::SetUsageText, "en-US",')
-    else:
-        out.extend(indent + p for p in prefix)
 
     def emit(rows: list) -> None:
         prev = None
@@ -221,25 +225,31 @@ def emit_region(contracts: list[dict], indent: str,
         if prev:
             out.append("#endif")
 
-    for h in HEAD:
-        out.append(lit(h))
-    if pub:
-        out.append(lit(PUBLIC_HDR))
-        emit(pub)
-    if dev:
-        # Every developer-tier option is gated, so the header must be too --
-        # a section heading above an empty section is its own small lie.
-        dev_gates = sorted({g for g, _ in dev if g})
-        cond = " || ".join(f"({g})" for g in dev_gates) if dev_gates else ""
-        if cond:
-            out.append(f"#if {cond}")
-        out.append(lit(""))
-        out.append(lit(DEV_HDR))
-        emit(dev)
-        if cond:
-            out.append("#endif")
+    for locale in (HEADINGS if prefix is None else ("en-US",)):
+        title, public, developer = HEADINGS[locale]
+        if prefix is None:
+            out.append(f'{indent}{{ MessageId::SetUsageText, "{locale}",')
+        else:
+            out.extend(indent + p for p in prefix)
+        for h in (title, *HEAD[1:]):
+            out.append(lit(h))
+        if pub:
+            out.append(lit(public))
+            emit(pub)
+        if dev:
+            # Every developer-tier option is gated, so the header must be too --
+            # a section heading above an empty section is its own small lie.
+            dev_gates = sorted({g for g, _ in dev if g})
+            cond = " || ".join(f"({g})" for g in dev_gates) if dev_gates else ""
+            if cond:
+                out.append(f"#if {cond}")
+            out.append(lit(""))
+            out.append(lit(developer))
+            emit(dev)
+            if cond:
+                out.append("#endif")
 
-    out.append(f"{indent}}},")
+        out.append(f"{indent}}},")
     out.append(end)
     return "\n".join(out)
 
@@ -256,7 +266,7 @@ def _marked(lines: list[str], begin: str, end: str):
 
 
 def locate_locale(lines: list[str]):
-    """(start, end, indent) for the en-US locale row, markers inclusive."""
+    """(start, end, indent) for the locale rows, markers inclusive."""
     m = _marked(lines, BEGIN, END)
     if m:
         for l in lines[m[0]:m[1]]:
@@ -344,7 +354,7 @@ def main() -> int:
             print(f"    [{t['name']}] option set unchanged; structure or guards differ")
 
     if not drifted:
-        print("Both SetUsageText copies are IN SYNC with the contracts.")
+        print("Both SetUsageText regions are IN SYNC with the contracts.")
         return 0
     if a.check:
         print("\n--check: a generated region does not match the contracts.")

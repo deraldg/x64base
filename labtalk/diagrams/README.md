@@ -66,6 +66,8 @@ site. Where each one appears in the manual and on the site:
   (derived from `labtalk/registries/database_ecology.yaml`)
 - `cascade_erp_module_schema_v1.mmd`, `cascade_dual_carrier_schema_v1.mmd` -
   Cascade ERP sample schemas (derived from the cascade `dual_schema_contract.json`)
+- `app_from_database_to_window_v1.mmd` - how an app is put together: database, metadata,
+  GUI objects (UIDEF), table of apps, window, rules, and the solution file that writes them
 - `frontal-mem-architecture-v1.svg` - frontal memory architecture
 - `important-documents-authority-gates.svg` - manual / website artifact authority gates
 - `laboratory-campus-live-systems.svg` - learning around live systems

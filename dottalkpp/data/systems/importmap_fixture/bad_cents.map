@@ -1,0 +1,6 @@
+[FILE]
+FORMAT=CSV
+LEFT OUT=day, town
+[COLUMNS]
+BOOK=book
+FINE=price

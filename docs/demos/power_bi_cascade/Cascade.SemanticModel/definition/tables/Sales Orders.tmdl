@@ -1,0 +1,116 @@
+table 'Sales Orders'
+	lineageTag: e082f9f8-4138-533a-8abf-57c10b5217d7
+
+	measure 'Open order value' = CALCULATE(SUM('Sales Orders'[Total amount]), KEEPFILTERS(NOT 'Sales Orders'[Status] IN {"CLOSED", "CANCELLED"}))
+		formatString: #,0.00
+		lineageTag: 677eeaf8-2d6b-516e-83eb-76cbdc10b853
+
+	measure 'Open orders' = CALCULATE(COUNTROWS('Sales Orders'), KEEPFILTERS(NOT 'Sales Orders'[Status] IN {"CLOSED", "CANCELLED"}))
+		formatString: #,0
+		lineageTag: 18bac276-b860-50ab-bb9c-fa203f20a2eb
+
+	column 'SO ID'
+		dataType: int64
+		isHidden
+		isKey
+		formatString: 0
+		lineageTag: 4133b383-a0aa-5680-a52c-b3985231dcb8
+		summarizeBy: none
+		sourceColumn: SO_ID
+
+	column 'SO number'
+		dataType: string
+		lineageTag: 05859f41-1eb6-57c0-9eda-56e32a85cf82
+		summarizeBy: none
+		sourceColumn: SO_Number
+
+	column 'Customer ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 6fdfc312-2634-55b0-8b1d-f6e4edeca94e
+		summarizeBy: none
+		sourceColumn: Customer_ID
+
+	column 'Order date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: bd42b4f4-6a1a-5f4a-9cdd-bfa312660f1a
+		summarizeBy: none
+		sourceColumn: Order_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Required date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: afd990d1-1806-591e-9e7f-03bee6ffaf19
+		summarizeBy: none
+		sourceColumn: Required_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Ship date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 55d80cf9-265c-5aca-a0a0-b1e1eaf5be95
+		summarizeBy: none
+		sourceColumn: Ship_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Status
+		dataType: string
+		lineageTag: d2a12ba9-0333-5535-b3e9-7c0b4d982dbc
+		summarizeBy: none
+		sourceColumn: Status
+
+	column Subtotal
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: b83bb975-d560-5677-8ec6-3737bb80dd01
+		summarizeBy: none
+		sourceColumn: Subtotal
+
+	column 'Tax amount'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 30d0e76e-d17f-56e6-b412-fa709a161733
+		summarizeBy: none
+		sourceColumn: Tax_Amount
+
+	column 'Total amount'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 4af79eeb-0c1e-56a1-b5a9-97b614a28d0e
+		summarizeBy: none
+		sourceColumn: Total_Amount
+
+	column 'Sales rep ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a71b4f58-8866-5b0d-a0e4-e34da587c6be
+		summarizeBy: none
+		sourceColumn: Sales_Rep_ID
+
+	column 'Ship to address'
+		dataType: string
+		lineageTag: ec723128-a07e-56da-a33a-b64105f96690
+		summarizeBy: none
+		sourceColumn: Ship_To_Address
+
+	column Notes
+		dataType: string
+		lineageTag: a567c020-c46b-574a-9229-d7ed14e9dd4c
+		summarizeBy: none
+		sourceColumn: Notes
+
+	partition 'Sales Orders' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_Sales_Orders", {{"SO_ID", "int"}, {"SO_Number", "text"}, {"Customer_ID", "int"}, {"Order_Date", "date"}, {"Required_Date", "date"}, {"Ship_Date", "date"}, {"Status", "text"}, {"Subtotal", "number"}, {"Tax_Amount", "number"}, {"Total_Amount", "number"}, {"Sales_Rep_ID", "int"}, {"Ship_To_Address", "text"}, {"Notes", "text"}})
+				in
+				    Rows
+

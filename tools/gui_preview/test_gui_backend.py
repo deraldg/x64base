@@ -62,14 +62,9 @@ def sample_x64_dir(repo: pathlib.Path) -> pathlib.Path:
 
 
 def sample_x64_schema(repo: pathlib.Path) -> pathlib.Path:
-    candidates = [
-        repo / "dottalkpp" / "user" / "default" / "workspaces" / "mcc_x64.dtschema",
-        repo / "dottalkpp" / "data" / "workspaces" / "mcc_x64.dtschema",
-    ]
-    for candidate in candidates:
-        if candidate.exists():
-            return candidate
-    raise FileNotFoundError("No x64 GUI backend sample workspace schema was found.")
+    # The tracked CDX sandbox declares the STUDENTS -> ENROLL relation
+    # checked below. mcc_x64.dtschema contains only AREA records.
+    return repo / "dottalkpp" / "data" / "workspaces" / "mcc_sandbox.dtschema"
 
 
 def require(condition: bool, message: str) -> None:
@@ -77,7 +72,25 @@ def require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def test_workspace_scan_languages() -> None:
+    markers = backend.WORKSPACE_SCAN_MARKERS
+    require(set(markers) == {"en-US", "es", "fr", "de", "it", "pt-BR", "nl"}, "missing CLI scan locales")
+    require(len({prefix for prefix, _ in markers.values()}) == 7, "scan prefixes fell back to English")
+    target = pathlib.Path("tables with spaces [2026]")
+    for locale, (prefix, recursive) in markers.items():
+        for option, mode in (("CNX", "CNX"), ("CDX(LMDB)", "CDX"), ("INX/IDX", "INX"),
+                             ("NOINDEX", ""), ("AUTO INDEX", "")):
+            output = (markers["en-US"][0] + "previous [CDX]\n"
+                      f". {prefix}{target}{recursive} [{option}] [FALLBACK] [TABLE]\r\n")
+            require(backend.workspace_open_directory_from_cli_output(output) == target, locale)
+            require(backend.workspace_open_index_mode_from_output(output) == mode, locale)
+        require(backend.workspace_open_directory_from_cli_output(prefix + str(target)) == target, locale)
+    require(backend.workspace_open_directory_from_cli_output("WORKSPACE OPEN failed") is None,
+            "failure mistaken for workspace scan")
+
+
 def main() -> int:
+    test_workspace_scan_languages()
     require("queued" in TASK_STATES and "completed" in TASK_STATES, "task contract missing states")
     require("areas_listed" in EVENT_KINDS, "event contract missing areas_listed")
     require({"open", "list", "select", "refresh", "close"} <= AREA_LIFECYCLE, "area lifecycle contract incomplete")

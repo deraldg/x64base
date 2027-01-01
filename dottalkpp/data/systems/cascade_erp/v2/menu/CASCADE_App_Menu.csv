@@ -1,0 +1,41 @@
+Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
+1,0,10,&File,,,,
+2,0,20,&Edit,,,,
+3,0,30,&View,,,,
+4,0,50,&Help,,,,
+11,1,10,&Open table...,Ctrl+O,file.open_table,,Open any table in the database
+12,1,20,-,,,,
+13,1,30,&Commit edits,Ctrl+S,row.commit,,Write the changes you made in this list
+14,1,40,&Roll back edits,,row.rollback,,Drop the changes you made in this list
+15,1,50,-,,,,
+16,1,60,E&xit,Alt+F4,file.exit,,Close the app
+21,2,10,&Copy row,Ctrl+C,edit.copy,,Copy the selected row to the clipboard
+22,2,20,-,,,,
+23,2,30,&Edit value...,,row.edit,,Change one value in the selected row (F2)
+24,2,40,&Add row...,Ctrl+N,row.add,,Add a row to this list
+25,2,50,&Delete row...,,row.delete,,Delete the selected row (Delete)
+33,3,30,&Larger text,Ctrl+=,view.text_larger,,Make the letters larger
+34,3,40,&Smaller text,Ctrl+-,view.text_smaller,,Make the letters smaller
+35,3,50,&Normal text size,Ctrl+0,view.text_normal,,Back to the computer's own size
+41,4,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
+42,4,20,&About Cascade V2,,help.about,,The version of the app and the engine
+5,0,40,&Modules,,,,
+6,0,35,&Supply chain,,,,
+601,6,10,Make a supply plan...,,work.form,PLAN,"Works out what to make and buy from the stock, the open orders and a forecast"
+602,6,20,Turn a planned order into a real one...,,work.form,ORDER,What we buy becomes a purchase order to the vendor we prefer
+603,6,30,Send goods to another warehouse...,,work.form,SEND,Takes the goods off one warehouse's stock
+604,6,40,Goods have arrived...,,work.form,ARRIVED,Puts all of a transfer on the shelves of the warehouse it was sent to
+51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
+52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices and returns (partly a stub)"
+53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, purchase orders and what we owe (partly a stub)"
+54,5,40,Material management,Ctrl+3,open.screen,MATERIALS,"Items, warehouses, bins, lots and stock counts (partly a stub)"
+55,5,50,Supply chain,Ctrl+4,open.screen,SUPPLY,"Forecasts, supply plans, transfers between warehouses and freight"
+56,5,60,Production,Ctrl+5,open.screen,PRODUCTION,"Bills of material, work centers, work orders and the shop's schedule (partly a stub)"
+57,5,70,Quality,Ctrl+6,open.screen,QUALITY,"Tests, results, and what is done when something is wrong (partly a stub)"
+58,5,80,Maintenance,Ctrl+7,open.screen,MAINTENANCE,"Machines, the service they need and repairs (stub)"
+59,5,90,Human resources (HR),Ctrl+8,open.screen,HR,"Departments, people, pay, time off and training (partly a stub)"
+60,5,100,Finance,Ctrl+9,open.screen,FINANCE,"Accounts, the journal, budgets, banks and fixed assets (partly a stub)"
+61,5,110,Projects,,open.screen,PROJECTS,Projects and their tasks (stub)
+62,5,120,Customer service,,open.screen,SERVICE,Customers' questions and service contracts (stub)
+63,5,130,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates (stub)"
+64,5,140,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"

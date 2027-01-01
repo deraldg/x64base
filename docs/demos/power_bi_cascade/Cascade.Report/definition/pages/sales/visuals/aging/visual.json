@@ -1,0 +1,191 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.8.0/schema.json",
+  "name": "aging",
+  "position": {
+    "x": 24,
+    "y": 464,
+    "z": 5000,
+    "height": 234,
+    "width": 1232,
+    "tabOrder": 5000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AR Invoices"
+                    }
+                  },
+                  "Property": "Invoice number"
+                }
+              },
+              "queryRef": "AR Invoices.Invoice number",
+              "nativeQueryRef": "Invoice number"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Customers"
+                    }
+                  },
+                  "Property": "Customer code"
+                }
+              },
+              "queryRef": "Customers.Customer code",
+              "nativeQueryRef": "Customer code"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Customers"
+                    }
+                  },
+                  "Property": "Customer"
+                }
+              },
+              "queryRef": "Customers.Customer",
+              "nativeQueryRef": "Customer"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AR Invoices"
+                    }
+                  },
+                  "Property": "Invoice date"
+                }
+              },
+              "queryRef": "AR Invoices.Invoice date",
+              "nativeQueryRef": "Invoice date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AR Invoices"
+                    }
+                  },
+                  "Property": "Due date"
+                }
+              },
+              "queryRef": "AR Invoices.Due date",
+              "nativeQueryRef": "Due date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AR Invoices"
+                    }
+                  },
+                  "Property": "Days past due"
+                }
+              },
+              "queryRef": "AR Invoices.Days past due",
+              "nativeQueryRef": "Days past due"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AR Invoices"
+                    }
+                  },
+                  "Property": "Status"
+                }
+              },
+              "queryRef": "AR Invoices.Status",
+              "nativeQueryRef": "Status"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AR Invoices"
+                    }
+                  },
+                  "Property": "Customers owe"
+                }
+              },
+              "queryRef": "AR Invoices.Customers owe",
+              "nativeQueryRef": "Balance",
+              "displayName": "Balance"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "AR Invoices"
+                  }
+                },
+                "Property": "Invoice number"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'AR aging: unpaid customer invoices'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

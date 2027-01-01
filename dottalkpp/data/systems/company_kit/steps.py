@@ -72,8 +72,10 @@ class EngineCopy:
     def tables_in(cls, sql):
         return [t for t in dict.fromkeys(re.findall(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+(\w+)", sql)) if t in cls.tables]
 
-    def ask(self, sql):
-        out = self.run(["ECHO ==ask==", sql, "ECHO ==end=="], self.tables_in(sql))
+    def ask(self, sql, after=()):
+        """after: statements to answer as if they were done. They are rolled back, so nothing is written."""
+        out = self.run([*(["BEGIN", *after] if after else []), "ECHO ==ask==", sql, "ECHO ==end==", *(["ROLLBACK"] if after else [])],
+                       list(dict.fromkeys(t for q in (sql, *after) for t in self.tables_in(q))))
         try:
             start = next(i for i, line in enumerate(out) if line.endswith("==ask=="))
             body = out[start + 1:next(i for i, line in enumerate(out) if line.endswith("==end=="))]

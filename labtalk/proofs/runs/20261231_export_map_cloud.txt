@@ -1,0 +1,50 @@
+EXPORT MAP: a file for somebody else's program, by the map file that reads one
+Date (UTC): 2026-12-31
+Platform: cloud container, Linux, GCC, LMDB index mode
+Tree: deraldg/x64base development @ 158df97d1 with this change added
+
+== REGRESSION RUN EXPORT_MAP
+Exported 3 records to tmp/export_map_books.dat
+EM_T1_fixed_places_come_back:.T.
+EM_T2_code_page_and_cents:.T.
+Exported 3 records to tmp/export map orders.csv
+EM_T3_separator_and_comma:.T.
+EM_T4_two_digit_year_and_letter:.T.
+EM_T5_the_word_for_empty:.T.
+Exported 3 records to tmp/export_map_orders.tab
+Exported 3 records to tmp/export_map_orders.json
+EM_T6_tabs_without_names:.T.
+EM_T7_json_with_null:.T.
+Exported 2 records to tmp/export_map_sums.csv
+Exported 2 records to tmp/export_map_sums2.csv
+EXPORT: MAP refused: the SELECT gave no answer. Nothing was exported.
+EXPORT: MAP refused: map file, line 6: the answer has no field TOTAL. Nothing was exported.
+EXPORT: MAP refused: row 1, customer has 6 places, and 'Example; Ana' needs 12. Nothing was exported.
+EXPORT: MAP refused: row 2, customer: DOS 437 has no letter for something in '[Sarka, with its accents] | Example'. Nothing was exported.
+EXPORT: MAP refused: [CHANGE STATE] turns both O and P into open, so the way back is not known. Nothing was exported.
+EXPORT: MAP refused: row 2, STATE: 'closed' would come back as ''. Nothing was exported.
+EXPORT: MAP refused: row 1, RATE: '0.125' has 3 decimals, and cents hold 2. Nothing was exported.
+EXPORT: MAP refused: row 2, customer: '[Sarka, with its accents] | Example' holds a line break or the separator, and such a file has no quotes. SEMICOLON and CSV do. Nothing was exported.
+EXPORT: MAP refused: row 2, STATE: the map file says it is always 'open', and this is 'closed'. Nothing was exported.
+EXPORT: MAP refused: there is no map file systems/exportmap_fixture/none.map. Nothing was exported.
+EXPORT: expected EXPORT MAP <mapfile> TO <file> [SELECT ...]. Nothing was exported.
+EXPORT: MAP refused: SET FILTER is on. Write what it says as SELECT ... WHERE. Nothing was exported.
+EM_T8_nothing_changed_here:.T.
+TRUE MARKERS EXPORT_MAP: PASS -- 8 exact marker(s), all true and in order.
+  EXPORT_MAP: PASS
+
+The grader compared seven files byte by byte, BOOKS.DAT of the import fixture
+among them, which left the table as it had come in (but for the ^Z at its end).
+
+== Against another writer
+10,000 made-up rows (accents, quotes, separators in text, empty days, amounts
+below zero), written by EXPORT MAP and by the solution files' own Python writer
+(dottalkpp/data/systems/solutions/solution_export.py):
+  semicolons, Windows-1252, DD.MM.YYYY, decimal comma   347863 bytes   the same
+  fixed places, code page 437, YYYYMMDD, cents          610000 bytes   the same
+In the first try the word for empty was "-", and one made-up name was "-" too.
+EXPORT MAP refused it: row 7, NAME: '-' would come back as ''.
+
+== Seen red
+A file left over from an earlier trial, under the name no refusal may write,
+turned the spec red.

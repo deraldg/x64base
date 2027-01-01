@@ -748,6 +748,15 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dotscript_functions_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_functions_test PROPERTIES TIMEOUT 180)
+    # AIF-105: Cascade's accounting periods and posting, with a second session and kills.
+    set(_glpost_args "$<TARGET_FILE:dottalkpp>")
+    if (DOTTALK_INDEX_MODE STREQUAL "NONE")
+      list(APPEND _glpost_args --no-index)   # no CDX in this build
+    endif()
+    add_test(NAME dottalkpp_cascade_glpost_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cascade_glpost_cli.py"
+              ${_glpost_args})
+    set_tests_properties(dottalkpp_cascade_glpost_test PROPERTIES TIMEOUT 180)
     # A refused LOCK and a failed USE are recorded as errors (2026-12-30).
     add_test(NAME dottalkpp_refused_lock_and_use_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_refused_lock_and_use_cli.py"
@@ -758,11 +767,23 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_append_after_append_cli.py"
               ${_two_program_args})
     set_tests_properties(dottalkpp_append_after_append_test PROPERTIES TIMEOUT 180)
+    # A COMMIT given again after it failed at the index adds no row twice (2026-12-31).
+    add_test(NAME dottalkpp_commit_again_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_commit_again_cli.py"
+              ${_two_program_args})
+    set_tests_properties(dottalkpp_commit_again_test PROPERTIES TIMEOUT 180)
     # AUTOINC plan, step A2: a VFP field the table numbers, checked in the file's bytes.
     add_test(NAME dottalkpp_vfp_autoinc_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vfp_autoinc_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_vfp_autoinc_test PROPERTIES TIMEOUT 180)
+    # A row write the disk refused is not written later either (2026-12-31). The refusal needs Linux's prlimit.
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      add_test(NAME dottalkpp_failed_row_write_test
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_failed_row_write_cli.py"
+                "$<TARGET_FILE:dottalkpp>")
+      set_tests_properties(dottalkpp_failed_row_write_test PROPERTIES TIMEOUT 180)
+    endif()
     # TURBOPACK writes the end-of-file mark at the end, not over the first record's delete flag.
     add_test(NAME dottalkpp_turbopack_eof_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_turbopack_eof_cli.py"
@@ -844,6 +865,9 @@ if (BUILD_TESTING AND TARGET xbase)
     # AIF-177 WM-11: journal replay mints a SQL-inserted row's keys
     # (row_key_plan.cpp, which reads the unique registry).
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/row_key_plan.cpp
+    # Shared APPEND key diagnostics use the shell-free catalog router.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cli/table_core_output.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/help/helpdata_messages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/unique_registry.cpp
     # AIF-184 P4: unique_registry.cpp asks the table's database for its
     # UNIQUE fields (rules::unique_fields_for_area, rule_catalog.cpp).
@@ -859,6 +883,13 @@ endif()
 # query string kept, loopback test, credential redaction). No network unless
 # DOTTALK_HTTP_TEST_URL is set.
 if (BUILD_TESTING)
+  add_executable(dottalkpp_finish_temp_table_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_finish_temp_table.cpp)
+  target_compile_features(dottalkpp_finish_temp_table_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_finish_temp_table_test
+    COMMAND dottalkpp_finish_temp_table_test
+      "${CMAKE_CURRENT_BINARY_DIR}/finish_temp_table_$<CONFIG>")
+
   add_executable(dottalkpp_http_client_test
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_http_client.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cli/net/http_client.cpp)

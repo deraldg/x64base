@@ -35,7 +35,7 @@ WHY THE DAILY OUTPUT IS GITIGNORED
   read-only report into a daily write to tracked state. They are local record,
   like the BBS daemon's log.
 
-PRIVATE -- registered as report.open_items in labtalk/registries/portal.yaml.
+RESTRICTED -- registered as report.open_items in labtalk/registries/portal.yaml.
   Rows name internal paths, unpushed state and owner decisions in progress.
   build_reports.py --public skips it.
 
@@ -313,7 +313,7 @@ def render(root: Path, today: dt.date, oi: dict, rb: dict, hist: list[dict],
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DotTalk++ AI -- Open Items and R Backlog</title>
 <style>{css}</style><script>{theme}</script></head><body><div class="wrap" data-pagefind-body>
-<div class="band priv">PRIVATE -- DO NOT PUBLISH. Deferred work, internal paths and owner decisions in progress. Local use only. See docs/reports/REPORTS_PUBLICATION_NOTE_V1.md</div>
+<div class="band priv">RESTRICTED -- DO NOT PUBLISH. Deferred work, internal paths and owner decisions in progress. Local use only. See docs/reports/REPORTS_PUBLICATION_NOTE_V1.md</div>
 <h1>Open Items and R Backlog</h1>
 <div class="sub">The two advisories the pre-push gate prints, as of <b>{e(today)}</b>.
 Generated from <code>coordination/OPEN_ITEMS.md</code> and

@@ -56,4 +56,13 @@ inline std::string fit(std::string s, int w, bool right_align = false)
     return s;
 }
 
+// At least `w` cells: like std::setw with std::left, never cut.
+inline std::string pad(std::string s, int w)
+{
+    const std::size_t want = w < 0 ? 0 : static_cast<std::size_t>(w);
+    const std::size_t have = width(s);
+    if (have < want) s.append(want - have, ' ');
+    return s;
+}
+
 } // namespace cli::cells

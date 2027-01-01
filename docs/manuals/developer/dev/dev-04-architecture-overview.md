@@ -70,6 +70,16 @@ Documentation seams
   HELP, META, CMDHELPCHK, SelfDoc, diagrams, manuals, website
 ```
 
+## Application map
+
+What each application is used for, what it could be used for, and which outside
+programs connect to it is charted on the website's Application Map
+(`/products/application-map`; source `content/products/application-map.mdx` and
+`config/application-map.json` on the site branch). Every mark is working now,
+could be used, or needs building, and says what it rests on. This manual does not
+repeat the marks. The chapters behind them are DEV-05, DEV-13, DEV-22, DEV-37,
+DEV-38, DEV-41, DEV-44, DEV-47 and DEV-48.
+
 ## Workbench rule
 
 GUI, TUI, and browser-like workbench layers must not invent their own

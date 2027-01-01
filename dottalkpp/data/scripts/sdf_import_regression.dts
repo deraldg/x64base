@@ -1,0 +1,103 @@
+; ============================================================
+; SDF_IMPORT -- fixed-width files out and in (2026-12-31 PT, AIF-206)
+;
+; WHY THIS EXISTS. EXPORT ... SDF gave an I, B or Y field the bytes it takes in
+; the record, so 1234567 left as 1234 and 123456.78 as 23456.78, and EXPORT said
+; the row was written. Nothing read SDF back, so nothing noticed.
+;
+; THE RULES. Each field gets the room its text needs. IMPORTSQL FILE ... FORMAT
+; SDF takes the same places from the open table, or the places it is given:
+; (BOOK 1-6, TITLE 7-24), from 1, both ends included. All or nothing.
+;
+;   SI_T1..T3  the table out and in again (the grader also compares the bytes)
+;   SI_T4..T6  a file with named places, CR LF, an empty line and a DOS end mark
+;   SI_T7..T13 refusals; the table keeps the rows it had
+;
+; Fixture systems/sdfimport_fixture; tables erased at both ends. Mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/sdfimport_fixture/dbf
+SET PATH INDEXES systems/sdfimport_fixture/dbf
+SET PATH LMDB systems/sdfimport_fixture/dbf
+ERASE SDO CONFIRM
+ERASE SDI CONFIRM
+ERASE SDB CONFIRM
+ERASE SDK CONFIRM
+
+FORMULA "SDFIMPORT-BEGIN"
+CREATE X64 SDO (A C(4), I1 I, N1 N(8,2), D1 D, L1 L, B1 B, Y1 Y, T1 T, C2 C(2))
+CLOSE
+CREATE X64 SDI (A C(4), I1 I, N1 N(8,2), D1 D, L1 L, B1 B, Y1 Y, T1 T, C2 C(2))
+CLOSE
+CREATE X64 SDB (BOOK C(6), TITLE C(18), PRICE N(7,2) NULL, NOTE M)
+CLOSE
+CREATE X64 SDK (ID N(6,0), TXT C(8))
+CLOSE
+SELECT 1
+USE SDO
+APPEND BLANK
+REPLACE A WITH " ab"
+REPLACE I1 WITH -2147483648
+REPLACE N1 WITH -12.5
+REPLACE D1 WITH CTOD("12/31/2026")
+REPLACE L1 WITH .T.
+REPLACE B1 WITH -1234.5678
+REPLACE Y1 WITH -922337203685477.5807
+REPLACE T1 WITH "20261231131415"
+APPEND BLANK
+APPEND BLANK
+REPLACE A WITH "zz"
+REPLACE I1 WITH 1234567
+REPLACE B1 WITH 1234.5678
+REPLACE Y1 WITH 123456.78
+EXPORT TO tmp/sdfi_out.sdf SDF
+CLOSE
+USE SDI
+IMPORTSQL FILE tmp/sdfi_out.sdf TO SDI FORMAT SDF
+GO BOTTOM
+? "SI_T1_wide_values_come_back:" + (I1 = 1234567 .AND. B1 = 1234.5678 .AND. Y1 = 123456.78)
+? "SI_T2_row_of_blanks_comes_back:" + (RECCOUNT() = 3)
+GO TOP
+? "SI_T3_other_types_come_back:" + (A = " ab" .AND. N1 = -12.5 .AND. DTOS(D1) = "20261231" .AND. L1)
+EXPORT TO tmp/sdfi_back.sdf SDF
+CLOSE
+USE SDB
+IMPORTSQL FILE systems/sdfimport_fixture/BOOKS.DAT TO SDB FORMAT SDF (BOOK 1-6, TITLE 7-24, PRICE 25-31, - 32) NULL AS ''
+GO TOP
+? "SI_T4_named_places_load:" + (RECCOUNT() = 3 .AND. BOOK = "B00001" .AND. ALLTRIM(TITLE) = "Dune" .AND. PRICE = 9.5)
+GO 2
+? "SI_T5_leading_spaces_of_text_kept:" + (LEFT(TITLE, 3) = "  E" .AND. PRICE = 12)
+GO 3
+? "SI_T6_short_line_and_blank_cell_null:" + (ALLTRIM(TITLE) = "Ulysses" .AND. ISNULL(PRICE))
+IMPORTSQL FILE systems/sdfimport_fixture/STRAY.DAT TO SDB FORMAT SDF (BOOK 1-6, TITLE 7-18, PRICE 25-31)
+? "SI_T7_text_nobody_named_refused:" + (RECCOUNT() = 3)
+IMPORTSQL FILE systems/sdfimport_fixture/BADNUM.DAT TO SDB FORMAT SDF (BOOK 1-6, TITLE 7-24, PRICE 25-31)
+? "SI_T8_bad_value_on_line_2_imports_nothing:" + (RECCOUNT() = 3)
+IMPORTSQL FILE systems/sdfimport_fixture/BOOKS.DAT TO SDB FORMAT SDF (BOOK 1-6, TITLE 6-24, PRICE 25-31, - 32)
+? "SI_T9_overlap_refused:" + (RECCOUNT() = 3)
+IMPORTSQL FILE systems/sdfimport_fixture/BOOKS.DAT TO SDB FORMAT SDF (BOOK 1-6, TITEL 7-24, PRICE 25-31, - 32)
+? "SI_T10_unknown_name_refused:" + (RECCOUNT() = 3)
+IMPORTSQL FILE systems/sdfimport_fixture/BOOKS.DAT TO SDB FORMAT SDF (BOOK 0-6, TITLE 7-24, PRICE 25-31, - 32)
+IMPORTSQL PREVIEW systems/sdfimport_fixture/BOOKS.DAT FORMAT SDF
+? "SI_T11_unreadable_places_refused:" + (RECCOUNT() = 3)
+IMPORTSQL FILE systems/sdfimport_fixture/BOOKS.DAT TO SDB FORMAT SDF
+? "SI_T12_memo_without_places_refused:" + (RECCOUNT() = 3)
+CLOSE
+USE SDK
+SET UNIQUE FIELD ID PRIMARY
+IMPORTSQL FILE systems/sdfimport_fixture/KEYED.DAT TO SDK FORMAT SDF (ID 1-6, TXT 7-14)
+? "SI_T13_primary_key_refused:" + (RECCOUNT() = 0)
+CLOSE
+FORMULA "SDFIMPORT-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/sdfimport_fixture/dbf
+SET PATH INDEXES systems/sdfimport_fixture/dbf
+SET PATH LMDB systems/sdfimport_fixture/dbf
+ERASE SDO CONFIRM
+ERASE SDI CONFIRM
+ERASE SDB CONFIRM
+ERASE SDK CONFIRM

@@ -59,7 +59,7 @@
 #include "expr/sql_normalize.hpp"
 #include <cctype>
 #include <cmath>
-#include <iostream>
+#include "cli/command_output.hpp"
 #include <sstream>
 #include <string>
 #include <vector>
@@ -236,16 +236,7 @@ static bool parse_set_list(const std::string& src, std::vector<Assign>& out){
 
 static void print_update_usage_contract()
 {
-    std::cout
-        << "Usage:\n"
-        << "  UPDATE USAGE\n"
-        << "  UPDATE SET <field>=<value>[, ...] [WHERE <expr>]\n"
-        << "Examples:\n"
-        << "  UPDATE SET GPA=3.5 WHERE SID = 1001\n"
-        << "  UPDATE SET MAJOR=\"CSCI\" WHERE MAJOR = \"CS\"\n"
-        << "Notes:\n"
-        << "  - UPDATE USAGE does not require an open table.\n"
-        << "  - UPDATE mutates table data; use WHERE intentionally.\n";
+    cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlUpdateUsageText);
 }
 
 static bool update_usage_contract(std::string tok)
@@ -277,21 +268,33 @@ void cmd_SQL_UPDATE(xbase::DbArea& A, std::istringstream& iss){
         }
     }
 
-    if(!A.isOpen()){ std::cout<<"No file open\n"; return; }
+    if(!A.isOpen()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlDmlNoFile);
+        return;
+    }
 
     std::string rest; std::getline(iss, rest); rest = dt_trim(rest);
-    if(rest.empty()){ std::cout<<"UPDATE syntax: UPDATE SET f=v[,..] [WHERE expr]\n"; return; }
+    if(rest.empty()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlUpdateSyntax);
+        return;
+    }
 
     std::string setPart = rest, wherePart;
     auto U = up(rest);
     auto wpos = U.find("WHERE ");
     if(wpos!=std::string::npos){ setPart = dt_trim(rest.substr(0,wpos)); wherePart = dt_trim(rest.substr(wpos+6)); }
 
-    if(up(setPart).rfind("SET ",0)!=0){ std::cout<<"UPDATE: expected SET\n"; return; }
+    if(up(setPart).rfind("SET ",0)!=0) {
+        cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlUpdateExpectedSet);
+        return;
+    }
     setPart = dt_trim(setPart.substr(4));
 
     std::vector<Assign> assigns;
-    if(!parse_set_list(setPart, assigns)){ std::cout<<"UPDATE: bad SET list\n"; return; }
+    if(!parse_set_list(setPart, assigns)) {
+        cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlUpdateBadSet);
+        return;
+    }
 
     auto defs = A.fields();
     auto idx_of = [&](const std::string& upname)->int{
@@ -312,17 +315,24 @@ void cmd_SQL_UPDATE(xbase::DbArea& A, std::istringstream& iss){
         writes.reserve(assigns.size());
         for(const auto& a: assigns){
             int idx = idx_of(a.field);
-            if(idx<0){ std::cout<<"UPDATE: unknown field "<<a.field<<"\n"; return; }
+            if(idx<0) {
+                cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlDmlUnknownField,
+                    {{"field", a.field}});
+                return;
+            }
             writes.emplace_back(idx, a.value);
         }
         std::string gate_err;
         if(!xbase::cli::gateFieldWrites(A, writes, &gate_err, nullptr)){
-            std::cout<<"UPDATE: "<<gate_err<<"\n"; return;
+            cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlDmlDetail,
+                {{"detail", gate_err}});
+            return;
         }
     }
 
     if(const std::string bad = sqlmini::unknown_field(A, wherePart); !bad.empty()){
-        std::cout<<"UPDATE: refused -- unknown field "<<bad<<" in WHERE; nothing was written.\n"; return;
+        cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlUpdateWhereField, {{"field", bad}});
+        return;
     }
 
     // FIND THE ROWS FIRST, THEN WRITE (DQ-0149 K3 second part). The rows the
@@ -349,22 +359,41 @@ void cmd_SQL_UPDATE(xbase::DbArea& A, std::istringstream& iss){
         dottalk::keys::KeyRefusal refusal;
         std::string kerr;
         if(!dottalk::keys::check_writes(A, rw, key_changes, refusal, kerr)){
-            std::cout<<"UPDATE: "<<(kerr.empty() ? refusal.message() : ("the key check could not run: " + kerr))<<"\n";
+            if (kerr.empty()) {
+                cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlDmlDetail,
+                    {{"detail", refusal.message()}});
+            } else {
+                cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlDmlKeyCheck,
+                    {{"detail", kerr}});
+            }
             return;
         }
     }
     for(const auto r: hits){
-        if(!A.gotoRec64(r) || !A.readCurrent()){ std::cout<<"UPDATE: could not read rec "<<r<<"\n"; return; }
+        if(!A.gotoRec64(r) || !A.readCurrent()) {
+            cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlUpdateRead,
+                {{"recno", std::to_string(r)}});
+            return;
+        }
         for(const auto& a: assigns){
             int idx = idx_of(a.field);
-            if(idx<0){ std::cout<<"UPDATE: unknown field "<<a.field<<"\n"; return; }
+            if(idx<0) {
+                cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlDmlUnknownField,
+                    {{"field", a.field}});
+                return;
+            }
             A.set(idx, a.value);
         }
-        if(!A.writeCurrent()){ std::cout<<"UPDATE: write failed at rec "<<A.recno()<<"\n"; return; }
+        if(!A.writeCurrent()) {
+            cli::cmdout::print_prefixed_message("UPDATE", dottalk::helpdata::MessageId::SqlUpdateWrite,
+                {{"recno", std::to_string(A.recno())}});
+            return;
+        }
         ++touched;
     }
     dottalk::keys::index_after_write(A, key_changes);
-    std::cout<<touched<<" row(s) updated (scanned "<<scanned<<")\n";
+    cli::cmdout::print_message(dottalk::helpdata::MessageId::SqlUpdateCount,
+        {{"count", std::to_string(touched)}, {"scanned", std::to_string(scanned)}});
 }
 
 

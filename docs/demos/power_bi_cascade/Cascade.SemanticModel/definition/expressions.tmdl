@@ -1,0 +1,21 @@
+expression DSN = "x64base_cascade_lmdb" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: c274bb59-90ec-55f3-92d4-793b374e2556
+
+	annotation PBI_ResultType = Text
+
+expression CascadeTable =
+		(tableName as text, spec as list) as table =>
+		let
+		    Source = Odbc.DataSource("dsn=" & DSN, [HierarchicalNavigation = false]),
+		    Data = Table.SelectRows(Source, each [Name] = tableName){0}[Data],
+		    Kept = Table.SelectColumns(Data, List.Transform(spec, each _{0})),
+		    Clean = (v) => if v = null or (v is text and Text.Trim(v) = "") then null else if v is text then Text.Trim(v) else v,
+		    AsInt = (v) => Int64.From(Clean(v)),
+		    AsNumber = (v) => Currency.From(Clean(v)),
+		    AsDate = (v) => let c = Clean(v) in if c is text then Date.FromText(c, [Format = "yyyy-MM-dd", Culture = "en-US"]) else Date.From(c),
+		    Rule = (kind as text) => if kind = "int" then {AsInt, Int64.Type} else if kind = "number" then {AsNumber, Currency.Type} else if kind = "date" then {AsDate, type date} else {Clean, type text},
+		    Typed = Table.TransformColumns(Kept, List.Transform(spec, each {_{0}} & Rule(_{1})))
+		in
+		    Typed
+	lineageTag: 16aac4ef-c329-568c-a9fe-4d4fb75b9af1
+

@@ -1,0 +1,94 @@
+table 'AR Invoices'
+	lineageTag: 791ffd59-31df-5b32-9305-300bf8d03e8a
+
+	measure 'Customers owe' = CALCULATE(SUM('AR Invoices'[Total amount]) - SUM('AR Invoices'[Amount paid]), KEEPFILTERS('AR Invoices'[Status] IN {"OPEN", "PARTIAL"}))
+		formatString: #,0.00
+		lineageTag: da3465db-08c0-5b88-b777-179c741500e3
+
+	measure 'Open customer invoices' = CALCULATE(COUNTROWS('AR Invoices'), KEEPFILTERS('AR Invoices'[Status] IN {"OPEN", "PARTIAL"}))
+		formatString: #,0
+		lineageTag: 781ee67c-6ef2-5feb-af9c-6457b6d9a657
+
+	column 'AR invoice ID'
+		dataType: int64
+		isHidden
+		isKey
+		formatString: 0
+		lineageTag: 1bc1defa-948c-53bf-9472-c78b6ccd5eaa
+		summarizeBy: none
+		sourceColumn: AR_Invoice_ID
+
+	column 'Customer ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 1449e660-58b9-5e1e-a76f-cd3dcf075d01
+		summarizeBy: none
+		sourceColumn: Customer_ID
+
+	column 'Invoice number'
+		dataType: string
+		lineageTag: 816f0499-5324-5bed-8b28-29b9008bcf92
+		summarizeBy: none
+		sourceColumn: Invoice_Number
+
+	column 'Invoice date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 41bdbb3f-c1d8-522d-8571-c4c1daab1c40
+		summarizeBy: none
+		sourceColumn: Invoice_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Due date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 57a37491-bc02-5d56-8274-a71b9d0af150
+		summarizeBy: none
+		sourceColumn: Due_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Total amount'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 221dc04e-bbe1-5d07-b2a9-2cdd86a031d8
+		summarizeBy: none
+		sourceColumn: Total_Amount
+
+	column 'Amount paid'
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: c0fab248-8c1d-5c80-99c1-e34287479ac6
+		summarizeBy: none
+		sourceColumn: Amount_Paid
+
+	column Status
+		dataType: string
+		lineageTag: 5184fd1a-0b18-5089-9bfc-d35a9c7dbb7d
+		summarizeBy: none
+		sourceColumn: Status
+
+	column 'SO ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 91c9a108-8ed2-5207-b2c3-05c0e567603e
+		summarizeBy: none
+		sourceColumn: SO_ID
+
+	column 'Days past due' = INT(TODAY() - 'AR Invoices'[Due date])
+		dataType: int64
+		formatString: 0
+		lineageTag: 4840f7ff-f2a8-5691-a3cd-c3051c86b3d2
+		summarizeBy: none
+
+	partition 'AR Invoices' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_AR_Invoices", {{"AR_Invoice_ID", "int"}, {"Customer_ID", "int"}, {"Invoice_Number", "text"}, {"Invoice_Date", "date"}, {"Due_Date", "date"}, {"Total_Amount", "number"}, {"Amount_Paid", "number"}, {"Status", "text"}, {"SO_ID", "int"}})
+				in
+				    Rows
+

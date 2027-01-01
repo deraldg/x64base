@@ -710,6 +710,9 @@ if(TARGET xbase)
     # AIF-177, WM-11: journal replay now mints a SQL-inserted row's keys as
     # APPEND does, through row_key_plan.cpp, which reads the unique registry.
     ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
+    # Shared APPEND key diagnostics use the shell-free catalog router.
+    ${CMAKE_SOURCE_DIR}/src/cli/table_core_output.cpp
+    ${CMAKE_SOURCE_DIR}/src/help/helpdata_messages.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
     # AIF-184 P4: unique_registry.cpp asks the table's database for its
     # UNIQUE fields (rules::unique_fields_for_area, rule_catalog.cpp).
@@ -723,6 +726,21 @@ if(TARGET xbase)
   )
   add_test(NAME dottalkpp_journal_version_gate_test
            COMMAND dottalkpp_journal_version_gate_test)
+
+  # Recovery puts each new row of a killed COMMIT in the table once (TBJ5).
+  # The same sources as the test above, taken from it so there is one list.
+  get_target_property(_journal_sources dottalkpp_journal_version_gate_test SOURCES)
+  list(FILTER _journal_sources EXCLUDE REGEX "test_journal_version_gate\\.cpp$")
+  add_executable(dottalkpp_journal_insert_once_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_journal_insert_once.cpp ${_journal_sources})
+  target_link_libraries(dottalkpp_journal_insert_once_test PRIVATE xbase memo)
+  target_include_directories(dottalkpp_journal_insert_once_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/src/cli
+  )
+  add_test(NAME dottalkpp_journal_insert_once_test
+           COMMAND dottalkpp_journal_insert_once_test)
 endif()
 
 # ---- The multi-area commit group log (AIF-160) ------------------------------
@@ -747,6 +765,9 @@ if(TARGET xbase)
     ${CMAKE_SOURCE_DIR}/src/common/path_state.cpp
     # AIF-177, WM-11: table_state.cpp mints keys on replay (row_key_plan.cpp).
     ${CMAKE_SOURCE_DIR}/src/cli/row_key_plan.cpp
+    # Shared APPEND key diagnostics use the shell-free catalog router.
+    ${CMAKE_SOURCE_DIR}/src/cli/table_core_output.cpp
+    ${CMAKE_SOURCE_DIR}/src/help/helpdata_messages.cpp
     ${CMAKE_SOURCE_DIR}/src/cli/unique_registry.cpp
     # AIF-184 P4: unique_registry.cpp asks the table's database for its
     # UNIQUE fields (rules::unique_fields_for_area, rule_catalog.cpp).

@@ -63,7 +63,8 @@ Every feed contains:
   lane; registration does not transfer ownership to the Portal.
 - `evidence` -- `planned`, `source-evidenced`, or `runtime-proven`, plus proof
   artifacts where required.
-- `sensitivity` -- `public`, `internal`, or `restricted`.
+- `sensitivity` -- `public`, `internal`, or `restricted`. The report marks in
+  `labtalk/registries/portal.yaml` use the same three words (R155, 213.6).
 - `derived_from` -- feed-to-feed lineage edges.
 - `consumers` -- named readers and their visibility.
 - `freshness` -- the event that makes the record require revalidation.
@@ -104,7 +105,7 @@ Sensitivity flows toward equal or more restricted consumers only:
 `public -> internal -> restricted`
 
 An internal or restricted feed cannot name a public consumer unless a separate
-public projection feed performs the redaction and declares the private feed in
+public projection feed performs the redaction and declares the restricted feed in
 `derived_from`.
 
 ## Freshness policies

@@ -1,0 +1,41 @@
+approve and {me} in a solution, Linux cloud container, 2027-01-01 UTC (AIF-120)
+
+$ ./solution.run.sh shared_purse --check
+Shared purse: 2 tables kept, 3 input forms, 6 reasons to refuse, 1 outputs, 13 cases
+  drawn  dottalkpp/data/systems/solutions/shared_purse/app/diagrams.html
+  ok    PEOPLE starts with 4 rows
+  ok    REQUESTS starts with 1 rows
+  ok    output OPEN can be asked: 1 rows
+  ok    choices OPEN can be asked: 1 rows
+  ok    choices AGREED can be asked: 0 rows
+  ok    case 1: P1 does ASK Coffee, 400: refused. 300 is the most for one request
+  ok    case 2: P1 does ASK Coffee, 20: done. Request 2 waits for somebody's yes By Ana Example (practice, no sign-in)
+  ok    case 3: P3 does PAY 2: refused. Nobody has agreed to it yet
+  ok    case 4: P1 does AGREE 1: refused. Only the board can agree
+  ok    case 5: P2 does AGREE 1: refused. You asked for it yourself, so somebody else must approve it
+  ok    case 6: P3 does AGREE 1: done. Sheet music, 48.50: agreed By Cora Example (practice, no sign-in)
+  ok    case 7: P2 does AGREE 1: refused. Somebody approved it already
+  ok    case 8: P2 does AGREE 2: done. Coffee, 20.00: agreed By Ben Example (practice, no sign-in)
+  ok    case 9: OPEN shows REQUEST 1, NAME is Ben Example, YES is Cora Example, PAID is empty
+  ok    case 10: P2 does PAY 1: refused. Only the treasurer pays
+  ok    case 11: P3 does PAY 1: done. 48.50 for Sheet music is paid By Cora Example (practice, no sign-in)
+  ok    case 12: P3 does PAY 1: refused. It was paid already
+  ok    case 13: OPEN shows REQUEST 1, PAID is today
+All went as expected
+
+$ python3 test_solution.py -v WhoIsWho Mistakes.test_a_yes_that_proves_nothing_is_named
+test_nobody_plays_somebody_in_a_real_app (__main__.WhoIsWho.test_nobody_plays_somebody_in_a_real_app) ... ok
+test_the_account_of_the_computer_says_who (__main__.WhoIsWho.test_the_account_of_the_computer_says_who) ... ok
+test_this_computer_gives_an_account (__main__.WhoIsWho.test_this_computer_gives_an_account) ... ok
+test_a_yes_that_proves_nothing_is_named (__main__.Mistakes.test_a_yes_that_proves_nothing_is_named)
+Ways in which the person who asks could also approve, or write somebody else's yes. ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.203s
+
+OK
+
+$ the app's own program, on a copy of its data, outside practice. The account on this machine is root, and the row of Cora has it. Each request also holds a forged line me=P1
+real     '' AGREE -> OK / Sheet music, 48.50: agreed / By Cora Example (the account root) /  / 
+real     'P2' AGREE -> NO / Not done: Somebody approved it already / Nothing was written. / 
+real     '' PAY -> OK / 48.50 for Sheet music is paid / By Cora Example (the account root) /  / 

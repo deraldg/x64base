@@ -21,8 +21,10 @@ from collections import namedtuple
 import uidef
 
 Page = namedtuple('Page', 'id caption tabs')
-Tab = namedtuple('Tab', 'id caption alias children editable')
-Child = namedtuple('Child', 'id caption alias editable', defaults=(False,))
+# note: a line above the master's list; '' = none. buttons: (input form, caption, what it does), above the list too.
+# share: how the height is shared between the list and the lists below it. view: as in Report.
+Tab = namedtuple('Tab', 'id caption alias children editable note buttons share view', defaults=('', (), (3, 2), ''))
+Child = namedtuple('Child', 'id caption alias editable view', defaults=(False, ''))
 # view: the SOURCE View line the grid runs; '' = the rows saved in the table.
 Report = namedtuple('Report', 'id caption alias view')
 
@@ -40,13 +42,14 @@ def write(stem, title, source_file, source, pages, reports, rows=(100, 50)):
         if origin:
             out[-1]['ORIGIN'] = uidef.props(list(origin))
 
-    def grid(oid, parent, ordinal, alias, caption, limit, weight, editable=False, view=''):
+    def grid(oid, parent, ordinal, alias, caption, limit, weight, editable=False, view='', fit=False):
         obj(oid, parent, 'grid', ordinal, binding='%s.*' % alias,
             pairs=[('Caption', '"%s"' % caption), ('RowLimit', str(limit)),
                    ('Order', '"physical"'),
                    ('ReadOnly', '.F.' if editable else '.T.'),
                    ('Weight', str(weight)), ('Fill', '.T.')] +
-                  ([('View', '"%s"' % view)] if view else []))
+                  ([('View', '"%s"' % view)] if view else []) +
+                  ([('Fit', '.T.')] if fit else []))
 
     obj('F1', '', 'form', 1, flow='column', pairs=[('Caption', '"%s"' % title)],
         origin=[('ORIGIN_WIDTH', '1280'), ('ORIGIN_HEIGHT', '760'), ('ORIGIN_SCALE', 'px')])
@@ -59,16 +62,24 @@ def write(stem, title, source_file, source, pages, reports, rows=(100, 50)):
         for t, tab in enumerate(page.tabs, 1):
             tp = '%sT%d' % (mp, t)
             obj(tab.id, mp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % tab.caption)])
-            grid(tp + 'G0', tab.id, 1, tab.alias, tab.caption, rows[0], 3, editable=tab.editable)
+            if tab.note:
+                obj(tp + 'L', tab.id, 'label', 1, pairs=[('Caption', '"%s"' % tab.note)])
+            if tab.buttons:
+                obj(tp + 'B', tab.id, 'panel', 1 + bool(tab.note), flow='row')
+                for k, (form, says, does) in enumerate(tab.buttons, 1):
+                    obj('%sB%d' % (tp, k), tp + 'B', 'button', k, pairs=[
+                        ('Caption', '"%s"' % says), ('Action', 'work.form'), ('Target', form), ('Message', '"%s"' % does)])
+            above = bool(tab.note) + bool(tab.buttons)
+            grid(tp + 'G0', tab.id, 1 + above, tab.alias, tab.caption, rows[0], tab.share[0], editable=tab.editable, view=tab.view, fit=bool(tab.view))
             # Children as tabs below the master (a wxListCtrl sizes to its
             # columns, so three side by side overlapped -- measured 2026-12-17).
             # The generator's drill scope is page ancestry, so a child on a
             # sub-tab still follows the master's clicked row.
             if tab.children:
-                obj(tp + 'C', tab.id, 'pageset', 2, pairs=[('Weight', '2'), ('Fill', '.T.')])
+                obj(tp + 'C', tab.id, 'pageset', 2 + above, pairs=[('Weight', str(tab.share[1])), ('Fill', '.T.')])
                 for k, c in enumerate(tab.children, 1):
                     obj(c.id, tp + 'C', 'page', k, flow='column', pairs=[('Caption', '"%s"' % c.caption)])
-                    grid('%sG%d' % (tp, k), c.id, 1, c.alias, c.caption, rows[1], 1, editable=c.editable)
+                    grid('%sG%d' % (tp, k), c.id, 1, c.alias, c.caption, rows[1], 1, editable=c.editable, view=c.view, fit=bool(c.view))
 
     rp = 'M%d' % (len(pages) + 1)
     obj(reports.id, 'PS', 'page', len(pages) + 1, flow='column', pairs=[('Caption', '"%s"' % reports.caption)])

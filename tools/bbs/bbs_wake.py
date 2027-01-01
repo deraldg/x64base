@@ -116,6 +116,8 @@ def waits_on_us(m: dict, thread: list[dict], me: str) -> bool | None:
     body = m["body"]
     if any(t["by"].lower() == me.lower() and t["id"] > m["id"] for t in thread):
         return False                                        # answered already
+    if agents.AUTO_ACK in body:                             # Codex's automatic run: its answer counts, a bare note not
+        return bool(body.split(agents.AUTO_ACK, 1)[1].strip(" ."))
     if len(body) <= 160 and ACK.match(body) and "?" not in body and "please" not in body.lower():
         return False
     opens = OPENS_TO.match(body)

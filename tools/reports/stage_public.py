@@ -22,8 +22,10 @@ WHY THIS EXISTS
   REGENERATION means the registry actually governs what ships.
 
 WHAT IS AND IS NOT WITHHELD
-  Withheld: anything marked `sensitivity: private` in labtalk/registries/portal.yaml --
-  currently the BBS access report (an authentication-surface map) and the rulings report.
+  Withheld: any report not marked `sensitivity: public` or `internal` in
+  labtalk/registries/portal.yaml, a missing or misspelled mark included -- for example the
+  BBS access report (an authentication-surface map) and the rulings report. The build skips
+  them; this script checks again and stages nothing if one got through.
   NOT withheld: board.worklog and the RUN=AIPR- agent handoffs. This is an alpha
   open-source project and the agent-coordination surface is the point of the BBS lane
   being visible at all. Per-board redaction, if ever needed, is registry-driven via
@@ -55,6 +57,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from report_sensitivity import load_marks, why_withheld  # noqa: E402
 
 # Content that must never reach the published copy. Deliberately short: each entry is a
 # thing we have a concrete reason to withhold, not a guess.
@@ -126,7 +131,10 @@ def main():
 
         # 2. Guards. Fail loudly rather than publish something sensitive.
         leaks = []
+        marks = load_marks(root)
         for f in produced:
+            if f.suffix.lower() == '.html' and why_withheld(marks, f.name):
+                leaks.append("%s present -- %s" % (f.name, why_withheld(marks, f.name)))
             if f.name in FORBIDDEN:
                 leaks.append("%s present -- %s" % (f.name, FORBIDDEN[f.name]))
             if f.suffix.lower() not in ('.html', '.css', '.js', '.md'):

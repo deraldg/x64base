@@ -1,0 +1,25 @@
+Form_ID,Ordinal,Field,Caption,Kind,Choices,Take,Preset,Needed,Help
+PLAN,0,,Make a supply plan,,,,Make the plan,,"Works out what to make and buy from the stock, the open orders and a forecast. Nothing is ordered yet."
+PLAN,10,FORECAST,Forecast,choice,C_Forecasts,Forecast_ID,,Y,
+PLAN,20,DAY,First day,date,,,,,Leave it empty for the forecast's first day
+PLAN,30,AHEAD,Days ahead,number,,,,,Leave it empty to plan to the end of the forecast
+PLAN,40,NAME,Name,text,,,,,Leave it empty for its first day
+ORDER,0,,Turn a planned order into a real one,,,,Order it,,"What we buy becomes a purchase order to the vendor we prefer. What we make becomes a work order, with its materials and operations."
+ORDER,10,PLANNED,Planned order,choice,C_Planned,Planned_Order_ID,,Y,Only the newest plan's orders are here
+ORDER,20,DAY,Day,date,,,,,Leave it empty for the day the plan says
+SEND,0,,Send goods to another warehouse,,,,They have left,,Takes the goods off one warehouse's stock. They are on no shelf until they arrive.
+SEND,10,FROM,From,choice,C_Warehouses,,,Y,
+SEND,20,TO,To,choice,C_Warehouses,,,Y,
+SEND,30,PART1,What,choice,C_Goods,,,Y,
+SEND,40,QTY1,How many,number,,,,Y,
+SEND,50,PART2,And,choice,C_Goods,,,,
+SEND,60,QTY2,How many,number,,,,,
+SEND,70,PART3,And,choice,C_Goods,,,,
+SEND,80,QTY3,How many,number,,,,,
+SEND,90,DAY,Day they leave,date,,,,Y,
+SEND,100,ARRIVE,Day they arrive,date,,,,,Leave it empty for the day after
+SEND,110,CARRIER,Carried by,choice,C_Carriers,,,,"With a carrier, a load is written too"
+SEND,120,FREIGHT,Freight,number,,,,,"What the carrier asks for it, in dollars"
+ARRIVED,0,,Goods have arrived,,,,They are here,,Puts all of a transfer on the shelves of the warehouse it was sent to.
+ARRIVED,10,TRANSFER,Transfer,choice,C_On_The_Way,Transfer_ID,,Y,
+ARRIVED,20,DAY,Day,date,,,,,Leave it empty for the day they were expected

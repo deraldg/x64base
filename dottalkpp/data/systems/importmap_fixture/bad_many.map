@@ -1,0 +1,5 @@
+[FILE]
+FORMAT=CSV
+LEFT OUT=title
+[COLUMNS]
+LENT=town

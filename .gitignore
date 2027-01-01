@@ -78,6 +78,9 @@ DartConfiguration.tcl
 /dottalkpp/data/systems/cascade_erp/app/data/
 /dottalkpp/data/systems/cascade_erp/app/client/
 /dottalkpp/data/systems/cascade_erp/app/data.old-*/
+/dottalkpp/data/systems/cascade_erp/v2/data/
+/dottalkpp/data/systems/cascade_erp/v2/client/
+/dottalkpp/data/systems/cascade_erp/v2/data.old-*/
 /dottalkpp/data/systems/student_app/data/
 /dottalkpp/data/systems/student_app/client/
 /dottalkpp/data/systems/student_app/data.old-*/
@@ -98,6 +101,10 @@ DartConfiguration.tcl
 /dottalkpp/data/systems/s4style_erp/app/data/
 /dottalkpp/data/systems/s4style_erp/app/client/
 /dottalkpp/data/systems/s4style_erp/app/data.old-*/
+# everything solution.py makes from solution.yaml
+/dottalkpp/data/systems/solutions/*/app/
+# a real customer's old files stay on the machine they were given to
+/dottalkpp/data/systems/solutions/*/private/
 /dottalkpp/data/lms/
 /dottalkpp/data/m365/
 /dottalkpp/data/logfile.txt

@@ -1,0 +1,46 @@
+IMPORTSQL MAP: somebody else's file by a map file
+Date (UTC): 2026-12-31
+Platform: cloud container, Linux, GCC, LMDB index mode
+Tree: deraldg/x64base development @ 0d502b92c with this change added
+
+== REGRESSION RUN IMPORT_MAP
+  Rows that would be imported: 3. Nothing was imported.
+IM_T1_check_writes_nothing:.T.
+  Rows imported: 3
+IM_T2_places_days_and_cents:.T.
+IM_T3_code_page_437_became_utf8:.T.
+IM_T4_code_changed_and_fixed_word:.T.
+IM_T5_no_day_is_null:.T.
+  Rows imported: 3
+IM_T6_quotes_comma_and_century:.T.
+IM_T7_empty_word_and_next_century:.T.
+IM_T8_minus_at_the_end:.T.
+  Rows imported: 2
+IM_T9_no_line_of_names:.T.
+  Rows imported: 2
+IM_T10_ndjson_with_a_null:.T.
+  Rows imported: 2
+  Rows imported: 2
+IM_T11_sqlite_table:.T.
+  the file also has price, town. Give each a field under [COLUMNS], or name it in LEFT OUT. Nothing was imported.
+  line 2, day: '02/30/2026' is no day written as MM/DD/YYYY. Nothing was imported.
+  line 2, price: '1.505' has 3 decimals, and FINE holds 2. Nothing was imported.
+  line 2, town: this is not UTF-8. Older Windows files often need ENCODING=WINDOWS-1252, and DOS files CP437 or CP850. Nothing was imported.
+  the map file says 2 rows, and the file has 1. Nothing was imported.
+  the map file says FINE adds up to 1.51, and the file has 1.5. Nothing was imported.
+  DATES is written with YYYY, MM and DD, such as MM/DD/YYYY. For a year of two digits, YY, CENTURY says which hundred years. Nothing was imported.
+  map file, line 3: [FILE] has no DATE. Nothing was imported.
+  there is no map file systems/importmap_fixture/none.map. Nothing was imported.
+IM_T12_nothing_refused_came_in:.T.
+IM_T13_primary_key_refused:.T.
+TRUE MARKERS IMPORT_MAP: PASS -- 13 exact marker(s), all true and in order.
+  IMPORT_MAP: PASS
+
+== The same with one map file's total made to agree on purpose (1.51 to 1.50), so that a file loads that should be refused
+IM_T12_nothing_refused_came_in:.F.
+IMPORT_MAP: FAIL
+
+== Against another reader: 100,000 made-up members, semicolons, quoted names with separators and quotes, UTF-8, days as M/D/YYYY,
+   amounts as $1,234.50 and -12.5, n/a for none, codes changed
+The solution files' Python reader (solution_import.py) and IMPORTSQL MAP LOAD read the same file. The engine's table was
+exported as JSON and compared value by value, amounts as decimals: 100000 rows and 100000 rows, 0 differ.

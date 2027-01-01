@@ -103,7 +103,9 @@ manager: the **Microsoft ODBC Driver Manager** (`odbc32`, part of Windows) on Wi
 copied) elsewhere. Drivers it is tested with are used, not shipped: the **SQLite ODBC driver** by
 Christian Werner (BSD-style license, `www.ch-werner.de/sqliteodbc`), the **Microsoft Access Database
 Engine** and **Microsoft ODBC Driver for SQL Server**. The test data is **Chinook** by Luis Rocha (MIT,
-`github.com/lerocha/chinook-database`). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
+`github.com/lerocha/chinook-database`). In the other direction, **Power BI Desktop** (Microsoft) read x64base
+tables through the x64base ODBC driver on 2026-12-30; it is used as a client, not shipped (`docs/manuals/user/odbc.md`,
+"Clients measured"). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
 
 **DuckDB** (MIT, Stichting DuckDB Foundation and contributors, `github.com/duckdb/duckdb`, `duckdb.org`) --
 the analytical database behind the optional `DUCKDB` command, and the independent check on `SQLSEL` in the
@@ -164,6 +166,29 @@ used, and "Rushmore" is used only to name the technique. The Rushmore name is us
 from the Mount Rushmore climax of Alfred Hitchcock's *North by Northwest* (1959), as the story is
 told. Lane docs: `docs/maintenance/lanes/rushmore_style_selection/` (name rationale:
 `ENGINE_NAME_RATIONALE_V1.md`).
+
+**xTuple PostBooks, by OpenMFG LLC, d/b/a xTuple, and its contributors** -- the design behind the
+accounting periods and posting in **Cascade**, x64base's ERP system.
+
+PostBooks is the free and open source edition of xTuple ERP: a complete ERP, with accounting, sales,
+purchasing, inventory and manufacturing, written in C++ with Qt over PostgreSQL, with its business
+rules kept in the database where every program meets the same ones. It was given away in full source
+for years, and it is one of the best places there is to read how a real ERP is put together. We are
+grateful to everyone who built it and published it.
+
+Cascade's general ledger learned these ideas from it:
+
+- an accounting period is a record of its own, and a closed one refuses a posting;
+- every module posts through one routine, which takes a whole set of lines at once;
+- that routine checks that the set balances before it writes a line (PostBooks books a difference to a
+  discrepancy account; Cascade refuses the entry);
+- a posted entry can be undone by posting its opposite.
+
+The ideas are xTuple's; the mistakes in our version are ours. No PostBooks code or text is copied or
+translated: it is under the Common Public Attribution License 1.0, and Cascade's routines are written
+new in DotScript (`dottalkpp/data/systems/cascade_erp/scripts/cascade_erp_gl.dts`). xTuple and PostBooks
+are names of their owners; x64base is not affiliated with them. Owner, 2026-12-31: "we credit xtuple
+profusely". Lane: AIF-105.
 
 ---
 

@@ -1,0 +1,107 @@
+table 'Stock Levels'
+	lineageTag: cf19f72a-89e8-5052-8c64-76241aa8635a
+
+	measure 'On hand' = SUM('Stock Levels'[Qty on hand])
+		formatString: #,0.##
+		lineageTag: c3d46f38-6824-5ec0-8529-03265e03a347
+
+	measure Committed = SUM('Stock Levels'[Qty committed])
+		formatString: #,0.##
+		lineageTag: 70c61c7d-0f0f-500e-8c2c-cb6acf15f4fc
+
+	measure 'On order' = SUM('Stock Levels'[Qty on order])
+		formatString: #,0.##
+		lineageTag: 7255712f-3e4e-5c1a-a78d-fb0f237d9a1f
+
+	measure Available = [On hand] - [Committed]
+		formatString: #,0.##
+		lineageTag: 85288632-c41a-5e65-85e2-ab871b6441fd
+
+	measure 'Available, reorder due' = CALCULATE([Available], KEEPFILTERS('Stock Levels'[Needs reorder] = TRUE()))
+		formatString: #,0.##
+		lineageTag: 098adf87-3f5f-55d5-a5cb-52458a17ef8b
+
+	measure 'Stock lines to reorder' = CALCULATE(COUNTROWS('Stock Levels'), KEEPFILTERS('Stock Levels'[Needs reorder] = TRUE()))
+		formatString: #,0
+		lineageTag: 8d0e54c5-53a2-5535-b98a-49ecc5c2edcd
+
+	column 'Stock ID'
+		dataType: int64
+		isHidden
+		isKey
+		formatString: 0
+		lineageTag: 83dae6c8-060e-57de-bd8d-99902978dac6
+		summarizeBy: none
+		sourceColumn: Stock_ID
+
+	column 'Item ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 36ac71e3-aede-5620-bb66-8bf96623dd17
+		summarizeBy: none
+		sourceColumn: Item_ID
+
+	column 'Warehouse ID'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 1b243a54-343d-5701-afca-23245fbc7c94
+		summarizeBy: none
+		sourceColumn: Warehouse_ID
+
+	column 'Bin location'
+		dataType: string
+		lineageTag: 9b61367e-004f-5608-b9de-c6e892e1c9ba
+		summarizeBy: none
+		sourceColumn: Bin_Location
+
+	column 'Qty on hand'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 8ad28827-8444-5f8a-b172-51e7ae0b37cf
+		summarizeBy: none
+		sourceColumn: Qty_OnHand
+
+	column 'Qty committed'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: e6b8dcd9-a5de-52ea-a292-b7e5a86864e7
+		summarizeBy: none
+		sourceColumn: Qty_Committed
+
+	column 'Qty on order'
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: 5a46c2ae-62e3-585e-9010-fce778cae8e1
+		summarizeBy: none
+		sourceColumn: Qty_OnOrder
+
+	column 'Last count date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: e03ae0cc-bbe9-50a4-bf77-7a85e5802d46
+		summarizeBy: none
+		sourceColumn: Last_Count_Date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Reorder at' = RELATED(Items[Reorder point])
+		dataType: decimal
+		formatString: #,0.##
+		lineageTag: b7af7f07-b644-5b0e-ab4b-d90449944d4b
+		summarizeBy: none
+
+	column 'Needs reorder' = NOT ISBLANK(RELATED(Items[Reorder point])) && 'Stock Levels'[Qty on hand] - 'Stock Levels'[Qty committed] <= RELATED(Items[Reorder point])
+		dataType: boolean
+		lineageTag: 3abad853-d687-500e-8600-389bc190c5f6
+		summarizeBy: none
+
+	partition 'Stock Levels' = m
+		mode: import
+		source =
+				let
+				    Rows = CascadeTable("CASCADE_Stock_Levels", {{"Stock_ID", "int"}, {"Item_ID", "int"}, {"Warehouse_ID", "int"}, {"Bin_Location", "text"}, {"Qty_OnHand", "number"}, {"Qty_Committed", "number"}, {"Qty_OnOrder", "number"}, {"Last_Count_Date", "date"}})
+				in
+				    Rows
+

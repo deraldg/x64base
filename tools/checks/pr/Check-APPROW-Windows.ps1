@@ -13,6 +13,7 @@
 # Runs again after PRs 1192 to 1199 (2026-12-29): the menu test that failed on Windows is fixed,
 # Chinook is an app, the pseudo-SAP app's screens are rows, and both companies' tables of
 # screens are made again. It checks every app's row now, and those apps' lists.
+# And after Cascade V2, every module with stubs, became a row (2026-12-31).
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:
@@ -64,7 +65,7 @@ try {
         $verdicts[$t] = if ($rc -eq 0) { 'PASS' } elseif ($rc -eq 77) { 'SKIPPED (no display)' } else { "FAIL (exit $rc; $($bad | Select-Object -First 1))" }
     }
 
-    $apps = 'cascade', 'sap', 'students', 'foxpro', 'boats', 'creamery', 'chinook'
+    $apps = 'cascade', 'cascade2', 'sap', 'students', 'foxpro', 'boats', 'creamery', 'chinook'
     $check = Get-ChildItem -Path 'build' -Recurse -File -Filter 'house_app_check.exe' | Where-Object { $_.FullName -like '*\Release\*' } | Select-Object -First 1
     if (-not $check) { $verdicts['House app checker'] = 'FAIL (house_app_check.exe is missing)' }
     else {

@@ -3,7 +3,7 @@
 Owner 2026-12-14, on the live view at localhost:3000/AI/: "links from the number
 cards to the items". Each tile links to its list's own anchor, and that anchor
 must exist on the page the builder emits. In a --public build a tile whose page
-is private stays a plain tile (no dead link).
+is restricted stays a plain tile (no dead link).
 
 build_reports.py runs on import, so the test runs it into a temp dir, like
 test_build_reports_closed_lanes.py. It needs the BBS and identity DBFs, which are
@@ -34,7 +34,7 @@ EXPECTED = {
     "Open rulings": "AIF_RULINGS_REPORT.html#open",
     "Open items due": "OPEN_ITEMS_REPORT.html#due",
 }
-PRIVATE_PAGES = {"BBS_ACCESS_REPORT.html", "AIF_RULINGS_REPORT.html", "OPEN_ITEMS_REPORT.html"}
+RESTRICTED_PAGES = {"BBS_ACCESS_REPORT.html", "AIF_RULINGS_REPORT.html", "OPEN_ITEMS_REPORT.html"}
 
 
 def _data_ok() -> bool:
@@ -85,12 +85,12 @@ class IndexTileLinkTests(unittest.TestCase):
                 self.assertTrue(target.is_file(), f"{page} not emitted")
                 self.assertIn(f'id="{frag}"', target.read_text(encoding="utf-8", errors="replace"))
 
-    def test_public_tiles_never_link_to_a_private_page(self):
+    def test_public_tiles_never_link_to_a_restricted_page(self):
         tiles = _index_tiles(self.public)
         for label, href in tiles.items():
             with self.subTest(tile=label):
-                if EXPECTED[label].split("#")[0] in PRIVATE_PAGES:
-                    self.assertFalse(href, f"{label} links to a private page in a public build")
+                if EXPECTED[label].split("#")[0] in RESTRICTED_PAGES:
+                    self.assertFalse(href, f"{label} links to a restricted page in a public build")
                 else:
                     self.assertEqual(href, EXPECTED[label])
                     page, _, frag = href.partition("#")

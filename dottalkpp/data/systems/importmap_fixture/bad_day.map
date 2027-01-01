@@ -1,0 +1,7 @@
+[FILE]
+FORMAT=CSV
+DATES=MM/DD/YYYY
+LEFT OUT=price, town
+[COLUMNS]
+BOOK=book
+LENT=day

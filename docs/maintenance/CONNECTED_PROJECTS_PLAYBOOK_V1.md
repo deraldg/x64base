@@ -128,6 +128,10 @@ included). Nobody pushes them. Rules P1-P8:
   project, whether it adds a regression spec, and `Depends-on: #N` for each PR
   that must merge first (`-Project <name> -DependsOn N`, or
   `python3 tools/git/merge_note.py`). Same doc, "The merge note". Dev-queue items: `Item: DQ-nnnn` (`-Item`).
+- **Web work goes to the sandbox** (owner, 2026-12-30 PT): until the sandbox
+  has moved into `D:\dev\x64base-site`, base web pull requests on
+  `sandbox/site-streamline`, not the site branch. The order: `AI_PORTAL.md`, "The
+  sandbox takes the current site's place".
 - **Site pull requests** (into `claude/project-thread-s6mew5`) merge one at a
   time and never carry the generated website matrix. The four rules are in
   `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "Merge order: the PR queue".

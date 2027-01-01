@@ -1,0 +1,8 @@
+# Their rows had no key, so ours gets 1, 2, 3.
+[FILE]
+FORMAT=CSV
+NUMBER=MEMBER
+ROWS=3
+[COLUMNS]
+BOOK=title
+TOWN=town

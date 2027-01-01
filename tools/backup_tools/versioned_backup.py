@@ -13,6 +13,8 @@
 
     setup                 once: asks for the password twice, makes the store and its copies
     add FOLDER            one more folder to copy
+    add --files-only FOLDER
+                          only the files directly in it, not the folders below
     hourly                copy what changed into the store; when the thumb drive is plugged in
                           and its copy is due, copy to it as well
     nightly               copy the store to the other drives, drop old copies, check a part
@@ -43,6 +45,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import datetime as dt
+import fnmatch
 import getpass
 import json
 import os
@@ -50,6 +53,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import time
 from pathlib import Path
 
@@ -58,6 +62,7 @@ REPO = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(REPO / "tools" / "passes"), str(REPO / "tools" / "reports")]
 import backup_heartbeat  # noqa: E402
 import live_links  # noqa: E402
+import project_files  # noqa: E402
 import report_notify  # noqa: E402
 import restore_backup  # noqa: E402
 
@@ -66,6 +71,8 @@ EXCLUDES = HERE / "versioned_excludes.txt"
 KEEP = ["--keep-hourly", "24", "--keep-daily", "14", "--keep-weekly", "8", "--keep-monthly", "12"]
 OFFLINE_DAYS = 6
 VANISHED = 1000
+PROJECT_DAYS = 10                # the project sends its files once a week
+LOW_SPACE = 15e9                 # bytes; a nightly run takes about 4 GB, and is written before an old one goes
 MIN_PASSWORD = 14
 
 
@@ -241,16 +248,38 @@ def vanished(store: str, old: str, new: str, c: dict) -> int:
     return n
 
 
+def low_space(c: dict) -> None:
+    """Nothing else on the machine watches this, and a full drive stops both kinds of backup."""
+    free = {Path(s).anchor: shutil.disk_usage(s).free for s in [c["store"], *c["copies"]] if Path(s).is_dir()}
+    low = [f"{drive} has {n / 1e9:.1f} GB free" for drive, n in free.items() if n < LOW_SPACE]
+    if low:
+        alert("A drive that holds backups is nearly full", "; ".join(low) + ". Make room before the 9 PM backup.")
+
+
+def loose_files(folder: str) -> list[str]:
+    """restic copies a file it is given by name even when the exclude list names it, so the list is applied here."""
+    if not Path(folder).is_dir():
+        return []
+    lines = (x.strip().lower() for x in EXCLUDES.read_text(encoding="utf-8").splitlines())
+    never = [x for x in lines if x and not x.startswith("#") and "/" not in x]
+    return [str(p) for p in sorted(Path(folder).iterdir())
+            if p.is_file() and not any(fnmatch.fnmatchcase(p.name.lower(), x) for x in never)]
+
+
 def hourly(c: dict) -> None:
+    low_space(c)
     store, missing = c["store"], [f for f in c["folders"] if not Path(f).is_dir()]
+    missing += [f for f in c.get("loose", []) if not Path(f).is_dir()]
     if missing:
         alert("A backed-up folder is missing", "Not found: " + ", ".join(missing))
     folders = [f for f in c["folders"] if f not in missing]
+    folders += [p for f in c.get("loose", []) for p in loose_files(f)]
     if not folders:
         raise BackupError("none of the folders to copy is there")
     restic(store, "unlock")                               # only locks whose process is gone
     before = snapshots(store)
-    r = restic(store, "backup", "--json", "--exclude-caches", "--iexclude-file", str(EXCLUDES),
+    # Grouped by machine alone: one more loose file must not make restic read everything again.
+    r = restic(store, "backup", "--json", "--group-by", "host", "--exclude-caches", "--iexclude-file", str(EXCLUDES),
                *(x for p in [store, *c["copies"], c["offline"]] for x in ("--iexclude", p)),
                *frozen_view(), *folders, ok=(0, 3))       # 3 = saved, but some files could not be read
     lines = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
@@ -310,7 +339,22 @@ def offline(c: dict, first: bool = False) -> None:
         alert("The thumb drive copy is done", "The weekly copy is finished and checked. Eject the drive and unplug it.")
 
 
+def from_the_project() -> None:
+    """The Claude project's own files, for the next hourly copy. Trouble here never stops the backup."""
+    if not project_files.load():
+        return
+    try:
+        n, last = project_files.fetch()
+    except (project_files.PackError, OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as e:
+        alert("The project's files could not be fetched", str(e))
+        return
+    log(f"project files: {n} new packs")
+    if last and dt.datetime.now(dt.timezone.utc) - last > dt.timedelta(days=PROJECT_DAYS):
+        alert("The project has stopped sending its files", f"The last time was {last.astimezone():%b %d}. It should be weekly.")
+
+
 def nightly(c: dict) -> None:
+    from_the_project()
     have = snapshots(c["store"])
     if not have:
         raise BackupError("the store is empty: the hourly copy has never run")
@@ -356,12 +400,20 @@ def setup(first_config=default_config) -> None:
     print("Set up. These folders are copied:\n  " + "\n  ".join(c["folders"]))
 
 
-def add(c: dict, folder: Path) -> None:
+def add(c: dict, folder: Path, files_only: bool = False) -> None:
     folder = folder.resolve()
     if not folder.is_dir():
         raise BackupError(f"not a folder: {folder}")
     if any(live_links.within(live_links.key(folder), live_links.key(f)) for f in c["folders"]):
         print("Already copied.")
+        return
+    if files_only:
+        if str(folder) in c.get("loose", []):
+            print("Already copied.")
+            return
+        c.setdefault("loose", []).append(str(folder))
+        save("versioned.json", c)
+        print(f"The files directly in {folder} are copied from now on, the folders in it are not.")
         return
     c["folders"].append(str(folder))
     save("versioned.json", c)
@@ -390,7 +442,9 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("setup", "hourly", "nightly", "check", "release", "list"):
         sub.add_parser(name)
-    sub.add_parser("add").add_argument("folder", type=Path)
+    p = sub.add_parser("add")
+    p.add_argument("folder", type=Path)
+    p.add_argument("--files-only", action="store_true", help="the files directly in it, not the folders below")
     sub.add_parser("offline").add_argument("--first", action="store_true", help="a new, empty drive")
     p = sub.add_parser("restore")
     p.add_argument("what", type=Path, help="the file or folder, as its full path")
@@ -414,7 +468,7 @@ def main(argv=None) -> int:
         elif a.cmd == "offline":
             offline(c, a.first)
         elif a.cmd == "add":
-            add(c, a.folder)
+            add(c, a.folder, a.files_only)
         elif a.cmd == "release":
             (home() / "hold.json").unlink(missing_ok=True)
             print("Old copies are dropped again from tonight.")
@@ -426,7 +480,7 @@ def main(argv=None) -> int:
                 print(f"good: {s}")
         else:
             for s in sorted(snapshots(c["store"]), key=when):
-                print(f"{s['short_id']}  {when(s).astimezone():%Y-%m-%d %I:%M %p}  {len(s['paths'])} folders")
+                print(f"{s['short_id']}  {when(s).astimezone():%Y-%m-%d %I:%M %p}  {len(s['paths'])} folders and loose files")
     except (BackupError, restore_backup.RestoreError, OSError, ValueError) as e:
         if a.cmd in ("hourly", "nightly"):
             alert(f"The {a.cmd} backup copy failed", str(e))

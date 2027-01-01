@@ -156,7 +156,28 @@ bool require(bool condition, const std::string& message) {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    // test_gui_workspace_bridge.py supplies one isolated table and a real
+    // CLI script. DOTScript has no directory argument for the GUI to fall
+    // back to, so this exercises the same output parser as init.ini.
+    if (argc == 4 && std::string(argv[1]) == "--workspace-bridge") {
+        dottalk::gui::Session session;
+        const auto result = session.run_command(CommandRequest{std::string("DOTSCRIPT ") + argv[2]});
+        const auto mirrored = [&](dottalk::gui::GuiTextId id) {
+            const auto key = dottalk::gui::gui_text_key(id);
+            return std::any_of(result.messages.begin(), result.messages.end(),
+                               [&](const auto& message) { return message.text_key == key; });
+        };
+        std::cout << result.output;
+        for (const auto& msg : result.messages) std::cout << msg.text_key << " " << msg.detail << "\n";
+        if (!require(result.ok && mirrored(dottalk::gui::GuiTextId::StatusWorkspaceOpenMirrored),
+                     "WORKSPACE OPEN was not mirrored") ||
+            !require(session.list_areas().areas.size() == 1, "expected one open GUI area") ||
+            !require(mirrored(dottalk::gui::GuiTextId::StatusWorkspaceIndexesMirroredOpen) ==
+                     (std::string(argv[3]) == "attached"), "GUI index attachment differs from CLI"))
+            return EXIT_FAILURE;
+        return EXIT_SUCCESS;
+    }
     LocaleContext spanish;
     spanish.message_locale = "es";
     if (!require(dottalk::gui::gui_text(dottalk::gui::GuiTextId::Ready, spanish) == "Listo",
@@ -195,6 +216,54 @@ int main() {
         return EXIT_FAILURE;
     }
 
+    {
+        dottalk::gui::Session session;
+        struct Sample { const char* locale; const char* heading; const char* usage; };
+        for (const auto& sample : {
+                 Sample{"en-US", "Active GUI commands:", "Usage: workspace open"},
+                 Sample{"es", "Comandos activos de la interfaz:", "Uso: workspace open"},
+                 Sample{"fr", "Commandes actives de l’interface :", "Syntaxe : workspace open"},
+                 Sample{"de", "Aktive GUI-Befehle:", "Syntax: workspace open"},
+                 Sample{"it", "Comandi attivi dell’interfaccia:", "Uso: workspace open"},
+                 Sample{"pt-BR", "Comandos ativos da interface:", "Uso: workspace open"},
+                 Sample{"nl", "Actieve interfacecommando's:", "Gebruik: workspace open"}}) {
+            const auto locale = dottalk::gui::locale_context_from_message_locale(sample.locale);
+            session.set_locale(locale);
+            const auto help = session.run_command(CommandRequest{"help"});
+            const auto usage = session.run_command(CommandRequest{"workspace open"});
+            if (!require(help.output.find(sample.heading) != std::string::npos &&
+                         help.output.find("cli <command>") != std::string::npos &&
+                         usage.output == std::string(sample.usage) + " <directory> [CDX]",
+                         std::string("Localized GUI command text failed for ") + sample.locale)) {
+                return EXIT_FAILURE;
+            }
+            const auto current = session.run_command(CommandRequest{"workspace close"});
+            const auto all = session.run_command(CommandRequest{"workspace close all"});
+            if (!require(!current.messages.empty() && !all.messages.empty() &&
+                         current.messages.back().code == "gui.workspace.closed" &&
+                         all.messages.back().code == current.messages.back().code &&
+                         all.messages.back().text != current.messages.back().text &&
+                         all.messages.back().detail.find('0') != std::string::npos &&
+                         dottalk::gui::render_status_text(all.messages.back(), italian) ==
+                             "Tutte le aree di lavoro dell’interfaccia sono state chiuse.",
+                         "Workspace status lost its code, wording variant or count")) {
+                return EXIT_FAILURE;
+            }
+        }
+    }
+    {
+        EventCollector localized;
+        AsyncSession session([&localized](GuiEvent event) { localized.push(std::move(event)); });
+        session.set_locale(italian);
+        session.submit_command(CommandRequest{"help"});
+        session.set_locale(spanish);
+        if (!require(localized.wait_for_kind(GuiEventKind::command_finished, std::chrono::seconds(5)) &&
+                     localized.has_command_output_containing("Comandi attivi dell’interfaccia:"),
+                     "Queued command did not keep its submitted language")) {
+            return EXIT_FAILURE;
+        }
+    }
+
     EventCollector collector;
 
     {
@@ -202,6 +271,7 @@ int main() {
             collector.push(std::move(event));
         });
 
+        session.set_locale(LocaleContext{});
         const auto command_id = session.submit_command(CommandRequest{"help"});
         if (!require(command_id != 0, "submit_command returned a zero task id")) {
             return EXIT_FAILURE;

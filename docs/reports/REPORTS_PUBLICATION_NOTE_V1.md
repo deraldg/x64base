@@ -8,12 +8,16 @@ at all.** And the "vice versa" direction -- this machine reading the website -- 
 **blocked by design** and should stay that way.
 
 Sensitivity is recorded per item in `labtalk/registries/portal.yaml` (`portal.reports`).
+Since 2026-12-31 PT (AIF-213) `build_reports.py --public` writes only reports marked `public` or
+`internal`; any other mark, a missing one, or an unreadable registry keeps a report out
+(`tools/reports/report_sensitivity.py`). This repository is public too, so the reports that must
+not be published are gitignored here; build them locally.
 
 ---
 
 ## 1. Direction A -- publishing reports OUT to x64base.com
 
-### `BBS_ACCESS_REPORT.html` -- **PRIVATE. Do not publish.**
+### `BBS_ACCESS_REPORT.html` -- **RESTRICTED. Do not publish.**
 
 This is an **authentication-surface map**. It contains no secrets, and that is exactly why it is
 easy to publish by mistake. What it gives an outsider:
