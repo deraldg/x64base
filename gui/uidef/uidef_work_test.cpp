@@ -10,6 +10,7 @@
 // gui/uidef/uidef_work_test.cpp -- uidef::work::read over the boat company's table
 // of forms. Draws nothing and starts nothing: orf_app_test.py does the steps.
 #include "uidef_work.hpp"
+#include "uidef_date_text.hpp"
 
 #include <cstdio>
 #include <string>
@@ -37,6 +38,9 @@ int main() {
     const auto blind = uidef::work::read(ORF_WORK_DBF, [](const std::string& v) { return v != "C_CUSTOMERS"; });
     check(blind.problems.size() == 1 && blind.problems[0].find("no View C_CUSTOMERS") != std::string::npos, "a choice whose View is not there is named");
     check(uidef::work::read("NOPE.dbf", any).error.find("There is no table of work forms") == 0, "a missing table is said");
+    for (const char* day : {"2026-11-01", "2024-02-29", "2000-02-29", "2026-12-31"}) check(uidef::datetext::is_day(day), std::string("a box takes the day ") + day);
+    for (const char* no : {"", "2026-02-29", "1900-02-29", "2026-04-31", "2026-13-01", "2026-00-10", "2026-1-5", "01/15/2026", "2026-01-15x", "0000-01-01"})
+        check(!uidef::datetext::is_day(no), std::string("and not \"") + no + "\"");
     std::printf("%s\n", g_fail ? "uidef_work_test: FAIL" : "uidef_work_test: PASS");
     return g_fail ? 1 : 0;
 }

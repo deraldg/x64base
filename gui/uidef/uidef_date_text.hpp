@@ -42,4 +42,13 @@ inline std::string typed(char type, const std::string& text) {
     return digits(d) ? d : text;
 }
 
+// Is it a day of the calendar, written as 2026-04-06? For a box of a work form.
+inline bool is_day(const std::string& text) {
+    if (text.size() != 10 || text[4] != '-' || text[7] != '-' || !digits(text.substr(0, 4) + text.substr(5, 2) + text.substr(8))) return false;
+    const int y = std::stoi(text.substr(0, 4)), m = std::stoi(text.substr(5, 2)), d = std::stoi(text.substr(8));
+    const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    const int days = m == 2 ? (leap ? 29 : 28) : m == 4 || m == 6 || m == 9 || m == 11 ? 30 : 31;
+    return y > 0 && m >= 1 && m <= 12 && d >= 1 && d <= days;
+}
+
 } // namespace uidef::datetext
