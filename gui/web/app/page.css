@@ -213,4 +213,8 @@ dialog { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 4rem); 
 dialog::backdrop { background: rgb(10 25 16 / 0.35); }
 dialog > div { padding: 1.25rem 1.5rem; }
 dialog .tables ul { height: 50vh; overflow: auto; columns: auto; }
+dialog .prefs { display: grid; margin-top: 0.75rem; grid-template-columns: max-content minmax(0, 1fr); gap: 0.6rem 1rem; }
+dialog .prefs label { display: contents; }
+dialog .prefs span { align-self: center; }
+dialog .prefs select { min-width: 0; padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: inherit; font: inherit; }
 dialog > div > button, .trouble button { margin-top: 1rem; padding: 0.35rem 1rem; border: 1px solid var(--line); border-radius: 4px; background: var(--band); color: inherit; font: inherit; cursor: pointer; }

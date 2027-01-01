@@ -25,6 +25,7 @@
 #include "uidef_app.hpp"
 #include "uidef_document.hpp"
 #include "uidef_menu_rules.hpp"
+#include "uidef_prefs.hpp"
 #include "uidef_work.hpp"
 
 #include <algorithm>
@@ -173,6 +174,10 @@ int main(int argc, char** argv) {
             };
     }
 
+    // The lines of the Preferences window, when the menu asks for it.
+    const auto prefs = uidef::prefs::read((fs::path(path).parent_path() / "HOUSE_Prefs.dbf").string());
+    known["edit.preferences"] = [&](const std::string&) { return prefs.error; };
+
     for (const auto& s : uidef::app::problems(*app, known)) fix.push_back(s);
     for (const auto& [name, b] : buttons)
         if (const auto& refuse = known.at(lower(b.prop("action"))); refuse)
@@ -183,6 +188,8 @@ int main(int argc, char** argv) {
     const Table table = read(menu.string());
     if (!table.error.empty()) { std::printf("%s\n", table.error.c_str()); return 2; }
     const Plan p = plan(table.rows, known);
+    if (std::any_of(table.rows.begin(), table.rows.end(), [](const Row& r) { return lower(r.action) == "edit.preferences"; }))
+        for (const auto& s : prefs.problems) { fix.push_back(s); std::printf("FIX   %s\n", s.c_str()); }
     std::printf("Menu table: %s, %zu rows\n", menu.string().c_str(), table.rows.size());
     for (const auto& s : p.problems) std::printf("FIX   %s\n", s.c_str());
     for (const auto& s : advice(table.rows, screens)) std::printf("NOTE  %s\n", s.c_str());

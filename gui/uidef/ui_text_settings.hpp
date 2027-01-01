@@ -46,6 +46,12 @@ void install(wxFrame* frame, bool menu = true);
 // What those menu items do: +1 larger, -1 smaller, 0 the system default.
 void step(wxFrame* frame, int by);
 
+// The same for a size that was picked from a list (the Preferences window): the
+// size in points, kSmallest to kLargest, or 0 for the system default.
+inline constexpr int kSmallest = 8, kLargest = 32;
+int size();
+void set_size(wxFrame* frame, int points);
+
 // A dialog built later (Add row): the same size and family.
 void dress(wxWindow* top);
 

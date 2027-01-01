@@ -174,6 +174,34 @@ keeps the themes it has, like its menu: to try a color, change the copy with `RE
 reload the page or start the app again; to get the shipped ones, delete `HOUSE_Themes.dbf` from the copy's `dbf`
 folder and start the app or the page. `-Check` says when an app names a theme that is not there.
 
+## Preferences
+
+**Edit, Preferences** is one window with a person's choices (owner "we need a prefs menu object
+anyway" 2027-01-01 PT). `HOUSE_Prefs` has a row for each line of it, and the desktop window and the web
+page draw the same rows. An app has the window when its menu table has a row with the action
+`edit.preferences`. Today that is the student app's menu, which `foxpro` uses too.
+
+The window is another way to the same settings, not a second set of them: **View, Colors**, the text
+size keys and the choices at the top of the web page change what it shows, and the other way round. A change shows at once. On the
+desktop it is kept in `text_size.json` (`docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md`) and holds for every
+house app the person starts; on the web page the browser keeps it.
+
+| Column | What it says |
+| --- | --- |
+| `Pref_ID` | the setting: `TEXT_SIZE`, `THEME`, `LIGHT`, `GRID_LINES` or `ROW_SELECTOR` |
+| `Ordinal`, `Caption`, `Message` | its place in the window, its words, and a line of help |
+| `Unset` | the words for "nothing picked", such as "Same as the app"; picking them puts the line back |
+| `Choices` | the other choices, as `value=words` with a semicolon between two: `light=Light; dark=Dark` |
+| `Piece` | the optional piece (next section) the line belongs to; an app without the piece has no such line. Empty: always there |
+
+The program has the sizes itself, in points on the desktop and in percent in a browser, and takes the
+colors from `HOUSE_Themes`. Rows can leave a line or a choice out, change the words and the order. A new setting also needs code
+(`gui/uidef/uidef_look.cpp`, `gui/web/lib/prefs.js`). To change a row, edit `HOUSE_Prefs.csv` and run `DOTSCRIPT apps/house_prefs.dts`.
+`-Check` names a row that is wrong, and the app leaves that line out.
+
+A data copy keeps the menu it was made with. To give an older copy the window, copy the shipped menu table
+over the one in its `dbf` folder, or start the app once with `-Reset`; the launcher then adds `HOUSE_Prefs` by itself.
+
 ## Language, region and time zone
 
 Three optional pieces an app can have, each on its own (owner "agree and accept al" 2027-01-01 PT).

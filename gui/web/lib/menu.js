@@ -13,13 +13,14 @@
 import { findScreen } from './screens.js';
 
 const ACTIONS = new Set([
-  'file.open_table', 'file.exit', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.select_all',
+  'file.open_table', 'file.exit', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.select_all', 'edit.preferences',
   'row.edit', 'row.add', 'row.delete', 'row.commit', 'row.rollback',
   'view.text_larger', 'view.text_smaller', 'view.text_normal',
   'open.screen', 'open.table', 'help.about', 'help.menu',
 ]);
 const READ_ONLY = 'This web page shows data and does not change it.';
 const NO_SCREENS = 'The database has no table of designed screens, so this one is only in the desktop app.';
+const NO_PREFS = 'The database has no table of preferences that this page can use.';
 const BROWSER = "Use the browser's own Edit menu.";
 const TRY_IT = 'Press Try editing first. You then get a copy of the data that is only yours.';
 const AT_ONCE = 'On this page a change is saved at once, so nothing waits here.';
@@ -75,8 +76,9 @@ export function menuRows({ columns, rows }) {
  * @param {string[]} tables  the tables a target may name
  * @param {{ id: string, path: string }[]} screens  the designed screens a target may name
  * @param {string} practice  whether rows can be changed; notHere() has the values
+ * @param {boolean} prefs  whether there are lines for the Preferences window (lib/prefs.js)
  */
-export function planMenu(rows, tables, screens = [], practice = '') {
+export function planMenu(rows, tables, screens = [], practice = '', prefs = false) {
   const problems = [], byId = new Map(), under = new Map(), placed = new Set();
   const say = (r, what) => problems.push(`${named(r)}: ${what}`);
   for (const r of rows) {
@@ -100,6 +102,7 @@ export function planMenu(rows, tables, screens = [], practice = '') {
       it.target = findScreen(screens, r.target)?.id;
       if (!it.target) it.why = `There is no screen ${r.target}.`;
     }
+    else if (r.action === 'edit.preferences' && !prefs) it.why = NO_PREFS;
     if (it.why) say(r, it.why);
     else if (r.action === 'open.screen' && !screens.length) it.why = NO_SCREENS;
     else if (notHere(r.action, practice)) it.why = notHere(r.action, practice);   // right in the table, not possible here

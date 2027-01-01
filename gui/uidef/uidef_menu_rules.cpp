@@ -159,7 +159,7 @@ const std::map<std::string, Takes>& actions() {
         {"file.open_table", Takes::Nothing}, {"file.exit", Takes::Nothing},
         {"file.print_list", Takes::Nothing},
         {"edit.cut", Takes::Nothing}, {"edit.copy", Takes::Nothing}, {"edit.paste", Takes::Nothing},
-        {"edit.select_all", Takes::Nothing},
+        {"edit.select_all", Takes::Nothing}, {"edit.preferences", Takes::Nothing},
         {"row.edit", Takes::Nothing}, {"row.add", Takes::Nothing}, {"row.delete", Takes::Nothing},
         {"row.commit", Takes::Nothing}, {"row.rollback", Takes::Nothing},
         {"view.text_larger", Takes::Nothing}, {"view.text_smaller", Takes::Nothing},
