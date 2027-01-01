@@ -144,11 +144,11 @@ fi
 [[ -f "$THEMES" ]] || cp "$HERE/HOUSE_Themes.dbf" "$THEMES"
 # The lines of the Preferences window, for an app whose menu has it.
 if [[ ! -f "$PREFS" ]] && grep -qai 'edit\.preferences' "$MENU"; then cp "$HERE/HOUSE_Prefs.dbf" "$PREFS"; fi
-# An app with a region also has the table of regions, and a table of preferences that
-# knows of them (one made before 2027-01-01 afternoon does not).
-if [[ -n "${row[Region]:-}" ]]; then
-  [[ -f "$REGIONS" ]] || cp "$HERE/HOUSE_Regions.dbf" "$REGIONS"
-  if [[ -f "$PREFS" ]] && ! grep -qa 'DATE_FORMAT' "$PREFS"; then cp "$HERE/HOUSE_Prefs.dbf" "$PREFS"; echo "The app's data copy has the new table of preferences."; fi
+if [[ -n "${row[Region]:-}" && ! -f "$REGIONS" ]]; then cp "$HERE/HOUSE_Regions.dbf" "$REGIONS"; fi
+# An app with a region or a language needs a table of preferences with a line for it, which
+# an older data copy does not have.
+if [[ -f "$PREFS" ]] && { { [[ -n "${row[Region]:-}" ]] && ! grep -qa 'DATE_FORMAT' "$PREFS"; } || { [[ -n "${row[Language]:-}" ]] && ! grep -qa 'LANGUAGE' "$PREFS"; }; }; then
+  cp "$HERE/HOUSE_Prefs.dbf" "$PREFS"; echo "The app's data copy has the new table of preferences."
 fi
 [[ -f "$REGIONS" ]] || REGIONS="$HERE/HOUSE_Regions.dbf"
 [[ -f "$PREFS" ]] || PREFS="$HERE/HOUSE_Prefs.dbf"

@@ -85,7 +85,7 @@ int main() {
     check(said([](App& a) { a.screens = "screens/A"; }).find("Screens is a table's name") != std::string::npos, "a table of screens that is a path");
     check(uidef::app::screens_path(*students, "d").empty() && foxpro && uidef::app::screens_path(*foxpro, "d") == "d/systems/student_app/screens/STUDENTS_Form.dbf", "where the table of screens is");
     check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
-    for (const App& a : apps.all) check(a.language.empty() && (a.region.empty() || a.id == "students") && a.time_zone.empty(), a.id + " has no language or time zone yet, and only the student app a region");
+    for (const App& a : apps.all) check((a.id == "students" ? a.language == "auto" && a.region == "auto" : a.language.empty() && a.region.empty()) && a.time_zone.empty(), a.id + ": only the student app has a language and a region, both the computer's");
     for (const auto& [l, r, z] : {std::tuple("auto", "auto", "auto"), std::tuple("it", "de-DE", "America/Los_Angeles"), std::tuple("pt-BR", "zh-Hant-TW", "UTC")})
         check(said([&](App& a) { a.language = l; a.region = r; a.time_zone = z; }).empty(), std::string("right pieces: ") + l + " " + r + " " + z);
     check(said([](App& a) { a.language = "xx"; }).find("no language \"xx\". It can be auto, de, en-US, es") != std::string::npos, "a language that is not there");
@@ -123,6 +123,8 @@ int main() {
     const auto with = uidef::prefs::read(prefs_at, {"Region"});
     check(with.problems.empty() && with.rows.size() == 7 && with.rows[5].id == "REGION" && with.rows[6].id == "DATE_FORMAT" && with.rows[6].choices.size() == 7,
           "an app with a region has two lines more");
+    const auto spoken = uidef::prefs::read(prefs_at, {"Language"});
+    check(spoken.problems.empty() && spoken.rows.size() == 6 && spoken.rows[5].id == "LANGUAGE", "an app with a language has one line more");
     check(prefs.rows.size() == 5 && prefs.rows[2].choices == decltype(prefs.rows[2].choices){{"light", "Light"}, {"dark", "Dark"}} && prefs.rows[2].unset == "System default",
           "a row says its choices, and the words for none");
     check(uidef::prefs::read("NOPE.dbf").error.find("There is no table of preferences") == 0, "no table of preferences");

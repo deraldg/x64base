@@ -24,6 +24,7 @@
 #endif
 
 #include "uidef_grid.hpp"
+#include "uidef_words_wx.hpp"
 
 namespace uidef::paper {
 namespace {
@@ -138,7 +139,7 @@ public:
         SetBackgroundStyle(wxBG_STYLE_PAINT);
         fit(list->GetCharHeight() + FromDIP(6));
         SetCursor(wxCursor(wxCURSOR_HAND));
-        SetToolTip("Click a hole to select its row");
+        SetToolTip(uidef::words::trw("Click a hole to select its row"));
         Bind(wxEVT_PAINT, [this](wxPaintEvent&) { paint(); });
         Bind(wxEVT_SIZE, [this](wxSizeEvent& e) { e.Skip(); Refresh(); });
         Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) { pick(e.GetY()); });

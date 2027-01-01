@@ -8,12 +8,12 @@
 // status: experimental
 import { Sheet } from '../../../components/Sheet.jsx';
 import { Trouble } from '../../../components/Trouble.jsx';
-import { ROW_STEPS, loadSheet } from '../../../lib/app.js';
+import { ROW_STEPS, loadSheet, speech } from '../../../lib/app.js';
 
 const read = async ({ params }) => loadSheet(decodeURIComponent((await params).screen));
 
 export async function generateMetadata(props) {
-  return { title: (await read(props)).path ?? 'Not opened' };
+  return { title: (await read(props)).path ?? (await speech())('Not opened') };
 }
 
 export default async function ScreenPage(props) {

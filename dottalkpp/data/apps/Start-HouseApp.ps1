@@ -175,18 +175,19 @@ function Add-AppTables {
         Copy-Item -LiteralPath $prefsShipped -Destination $prefsCopy
         Write-Host "Added the table of preferences to the app's data copy: $prefsCopy"
     }
-    # An app with a region also has the table of regions, and a table of preferences that
-    # knows of them (one made before 2027-01-01 afternoon does not).
-    if ($row.ContainsKey('Region') -and $row.Region) {
-        if (-not (Test-Path -LiteralPath $regionsCopy)) {
-            Copy-Item -LiteralPath $regionsShipped -Destination $regionsCopy
-            Write-Host "Added the table of regions to the app's data copy: $regionsCopy"
-        }
-        if ((Test-Path -LiteralPath $prefsCopy) -and -not (Select-String -LiteralPath $prefsCopy -Pattern 'DATE_FORMAT' -SimpleMatch -Quiet)) {
+    if ($row.ContainsKey('Region') -and $row.Region -and -not (Test-Path -LiteralPath $regionsCopy)) {
+        Copy-Item -LiteralPath $regionsShipped -Destination $regionsCopy
+        Write-Host "Added the table of regions to the app's data copy: $regionsCopy"
+    }
+    # An app with a region or a language needs a table of preferences with a line for it, which
+    # an older data copy does not have.
+    foreach ($piece in @(@('Region', 'DATE_FORMAT'), @('Language', 'LANGUAGE'))) {
+        if (-not ($row.ContainsKey($piece[0]) -and $row[$piece[0]])) { continue }
+        if ((Test-Path -LiteralPath $prefsCopy) -and -not (Select-String -LiteralPath $prefsCopy -Pattern $piece[1] -SimpleMatch -Quiet)) {
             try {
                 Copy-Item -LiteralPath $prefsShipped -Destination $prefsCopy -Force
                 Write-Host "The app's data copy has the new table of preferences: $prefsCopy"
-            } catch { Write-Warning "The table of preferences is in use, so Preferences has no Region yet; the next start tries again. $_" }
+            } catch { Write-Warning "The table of preferences is in use, so Preferences has no line $($piece[0]) yet; the next start tries again. $_" }
         }
     }
     if (-not $Web -or -not $row.Screens) { return }
@@ -275,6 +276,7 @@ function Start-Web {
         $env:UIDEF_WEB_THEMES = 'HOUSE_Themes'
         $env:UIDEF_WEB_PREFS = 'HOUSE_Prefs'
         $env:UIDEF_WEB_REGIONS = 'HOUSE_Regions'
+        $env:UIDEF_WEB_LANGUAGE = if ($row.ContainsKey('Language')) { $row.Language } else { '' }
         $env:UIDEF_WEB_REGION = if ($row.ContainsKey('Region')) { $row.Region } else { '' }
         # A checker built before the column Theme does not say it: then the house's usual one.
         $env:UIDEF_WEB_THEME = if ($row.ContainsKey('Theme')) { $row.Theme } else { 'GREENBAR' }

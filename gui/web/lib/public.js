@@ -11,6 +11,8 @@
 // nothing here applies and the page answers only on this computer. A web server in front
 // (tools/sqld/public_page) holds the certificate and passes requests on to 127.0.0.1.
 
+import { plain } from './words.js';
+
 /** The address in `text` as { origin, host }, null when there is none. A mistake is thrown. */
 export function readPublic(text, name = 'UIDEF_WEB_PUBLIC') {
   if (!text) return null;
@@ -84,10 +86,10 @@ export class Pace {
 export class Room {
   #most; #each; #inside = new Map(); #count = 0;
   constructor(most, each) { this.#most = most; this.#each = each; }
-  enter(who) {
+  enter(who, t = plain) {
     const mine = this.#inside.get(who) ?? 0;
-    if (mine >= this.#each) return 'Queries from your address are still running. Wait for one to end, or stop it, then run this one.';
-    if (this.#count >= this.#most) return 'Many people are running queries right now. Try again in a few seconds.';
+    if (mine >= this.#each) return t('Queries from your address are still running. Wait for one to end, or stop it, then run this one.');
+    if (this.#count >= this.#most) return t('Many people are running queries right now. Try again in a few seconds.');
     this.#inside.set(who, mine + 1);
     ++this.#count;
     let left = false;

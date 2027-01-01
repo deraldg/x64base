@@ -14,6 +14,8 @@
 // HARD or SOFT, because a visitor has no other way to see that a number means nothing.
 // No Next.js and no React here.
 
+import { plain } from './words.js';
+
 /** Types a box can't hold. The desktop app's Add row form leaves out the same ones, and B. */
 const NO_BOX = 'TGW';
 
@@ -21,24 +23,24 @@ const NO_BOX = 'TGW';
  * What was typed, as a SQLSEL literal: { sql } or { error }. A blank number or date is NULL.
  * A backslash is an escape in SQLSEL, so it is doubled.
  */
-export function toLiteral(type, typed) {
+export function toLiteral(type, typed, t = plain) {
   const v = typed.trim();
   switch (type) {
     case 'N': case 'F': case 'I': case 'B': case 'Y':
       if (!v) return { sql: 'NULL' };
-      return /^-?\d+(\.\d+)?$/.test(v) ? { sql: v } : { error: `'${v}' is not a number.` };
+      return /^-?\d+(\.\d+)?$/.test(v) ? { sql: v } : { error: t("'{value}' is not a number.", { value: v }) };
     case 'D': {
       if (!v) return { sql: 'NULL' };
       const m = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(v);
-      return m ? { sql: `DATE '${m[1]}-${m[2]}-${m[3]}'` } : { error: `'${v}' is not a date (YYYY-MM-DD).` };
+      return m ? { sql: `DATE '${m[1]}-${m[2]}-${m[3]}'` } : { error: t("'{value}' is not a date (YYYY-MM-DD).", { value: v }) };
     }
     case 'L':
       if (/^(T|Y|\.T\.|TRUE)$/i.test(v)) return { sql: 'TRUE' };
-      return /^(F|N|\.F\.|FALSE)$/i.test(v) ? { sql: 'FALSE' } : { error: `'${v}' is not T or F.` };
+      return /^(F|N|\.F\.|FALSE)$/i.test(v) ? { sql: 'FALSE' } : { error: t("'{value}' is not T or F.", { value: v }) };
     case 'C': case 'V': case 'M':
-      if (typed.includes('\0') || !typed.isWellFormed()) return { error: 'This text has a character that cannot be stored.' };
+      if (typed.includes('\0') || !typed.isWellFormed()) return { error: t('This text has a character that cannot be stored.') };
       return { sql: `'${typed.replaceAll('\\', '\\\\').replaceAll("'", "''")}'` };
-    default: return { error: `Fields of type ${type} are not edited here.` };
+    default: return { error: t('Fields of type {type} are not edited here.', { type }) };
   }
 }
 
@@ -56,13 +58,13 @@ export function stillHolds({ name, type }, was) {
  * of unique keys and `links` [{ field, parent }], names in capitals. A new row has no box for
  * what can't be typed; a saved one shows it, locked and with the reason.
  */
-export function boxesOf({ hints, key, unique = [], links = [], adding }) {
+export function boxesOf({ hints, key, unique = [], links = [], adding, t = plain }) {
   return [...hints.values()].flatMap((h) => {
     const name = h.NAME, upper = name.toUpperCase(), type = h.X64_TYPE.toUpperCase(), caption = h.CAPTION || name;
     if (h.HIDDEN === 'YES' || upper === key.toUpperCase()) return [];
     if (adding && (NO_BOX.includes(type) || type === 'B')) return [];
-    const locked = adding ? '' : NO_BOX.includes(type) ? `Fields of type ${type} are not edited here.`
-      : unique.includes(upper) ? `${caption} is set when the row is added and can't be changed.` : '';
+    const locked = adding ? '' : NO_BOX.includes(type) ? t('Fields of type {type} are not edited here.', { type })
+      : unique.includes(upper) ? t("{field} is set when the row is added and can't be changed.", { field: caption }) : '';
     return [{
       name, caption, type, length: Number(h.FIELD_LENGTH), decimals: Number(h.FIELD_DECIMALS), help: h.HELP, locked,
       required: h.REQUIRED === 'YES' && !(adding && h.DEFAULT_VALUE), standard: h.DEFAULT_VALUE, parent: links.find((l) => l.field === upper)?.parent ?? '',
@@ -71,12 +73,12 @@ export function boxesOf({ hints, key, unique = [], links = [], adding }) {
 }
 
 /** What is wrong with a value typed in a box, before the database is asked; or ''. */
-export function wrongWith(box, typed) {
+export function wrongWith(box, typed, t = plain) {
   if (box.locked) return box.locked;
-  if (box.required && !typed.trim()) return 'A value is required.';
+  if (box.required && !typed.trim()) return t('A value is required.');
   // The engine would refuse it too, in the words of a program.
-  if (box.type === 'C' && typed.trimEnd().length > box.length) return `At most ${box.length} characters fit.`;
-  return toLiteral(box.type, typed).error ?? '';
+  if (box.type === 'C' && typed.trimEnd().length > box.length) return t('At most {n} characters fit.', { n: box.length });
+  return toLiteral(box.type, typed, t).error ?? '';
 }
 
 /** The INSERT for `values` ({ name: typed }); a blank box is left out. '' when all are blank. */
@@ -92,10 +94,10 @@ export function updateOf(table, key, id, boxes, values, was) {
 }
 
 /** The engine's refusal of a change as one sentence for the person at the form. */
-export function plainRefusal(said, boxes) {
+export function plainRefusal(said, boxes, t = plain) {
   const captionOf = (name) => boxes.find((b) => b.name.toUpperCase() === name.trim().toUpperCase())?.caption ?? name.trim();
   const twice = /would repeat unique key \S+ \(([^)]*)\) = (.*?), already held by /.exec(said);
-  if (twice) return `${twice[1].split(',').map(captionOf).join(', ')}: ${twice[2]} is already used by another row. Nothing was written.`;
+  if (twice) return t('{fields}: {value} is already used by another row. Nothing was written.', { fields: twice[1].split(',').map(captionOf).join(', '), value: twice[2] });
   const why = said.split(/(?:INSERT|UPDATE|DELETE) refused -- /).at(-1);
-  return why.replace(/(^|; )(\w+): a value is required(?: \(\w+ is required\))?/gi, (_, before, name) => `${before && '. '}${captionOf(name)}: a value is required`);
+  return why.replace(/(^|; )(\w+): a value is required(?: \(\w+ is required\))?/gi, (_, before, name) => `${before && '. '}${t('{field}: a value is required', { field: captionOf(name) })}`);
 }

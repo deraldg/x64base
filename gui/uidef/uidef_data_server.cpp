@@ -237,8 +237,8 @@ public:
         // app does not edit at all, rather than edit by fewer rules.
         writable_ = asked_write && client_.minor() >= 5 && access == "read_write";
         read_only_reason_ = !asked_write || client_.minor() < 5
-            ? "The server speaks XWP 1." + std::to_string(client_.minor()) + "; editing needs 1.5. Build the server again and restart it."
-            : access != "read_write" ? "The server serves database " + db_ + " read-only (sqld.json access)."
+            ? uidef::words::tr("The server speaks XWP {version}; editing needs 1.5. Build the server again and restart it.", {{"version", "1." + std::to_string(client_.minor())}})
+            : access != "read_write" ? uidef::words::tr("The server serves database {database} read-only (sqld.json access).", {{"database", db_}})
             : std::string();
         if (!client_.auth(member_, token, err, &display))
             return give_up("server " + where() + ": login as " + member_ + " refused (" + err + ")");
@@ -281,7 +281,7 @@ public:
         auto it = unique_.find(table);
         if (it == unique_.end()) {
             const auto r = client_.meta(xwp::Meta::UniqueKeys, table);
-            if (!r.ok()) return "The server did not say which codes are unique: " + r.message();
+            if (!r.ok()) return uidef::words::tr("The server did not say which codes are unique: {why}", {{"why", r.message()}});
             it = unique_.emplace(table, std::map<std::string, std::string>{}).first;
             const auto fields = describe_table(table);
             for (const auto& row : r.rows)
@@ -299,7 +299,7 @@ public:
         auto it = links_.find(table);
         if (it == links_.end()) {
             const auto r = client_.meta(xwp::Meta::ImportedKeys, table);
-            if (!r.ok()) return "could not be checked, the table's links are unreadable: " + r.message();
+            if (!r.ok()) return uidef::words::tr("could not be checked, the table's links are unreadable: {why}", {{"why", r.message()}});
             // One row per field pair; a second pair of a relation has KEY_SEQ 2
             // and follows its first (contract 9i).
             std::vector<uidef::rules::Link> links;
@@ -317,7 +317,7 @@ public:
     uidef::rules::Parent in_parent(const uidef::rules::Link& link, const std::string& value) {
         uidef::rules::Parent p;
         p.table = actual_table(link.parent);
-        if (!names_.count(upper(link.parent))) { p.error = "There is no table " + link.parent + " in this database."; return p; }
+        if (!names_.count(upper(link.parent))) { p.error = uidef::words::tr("There is no table {table} in this database.", {{"table", link.parent}}); return p; }
         for (const auto& d : describe_table(p.table)) {
             if (upper(d.name) != upper(link.parent_field)) continue;
             std::string literal;
@@ -326,7 +326,7 @@ public:
             if (r.ok()) p.found = !r.rows.empty(); else p.error = r.message();
             return p;
         }
-        p.error = p.table + " has no field " + link.parent_field + ".";
+        p.error = uidef::words::tr("{table} has no field {field}.", {{"table", p.table}, {"field", link.parent_field}});
         return p;
     }
 
@@ -392,7 +392,7 @@ public:
         (void)actual_table("");
         const auto it = names_.find(upper(trim(name)));
         if (it == names_.end()) {
-            t.error = error_.empty() ? "The server's database " + db_ + " has no table " + name + "." : error_;
+            t.error = error_.empty() ? uidef::words::tr("The server's database {database} has no table {table}.", {{"database", db_}, {"table", name}}) : error_;
             return t;
         }
         t.table = it->second;
@@ -504,7 +504,7 @@ private:
     std::string stage(int slot, const std::string& sql);   // opens the transaction on the first staged change
     static std::string busy(const xwp::client::Result& r);   // 40001 "lock exists" in words
     // Why an UPDATE/DELETE ... WHERE key AND check touched nothing: gone, or changed.
-    std::string why_untouched(const Begun& b, const std::string& verb);
+    std::string why_untouched(const Begun& b);
 };
 
 ServerCursor::ServerCursor(ServerProvider& p, std::string table, std::vector<std::string> fields, int slot,
@@ -537,32 +537,30 @@ uidef::data::EditField ServerProvider::edit_begin(int slot, std::uint64_t record
     begun_.erase(slot);
     if (!ensure()) { f.error = error_; return f; }
     const auto it = cursors_.find(slot);
-    if (it == cursors_.end()) { f.error = "No grid is open for this table."; return f; }
+    if (it == cursors_.end()) { f.error = uidef::words::tr("No grid is open for this table."); return f; }
     const ServerCursor& c = *it->second;
     std::string value, name; char type = 'C';
-    if (!c.cell(record, field, value, type, name)) { f.error = "That row is not loaded; refresh the grid."; return f; }
+    if (!c.cell(record, field, value, type, name)) { f.error = uidef::words::tr("That row is not loaded; refresh the grid."); return f; }
     f.field_name = name; f.record = record; f.text = trim(value); f.title = name;
     if (!writable_) { f.reason = read_only_reason_; return f; }
     const std::string table = actual_table(c.table());
     const std::string key = primary_key(c.table());
     if (key.empty()) {
-        f.reason = "Table " + table + " has no declared primary key, so over the server it is read-only "
-                   "(rows are named by their key, never by position).";
+        f.reason = uidef::words::tr("Table {table} has no declared primary key, so over the server it is read-only (rows are named by their key, never by position).", {{"table", table}});
         return f;
     }
     if (upper(key) == upper(name)) {
         f.key = true;
-        f.reason = "Field " + name + " is the table's primary key. The engine mints it when a row is "
-                   "created and never changes it.";
+        f.reason = uidef::words::tr("Field {field} is the table's primary key. The engine mints it when a row is created and never changes it.", {{"field", name}});
         return f;
     }
     if (f.reason = unique_code(table, name); !f.reason.empty()) return f;
     std::string kv, kname, lit, err; char kt = 'N';
     if (!c.cell(record, key, kv, kt, kname) || !to_literal(kt, kv, lit, err) || lit == "NULL") {
-        f.error = "The row's key " + key + " is not loaded; refresh the grid.";
+        f.error = uidef::words::tr("The row's key {key} is not loaded; refresh the grid.", {{"key", key}});
         return f;
     }
-    if (std::string probe, perr; !to_literal(type, f.text, probe, perr) && perr.find("not edited") != std::string::npos) {
+    if (std::string probe, perr; !to_literal(type, f.text, probe, perr) && perr == uidef::sqllit::not_edited(type)) {
         f.reason = perr;
         return f;
     }
@@ -574,14 +572,14 @@ uidef::data::EditField ServerProvider::edit_begin(int slot, std::uint64_t record
 std::string ServerProvider::edit_stage(int slot, const uidef::data::EditField& field, const std::string& value) {
     const Begun begun = begun_[slot];
     if (begun.slot != slot || begun.record != field.record || upper(begun.field) != upper(field.field_name))
-        return "Open the cell again before changing it.";
+        return uidef::words::tr("Open the cell again before changing it.");
     std::string lit, err;
     if (!to_literal(begun.type, value, lit, err)) return err;
     if (!ensure()) return error_;
     if (const std::string none = no_such_parent(begun.table, begun.field, value); !none.empty()) return none;
     const std::string said = stage(slot, "UPDATE " + begun.table + " SET " + begun.field + " = " + lit +
                                    " WHERE " + begun.where + (begun.check.empty() ? "" : " AND " + begun.check));
-    if (said == "0") return why_untouched(begun, "changed");
+    if (said == "0") return why_untouched(begun);
     return said;
 }
 
@@ -590,7 +588,7 @@ std::string ServerProvider::edit_stage(int slot, const uidef::data::EditField& f
 std::string ServerProvider::stage(int slot, const std::string& sql) {
     if (staged_ == 0) {
         const auto off = client_.txn(xwp::Txn::AutocommitOff);
-        if (!off.ok()) return "Could not start a transaction: " + off.message();
+        if (!off.ok()) return uidef::words::tr("Could not start a transaction: {why}", {{"why", off.message()}});
     }
     const auto r = client_.query(sql);
     for (const auto& n : r.notices) say(n.state + " " + n.message);
@@ -606,8 +604,8 @@ std::string ServerProvider::stage(int slot, const std::string& sql) {
         staged_ = 0; staged_by_.clear();
         const auto on = client_.txn(xwp::Txn::AutocommitOn);
         if (!on.ok()) say("autocommit on: " + on.message());
-        return busy(r) + " The server rolled back this connection's transaction, so the " + std::to_string(lost) +
-               " change(s) staged before it were not written either. Refresh the grids and make them again.";
+        return busy(r) + " " + uidef::words::tr("The server rolled back this connection's transaction, so the {n} change(s) staged before it were not written either. Refresh the grids and make them again.",
+                                                {{"n", std::to_string(lost)}});
     }
     // Nothing staged: with nothing else staged either, leave manual mode, so the
     // connection is as it was (an Add row must not land in an open transaction).
@@ -624,26 +622,24 @@ std::string ServerProvider::busy(const xwp::client::Result& r) {
     // Record-level writers (DQ-0161, RL-1): HYT00 means another app holds this
     // ROW; this connection's other staged edits are untouched.
     if (m.find("HYT00") != std::string::npos)
-        return "Another user is changing this row and has not committed yet. Nothing staged for this cell; your "
-               "other staged edits are kept. Try again after they commit or roll back. (" + m + ")";
+        return uidef::words::tr("Another user is changing this row and has not committed yet. Nothing staged for this cell; your other staged edits are kept. Try again after they commit or roll back.") + " (" + m + ")";
     if (m.find("lock exists") == std::string::npos) return m;
-    return "Another user is changing this table and has not committed yet, so it is locked until they commit or "
-           "roll back. Nothing staged; try again after that. (" + m + ")";
+    return uidef::words::tr("Another user is changing this table and has not committed yet, so it is locked until they commit or roll back. Nothing staged; try again after that.") + " (" + m + ")";
 }
 
-std::string ServerProvider::why_untouched(const Begun& b, const std::string& verb) {
+std::string ServerProvider::why_untouched(const Begun& b) {
     // b.where is "KEY = literal"; with no field (a delete) the key itself is read.
     const std::string what = b.field.empty() ? b.where.substr(0, b.where.find(' ')) : b.field;
     const auto now = client_.query("SELECT " + what + " FROM " + b.table + " WHERE " + b.where);
     if (now.ok() && now.rows.empty())
-        return "No row has " + b.where + " any more; someone deleted it. Nothing staged; refresh the grid.";
-    std::string was = b.shown.empty() ? std::string("(blank)") : b.shown;
+        return uidef::words::tr("No row has {key} any more; someone deleted it. Nothing staged; refresh the grid.", {{"key", b.where}});
+    const std::string blank = uidef::words::tr("(blank)"), was = b.shown.empty() ? blank : b.shown;
     std::string is;
     if (now.ok() && !now.rows.empty() && !now.rows[0].empty() && !now.cols.empty())
         is = trim(native_text(now.cols[0], now.rows[0][0]));
-    return "Someone " + verb + " this row since the grid read it" +
-           (b.field.empty() ? std::string() : ": " + b.field + " was " + was + ", now " + (is.empty() ? "(blank)" : is)) +
-           ". Nothing staged; refresh the grid and try again.";
+    if (b.field.empty()) return uidef::words::tr("Someone changed this row since the grid read it. Nothing staged; refresh the grid and try again.");
+    return uidef::words::tr("Someone changed this row since the grid read it: {field} was {before}, now {after}. Nothing staged; refresh the grid and try again.",
+                            {{"field", b.field}, {"before", was}, {"after", is.empty() ? blank : is}});
 }
 
 std::string ServerProvider::edit_finish(int, bool commit) {
@@ -653,7 +649,7 @@ std::string ServerProvider::edit_finish(int, bool commit) {
     const auto r = client_.txn(commit ? xwp::Txn::Commit : xwp::Txn::Rollback);
     staged_ = 0; staged_by_.clear();
     const auto on = client_.txn(xwp::Txn::AutocommitOn);
-    if (!r.ok()) return std::string(commit ? "Commit" : "Rollback") + " failed: " + r.message();
+    if (!r.ok()) return uidef::words::tr(commit ? "Commit failed: {why}" : "Rollback failed: {why}", {{"why", r.message()}});
     if (!on.ok()) say("autocommit on: " + on.message());
     return uidef::rules::finished(commit, n);
 }
@@ -665,19 +661,19 @@ uidef::data::EditField ServerProvider::row_delete_begin(int slot, std::uint64_t 
     doomed_ = Begun{};
     if (!ensure()) { f.error = error_; return f; }
     const auto it = cursors_.find(slot);
-    if (it == cursors_.end()) { f.error = "No grid is open for this table."; return f; }
+    if (it == cursors_.end()) { f.error = uidef::words::tr("No grid is open for this table."); return f; }
     const ServerCursor& c = *it->second;
     f.record = record;
     const std::string table = actual_table(c.table());
     if (!writable_) { f.reason = read_only_reason_; return f; }
     const std::string key = primary_key(c.table());
     if (key.empty()) {
-        f.reason = "Table " + table + " has no declared primary key, so over the server it is read-only.";
+        f.reason = uidef::words::tr("Table {table} has no declared primary key, so over the server it is read-only.", {{"table", table}});
         return f;
     }
     std::string kv, kname, lit, err; char kt = 'N';
     if (!c.cell(record, key, kv, kt, kname) || !to_literal(kt, kv, lit, err) || lit == "NULL") {
-        f.error = "That row is not loaded; refresh the grid.";
+        f.error = uidef::words::tr("That row is not loaded; refresh the grid.");
         return f;
     }
     // The confirmation names the row by its key and the first shown fields.
@@ -694,7 +690,7 @@ uidef::data::EditField ServerProvider::row_delete_begin(int slot, std::uint64_t 
         const std::string h = still_holds(n, t, v);
         if (!h.empty()) check += (check.empty() ? "" : " AND ") + h;
     }
-    f.title = "Delete row";
+    f.title = uidef::words::tr("Delete row");
     f.text = text;
     f.field_name = kname;
     f.editable = true;
@@ -703,13 +699,13 @@ uidef::data::EditField ServerProvider::row_delete_begin(int slot, std::uint64_t 
 }
 
 std::string ServerProvider::row_delete(int slot, const uidef::data::EditField& row) {
-    if (doomed_.slot != slot || doomed_.record != row.record) return "Select the row again before deleting it.";
+    if (doomed_.slot != slot || doomed_.record != row.record) return uidef::words::tr("Select the row again before deleting it.");
     if (!ensure()) return error_;
     const Begun b = doomed_;
     doomed_ = Begun{};
     const std::string said = stage(slot, "DELETE FROM " + b.table + " WHERE " + b.where +
                                    (b.check.empty() ? "" : " AND " + b.check));
-    if (said == "0") return why_untouched(b, "changed");
+    if (said == "0") return why_untouched(b);
     return said;
 }
 
@@ -717,13 +713,13 @@ uidef::data::NewRow ServerProvider::row_add_begin(int slot) {
     uidef::data::NewRow r;
     if (!ensure()) { r.error = error_; return r; }
     const auto it = cursors_.find(slot);
-    if (it == cursors_.end()) { r.error = "No grid is open for this table."; return r; }
+    if (it == cursors_.end()) { r.error = uidef::words::tr("No grid is open for this table."); return r; }
     const ServerCursor& c = *it->second;
     if (!writable_) { r.reason = read_only_reason_; return r; }
     const std::string table = actual_table(c.table());
     r.key = primary_key(c.table());
     if (r.key.empty()) {
-        r.reason = "Table " + table + " has no declared primary key, so over the server it is read-only.";
+        r.reason = uidef::words::tr("Table {table} has no declared primary key, so over the server it is read-only.", {{"table", table}});
         return r;
     }
     if (staged_ > 0) {
@@ -748,7 +744,7 @@ std::string ServerProvider::row_add(int slot, const std::vector<std::pair<std::s
     const auto r = client_.query("INSERT INTO " + table + " (" + names + ") VALUES (" + lits + ")");
     for (const auto& n : r.notices) say(n.state + " " + n.message);
     if (!r.ok()) return uidef::sqllit::plain_refusal(r.message(), nr.fields, nr.captions);
-    if (r.affected != 1) return "The server added " + std::to_string(r.affected) + " rows; expected 1.";
+    if (r.affected != 1) return uidef::words::tr("The server added {n} rows; expected 1.", {{"n", std::to_string(r.affected)}});
     // XWP 1.3 7.12: the key COMMIT minted comes back as a one-column result.
     if (!r.rows.empty() && !r.rows[0].empty() && !r.cols.empty()) key = trim(native_text(r.cols[0], r.rows[0][0]));
     if (key.empty()) say("INSERT into " + table + ": the server returned no key");
@@ -874,9 +870,9 @@ std::string ServerCursor::status(std::uint64_t recno) {
         (view_.empty() ? "  [" + p_.actual_table(table_) + "]" : "  LIVE  [" + view_ + "]");
     if (!error_.empty()) return where + "  " + error_;
     std::ostringstream o;
-    o << where << "  row " << cur_ << " / " << total_;
-    if (total_ > rows_.size()) o << " (" << rows_.size() << " shown)";
-    if (p_.staged()) o << "  [" << p_.staged() << " staged, not committed]";
+    o << where << "  " << uidef::words::tr("row {n} / {all}", {{"n", std::to_string(cur_)}, {"all", std::to_string(total_)}});
+    if (total_ > rows_.size()) o << " " << uidef::words::tr("({n} shown)", {{"n", std::to_string(rows_.size())}});
+    if (p_.staged()) o << "  " << uidef::words::tr("[{n} staged, not committed]", {{"n", std::to_string(p_.staged())}});
     return o.str();
 }
 
