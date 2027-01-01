@@ -45,6 +45,13 @@ script folders. It never searches the working directory or `tests/`.
 | `RUN name`, `RUN name.prg`, `RUN WHICH name` | Same lookup as `DO`. `RUN WHICH` shows the `.prg` then `.dts` rungs. |
 | `DO WHICH name`, `DOTSCRIPT WHICH name` | Shows that command's search and the file it would run. Executes nothing. |
 
+A `.prg` whose first line is `DOT <version>`, for example `DOT 1.0`, is a program
+in Dot, the language that comes after DotScript. No build includes Dot yet, so
+`DO`, `RUN`, `TEST` and `--script` refuse the file with `DOT_NOT_AVAILABLE`.
+Nothing in it runs, and a `.dts` of the same name does not run in its place. The
+line must be the very first one and may carry a `&&` comment. Every other `.prg`
+runs as DotScript. Proof: ctest `dottalkpp_dot_first_line_cli_test`.
+
 When other files with the same name exist, the shadowed files are reported.
 `RUN` remains a shortcut for `DOTSCRIPT`, and uses the DO lookup.
 
@@ -307,6 +314,7 @@ en-US text in the same file.
 
 The DO/DOTSCRIPT lookup messages are `DO_FALLBACK_TO_DTS` and
 `DOTSCRIPT_PRG_REFUSED`, with en-US, it, es, fr and de texts.
+`DOT_NOT_AVAILABLE` (AIF-224) has a text in all seven languages.
 
 Since AIF-222 the DEFCMD and DEFFN refusals are message ids too, each with
 en-US, it, es, fr and de texts: `DEFCMD_PROTECTED_BUILTIN`,
