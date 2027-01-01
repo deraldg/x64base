@@ -43,13 +43,16 @@ import solution_diagrams  # noqa: E402
 import uidef  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.app_maker import App, as_json, table_csv  # noqa: E402
+from company_kit.steps import literal  # noqa: E402
 import solution_import  # noqa: E402
 import solution_send  # noqa: E402
 from solution_words import Rules  # noqa: E402
-from solution_work import HOLE, day_of  # noqa: E402
+from solution_work import HOLE, account, day_of  # noqa: E402
 
 NAME = re.compile(r"[A-Z][A-Z0-9_]{0,9}")
 PARTS = ("name", "problem", "numbers", "kept", "people", "input", "choices", "process", "output", "try")
+STARS = "*" * 10                                         # what stands there when somebody may not see it
+AFTER_TABLE = "WHERE|JOIN|LEFT|RIGHT|FULL|INNER|CROSS|ON|ORDER|GROUP|HAVING|LIMIT|UNION|EXCEPT|INTERSECT"
 BOX_TYPES = ("text", "whole", "number", "money", "date", "check")
 WORDS_OF_SQL = {"SELECT", "FROM", "WHERE", "GROUP", "ORDER", "BY", "JOIN", "ON", "AS", "AND", "OR", "NOT", "NULL", "CASE", "WHEN", "THEN", "ELSE", "END", "SET", "TABLE",
                 "INDEX", "KEY", "VALUES", "INTO", "IN", "IS", "LIKE", "BETWEEN", "UNION", "HAVING", "DATE", "TIME", "USER", "ALL", "DISTINCT", "LEFT", "RIGHT", "INNER", "OUTER"}
@@ -187,6 +190,9 @@ class Solution:
             self.say(where, "write CURRENT_DATE for today. {today} is for forms and rows")
         if not re.match(r"SELECT\s", text, re.I) or ";" in text or "&&" in text:
             self.say(where, "must be one SELECT, without ; or &&")
+        for t, cols in self.covered.items() if known != () else ():
+            if re.search(rf"\b{t}\b", text) and (found := [c for c in cols if re.search(rf"\b{c}\b", text)]):
+                self.say(where, f"{found[0]} of {t} is covered: not everybody may see it. A form can fill it, and cannot read it")
         return re.sub(r"\b(FROM|JOIN) (\w+)", lambda m: f"{m[1]} V_{m[2]}" if m[2] in self.outputs else m[0], text)
 
     def shapes(self):
@@ -243,8 +249,8 @@ class Solution:
                         if self.type_of(spec[0], where) != typ:
                             self.say(f"{where}, column {col}", f"must be the same kind as {m[1]}'s key {key}, {spec[0]}")
                         fks.append(([col], m[1], [key]))
-                    elif extra != "may be empty":
-                        self.say(f"{where}, column {col}", f"does not know {extra}. It takes may be empty, or from and a table")
+                    elif extra not in ("may be empty", "covered"):
+                        self.say(f"{where}, column {col}", f"does not know {extra}. It takes may be empty, covered, or from and a table")
             if not cols:
                 continue
             if "may be empty" in cols[0][4]:
@@ -269,6 +275,7 @@ class Solution:
                     if r[at] and r[at] not in there:
                         self.say(f"kept, {name}", f"the row {r[0]} has {col} {r[at]}, which is not in {parent}")
         self.people = self.who_is_who(doc.get("people"))
+        self.covered = self.cover(doc)
         # ---- output, and what a box offers
         self.lists, self.pages = [], []
         for name in self.outputs:
@@ -305,14 +312,50 @@ class Solution:
         for n, case in enumerate(self.cases, 1):
             self.case(f"try, case {n}", case)
 
+    def cover(self, doc):
+        """Columns only some people may see. {table: [columns]}"""
+        out = {}
+        for name, t in self.part(doc, "kept", "kept").items():
+            for col, spec in t["columns"].items():
+                if isinstance(spec, list) and "covered" in spec[2:]:
+                    out.setdefault(name, []).append(col)
+                    if not str(spec[0]).startswith("text ") or col == next(iter(t["columns"])):
+                        self.say(f"kept, {name}, column {col}", "only a text that is not the key can be covered")
+        if out and not (self.people or {}).get("may see"):
+            self.say("people", "a column is covered, so say who may see it, such as may see: {NAMES: \"Y\"}")
+            return {}
+        for name, sql in [*((f"output, {n}", o.get("select")) for n, o in self.outputs.items()), *((f"choices, {n}", q) for n, q in self.part(doc, "choices", "choices").items())]:
+            for t in out:
+                if isinstance(sql, str) and re.search(rf",\s*{t}\b(?!\s*\.)", sql):
+                    self.say(name, f"{t} has a covered column, so bring it in with JOIN and not with a comma")
+        return out
+
+    def seen_by(self, sql, who):
+        """The same SELECT, with what this person may not see as asterisks. who: a condition for their row in the table of people, or None for nobody."""
+        for table, cols in self.covered.items():
+            p = self.people
+            may = f"(SELECT COUNT(*) FROM {p['table']} WHERE {who or '1 = 0'} AND {p['may see']}) > 0"
+            shown = ", ".join(f"CASE WHEN {c} IS NULL THEN NULL WHEN {may} THEN {c} ELSE '{STARS}' END AS {c}" if c in cols else c for c, *_ in self.tables[table]["cols"])
+            sql = re.sub(rf"\b(FROM|JOIN)\s+{table}\b(?:\s+(?:AS\s+)?(?!(?:{AFTER_TABLE})\b)(\w+))?", lambda m: f"{m[1]} (SELECT {shown} FROM {table}) {m[2] or table}", sql, flags=re.I)
+        return sql
+
+    def row_of(self, played=None):
+        """A condition that finds the person at the keyboard: who is played, or whose account it is."""
+        p = self.people
+        if not p or not self.covered:
+            return None
+        if played:
+            return f"{p['key']} = {int(played) if p['whole'] else literal(played)}"
+        return f"LOWER({p['account']}) IN ({', '.join(dict.fromkeys(literal(n.lower()) for n in account()))})"
+
     def who_is_who(self, spec):
         """The table of the people who use the app, and the column with the name of their account on the computer."""
         if not spec:
             return None
-        if not isinstance(spec, dict) or not all(isinstance(v, str) for v in spec.values()):
+        if not isinstance(spec, dict) or not all(isinstance(v, str) for k, v in spec.items() if k != "may see"):
             self.say("people", "write it as {in: PEOPLE, account: ACCOUNT}")
             return None
-        self.only(spec, ("in", "account", "practice"), "people")
+        self.only(spec, ("in", "account", "practice", "may see"), "people")
         cols = self.tables.get(spec.get("in"), {}).get("cols")
         if not cols:
             self.say("people", f"in: there is no kept table {spec.get('in')}")
@@ -323,13 +366,18 @@ class Solution:
             return None
         if spec.get("practice", "no") not in ("yes", "no"):
             self.say("people", "practice can be yes or no")
+        see, kinds = self.part(spec, "may see", "people"), {c[0]: c[1] for c in cols}
+        if any(kinds.get(c, "-")[0] != "C" or not isinstance(v, str) for c, v in see.items()):
+            self.say("people", f"may see: write a text column of {spec['in']} and its value, such as {{NAMES: \"Y\"}}")
+            see = {}
         key = cols[0][0]
         at, seen = [c[0] for c in cols].index(spec["account"]), set()
         for r in self.rows[spec["in"]]:
             if r[at] and r[at].casefold() in seen:
                 self.say("people", f"the account {r[at]} belongs to two people")
             seen.add(r[at].casefold())
-        return dict(table=spec["in"], key=key, account=spec["account"], name=next((c for c in texts if c not in (key, spec["account"])), key), whole=cols[0][1] == "I", practice=spec.get("practice") == "yes")
+        return dict(table=spec["in"], key=key, account=spec["account"], name=next((c for c in texts if c not in (key, spec["account"])), key), whole=cols[0][1] == "I", practice=spec.get("practice") == "yes",
+                    **{"may see": " AND ".join(f"{c} = {literal(v)}" for c, v in see.items())})
 
     def guarded(self):
         """A second person's yes is worth nothing when a form can write who asked, or the yes itself."""
@@ -465,7 +513,9 @@ class Solution:
             if case.get("get") == "refused" and not case.get("because"):
                 self.say(where, "a refusal needs a because: words of the sentence you expect, or it may be refused for another reason")
         else:
-            self.only(case, ("see", "where", "shows", "rows"), where)
+            self.only(case, ("see", "as", "where", "shows", "rows"), where)
+            if "as" in case and (not self.covered or case["as"] not in {r[0] for r in self.rows[self.people["table"]]}):
+                self.say(where, "as names one of the people, for an output with something covered")
             r = next((r for r in self.lists if r["name"] == f"V_{case['see']}"), None)
             if not r:
                 self.say(where, f"there is no output {case['see']}")
@@ -481,14 +531,14 @@ class Solution:
 class SolutionApp(App):
     """The files of the app, by the maker the sample companies use."""
 
-    def __init__(self, s, folder):
+    def __init__(self, s, folder, who=None):
         k = [(f"KEPT{i}", s.tables[t]["desc"] if len(s.tables[t]["desc"]) < 25 else t.capitalize(), t, [], []) for i, t in enumerate(s.tables, 1)]
         o = [(f"SEE{i}", title, name, buttons, []) for i, (_n, title, name, buttons) in enumerate(s.pages, 1)]
         kept, more = ("KEPT", "What is kept", k), ("REPORTS", "Reports", o[1:])
         design = SimpleNamespace(
-            TITLE=s.name, TIES={}, FORMS=s.forms, TODAY=o[0], SECTIONS=[kept, more] if o[1:] else [kept], PLACE="app", LAST_MENU="&Reports" if o[1:] else "&Tables",
+            TITLE=s.name, TIES={}, FORMS=s.forms, TODAY=o[0], SECTIONS=[kept, more] if o[1:] else [kept], PLACE="app", LAST_MENU="&Reports" if o[1:] else "&Tables", HIDDEN=s.covered,
             menus=lambda do, _line: [("&Do", [do(f) for f in s.forms])] if s.forms else [])
-        super().__init__(folder, folder.parent.name.upper()[:16], s.name, s.tables, SimpleNamespace(PARTLY={}, LISTS=s.lists, CHOICES=s.choices), design)
+        super().__init__(folder, folder.parent.name.upper()[:16], s.name, s.tables, SimpleNamespace(PARTLY={}, LISTS=[{**r, "sql": s.seen_by(r["sql"], who)} for r in s.lists], CHOICES={n: s.seen_by(q, who) for n, q in s.choices.items()}), design)
         self.s = s
         self.bundle = f"solutions/{folder.parent.name}"
         self.rel = f"systems/{self.bundle}/app"
@@ -544,9 +594,9 @@ def run_script(program, lines, folder):
     return done.stdout + done.stderr
 
 
-def make(s, app, program):
+def make(s, app, program, played=None):
     """Write the app's files, and build its tables of screens, menu and forms."""
-    maker = SolutionApp(s, app)
+    maker = SolutionApp(s, app, s.row_of(played))
     maker.check()
     want = maker.files()
     for d in ("tables", "display", "screens", "menu", "work", "feed"):     # what an older solution.yaml made and this one does not
@@ -619,7 +669,10 @@ def try_cases(s, maker, program):
         if missing := [t for t in s.tables if not (dbf / f"{t}.dbf").is_file()]:
             raise SystemExit(f"STOP: these tables were not built: {', '.join(missing)}. The engine said:\n{said[-1500:]}")
 
-        views = uidef.doc_views([{"RECKIND": "DOC", "SOURCE": "\n".join(f"View = {n} AS {q}" for n, q in [*((r["name"], r["sql"]) for r in s.lists), *s.choices.items()])}])
+        def views_of(person):
+            return uidef.doc_views([{"RECKIND": "DOC", "SOURCE": "\n".join(f"View = {n} AS {s.seen_by(q, s.row_of(person) if person else None)}" for n, q in [*((r["name"], r["sql"]) for r in s.lists), *s.choices.items()])}])
+
+        views = views_of(None)
 
         def ask(*selects):
             data = AppEngine(s.tables, DATA, program, dbf, lmdb, True)
@@ -686,7 +739,7 @@ def try_cases(s, maker, program):
                 tell(ok, f"case {n}: {case['as'] + ' does ' if 'as' in case else ''}{' '.join(p for p in (case['do'], ', '.join((case.get('with') or {}).values())) if p)}: {got}. {rest}", f"you expected {case['get']}" + (f", because: {case['because']}" if case.get("because") else ""))
             else:
                 heads = [c[0] for c in next(r for r in s.lists if r["name"] == "V_" + case["see"])["cols"]]
-                rows = [dict(zip(heads, map(shown, r))) for r in ask(views["v_" + case["see"].lower()][1])[0]]
+                rows = [dict(zip(heads, map(shown, r))) for r in ask(views_of(case.get("as"))["v_" + case["see"].lower()][1])[0]]
                 rows = [r for r in rows if all(r[k] == shown(v) for k, v in (case.get("where") or {}).items())]
                 want, bad = case.get("shows") or {}, []
                 if "rows" in case and len(rows) != int(case["rows"]):
@@ -695,7 +748,7 @@ def try_cases(s, maker, program):
                     bad.append("no such row")
                 bad += [f"{k} is {r[k] or 'empty'}" for r in rows for k, v in want.items() if r[k] != shown(v)]
                 about = [f"{k} {v}" for k, v in (case.get("where") or {}).items()] + [f"{k} is {v or 'empty'}" for k, v in want.items()] + ([f"{case['rows']} rows"] if "rows" in case else [])
-                tell(not bad, f"case {n}: {case['see']} shows {', '.join(about)}", "; ".join(bad))
+                tell(not bad, f"case {n}: {case['see']}{' as ' + case['as'] if 'as' in case else ''} shows {', '.join(about)}", "; ".join(bad))
     return wrong
 
 
@@ -760,7 +813,7 @@ def main() -> int:
     if not a.engine or not a.engine.is_file():
         print(f"There is no dottalkpp program at {a.engine or '(--engine was not given)'}. Build it first: cmake --build build --config Release --target dottalkpp")
         return 2
-    maker = make(s, path.parent / "app", a.engine.resolve())
+    maker = make(s, path.parent / "app", a.engine.resolve(), a.who)
     wrong = try_cases(s, maker, a.engine.resolve())
     if not s.cases:
         print("  It has no cases, so nobody has checked its answers. Add a try part.")

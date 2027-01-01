@@ -211,13 +211,31 @@ class NewFiles(Case):
             with self.subTest(new):
                 self.assertIn(words, "\n".join(self.read(broken(old, new, OLD)).problems))
 
-    def test_the_case_calendar_has_no_place_for_words(self):
-        """It is about children. No form may take words, and only the tables of things to pick from have room for any."""
+    def test_the_case_calendar_needs_no_words(self):
+        """It is about children. The only box for words is a name, it may stay empty, and no form repeats it. No other kept column has room for words."""
         s = self.read(CALENDAR)
         self.assertEqual(s.problems, [])
-        self.assertEqual([(f, b) for f, plan in s.plan.items() for b, box in plan["boxes"].items() if box["kind"] == "text" and not box["choice"]], [])
-        room = {t for t, d in s.tables.items() for c in d["cols"] if c[1].startswith("C") and not any(c[0] in fk[0] for fk in d["fks"])}
-        self.assertEqual(room, {"TREES", "CLOCK", "KINDS"})
+        typed = {(b, box["needed"]) for plan in s.plan.values() for b, box in plan["boxes"].items() if box["kind"] == "text" and not box["choice"]}
+        self.assertEqual(typed, {("NAME", False)})
+        self.assertNotIn("{NAME}", "".join(json.dumps(p["rules"]["say"]) + "".join(re.findall(r'"tell": "[^"]*"', json.dumps(p["rules"]))) for p in s.plan.values()))
+        room = {(t, c[0]) for t, d in s.tables.items() for c in d["cols"] if c[1].startswith("C") and not any(c[0] in fk[0] for fk in d["fks"]) and t not in ("PEOPLE", "TREES", "CLOCK", "KINDS")}
+        self.assertEqual(room, {("CASES", "NAME"), ("CHILDREN", "NAME")})
+
+    def test_what_is_covered_stays_covered(self):
+        s = self.read(CALENDAR)
+        nobody, ana = (s.seen_by("SELECT c.NAME AS N FROM CHILDREN k JOIN CASES c ON c.CASE_NO = k.CASE_NO", who) for who in (None, s.row_of("P1")))
+        self.assertIn("1 = 0", nobody)
+        self.assertIn("PERSON = 'P1' AND NAMES = 'Y'", ana)
+        self.assertRegex(ana, r"FROM \(SELECT .*CASE WHEN NAME .* FROM CHILDREN\) k JOIN \(SELECT .* FROM CASES\) c ON")
+        self.assertRegex(s.seen_by("SELECT NAME FROM CASES WHERE CLOSED IS NULL", None), r"FROM CASES\) CASES WHERE CLOSED")
+        for old, new, words in (
+                ('  may see: {NAMES: "Y"}\n', "", "say who may see it"),
+                ('may see: {NAMES: "Y"}', "may see: {SECRET: Y}", "write a text column of PEOPLE"),
+                ("TREE:   [text 10, Case, from TREES]\n      OPENED: [date, Mine since]", "TREE:   [text 10, Case, from TREES]\n      OPENED: [date, Mine since, covered]", "only a text that is not the key"),
+                ("{was: CASES.CLOSED, tree: CASES.TREE}\n    - check: {that: \"{was} is empty\"", "{was: CASES.CLOSED, tree: CASES.NAME}\n    - check: {that: \"{was} is empty\"", "a form can fill it, and cannot read it".replace("a form", "A form")),
+                ("SELECT CASE_NO, TREE, NAME FROM CASES WHERE CLOSED IS NULL", "SELECT CASE_NO, TREE, NAME FROM TREES t, CASES WHERE CLOSED IS NULL", "with JOIN and not with a comma")):
+            with self.subTest(words):
+                self.assertIn(words, "\n".join(self.read(broken(old, new, CALENDAR)).problems))
 
 
 class Drawings(Case):

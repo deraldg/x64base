@@ -1,6 +1,7 @@
-# ./solution.run.sh case_calendar --check, Linux cloud container, 2027-01-01T02:49:10Z, base 353d46a0e
-Case calendar: 8 tables kept, 13 input forms, 20 reasons to refuse, 3 outputs, 60 cases
+# ./solution.run.sh case_calendar --check, Linux cloud container, 2027-01-01T02:57:35Z, base 353d46a0e
+Case calendar: 9 tables kept, 15 input forms, 22 reasons to refuse, 3 outputs, 72 cases
   drawn  dottalkpp/data/systems/solutions/case_calendar/app/diagrams.html
+  ok    PEOPLE starts with 2 rows
   ok    TREES starts with 12 rows
   ok    CLOCK starts with 28 rows
   ok    KINDS starts with 4 rows
@@ -68,21 +69,33 @@ Case calendar: 8 tables kept, 13 input forms, 20 reasons to refuse, 3 outputs, 6
   ok    case 47: VISIT 3, today, 16:00: done. Visit for Oak on 2027-01-01. Nothing else starts at that time.
   ok    case 48: DONE 15, 60: done. Done.
   ok    case 49: MINE shows TREE Oak, NR 2, LAST is today
-  ok    case 50: FORGET 3, Y: refused. Close the case first
-  ok    case 51: CLOSE_CASE 3: refused. Oak still has 1 open in the calendar. Say they are done, or call them off
-  ok    case 52: DONE 14: done. Done.
-  ok    case 53: CLOSE_CASE 3: done. Oak is closed. Give your notes back the way your program wants.
-  ok    case 54: CLOSE_CASE 3: refused. That case was closed already
-  ok    case 55: FORGET 3: refused. Give your notes and hours to your program first
-  ok    case 56: FORGET 3, Y: done. Oak is out, with 2 days of the calendar.
-  ok    case 57: MINE shows 3 rows
-  ok    case 58: NEW_CASE Oak, 1: done. Oak is a case of yours. That makes 3 open.
-  ok    case 59: VISIT 4, today+2, 10:00: done. Visit for Oak on 2027-01-03. Nothing else starts at that time.
-  ok    case 60: LOG shows 6 rows
+  ok    case 50: P2 does NAME_CHILD 5, Sky: refused. Only somebody who may see names can change one
+  ok    case 51: P1 does NAME_CHILD 5, Robin O'Example: done. Oak 2 has a name now By Ana Example (practice, no sign-in)
+  ok    case 52: MINE as P1 shows TREE Oak, NR 2, NAME is Robin O'Example
+  ok    case 53: MINE as P2 shows TREE Oak, NR 2, NAME is **********
+  ok    case 54: MINE shows TREE Oak, NR 2, NAME is **********
+  ok    case 55: MINE as P1 shows TREE Oak, NR 3, NAME is empty
+  ok    case 56: MINE as P2 shows TREE Oak, NR 3, NAME is empty
+  ok    case 57: P1 does NAME_CASE 1, Example: done. Maple has a name now By Ana Example (practice, no sign-in)
+  ok    case 58: COMING as P1 shows EVENT 4, TREE is Maple, NAME is Example
+  ok    case 59: P1 does NAME_CASE 1: done. Maple has no name now By Ana Example (practice, no sign-in)
+  ok    case 60: COMING shows EVENT 4, NAME is empty
+  ok    case 61: FORGET 3, Y: refused. Close the case first
+  ok    case 62: CLOSE_CASE 3: refused. Oak still has 1 open in the calendar. Say they are done, or call them off
+  ok    case 63: DONE 14: done. Done.
+  ok    case 64: CLOSE_CASE 3: done. Oak is closed. Give your notes back the way your program wants.
+  ok    case 65: CLOSE_CASE 3: refused. That case was closed already
+  ok    case 66: FORGET 3: refused. Give your notes and hours to your program first
+  ok    case 67: FORGET 3, Y: done. Oak is out, with 2 days of the calendar.
+  ok    case 68: MINE shows 3 rows
+  ok    case 69: NEW_CASE Oak, 1, Sample: done. Oak is a case of yours. That makes 3 open.
+  ok    case 70: MINE shows TREE Oak, NAME is empty
+  ok    case 71: VISIT 4, today+2, 10:00: done. Visit for Oak on 2027-01-03. Nothing else starts at that time.
+  ok    case 72: LOG shows 6 rows
 All went as expected
 return code 0
 
-# the same without the fix in solution_work.py: the number of a removed row was given again
+# an earlier state of the file (60 cases) without the fix in solution_work.py: the number of a removed row was given again
   WRONG case 23: VISIT 2, today, 10:00: refused. There is already one with the number 10
          you expected done
   WRONG case 24: DONE 12, today+1: refused. There is no was for what was picked
@@ -104,7 +117,6 @@ All went as expected
 Toy library: 3 tables kept, 5 input forms, 2 reasons to refuse, 3 outputs, 14 cases
 All went as expected
 
-# test_solution.py --engine
-Ran 50 tests in 48.135s
+# test_solution.py --engine: 50 of 51 OK. The one that failed listed the allowed columns without the new table of people. Corrected, and that one run again: OK
 
-OK
+# after the cases, all files of the copy searched for the name of the child whose case was taken out (Robin): found nowhere. A name that stays (Sample): found in CASES.dbf

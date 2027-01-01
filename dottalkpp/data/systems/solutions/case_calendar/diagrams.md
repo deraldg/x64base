@@ -10,12 +10,13 @@ Say which diagram you mean by its anchor, the word that starts with `DIAG-`. It 
 
 ```mermaid
 flowchart LR
+  PEOPLE[("<b>People</b><br/>Number<br/>Name<br/>May see names<br/>Account on the computer, may be empty")]:::kept
   TREES[("<b>Trees</b><br/>Tree")]:::kept
   CLOCK[("<b>Clock</b><br/>Time<br/>Shown as")]:::kept
   KINDS[("<b>Kinds</b><br/>Kind<br/>Shown as")]:::kept
   SIZES[("<b>Sizes</b><br/>Children")]:::kept
-  CASES[("<b>Cases</b><br/>Number<br/>Case<br/>Mine since<br/>Closed on, may be empty")]:::kept
-  CHILDREN[("<b>Children</b><br/>Number here<br/>Case number<br/>Child<br/>In the case since<br/>No longer since, may be empty")]:::kept
+  CASES[("<b>Cases</b><br/>Number<br/>Case<br/>Mine since<br/>Closed on, may be empty<br/>Name, may be empty")]:::kept
+  CHILDREN[("<b>Children</b><br/>Number here<br/>Case number<br/>Child<br/>In the case since<br/>No longer since, may be empty<br/>Name, may be empty")]:::kept
   EVENTS[("<b>Events</b><br/>Number<br/>Kind<br/>Case number, may be empty<br/>Day<br/>Time, may be empty<br/>For court day number, may be empty<br/>Done on, may be empty<br/>Minutes, may be empty<br/>Miles, may be empty")]:::kept
   SEEN[("<b>Seen</b><br/>Number<br/>Visit<br/>Child<br/>Seen on")]:::kept
   CASES ---|"Case"| TREES
@@ -37,6 +38,12 @@ flowchart LR
 
 ```mermaid
 erDiagram
+  PEOPLE {
+    text4 PERSON PK "Number"
+    text30 NAME  "Name"
+    text1 NAMES  "May see names"
+    text40 ACCOUNT  "Account on the computer, may be empty"
+  }
   TREES {
     text10 TREE PK "Tree"
   }
@@ -56,6 +63,7 @@ erDiagram
     text10 TREE FK "Case"
     date OPENED  "Mine since"
     date CLOSED  "Closed on, may be empty"
+    text30 NAME  "Name, may be empty"
   }
   TREES ||--o{ CASES : TREE
   CHILDREN {
@@ -64,6 +72,7 @@ erDiagram
     whole NR  "Child"
     date SINCE  "In the case since"
     date GONE  "No longer since, may be empty"
+    text30 NAME  "Name, may be empty"
   }
   CASES ||--o{ CHILDREN : CASE_NO
   EVENTS {
@@ -109,12 +118,15 @@ flowchart LR
     F_CANCEL(["<b>Call it off</b>"]):::form
     F_NEW_CASE(["<b>A new case</b>"]):::form
     F_NEW_CHILD(["<b>One more child</b>"]):::form
+    F_NAME_CASE(["<b>Name a case</b>"]):::form
+    F_NAME_CHILD(["<b>Name a child</b>"]):::form
     F_CHILD_OUT(["<b>A child is out</b>"]):::form
     F_CLOSE_CASE(["<b>Close a case</b>"]):::form
     F_FORGET(["<b>Take a case out</b>"]):::form
     F_HOURS(["<b>Add up my hours</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
+    T_PEOPLE[("<b>People</b>")]:::kept
     T_TREES[("<b>Trees</b>")]:::kept
     T_CLOCK[("<b>Clock</b>")]:::kept
     T_KINDS[("<b>Kinds</b>")]:::kept
@@ -140,12 +152,14 @@ flowchart LR
   F_NEW_CASE ==>|adds| T_CASES
   F_NEW_CASE ==>|adds| T_CHILDREN
   F_NEW_CHILD ==>|adds| T_CHILDREN
+  F_NAME_CASE ==>|changes| T_CASES
+  F_NAME_CHILD ==>|changes| T_CHILDREN
   F_CHILD_OUT ==>|changes| T_CHILDREN
   F_CLOSE_CASE ==>|changes| T_CASES
   F_FORGET ==>|removes| T_SEEN
   F_FORGET ==>|removes| T_EVENTS
-  F_FORGET ==>|removes| T_CHILDREN
-  F_FORGET ==>|removes| T_CASES
+  F_FORGET ==>|changes, removes| T_CHILDREN
+  F_FORGET ==>|changes, removes| T_CASES
   T_EVENTS --> O_COMING
   T_CASES --> O_COMING
   T_CHILDREN --> O_MINE
@@ -176,12 +190,15 @@ flowchart LR
     F_CANCEL(["<b>CANCEL</b><br/>reads SEEN"]):::form
     F_NEW_CASE(["<b>NEW_CASE</b><br/>reads TREES, SIZES"]):::form
     F_NEW_CHILD(["<b>NEW_CHILD</b><br/>reads CASES"]):::form
+    F_NAME_CASE(["<b>NAME_CASE</b><br/>reads PEOPLE"]):::form
+    F_NAME_CHILD(["<b>NAME_CHILD</b><br/>reads PEOPLE, CASES"]):::form
     F_CHILD_OUT(["<b>CHILD_OUT</b>"]):::form
     F_CLOSE_CASE(["<b>CLOSE_CASE</b><br/>reads EVENTS"]):::form
     F_FORGET(["<b>FORGET</b>"]):::form
     F_HOURS(["<b>HOURS</b><br/>reads EVENTS"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
+    T_PEOPLE[("<b>PEOPLE</b>")]:::kept
     T_TREES[("<b>TREES</b>")]:::kept
     T_CLOCK[("<b>CLOCK</b>")]:::kept
     T_KINDS[("<b>KINDS</b>")]:::kept
@@ -207,12 +224,14 @@ flowchart LR
   F_NEW_CASE ==>|adds| T_CASES
   F_NEW_CASE ==>|adds| T_CHILDREN
   F_NEW_CHILD ==>|adds| T_CHILDREN
+  F_NAME_CASE ==>|changes| T_CASES
+  F_NAME_CHILD ==>|changes| T_CHILDREN
   F_CHILD_OUT ==>|changes| T_CHILDREN
   F_CLOSE_CASE ==>|changes| T_CASES
   F_FORGET ==>|removes| T_SEEN
   F_FORGET ==>|removes| T_EVENTS
-  F_FORGET ==>|removes| T_CHILDREN
-  F_FORGET ==>|removes| T_CASES
+  F_FORGET ==>|changes, removes| T_CHILDREN
+  F_FORGET ==>|changes, removes| T_CASES
   T_EVENTS --> O_COMING
   T_CASES --> O_COMING
   T_CHILDREN --> O_MINE
@@ -239,8 +258,8 @@ flowchart LR
 ```mermaid
 flowchart LR
   START(["<b>Case calendar</b>"]):::step
-  O_COMING["<b>What comes next</b><br/>Number | Day | Time | What | Case |<br/>Days from now | Watch out"]:::out
-  O_MINE["<b>My cases</b><br/>Case | Child | Last seen | See again<br/>before | Next visit | Court | Report<br/>due | State"]:::out
+  O_COMING["<b>What comes next</b><br/>Number | Day | Time | What | Case |<br/>Name | Days from now | Watch out"]:::out
+  O_MINE["<b>My cases</b><br/>Case | Child | Name | Last seen | See<br/>again before | Next visit | Court |<br/>Report due | State"]:::out
   O_LOG["<b>What I did</b><br/>Number | Done on | What | Case |<br/>Minutes | Miles"]:::out
   F_VISIT(["<b>Plan a visit</b><br/>Case, picked from a list<br/>Day<br/>Time, picked from a list"]):::form
   F_COURT(["<b>A court day</b><br/>Case, picked from a list<br/>Court day<br/>Time, picked from a list<br/>Report due on"]):::form
@@ -249,8 +268,10 @@ flowchart LR
   F_DONE(["<b>It is done</b><br/>What, picked from a list<br/>Done on<br/>Only this child, picked from a list<br/>Minutes<br/>Miles"]):::form
   F_MOVE(["<b>Move it</b><br/>What, picked from a list<br/>New day<br/>New time, picked from a list"]):::form
   F_CANCEL(["<b>Call it off</b><br/>What, picked from a list"]):::form
-  F_NEW_CASE(["<b>A new case</b><br/>Call it, picked from a list<br/>How many children, picked from a list<br/>Mine since"]):::form
-  F_NEW_CHILD(["<b>One more child</b><br/>Case, picked from a list<br/>In the case since"]):::form
+  F_NEW_CASE(["<b>A new case</b><br/>Call it, picked from a list<br/>Name<br/>How many children, picked from a list<br/>Mine since"]):::form
+  F_NEW_CHILD(["<b>One more child</b><br/>Case, picked from a list<br/>Name<br/>In the case since"]):::form
+  F_NAME_CASE(["<b>Name a case</b><br/>Case, picked from a list<br/>Name"]):::form
+  F_NAME_CHILD(["<b>Name a child</b><br/>Child, picked from a list<br/>Name"]):::form
   F_CHILD_OUT(["<b>A child is out</b><br/>Child, picked from a list"]):::form
   F_CLOSE_CASE(["<b>Close a case</b><br/>Case, picked from a list"]):::form
   F_FORGET(["<b>Take a case out</b><br/>Case, picked from a list<br/>My program has my notes and hours"]):::form
@@ -267,6 +288,8 @@ flowchart LR
   O_COMING -->|"button Call it off"| F_CANCEL
   O_MINE -->|"button A new case"| F_NEW_CASE
   O_MINE -->|"button One more child"| F_NEW_CHILD
+  O_MINE -->|"button Save"| F_NAME_CASE
+  O_MINE -->|"button Save"| F_NAME_CHILD
   O_MINE -->|"button A child is out"| F_CHILD_OUT
   O_MINE -->|"button Close a case"| F_CLOSE_CASE
   O_MINE -->|"button Take it out"| F_FORGET
@@ -284,8 +307,8 @@ flowchart LR
 ```mermaid
 flowchart LR
   START(["<b>Case calendar</b>"]):::step
-  O_COMING["<b>COMING</b><br/>EVENT | DAY | SHOWN | WHAT | TREE |<br/>DAYS | WATCH"]:::out
-  O_MINE["<b>MINE</b><br/>TREE | NR | LAST | SEE_BY | VISIT |<br/>COURT | REPORT | STATE"]:::out
+  O_COMING["<b>COMING</b><br/>EVENT | DAY | SHOWN | WHAT | TREE |<br/>NAME | DAYS | WATCH"]:::out
+  O_MINE["<b>MINE</b><br/>TREE | NR | NAME | LAST | SEE_BY |<br/>VISIT | COURT | REPORT | STATE"]:::out
   O_LOG["<b>LOG</b><br/>EVENT | DONE | WHAT | TREE | MINUTES |<br/>MILES"]:::out
   F_VISIT(["<b>VISIT</b><br/>CASE_NO: choice OPEN_CASES<br/>DAY: date<br/>CLOCK: choice TIMES"]):::form
   F_COURT(["<b>COURT</b><br/>CASE_NO: choice OPEN_CASES<br/>DAY: date<br/>CLOCK: choice TIMES<br/>REPORT: date"]):::form
@@ -294,8 +317,10 @@ flowchart LR
   F_DONE(["<b>DONE</b><br/>EVENT: choice TO_DO<br/>DAY: date<br/>CHILD: choice CHILDREN<br/>MINUTES: number<br/>MILES: number"]):::form
   F_MOVE(["<b>MOVE</b><br/>EVENT: choice TO_DO<br/>DAY: date<br/>CLOCK: choice TIMES"]):::form
   F_CANCEL(["<b>CANCEL</b><br/>EVENT: choice TO_DO"]):::form
-  F_NEW_CASE(["<b>NEW_CASE</b><br/>TREE: choice FREE_TREES<br/>NR: choice SIZES<br/>OPENED: date"]):::form
-  F_NEW_CHILD(["<b>NEW_CHILD</b><br/>CASE_NO: choice OPEN_CASES<br/>SINCE: date"]):::form
+  F_NEW_CASE(["<b>NEW_CASE</b><br/>TREE: choice FREE_TREES<br/>NAME: text<br/>NR: choice SIZES<br/>OPENED: date"]):::form
+  F_NEW_CHILD(["<b>NEW_CHILD</b><br/>CASE_NO: choice OPEN_CASES<br/>NAME: text<br/>SINCE: date"]):::form
+  F_NAME_CASE(["<b>NAME_CASE</b><br/>CASE_NO: choice OPEN_CASES<br/>NAME: text"]):::form
+  F_NAME_CHILD(["<b>NAME_CHILD</b><br/>CHILD: choice CHILDREN<br/>NAME: text"]):::form
   F_CHILD_OUT(["<b>CHILD_OUT</b><br/>CHILD: choice CHILDREN"]):::form
   F_CLOSE_CASE(["<b>CLOSE_CASE</b><br/>CASE_NO: choice OPEN_CASES"]):::form
   F_FORGET(["<b>FORGET</b><br/>CASE_NO: choice CLOSED_CASES<br/>GIVEN: check"]):::form
@@ -312,6 +337,8 @@ flowchart LR
   O_COMING -->|"button CANCEL"| F_CANCEL
   O_MINE -->|"button NEW_CASE"| F_NEW_CASE
   O_MINE -->|"button NEW_CHILD"| F_NEW_CHILD
+  O_MINE -->|"button NAME_CASE"| F_NAME_CASE
+  O_MINE -->|"button NAME_CHILD"| F_NAME_CHILD
   O_MINE -->|"button CHILD_OUT"| F_CHILD_OUT
   O_MINE -->|"button CLOSE_CASE"| F_CLOSE_CASE
   O_MINE -->|"button FORGET"| F_FORGET
@@ -900,10 +927,10 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  n1(["<b>A new case</b><br/>Call it<br/>How many children<br/>Mine since"]):::form
+  n1(["<b>A new case</b><br/>Call it<br/>Name<br/>How many children<br/>Mine since"]):::form
   n2{{"None in Cases with Case = [Call it]?"}}:::ask
   n3["<b>Refused</b><br/>You have a case [Call it] already"]:::no
-  n4["<b>Keep a new row in Cases</b><br/>Number = the next number<br/>Case = [Call it]<br/>Mine since"]:::kept
+  n4["<b>Keep a new row in Cases</b><br/>Number = the next number<br/>Case = [Call it]<br/>Mine since<br/>Name"]:::kept
   subgraph g5["<b>For each row</b>"]
   n6["<b>Sizes</b><br/>with Children at most [How many<br/>children]"]:::step
   n7["<b>Keep a new row in Children</b><br/>Number here = the next number<br/>Case number = [the new number]<br/>Child = [nr]<br/>In the case since = [Mine since]"]:::kept
@@ -930,10 +957,10 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  n1(["<b>NEW_CASE</b><br/>TREE: text<br/>NR: whole<br/>OPENED: date"]):::form
+  n1(["<b>NEW_CASE</b><br/>TREE: text<br/>NAME: text<br/>NR: whole<br/>OPENED: date"]):::form
   n2{{"None in CASES with TREE = {TREE}?"}}:::ask
   n3["<b>Refused</b><br/>You have a case {TREE} already"]:::no
-  n4["<b>Keep a new row in CASES</b><br/>CASE_NO = the next number<br/>TREE = {TREE}<br/>OPENED = {OPENED}"]:::kept
+  n4["<b>Keep a new row in CASES</b><br/>CASE_NO = the next number<br/>TREE = {TREE}<br/>OPENED = {OPENED}<br/>NAME = {NAME}"]:::kept
   subgraph g5["<b>For each row</b>"]
   n6["<b>SIZES</b><br/>with NR at most {NR}"]:::step
   n7["<b>Keep a new row in CHILDREN</b><br/>CHILD = the next number<br/>CASE_NO = {new CASES.CASE_NO}<br/>NR = {nr}<br/>SINCE = {OPENED}"]:::kept
@@ -965,10 +992,10 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  n1(["<b>One more child</b><br/>Case<br/>In the case since"]):::form
+  n1(["<b>One more child</b><br/>Case<br/>Name<br/>In the case since"]):::form
   n2["<b>Look up</b><br/>tree: Case in Cases"]:::step
   n3["<b>Choose</b><br/>last: Child in Children<br/>where Case number = [Case]<br/>the last by Child"]:::step
-  n4["<b>Keep a new row in Children</b><br/>Number here = the next number<br/>Case number = [Case]<br/>Child = [last] + 1<br/>In the case since"]:::kept
+  n4["<b>Keep a new row in Children</b><br/>Number here = the next number<br/>Case number = [Case]<br/>Child = [last] + 1<br/>In the case since<br/>Name"]:::kept
   n5["<b>Work out</b><br/>nr = [last] + 1"]:::step
   n6(["<b>Done</b><br/>[tree] has a child [nr] now"]):::out
   n1 --> n2
@@ -988,10 +1015,10 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  n1(["<b>NEW_CHILD</b><br/>CASE_NO: whole<br/>SINCE: date"]):::form
+  n1(["<b>NEW_CHILD</b><br/>CASE_NO: whole<br/>NAME: text<br/>SINCE: date"]):::form
   n2["<b>Look up</b><br/>tree: TREE in CASES"]:::step
   n3["<b>Choose</b><br/>last: NR in CHILDREN<br/>where CASE_NO = {CASE_NO}<br/>the last by NR"]:::step
-  n4["<b>Keep a new row in CHILDREN</b><br/>CHILD = the next number<br/>CASE_NO = {CASE_NO}<br/>NR = {last} + 1<br/>SINCE = {SINCE}"]:::kept
+  n4["<b>Keep a new row in CHILDREN</b><br/>CHILD = the next number<br/>CASE_NO = {CASE_NO}<br/>NR = {last} + 1<br/>SINCE = {SINCE}<br/>NAME = {NAME}"]:::kept
   n5["<b>Work out</b><br/>nr = {last} + 1"]:::step
   n6(["<b>Done</b><br/>{tree} has a child {nr} now"]):::out
   n1 --> n2
@@ -999,6 +1026,128 @@ flowchart TB
   n3 --> n4
   n4 --> n5
   n5 --> n6
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-CASECALENDAR-NAME_CASE"></a>
+## Name a case
+
+`DIAG-CASECALENDAR-NAME_CASE` Would you refuse this too?
+
+```mermaid
+flowchart TB
+  n1(["<b>Name a case</b><br/>Case<br/>Name"]):::form
+  n2["<b>Look up</b><br/>ok: May see names in People<br/>where Number = [you]"]:::step
+  n3{{"[ok] is Y?"}}:::ask
+  n4["<b>Refused</b><br/>Only somebody who may see names can<br/>change one"]:::no
+  n5["<b>Change Cases</b><br/>Name"]:::kept
+  n6["<b>Look up</b><br/>tree: Case in Cases"]:::step
+  n7["<b>Decide</b><br/>what: has no name now when [Name] is<br/>empty, else has a name now"]:::step
+  n8(["<b>Done</b><br/>[tree] [what]"]):::out
+  n1 --> n2
+  n2 --> n3
+  n3 -->|no| n4
+  n3 -->|yes| n5
+  n5 --> n6
+  n6 --> n7
+  n7 --> n8
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NAME_CASE</b><br/>CASE_NO: whole<br/>NAME: text"]):::form
+  n2["<b>Look up</b><br/>ok: NAMES in PEOPLE<br/>where PERSON = {me}"]:::step
+  n3{{"{ok} is Y?"}}:::ask
+  n4["<b>Refused</b><br/>Only somebody who may see names can<br/>change one"]:::no
+  n5["<b>Change CASES</b><br/>NAME = {NAME}"]:::kept
+  n6["<b>Look up</b><br/>tree: TREE in CASES"]:::step
+  n7["<b>Decide</b><br/>what: has no name now when {NAME} is<br/>empty, else has a name now"]:::step
+  n8(["<b>Done</b><br/>{tree} {what}"]):::out
+  n1 --> n2
+  n2 --> n3
+  n3 -->|no| n4
+  n3 -->|yes| n5
+  n5 --> n6
+  n6 --> n7
+  n7 --> n8
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-CASECALENDAR-NAME_CHILD"></a>
+## Name a child
+
+`DIAG-CASECALENDAR-NAME_CHILD` Would you refuse this too?
+
+```mermaid
+flowchart TB
+  n1(["<b>Name a child</b><br/>Child<br/>Name"]):::form
+  n2["<b>Look up</b><br/>ok: May see names in People<br/>where Number = [you]"]:::step
+  n3{{"[ok] is Y?"}}:::ask
+  n4["<b>Refused</b><br/>Only somebody who may see names can<br/>change one"]:::no
+  n5["<b>Change Children</b><br/>Name"]:::kept
+  n6["<b>Look up</b><br/>case: Case number in Children<br/>nr: Child in Children"]:::step
+  n7["<b>Look up</b><br/>tree: Case in Cases<br/>where Number = [case]"]:::step
+  n8["<b>Decide</b><br/>what: has no name now when [Name] is<br/>empty, else has a name now"]:::step
+  n9(["<b>Done</b><br/>[tree] [nr] [what]"]):::out
+  n1 --> n2
+  n2 --> n3
+  n3 -->|no| n4
+  n3 -->|yes| n5
+  n5 --> n6
+  n6 --> n7
+  n7 --> n8
+  n8 --> n9
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NAME_CHILD</b><br/>CHILD: whole<br/>NAME: text"]):::form
+  n2["<b>Look up</b><br/>ok: NAMES in PEOPLE<br/>where PERSON = {me}"]:::step
+  n3{{"{ok} is Y?"}}:::ask
+  n4["<b>Refused</b><br/>Only somebody who may see names can<br/>change one"]:::no
+  n5["<b>Change CHILDREN</b><br/>NAME = {NAME}"]:::kept
+  n6["<b>Look up</b><br/>case: CASE_NO in CHILDREN<br/>nr: NR in CHILDREN"]:::step
+  n7["<b>Look up</b><br/>tree: TREE in CASES<br/>where CASE_NO = {case}"]:::step
+  n8["<b>Decide</b><br/>what: has no name now when {NAME} is<br/>empty, else has a name now"]:::step
+  n9(["<b>Done</b><br/>{tree} {nr} {what}"]):::out
+  n1 --> n2
+  n2 --> n3
+  n3 -->|no| n4
+  n3 -->|yes| n5
+  n5 --> n6
+  n6 --> n7
+  n7 --> n8
+  n8 --> n9
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -1162,10 +1311,12 @@ flowchart TB
   end
   subgraph g17["<b>For each row</b>"]
   n18["<b>Children</b><br/>with Case number = [Case]"]:::step
-  n19["<b>Take a row away from Children</b><br/>where Number here = [child]"]:::kept
+  n19["<b>Change Children</b><br/>Name = empty<br/>where Number here = [child]"]:::kept
+  n20["<b>Take a row away from Children</b><br/>where Number here = [child]"]:::kept
   end
-  n20["<b>Take a row away from Cases</b>"]:::kept
-  n21(["<b>Done</b><br/>[tree] is out, with [days] days of the<br/>calendar."]):::out
+  n21["<b>Change Cases</b><br/>Name = empty"]:::kept
+  n22["<b>Take a row away from Cases</b>"]:::kept
+  n23(["<b>Done</b><br/>[tree] is out, with [days] days of the<br/>calendar."]):::out
   n1 --> n2
   n2 --> n3
   n3 -->|no| n4
@@ -1185,9 +1336,11 @@ flowchart TB
   n16 -->|no more| n18
   n8 -->|no| n18
   n18 --> n19
-  n19 -.->|next row| n18
-  n19 -->|no more| n20
-  n20 --> n21
+  n19 --> n20
+  n20 -.->|next row| n18
+  n20 -->|no more| n21
+  n21 --> n22
+  n22 --> n23
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -1220,10 +1373,12 @@ flowchart TB
   end
   subgraph g17["<b>For each row</b>"]
   n18["<b>CHILDREN</b><br/>with CASE_NO = {CASE_NO}"]:::step
-  n19["<b>Take a row away from CHILDREN</b><br/>where CHILD = {child}"]:::kept
+  n19["<b>Change CHILDREN</b><br/>NAME = empty<br/>where CHILD = {child}"]:::kept
+  n20["<b>Take a row away from CHILDREN</b><br/>where CHILD = {child}"]:::kept
   end
-  n20["<b>Take a row away from CASES</b>"]:::kept
-  n21(["<b>Done</b><br/>{tree} is out, with {days} days of the<br/>calendar."]):::out
+  n21["<b>Change CASES</b><br/>NAME = empty"]:::kept
+  n22["<b>Take a row away from CASES</b>"]:::kept
+  n23(["<b>Done</b><br/>{tree} is out, with {days} days of the<br/>calendar."]):::out
   n1 --> n2
   n2 --> n3
   n3 -->|no| n4
@@ -1243,9 +1398,11 @@ flowchart TB
   n16 -->|no more| n18
   n8 -->|no| n18
   n18 --> n19
-  n19 -.->|next row| n18
-  n19 -->|no more| n20
-  n20 --> n21
+  n19 --> n20
+  n20 -.->|next row| n18
+  n20 -->|no more| n21
+  n21 --> n22
+  n22 --> n23
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111

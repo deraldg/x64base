@@ -1231,7 +1231,7 @@ proofs:
     a lock: whoever edits the tables directly is past it. NOT covered: Windows, where another call gives
     the account.'
 - id: proof.gui.solution_case_calendar
-  label: A calendar for a volunteer advocate that keeps times and no names
+  label: A calendar for a volunteer advocate that works without names
   state: runtime_observed
   source: labtalk/proofs/runs/20270101_solution_case_calendar_cloud.txt
   item_id: dottalkpp/data/systems/solutions/case_calendar/solution.yaml
@@ -1240,14 +1240,16 @@ proofs:
   - dottalkpp/data/systems/solutions/case_calendar/README.md
   - dottalkpp/data/systems/solutions/solution_work.py
   - dottalkpp/data/systems/solutions/test_solution.py
-  notes: 'Linux cloud container, 2027-01-01 UTC. 60 cases on made-up rows: overlapping cases, several
+  notes: 'Linux cloud container, 2027-01-01 UTC. 72 cases on made-up rows: overlapping cases, several
     children in one, court days that move their report, hours and miles, and a case that is closed and
-    taken out. A test reads every form and finds no box for words. The window opened and was looked at.
-    It also caught a fault in every solution: after the newest row of a table was removed, no new row
-    could be stored, because the engine keeps the number of a deleted row. The run without the fix is
-    in the transcript. It would be false if a form took a typed word, or a removed number came back. NOT
-    covered: Windows, pressing the buttons in the window, a real advocate, and whether a program allows
-    such an app.'
+    taken out. A test reads every form: the only box for words is a name, and it may stay empty. After
+    a case with a named child was taken out, a search through all files of the copy found the name nowhere.
+    The window showed the names to one made-up person and ********** to another. It also caught a fault
+    in every solution: after the newest row of a table was removed, no new row could be stored, because
+    the engine keeps the number of a deleted row. The run without the fix is in the transcript. It would
+    be false if a form needed a name, if a name stayed behind, if it was shown to somebody who may not
+    see it, or a removed number came back. NOT covered: Windows, pressing the buttons in the window, a
+    real advocate, and whether a program allows such an app.'
 - id: proof.gui.solution_decide
   label: One form goes one way or the other, and a tool that comes back is kept for the first in line
   state: runtime_observed

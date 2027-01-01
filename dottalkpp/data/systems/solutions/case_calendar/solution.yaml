@@ -1,8 +1,9 @@
 # A solution: the problem, and the app that answers it, in one file.
 # Make it, try it and open it: .\solution.run.ps1 case_calendar       The guide is ../README.md
 #
-# READ THIS FIRST. A volunteer advocate's work is about children, and the law protects what they know. So this app keeps times, and nothing about
-# a child: no names, no addresses, no court numbers, no notes. There is no box to type words in, in any form. A case is called after a tree.
+# READ THIS FIRST. A volunteer advocate's work is about children, and the law protects what they know. So this app keeps times, and as little else as
+# it can: no addresses, no court numbers, no notes. A case is called after a tree, and its children are numbers. That is enough for everything here.
+# There is a box for an ordinary name, and it may stay empty. People who may not see names get ********** there. The files themselves are not encrypted.
 # Whether a volunteer may keep even this on their own computer is for their program to say, before the first real day is typed. README.md has more.
 
 name: Case calendar
@@ -10,7 +11,7 @@ problem: >
   I am a volunteer advocate for children in court cases. I should have one case at a time, but often there are more, and they overlap.
   Visits, court days, reports that are due and meetings with my supervisor are all in different places, and two of them can fall together.
   Some cases have several children, and each of them must be seen.
-  I want one list of what comes next. Nothing in it may tell anybody who the children are.
+  I want one list of what comes next. It must work without saying who the children are, and I can add a name when I may.
 
 numbers:
   VISITS: 30      # a child is seen at least once in so many days. Ask your program for its own number
@@ -19,6 +20,16 @@ numbers:
 
 # ---- KEPT: what must be remembered. Everything here is made up
 kept:
+  PEOPLE:
+    about: Who uses this calendar, and who of them may see names
+    columns:
+      PERSON:  [text 4, Number]
+      NAME:    [text 30, Name]
+      NAMES:   [text 1, May see names]
+      ACCOUNT: [text 40, Account on the computer, may be empty]
+    rows:
+      - [P1, Ana Example, "Y", ana]
+      - [P2, Ben Example, "N", ben]
   TREES:
     about: Names for cases. They say nothing about anybody
     columns:
@@ -92,21 +103,23 @@ kept:
       TREE:   [text 10, Case, from TREES]
       OPENED: [date, Mine since]
       CLOSED: [date, Closed on, may be empty]
+      NAME:   [text 30, Name, may be empty, covered]
     rows:
-      - [1, Maple, today-90, ""]
-      - [2, Cedar, today-40, ""]
+      - [1, Maple, today-90, "", Maple Street family]
+      - [2, Cedar, today-40, "", ""]
   CHILDREN:
-    about: The children of a case, by number. Who is number 1 is in your program's papers, not here
+    about: The children of a case, by number. A name is not needed
     columns:
       CHILD:   [whole, Number here]
       CASE_NO: [whole, Case number, from CASES]
       NR:      [whole, Child]
       SINCE:   [date, In the case since]
       GONE:    [date, No longer since, may be empty]
+      NAME:    [text 30, Name, may be empty, covered]
     rows:
-      - [1, 1, 1, today-90, ""]
-      - [2, 1, 2, today-90, ""]
-      - [3, 2, 1, today-40, ""]
+      - [1, 1, 1, today-90, "", Ari Example]
+      - [2, 1, 2, today-90, "", Robin Example]
+      - [3, 2, 1, today-40, "", ""]
   EVENTS:
     about: Every time that matters, and when it was done
     columns:
@@ -139,7 +152,14 @@ kept:
       - [2, 1, 2, today-24]
       - [3, 2, 3, today-35]
 
-# ---- INPUT: the forms. Pick, a day, or a number. Never words
+# ---- who is at the keyboard. Who may not see names gets ********** in their place
+people:
+  in: PEOPLE
+  account: ACCOUNT
+  may see: {NAMES: "Y"}
+  practice: yes         # an example: -As P1 sees the names, and -As P2 does not. Take this line out of a real one
+
+# ---- INPUT: the forms. Pick, a day, or a number. Only NAME takes words, and it may stay empty
 input:
   VISIT:
     title: Plan a visit
@@ -195,9 +215,10 @@ input:
   NEW_CASE:
     title: A new case
     button: A new case
-    about: Pick any tree. Do not write the name of a child next to it, here or on paper.
+    about: Pick any tree. Everything works without a name.
     boxes:
       TREE:   {ask: Call it, pick: FREE_TREES}
+      NAME:   {ask: Name, type: text, optional: yes, help: "Not needed. Leave it empty unless your program says you may"}
       NR:     {ask: How many children, pick: SIZES}
       OPENED: {ask: Mine since, type: date, if_empty: today}
   NEW_CHILD:
@@ -205,7 +226,22 @@ input:
     button: One more child
     boxes:
       CASE_NO: {ask: Case, pick: OPEN_CASES}
+      NAME:    {ask: Name, type: text, optional: yes, help: "Not needed. Leave it empty unless your program says you may"}
       SINCE:   {ask: In the case since, type: date, if_empty: today}
+  NAME_CASE:
+    title: Name a case
+    button: Save
+    about: Gives a case a name, or another one. Left empty, the name is taken away.
+    boxes:
+      CASE_NO: {ask: Case, pick: OPEN_CASES}
+      NAME:    {ask: Name, type: text, optional: yes, help: "Not needed. Leave it empty unless your program says you may"}
+  NAME_CHILD:
+    title: Name a child
+    button: Save
+    about: Gives a child a name, or another one. Left empty, the name is taken away.
+    boxes:
+      CHILD: {ask: Child, pick: CHILDREN}
+      NAME:  {ask: Name, type: text, optional: yes, help: "Not needed. Leave it empty unless your program says you may"}
   CHILD_OUT:
     title: A child is out
     about: The child is no longer in the case. The others stay.
@@ -233,15 +269,15 @@ input:
 
 choices:
   FREE_TREES:   SELECT t.TREE AS TREE FROM TREES t LEFT JOIN CASES c ON c.TREE = t.TREE WHERE c.OPENED IS NULL ORDER BY TREE
-  OPEN_CASES:   SELECT CASE_NO, TREE FROM CASES WHERE CLOSED IS NULL ORDER BY TREE
-  CLOSED_CASES: SELECT CASE_NO, TREE FROM CASES WHERE CLOSED IS NOT NULL ORDER BY TREE
+  OPEN_CASES:   SELECT CASE_NO, TREE, NAME FROM CASES WHERE CLOSED IS NULL ORDER BY TREE
+  CLOSED_CASES: SELECT CASE_NO, TREE, NAME FROM CASES WHERE CLOSED IS NOT NULL ORDER BY TREE
   SIZES:        SELECT NR FROM SIZES ORDER BY NR
   CHILDREN: >
-    SELECT k.CHILD AS CHILD, c.TREE AS TREE, k.NR AS NR FROM CHILDREN k JOIN CASES c ON c.CASE_NO = k.CASE_NO
+    SELECT k.CHILD AS CHILD, c.TREE AS TREE, k.NR AS NR, k.NAME AS NAME FROM CHILDREN k JOIN CASES c ON c.CASE_NO = k.CASE_NO
     WHERE k.GONE IS NULL AND c.CLOSED IS NULL ORDER BY TREE, NR
   TIMES:        SELECT CLOCK, SHOWN FROM CLOCK ORDER BY CLOCK
   TO_DO: >
-    SELECT e.EVENT AS EVENT, e.DAY AS DAY, k.NAME AS NAME, c.TREE AS TREE
+    SELECT e.EVENT AS EVENT, e.DAY AS DAY, k.NAME AS WHAT, c.TREE AS TREE, c.NAME AS NAME
     FROM EVENTS e JOIN KINDS k ON k.KIND = e.KIND LEFT JOIN CASES c ON c.CASE_NO = e.CASE_NO WHERE e.DONE IS NULL ORDER BY DAY, EVENT
 
 # ---- PROCESS: what each form does, one plain word for each step
@@ -351,7 +387,7 @@ process:
           - say:    It is off.
   NEW_CASE:
     - check: {none in: CASES, where: {TREE: "{TREE}"}, else: "You have a case {TREE} already"}
-    - store: {in: CASES, CASE_NO: new, TREE: "{TREE}", OPENED: "{OPENED}"}
+    - store: {in: CASES, CASE_NO: new, TREE: "{TREE}", OPENED: "{OPENED}", NAME: "{NAME}"}
     - repeat:
         for each: SIZES
         where: {NR: "at most {NR}"}
@@ -363,9 +399,24 @@ process:
   NEW_CHILD:
     - find:   {tree: CASES.TREE}
     - choose: {last: CHILDREN.NR, last by: NR, where: {CASE_NO: "{CASE_NO}"}}
-    - store:  {in: CHILDREN, CHILD: new, CASE_NO: "{CASE_NO}", NR: "{last} + 1", SINCE: "{SINCE}"}
+    - store:  {in: CHILDREN, CHILD: new, CASE_NO: "{CASE_NO}", NR: "{last} + 1", SINCE: "{SINCE}", NAME: "{NAME}"}
     - calculate: {nr: "{last} + 1"}
     - say:    "{tree} has a child {nr} now"
+  NAME_CASE:
+    - find:  {ok: PEOPLE.NAMES, where: {PERSON: "{me}"}}
+    - check: {that: "{ok} is Y", else: Only somebody who may see names can change one}
+    - save: {in: CASES, NAME: "{NAME}"}
+    - find: {tree: CASES.TREE}
+    - decide: {what: {if: "{NAME} is empty", then: has no name now, else: has a name now}}
+    - say:  "{tree} {what}"
+  NAME_CHILD:
+    - find:  {ok: PEOPLE.NAMES, where: {PERSON: "{me}"}}
+    - check: {that: "{ok} is Y", else: Only somebody who may see names can change one}
+    - save: {in: CHILDREN, NAME: "{NAME}"}
+    - find: {case: CHILDREN.CASE_NO, nr: CHILDREN.NR}
+    - find: {tree: CASES.TREE, where: {CASE_NO: "{case}"}}
+    - decide: {what: {if: "{NAME} is empty", then: has no name now, else: has a name now}}
+    - say:  "{tree} {nr} {what}"
   CHILD_OUT:
     - find:  {was: CHILDREN.GONE, case: CHILDREN.CASE_NO, nr: CHILDREN.NR}
     - check: {that: "{was} is empty", else: That child was out already}
@@ -409,7 +460,9 @@ process:
         where: {CASE_NO: "{CASE_NO}"}
         words: {child: CHILD}
         do:
+          - save:   {in: CHILDREN, where: {CHILD: "{child}"}, NAME: empty}       # a removed row stays in the file, so the name goes first
           - remove: {in: CHILDREN, where: {CHILD: "{child}"}}
+    - save:   {in: CASES, NAME: empty}
     - remove: {in: CASES}
     - say:   "{tree} is out, with {days} days of the calendar."
   HOURS:
@@ -431,10 +484,11 @@ output:
       SHOWN: [text 8, Time]
       WHAT:  [text 20, What]
       TREE:  [text 10, Case]
+      NAME:  [text 30, Name]
       DAYS:  [whole, Days from now]
       WATCH: [text 12, Watch out]
     select: >
-      SELECT e.EVENT AS EVENT, e.DAY AS DAY, c.SHOWN AS SHOWN, k.NAME AS WHAT, m.TREE AS TREE, CAST(e.DAY - CURRENT_DATE AS INTEGER) AS DAYS,
+      SELECT e.EVENT AS EVENT, e.DAY AS DAY, c.SHOWN AS SHOWN, k.NAME AS WHAT, m.TREE AS TREE, m.NAME AS NAME, CAST(e.DAY - CURRENT_DATE AS INTEGER) AS DAYS,
       CASE WHEN e.DAY < CURRENT_DATE THEN 'LATE' WHEN s.N > 1 THEN 'SAME TIME' WHEN d.N > 1 THEN 'same day' ELSE '' END AS WATCH
       FROM EVENTS e JOIN KINDS k ON k.KIND = e.KIND LEFT JOIN CLOCK c ON c.CLOCK = e.CLOCK LEFT JOIN CASES m ON m.CASE_NO = e.CASE_NO
       LEFT JOIN (SELECT DAY, CLOCK, COUNT(EVENT) AS N FROM EVENTS WHERE DONE IS NULL AND CLOCK IS NOT NULL GROUP BY DAY, CLOCK) s ON s.DAY = e.DAY AND s.CLOCK = e.CLOCK
@@ -443,10 +497,11 @@ output:
   MINE:
     title: My cases
     about: For each child, when I saw them last and what comes next
-    buttons: [NEW_CASE, NEW_CHILD, CHILD_OUT, CLOSE_CASE, FORGET]
+    buttons: [NEW_CASE, NEW_CHILD, NAME_CASE, NAME_CHILD, CHILD_OUT, CLOSE_CASE, FORGET]
     columns:
       TREE:     [text 10, Case]
       NR:       [whole, Child]
+      NAME:     [text 30, Name]
       LAST:     [date, Last seen]
       SEE_BY:   [date, See again before]
       VISIT:    [date, Next visit]
@@ -454,7 +509,7 @@ output:
       REPORT:   [date, Report due]
       STATE:    [text 16, State]
     select: >
-      SELECT c.TREE AS TREE, k.NR AS NR, l.DAY AS LAST, CASE WHEN l.DAY IS NULL THEN k.SINCE + {VISITS} ELSE l.DAY + {VISITS} END AS SEE_BY,
+      SELECT c.TREE AS TREE, k.NR AS NR, k.NAME AS NAME, l.DAY AS LAST, CASE WHEN l.DAY IS NULL THEN k.SINCE + {VISITS} ELSE l.DAY + {VISITS} END AS SEE_BY,
       v.DAY AS VISIT, h.DAY AS COURT, r.DAY AS REPORT,
       CASE WHEN r.DAY < CURRENT_DATE THEN 'REPORT LATE'
       WHEN l.DAY IS NULL AND k.SINCE + {VISITS} < CURRENT_DATE THEN 'VISIT LATE' WHEN l.DAY + {VISITS} < CURRENT_DATE THEN 'VISIT LATE'
@@ -541,6 +596,18 @@ try:
   - {do: VISIT, with: {CASE_NO: 3, DAY: today, CLOCK: "16:00"}, get: done}
   - {do: DONE, with: {EVENT: 15, MINUTES: 60}, get: done}
   - {see: MINE, where: {TREE: Oak, NR: 2}, shows: {LAST: today}}
+  # a name may be there. It is shown, and it can go again
+  - {do: NAME_CHILD, as: P2, with: {CHILD: 5, NAME: Sky}, get: refused, because: Only somebody who may see names}
+  - {do: NAME_CHILD, as: P1, with: {CHILD: 5, NAME: Robin O'Example}, get: done, because: Oak 2 has a name now}
+  - {see: MINE, as: P1, where: {TREE: Oak, NR: 2}, shows: {NAME: Robin O'Example}}
+  - {see: MINE, as: P2, where: {TREE: Oak, NR: 2}, shows: {NAME: "**********"}}
+  - {see: MINE, where: {TREE: Oak, NR: 2}, shows: {NAME: "**********"}}
+  - {see: MINE, as: P1, where: {TREE: Oak, NR: 3}, shows: {NAME: ""}}
+  - {see: MINE, as: P2, where: {TREE: Oak, NR: 3}, shows: {NAME: ""}}
+  - {do: NAME_CASE, as: P1, with: {CASE_NO: 1, NAME: Example}, get: done, because: Maple has a name now}
+  - {see: COMING, as: P1, where: {EVENT: 4}, shows: {TREE: Maple, NAME: Example}}
+  - {do: NAME_CASE, as: P1, with: {CASE_NO: 1}, get: done, because: Maple has no name now}
+  - {see: COMING, where: {EVENT: 4}, shows: {NAME: ""}}
   # a case ends: nothing may be left open, and the program has everything first
   - {do: FORGET, with: {CASE_NO: 3, GIVEN: "Y"}, get: refused, because: Close the case first}
   - {do: CLOSE_CASE, with: {CASE_NO: 3}, get: refused, because: still has 1 open}
@@ -551,6 +618,7 @@ try:
   - {do: FORGET, with: {CASE_NO: 3, GIVEN: "Y"}, get: done, because: 2 days}
   - {see: MINE, rows: 3}
   # the tree is free for another child, and the number of the old case is not given again
-  - {do: NEW_CASE, with: {TREE: Oak, NR: 1}, get: done, because: That makes 3 open}
+  - {do: NEW_CASE, with: {TREE: Oak, NR: 1, NAME: Sample}, get: done, because: That makes 3 open}
+  - {see: MINE, where: {TREE: Oak}, shows: {NAME: ""}}
   - {do: VISIT, with: {CASE_NO: 4, DAY: today+2, CLOCK: "10:00"}, get: done, because: Visit for Oak}
   - {see: LOG, rows: 6}

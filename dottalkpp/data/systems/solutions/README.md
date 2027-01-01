@@ -33,7 +33,7 @@ starts with the files of three old programs, and hands its books back in the for
 [`shared_purse/solution.yaml`](shared_purse/solution.yaml), nobody can agree to their own request.
 The seventh, [`toy_library/solution.yaml`](toy_library/solution.yaml), writes letters to everybody who is late.
 The eighth, [`case_calendar/solution.yaml`](case_calendar/solution.yaml), keeps the times of a volunteer advocate for children. It shows
-what to leave out: no form takes a name, or any words at all. Read [its own page](case_calendar/README.md) first.
+what to leave out: it works without a name, and a name that is there is covered for those who may not see it. Read [its own page](case_calendar/README.md) first.
 
 ## Start your own
 
@@ -184,6 +184,25 @@ people:
 - A case says who presses the button: `{do: AGREE, as: P3, with: {REQUEST: 1}, get: done}`.
 - `practice: yes` under `people` lets one person play all parts: `-As P2` opens the app as P2, and every answer says it was practice. It is for examples. Leave it out of a real app.
 - This is a rule, not a lock. Somebody who opens the tables themselves, in the page "What is kept" or with another program, is past it.
+
+**Not for everybody's eyes.** Write `covered` after the caption of a text column, and say who may see it:
+
+```yaml
+kept:
+  CHILDREN:
+    columns:
+      NAME: [text 30, Name, may be empty, covered]
+people:
+  in: PEOPLE
+  account: ACCOUNT
+  may see: {NAMES: "Y"}
+```
+
+- In every output and choice, everybody else gets `**********` in its place. An empty value stays empty. The page "What is kept" leaves the column out, for all.
+- Who you are comes from the computer, as above. The app looks at it when it starts, so a change of account needs a new start.
+- A form can fill a covered column. It cannot read one, because what it says is seen by everybody who uses it.
+- A case can look as somebody: `{see: MINE, as: P2, where: {NR: 2}, shows: {NAME: "**********"}}`. Without `as` it looks as nobody, who may see nothing.
+- This too is a rule and not a lock. The value is in the table file, and "Open table" shows it, as does another program.
 
 **A file for somebody else.** `export` puts rows of a kept table or an output in a file:
 
