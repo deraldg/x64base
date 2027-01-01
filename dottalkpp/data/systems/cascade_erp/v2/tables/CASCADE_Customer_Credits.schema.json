@@ -73,6 +73,13 @@
    "required": false
   },
   {
+   "name": "Tax_Amount",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "required": false
+  },
+  {
    "name": "Amount_Used",
    "type": "N",
    "length": 20,
@@ -121,6 +128,13 @@
   },
   {
    "name": "Books_Total",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "required": false
+  },
+  {
+   "name": "Books_Tax",
    "type": "N",
    "length": 20,
    "decimals": 6,

@@ -25,7 +25,7 @@ DATA = ROOT / "dottalkpp/data"
 ERP = DATA / "systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
-from cascade_scheduling import Scheduler  # noqa: E402
+from cascade_bank import Banker  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 
 failures = 0
@@ -56,7 +56,7 @@ if len(sys.argv) > 1:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Scheduler.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Banker.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))
@@ -195,7 +195,7 @@ if len(sys.argv) > 1:
         (home / "check.dts").write_text("\n".join([f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [
             f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"]) + "\n", encoding="utf-8")
         said = subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
-        check("OK: 21 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
+        check("OK: 22 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
 
         # GLPOST itself says no: a line of the next entry is there already, without a head. The goods must not stay behind
         ask(change=[("INSERT INTO CASCADE_GL_Journal (Entry_Date, Account_ID, Debit, Credit, Source_Module, Source_Ref, Period) VALUES ('2026-04-20', 3, 1, 0, 'PROCUREMENT', 'RC-260005', '2026-04')", 1)])

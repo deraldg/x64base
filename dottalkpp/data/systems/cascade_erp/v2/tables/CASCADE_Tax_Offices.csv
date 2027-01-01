@@ -1,0 +1,4 @@
+Tax_Office_ID,Office_Name,Limit_Amount,Limit_Per,Currency_ID,Due_Day,Source
+1,Washington,100000,YEAR,1,25,https://dor.wa.gov remote sellers
+2,"Canada, GST",30000,12 MONTHS,2,0,https://www.canada.ca/en/revenue-agency GST/HST guide RC4027
+3,"British Columbia, PST",10000,12 MONTHS,2,0,https://www2.gov.bc.ca Small Business Guide to PST

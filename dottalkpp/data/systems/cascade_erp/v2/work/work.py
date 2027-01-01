@@ -10,14 +10,14 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py or cascade_returns.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_returns.py, cascade_tax.py, cascade_payments.py or cascade_bank.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_returns import Returner  # noqa: E402  (also puts the kit on the path)
+from cascade_bank import Banker  # noqa: E402  (also puts the kit on the path)
 from cascade_pay_rules import week_of  # noqa: E402
 from company_kit import app_desk  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
@@ -26,7 +26,7 @@ from company_kit.steps import Refused  # noqa: E402
 
 class Desk(app_desk.Desk):
     firm, motto, small = "Cascade", "A made-up company, for learning", ""
-    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO")
+    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO", "PERMIT", "OFTEN")
 
     def __init__(self, office, asked, papers):
         super().__init__(office, asked, papers)
@@ -54,6 +54,10 @@ class Desk(app_desk.Desk):
     def some(self):
         """What and how many, from three pairs of boxes."""
         return [(int(float(i)), q) for i, q in self.goods(3)]
+
+    def those(self, *names):
+        """The rows that several boxes hold."""
+        return [n for n in map(self.key, names) if n is not None]
 
     def amount(self, name):
         found = self.number(name)
@@ -146,9 +150,22 @@ class Desk(app_desk.Desk):
             "SENDBACK": lambda: do.send_back(self.need("LINE", "line of an order"), self.number("QTY"), bool(self["REJECTED"]), self.key("SPOT"), self.key("PLACE"), self.need("WHY", "reason"), bool(self["INSTEAD"]), self.day_of("DAY")),
             "VCREDIT": lambda: do.vendor_credit(self.need("PO", "order"), self.key("RETURN"), self["NUMBER"], self.amount("AMOUNT"), self.day_of("DAY")),
             "VUSE": lambda: do.use_credit("vendor", self.need("CREDIT", "credit"), self.key("INVOICE"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.day_of("DAY")),
+            "PAIDMANY": lambda: do.paid_many(self.need("CUSTOMER", "customer"), self.those("BILL1", "BILL2", "BILL3"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.day_of("DAY"), bool(self["KEEP"]), self.key("FIRM"), self.number("BANKAMT")),
+            "KEPT": lambda: do.use_kept(self.need("KEPT", "money"), self.key("INVOICE"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.day_of("DAY")),
+            "PAYMANY": lambda: do.pay_many(self.need("VENDOR", "vendor"), self.those("BILL1", "BILL2", "BILL3"), self.date("UNTIL"), self["METHOD"], self["NUMBER"], self.date("DAY"), bool(self["ANYWAY"]), self.key("FIRM"), self.number("BANKAMT")),
+            "COLLECT": lambda: do.start_collecting(self.need("OFFICE", "tax office"), self.key("FIRM"), self.day_of("DAY"), self["NUMBER"], self["OFTEN"]),
+            "TAXED": lambda: do.tax_customer(self.need("CUSTOMER", "customer"), self.key("AREA"), self["PERMIT"], self.date("UNTIL"), bool(self["EXEMPT"])),
+            "TAXRATE": lambda: do.tax_rate(self.need("AREA", "area"), self["TAX"], self.number("RATE"), self.date("DAY"), self.date("UNTIL")),
+            "TAXOVER": lambda: do.pay_sales_tax(self.need("OFFICE", "tax office"), self.key("FIRM"), self.day_of("UNTIL"), self.date("DAY")),
+            "STATEMENT": lambda: do.statement(self.need("ACCOUNT", "account"), self["FILE"], self.number("END"), self.date("DAY")),
+            "MATCHALL": lambda: do.match_all(self.need("ACCOUNT", "account")),
+            "BANKLINE": lambda: do.what_it_is(self.need("LINE", "line"), self.key("CUSTOMER"), self.key("VENDOR"), self.those("BILL1", "BILL2") if self["CUSTOMER"] else self.those("DUE1", "DUE2"), self.number("AMOUNT"), self["KIND"], "", bool(self["KEEP"]), bool(self["ANYWAY"])),
+            "BYHAND": lambda: do.by_hand(self.need("LINE", "line"), self.those("ENTRY1", "ENTRY2", "ENTRY3"), self["KIND"], bool(self["ANYWAY"])),
+            "UNMATCH": lambda: do.undo_match(self.need("LINE", "line")),
+            "BANKDONE": lambda: do.finish_statement(self.need("STATEMENT", "statement"), self.date("DAY")),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
         }
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Returner, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Banker, ERP.parents[1]))

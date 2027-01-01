@@ -1,0 +1,3 @@
+Bank_Account_ID,Bank_Name,Account_Name,Account_ID,Active,Company_ID,First_Day,Start_Balance,Last_Digits
+1,Bank of the Willamette,Checking,1,1,1,2026-04-01,150000.0,4417
+2,Fraser Delta Bank,Chequing,1,1,2,2026-04-01,0,8802

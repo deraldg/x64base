@@ -60,7 +60,8 @@ class Money:
     def show(self, v, money):
         """An amount, to be read."""
         c = self.coin(money)
-        return f"${v:,.{c['decimals']}f}" if c["code"] == "USD" else f"{c['code']} {v:,.{c['decimals']}f}"
+        sign = "-" if round(v, 2) < 0 else ""
+        return f"{sign}${abs(v):,.{c['decimals']}f}" if c["code"] == "USD" else f"{sign}{c['code']} {abs(v):,.{c['decimals']}f}"
 
     def amount_in(self, v, money):
         """Refuses an amount with more decimals than its currency has."""

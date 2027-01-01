@@ -101,6 +101,25 @@
    "length": 20,
    "decimals": 0,
    "required": false
+  },
+  {
+   "name": "Tax_Area_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "required": false
+  },
+  {
+   "name": "Permit_Number",
+   "type": "C",
+   "length": 20,
+   "required": false
+  },
+  {
+   "name": "Permit_Until",
+   "type": "C",
+   "length": 10,
+   "required": false
   }
  ],
  "indexes": [
@@ -135,6 +154,24 @@
     {
      "parent": "Currency_ID",
      "child": "Currency_ID"
+    }
+   ]
+  },
+  {
+   "name": "fk_Customers_1",
+   "parent_table": "Tax_Areas",
+   "child_table": "Customers",
+   "cardinality": "N:1",
+   "enforce": "SOFT",
+   "nullable_fk": "ALLOW",
+   "cascade": {
+    "delete": "NONE",
+    "update": "NONE"
+   },
+   "on": [
+    {
+     "parent": "Tax_Area_ID",
+     "child": "Tax_Area_ID"
     }
    ]
   }

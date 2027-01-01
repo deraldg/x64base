@@ -71,6 +71,14 @@
     "caption": "Books amount",
     "domain": "MONEY"
    }
+  },
+  {
+   "name": "Entry_Ref",
+   "type": "C",
+   "length": 12,
+   "display": {
+    "caption": "Entry ref"
+   }
   }
  ]
 }

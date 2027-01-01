@@ -170,7 +170,7 @@ else:
         (home / "check.dts").write_text("\n".join([f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [
             f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"]) + "\n", encoding="utf-8")
         said = subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
-        check("OK: 19 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
+        check("OK: 20 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
 
         # GLPOST itself says no: a line of the next entry is there already, without a head. The parts must not be gone
         ask(change=[("INSERT INTO CASCADE_GL_Journal (Entry_Date, Account_ID, Debit, Credit, Source_Module, Source_Ref, Period) VALUES ('2026-05-20', 3, 1, 0, 'MANUFACTURING', 'WP-260004', '2026-05')", 1)])
