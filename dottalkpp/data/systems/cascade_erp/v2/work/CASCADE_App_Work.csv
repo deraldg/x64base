@@ -1,4 +1,39 @@
 Form_ID,Ordinal,Field,Caption,Kind,Choices,Take,Preset,Needed,Help
+QUOTE,0,,Write a quote,,,,Write it,,"An offer at the customer's best price, or at yours, and a page to print. It says what is left for us, and posts nothing."
+QUOTE,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,,Leave it empty when this takes the place of another quote
+QUOTE,20,PART1,What,choice,C_Sold,,,,
+QUOTE,30,QTY1,How many,number,,,,,
+QUOTE,40,PRICE1,At,number,,,,,"For one, in the customer's money. Leave it empty for our lists' price"
+QUOTE,50,PART2,And,choice,C_Sold,,,,
+QUOTE,60,QTY2,How many,number,,,,,
+QUOTE,70,PRICE2,At,number,,,,,
+QUOTE,80,PART3,And,choice,C_Sold,,,,
+QUOTE,90,QTY3,How many,number,,,,,
+QUOTE,100,PRICE3,At,number,,,,,
+QUOTE,110,DAY,Day,date,,,,Y,
+QUOTE,120,UNTIL,Good until,date,,,,,Leave it empty for 30 days
+QUOTE,130,REP,Sales person,choice,C_People,,,,Their name is on the paper
+QUOTE,140,NOTE,Note for the customer,text,,,,,At most 60 letters
+QUOTE,150,OLD,In place of,choice,C_Quotes,,,,"Without goods above, it keeps the same ones and prices"
+QUOTE,160,FIRM,Sold by,choice,C_Companies,,,,Leave it empty for the first company
+QUOTE,170,ANYWAY,Even below our cost,check,,,,,
+QUOTEYES,0,,The customer said yes,,,,Make the order,,"Makes the order from a quote, at the quote's prices. All of it, or fewer."
+QUOTEYES,10,QUOTE,Quote,choice,C_Quotes,Quote_ID,,Y,
+QUOTEYES,20,DAY,Day,date,,,,Y,
+QUOTEYES,30,THEIRNO,Their order number,text,,,,,It is on the packing slip and the invoice
+QUOTEYES,40,TAKE1,Of line 1,number,,,,,"How many they take. Leave it empty for all, and write 0 for none"
+QUOTEYES,50,TAKE2,Of line 2,number,,,,,
+QUOTEYES,60,TAKE3,Of line 3,number,,,,,
+QUOTEYES,70,WANTED,Wanted on,date,,,,,Leave it empty for the day all of it can be ready
+QUOTEYES,80,ANYWAY,Take it anyway,check,,,,,"Also after its last day, over the credit limit, or with a number they used before"
+QUOTENO,0,,The customer said no,,,,Write it down,,"Closes a quote and keeps why, so that you can see what you lose quotes by."
+QUOTENO,10,QUOTE,Quote,choice,C_Quotes,Quote_ID,,Y,
+QUOTENO,20,WHY,Why,choice,C_No,,,Y,
+QUOTENO,30,DAY,Day,date,,,,Y,
+PRINT,0,,"Print quotes, invoices, packing slips",,,,Show it,,"Opens it as a page, to print or to save as a PDF. It changes nothing."
+PRINT,10,QUOTE,Quote,choice,C_All_Quotes,Quote_ID,,,One of these three
+PRINT,20,INVOICE,Or invoice,choice,C_Invoices,AR_Invoice_ID,,,
+PRINT,30,SHIPMENT,Or packing slip of,choice,C_Shipments,Shipment_ID,,,Also of one that is packed and has not left
 SELL,0,,Take a customer's order,,,,Take the order,,Writes an order at the customer's best price. It refuses an order over the credit limit.
 SELL,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,Y,
 SELL,20,PART1,What,choice,C_Sold,,,Y,
@@ -10,8 +45,9 @@ SELL,70,QTY3,How many,number,,,,,
 SELL,80,DAY,Day,date,,,,Y,
 SELL,90,WANTED,Wanted on,date,,,,,Leave it empty for the same day
 SELL,100,REP,Sales person,choice,C_People,,,,
-SELL,110,FIRM,Sold by,choice,C_Companies,,,,Leave it empty for the first company
-SELL,120,ANYWAY,Take it anyway,check,,,,,Also when it is over the credit limit
+SELL,110,THEIRNO,Their order number,text,,,,,It is on the packing slip and the invoice
+SELL,120,FIRM,Sold by,choice,C_Companies,,,,Leave it empty for the first company
+SELL,130,ANYWAY,Take it anyway,check,,,,,"Also when it is over the credit limit, or with a number they used before"
 SHIP,0,,Send a customer's goods,,,,They have left,,Takes the goods off the shelf and posts what they cost. What is not there stays on the order.
 SHIP,10,ORDER,Order,choice,C_To_Ship,SO_ID,,Y,
 SHIP,20,LINE,Only this line,choice,C_Ship_Lines,,,,Leave it empty for all that is still to go

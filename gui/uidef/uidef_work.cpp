@@ -12,6 +12,7 @@
 
 #include <wx/wx.h>
 #include <wx/combobox.h>
+#include <wx/display.h>
 #include <wx/filename.h>
 #include <wx/utils.h>
 
@@ -71,29 +72,49 @@ public:
         }
         auto* boxes = new wxFlexGridSizer(2, 8, 10);
         boxes->AddGrowableCol(1, 1);
+        // The boxes scroll when the screen is too low for them; the buttons and the answer always stay in sight.
+        auto* pane = new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxVSCROLL | wxTAB_TRAVERSAL);
+        pane->SetScrollRate(0, FromDIP(10));
+        const auto is_short = [](const Field& f) { return f.kind == "number" || f.kind == "date"; };
+        const Field* before = nullptr;              // a small box that still has room beside it
+        wxBoxSizer* line = nullptr;
         for (const Field& f : form.fields) {
             Box b;
             b.field = &f;
             wxWindow* made = nullptr;
             const wxSize wide(FromDIP(440), -1);
-            if (f.kind == "choice") made = b.list = new wxComboBox(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wide);
-            else if (f.kind == "check") made = b.check = new wxCheckBox(this, wxID_ANY, wxEmptyString);
-            else made = b.line = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, f.kind == "text" ? wide : wxSize(FromDIP(150), -1));
+            if (f.kind == "choice") made = b.list = new wxComboBox(pane, wxID_ANY, wxEmptyString, wxDefaultPosition, wide);
+            else if (f.kind == "check") made = b.check = new wxCheckBox(pane, wxID_ANY, wxEmptyString);
+            else made = b.line = new wxTextCtrl(pane, wxID_ANY, wxEmptyString, wxDefaultPosition, f.kind == "text" ? wide : wxSize(FromDIP(150), -1));
             if (f.kind == "date") b.line->SetHint("YYYY-MM-DD");
             made->SetName(text(f.name));
             made->SetToolTip(text(f.help));
-            boxes->Add(new wxStaticText(this, wxID_ANY, text(f.caption + (f.needed ? " *" : ""))), 0, wxALIGN_CENTER_VERTICAL);
+            auto* caption = new wxStaticText(pane, wxID_ANY, text(f.caption + (f.needed ? " *" : "")));
             auto* cell = new wxBoxSizer(wxVERTICAL);
             cell->Add(made, 0, f.kind == "choice" || f.kind == "text" ? wxEXPAND : 0);
             if (!f.help.empty()) {
-                auto* help = new wxStaticText(this, wxID_ANY, text(f.help));
+                auto* help = new wxStaticText(pane, wxID_ANY, text(f.help));
                 help->SetForegroundColour(uidef::grid::soft_colour());
                 cell->Add(help, 0, wxTOP, 2);
             }
-            boxes->Add(cell, 1, wxEXPAND);
+            // Two small boxes share a line when what is said under them fits there too.
+            if (before && is_short(f) && before->help.size() + f.help.size() <= 70) {
+                line->Add(caption, 0, wxLEFT | wxRIGHT | wxTOP, FromDIP(10));
+                line->Add(cell);
+                before = nullptr;
+            } else {
+                boxes->Add(caption, 0, wxALIGN_CENTER_VERTICAL);
+                line = new wxBoxSizer(wxHORIZONTAL);
+                line->Add(cell, is_short(f) ? 0 : 1);
+                boxes->Add(line, 1, wxEXPAND);
+                before = is_short(f) ? &f : nullptr;
+            }
             boxes_.push_back(std::move(b));
         }
-        all->Add(boxes, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
+        pane->SetSizer(boxes);
+        const wxSize need = boxes->GetMinSize();
+        pane->SetMinSize(need);
+        wxSizerItem* fields = all->Add(pane, 0, wxEXPAND | wxLEFT | wxRIGHT, 10);
         auto* row = new wxBoxSizer(wxHORIZONTAL);
         do_ = new wxButton(this, wxID_ANY, text(form.button));
         do_->SetName("work.do");
@@ -109,7 +130,14 @@ public:
                                wxTE_MULTILINE | wxTE_READONLY);
         said_->SetName("work.said");
         said_->SetFont(wxFont(wxFontInfo(GetFont().GetPointSize()).Family(wxFONTFAMILY_TELETYPE)));
-        all->Add(said_, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+        wxSizerItem* answer = all->Add(said_, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
+        const int screen = wxDisplay::GetFromWindow(frame);
+        const int shown = wxDisplay(screen == wxNOT_FOUND ? 0u : static_cast<unsigned>(screen)).GetClientArea().GetHeight() - FromDIP(60);     // the title bar and a margin
+        if (const int over = all->GetMinSize().GetHeight() - shown; over > 0) {
+            pane->SetMinSize(wxSize(need.GetWidth() + wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, this), std::max(FromDIP(150), need.GetHeight() - over)));
+            fields->SetProportion(1);
+            answer->SetProportion(0);
+        }
         SetSizerAndFit(all);
         do_->SetDefault();
         do_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { run(false); });

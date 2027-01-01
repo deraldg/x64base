@@ -22,8 +22,8 @@ A STUB is an empty table with its key and its links, a tab that shows it, and no
 else: no form, no rule, no posting. A table stops being a stub when something uses it:
 then its name goes in BUILT. Supply chain got there first (owner "continue" 2026-12-31),
 then Purchasing ("next", the same day), and Sales' orders and Production's work orders (2027-01-01),
-and Material management's counts, bins and lots ("do we have mm", "yes", the same day), then Payroll and HR's steps, and Scheduling for people and for production ("there you go!", the same day), and Company setup ("yes, but after company setup", the same day), then returns and credits, and then sales tax, payments and bank statements: their rules are cascade_supply.py,
-cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_returns.py, cascade_tax.py, cascade_payments.py and cascade_bank.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
+and Material management's counts, bins and lots ("do we have mm", "yes", the same day), then Payroll and HR's steps, and Scheduling for people and for production ("there you go!", the same day), and Company setup ("yes, but after company setup", the same day), then returns and credits, then sales tax, payments and bank statements, and then quotes and printed papers: their rules are cascade_supply.py,
+cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_returns.py, cascade_tax.py, cascade_payments.py, cascade_bank.py, cascade_quotes.py and cascade_papers.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
 
 NAMES. Plain words of the trade: Human resources (HR), Material management, Production.
 No module codes (two-letter short names), and no table or field named after another
@@ -68,8 +68,12 @@ import uidef_csv  # noqa: E402
 
 STUBS = [
     # Sales
-    ("Quotes", "QUO", "a price offered to a customer", "Quote_ID key, Quote_Number c20, Customer_ID >Customers, Quote_Date d, Valid_Until d, Status c12, Total_Amount money"),
-    ("Quote_Lines", "QUL", "one item on a quote", "Quote_Line_ID key, Quote_ID >Quotes, Line_Number n, Item_ID >Items, Qty_Quoted qty, Unit_Price money"),
+    ("Quotes", "QUO", "a price offered to a customer", "Quote_ID key, Quote_Number c20, Customer_ID >Customers, Quote_Date d, Valid_Until d, Status c12, Total_Amount money, "
+     "Subtotal money, Tax_Amount money, Company_ID >Companies, Currency_ID >Currencies, Exchange_Rate meas, Employee_ID >Employees, Old_Quote c20, Note c60, Closed_Date d, Quote_Reason_ID >Quote_Reasons"),
+    ("Quote_Lines", "QUL", "one item on a quote", "Quote_Line_ID key, Quote_ID >Quotes, Line_Number n, Item_ID >Items, Qty_Quoted qty, Unit_Price money, List_Price money, Line_Total money, Ready_Days n, Qty_Taken qty"),
+    ("Quote_Reasons", "QRN", "why a customer said no to a quote", "Quote_Reason_ID key, Reason_Code c12, Reason_Name c40, Active flag"),
+    ("Invoice_Lines", "INL", "one line of an invoice, or of a credit for goods that came back", "Invoice_Line_ID key, AR_Invoice_ID >AR_Invoices, Credit_ID >Customer_Credits, Line_Number n, SOLine_ID >SO_Lines, Item_ID >Items, Qty_Invoiced qty, "
+     "Unit_Price money, Line_Amount money"),
     ("Returns", "RET", "goods a customer sends back", "Return_ID key, Return_Number c20, Customer_ID >Customers, SO_ID >Sales_Orders, Return_Date d, Return_Reason_ID >Return_Reasons, Status c12"),
     ("Return_Lines", "REL", "one line of an order that comes back", "Return_Line_ID key, Return_ID >Returns, Line_Number n, SOLine_ID >SO_Lines, Item_ID >Items, Qty_Agreed qty, Qty_Back qty, Qty_Good qty, Qty_Scrapped qty, "
      "What_Next c12, No_More flag, Last_Date d, Employee_ID >Employees"),
@@ -172,9 +176,15 @@ BUILT = {"Purchase_Requests", "Request_Lines", "Forecasts", "Forecast_Lines", "S
          "Leave_Requests", "Job_History", "Pay_Periods", "Pay_Lines", "Pay_Rates", "Pay_Deductions", "Pay_Rules", "Payroll_Taxes", "Payroll_Services",
          "Shop_Schedule", "People_Shifts", "Training_Records", "Companies", "Sites", "Currencies", "Exchange_Rates",
          "Returns", "Return_Lines", "Return_Reasons", "Customer_Credits", "Credit_Uses", "Vendor_Returns", "Vendor_Credits",
+         "Quotes", "Quote_Lines", "Quote_Reasons", "Invoice_Lines",
          "Receipts", "Bank_Accounts", "Bank_Statements", "Bank_Transactions", "Bank_Matches", "Tax_Offices", "Tax_Areas", "Tax_Rates", "Tax_Permits", "Tax_Returns", "Tax_Lines"}
 _MONTHS = ("2026-04", "2026-05", "2026-06")
 ROWS = {
+    # two made-up quotes: one that waits for an answer, and one that was turned down
+    "Quotes": [[1, "QT-260001", 4, "2026-03-27", "2026-04-26", "OPEN", 3810, 3810, 0, 1, 1, 1, 12, "", "For the two boats on the slip", "", 0],
+               [2, "QT-260002", 5, "2026-03-18", "2026-04-17", "DECLINED", 4200, 4200, 0, 1, 1, 1, 13, "", "", "2026-03-24", 2]],
+    "Quote_Lines": [[1, 1, 1, 14, 4, 890, 890, 3560, 10, 0], [2, 1, 2, 18, 2, 125, 125, 250, 0, 0], [3, 2, 1, 16, 10, 420, 410, 4200, 8, 0]],
+    "Quote_Reasons": [[1, "PRICE", "Our price", 1], [2, "LATE", "We could not be there in time", 1], [3, "OTHER", "Bought from somebody else", 1], [4, "NO NEED", "They do not need it any more", 1], [5, "SILENT", "They never answered", 1]],
     "Return_Reasons": [[1, "FAULTY", "Does not work as it should", 0, 1], [2, "DAMAGED", "Came damaged", 0, 1], [3, "WRONG", "Not what was ordered", 0, 1], [4, "UNWANTED", "Ordered too many, or not needed", 15, 1]],     # the 15 % is made up
     "Forecasts": [[1, "Spring 2026", "2026-04-01", "2026-06-30", "ACTIVE"]],
     "Forecast_Lines": [[n, 1, item, month, qty] for n, (item, month, qty) in enumerate(
@@ -188,6 +198,12 @@ ROWS = {
 def v1_rows(table):
     with open(ERP / "sqlite/data" / f"{table}.csv", encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
+
+
+def invoice_line_rows():
+    """V1 invoiced each of its orders once, and all of it. So the lines of an invoice are those of its order."""
+    lines = [(i["AR_Invoice_ID"], x) for i in v1_rows("AR_Invoices") for x in v1_rows("SO_Lines") if x["SO_ID"] == i["SO_ID"]]
+    return {"Invoice_Lines": [[n, int(i), 0, int(x["Line_Number"]), int(x["SOLine_ID"]), int(x["Item_ID"]), float(x["Qty_Ordered"]), float(x["Unit_Price"]), float(x["Line_Total"])] for n, (i, x) in enumerate(lines, 1)]}
 
 
 def company_rows():
@@ -399,6 +415,7 @@ MORE.update(_PAID)
 ROWS.update(_PAY)
 ROWS.update(shift_rows())
 ROWS.update(company_rows())
+ROWS.update(invoice_line_rows())
 ROWS.update(tax_rows())
 ROWS.update(bank_rows())
 MORE["Warehouses"] = [[4, "VAN", "Vancouver", "Vancouver", ""]]
@@ -408,16 +425,16 @@ MORE["Customers"] = [[7, "CUST-FRASER", "Fraser Valley Pumps", "Amy Singh", "604
 # Fields that V2 adds to a table of V1's, at its end. V1's rows get what they were all along: the first company's, and in dollars.
 # A paper keeps its currency, the rate it was written with, and what it is worth in its company's books (Books_...).
 _PAPER_MONEY = "Company_ID >Companies, Currency_ID >Currencies, Exchange_Rate meas"
-ADDED = {"Customers": "Currency_ID >Currencies, Tax_Area_ID >Tax_Areas, Permit_Number c20, Permit_Until d", "Vendors": "Currency_ID >Currencies", "Warehouses": "Site_ID >Sites", "Sales_Orders": _PAPER_MONEY, "Purchase_Orders": _PAPER_MONEY, "Receiving": "Books_Value money",
+ADDED = {"Customers": "Currency_ID >Currencies, Tax_Area_ID >Tax_Areas, Permit_Number c20, Permit_Until d", "Vendors": "Currency_ID >Currencies", "Warehouses": "Site_ID >Sites", "Sales_Orders": _PAPER_MONEY + ", Their_Number c20, Quote_ID >Quotes", "Purchase_Orders": _PAPER_MONEY, "Receiving": "Books_Value money",
          "AR_Invoices": _PAPER_MONEY + ", Books_Total money, Books_Paid money, Tax_Amount money, Books_Tax money", "AP_Invoices": _PAPER_MONEY + ", Books_Goods money, Books_Total money, Books_Paid money",
          "AR_Payments": "Books_Amount money, Receipt_ID >Receipts, Entry_Ref c12", "AP_Payments": "Books_Amount money, Entry_Ref c12", "SO_Lines": "Qty_Returned qty"}
 _PRICE = {r["POLine_ID"]: float(r["Unit_Price"]) for r in v1_rows("PO_Lines")}
 _ADDED_VALUES = {                           # (the row) -> the values of its added fields
     "Customers": lambda r: [{"7": 2, "8": 3}.get(r["Customer_ID"], 1), CUSTOMER_AREA[int(r["Customer_ID"])], "", ""], "Vendors": lambda r: [1], "Warehouses": lambda r: [2 if r["Warehouse_ID"] == "4" else 1],
-    "Sales_Orders": lambda r: [1, 1, 1.0], "Purchase_Orders": lambda r: [1, 1, 1.0], "Receiving": lambda r: [round(float(r["Qty_Accepted"]) * _PRICE[r["POLine_ID"]], 2)],
+    "Sales_Orders": lambda r: [1, 1, 1.0, "", 0], "Purchase_Orders": lambda r: [1, 1, 1.0], "Receiving": lambda r: [round(float(r["Qty_Accepted"]) * _PRICE[r["POLine_ID"]], 2)],
     "AR_Invoices": lambda r: [1, 1, 1.0, r["Total_Amount"], r["Amount_Paid"], 0.0, 0.0], "AP_Invoices": lambda r: [1, 1, 1.0, r["Total_Amount"], r["Total_Amount"], r["Amount_Paid"]],
     "AR_Payments": lambda r: [r["Amount"], 0, ""], "AP_Payments": lambda r: [r["Amount"], ""], "SO_Lines": lambda r: [0.0]}
-ADD_ROWS = {"Bins", "Stock_Reasons", "Return_Reasons", "Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules", "Currencies", "Pay_Deductions", "Pay_Rules", "Payroll_Services"}    # the other built tables are written by the forms
+ADD_ROWS = {"Bins", "Stock_Reasons", "Return_Reasons", "Quote_Reasons", "Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules", "Currencies", "Pay_Deductions", "Pay_Rules", "Payroll_Services"}    # the other built tables are written by the forms
 
 # Names are longer than V1's sample: {table: {field: letters}}
 WIDER = {"Employees": {"First_Name": 30, "Last_Name": 30, "Position": 40},
@@ -442,6 +459,7 @@ _NEWEST = ("(SELECT u.Currency_ID, u.Currency_Code, CASE WHEN u.Currency_ID = h.
 _NOT_AT_BANK = ("(SELECT b.Bank_Account_ID, e.Entry_ID, e.Entry_Date, e.Description, e.Source_Ref, SUM(j.Debit - j.Credit) AS Amount FROM CASCADE_GL_Journal j JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref "
                 "JOIN CASCADE_Bank_Accounts b ON b.Account_ID = j.Account_ID AND b.Company_ID = " + _OF.format("e") + " LEFT JOIN CASCADE_Bank_Matches m ON m.Source_Module = e.Source_Module AND m.Source_Ref = e.Source_Ref "
                 "WHERE b.Active = 1 AND e.Entry_Date >= b.First_Day AND COALESCE(m.Bank_Match_ID, 0) = 0 GROUP BY b.Bank_Account_ID, e.Entry_ID, e.Entry_Date, e.Description, e.Source_Ref)")
+_QUOTE_STATE = ("CASE WHEN q.Status = 'OPEN' THEN 'waits for an answer' WHEN q.Status = 'ORDERED' THEN 'ordered' WHEN q.Status = 'REPLACED' THEN 'replaced by a newer one' ELSE 'no: ' || COALESCE(r.Reason_Name, 'nobody said why') END")
 _BOOK = "COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END"
 _PAYS = "l.Line_Type IN ('WORK', 'PREMIUM', 'SALARY', 'OFF', 'SVC WORK')"
 _PAID_LINES = "CASCADE_Pay_Lines l JOIN CASCADE_Payroll_Runs r ON r.Payroll_ID = l.Payroll_ID JOIN CASCADE_Pay_Periods p ON p.Period_Start = r.Period_Start WHERE p.Status = 'PAID'"
@@ -662,6 +680,26 @@ VIEWS = {
         "FROM CASCADE_Tax_Lines GROUP BY Tax_Office_ID, Company_ID, AR_Invoice_ID, Credit_ID, SUBSTR(Tax_Date, 1, 4)) q GROUP BY Tax_Office_ID, Company_ID, Y) x JOIN CASCADE_Tax_Offices o ON o.Tax_Office_ID = x.Tax_Office_ID JOIN CASCADE_Companies f ON f.Company_ID = x.Company_ID "
         "JOIN " + _NEWEST + " n ON n.Currency_ID = f.Currency_ID JOIN " + _NEWEST + " h ON h.Currency_ID = o.Currency_ID LEFT JOIN (SELECT Tax_Office_ID, Company_ID, COUNT(*) AS N, MIN(From_Date) AS D FROM CASCADE_Tax_Permits GROUP BY Tax_Office_ID, Company_ID) p "
         "ON p.Tax_Office_ID = x.Tax_Office_ID AND p.Company_ID = x.Company_ID ORDER BY Office_Name, Company_Name, On_Year"),
+    "v_Quotes": ("Quotes, the newest first", [
+        ("Quote_ID", "key", "Quote ID"), ("Customer_ID", "key", "Customer ID"), ("Quote_Reason_ID", "key", "Reason ID"), ("Quote_Number", "c20", "Quote"), ("Customer_Name", "c40", "Customer"), ("Quote_Date", "d", "Date"), ("Valid_Until", "d", "Good until"), ("Total_Amount", "money", "Total"),
+        ("Money", "c3", "Currency"), ("State", "c40", "What became of it"), ("Name", "c60", "Sales person"), ("Note", "c60", "Note")],
+        "SELECT q.Quote_ID, q.Customer_ID, q.Quote_Reason_ID, q.Quote_Number, c.Customer_Name, q.Quote_Date, q.Valid_Until, q.Total_Amount, u.Currency_Code AS Money, " + _QUOTE_STATE + " AS State, COALESCE(e.First_Name || ' ' || e.Last_Name, '') AS Name, COALESCE(q.Note, '') AS Note FROM CASCADE_Quotes q "
+        "JOIN CASCADE_Customers c ON c.Customer_ID = q.Customer_ID JOIN CASCADE_Currencies u ON u.Currency_ID = q.Currency_ID LEFT JOIN CASCADE_Employees e ON e.Employee_ID = q.Employee_ID LEFT JOIN CASCADE_Quote_Reasons r ON r.Quote_Reason_ID = q.Quote_Reason_ID "
+        "WHERE q.Status <> 'DRAFT' ORDER BY Quote_ID DESC"),
+    "v_Quote_Lines": ("What is on a quote, with names, and how much of it was ordered", [
+        ("Quote_Line_ID", "key", "Line ID"), ("Quote_ID", "key", "Quote ID"), ("Quote_Number", "c20", "Quote"), ("Line_Number", "n", "Line"), ("SKU", "c14", "SKU"), ("Description", "c28", "Description"), ("Qty_Quoted", "qty", "Quoted"), ("Qty_Taken", "qty", "Ordered"),
+        ("Unit_Price", "money", "Unit price"), ("List_Price", "money", "Our lists said"), ("Line_Total", "money", "Line total"), ("Ready_Days", "n", "Days until ready")],
+        "SELECT l.Quote_Line_ID, l.Quote_ID, q.Quote_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Quoted, l.Qty_Taken, l.Unit_Price, l.List_Price, l.Line_Total, l.Ready_Days FROM CASCADE_Quote_Lines l JOIN CASCADE_Quotes q ON q.Quote_ID = l.Quote_ID "
+        "JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID ORDER BY Quote_Line_ID"),
+    "v_Quote_Results": ("What became of our quotes, and why customers said no, in our money at the newest rate. Quotes that a newer one replaced are not counted", [
+        ("State", "c40", "What became of them"), ("Quotes", "n", "Quotes"), ("Worth", "money", "Worth, before tax"), ("First_Until", "d", "First one ends")],
+        "SELECT x.State, COUNT(*) AS Quotes, SUM(x.Q) AS Worth, MIN(x.Valid_Until) AS First_Until FROM (SELECT " + _QUOTE_STATE + " AS State, ROUND(q.Subtotal * n.One, 2) AS Q, q.Valid_Until FROM CASCADE_Quotes q JOIN " + _NEWEST + " n ON n.Currency_ID = q.Currency_ID "
+        "LEFT JOIN CASCADE_Quote_Reasons r ON r.Quote_Reason_ID = q.Quote_Reason_ID WHERE q.Status NOT IN ('DRAFT', 'REPLACED')) x GROUP BY x.State ORDER BY State"),
+    "v_Invoice_Lines": ("The lines of our invoices, and of credits for goods that came back", [
+        ("Invoice_Line_ID", "key", "ID"), ("AR_Invoice_ID", "key", "Invoice ID"), ("Credit_ID", "key", "Credit ID"), ("Paper", "c20", "Paper"), ("Line_Number", "n", "Line"), ("SKU", "c14", "SKU"), ("Description", "c28", "Description"), ("Qty_Invoiced", "qty", "How many"),
+        ("Unit_Price", "money", "Unit price"), ("Line_Amount", "money", "Amount")],
+        "SELECT l.Invoice_Line_ID, l.AR_Invoice_ID, l.Credit_ID, COALESCE(a.Invoice_Number, k.Credit_Number, '') AS Paper, l.Line_Number, COALESCE(i.SKU, '') AS SKU, COALESCE(i.Description, 'Rounding') AS Description, l.Qty_Invoiced, l.Unit_Price, l.Line_Amount FROM CASCADE_Invoice_Lines l "
+        "LEFT JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID LEFT JOIN CASCADE_AR_Invoices a ON a.AR_Invoice_ID = l.AR_Invoice_ID LEFT JOIN CASCADE_Customer_Credits k ON k.Credit_ID = l.Credit_ID ORDER BY Invoice_Line_ID"),
     "v_Receipts": ("One payment of a customer for several invoices, or money we keep for them", [
         ("Receipt_ID", "key", "ID"), ("Customer_ID", "key", "Customer ID"), ("Receipt_Number", "c20", "Number"), ("Customer_Name", "c40", "Customer"), ("Receipt_Date", "d", "Date"), ("Amount", "money", "Paid"), ("Left_Over", "money", "Kept for them"), ("Money", "c3", "Currency"),
         ("Method", "c11", "How"), ("Reference", "c13", "Reference"), ("Paid_Back", "money", "Paid back"), ("Company_Name", "c40", "To")],
@@ -750,9 +788,14 @@ VIEWS = {
 }
 SHOWN_AS = {"Bank_Transactions": "v_Bank_Lines", **{t: "v_" + t for t in ("Supply_Plans", "Planned_Orders", "PO_Lines", "SO_Lines", "Request_Lines", "WO_Materials", "WO_Operations",
                                    "Lots", "Stock_Places", "Count_Lines", "Stock_Trail", "Payroll_Runs", "Pay_Lines", "Shop_Schedule", "People_Shifts", "Training_Records", "Companies", "Exchange_Rates",
-                                   "Returns", "Return_Lines", "Customer_Credits", "Vendor_Returns", "Vendor_Credits", "Credit_Uses", "Receipts", "Tax_Lines")}}      # a table whose lists are shown through a view
+                                   "Returns", "Return_Lines", "Customer_Credits", "Vendor_Returns", "Vendor_Credits", "Credit_Uses", "Receipts", "Tax_Lines", "Quotes", "Quote_Lines", "Invoice_Lines")}}      # a table whose lists are shown through a view
 # What a box on an input form offers: the first column is the value, the others are what is read.
 CHOICES = {
+    "C_Quotes": "SELECT CAST(q.Quote_ID AS INT) AS Quote_ID, q.Quote_Number, c.Customer_Name, q.Valid_Until FROM CASCADE_Quotes q JOIN CASCADE_Customers c ON c.Customer_ID = q.Customer_ID WHERE q.Status = 'OPEN' ORDER BY Quote_ID",
+    "C_All_Quotes": "SELECT CAST(q.Quote_ID AS INT) AS Quote_ID, q.Quote_Number, c.Customer_Name, q.Status FROM CASCADE_Quotes q JOIN CASCADE_Customers c ON c.Customer_ID = q.Customer_ID WHERE q.Status <> 'DRAFT' ORDER BY Quote_ID DESC",
+    "C_No": "SELECT CAST(Quote_Reason_ID AS INT) AS Quote_Reason_ID, Reason_Name FROM CASCADE_Quote_Reasons WHERE Active = 1 ORDER BY Quote_Reason_ID",
+    "C_Invoices": "SELECT CAST(i.AR_Invoice_ID AS INT) AS AR_Invoice_ID, i.Invoice_Number, c.Customer_Name, i.Invoice_Date FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID WHERE i.Status <> 'DRAFT' ORDER BY AR_Invoice_ID DESC",
+    "C_Shipments": "SELECT CAST(s.Shipment_ID AS INT) AS Shipment_ID, o.SO_Number, c.Customer_Name, s.Ship_Date, s.Status FROM CASCADE_Shipments s JOIN CASCADE_Sales_Orders o ON o.SO_ID = s.SO_ID JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID WHERE s.Status <> 'DRAFT' ORDER BY Shipment_ID DESC",
     "C_Kept": "SELECT CAST(r.Receipt_ID AS INT) AS Receipt_ID, r.Receipt_Number, c.Customer_Name, CAST(r.Amount - r.Amount_Used AS INT) || ' ' || u.Currency_Code || ' left' AS Left_Over FROM CASCADE_Receipts r JOIN CASCADE_Customers c ON c.Customer_ID = r.Customer_ID "
               "JOIN CASCADE_Currencies u ON u.Currency_ID = r.Currency_ID WHERE r.Status = 'OPEN' ORDER BY Receipt_ID",
     "C_Tax_Offices": "SELECT CAST(Tax_Office_ID AS INT) AS Tax_Office_ID, Office_Name FROM CASCADE_Tax_Offices ORDER BY Tax_Office_ID",
@@ -853,11 +896,26 @@ CHOICES = {
 # The input forms. A form: (title, its button, the button that opens it, what it does, on which masters' tabs,
 # [(field, caption, kind, choices, take, preset, needed, help)]). work.py beside them does the step.
 FORMS = {
+    "QUOTE": ("Write a quote", "Write it", "Write a quote", "An offer at the customer's best price, or at yours, and a page to print. It says what is left for us, and posts nothing.", ["Quotes", "Customers"], [
+        ("CUSTOMER", "Customer", "choice", "C_Customers", "Customer_ID", "", "", "Leave it empty when this takes the place of another quote"),
+        ("PART1", "What", "choice", "C_Sold", "", "", "", ""), ("QTY1", "How many", "number", "", "", "", "", ""), ("PRICE1", "At", "number", "", "", "", "", "For one, in the customer's money. Leave it empty for our lists' price"),
+        ("PART2", "And", "choice", "C_Sold", "", "", "", ""), ("QTY2", "How many", "number", "", "", "", "", ""), ("PRICE2", "At", "number", "", "", "", "", ""),
+        ("PART3", "And", "choice", "C_Sold", "", "", "", ""), ("QTY3", "How many", "number", "", "", "", "", ""), ("PRICE3", "At", "number", "", "", "", "", ""),
+        ("DAY", "Day", "date", "", "", "", "Y", ""), ("UNTIL", "Good until", "date", "", "", "", "", "Leave it empty for 30 days"), ("REP", "Sales person", "choice", "C_People", "", "", "", "Their name is on the paper"), ("NOTE", "Note for the customer", "text", "", "", "", "", "At most 60 letters"),
+        ("OLD", "In place of", "choice", "C_Quotes", "", "", "", "Without goods above, it keeps the same ones and prices"), ("FIRM", "Sold by", "choice", "C_Companies", "", "", "", "Leave it empty for the first company"), ("ANYWAY", "Even below our cost", "check", "", "", "", "", "")]),
+    "QUOTEYES": ("The customer said yes", "Make the order", "They said yes", "Makes the order from a quote, at the quote's prices. All of it, or fewer.", ["Quotes"], [
+        ("QUOTE", "Quote", "choice", "C_Quotes", "Quote_ID", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "Y", ""), ("THEIRNO", "Their order number", "text", "", "", "", "", "It is on the packing slip and the invoice"),
+        ("TAKE1", "Of line 1", "number", "", "", "", "", "How many they take. Leave it empty for all, and write 0 for none"), ("TAKE2", "Of line 2", "number", "", "", "", "", ""), ("TAKE3", "Of line 3", "number", "", "", "", "", ""),
+        ("WANTED", "Wanted on", "date", "", "", "", "", "Leave it empty for the day all of it can be ready"), ("ANYWAY", "Take it anyway", "check", "", "", "", "", "Also after its last day, over the credit limit, or with a number they used before")]),
+    "QUOTENO": ("The customer said no", "Write it down", "They said no", "Closes a quote and keeps why, so that you can see what you lose quotes by.", ["Quotes"], [
+        ("QUOTE", "Quote", "choice", "C_Quotes", "Quote_ID", "", "Y", ""), ("WHY", "Why", "choice", "C_No", "", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "PRINT": ("Print quotes, invoices, packing slips", "Show it", "Print it", "Opens it as a page, to print or to save as a PDF. It changes nothing.", ["Quotes", "Shipments", "AR_Invoices"], [
+        ("QUOTE", "Quote", "choice", "C_All_Quotes", "Quote_ID", "", "", "One of these three"), ("INVOICE", "Or invoice", "choice", "C_Invoices", "AR_Invoice_ID", "", "", ""), ("SHIPMENT", "Or packing slip of", "choice", "C_Shipments", "Shipment_ID", "", "", "Also of one that is packed and has not left")]),
     "SELL": ("Take a customer's order", "Take the order", "Take an order", "Writes an order at the customer's best price. It refuses an order over the credit limit.", ["Customers", "Sales_Orders"], [
         ("CUSTOMER", "Customer", "choice", "C_Customers", "Customer_ID", "", "Y", ""), ("PART1", "What", "choice", "C_Sold", "", "", "Y", ""), ("QTY1", "How many", "number", "", "", "", "Y", ""),
         ("PART2", "And", "choice", "C_Sold", "", "", "", ""), ("QTY2", "How many", "number", "", "", "", "", ""), ("PART3", "And", "choice", "C_Sold", "", "", "", ""), ("QTY3", "How many", "number", "", "", "", "", ""),
-        ("DAY", "Day", "date", "", "", "", "Y", ""), ("WANTED", "Wanted on", "date", "", "", "", "", "Leave it empty for the same day"), ("REP", "Sales person", "choice", "C_People", "", "", "", ""), ("FIRM", "Sold by", "choice", "C_Companies", "", "", "", "Leave it empty for the first company"),
-        ("ANYWAY", "Take it anyway", "check", "", "", "", "", "Also when it is over the credit limit")]),
+        ("DAY", "Day", "date", "", "", "", "Y", ""), ("WANTED", "Wanted on", "date", "", "", "", "", "Leave it empty for the same day"), ("REP", "Sales person", "choice", "C_People", "", "", "", ""), ("THEIRNO", "Their order number", "text", "", "", "", "", "It is on the packing slip and the invoice"), ("FIRM", "Sold by", "choice", "C_Companies", "", "", "", "Leave it empty for the first company"),
+        ("ANYWAY", "Take it anyway", "check", "", "", "", "", "Also when it is over the credit limit, or with a number they used before")]),
     "SHIP": ("Send a customer's goods", "They have left", "Send the goods", "Takes the goods off the shelf and posts what they cost. What is not there stays on the order.", ["Sales_Orders"], [
         ("ORDER", "Order", "choice", "C_To_Ship", "SO_ID", "", "Y", ""), ("LINE", "Only this line", "choice", "C_Ship_Lines", "", "", "", "Leave it empty for all that is still to go"),
         ("QTY", "How many", "number", "", "", "", "", "Of that line. Leave it empty for the rest of it"), ("PLACE", "From", "choice", "C_Warehouses", "", "", "", "Leave it empty for the shipping dock first, then the main warehouse"),
@@ -1057,7 +1115,7 @@ FORMS = {
         ("CURRENCY", "Currency", "choice", "C_Currencies", "", "", "Y", ""), ("DAY", "From", "date", "", "", "", "Y", "")]),
 }
 
-MENUS = [("Sa&les", ["SELL", "SHIP", "BILL", "PAID", "PAIDMANY", "KEPT", "AGREE", "BACK", "CREDIT", "USECREDIT"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY", "PAYMANY", "SENDBACK", "VCREDIT", "VUSE"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"]),
+MENUS = [("Sa&les", ["QUOTE", "QUOTEYES", "QUOTENO", "SELL", "SHIP", "BILL", "PRINT", "PAID", "PAIDMANY", "KEPT", "AGREE", "BACK", "CREDIT", "USECREDIT"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY", "PAYMANY", "SENDBACK", "VCREDIT", "VUSE"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"]),
          ("Ma&terial management", ["COUNT", "COUNTED", "FINISH", "ADJUST", "PUTAWAY", "MOVE", "HOLD"]),
          ("H&uman resources", ["HIRE", "CHANGE", "TIMEOFF", "HOURS", "TIMEOK", "LEFT"]), ("Pa&yroll", ["PAYWORK", "HOURSOUT", "RESULTS", "PAYDAY", "PAYTAX", "SLIP"]), ("Schedul&ing", ["CALENDAR", "JOBS", "MOVEJOB", "SHIFTS", "OFFSHIFT", "COPYWEEK", "TRAINED"]),
          ("&Company setup", ["COMPANY", "SITE", "STORE", "RATE", "RATES", "MONEY"]),
@@ -1066,9 +1124,9 @@ MENUS = [("Sa&les", ["SELL", "SHIP", "BILL", "PAID", "PAIDMANY", "KEPT", "AGREE"
 # (screen id, caption, what it does, [(master, [children])]). A screen id is fixed once shipped.
 MODULES = [
     ("SALES", "Sales", "Quotes, orders, shipments, invoices, returns and credits", [
-        ("Customers", ["Sales_Orders", "Price_Lists", "AR_Invoices", "Quotes", "Customer_Credits", "Receipts"]), ("Quotes", ["Quote_Lines"]),
+        ("Customers", ["Sales_Orders", "Price_Lists", "AR_Invoices", "Quotes", "Customer_Credits", "Receipts"]), ("Quotes", ["Quote_Lines", "Sales_Orders"]),
         ("Sales_Orders", ["SO_Lines", "Shipments", "AR_Invoices", "Work_Orders", "Returns", "Customer_Credits"]),
-        ("Shipments", ["Shipment_Lines"]), ("AR_Invoices", ["AR_Payments", "Credit_Uses", "Tax_Lines"]), ("Receipts", ["AR_Payments"]), ("Returns", ["Return_Lines", "Customer_Credits"]), ("Customer_Credits", ["Credit_Uses", "Tax_Lines"]), ("Return_Reasons", ["Returns"])]),
+        ("Shipments", ["Shipment_Lines"]), ("AR_Invoices", ["Invoice_Lines", "AR_Payments", "Credit_Uses", "Tax_Lines"]), ("Receipts", ["AR_Payments"]), ("Returns", ["Return_Lines", "Customer_Credits"]), ("Customer_Credits", ["Invoice_Lines", "Credit_Uses", "Tax_Lines"]), ("Return_Reasons", ["Returns"]), ("Quote_Reasons", ["Quotes"])]),
     ("PURCHASING", "Purchasing", "Requests, vendors, orders, what we owe, returns and credits", [
         ("Vendors", ["Vendor_Items", "Purchase_Orders", "AP_Invoices", "Vendor_Returns", "Vendor_Credits"]), ("Purchase_Requests", ["Request_Lines"]),
         ("Purchase_Orders", ["PO_Lines", "Receiving", "AP_Invoices", "Request_Lines", "Vendor_Returns", "Vendor_Credits"]), ("AP_Invoices", ["AP_Payments", "Credit_Uses"]), ("Vendor_Returns", []), ("Vendor_Credits", ["Credit_Uses"])]),
@@ -1278,6 +1336,7 @@ def screens_csv():
         erp_pages.Report("TRAIL", "Bins and lots, in and out", v1.alias("v_Stock_Trail"), "v_Stock_Trail"),
         erp_pages.Report("ORDER_MATCH", "Orders and invoices", v1.alias("v_Order_Match"), "v_Order_Match"),
         erp_pages.Report("SALES_MATCH", "Customers' orders", v1.alias("v_Sales_Match"), "v_Sales_Match"),
+        erp_pages.Report("QUOTE_ENDS", "What became of our quotes", v1.alias("v_Quote_Results"), "v_Quote_Results"),
         erp_pages.Report("OPEN_RETURNS", "Returns and credits to finish", v1.alias("v_Open_Returns"), "v_Open_Returns"),
         erp_pages.Report("WHY_BACK", "Why goods come back", v1.alias("v_Why_It_Came_Back"), "v_Why_It_Came_Back"),
         erp_pages.Report("RUNS", "Production runs", v1.alias("v_Production_Runs"), "v_Production_Runs"),
@@ -1337,6 +1396,8 @@ def menu_csv():
         rows.append([str(51 + i), "5", str(10 * i + 10), name, f"Ctrl+{i}" if 1 <= i <= 9 else "", "open.screen", sid, does + note])
     if len({r[0] for r in rows}) < len(rows):
         raise SystemExit("two rows of the menu have the same number")
+    if long := [r[3] for r in rows if len(r[3]) > 40]:
+        raise SystemExit(f"longer than the 40 letters a menu line can have: {long}")
     return as_csv(rows)
 
 

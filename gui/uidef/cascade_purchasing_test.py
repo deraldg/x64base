@@ -25,7 +25,7 @@ DATA = ROOT / "dottalkpp/data"
 ERP = DATA / "systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
-from cascade_bank import Banker  # noqa: E402
+from cascade_quotes import Quoter  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 
 failures = 0
@@ -40,7 +40,7 @@ def check(ok, what, wrong=""):
 work = (g.V2 / "work/work.py").read_text(encoding="utf-8")
 steps = {m[1]: set(re.findall(r'"([A-Z]+\d?)"', m[2])) for m in re.finditer(r'^ {12}"([A-Z]+)": lambda: (.*(?:\n {13,}.*)*)', work, re.M)}
 check(set(steps) == set(g.FORMS), "every form has a step", set(steps) ^ set(g.FORMS))
-unused = [(f, b[0]) for f, form in g.FORMS.items() for b in form[5] if b[0] not in steps.get(f, ()) and not re.fullmatch(r"(PART|QTY)\d", b[0])]
+unused = [(f, b[0]) for f, form in g.FORMS.items() for b in form[5] if b[0] not in steps.get(f, ()) and not re.fullmatch(r"(PART|QTY|PRICE|TAKE)\d", b[0])]
 check(not unused and not [(f, n) for f, names in steps.items() for n in names if n not in [b[0] for b in g.FORMS[f][5]]], "every box of a form is read, and no other", unused)
 
 if len(sys.argv) > 1:
@@ -56,7 +56,7 @@ if len(sys.argv) > 1:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Banker.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Quoter.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))
