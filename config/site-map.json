@@ -320,6 +320,10 @@
             {
               "href": "/products/suite",
               "label": "The x64base suite: one engine, many ways in"
+            },
+            {
+              "href": "/products/application-map",
+              "label": "Application map: what each piece is used for"
             }
           ]
         },

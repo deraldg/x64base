@@ -1,0 +1,56 @@
+---
+title: "Application Map"
+description: "Where each x64base application is used, where it could be used, and which outside programs connect to it. Every mark says what it rests on."
+hero: application-map
+---
+
+## Can Power BI work over the web server?
+
+In principle yes, and nobody has tried it yet. The [ODBC driver](/products/odbc)
+is the better route today: Power BI Desktop loaded a Cascade table through it on
+2026-12-30.
+
+- **On your own server.** The SQL web page has an address for programs,
+  `/api/sql`. It takes a SELECT and a member's token, and answers in JSON. It does
+  not give CSV.
+- **The catch.** The address takes only POST requests with a login. Power BI sends
+  a POST only when its own sign-in is set to Anonymous, so the token has to be
+  written into the report's query, where anyone with the file can read it. Use a
+  member that may only read.
+- **On the public server.** That address is switched off at `try.x64base.ai`.
+- **What would make it easy.** Fixed, read-only addresses that return a named
+  report as CSV or JSON. They are not built.
+
+## What the marks mean
+
+**As of 2026-12-30.**
+
+- **Working now:** a test or a recorded run shows it, often on sample data.
+- **Could be used:** the pieces exist, and there is no record of anyone trying it.
+  Most of these uses are suggestions by Claude, not plans.
+- **Needs building:** part of it does not exist.
+
+The engine is an evaluation beta, not for production. How ready each piece is, and
+how the pieces fit together, is on [The x64base Suite](/products/suite).
+
+## In the manual
+
+Each application in the first chart links to its chapter of the
+[developer manual](/downloads/current/developer-manual-latest.html), except the
+JDBC driver, which this edition does not cover yet. The chapters behind most of the
+map are:
+
+- [DEV-37, the ODBC driver](/downloads/current/developer-manual-latest.html#dev-37-odbc-driver-internals)
+- [DEV-47, the SQL server](/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol)
+- [DEV-48, the Cascade sample app](/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app)
+- [DEV-22, apps made from table rows](/downloads/current/developer-manual-latest.html#dev-22-the-uidef-gui-language)
+- [DEV-04, the architecture they share](/downloads/current/developer-manual-latest.html#dev-04-architecture-overview)
+
+## Credits
+
+Chart by Claude (Anthropic), asked for by Derald Grimwood. Power BI, Excel, Access,
+SQL Server, .NET and Microsoft 365 are Microsoft products. SAP, Tableau, DBeaver,
+LibreOffice, Moodle, Canvas, Snowflake, PostgreSQL, Python and Java belong to their
+owners. None is affiliated with x64base. The music store data is Chinook, by Luis
+Rocha (MIT license). "The conch" comes from William Golding's *Lord of the Flies*.
+The full list is on [Third-Party Credits](/docs/dev/third-party-acknowledgements).
