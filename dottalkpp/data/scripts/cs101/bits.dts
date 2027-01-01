@@ -1,0 +1,40 @@
+* bits.dts -- CS101 example: binary numbers, character codes and true/false logic.
+* HELP /ED EX_BITS explains it. Opens no table and changes no data.
+* Run: DOTSCRIPT scripts/cs101/bits.dts
+
+* ---- 13 in binary: divide by 2 and keep the remainders ----
+* The remainders come out right to left, so each one goes one place further left.
+VAR n = 13
+VAR place = 1
+VAR binary = 0
+LOOP 4
+    VAR bit = MOD($n, 2)
+    ? "remainder: " + $bit
+    VAR binary = $binary + $bit * $place
+    VAR place = $place * 10
+    VAR n = INT($n / 2)
+ENDLOOP
+? "13 in binary: " + $binary
+? "back again: " + (1 * 8 + 1 * 4 + 0 * 2 + 1 * 1)
+
+* ---- a letter is stored as a number ----
+? "the code of A: " + ASC("A")
+? "the letter with code 66: " + CHR(66)
+? "from A to a: " + (ASC("a") - ASC("A"))
+
+* ---- true and false ----
+VAR sunny = .T.
+VAR warm = .F.
+IF $sunny AND $warm
+    ? "AND: swim"
+ELSE
+    ? "AND: stay in"
+ENDIF
+IF $sunny OR $warm
+    ? "OR: walk"
+ELSE
+    ? "OR: stay in"
+ENDIF
+IF .NOT. $warm
+    ? "NOT: take a coat"
+ENDIF

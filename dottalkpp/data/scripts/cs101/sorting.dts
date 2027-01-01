@@ -1,0 +1,40 @@
+* sorting.dts -- CS101 example: arrays, a sort, and counting its work.
+* HELP /ED EX_SORTING explains it. Opens no table and changes no data.
+* Run: DOTSCRIPT scripts/cs101/sorting.dts
+
+* ---- an array: one name, numbered places, starting at 1 ----
+VAR a = {5, 1, 4, 2, 3}
+? "first: " + $a[1]
+? "last: " + $a[5]
+
+* ---- bubble sort: compare neighbours, swap if they are the wrong way round ----
+VAR compares = 0
+VAR swaps = 0
+LOOP 4
+    VAR j = 1
+    LOOP 4
+        VAR compares = $compares + 1
+        IF $a[$j] > $a[$j + 1]
+            VAR keep = $a[$j]
+            VAR a[$j] = $a[$j + 1]
+            VAR a[$j + 1] = $keep
+            VAR swaps = $swaps + 1
+        ENDIF
+        VAR j = $j + 1
+    ENDLOOP
+ENDLOOP
+VAR j = 1
+LOOP 5
+    ? "place " + $j + ": " + $a[$j]
+    VAR j = $j + 1
+ENDLOOP
+? "compares: " + $compares
+? "swaps: " + $swaps
+
+* ---- how the work grows: (n - 1) * (n - 1) compares ----
+FUNCTION CS_WORK($n)
+    RETURN ($n - 1) * ($n - 1)
+ENDFUNC
+? "compares for 5 items: " + CS_WORK(5)
+? "compares for 50 items: " + CS_WORK(50)
+? "compares for 500 items: " + CS_WORK(500)

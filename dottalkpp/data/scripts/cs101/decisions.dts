@@ -1,0 +1,42 @@
+* decisions.dts -- CS101 example: IF, ELSE, and choosing one of many.
+* HELP /ED EX_DECISIONS explains it. Opens no table and changes no data.
+* Run: DOTSCRIPT scripts/cs101/decisions.dts
+
+* ---- two ways ----
+VAR score = 87
+IF $score >= 60
+    ? "pass"
+ELSE
+    ? "fail"
+ENDIF
+
+* ---- one of many: what other languages write as CASE or SWITCH ----
+* The questions are asked in order. The first yes wins.
+FUNCTION CS_GRADE($s)
+    IF $s >= 90
+        RETURN "A"
+    ENDIF
+    IF $s >= 80
+        RETURN "B"
+    ENDIF
+    IF $s >= 70
+        RETURN "C"
+    ENDIF
+    RETURN "F"
+ENDFUNC
+? "95 gets: " + CS_GRADE(95)
+? "87 gets: " + CS_GRADE(87)
+? "70 gets: " + CS_GRADE(70)
+? "12 gets: " + CS_GRADE(12)
+
+* ---- the same questions in the wrong order ----
+FUNCTION CS_WRONG($s)
+    IF $s >= 70
+        RETURN "C"
+    ENDIF
+    IF $s >= 90
+        RETURN "A"
+    ENDIF
+    RETURN "F"
+ENDFUNC
+? "95 with the order wrong: " + CS_WRONG(95)
