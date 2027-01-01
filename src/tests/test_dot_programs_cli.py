@@ -1001,6 +1001,48 @@ ENDWHILE
         gives("what both left", ["2= 2.0 1=11.0 3=20.0 4=31.0 "], "show()\n" + tills, "USE TILLS")
         holds("many rows", ["3002 3002"], "LOCAL n, last\n" + part.format("FOR i = 1 TO 3000\nn = Till.New()\nn.N = MOD(i, 900)\nn.Save()\nlast = n\nENDFOR") + "? n.ID, Till.All().Count\n")
 
+        # ---- memos and agents -----------------------------------------------------
+        refill()
+        made = run(["CREATE X64 PAGES (ID N(6), BODY M, NAME C(10) NULL)", "SET UNIQUE FIELD ID PRIMARY"] + [f"SQLSEL INSERT INTO PAGES (BODY, NAME) VALUES ({v}, '{n}')" for n, v in (
+            ("text", "'one' + CHR(13) + CHR(10) + 'two' + CHR(10) + CHR(10) + 'Two too' + CHR(10)"), ("empty", "''"),
+            ("json", "' [1, 2]'"), ("almost", "'[1, 2'"), ("page", "'<!DOCTYPE html><p>'"), ("xml", "'<?xml version=' + CHR(34) + '1.0'"),
+            ("gif", "'GIF89a' + CHR(0) + CHR(1)"), ("pdf", "'%PDF-1.7'"), ("zip", "'PK' + CHR(3) + CHR(4)"),
+            ("wav", "'RIFF' + CHR(0) + '234WAVEfmt'"), ("video", "CHR(0) + CHR(0) + CHR(0) + CHR(24) + 'ftypisom'"), ("other", "'a' + CHR(0) + 'b'"), ("letter", "'GIF89a ID3'"))])
+        check("the table of memos", [] if made.count("INSERT affected 1 row(s)") == 13 else ["13 rows expected"], made)
+        gives("kinds of memos", ["text TextMemo text/plain 18", "empty TextMemo text/plain 0", "json StructuredTextMemo application/json 7", "almost TextMemo text/plain 5",
+                                 "page TextMemo text/html 18", "xml StructuredTextMemo application/xml 18", "gif ImageMemo image/gif 8", "pdf DocumentMemo application/pdf 8",
+                                 "zip CompressedMemo application/zip 4", "wav AudioMemo audio/wav 15", "video VideoMemo video/mp4 12",
+                                 "other BinaryMemo application/octet-stream 3", "letter TextMemo text/plain 10"],
+              'LOCAL m\nFOR EACH r IN QUERY\nSELECT P.* FROM PAGES P ORDER BY ID\nENDQUERY\nm = r.Memo("Pages.Body")\n? r.NAME, m.Kind, m.Type, m.Size\nENDFOR\n', "USE PAGES")
+        page = "CLASS Page FOR TABLE PAGES\nENDCLASS\n"
+        gives("lines of a memo", ["4 [one] [two] [] [Two too]", "1 2 4 0 .T.", "0 1", ".T. 8", "{ImageMemo}", ".T. .T."],
+              """LOCAL p = Page.Find(1)
+LOCAL m = p.Memo("BODY")
+LOCAL lines = m.Lines()
+? lines.Count, "[" + lines[1] + "] [" + lines[2] + "] [" + lines[3] + "] [" + lines[4] + "]"
+? m.Find("one"), m.Find("two"), m.Find("Two"), m.Find("three"), m.Text() = p.BODY
+LOCAL none = Page.Find(2).Memo("BODY")
+? none.Lines().Count, none.Find("") + 1
+p.BODY = "changed!"
+? m.Size = 18, p.Memo("BODY").Size
+? Page.Find(7).Memo("BODY")
+? m.Find(NULL) IS NULL, Page.New().Memo("BODY") IS NULL
+""" + page, "USE PAGES")
+        refused = "LOCAL p = Page.Find(7)\n" + "".join(caught(x) for x in (
+            'p.Memo("NAME")', 'p.Memo("NOPE")', "p.Memo(1)", "p.Memo()", 'p.Memo("BODY").Lines()', 'p.Memo("BODY").Text()', 'Page.Find(1).Memo("BODY").Find(1)', 'p.Memo("BODY").Size = 2'))
+        gives("what a memo refuses", ["DOT_NOT_MEMO", "DOT_MEMBER", "DOT_TYPE", "FUNC_PARAM_COUNT", "DOT_MEMBER", "DOT_MEMBER", "DOT_TYPE", "DOT_READ_ONLY"], refused + page, "USE PAGES")
+        gives("a class with its own Memo()", ["mine"], "? Page.Find(1).Memo()\nCLASS Page FOR TABLE PAGES\nMETHOD Memo()\nRETURN \"mine\"\nENDMETHOD\nENDCLASS\n", "USE PAGES")
+
+        got = dot('LOCAL a = Agent("mermaid")\n? a, a.Name, a.Effect, a.Engine, a.Status, LEN(a.Summary) > 0, LEN(a.Inputs) > 0\nLOCAL r = a.Run("PAGES TEXT")\n'
+                  '? r, r.Verdict, r.Items, RIGHT(r.Output, 4), LEN(r.Message) > 0\n? r.Output\n', "USE PAGES")
+        check("an agent", [] if got[:2] == ["{Agent} MERMAID PRODUCE CODE active .T. .T.", "{AgentResult} OK 1 .mmd .T."] and len(got) == 3 and Path(got[2]).is_file() else ["wrong"], "\n".join(got))
+        gives("an agent that changes things", ["DRYRUN", "DOT_AGENT", "OK"], '? Agent("CLEANUP").Run("TEMP").Verdict\n' + caught('Agent("MERMAID").Run("PAGES APPLY")') + '? Agent("CLEANUP").Run("TEMP APPLY").Verdict\n', "USE PAGES")
+        gives("what an agent refuses", ["DOT_AGENT_MISSING", "DOT_TYPE", "DOT_AGENT", "DOT_TYPE", "FUNC_PARAM_COUNT", "DOT_MEMBER", "DOT_CONTEXT", ".T."],
+              "".join(caught(x) for x in ('Agent("NOPE")', "Agent(1)", 'Agent("MERMAID").Run()', 'Agent("MERMAID").Run(1)', 'Agent("MERMAID").Run("A", "B")', 'Agent("MERMAID").Stop()',
+                                          'TRANSACTION\nAgent("MERMAID").Run("PAGES")\nENDTRANSACTION')) + "? Agent(NULL) IS NULL\n", "USE PAGES")
+        got = dot('? Agent("MERMAID", "ALL")\n')
+        check("Agent() takes one argument", [] if len(got) == 1 and "FUNC_PARAM_COUNT" in got[0] else ["wrong"], "\n".join(got))
+
         # 1,001 calls in both languages together, and 17 files inside each other.
         file("count.dts", "FUNCTION down($n)\nIF $n > 0\nRETURN down($n - 1) + 1\nENDIF\nRETURN 0\nENDFUNC\n")
         file("ask.dts", "VAR r = down($want)\n? $r\n")

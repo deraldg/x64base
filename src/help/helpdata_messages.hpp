@@ -2914,7 +2914,10 @@ enum class MessageId {
     DotOutsideTableClass,
     DotInTransaction,
     DotTxnWorkspace,
-    SqlselThisTransactionChangesTheTableInAnotherWorkArea
+    SqlselThisTransactionChangesTheTableInAnotherWorkArea,
+    DotNotMemo,
+    DotAgentMissing,
+    DotAgent
 };
 
 struct MessageDef {

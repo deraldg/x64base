@@ -60,6 +60,10 @@ MemoObjectClass classify_content_type(const std::string& content_type);
 MemoCapabilities capabilities_for_content_type(const std::string& content_type);
 bool is_text_content_type(const std::string& content_type);
 std::string normalize_content_type(const std::string& content_type);
+// What the bytes of a memo are, by their first bytes. "text/plain" is all
+// else without a zero byte inside (zeros at the end are padding), so a text that
+// only begins like a picture, "GIF89a is a format", is text.
+std::string detect_content_type(const std::string& bytes);
 
 } // namespace dottalk::memo
 

@@ -15,6 +15,7 @@
 #include "xbase/code_page.hpp"
 #include "xbase/fpt_reader.hpp"
 #include "memo/memo_auto.hpp"
+#include "memo/memo_object.hpp"
 #include "memo/memostore.hpp"
 #include "memo/memo_text_strict.hpp"
 
@@ -314,26 +315,13 @@ static bool not_text(const std::string& bytes)
     return zero != std::string::npos && zero < last;
 }
 
-// A Windows bitmap without its 14-byte "BM" file header, as Xbase++ tables keep
-// it: a 40-byte BITMAPINFOHEADER, one plane, a real colour depth.
-static bool bare_bitmap(const std::string& b)
+static const char* picture_kind(const std::string& bytes)
 {
-    if (b.size() < 40) return false;
-    const auto at = [&b](std::size_t i) { return static_cast<unsigned char>(b[i]); };
-    if (at(0) != 40 || at(1) != 0 || at(2) != 0 || at(3) != 0) return false;
-    if (at(12) != 1 || at(13) != 0 || at(15) != 0) return false;
-    switch (at(14)) {
-        case 1: case 4: case 8: case 16: case 24: case 32: return true;
-        default: return false;
-    }
-}
-
-static const char* picture_kind(const std::string& b)
-{
-    if (b.rfind("\x89PNG\r\n\x1a\n", 0) == 0) return "PNG picture";
-    if (b.rfind("\xFF\xD8\xFF", 0) == 0) return "JPEG picture";
-    if (b.rfind("GIF87a", 0) == 0 || b.rfind("GIF89a", 0) == 0) return "GIF picture";
-    if (b.rfind("BM", 0) == 0 || bare_bitmap(b)) return "BMP picture";
+    const std::string type = dottalk::memo::detect_content_type(bytes);
+    if (type == "image/png") return "PNG picture";
+    if (type == "image/jpeg") return "JPEG picture";
+    if (type == "image/gif") return "GIF picture";
+    if (type == "image/bmp") return "BMP picture";
     return "binary";
 }
 

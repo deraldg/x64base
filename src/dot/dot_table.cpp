@@ -13,6 +13,7 @@
 #include "cli/row_key_plan.hpp"
 #include "cli/sqlsel_statement.hpp"
 #include "cli/temporary_workspace.hpp"
+#include "dot/dot_memo.hpp"
 #include "dot/dot_query.hpp"
 #include "xbase.hpp"
 
@@ -58,7 +59,10 @@ LayoutRef layout_of(const std::string& table)
     const xbase::DbArea& area = area_of(table);
     auto out = std::make_shared<TableLayout>();
     out->table = table;
-    for (const auto& field : area.fields()) out->columns.push_back(upper(field.name));
+    for (const auto& field : area.fields()) {
+        out->columns.push_back(upper(field.name));
+        out->types += field.type;
+    }
     for (const int field1 : area.primaryKeyFields()) out->keys.push_back(static_cast<std::size_t>(field1 - 1));
     if (out->keys.empty()) raise(Message::DotTableNoKey, {{"table", table}});
     return out;
@@ -104,6 +108,13 @@ Value* TableRow::field(const std::string& name)
 {
     const auto found = std::find(layout_->columns.begin(), layout_->columns.end(), name);
     return found == layout_->columns.end() ? nullptr : &fields_[static_cast<std::size_t>(found - layout_->columns.begin())];
+}
+
+Value TableRow::memo(const std::string& name)
+{
+    const Value* value = field(name);
+    if (!value) raise(Message::DotMember, {{"kind", layout_->table}, {"name", name}});
+    return memo_object(name, layout_->types[static_cast<std::size_t>(value - fields_.data())], *value);
 }
 
 void TableRow::set(const std::string& name, Value v)
