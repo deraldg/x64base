@@ -68,10 +68,14 @@ public:
             case K::Require: break;   // the loader has added the file
             case K::Function: routine(*item, nullptr); break;
             case K::Class:
-                if (!item->text.empty()) not_built(*item, "CLASS ... FOR TABLE");
                 if (!item->tables.empty() && !is_workspace(*item))
                     add(Message::DotContext, *item, {{"word", "TABLES"}, {"context", message(Message::DotOutsideWorkspaceClass)}});
                 if (item->tree) not_built(*item, "CLASS ... TREE");
+                if (is_over_table(*item)) {
+                    if (is_workspace(*item)) add(Message::DotClassParent, *item, {{"name", item->name}, {"parent", "WORKSPACE"}});
+                    for (const auto& member : item->kids)   // Find, All and New make its objects
+                        if (member->name == "INIT") add(Message::DotContext, *member, {{"word", "INIT"}, {"context", message(Message::DotForTableClass)}});
+                }
                 for (auto& member : item->kids) {
                     if (member->kind == K::Method) { routine(*member, item.get()); continue; }
                     Scope none;
@@ -139,6 +143,15 @@ private:
     {
         const auto found = node.names.empty() ? classes_.end() : classes_.find(node.names[0]);
         return found == classes_.end() ? nullptr : found->second;
+    }
+
+    // A class with FOR TABLE, or a parent that has it (DL61).
+    bool is_over_table(const Node& node) const
+    {
+        std::set<const Node*> seen;
+        for (const Node* at = &node; at && seen.insert(at).second; at = parent(*at))
+            if (!at->text.empty()) return true;
+        return false;
     }
 
     // A class whose first ancestor is Workspace (DL71).

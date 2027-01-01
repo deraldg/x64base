@@ -2904,7 +2904,13 @@ enum class MessageId {
     DotInRequired,
     DotOutsideUsingLine,
     DotOutsideWorkspaceClass,
-    DotTableNotOpen
+    DotTableNotOpen,
+    DotFieldClash,
+    DotRowChanged,
+    DotTableNoKey,
+    DotForTableClass,
+    DotBeforeSave,
+    DotBeforeCommit
 };
 
 struct MessageDef {
