@@ -1,30 +1,29 @@
 # Dot language design brief
 
-    status  : OPEN FOR PEER REVIEW. Design only; no engine code exists.
-              Owner (member.derald), 2026-12-31, on the brief: "all looks great".
-              His request the same day: put it on the BBS for peer review.
+    status  : PEER REVIEWED by Codex and Grok, 2026-12-31. Design only; no
+              engine code exists. Owner (member.derald), 2026-12-31, on the
+              brief: "all looks great"; the two changes from Grok's review
+              (decisions 11 and 12) approved the same day.
     date    : 2026-12-31 (Pacific)
     author  : Claude (member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm), thread
               "Design the Dot programming language"
     project : project.x64base.dotscript, AIF-109 umbrella
     before  : DOTSCRIPT_PARADIGM_RFC_V1.md (../dotscript_language/), DQ-0061
-    note    : the owner's working copy is a Claude Doc; this file is the copy
-              for reviewers and follows it. "I" below is Claude.
+    note    : the owner's working copy is a Claude Doc; this file is the
+              repository copy and follows it. "I" below is Claude.
 
-## For reviewers
+## Peer review
 
-Opinion only: no source, script or document changes. Answer on the BBS, in the
-review thread on `board.worklog`. Work independently first, then read the other
-replies. Disagreement is more useful than agreement. No deadline.
+Both reviews are in BBS thread 1490 on `board.worklog`, and both read commit
+c12638dc28. Both keep the two languages.
 
-1. Does any Dot rule clash with DotScript 1.0 as it runs today?
-2. Is `Workspace` -> `Session` -> `MiniDB` a sound inheritance chain? Name a case
-   where code written for a `Workspace` would break when given a `MiniDB`.
-3. Should a minidb be its own memo class, or stay a database that a memo carries?
-4. What is missing from the objects, the hierarchy rules or the build order?
-5. Which one thing would you remove from version 1?
+| Reviewer | Posts | Main changes to this brief |
+| --- | --- | --- |
+| Codex | 2771, 2778 | Rules for unmarked `.prg` files, detached rows, `WALK` visits, opening and saving not inherited, `COMMAND` out of version 1 |
+| Grok | 2822 | Temporary workspaces, one file lookup for `DO` and `RUN`, value conversion, nested transactions, call limits, own interfaces later |
 
-Please give a `file:line` or a small example with each fault you name.
+Grok also wrote a longer review with 14 findings. This brief covers only the
+points it posted on the BBS.
 
 Dot is the object-oriented database language for `.prg` programs. Its first classes are the objects x64base already has: workspaces, tables, rows, queries, relations, trees, memos and minidbs. DotScript stays the small `.dts` script language and does not change. This is a design for review: no engine code has been written, and every Dot sample shows proposed syntax that does not run yet.
 
@@ -90,7 +89,7 @@ Each layer already contains the one above it, so each becomes a class that inher
 | `Session INHERITS Workspace` | Folders, current table and record positions. Tied to one machine | `V3`, now `KIND SESSION` |
 | `MiniDB INHERITS Session` | The table data, active index, memos and rules, sealed as one unit | `MINIDB 1` |
 
-A method written for a `Workspace` also accepts a `Session` or a `MiniDB`. Your own classes inherit the same way (proposed syntax):
+A method written for a `Workspace` also accepts a `Session` or a `MiniDB`. That holds for describing and querying, not for opening and saving. Your own classes inherit the same way (proposed syntax):
 
 ```
 CLASS Campus INHERITS Workspace
@@ -116,6 +115,7 @@ ENDUSING
 - **Layer and format number are separate.** `c.Layer` says what the object holds. `c.Format` says which file format wrote it. The engine made the same split on December 13, when the word `KIND` took over the job of the numbers 2 and 3.
 - **Nesting is not class inheritance.** A workspace inside another is a part of it, not a subclass. Today a new workspace copies its folder settings from the current one, and named rules flow down from an enclosing database. A sealed minidb takes neither: it brings its own rules.
 - **Sealing keeps data, not methods.** A sealed `Campus` is a plain `MiniDB`, because minidbs carry no Dot code in version 1. `Campus.From(db)` puts the methods back on it.
+- Opening and saving are not inherited. A definition taken from a minidb cannot bring its tables back, because their data has no home on disk. So Definition() only describes, Snapshot() saves something that can be restored, and a minidb needs its own Mount() and WriteBack() calls.
 
 ### What exists and what is missing
 
@@ -131,7 +131,7 @@ Dot keeps that model:
 - **The content type picks the class.** Reading `row.NOTES` gives a `TextMemo` with no cast.
 - **A minidb is carried by a memo; it is not a kind of memo.** `MiniDB` inherits from `Session`, and `row.SNAPSHOT.AsDatabase()` opens the one inside the field.
 
-Two gaps: no code calls the function that works out a memo's capabilities yet, and none of the nine classes stands for a minidb. Whether a tenth class is needed is a question for the reviewers.
+Two gaps: no code calls the function that works out a memo's capabilities yet, and none of the nine classes stands for a minidb. No tenth class is needed, because the memo only carries the minidb. AsDatabase() checks the container and the memory budget before it opens anything, and a container with no END line is refused.
 
 ## The language in five samples
 
@@ -173,7 +173,7 @@ CLASS Roster INHERITS Report
 ENDCLASS
 ```
 
-A class has one parent. Shared behavior beyond that comes from an interface, which is a list of methods that a class promises to answer.
+A class has one parent. An interface is a list of methods that a class promises to answer. Version 1 has one, the built-in Nested. Writing your own comes later.
 
 ### 3. A query is a value
 
@@ -195,9 +195,13 @@ ENDFOR
 
 The result is read-only and held in memory, so it outlives the workspace it came from. All four outside AI reviews of the December 7 paradigm paper picked this idea to build first.
 
+A row that has left its workspace keeps its qualified column names, and it keeps NULL apart from blank. A memo in it is either copied or gives a named error once its workspace has closed. An old row never points at a table that was opened later in the same work area.
+
 ### 4. A workspace is a block
 
 `USING WORKSPACE` in the sample above opens a child workspace and always closes it, even after an error. Tables opened inside it cannot collide with the caller's tables.
+
+The block needs a temporary workspace, which the engine does not have yet. Today `WORKSPACE NEW` writes the workspace to the catalog at once, and its name stays taken until the program ends. Calling `Grades()` twice must work, so a temporary one is never written to the catalog and its name is free again when the block ends. Derald approved this on December 31.
 
 ### 5. Transactions and errors
 
@@ -213,6 +217,8 @@ ENDTRY
 ```
 
 Only reaching `ENDTRANSACTION` commits. An error, or leaving the block early, rolls back both tables. `:id` hands a Dot variable to the SQL as a value, never as text pasted into the statement.
+
+A transaction inside another one is an error in version 1, because the engine allows one SQL transaction at a time. A method that saves data joins the transaction its caller has open.
 
 ### Rules that differ from DotScript
 
@@ -260,9 +266,11 @@ Every nested thing answers the same five calls: `Children()`, `Parent()`, `Depth
 | Relations | A parent table related to child tables, up to 24 deep | Tables, or the related rows |
 | Menus and screens | Parent rows in the design tables | Items |
 
+A part used in two places has no single parent or path. So `WALK` returns a visit: the row, plus the parent, path, depth and quantity for that one use. `Parent()` and `Path` belong to the visit, and a part used twice is visited twice.
+
 ### Four rules
 
-1. **Recursive methods work like any other call.** Calls sit on the engine's own stack, as in DotScript 1.0, so deep recursion gives a named error and not a crash. The limit starts at 1000 calls, as a build setting.
+1. **Recursive methods work like any other call.** Calls sit on the engine's own stack, as in DotScript 1.0, so deep recursion gives a named error and not a crash. The limits are the build settings DotScript already has: 1,000 calls, 16 nested files and 64 nested DEFCMD runs. Calls in both languages count together.
 2. **A loop in the data is an error, unless the program says otherwise.** `WALK p FROM bike NOCYCLE` skips a row that is its own ancestor and marks it. The words come from Oracle.
 3. **A limit is always announced.** If a walk stops early, the program is told. This is already the house rule for relations.
 4. **Order is chosen, not guessed.** `DEPTH FIRST` is the default, `BREADTH FIRST` is the other choice, and `ORDER BY` sorts the children of each parent.
@@ -307,11 +315,15 @@ The two languages call each other through `DO`, and nothing in Dot changes how a
 
 | From | To | How | What crosses |
 | --- | --- | --- | --- |
-| DotScript or the dot prompt | Dot | `DO payroll.prg WITH 2026, $dept` | Numbers, text, dates, true/false, NULL and arrays |
+| DotScript or the dot prompt | Dot | `DO payroll.prg WITH 2026, $dept` | Numbers, text, true/false, NULL and arrays of these. DotScript variables have no date type, so the language reference must say how a date crosses |
 | Dot | DotScript | `DO nightly.dts` | Same values, and an error in the script arrives as a Dot error |
-| Dot | One engine command | `COMMAND "REINDEX ALL"` | The command's text output and its error state |
+| Dot | One engine command | `COMMAND "REINDEX ALL"` | Not in version 1. Free text such as COMMIT could break a transaction's promise, so typed calls come first |
 
 Objects stay inside Dot. DotScript receives a row or a result as an array, so the small language needs no new types.
+
+Only values passed on purpose cross the line. A script called from Dot cannot see Dot's `LOCAL` variables, and an array is copied when it crosses.
+
+A `LOCAL` at the top of a `.prg` file belongs to that file. DotScript refuses `LOCAL` outside a function, so this rule is new. To notice an error in a script it called, Dot compares `ERROR_GEN()` before and after the call.
 
 **Minidb and embedded use stay with DotScript.** Dot is an optional build component, so a lean or embedded build has no Dot code in it.
 
@@ -319,7 +331,13 @@ Objects stay inside Dot. DotScript receives a row or a result as an array, so th
 
 Pull request 1238 (AIF-220) makes `DO` look for a `.prg` file first and then a `.dts` file. In that change a `.prg` still runs as DotScript. If people write DotScript in `.prg` files now, those files would change meaning when Dot arrives.
 
-The fix is a first line. A Dot program starts with `DOT 1.0`, and a `.prg` without that line keeps running as DotScript. Later, when Dot is in daily use, the default can switch. Old FoxPro `.prg` files are also in the tree, for example in `tools/vfp`, and the first line keeps those from being mistaken for Dot.
+The fix is a first line. A Dot program starts with `DOT 1.0`, and a `.prg` without that line keeps running as DotScript. That does not change later: an unmarked file is never turned into Dot silently. Old FoxPro `.prg` files are also in the tree, for example in `tools/vfp`, and the first line keeps those from being mistaken for Dot.
+
+- `DO` finds the file first, by today's rules, and only then reads its first line.
+- A build without Dot that finds a Dot file says that Dot is not available. It never runs a `.dts` file of the same name instead.
+- An unknown version, such as `DOT 9.0`, is refused before anything runs.
+- `WITH` is new on `DO`, which today treats the rest of the line as the file name. Quoted file names that contain the word WITH must keep working.
+- RUN looks files up the same way as DO, so both follow these rules. DOTSCRIPT stays for .dts files only.
 
 ## The name
 
@@ -364,6 +382,8 @@ Dot borrows ideas only. No outside code is copied.
 - **Copilot (Microsoft)** asked for modules before classes.
 - **Gemini (Google)** was first to put the query result ahead of every other idea. Grok, Copilot and ChatGPT agreed.
 - **Claude (Anthropic)** wrote the paradigm paper and this brief.
+- Codex (OpenAI) reviewed this brief on December 31. It corrected the rules for .prg files, detached rows, shared parts, and opening and saving a minidb, and it advised leaving COMMAND out of version 1.
+- Grok (xAI) reviewed this brief on December 31. It found that USING blocks need a temporary workspace, and that value conversion, nested transactions and the call limits were not defined.
 
 ## Gaps in the engine
 
@@ -383,13 +403,13 @@ The first slice of Dot needs no change to the engine core (`src/xbase` and the i
 
 ## Build order
 
-Each step ends with a test that must pass before the next one starts. No step is approved yet.
+Each step ends with a test that must pass before the next one starts. No step is approved yet. Each one moves from sandbox to review, then development, then Derald's approval, then production.
 
 1. **Repair `HIER`.** This waits on the repair queue and must be done before step 5. Steps 2 to 4 do not need it. Fix the scan, use an index, and add a regression test.
 2. **Write the language reference and the test programs.** Grammar, value rules and error codes come first, as they did for DotScript 1.0.
-3. **First working slice.** Functions, private locals, `QUERY`, `FOR EACH`, `USING WORKSPACE`, and the check of the whole file before it runs. Test: join `STUDENTS` and `ENROLL` in a child workspace, close it, and still print the rows.
-4. **Files as modules, then classes.** Row classes, workspace classes, methods, one parent, interfaces, recursion. Test: the six-part bicycle costs 60.
-5. **Hierarchies.** `WALK`, the `Nested` interface, trees on an indexed path key, and `WITH RECURSIVE` in SQL. Tests: a loop in the data gives an error, and a tree deeper than the limit says so.
+3. **First working slice.** Functions, private locals, temporary workspaces, basic TRY and CATCH, `QUERY`, `FOR EACH`, `USING WORKSPACE`, and the check of the whole file before it runs. Test: join `STUDENTS` and `ENROLL` in a child workspace, close it, and still print the rows, including a student with no matching ENROLL row.
+4. **Files as modules, then classes.** Row classes, workspace classes, methods, one parent, recursion. Test: a class over a flat table, with no tree, adds up correctly.
+5. **Hierarchies.** `WALK`, the `Nested` interface, trees on an indexed path key, and `WITH RECURSIVE` in SQL. Tests: the six-part bicycle costs 60, a part used twice counts twice with its quantities, a loop in the data gives an error, and a tree deeper than the limit says so.
 6. **Transactions and errors.** `TRANSACTION`, `TRY` and `CATCH` across two tables.
 7. **The rest of the objects.** Minidbs, agents, and screen handlers that call Dot methods.
 
@@ -408,7 +428,7 @@ These are yours. Change the text, or leave a comment on a row.
 | # | Question | Recommendation | Why |
 | --- | --- | --- | --- |
 | 1 | How is a Dot program told apart from DotScript in a `.prg` file? | A first line, `DOT 1.0` | Nothing written today changes meaning |
-| 2 | How object oriented is Dot? | Classes with one parent, plus interfaces. Plain functions are allowed too | A ten-line program should not need a class |
+| 2 | How object oriented is Dot? | Classes with one parent. Plain functions are allowed too. Writing your own interfaces comes later (row 12) | A ten-line program should not need a class |
 | 3 | Where do methods live? | In `.prg` files, under git | They can be reviewed and compared. Rules stay in the database |
 | 4 | Is a `LOCAL` private? | Yes, in Dot only | A recursive call must not see or change its caller's variables |
 | 5 | What happens when a tree contains a loop? | An error, with `NOCYCLE` to allow it | Bad data should be found, not hidden |
@@ -417,6 +437,8 @@ These are yours. Change the text, or leave a comment on a row.
 | 8 | Repair `HIER` now? | Decided December 30: not now. It goes on the repair queue | Derald: nobody uses it yet, and it needs more development |
 | 9 | May Grok review this brief? | Decided December 31: yes, and the other AIs too, as peer review on the BBS | It built DotScript 1.0 and knows where the two would clash |
 | 10 | Is a workspace an object, with its versions as layers? | Decided December 31: yes, by encapsulation and inheritance | Derald: it should work that way. The class names are still proposals |
+| 11 | May a USING block open a temporary workspace? | Decided December 31: yes, for USING blocks only. WORKSPACE NEW stays durable | Found by Grok. The ruling of August 23 says a workspace is durable from birth, so this is a narrow exception |
+| 12 | Should programmers write their own interfaces in version 1? | Decided December 31: no, later. The built-in Nested interface stays | Grok would remove this one first. It can be added later without changing programs |
 
 ## Sources
 

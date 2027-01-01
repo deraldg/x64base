@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "public_page.home.logo",
+  "what": "The house logo (the smiling database), for the home page and as the icon of every page",
+  "made_from": "images/brand/x64base-smiling-database-site-icon.jpg on the gh-pages branch (the icon of x64base.com)",
+  "source_sha256": "b6247e565d1c3d01e32127385162ca5ebdc3c56234cfc73e15981b7ed6ed46e5",
+  "how": "Pillow: cropped to the badge, corners made see-through, scaled to 180 x 180 (logo.png) and to 16, 32 and 48 (favicon.ico)",
+  "review_status": "review-needed",
+  "files": {
+    "tools/sqld/public_page/home/logo.png": "a90ca9355d23657b2d0139a5a38c5e96bfa26d8472bc15c2c9dc5713965410dd",
+    "gui/web/app/favicon.ico": "af7fab6ae992062a405151a2f18cdc78af3d427dda920c96834298143c32bdde"
+  }
+}
