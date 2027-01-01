@@ -28,3 +28,7 @@ Journal_ID,Entry_Date,Account_ID,Description,Debit,Credit,Source_Module,Source_R
 27,2026-03-31,8,V1's sales not in its books,0,4268.0,FINANCE,CATCH-SALES,2026-03,1
 28,2026-03-31,3,V1's sales not in its books,167.0,0,FINANCE,CATCH-SALES,2026-03,1
 29,2026-03-31,9,V1's sales not in its books,0,167.0,FINANCE,CATCH-SALES,2026-03,1
+30,2026-03-31,4,V1's work not in its books,0,215.5,FINANCE,CATCH-MAKE,2026-03,1
+31,2026-03-31,3,V1's work not in its books,2120.0,0,FINANCE,CATCH-MAKE,2026-03,1
+32,2026-03-31,11,V1's work not in its books,220.0,0,FINANCE,CATCH-MAKE,2026-03,1
+33,2026-03-31,12,V1's work not in its books,0,2124.5,FINANCE,CATCH-MAKE,2026-03,1

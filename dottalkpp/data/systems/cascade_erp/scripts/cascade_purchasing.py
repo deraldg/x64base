@@ -58,23 +58,28 @@ class Office(Supply):
 
     # ---- the books
     def post(self, step, day, module, letters, about, dollars, debit, credit):
-        """Writes a step with its entry: dollars from one kind of account to another, as Posting_Rules names them. Returns its lines, to be read."""
+        """Writes a step with its entry: dollars from one kind of account to another. Returns its lines, to be read."""
+        return self.post_all(step, day, module, letters, about, [(debit, dollars), (credit, -dollars)])
+
+    def post_all(self, step, day, module, letters, about, amounts):
+        """The same for any number of accounts: [(the code of a row of Posting_Rules, dollars)], a debit plus and a credit minus. What is 0 is left out."""
         found = self.ask(f"SELECT Status FROM CASCADE_GL_Periods WHERE Period = '{day:%Y-%m}'")
         if not found:
             raise Refused(f"The books have no month {day:%Y-%m}")
         if found[0][0] != "OPEN":
             raise Refused(f"The books of {day:%Y-%m} are closed")
-        cents, said = round(dollars * 100), []
-        if cents:
-            sides = []
-            for rule, sign in ((debit, 1), (credit, -1)):
+        sides, said, rules = [], [], {}
+        if amounts := [(rule, cents) for rule, dollars in amounts if (cents := round(dollars * 100))]:
+            for rule, cents in amounts:
                 account = self.ask(f"SELECT a.Account_ID, a.Account_Code, a.Account_Name, a.Active FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID WHERE r.Rule_Code = '{rule}'")
                 if len(account) != 1 or not num(account[0][3]):
                     raise Refused(f"Posting_Rules must name one active account for {rule}")
-                sides.append((whole(account[0][0]), sign * cents))
-                said.append(f"  {'debit ' if sign > 0 else 'credit'} {account[0][1]} {account[0][2]}: {usd(cents / 100)}")
-            if sides[0][0] == sides[1][0]:
-                raise Refused(f"Posting_Rules names the same account for {debit} and {credit}")
+                number = whole(account[0][0])
+                if number in rules:
+                    raise Refused(f"Posting_Rules names the same account for {rules[number]} and {rule}")
+                rules[number] = rule
+                sides.append((number, cents))
+                said.append(f"  {'debit ' if cents > 0 else 'credit'} {account[0][1]} {account[0][2]}: {usd(abs(cents) / 100)}")
             ref = self.number("GL_Entries", "Source_Ref", letters, day)
             step.entry = (module, ref, about, sides)
             said.insert(0, f"In the books, {ref}:")

@@ -199,6 +199,12 @@ Alias = cascade_v_so_lines
 Table = CASCADE_v_SO_Lines.dbf
 Alias = cascade_v_sales_match
 Table = CASCADE_v_Sales_Match.dbf
+Alias = cascade_v_production_runs
+Table = CASCADE_v_Production_Runs.dbf
+Alias = cascade_v_wo_materials
+Table = CASCADE_v_WO_Materials.dbf
+Alias = cascade_v_wo_operations
+Table = CASCADE_v_WO_Operations.dbf
 Alias = cascade_v_request_lines
 Table = CASCADE_v_Request_Lines.dbf
 Alias = cascade_v_order_match
@@ -288,6 +294,9 @@ Relation = cascade_items -> cascade_v_so_lines ON Item_ID
 Relation = cascade_items -> cascade_v_po_lines ON Item_ID
 Relation = cascade_forecasts -> cascade_v_supply_plans ON Forecast_ID
 Relation = cascade_v_supply_plans -> cascade_v_planned_orders ON Plan_ID
+Relation = cascade_work_centers -> cascade_v_wo_operations ON Center_ID
+Relation = cascade_work_orders -> cascade_v_wo_materials ON WO_ID
+Relation = cascade_work_orders -> cascade_v_wo_operations ON WO_ID
 View = v_Available_Stock AS SELECT i.Item_ID, i.SKU, i.Description, i.Item_Type, w.Warehouse_Code, w.Warehouse_Name, s.Bin_Location, s.Qty_OnHand, s.Qty_Committed, s.Qty_OnOrder, (s.Qty_OnHand - s.Qty_Committed) AS Available, i.Reorder_Point, i.Reorder_Qty FROM CASCADE_Stock_Levels s JOIN CASCADE_Items i ON i.Item_ID = s.Item_ID JOIN CASCADE_Warehouses w ON w.Warehouse_ID = s.Warehouse_ID
 View = v_Reorder_Alert AS SELECT * FROM v_Available_Stock WHERE Reorder_Point IS NOT NULL AND Available <= Reorder_Point
 View = v_BOM_Explosion AS SELECT bh.BOM_ID, parent.SKU AS Parent_SKU, parent.Description AS Parent_Description, bh.Revision, bd.Sequence, comp.SKU AS Component_SKU, comp.Description AS Component_Description, bd.Qty_Per, bd.UOM, bd.Scrap_Pct FROM CASCADE_BOM_Headers bh JOIN CASCADE_Items parent ON parent.Item_ID = bh.Item_ID JOIN CASCADE_BOM_Details bd ON bd.BOM_ID = bh.BOM_ID JOIN CASCADE_Items comp ON comp.Item_ID = bd.Component_Item_ID
@@ -299,10 +308,13 @@ View = v_Planned_Orders AS SELECT o.Plan_ID, o.Planned_Order_ID, o.Status, o.Mak
 View = v_PO_Lines AS SELECT l.POLine_ID, l.PO_ID, l.Item_ID, o.PO_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Ordered, l.Qty_Received, l.Qty_Ordered - l.Qty_Received AS To_Come, l.Unit_Price, l.Line_Total FROM CASCADE_PO_Lines l JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID ORDER BY POLine_ID
 View = v_SO_Lines AS SELECT l.SOLine_ID, l.SO_ID, l.Item_ID, o.SO_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Ordered, l.Qty_Shipped, l.Qty_Ordered - l.Qty_Shipped AS To_Go, l.Unit_Price, l.Discount_Pct, l.Line_Total FROM CASCADE_SO_Lines l JOIN CASCADE_Sales_Orders o ON o.SO_ID = l.SO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID ORDER BY SOLine_ID
 View = v_Sales_Match AS SELECT o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(l.Q, 0) AS Shipped, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(l.Q, 0) - COALESCE(a.Q, 0) AS To_Invoice FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID LEFT JOIN (SELECT SO_ID, SUM(Qty_Shipped * Unit_Price * (1 - Discount_Pct / 100)) AS Q FROM CASCADE_SO_Lines GROUP BY SO_ID) l ON l.SO_ID = o.SO_ID LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID WHERE o.Status <> 'DRAFT' ORDER BY SO_Number
+View = v_Production_Runs AS SELECT w.WO_Number, i.SKU, w.Status, w.Due_Date, w.Qty_Ordered AS Ordered, w.Qty_Completed AS Good, w.Qty_Scrapped AS Scrapped, COALESCE(o.H, 0) AS Hours, COALESCE(o.C, 0) AS Hours_Cost, COALESCE(m.C, 0) AS Parts_Cost, w.Qty_Completed * i.Standard_Cost AS Made_Value, w.Qty_Scrapped * i.Standard_Cost AS Scrap_Value FROM CASCADE_Work_Orders w JOIN CASCADE_Items i ON i.Item_ID = w.Item_ID LEFT JOIN (SELECT x.WO_ID, SUM(x.Actual_Hours) AS H, SUM(x.Actual_Hours * c.Hourly_Rate) AS C FROM CASCADE_WO_Operations x JOIN CASCADE_Work_Centers c ON c.Center_ID = x.Center_ID GROUP BY x.WO_ID) o ON o.WO_ID = w.WO_ID LEFT JOIN (SELECT x.WO_ID, SUM(x.Qty_Issued * p.Standard_Cost) AS C FROM CASCADE_WO_Materials x JOIN CASCADE_Items p ON p.Item_ID = x.Item_ID GROUP BY x.WO_ID) m ON m.WO_ID = w.WO_ID WHERE w.Status <> 'DRAFT' ORDER BY WO_Number
+View = v_WO_Materials AS SELECT m.WO_Material_ID, m.WO_ID, w.WO_Number, i.SKU, i.Description, m.Qty_Required, m.Qty_Issued, m.Qty_Required - m.Qty_Issued AS Missing, h.Warehouse_Name FROM CASCADE_WO_Materials m JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID LEFT JOIN CASCADE_Warehouses h ON h.Warehouse_ID = m.Warehouse_ID ORDER BY WO_Material_ID
+View = v_WO_Operations AS SELECT o.WO_Op_ID, o.WO_ID, o.Center_ID, w.WO_Number, o.Step_Number, r.Operation, c.Center_Name, o.Status, o.Actual_Hours, o.Qty_Good, o.Qty_Scrap FROM CASCADE_WO_Operations o JOIN CASCADE_Work_Orders w ON w.WO_ID = o.WO_ID LEFT JOIN CASCADE_Routings r ON r.Routing_ID = o.Routing_ID LEFT JOIN CASCADE_Work_Centers c ON c.Center_ID = o.Center_ID ORDER BY WO_Op_ID
 View = v_Request_Lines AS SELECT l.Request_Line_ID, l.Request_ID, l.PO_ID, r.Request_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Requested, o.PO_Number FROM CASCADE_Request_Lines l JOIN CASCADE_Purchase_Requests r ON r.Request_ID = l.Request_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID LEFT JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID ORDER BY Request_Line_ID
 View = v_Order_Match AS SELECT o.PO_Number, v.Vendor_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(r.Q, 0) AS Accepted, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(a.Q, 0) - COALESCE(r.Q, 0) AS Over FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID LEFT JOIN (SELECT x.PO_ID, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID GROUP BY x.PO_ID) r ON r.PO_ID = o.PO_ID LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AP_Invoices GROUP BY PO_ID) a ON a.PO_ID = o.PO_ID WHERE o.Status <> 'DRAFT' ORDER BY PO_Number
 View = v_Entry_Lines AS SELECT e.Entry_ID, j.Entry_Date, j.Source_Module, j.Source_Ref, a.Account_Code, a.Account_Name, j.Description, j.Debit, j.Credit FROM CASCADE_GL_Journal j JOIN CASCADE_GL_Entries e ON e.Source_Module = j.Source_Module AND e.Source_Ref = j.Source_Ref JOIN CASCADE_GL_Accounts a ON a.Account_ID = j.Account_ID ORDER BY Entry_ID DESC, j.Journal_ID
-View = v_Books_Match AS SELECT a.Account_Code, a.Account_Name, r.Used_For, COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END AS In_Books, COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) + COALESCE(c.Q, 0) + COALESCE(s.Q, 0) AS By_Papers, COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END - (COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) + COALESCE(c.Q, 0) + COALESCE(s.Q, 0)) AS Difference FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID LEFT JOIN (SELECT Account_ID, SUM(Credit - Debit) AS Q FROM CASCADE_GL_Journal GROUP BY Account_ID) j ON j.Account_ID = r.Account_ID LEFT JOIN (SELECT 'PAYABLE' AS Code, SUM(Total_Amount - Amount_Paid) AS Q FROM CASCADE_AP_Invoices) o ON o.Code = r.Rule_Code LEFT JOIN (SELECT 'TO_INVOICE' AS Code, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID) g ON g.Code = r.Rule_Code LEFT JOIN (SELECT 'TO_INVOICE' AS Code, SUM(Total_Amount) AS Q FROM CASCADE_AP_Invoices) i ON i.Code = r.Rule_Code LEFT JOIN (SELECT 'RECEIVABLE' AS Code, SUM(Total_Amount - Amount_Paid) AS Q FROM CASCADE_AR_Invoices) c ON c.Code = r.Rule_Code LEFT JOIN (SELECT 'SALES' AS Code, SUM(Total_Amount) AS Q FROM CASCADE_AR_Invoices) s ON s.Code = r.Rule_Code WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES') ORDER BY Account_Code
+View = v_Books_Match AS SELECT a.Account_Code, a.Account_Name, r.Used_For, COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END AS In_Books, COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) + COALESCE(c.Q, 0) + COALESCE(s.Q, 0) + COALESCE(w.Q, 0) AS By_Papers, COALESCE(j.Q, 0) * CASE WHEN a.Normal_Balance = 'DEBIT' THEN -1 ELSE 1 END - (COALESCE(o.Q, 0) + COALESCE(g.Q, 0) - COALESCE(i.Q, 0) + COALESCE(c.Q, 0) + COALESCE(s.Q, 0) + COALESCE(w.Q, 0)) AS Difference FROM CASCADE_Posting_Rules r JOIN CASCADE_GL_Accounts a ON a.Account_ID = r.Account_ID LEFT JOIN (SELECT Account_ID, SUM(Credit - Debit) AS Q FROM CASCADE_GL_Journal GROUP BY Account_ID) j ON j.Account_ID = r.Account_ID LEFT JOIN (SELECT 'PAYABLE' AS Code, SUM(Total_Amount - Amount_Paid) AS Q FROM CASCADE_AP_Invoices) o ON o.Code = r.Rule_Code LEFT JOIN (SELECT 'TO_INVOICE' AS Code, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID) g ON g.Code = r.Rule_Code LEFT JOIN (SELECT 'TO_INVOICE' AS Code, SUM(Total_Amount) AS Q FROM CASCADE_AP_Invoices) i ON i.Code = r.Rule_Code LEFT JOIN (SELECT 'RECEIVABLE' AS Code, SUM(Total_Amount - Amount_Paid) AS Q FROM CASCADE_AR_Invoices) c ON c.Code = r.Rule_Code LEFT JOIN (SELECT 'SALES' AS Code, SUM(Total_Amount) AS Q FROM CASCADE_AR_Invoices) s ON s.Code = r.Rule_Code LEFT JOIN (SELECT 'PROCESS' AS Code, SUM(CASE WHEN w.Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED') AND m.Qty_Issued * w.Qty_Ordered > m.Qty_Required * (w.Qty_Completed + w.Qty_Scrapped) THEN ROUND((m.Qty_Issued - m.Qty_Required * (w.Qty_Completed + w.Qty_Scrapped) / w.Qty_Ordered) * i.Standard_Cost, 2) ELSE 0 END) AS Q FROM CASCADE_WO_Materials m JOIN CASCADE_Work_Orders w ON w.WO_ID = m.WO_ID JOIN CASCADE_Items i ON i.Item_ID = m.Item_ID) w ON w.Code = r.Rule_Code WHERE r.Rule_Code IN ('PAYABLE', 'TO_INVOICE', 'RECEIVABLE', 'SALES', 'PROCESS') ORDER BY Account_Code
 View = v_Supply_Outlook AS SELECT i.SKU, i.Description, COALESCE(s.Q, 0) AS Usable, COALESCE(p.Q, 0) AS Buying, COALESCE(w.Q, 0) AS Making, COALESCE(c.Q, 0) AS Sold, COALESCE(n.Q, 0) AS Planned, i.Reorder_Point FROM CASCADE_Items i LEFT JOIN (SELECT x.Item_ID AS Item_ID, SUM(x.Qty_OnHand) AS Q FROM CASCADE_Stock_Levels x JOIN CASCADE_Warehouses h ON h.Warehouse_ID = x.Warehouse_ID WHERE h.Warehouse_Code <> 'QA' GROUP BY x.Item_ID) s ON s.Item_ID = i.Item_ID LEFT JOIN (SELECT x.Item_ID AS Item_ID, SUM(x.Qty_Ordered - x.Qty_Received) AS Q FROM CASCADE_PO_Lines x JOIN CASCADE_Purchase_Orders h ON h.PO_ID = x.PO_ID WHERE h.Status NOT IN ('RECEIVED', 'CLOSED', 'CANCELLED') GROUP BY x.Item_ID) p ON p.Item_ID = i.Item_ID LEFT JOIN (SELECT Item_ID AS Item_ID, SUM(Qty_Ordered - Qty_Completed - Qty_Scrapped) AS Q FROM CASCADE_Work_Orders WHERE Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED', 'DRAFT') GROUP BY Item_ID) w ON w.Item_ID = i.Item_ID LEFT JOIN (SELECT x.Item_ID AS Item_ID, SUM(x.Qty_Ordered - x.Qty_Shipped) AS Q FROM CASCADE_SO_Lines x JOIN CASCADE_Sales_Orders h ON h.SO_ID = x.SO_ID WHERE h.Status NOT IN ('SHIPPED', 'CLOSED', 'CANCELLED') GROUP BY x.Item_ID) c ON c.Item_ID = i.Item_ID LEFT JOIN (SELECT x.Item_ID AS Item_ID, SUM(x.Qty_Planned) AS Q FROM CASCADE_Planned_Orders x JOIN CASCADE_Supply_Plans h ON h.Plan_ID = x.Plan_ID WHERE h.Status = 'CURRENT' AND x.Status = 'PLANNED' GROUP BY x.Item_ID) n ON n.Item_ID = i.Item_ID WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU
 View = C_People AS SELECT CAST(Employee_ID AS INT) AS Employee_ID, First_Name || ' ' || Last_Name AS Name, Position FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Name
 View = C_Bought AS SELECT CAST(Item_ID AS INT) AS Item_ID, SKU, Description FROM CASCADE_Items WHERE Item_Type IN ('RAW', 'MRO') ORDER BY SKU
@@ -318,6 +330,10 @@ View = C_Ship_Lines AS SELECT CAST(l.SOLine_ID AS INT) AS SOLine_ID, o.SO_Number
 View = C_To_Invoice AS SELECT CAST(o.SO_ID AS INT) AS SO_ID, o.SO_Number, c.Customer_Name FROM CASCADE_Sales_Orders o JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID JOIN (SELECT SO_ID, SUM(Qty_Shipped * Unit_Price * (1 - Discount_Pct / 100)) AS Q FROM CASCADE_SO_Lines GROUP BY SO_ID) l ON l.SO_ID = o.SO_ID LEFT JOIN (SELECT SO_ID, SUM(Total_Amount) AS Q FROM CASCADE_AR_Invoices GROUP BY SO_ID) a ON a.SO_ID = o.SO_ID WHERE l.Q - COALESCE(a.Q, 0) > 0.004 AND o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY SO_ID
 View = C_Due AS SELECT CAST(i.AR_Invoice_ID AS INT) AS AR_Invoice_ID, i.Invoice_Number, c.Customer_Name, i.Due_Date FROM CASCADE_AR_Invoices i JOIN CASCADE_Customers c ON c.Customer_ID = i.Customer_ID WHERE i.Status <> 'PAID' ORDER BY Due_Date
 View = C_Paid_By AS SELECT Method FROM CASCADE_AR_Payments UNION SELECT Method FROM CASCADE_AP_Payments
+View = C_Made AS SELECT DISTINCT CAST(i.Item_ID AS INT) AS Item_ID, i.SKU, i.Description FROM CASCADE_Items i JOIN CASCADE_BOM_Headers b ON b.Item_ID = i.Item_ID WHERE b.Status = 'ACTIVE' ORDER BY SKU
+View = C_Need_Parts AS SELECT DISTINCT CAST(w.WO_ID AS INT) AS WO_ID, w.WO_Number, CAST(w.Qty_Ordered AS INT) || ' of ' || i.SKU AS Goods, w.Due_Date FROM CASCADE_Work_Orders w JOIN CASCADE_Items i ON i.Item_ID = w.Item_ID JOIN CASCADE_WO_Materials m ON m.WO_ID = w.WO_ID WHERE m.Qty_Required > m.Qty_Issued AND w.Status IN ('PLANNED', 'RELEASED', 'IN_PROGRESS') ORDER BY WO_ID
+View = C_Steps AS SELECT CAST(o.WO_Op_ID AS INT) AS WO_Op_ID, w.WO_Number, r.Operation, o.Status FROM CASCADE_WO_Operations o JOIN CASCADE_Work_Orders w ON w.WO_ID = o.WO_ID LEFT JOIN CASCADE_Routings r ON r.Routing_ID = o.Routing_ID WHERE o.Status <> 'COMPLETED' AND w.Status IN ('RELEASED', 'IN_PROGRESS') ORDER BY WO_Op_ID
+View = C_Making AS SELECT CAST(w.WO_ID AS INT) AS WO_ID, w.WO_Number, CAST(w.Qty_Ordered - w.Qty_Completed - w.Qty_Scrapped AS INT) || ' of ' || i.SKU AS Goods, w.Due_Date FROM CASCADE_Work_Orders w JOIN CASCADE_Items i ON i.Item_ID = w.Item_ID WHERE w.Status IN ('RELEASED', 'IN_PROGRESS') ORDER BY WO_ID
 View = C_Forecasts AS SELECT CAST(Forecast_ID AS INT) AS Forecast_ID, Forecast_Name, From_Date FROM CASCADE_Forecasts WHERE Status = 'ACTIVE' ORDER BY Forecast_ID
 View = C_Planned AS SELECT CAST(o.Planned_Order_ID AS INT) AS Planned_Order_ID, CAST(o.Planned_Order_ID AS INT) || ' ' || o.Make_Or_Buy AS What, CAST(o.Qty_Planned AS INT) || ' of ' || i.SKU AS Goods, o.Start_Date FROM CASCADE_Planned_Orders o JOIN CASCADE_Supply_Plans p ON p.Plan_ID = o.Plan_ID JOIN CASCADE_Items i ON i.Item_ID = o.Item_ID WHERE o.Status = 'PLANNED' AND p.Status = 'CURRENT' ORDER BY Planned_Order_ID
 View = C_Warehouses AS SELECT CAST(Warehouse_ID AS INT) AS Warehouse_ID, Warehouse_Name FROM CASCADE_Warehouses ORDER BY Warehouse_ID
@@ -881,13 +897,18 @@ OBJ,PRODUCTION,PS,6,,,page,column,,,authored,"Caption = ""Production""",,,,
 OBJ,M6S,PRODUCTION,1,,,pageset,,,,authored,"Weight = 1
 Fill = .T.",,,,
 OBJ,BOMS,M6S,1,,,page,column,,,authored,"Caption = ""BOM headers""",,,,
-OBJ,M6T1G0,BOMS,1,,,grid,,cascade_bom_headers.*,,authored,"Caption = ""BOM headers""
+OBJ,M6T1B,BOMS,1,,,panel,row,,,authored,,,,,
+OBJ,M6T1B1,M6T1B,1,,,button,,,,authored,"Caption = ""Start a run""
+Action = work.form
+Target = RUN
+Message = ""Makes a work order with the parts and steps of what you make. It names the parts that are missing.""",,,,
+OBJ,M6T1G0,BOMS,2,,,grid,,cascade_bom_headers.*,,authored,"Caption = ""BOM headers""
 RowLimit = 100
 Order = ""physical""
 ReadOnly = .T.
 Weight = 3
 Fill = .T.",,,,
-OBJ,M6T1C,BOMS,2,,,pageset,,,,authored,"Weight = 2
+OBJ,M6T1C,BOMS,3,,,pageset,,,,authored,"Weight = 2
 Fill = .T.",,,,
 OBJ,BOM_BOD,M6T1C,1,,,page,column,,,authored,"Caption = ""BOM details""",,,,
 OBJ,M6T1G1,BOM_BOD,1,,,grid,,cascade_bom_details.*,,authored,"Caption = ""BOM details""
@@ -920,12 +941,14 @@ ReadOnly = .T.
 Weight = 1
 Fill = .T.",,,,
 OBJ,WC_WOP,M6T2C,2,,,page,column,,,authored,"Caption = ""WO operations""",,,,
-OBJ,M6T2G2,WC_WOP,1,,,grid,,cascade_wo_operations.*,,authored,"Caption = ""WO operations""
+OBJ,M6T2G2,WC_WOP,1,,,grid,,cascade_v_wo_operations.*,,authored,"Caption = ""WO operations""
 RowLimit = 50
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
-Fill = .T.",,,,
+Fill = .T.
+View = ""v_WO_Operations""
+Fit = .T.",,,,
 OBJ,WC_TIM,M6T2C,3,,,page,column,,,authored,"Caption = ""Time cards""",,,,
 OBJ,M6T2G3,WC_TIM,1,,,grid,,cascade_time_cards.*,,authored,"Caption = ""Time cards""
 RowLimit = 50
@@ -941,28 +964,49 @@ ReadOnly = .T.
 Weight = 1
 Fill = .T.",,,,
 OBJ,WORK_ORDERS,M6S,3,,,page,column,,,authored,"Caption = ""Work orders""",,,,
-OBJ,M6T3G0,WORK_ORDERS,1,,,grid,,cascade_work_orders.*,,authored,"Caption = ""Work orders""
+OBJ,M6T3B,WORK_ORDERS,1,,,panel,row,,,authored,,,,,
+OBJ,M6T3B1,M6T3B,1,,,button,,,,authored,"Caption = ""Start a run""
+Action = work.form
+Target = RUN
+Message = ""Makes a work order with the parts and steps of what you make. It names the parts that are missing.""",,,,
+OBJ,M6T3B2,M6T3B,2,,,button,,,,authored,"Caption = ""Give it its parts""
+Action = work.form
+Target = PARTS
+Message = ""Takes the parts it still needs off the shelf and posts them. What is not there stays on its list.""",,,,
+OBJ,M6T3B3,M6T3B,3,,,button,,,,authored,"Caption = ""Write down work""
+Action = work.form
+Target = WORKED
+Message = ""Writes the hours and the pieces of one step, and a time card. It posts nothing.""",,,,
+OBJ,M6T3B4,M6T3B,4,,,button,,,,authored,"Caption = ""They are finished""
+Action = work.form
+Target = MADE
+Message = ""Puts what passed the last step on the shelf, writes off what was scrapped, and posts it.""",,,,
+OBJ,M6T3G0,WORK_ORDERS,2,,,grid,,cascade_work_orders.*,,authored,"Caption = ""Work orders""
 RowLimit = 100
 Order = ""physical""
 ReadOnly = .T.
 Weight = 3
 Fill = .T.",,,,
-OBJ,M6T3C,WORK_ORDERS,2,,,pageset,,,,authored,"Weight = 2
+OBJ,M6T3C,WORK_ORDERS,3,,,pageset,,,,authored,"Weight = 2
 Fill = .T.",,,,
 OBJ,WO_WOM,M6T3C,1,,,page,column,,,authored,"Caption = ""WO materials""",,,,
-OBJ,M6T3G1,WO_WOM,1,,,grid,,cascade_wo_materials.*,,authored,"Caption = ""WO materials""
+OBJ,M6T3G1,WO_WOM,1,,,grid,,cascade_v_wo_materials.*,,authored,"Caption = ""WO materials""
 RowLimit = 50
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
-Fill = .T.",,,,
+Fill = .T.
+View = ""v_WO_Materials""
+Fit = .T.",,,,
 OBJ,WO_WOP,M6T3C,2,,,page,column,,,authored,"Caption = ""WO operations""",,,,
-OBJ,M6T3G2,WO_WOP,1,,,grid,,cascade_wo_operations.*,,authored,"Caption = ""WO operations""
+OBJ,M6T3G2,WO_WOP,1,,,grid,,cascade_v_wo_operations.*,,authored,"Caption = ""WO operations""
 RowLimit = 50
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
-Fill = .T.",,,,
+Fill = .T.
+View = ""v_WO_Operations""
+Fit = .T.",,,,
 OBJ,WO_TIM,M6T3C,3,,,page,column,,,authored,"Caption = ""Time cards""",,,,
 OBJ,M6T3G3,WO_TIM,1,,,grid,,cascade_time_cards.*,,authored,"Caption = ""Time cards""
 RowLimit = 50
@@ -1456,16 +1500,24 @@ ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Sales_Match""",,,,
-OBJ,ENTRY_LINES,M15S,13,,,page,column,,,authored,"Caption = ""Entries in the books""",,,,
-OBJ,M15T13G0,ENTRY_LINES,2,,,grid,,cascade_v_entry_lines.*,,authored,"Caption = ""Entries in the books""
+OBJ,RUNS,M15S,13,,,page,column,,,authored,"Caption = ""Production runs""",,,,
+OBJ,M15T13G0,RUNS,2,,,grid,,cascade_v_production_runs.*,,authored,"Caption = ""Production runs""
+RowLimit = 200
+Order = ""physical""
+ReadOnly = .T.
+Weight = 1
+Fill = .T.
+View = ""v_Production_Runs""",,,,
+OBJ,ENTRY_LINES,M15S,14,,,page,column,,,authored,"Caption = ""Entries in the books""",,,,
+OBJ,M15T14G0,ENTRY_LINES,2,,,grid,,cascade_v_entry_lines.*,,authored,"Caption = ""Entries in the books""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.
 Weight = 1
 Fill = .T.
 View = ""v_Entry_Lines""",,,,
-OBJ,BOOKS_MATCH,M15S,14,,,page,column,,,authored,"Caption = ""Books and papers""",,,,
-OBJ,M15T14G0,BOOKS_MATCH,2,,,grid,,cascade_v_books_match.*,,authored,"Caption = ""Books and papers""
+OBJ,BOOKS_MATCH,M15S,15,,,page,column,,,authored,"Caption = ""Books and papers""",,,,
+OBJ,M15T15G0,BOOKS_MATCH,2,,,grid,,cascade_v_books_match.*,,authored,"Caption = ""Books and papers""
 RowLimit = 200
 Order = ""physical""
 ReadOnly = .T.

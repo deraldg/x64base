@@ -696,6 +696,21 @@ USE CASCADE_v_Sales_Match NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Sales_Match.display.json TO CASCADE_v_Sales_Match.dbf
 
+DDL CREATE DBF X64 CASCADE_v_Production_Runs.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Production_Runs.schema.json
+USE CASCADE_v_Production_Runs NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Production_Runs.display.json TO CASCADE_v_Production_Runs.dbf
+
+DDL CREATE DBF X64 CASCADE_v_WO_Materials.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_WO_Materials.schema.json
+USE CASCADE_v_WO_Materials NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_WO_Materials.display.json TO CASCADE_v_WO_Materials.dbf
+
+DDL CREATE DBF X64 CASCADE_v_WO_Operations.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_WO_Operations.schema.json
+USE CASCADE_v_WO_Operations NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_WO_Operations.display.json TO CASCADE_v_WO_Operations.dbf
+
 DDL CREATE DBF X64 CASCADE_v_Request_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Request_Lines.schema.json
 USE CASCADE_v_Request_Lines NOINDEX
 CLOSE ALL
