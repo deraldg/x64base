@@ -49,7 +49,7 @@ DotScript 1.0 adds functions and procedures, deeper script nesting, indexed assi
 | Surface | What it does | Proof |
 | --- | --- | --- |
 | `FUNCTION ... ENDFUNC`, `LOCAL`, `RETURN` | User-defined functions with parameters on the signature line, locals visible to callees, and recursion up to 1000 active frames | `DOTSCRIPT_FUNC` |
-| Script nesting | Scripts nest up to `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` active runs (default 16, provisional); a running script cannot call itself | `DOTSCRIPT_NEST` |
+| Script nesting | Scripts nest up to `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` active runs (default 16); a running script cannot call itself | `DOTSCRIPT_NEST` |
 | `VAR a[i] = expr` | Replaces one element of an existing array; user function calls are allowed in the index and the value | `DOTSCRIPT_ARRAY_ASSIGN`, `DOTSCRIPT_ARRAY_CALLS` |
 | Opt-in `DEFFN` / `DEFCMD` | One-expression functions and one-line session commands; an opt-in DEFCMD may not take a shortcut's name | `DEFPROMO` |
 | `ERROR_STATE()`, `ERROR_GEN()` | Read the recorded error state and a counter of recorded errors, for scripted error handling | `DOTSCRIPT_ERRPROBE` (explicit-run) |

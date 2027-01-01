@@ -77,7 +77,7 @@ status still applies unless specifically marked production-ready.
 | Variables | Yes | Yes | Yes | Yes | Yes | Yes | Python variables |
 | Conditionals | Yes: `IF`, `ELSE`, `ENDIF` | Yes | Yes | Yes | Yes | Yes | Python |
 | Loops | Yes: `LOOP`, `ENDLOOP`, `WHILE`, `UNTIL`, `SCAN`, `ENDSCAN` | Yes | Yes | Yes | Yes | Yes | Python |
-| Script nesting | Yes, nested scripts up to a build-time cap (DotScript 1.0; default 16 active scripts, provisional) | Yes/language dependent | Yes | Yes | Yes | Product dependent | Python |
+| Script nesting | Yes, nested scripts up to a build-time cap (DotScript 1.0; default 16 active scripts) | Yes/language dependent | Yes | Yes | Yes | Product dependent | Python |
 | Scalar functions | Yes, runtime catalog present; SYSFUNC promotion lane still maturing | Yes | Yes | Yes | Yes | Yes | Python/library functions |
 | User-defined functions | Yes, DotScript 1.0: `FUNCTION` / `ENDFUNC` with `LOCAL` and `RETURN`, recursion, and opt-in `DEFFN` / `DEFCMD` (proof: `DOTSCRIPT_FUNC`, `DEFPROMO`) | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown |
 | Object-oriented support | Hybrid C++ object model for DB areas, memos, workspaces, and workbench services | Language-level class/object features exist, but the public implementation is mostly C and should not be described as C++ OO architecture | Language-level class/object features exist, but the public implementation is mostly C and should not be described as C++ OO architecture | Yes, Xbase++ platform/language support | Yes, .NET class/object model | Product dependent; do not generalize classic DBF tools as OO | Python object APIs, not DBF engine OO architecture |
