@@ -18,7 +18,9 @@
 #include "xbase.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <exception>
+#include <thread>
 
 namespace dottalk::dot {
 namespace {
@@ -182,11 +184,23 @@ void TableRow::join_if_new()
     workspace_ = tw::current();
 }
 
+// Shows what is stored now, after a write. The write is done, so this is never an
+// error: a program that tries a failed Save() again would write twice. Another
+// program's commit can refuse the read for a moment.
 void TableRow::read_again()
 {
-    sqlsel::QueryResult now = select_rows("SELECT * FROM " + layout_->table + " WHERE RECNO() = " + std::to_string(record_));
-    // A record of another program can have this number meanwhile. The new rows come last.
-    if (now.rows.size() == 1 || (adding_ && !now.rows.empty())) take(now.columns, std::move(now.rows.back()));
+    state_ = State::Gone;   // unless it can be read: the next Save() refuses, and writes nothing
+    const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    do {
+        try {
+            sqlsel::QueryResult now = select_rows("SELECT * FROM " + layout_->table + " WHERE RECNO() = " + std::to_string(record_));
+            // A record of another program can have this number meanwhile. The new rows come last.
+            if (now.rows.size() == 1 || (adding_ && !now.rows.empty())) take(now.columns, std::move(now.rows.back()));
+            return;
+        } catch (const Error&) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    } while (std::chrono::steady_clock::now() < give_up);
 }
 
 // Now the row has its number in the table and its key.

@@ -749,7 +749,7 @@ ENDCLASS
 LOCAL done = 0
 LOCAL tries = 0
 LOCAL g
-WHILE done < 40 AND tries < 20000
+WHILE done < 200 AND tries < 20000
 tries = tries + 1
 TRY
 g = Good.Find(5)
@@ -759,7 +759,7 @@ done = done + 1
 CATCH e
 IF e.Code <> "DOT_ROW_CHANGED" AND e.Code <> "SQL_HYT00" AND e.Code <> "SQL_HY000" AND e.Code <> "SQL_40001"
 ? "STOPPED", e.Code, e.Message
-done = 99
+done = 999
 ENDIF
 ENDTRY
 ENDWHILE
@@ -774,7 +774,7 @@ ENDWHILE
         for one in both:
             one.wait(timeout=120)
         got = dot("? Good.Find(5).PRICE\n" + goods)
-        check("two engines at once", [] if said.count("COUNTED 40") == 2 and got == ["131"] else ["expected 131", *got], said)
+        check("two engines at once", [] if said.count("COUNTED 200") == 2 and got == ["451"] else ["expected 451", *got], said)
         file("price.prg", "DOT 1.0\nPARAMETERS r, n\nr.WEIGHT = n / 3\nr.Save()\n")
         gives("a row given to another program, and a moment", [".T. .T. .T.", ".NULL. .NULL."], """LOCAL g = Good.New()
 g.NAME = "row"

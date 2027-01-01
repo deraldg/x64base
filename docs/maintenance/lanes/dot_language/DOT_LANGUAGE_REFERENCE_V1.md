@@ -409,8 +409,9 @@ DOT: <file>:<line>: error <id>: <message>
   with `DOT_ROW_CHANGED`. The row is locked first, then compared with what was read,
   then written, so no change by another program is lost in between, and a refused
   `Save()` has written nothing. After `Save()` the object shows what is stored, with
-  the number the table gave a new row. `Save()` writes the fields that changed and no
-  others. A row that another program is using at that moment is `SQL_HYT00` or
+  the number the table gave a new row. What was written is never reported as an error:
+  if it cannot be read back for two seconds, the object keeps its values and the next
+  `Save()` is `DOT_ROW_CHANGED`. `Save()` writes the fields that changed and no others. A row that another program is using at that moment is `SQL_HYT00` or
   `SQL_40001`: try again. `Delete()` before the first `Save()` is `DOT_CONTEXT`, and a
   deleted row can be neither saved nor deleted again (`DOT_ROW_CHANGED`). A `Save` or
   `Delete` method of the class calls the built-in one with `SUPER.Save()`.
@@ -814,3 +815,5 @@ copied.
 - 2027-01-01 PT: added while building memo and agent objects (step 7): DL113 to DL118
   and three error ids. The brief let `r.NOTES` itself be the object; it stays a text, so
   that text works as in every other field.
+- 2027-01-01 PT: DL63 now says what `Save()` does when the row cannot be read back. It
+  reported an error for a row that was written, so a program that tried again wrote twice.
