@@ -24,7 +24,7 @@ tree_depth,5,run,,1,DL83,A walk deeper than the limit says so; this one is built
 transaction,6,run,,,DL11 DL50 DL85 DL87 DL88 DL100,Only reaching ENDTRANSACTION commits
 transaction_nested,6,run,,,DL86,"A transaction reached through a call inside another is an error, and both roll back"
 bad_version,3,refuse,DOT_VERSION:1,,DL3,An unknown version is refused before anything runs
-bad_names,3,refuse,DOT_NAME_UNKNOWN:4 DOT_NAME_UNKNOWN:5 LOCAL_REDECLARED:6 FUNC_UNDEFINED:7 FUNC_PARAM_COUNT:8 FUNC_CALL_CONTEXT:8 DOT_NAME_UNKNOWN:9 DOT_NAME_UNKNOWN:11 FUNC_REDEFINE_BUILTIN:13 FUNC_NAME_CONFLICT:15,,DL4 DL5 DL33 DL36 DL38 DL42 DL43,"Nothing prints, and every error of meaning is listed"
+bad_names,3,refuse,DOT_NAME_UNKNOWN:4 DOT_NAME_UNKNOWN:5 LOCAL_REDECLARED:6 FUNC_UNDEFINED:7 FUNC_PARAM_COUNT:8 FUNC_CALL_CONTEXT:8 DOT_NAME_UNKNOWN:9 DOT_NAME_UNKNOWN:11 FUNC_REDEFINE_BUILTIN:13 FUNC_NAME_CONFLICT:15,,DL4 DL5 DL33 DL38 DL42 DL43,"Nothing prints, and every error of meaning is listed"
 bad_block,3,refuse,DOT_BLOCK:3,,DL10,A missing ENDIF names the line of its IF
 bad_query,3,refuse,DOT_BLOCK:2,,DL10,A missing ENDQUERY names the line of its QUERY
 bad_bind,3,refuse,DOT_NAME_UNKNOWN:3,,DL12,An unknown :name in SQL is found by the check
@@ -33,6 +33,9 @@ bad_comment,3,refuse,DOT_SYNTAX:2,,DL7,A DotScript // comment is not a Dot comme
 bad_date,3,refuse,DOT_SYNTAX:2,,DL21,A date that does not exist
 bad_places,3,refuse,DOT_LOOP_WORD:2 DOT_CONTEXT:3 DOT_CONTEXT:4 DOT_ASSIGN:5 DOT_TXN_NESTED:7 RETURN_OUTSIDE_FRAME:10,,DL13 DL41 DL48 DL59 DL75 DL86,Statements in the wrong place
 bad_classes,4,refuse,DOT_CLASS_PARENT:2 DOT_CLASS_PARENT:4 DOT_CLASS_PARENT:6 DOT_OVERRIDE:13 FUNC_NAME_CONFLICT:16,,DL54 DL58 DL100,"Unknown parent, a loop of parents, and a replaced method with other arguments"
+file_level,3,run,,,DL36 DL103,"Functions read and change a variable declared at the top of the file"
+globals,3,run,,,DL101 DL102 DL103,"Every function may read and change a global; a local of the same name hides it"
+bad_scope,3,refuse,DOT_NAME_UNKNOWN:7 DOT_NAME_UNKNOWN:8 LOCAL_REDECLARED:9 DOT_NAME_UNKNOWN:18,,DL33 DL34 DL35 DL103,"Strict locals, and a misspelled global is still an error"
 unmarked_prg,3,engine,DO on a .prg whose first line is not DOT 1.0 gives the same output as before Dot,,DL2,Every .prg in the tree today; also one with a blank line above DOT 1.0
 lean_build,3,engine,"DOT_NOT_AVAILABLE, and pay.dts does not run",,DL1 DL3,"pay.prg (Dot) and pay.dts side by side, in a build without Dot"
 do_with,3,engine,my pay.prg gets 2026 and the value of $dept; one value too few is FUNC_PARAM_COUNT,,DL39 DL91 DL92 DL93 DL94,"DO ""my pay.prg"" WITH 2026, $dept; also a file named ""pay WITH tax.prg"""
@@ -46,3 +49,5 @@ temporary_workspace,3,engine,"No catalog row is written, the name is free again,
 memo_in_result,3,engine,"The memo is copied, or DOT_CLOSED past the budget; never the memo of a table opened later",,DL68,"A result with a memo column, read after ENDUSING and after another table took the work area"
 rules_on_save,4,engine,The same rule refuses it with the same id as in DotScript,,DL53 DL63,"Save() a row that breaks a required, value or key rule"
 require,4,engine,The class is usable; a statement in the file is DOT_CONTEXT; a name defined twice is FUNC_NAME_CONFLICT,,DL97 DL99,"REQUIRE ""campus.prg"""
+date_format,3,engine,"The screen follows the order of DL105; stored dates and literals do not change",,DL105,"? of one date with SET DATE, with a preference, and with neither"
+globals_stay,3,engine,"A second Dot program, a .dts and the prompt do not see the global",,DL104,"PUBLIC in one program, then DO another and print the name"

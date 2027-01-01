@@ -269,6 +269,13 @@ class Check:
                 if name in self.functions or name in self.classes:
                     self.add("FUNC_NAME_CONFLICT", node.line, name=name, origin="this program")
                 (self.functions if node.rule == "function" else self.classes)[name] = node
+        self.public = {n for p in every(program, "public") for i in p.nodes() for n in i.names()}
+        self.file = set(program.one("parameters").one("names").names() if program.one("parameters") else [])
+        for node in items:
+            if node.rule == "statement" and node.one("local"):
+                self.file |= {n for i in node.one("local").nodes() for n in i.names()}
+        for name in sorted(self.public & set(self.classes)):
+            self.add("FUNC_NAME_CONFLICT", self.classes[name].line, name=name, origin="a global")
         for name, node in self.classes.items():
             self.parents(name, node)
         top = {}
@@ -282,7 +289,7 @@ class Check:
                     if member.rule == "method":
                         self.routine(member, node)
                     elif member.one("expr"):
-                        self.walk(member.one("expr"), {}, dict(owner=node))
+                        self.walk(member.one("expr"), {}, dict(owner=node, seen=self.file))
             else:
                 self.walk(node, top, dict(top=True))
         self.errors.sort(key=lambda e: e.line)
@@ -317,11 +324,14 @@ class Check:
             self.add("FUNC_NAME_CONFLICT", line, name=name, origin="a class")
         scope[name] = True
 
+    def shared(self, name, where):
+        return name in self.public or name in where.get("seen", ())
+
     def routine(self, node, owner):
-        scope = {}
+        scope, where = {}, dict(owner=owner, seen=self.file)
         if node.one("names"):
             self.declare(node.one("names"), scope)
-        self.walk(node.one("block"), scope, dict(owner=owner))
+        self.walk(node.one("block"), scope, where)
 
     def walk(self, node, scope, where):
         rule = node.rule
@@ -331,11 +341,16 @@ class Check:
         if rule == "local_item":
             self.each(node, scope, where)
             self.variable(names[0], node.line, scope)
+        elif rule == "public":
+            for item in node.nodes():
+                self.each(item, scope, where)
+                if item.names()[0] in scope or item.names()[0] in self.file:
+                    self.add("LOCAL_REDECLARED", item.line, name=item.names()[0])
         elif rule in ("foreach", "for", "walk", "using"):
             for part in node.nodes():
                 if part.rule != "block":
                     self.walk(part, scope, where)
-            if len(names) > 1 and names[1] not in scope:
+            if len(names) > 1 and names[1] not in scope and not self.shared(names[1], where):
                 self.add("DOT_NAME_UNKNOWN", node.line, name=names[1])
             inner = dict(where, using=True) if rule == "using" else dict(where, loop=True)
             within = dict(scope)
@@ -372,7 +387,7 @@ class Check:
                 self.postfix(node, scope, where)
             if rule in ("query", "sql"):
                 for name, line in bind_names(node).items():
-                    if name not in scope:
+                    if name not in scope and not self.shared(name, where):
                         self.add("DOT_NAME_UNKNOWN", line, name=name)
             if rule == "primary" and (node.has("THIS") or node.has("SUPER")) and not where.get("owner"):
                 self.add("DOT_CONTEXT", node.line, word=node[0][1].upper(), context="outside a class")
@@ -397,8 +412,15 @@ class Check:
                     self.add("FUNC_PARAM_COUNT", node.line, name=name, expected=wanted, actual=given)
             elif name not in self.classes and name not in ENGINE_FUNCTIONS:
                 self.add("FUNC_UNDEFINED", node.line, name=name)
-        elif name not in scope and not (following == "member_of" and name in self.classes):
+        elif name not in scope and not self.shared(name, where) and not (following == "member_of" and name in self.classes):
             self.add("DOT_NAME_UNKNOWN", node.line, name=name)
+
+
+def every(node, rule):
+    for part in node.nodes():
+        if part.rule == rule:
+            yield part
+        yield from every(part, rule)
 
 
 def members(node, rule):
@@ -720,6 +742,12 @@ class Frame:
     def __init__(self, this=None, owner=None):
         self.names, self.this, self.owner = {}, this, owner
 
+    def holder(self, name, world):
+        """Where a variable lives: this call, the file, or the globals."""
+        if name in self.names:
+            return self.names
+        return world.top.names if name in world.check.file else world.public
+
 
 def element(array, index):
     if not isinstance(index, (Decimal, float)) or index != int(index):
@@ -732,6 +760,8 @@ def element(array, index):
 class World:
     def __init__(self, program, check, walk_limit=1000):
         self.program, self.check, self.walk_limit = program, check, walk_limit
+        self.public, self.top = dict.fromkeys(check.public), Frame()
+        self.top.names = dict.fromkeys(check.file)
         self.out, self.calls, self.in_transaction, self.line = [], 0, False, 0
         self.db = sqlite3.connect(":memory:", isolation_level=None)
         for path in sorted((HERE / "tables").glob("*.csv")):
@@ -861,11 +891,20 @@ class World:
     # statements
 
     def block(self, node, frame):
-        for statement in node.nodes("statement"):
-            self.statement(statement.nodes()[0], frame)
+        outside = set(frame.names)
+        try:
+            for statement in node.nodes("statement"):
+                self.statement(statement.nodes()[0], frame)
+        finally:
+            self.forget(frame, outside)
+
+    def forget(self, frame, outside):
+        """What a block declared ends with it."""
+        for name in set(frame.names) - outside:
+            del frame.names[name]
 
     def statement(self, node, frame):
-        self.line = node.line
+        self.line, outside = node.line, set(frame.names)
         try:
             getattr(self, "do_" + node.rule)(node, frame)
         except DotError as error:
@@ -873,10 +912,18 @@ class World:
             raise
         except sqlite3.Error as error:
             raise DotError("SQL", self.line, says=str(error)) from None
+        finally:
+            if node.rule != "local":
+                self.forget(frame, outside)
 
     def do_local(self, node, frame):
         for item in node.nodes("local_item"):
             frame.names[item.names()[0]] = self.evaluate(item.one("value"), frame) if item.one("value") else None
+
+    def do_public(self, node, frame):
+        for item in node.nodes("local_item"):
+            if item.one("value"):
+                self.public[item.names()[0]] = self.evaluate(item.one("value"), frame)
 
     def do_print(self, node, frame):
         args = node.one("args").nodes() if node.one("args") else []
@@ -1026,7 +1073,7 @@ class World:
         target, value = node.one("postfix"), self.evaluate(node.one("value"), frame)
         last = target[-1]
         if last.rule == "primary":
-            frame.names[last.names()[0]] = value
+            frame.holder(last.names()[0], self)[last.names()[0]] = value
             return
         owner = self.postfix(target, frame, len(target) - 1)
         if last.rule == "index":
@@ -1055,7 +1102,7 @@ class World:
     def binds(self, node, frame):
         text, wanted = sql_text(node), set(bind_names(node))
         spelled = {n for n in re.findall(r":([A-Za-z_]\w*)", text) if n.upper() in wanted}
-        return {n: frame.names[n.upper()] for n in spelled}
+        return {n: frame.holder(n.upper(), self)[n.upper()] for n in spelled}
 
     def evaluate(self, node, frame):
         rule = node.rule
@@ -1110,7 +1157,9 @@ class World:
         if kind == "DATE":
             return make_date(text, line)
         if kind == "NAME":
-            return frame.names[text.upper()] if text.upper() in frame.names else RowClass(self, text.upper())
+            name = text.upper()
+            held = frame.holder(name, self)
+            return held[name] if name in held else RowClass(self, name)
         return {"TRUE": True, "FALSE": False, "NULL": None, "THIS": frame.this, "SUPER": frame.this}[text.upper()]
 
     def postfix(self, node, frame, upto):
@@ -1183,7 +1232,8 @@ def run_program(path, walk_limit=1000):
         return [error], []
     if check.errors:
         return check.errors, []
-    world, frame = World(program, check, walk_limit), Frame()
+    world = World(program, check, walk_limit)
+    frame = world.top
     try:
         for item in program.nodes("item"):
             if item.one("statement"):
