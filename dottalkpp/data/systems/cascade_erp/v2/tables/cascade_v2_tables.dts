@@ -482,6 +482,46 @@ CDX ADDTAG Training_ID
 CDX ADDTAG Employee_ID
 CLOSE ALL
 
+DDL CREATE DBF X64 CASCADE_Pay_Periods.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Periods.schema.json
+USE CASCADE_Pay_Periods NOINDEX
+CDX CREATE
+CDX ADDTAG Pay_Period_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Pay_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Lines.schema.json
+USE CASCADE_Pay_Lines NOINDEX
+CDX CREATE
+CDX ADDTAG Pay_Line_ID
+CDX ADDTAG Payroll_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Pay_Rates.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Rates.schema.json
+USE CASCADE_Pay_Rates NOINDEX
+CDX CREATE
+CDX ADDTAG Pay_Rate_ID
+CDX ADDTAG Employee_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Pay_Deductions.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Deductions.schema.json
+USE CASCADE_Pay_Deductions NOINDEX
+CDX CREATE
+CDX ADDTAG Pay_Deduction_ID
+CDX ADDTAG Employee_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Pay_Rules.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Pay_Rules.schema.json
+USE CASCADE_Pay_Rules NOINDEX
+CDX CREATE
+CDX ADDTAG Pay_Rule_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Payroll_Taxes.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Payroll_Taxes.schema.json
+USE CASCADE_Payroll_Taxes NOINDEX
+CDX CREATE
+CDX ADDTAG Payroll_Tax_ID
+CDX ADDTAG Pay_Period_ID
+CLOSE ALL
+
 DDL CREATE DBF X64 CASCADE_Budgets.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Budgets.schema.json
 USE CASCADE_Budgets NOINDEX
 CDX CREATE
