@@ -192,6 +192,37 @@ PAYTAX,10,TAX,Tax,choice,C_Taxes,,,Y,
 PAYTAX,20,DAY,Day,date,,,,,Leave it empty for the day it is due
 SLIP,0,,Read a pay slip,,,,Show it,,"Every line of somebody's pay, and why it is there, as a page to print."
 SLIP,10,SLIP,Slip,choice,C_Slips,Payroll_ID,,Y,
+JOBS,0,,Schedule the jobs,,,,Schedule them,,"Gives each step of each open work order its time, when somebody trained is there and its parts are here."
+JOBS,10,DAY,From,date,,,,Y,What was planned from that day on is planned again
+MOVEJOB,0,,Move a job,,,,Move it,,Puts one step at a time. The others go around it. Try it first: it says which orders are later then.
+MOVEJOB,10,STEP,Step,choice,C_To_Do,,,Y,
+MOVEJOB,20,DAY,To day,date,,,,,
+MOVEJOB,30,START,At,text,,,,,Such as 07:00
+MOVEJOB,40,BACK,Let it go again,check,,,,,"The rules find its time, as for the others"
+SHIFTS,0,,Plan shifts,,,,Plan them,,"Somebody works at a work center. It says what the week costs, and refuses what Oregon does not allow."
+SHIFTS,10,WHO,Who,choice,C_People,,,Y,
+SHIFTS,20,CENTER,Where,choice,C_Centers,Center_ID,,Y,
+SHIFTS,30,FROM,First day,date,,,,Y,
+SHIFTS,40,TO,Last day,date,,,,,Leave it empty for one day. Weekends are left out
+SHIFTS,50,START,Begins at,text,,,,Y,Such as 07:00
+SHIFTS,60,HOURS,Hours of work,number,,,,,"Leave it empty for 8. From 6 on, half an hour for a meal is added"
+SHIFTS,70,AGREED,They agreed to a long week,check,,,,,"In writing, to more than 55 hours and at most 60"
+OFFSHIFT,0,,Take somebody off their shifts,,,,Take them off,,"Takes shifts away again, and says which jobs that hurts."
+OFFSHIFT,10,WHO,Who,choice,C_People,,,Y,
+OFFSHIFT,20,FROM,First day,date,,,,Y,
+OFFSHIFT,30,TO,Last day,date,,,,,Leave it empty for one day
+OFFSHIFT,40,CENTER,Only at,choice,C_Centers,,,,Leave it empty for everywhere
+COPYWEEK,0,,Copy a week of shifts,,,,Copy it,,The same people at the same times in another week. Who is off then is left out.
+COPYWEEK,10,DAY,A day of the week,date,,,,Y,
+COPYWEEK,20,TO,A day of the new week,date,,,,Y,
+TRAINED,0,,Write down a training,,,,Write it down,,Who may run a work center. Jobs count only on people who are trained for it.
+TRAINED,10,WHO,Who,choice,C_People,,,Y,
+TRAINED,20,COURSE,Training,text,,,,Y,
+TRAINED,30,CENTER,For,choice,C_Centers,,,Y,
+TRAINED,40,DAY,From,date,,,,Y,
+TRAINED,50,UNTIL,Until,date,,,,,Leave it empty when it does not end
+CALENDAR,0,,Show the calendar,,,,Show it,,"Jobs and people of a week side by side, as a page to read or print. Nothing is changed."
+CALENDAR,10,DAY,A day of the week,date,,On_Date,,Y,
 PLAN,0,,Make a supply plan,,,,Make the plan,,"Works out what to make and buy from the stock, the open orders and a forecast. Nothing is ordered yet."
 PLAN,10,FORECAST,Forecast,choice,C_Forecasts,Forecast_ID,,Y,
 PLAN,20,DAY,First day,date,,,,,Leave it empty for the forecast's first day

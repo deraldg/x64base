@@ -15,12 +15,13 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Purchasing | purchase requests, vendors, purchase orders, receiving, invoices, payments | |
 | Material management | items, warehouses, stock levels, movements, bins, lots, stock counts, reasons | serial numbers |
 | Supply chain | forecasts, supply plans, planned orders, stock transfers, carriers, loads, and the orders and stock of the others | |
-| Production | bills of material, work centers, routings, work orders | shop schedule, engineering changes |
+| Production | bills of material, work centers, routings, work orders, shop schedule | engineering changes |
 | Quality | tests, results | nonconformances, corrective actions |
 | Maintenance | | equipment, maintenance plans, maintenance jobs |
-| Human resources (HR) | departments, employees, job history, time cards, time off | positions, training, people's shifts |
+| Human resources (HR) | departments, employees, job history, time cards, time off, training, people's shifts | positions |
 | Finance | accounts, journal, entries, months, posting rules | budgets, bank accounts, fixed assets |
 | Payroll | pay periods, pay slips and their lines, pay rates, deductions, pay rules, payroll taxes, payroll services | |
+| Scheduling | the calendar: shifts of people, times of jobs, training | |
 | Projects | | projects, tasks |
 | Customer service | | service cases, service contracts |
 | Company setup | | companies, sites, currencies, exchange rates |
@@ -100,7 +101,7 @@ The fourth (2027-01-01). Its four steps are buttons on its tabs and rows of the 
 4. **Goods are finished**: what passed the last step goes on the shelf, and scrap is written off. The last piece completes the run.
 
 The rules are in `scripts/cascade_production.py`. What it does not do: make one run of several items, use other parts than the bill of material says, give
-back parts, stop a run half way, ask for a quality test before goods go on the shelf, or plan the hours of a work center. Hours are kept and shown here, and Payroll posts what they were paid.
+back parts, stop a run half way, ask for a quality test before goods go on the shelf, or plan the hours of a work center (Scheduling does). Hours are kept and shown here, and Payroll posts what they were paid.
 
     python gui/uidef/cascade_production_test.py <dottalkpp>     every form on a copy, refusals too (about 15 seconds)
 
@@ -146,7 +147,7 @@ The sixth, with Payroll (owner "we need at least a stub of an HR to connect the 
 5. **Approve time cards**: somebody else does. It warns of more than 13 hours in a day and 55 in a week.
 6. **Somebody leaves**: their people get another boss, and the next payday pays them until the last day.
 
-**People's shifts** is a stub: a table for who works when, and where. It is not the production schedule, and no step reads it yet.
+**People's shifts** and **training** are written in Scheduling. Time off says which shifts it touches, and who leaves has none after the last day.
 No table holds a Social Security or bank number.
 
 ## Payroll
@@ -171,12 +172,39 @@ What other payroll programs make people do, this works out:
 The steps are in `scripts/cascade_people.py` and `scripts/cascade_payroll.py`, and the rules of one slip, each with its source, in `scripts/cascade_pay_rules.py`. The rates are those of 2026, and a payday
 of another year is refused until its rates are added. What it does not do: send money, file a return, connect to ADP (files only, and the file of results has our own columns: **neither
 was tried with ADP**), print a W-2, pay vacation that is left or a last check on the spot when somebody leaves, take deductions before tax, put days that
-are worked and not paid yet in the month's books, know when a shift starts and ends, or hide pay from somebody who can open the app.
+are worked and not paid yet in the month's books, know when somebody really came and went (a shift is only a plan), or hide pay from somebody who can open the app.
 
 V1's first payday did not agree with itself: it paid 648 hours and had 41 on time cards, its gross pay was not hours times rate, and some net pay did not add up. **V2 puts that
 right in its own copy**: made-up time cards carry the 648 hours, and the slips of March 1 to 15 are worked out again from them. The entry `CATCH-PAY` brings the books to those slips.
 
     python gui/uidef/cascade_payroll_test.py <dottalkpp>     the rules against worked examples, and every form of both on a copy (about 20 seconds)
+
+## Scheduling
+
+The eighth (owner "there you go!", 2027-01-01, to one scheduling engine and one calendar for people and for production, with separate tables and rules, that meet at the work center and the day).
+People's shifts are in `People_Shifts`, and jobs in `Shop_Schedule`. Its steps are buttons on its tabs and rows of its menu:
+
+1. **Show the calendar**: a week of jobs and people side by side, as a page to read or print.
+2. **Schedule the jobs** from a day on: each step of each open work order gets its time. The job that is due first goes first.
+3. **Move a job**: put one step at a time, and the others go around it. Or let it go again.
+4. **Plan shifts** for somebody at a work center, for a day or the weekdays of some weeks.
+5. **Take somebody off their shifts**, and 6. **Copy a week of shifts**.
+7. **Write down a training**: who may run which work center, from a day on, and maybe until one.
+
+What it tells before somebody works the hours:
+
+- **A machine's hour counts only when somebody trained is there.** The CNC center has 16 hours a day on paper, and 8 with the one person who is trained for it. Who is not trained can be there to learn, but no job counts on it.
+- **A shift has a price.** It says what the week costs, and how much of it is overtime, by the rules that Payroll pays by.
+- **Oregon's limits for factories are kept when a shift is planned**: 13 hours in any 24, 10 hours of rest after 8 of work, 55 hours in a week, or 60 when the person agreed in writing. It refuses a shift that breaks one
+  ([oregon.gov/boli](https://www.oregon.gov/boli/employers/Pages/overtime-manufacturing-and-canneries.aspx)). The numbers are rows of Pay rules. Half an hour for a meal is added from 6 hours on.
+- **A change shows what it does.** "Try it, save nothing" says which work orders, and whose sales orders, are ready later or sooner, and how many are late. It draws the week as it would be.
+
+The engine is `scripts/cascade_schedule_rules.py`, with no table in it, and the steps are in `scripts/cascade_scheduling.py`. What it does not do: look for the best order of the jobs, run two jobs at once on a work center, overlap two steps of an order,
+move shifts by itself, schedule the jobs again when a shift changes (it says so), count short breaks, or know Oregon's exceptions (repairs, breakdowns, a union's agreement). Parts count from the day after they are expected. Hours already on time cards count
+in a week, but a card has no time of day, so the rest after a worked day is not checked. Somebody with a few hours off is counted as away all day. Have an employment adviser confirm the rules before real use. The trainings and the shifts of
+April 1 to 17, 2026 are made up. The list **Calendar, by day** begins on the last day that has a time card.
+
+    python gui/uidef/cascade_scheduling_test.py <dottalkpp>     the engine against small cases, and every form on a copy (about 40 seconds)
 
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
@@ -220,7 +248,7 @@ No two-letter module codes, and no table or field named after another vendor's.
 **To change it:** edit `tools/cascade_erp/generate_modules.py`, which holds the whole map, then
 
     python tools/cascade_erp/generate_modules.py --engine <dottalkpp>
-    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the six tests above
+    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the seven tests above
 
 Everything here but this page and `work/work.py` is written by the first line. A stub that something uses
 goes in its `BUILT`, and its input forms in `FORMS`.

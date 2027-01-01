@@ -39,7 +39,7 @@ FACTORY = ("OPS", "QA")                     # the departments that Oregon's fact
 
 class People(Keeper):
     """HR's steps, beside the others'."""
-    T = [*Keeper.T, *(f"CASCADE_{t}" for t in ("Pay_Rates", "Pay_Rules", "Pay_Periods", "Pay_Lines", "Payroll_Runs", "Leave_Requests", "Job_History"))]
+    T = [*Keeper.T, *(f"CASCADE_{t}" for t in ("Pay_Rates", "Pay_Rules", "Pay_Periods", "Pay_Lines", "Payroll_Runs", "Leave_Requests", "Job_History", "People_Shifts"))]
     PAID = "CASCADE_Pay_Lines l JOIN CASCADE_Payroll_Runs r ON r.Payroll_ID = l.Payroll_ID JOIN CASCADE_Pay_Periods p ON p.Period_Start = r.Period_Start"
 
     # ---- reading
@@ -216,6 +216,8 @@ class People(Keeper):
             said.append(f"{max(0.0, rule['limit'] - all_of):g} of {rule['limit']:g} hours are left this year")
         if worked := sorted(cards & set(days)):
             said.append("Look at this: there is a time card on " + ", ".join(map(str, worked)) + " too")
+        if planned := [d for d, in self.ask(f"SELECT DISTINCT Shift_Date FROM CASCADE_People_Shifts WHERE Employee_ID = {who} AND Shift_Date >= '{first}' AND Shift_Date <= '{last}' ORDER BY Shift_Date")]:
+            said.append("Look at this: there is a shift on " + ", ".join(planned) + ". No job counts on it now, so schedule the jobs again")
         if str(first) <= self.paid_until():
             said.append("Some of it is in a period that is paid. It goes on the next payday")
         self.data.write(self.rows("Leave_Requests", [dict(Employee_ID=who, Leave_Type=kind, From_Date=str(first), To_Date=str(last), Hours=round(hours * len(days), 6), Status="APPROVED", By_Employee_ID=by)]))
@@ -312,7 +314,10 @@ class People(Keeper):
                 todo.append((f"UPDATE CASCADE_Employees SET Reports_To = {above} WHERE Employee_ID = {boss}", 1))       # the new boss takes the old one's place
             if runs:
                 todo.append((f"UPDATE CASCADE_Departments SET Manager_ID = {boss} WHERE Manager_ID = {who}", len(runs)))
+        if after := len(self.ask(f"SELECT Shift_ID FROM CASCADE_People_Shifts WHERE Employee_ID = {who} AND Shift_Date > '{last}'")):
+            todo.append((f"DELETE FROM CASCADE_People_Shifts WHERE Employee_ID = {who} AND Shift_Date > '{last}'", after))
         self.data.write([*todo, *self.rows("Job_History", [self.news(who, "LEFT", last, whole(dept), job, why, by)])])
         return [f"{name}'s last day is {last}, says {said_by}", *([f"{', '.join([*under, *runs])}: {over} from now on"] if under or runs else []),
+                *([f"{after} of their shifts after that day are taken off the calendar"] if after else []),
                 "Their last hours still have to be approved. The next payday pays what is owed to them",
                 "Vacation that was not taken is not paid out by itself, and a check before the next payday is not made here"]

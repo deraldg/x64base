@@ -10,14 +10,15 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py or cascade_payroll.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py or cascade_scheduling.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_payroll import Paymaster  # noqa: E402  (also puts the kit on the path)
+from cascade_scheduling import Scheduler  # noqa: E402  (also puts the kit on the path)
+from cascade_pay_rules import week_of  # noqa: E402
 from company_kit import app_desk  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
@@ -25,7 +26,7 @@ from company_kit.steps import Refused  # noqa: E402
 
 class Desk(app_desk.Desk):
     firm, motto, small = "Cascade", "A made-up company, for learning", ""
-    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE")
+    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START")
 
     def __init__(self, office, asked, papers):
         super().__init__(office, asked, papers)
@@ -77,6 +78,15 @@ class Desk(app_desk.Desk):
         return [f"{name}, {head['first']} to {head['last']}: {usd(float(head['gross']))}, and {usd(float(head['net']))} to take home", *(f"  {a}{': ' + c + ' hours' if c else ''}{' at ' + d if c and d else ''}, {e}" for a, _b, c, d, e in pays),
                 "Held back:", *(f"  {a}: {e}" for a, e in cut(held))]
 
+    def week(self, day, lines):
+        """The calendar of a week as a page, and what a step says of it. A step that is only tried is drawn as it would be."""
+        sunday, got = week_of(day), getattr(self.office, "shown", None)
+        self.page(f"calendar-{sunday}", f"The week of {sunday}", self.office.week_page(day, got, getattr(self.office, "marked", None)), "Cascade is a made-up company.")
+        return lines
+
+    def jobs(self, lines):
+        return self.week(self.date("DAY") or self.office.shown["start"], lines)
+
     def steps(self, _today):
         do = self.office
         return {
@@ -116,9 +126,16 @@ class Desk(app_desk.Desk):
             "PAYDAY": lambda: do.pay_people(self.need("PERIOD", "period"), self.need("BY", "person approves it"), bool(self["ANYWAY"])),
             "PAYTAX": lambda: do.pay_tax(self.need("TAX", "tax"), self.date("DAY")),
             "SLIP": lambda: self.slip(self.need("SLIP", "slip")),
+            "JOBS": lambda: self.jobs(do.schedule(self.day_of("DAY"))),
+            "MOVEJOB": lambda: self.jobs(do.move_job(self.need("STEP", "step"), self.date("DAY"), self["START"], bool(self["BACK"]))),
+            "SHIFTS": lambda: do.plan_shifts(self.need("WHO", "person"), self.need("CENTER", "work center"), self.day_of("FROM"), self.date("TO"), self["START"], self.number("HOURS", 8.0), bool(self["AGREED"])),
+            "OFFSHIFT": lambda: do.take_off(self.need("WHO", "person"), self.day_of("FROM"), self.date("TO"), self.key("CENTER")),
+            "COPYWEEK": lambda: do.copy_week(self.day_of("DAY"), self.day_of("TO")),
+            "TRAINED": lambda: do.trained(self.need("WHO", "person"), self["COURSE"], self.need("CENTER", "work center"), self.day_of("DAY"), self.date("UNTIL")),
+            "CALENDAR": lambda: self.week(self.day_of("DAY"), [f"The week of {week_of(self.day_of('DAY'))} is open as a page"]),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
         }
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Paymaster, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Scheduler, ERP.parents[1]))

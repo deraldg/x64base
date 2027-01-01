@@ -63,6 +63,14 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 1204,1200,40,Approve and pay...,,work.form,PAYDAY,"Checks the slips against the time cards once more, and posts the pay"
 1205,1200,50,Pay a payroll tax...,,work.form,PAYTAX,Writes down that a tax was paid over and posts it
 1206,1200,60,Read a pay slip...,,work.form,SLIP,"Every line of somebody's pay, and why it is there, as a page to print"
+1300,0,39,Schedul&ing,,,,
+1301,1300,10,Show the calendar...,,work.form,CALENDAR,"Jobs and people of a week side by side, as a page to read or print"
+1302,1300,20,Schedule the jobs...,,work.form,JOBS,"Gives each step of each open work order its time, when somebody trained is there and its parts are here"
+1303,1300,30,Move a job...,,work.form,MOVEJOB,Puts one step at a time
+1304,1300,40,Plan shifts...,,work.form,SHIFTS,Somebody works at a work center
+1305,1300,50,Take somebody off their shifts...,,work.form,OFFSHIFT,"Takes shifts away again, and says which jobs that hurts"
+1306,1300,60,Copy a week of shifts...,,work.form,COPYWEEK,The same people at the same times in another week
+1307,1300,70,Write down a training...,,work.form,TRAINED,Who may run a work center
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
 52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices and returns (partly a stub)"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, purchase orders and what we owe"
@@ -74,7 +82,8 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 59,5,90,Human resources (HR),Ctrl+8,open.screen,HR,"Departments, people, shifts, hours, time off and training (partly a stub)"
 60,5,100,Finance,Ctrl+9,open.screen,FINANCE,"Accounts, the journal, budgets, banks and fixed assets (partly a stub)"
 61,5,110,Payroll,,open.screen,PAYROLL,"Paydays, pay slips, rates, rules, payroll services and taxes"
-62,5,120,Projects,,open.screen,PROJECTS,Projects and their tasks (stub)
-63,5,130,Customer service,,open.screen,SERVICE,Customers' questions and service contracts (stub)
-64,5,140,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates (stub)"
-65,5,150,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"
+62,5,120,Scheduling,,open.screen,SCHEDULE,People's shifts and the shop's jobs on one calendar
+63,5,130,Projects,,open.screen,PROJECTS,Projects and their tasks (stub)
+64,5,140,Customer service,,open.screen,SERVICE,Customers' questions and service contracts (stub)
+65,5,150,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates (stub)"
+66,5,160,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"
