@@ -89,6 +89,7 @@ process:
 | `remove` | takes one row away | `{in: TEAMS}` |
 | `approve` | a second person says yes | see below |
 | `export` | hands rows over in a file others can open | see below |
+| `paper` | prints rows on a page, with totals | see below |
 | `send` | puts a letter in the outbox. A person sends it | see below |
 | `repeat` | does steps for each row of a table | see below |
 | `split` | spreads an amount over rows, one after another | see below |
@@ -104,7 +105,7 @@ Two more words live elsewhere: a person **picks** in a box, and rows are **sorte
   `{today}` and `{today-7}` are days. Put quotes around a value that starts with `{`. Nothing typed can become part of a statement.
 - **`where`** says which rows, such as `{BOOK: "{BOOK}", BACK: empty}`. All of it must be true. A value can have
   `not`, `before`, `after`, `less than`, `more than`, `at least` or `at most` before it, or be `empty` or `not empty`.
-  Without a `where`, `find`, `save` and `remove` take the row whose key is in the box of the same name.
+  Two of them, such as `{DONE: ["at least {SINCE}", "at most {UNTIL}"]}`, give a stretch of days. Without a `where`, `find`, `save` and `remove` take the row whose key is in the box of the same name.
 - **`check`** is one of these, with an `else`:
   `{none in: LOANS, where: ...}`, `{some in: LOANS, where: ...}`,
   `{fewer than: 2, in: LOANS, where: ...}` (also `more than`, `at least`, `at most`), or
@@ -224,6 +225,29 @@ people:
 - Nothing is cut off to make it fit. The engine reads each row back before it writes it. When one value would come back different, the form is refused and there is no file.
 - It is done with the rest of the form: the file has what the steps above it did, and when a step below refuses, there is no file.
 - A case can hold it against an example the customer gave: `{do: GIVE_BOOKS, get: done, same as: old/BOOKS.DAT}`. How the lines end does not count.
+
+**A paper.** `paper` puts rows of a kept table or an output on a page, and the browser opens it. Ctrl+P there prints it, or keeps it as a PDF:
+
+```yaml
+    - paper:
+        title: "Hours and miles, {SINCE} to {UNTIL}"
+        text: "{hours} hours and {miles} miles"
+        from: LOG
+        columns: [DONE, WHAT, TREE, MINUTES, MILES]
+        where: {DONE: ["at least {SINCE}", "at most {UNTIL}"]}
+        first by: DONE
+        total per: TREE
+        add up: [MINUTES, MILES]
+        else: Nothing was done between {SINCE} and {UNTIL}
+```
+
+- Only `title` and `from` are needed. `columns` is a list, with the captions the columns have, or gives each another caption: `{DONE: Day}`. Without it every column is on
+  the paper, apart from covered ones.
+- `add up` puts a total at the end, and `total per` one under each group of rows with the same value. They add up what is on the paper.
+- When there are no rows, the form is refused with the sentence after `else`, and there is no paper.
+- To print the list on screen as it is, no form is needed: that is "Print this list" in the menu File, or Ctrl+P.
+- The page is in `<name>/app/data/papers`. A paper with the same title takes the place of the older one. It is the same kind of page as the invoices of the sample companies.
+- `paper: words` in a case says what must be on one: `{do: SHEET, get: done, paper: "All together 225 48"}`.
 
 **A letter.** Mail cannot be taken back, so a form never sends any. `send` puts a letter in an outbox, and it goes when a person says so:
 
@@ -391,6 +415,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
 - `decide` looks at one comparison. For more than one, put a `decide` inside the other, or `total` the rows for which all of it is true.
 - `send` writes plain letters to one address each, and adds no file to them. `export` makes a file, and a person takes it from there.
+- `paper` prints one table of rows on a page, with words above it. It has no picture, no logo and no line to sign on.
 - `export` makes no Excel or SQLite file, and does not write into another database.
 - `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.
 - `remove` marks a row as deleted, as the engine does. No list shows it, but it is in the file until the table is packed.
@@ -403,6 +428,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - `solution_words.py`: the words, checked against the tables and turned into steps
 - `solution_import.py`: shows a customer's old file, and writes the map file by which the engine reads it
 - `solution_export.py`: writes the map file by which the engine writes a file for somebody else
+- `solution_paper.py`: makes the page of a paper
 - `solution_send.py`: puts letters in the outbox, and goes through them with a person
 - `solution_diagrams.py`: draws the diagrams, in both views
 - `solution_work.py`: carries out the steps when a button is pressed

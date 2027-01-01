@@ -124,6 +124,7 @@ flowchart LR
     F_CLOSE_CASE(["<b>Close a case</b>"]):::form
     F_FORGET(["<b>Take a case out</b>"]):::form
     F_HOURS(["<b>Add up my hours</b>"]):::form
+    F_SHEET(["<b>Print my month</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_PEOPLE[("<b>People</b>")]:::kept
@@ -140,6 +141,7 @@ flowchart LR
     O_COMING["<b>What comes next</b><br/>with Kinds, Clock"]:::out
     O_MINE["<b>My cases</b>"]:::out
     O_LOG["<b>What I did</b><br/>with Kinds"]:::out
+    X1[/"<b>Paper Hours and miles, [First day] to</b><br/><b>[Last day]</b>"/]:::out
   end
   F_VISIT ==>|adds| T_EVENTS
   F_COURT ==>|adds| T_EVENTS
@@ -168,6 +170,7 @@ flowchart LR
   T_EVENTS --> O_MINE
   T_EVENTS --> O_LOG
   T_CASES --> O_LOG
+  F_SHEET -->|makes| X1
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -196,6 +199,7 @@ flowchart LR
     F_CLOSE_CASE(["<b>CLOSE_CASE</b><br/>reads EVENTS"]):::form
     F_FORGET(["<b>FORGET</b>"]):::form
     F_HOURS(["<b>HOURS</b><br/>reads EVENTS"]):::form
+    F_SHEET(["<b>SHEET</b><br/>reads EVENTS, KINDS, CASES"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_PEOPLE[("<b>PEOPLE</b>")]:::kept
@@ -212,6 +216,7 @@ flowchart LR
     O_COMING["<b>COMING</b><br/>with KINDS, CLOCK"]:::out
     O_MINE["<b>MINE</b>"]:::out
     O_LOG["<b>LOG</b><br/>with KINDS"]:::out
+    X1[/"<b>Paper Hours and miles, {SINCE} to</b><br/><b>{UNTIL}</b>"/]:::out
   end
   F_VISIT ==>|adds| T_EVENTS
   F_COURT ==>|adds| T_EVENTS
@@ -240,6 +245,7 @@ flowchart LR
   T_EVENTS --> O_MINE
   T_EVENTS --> O_LOG
   T_CASES --> O_LOG
+  F_SHEET -->|makes| X1
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -276,6 +282,7 @@ flowchart LR
   F_CLOSE_CASE(["<b>Close a case</b><br/>Case, picked from a list"]):::form
   F_FORGET(["<b>Take a case out</b><br/>Case, picked from a list<br/>My program has my notes and hours"]):::form
   F_HOURS(["<b>Add up my hours</b><br/>From<br/>Up to and with"]):::form
+  F_SHEET(["<b>Print my month</b><br/>First day<br/>Last day"]):::form
   START -->|opens on| O_COMING
   START -->|menu Reports| O_MINE
   START -->|menu Reports| O_LOG
@@ -294,6 +301,7 @@ flowchart LR
   O_MINE -->|"button Close a case"| F_CLOSE_CASE
   O_MINE -->|"button Take it out"| F_FORGET
   O_LOG -->|"button Add up my hours"| F_HOURS
+  O_LOG -->|"button Print my month"| F_SHEET
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -325,6 +333,7 @@ flowchart LR
   F_CLOSE_CASE(["<b>CLOSE_CASE</b><br/>CASE_NO: choice OPEN_CASES"]):::form
   F_FORGET(["<b>FORGET</b><br/>CASE_NO: choice CLOSED_CASES<br/>GIVEN: check"]):::form
   F_HOURS(["<b>HOURS</b><br/>SINCE: date<br/>UNTIL: date"]):::form
+  F_SHEET(["<b>SHEET</b><br/>SINCE: date<br/>UNTIL: date"]):::form
   START -->|opens on| O_COMING
   START -->|menu Reports| O_MINE
   START -->|menu Reports| O_LOG
@@ -343,6 +352,7 @@ flowchart LR
   O_MINE -->|"button CLOSE_CASE"| F_CLOSE_CASE
   O_MINE -->|"button FORGET"| F_FORGET
   O_LOG -->|"button HOURS"| F_HOURS
+  O_LOG -->|"button SHEET"| F_SHEET
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -1423,10 +1433,61 @@ flowchart TB
   n1(["<b>Add up my hours</b><br/>From<br/>Up to and with"]):::form
   n2{{"[From] at most [Up to and with]?"}}:::ask
   n3["<b>Refused</b><br/>The first day is after the last"]:::no
-  n4["<b>Add up</b><br/>minutes: Minutes in Events<br/>miles: Miles in Events<br/>where Done on at least [From]"]:::step
-  n5["<b>Add up</b><br/>after: Minutes in Events<br/>beyond: Miles in Events<br/>where Done on after [Up to and with]"]:::step
-  n6["<b>Work out</b><br/>hours = ([minutes] - [after]) / 60.0<br/>way = [miles] - [beyond]"]:::step
-  n7(["<b>Done</b><br/>From [From] to [Up to and with]:<br/>[hours] hours and [way] miles"]):::out
+  n4["<b>Add up</b><br/>minutes: Minutes in Events<br/>miles: Miles in Events<br/>where Done on at least [From], Done on<br/>at most [Up to and with]"]:::step
+  n5["<b>Work out</b><br/>hours = [minutes] / 60.0"]:::step
+  n6(["<b>Done</b><br/>From [From] to [Up to and with]:<br/>[hours] hours and [miles] miles"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
+  n5 --> n6
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>HOURS</b><br/>SINCE: date<br/>UNTIL: date"]):::form
+  n2{{"{SINCE} at most {UNTIL}?"}}:::ask
+  n3["<b>Refused</b><br/>The first day is after the last"]:::no
+  n4["<b>Add up</b><br/>minutes: MINUTES in EVENTS<br/>miles: MILES in EVENTS<br/>where DONE at least {SINCE}, DONE at<br/>most {UNTIL}"]:::step
+  n5["<b>Work out</b><br/>hours = {minutes} / 60.0"]:::step
+  n6(["<b>Done</b><br/>From {SINCE} to {UNTIL}: {hours} hours<br/>and {miles} miles"]):::out
+  n1 --> n2
+  n2 -->|no| n3
+  n2 -->|yes| n4
+  n4 --> n5
+  n5 --> n6
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-CASECALENDAR-SHEET"></a>
+## Print my month
+
+`DIAG-CASECALENDAR-SHEET` Would you refuse this too?
+
+```mermaid
+flowchart TB
+  n1(["<b>Print my month</b><br/>First day<br/>Last day"]):::form
+  n2{{"[First day] at most [Last day]?"}}:::ask
+  n3["<b>Refused</b><br/>The first day is after the last"]:::no
+  n4["<b>Add up</b><br/>minutes: Minutes in Events<br/>miles: Miles in Events<br/>where Done on at least [First day],<br/>Done on at most [Last day]"]:::step
+  n5["<b>Work out</b><br/>hours = [minutes] / 60.0"]:::step
+  n6["<b>Print Hours and miles, [First day] to</b><br/><b>[Last day]</b><br/>rows of What I did<br/>Done on at least [First day], Done on<br/>at most [Last day]"]:::out
+  n7(["<b>Done</b><br/>[hours] hours and [miles] miles"]):::out
   n1 --> n2
   n2 -->|no| n3
   n2 -->|yes| n4
@@ -1445,13 +1506,13 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  n1(["<b>HOURS</b><br/>SINCE: date<br/>UNTIL: date"]):::form
+  n1(["<b>SHEET</b><br/>SINCE: date<br/>UNTIL: date"]):::form
   n2{{"{SINCE} at most {UNTIL}?"}}:::ask
   n3["<b>Refused</b><br/>The first day is after the last"]:::no
-  n4["<b>Add up</b><br/>minutes: MINUTES in EVENTS<br/>miles: MILES in EVENTS<br/>where DONE at least {SINCE}"]:::step
-  n5["<b>Add up</b><br/>after: MINUTES in EVENTS<br/>beyond: MILES in EVENTS<br/>where DONE after {UNTIL}"]:::step
-  n6["<b>Work out</b><br/>hours = ({minutes} - {after}) / 60.0<br/>way = {miles} - {beyond}"]:::step
-  n7(["<b>Done</b><br/>From {SINCE} to {UNTIL}: {hours} hours<br/>and {way} miles"]):::out
+  n4["<b>Add up</b><br/>minutes: MINUTES in EVENTS<br/>miles: MILES in EVENTS<br/>where DONE at least {SINCE}, DONE at<br/>most {UNTIL}"]:::step
+  n5["<b>Work out</b><br/>hours = {minutes} / 60.0"]:::step
+  n6["<b>Print Hours and miles, {SINCE} to</b><br/><b>{UNTIL}</b><br/>rows of LOG<br/>DONE at least {SINCE}, DONE at most<br/>{UNTIL}"]:::out
+  n7(["<b>Done</b><br/>{hours} hours and {miles} miles"]):::out
   n1 --> n2
   n2 -->|no| n3
   n2 -->|yes| n4

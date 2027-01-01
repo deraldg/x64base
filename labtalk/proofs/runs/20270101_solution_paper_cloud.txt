@@ -1,0 +1,161 @@
+# Printed papers for every solution (AIF-120), Linux cloud container, 2027-01-01T06:11:35Z, base bf86400f9 plus the change
+
+## ./solution.run.sh case_calendar --check
+== case_calendar
+Case calendar: 9 tables kept, 16 input forms, 23 reasons to refuse, 3 outputs, 76 cases
+  drawn  dottalkpp/data/systems/solutions/case_calendar/app/diagrams.html
+  ok    PEOPLE starts with 2 rows
+  ok    TREES starts with 12 rows
+  ok    CLOCK starts with 28 rows
+  ok    KINDS starts with 4 rows
+  ok    SIZES starts with 8 rows
+  ok    CASES starts with 2 rows
+  ok    CHILDREN starts with 3 rows
+  ok    EVENTS starts with 7 rows
+  ok    SEEN starts with 3 rows
+  ok    output COMING can be asked: 4 rows
+  ok    output MINE can be asked: 3 rows
+  ok    output LOG can be asked: 3 rows
+  ok    choices FREE_TREES can be asked: 10 rows
+  ok    choices OPEN_CASES can be asked: 2 rows
+  ok    choices CLOSED_CASES can be asked: 0 rows
+  ok    choices SIZES can be asked: 8 rows
+  ok    choices CHILDREN can be asked: 3 rows
+  ok    choices TIMES can be asked: 28 rows
+  ok    choices TO_DO can be asked: 4 rows
+  ok    case 1: COMING shows 4 rows
+  ok    case 2: COMING shows EVENT 6, WHAT is Visit, SHOWN is 3:30 pm, DAYS is 5, WATCH is SAME TIME
+  ok    case 3: COMING shows EVENT 5, WHAT is Report due, WATCH is empty
+  ok    case 4: MINE shows TREE Cedar, LAST is today-35, SEE_BY is today-5, STATE is VISIT LATE
+  ok    case 5: MINE shows TREE Maple, NR 2, SEE_BY is today+6, VISIT is today+5, COURT is today+17, REPORT is today+3, STATE is ok
+  ok    case 6: MOVE 7, today+5, 09:00: done. Moved to 2027-01-06. Nothing else starts at that time.
+  ok    case 7: COMING shows EVENT 6, WATCH is same day
+  ok    case 8: MOVE 7, today+6: done. Moved to 2027-01-07. Nothing else starts at that time.
+  ok    case 9: COMING shows EVENT 6, WATCH is empty
+  ok    case 10: MOVE 7, today-1: refused. The new day is over already
+  ok    case 11: MOVE 5, today+4, 09:00: refused. A report has a day, and no time
+  ok    case 12: MOVE 4, today+24: done. Moved to 2027-01-25. The report is now due 2027-01-11: ask whether that is right. Nothing else starts at that time.
+  ok    case 13: COMING shows EVENT 5, DAY is today+10
+  ok    case 14: COURT 2, today+24, 09:30: done. Court for Cedar on 2027-01-25, report due 2027-01-11. WATCH OUT: something else starts at that time.
+  ok    case 15: MINE shows TREE Cedar, COURT is today+24, REPORT is today+10
+  ok    case 16: COURT 2, today+50, 09:30, today+51: refused. The report would be due after the court day
+  ok    case 17: COURT 2, today+50, 09:30, today+30: done. Court for Cedar on 2027-02-20, report due 2027-01-31. Nothing else starts at that time.
+  ok    case 18: COMING shows EVENT 11, DAY is today+30
+  ok    case 19: CANCEL 10: done. It is off. So is the report for it.
+  ok    case 20: COMING shows 6 rows
+  ok    case 21: CANCEL 1: refused. It was done, so it stays
+  ok    case 22: VISIT 2, today-400, 10:00: refused. 2025-11-27 is long ago. Look at the year
+  ok    case 23: VISIT 2, today, 10:00: done. Visit for Cedar on 2027-01-01. Nothing else starts at that time.
+  ok    case 24: DONE 12, today+1: refused. That day has not come yet
+  ok    case 25: DONE 12, 90, 30: done. Done.
+  ok    case 26: DONE 12: refused. That was done already
+  ok    case 27: MINE shows TREE Cedar, LAST is today, SEE_BY is today+30, STATE is plan a visit
+  ok    case 28: DONE 6, today, 3: refused. That child is in another case
+  ok    case 29: DONE 6, today, 1: done. Done.
+  ok    case 30: MINE shows TREE Maple, NR 1, LAST is today
+  ok    case 31: MINE shows TREE Maple, NR 2, LAST is today-24, STATE is plan a visit
+  ok    case 32: DONE 7, 30: done. Done. No next meeting is planned yet.
+  ok    case 33: MEET today+30, 09:00: done. Supervisor meeting on 2027-01-31. Nothing else starts at that time.
+  ok    case 34: HOURS today-1: done. From 2026-12-31 to 2027-01-01: 2 hours and 30 miles
+  ok    case 35: HOURS today-24, today-21: done. From 2026-12-08 to 2026-12-11: 1.25 hours and 18 miles
+  ok    case 36: HOURS today, today-1: refused. The first day is after the last
+  ok    case 37: SHEET today-24: done. 3.75 hours and 48 miles Paper with 5 rows: Hours and miles, 2026-12-08 to 2027-01-01 It opens in your browser. There, Ctrl+P prints it or keeps it as a PDF OPEN <copy>/papers/hours-and-miles-2026-12-08-to-2027-01-01.html. A paper says: Together Maple 75 18
+  ok    case 38: SHEET today-24: done. 3.75 hours and 48 miles Paper with 5 rows: Hours and miles, 2026-12-08 to 2027-01-01 It opens in your browser. There, Ctrl+P prints it or keeps it as a PDF OPEN <copy>/papers/hours-and-miles-2026-12-08-to-2027-01-01.html. A paper says: Together, no case 60
+  ok    case 39: SHEET today-24: done. 3.75 hours and 48 miles Paper with 5 rows: Hours and miles, 2026-12-08 to 2027-01-01 It opens in your browser. There, Ctrl+P prints it or keeps it as a PDF OPEN <copy>/papers/hours-and-miles-2026-12-08-to-2027-01-01.html. A paper says: All together 225 48
+  ok    case 40: SHEET today-400, today-300: refused. Nothing was done between 2025-11-27 and 2026-03-07
+  ok    case 41: NEW_CASE Maple, 1: refused. You have a case Maple already
+  ok    case 42: NEW_CASE Oak, 2, today-31: done. Oak is a case of yours. That makes 3 open.
+  ok    case 43: MINE shows TREE Oak, LAST is empty, STATE is VISIT LATE
+  ok    case 44: REPORT 3, today-1: done. Report for Oak due 2026-12-31
+  ok    case 45: MINE shows TREE Oak, STATE is REPORT LATE
+  ok    case 46: NEW_CHILD 3: done. Oak has a child 3 now
+  ok    case 47: MINE shows 6 rows
+  ok    case 48: CHILD_OUT 4: done. Child 1 is out. The others stay.
+  ok    case 49: CHILD_OUT 4: refused. That child was out already
+  ok    case 50: CHILD_OUT 3: refused. It is the last child of the case. Close the case
+  ok    case 51: VISIT 3, today, 16:00: done. Visit for Oak on 2027-01-01. Nothing else starts at that time.
+  ok    case 52: DONE 15, 60: done. Done.
+  ok    case 53: MINE shows TREE Oak, NR 2, LAST is today
+  ok    case 54: P2 does NAME_CHILD 5, Sky: refused. Only somebody who may see names can change one
+  ok    case 55: P1 does NAME_CHILD 5, Robin O'Example: done. Oak 2 has a name now By Ana Example (practice, no sign-in)
+  ok    case 56: MINE as P1 shows TREE Oak, NR 2, NAME is Robin O'Example
+  ok    case 57: MINE as P2 shows TREE Oak, NR 2, NAME is **********
+  ok    case 58: MINE shows TREE Oak, NR 2, NAME is **********
+  ok    case 59: MINE as P1 shows TREE Oak, NR 3, NAME is empty
+  ok    case 60: MINE as P2 shows TREE Oak, NR 3, NAME is empty
+  ok    case 61: P1 does NAME_CASE 1, Example: done. Maple has a name now By Ana Example (practice, no sign-in)
+  ok    case 62: COMING as P1 shows EVENT 4, TREE is Maple, NAME is Example
+  ok    case 63: P1 does NAME_CASE 1: done. Maple has no name now By Ana Example (practice, no sign-in)
+  ok    case 64: COMING shows EVENT 4, NAME is empty
+  ok    case 65: FORGET 3, Y: refused. Close the case first
+  ok    case 66: CLOSE_CASE 3: refused. Oak still has 1 open in the calendar. Say they are done, or call them off
+  ok    case 67: DONE 14: done. Done.
+  ok    case 68: CLOSE_CASE 3: done. Oak is closed. Give your notes back the way your program wants.
+  ok    case 69: CLOSE_CASE 3: refused. That case was closed already
+  ok    case 70: FORGET 3: refused. Give your notes and hours to your program first
+  ok    case 71: FORGET 3, Y: done. Oak is out, with 2 days of the calendar.
+  ok    case 72: MINE shows 3 rows
+  ok    case 73: NEW_CASE Oak, 1, Sample: done. Oak is a case of yours. That makes 3 open.
+  ok    case 74: MINE shows TREE Oak, NAME is empty
+  ok    case 75: VISIT 4, today+2, 10:00: done. Visit for Oak on 2027-01-03. Nothing else starts at that time.
+  ok    case 76: LOG shows 6 rows
+All went as expected
+rc 0
+
+## the other seven
+== art_room
+Art room paint: 3 tables kept, 6 input forms, 7 reasons to refuse, 2 outputs, 24 cases
+rc 0
+== book_shelf
+Classroom book shelf: 3 tables kept, 4 input forms, 4 reasons to refuse, 2 outputs, 16 cases
+rc 0
+== case_calendar
+Case calendar: 9 tables kept, 16 input forms, 23 reasons to refuse, 3 outputs, 76 cases
+rc 0
+== old_library
+Library from old files: 3 tables kept, 6 input forms, 4 reasons to refuse, 3 outputs, 16 cases
+rc 0
+== seed_club
+Seed club: 5 tables kept, 5 input forms, 7 reasons to refuse, 3 outputs, 23 cases
+rc 0
+== shared_purse
+Shared purse: 2 tables kept, 3 input forms, 6 reasons to refuse, 1 outputs, 13 cases
+rc 0
+== tool_shed
+Tool shed: 4 tables kept, 4 input forms, 3 reasons to refuse, 2 outputs, 19 cases
+rc 0
+== toy_library
+Toy library: 3 tables kept, 5 input forms, 2 reasons to refuse, 3 outputs, 14 cases
+rc 0
+
+## test_solution.py --engine
+Ran 55 tests in 45.031s
+
+OK
+
+## the sample companies, whose page the papers use: orf_app_test.py, ltc_app_test.py
+PASS orf_app_test (0 failure(s))
+PASS ltc_app_test (0 failure(s))
+
+## the fault in the window. First day typed as 2026-11-01, button Print my month, house_app before the change
+First day must be a day such as 2026-01-15.
+## the same with the change
+2.75 hours and 50 miles
+Paper with 3 rows: Hours and miles, 2026-11-01 to 2027-01-01
+It opens in your browser. There, Ctrl+P prints it or keeps it as a PDF
+## uidef_work_test
+PASS a box takes the day 2026-11-01
+PASS a box takes the day 2024-02-29
+PASS a box takes the day 2000-02-29
+PASS a box takes the day 2026-12-31
+PASS and not ""
+PASS and not "2026-02-29"
+PASS and not "1900-02-29"
+PASS and not "2026-04-31"
+PASS and not "2026-13-01"
+PASS and not "2026-00-10"
+PASS and not "2026-1-5"
+PASS and not "01/15/2026"
+PASS and not "2026-01-15x"
+PASS and not "0000-01-01"
+uidef_work_test: PASS

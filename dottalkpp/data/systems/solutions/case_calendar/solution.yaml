@@ -266,6 +266,13 @@ input:
     boxes:
       SINCE: {ask: From, type: date}
       UNTIL: {ask: Up to and with, type: date, if_empty: today}
+  SHEET:
+    title: Print my month
+    button: Print my month
+    about: Hours and miles for your program, case by case, on a page to print. Cases are called after their trees, and no name is on it.
+    boxes:
+      SINCE: {ask: First day, type: date}
+      UNTIL: {ask: Last day, type: date, if_empty: today}
 
 choices:
   FREE_TREES:   SELECT t.TREE AS TREE FROM TREES t LEFT JOIN CASES c ON c.TREE = t.TREE WHERE c.OPENED IS NULL ORDER BY TREE
@@ -467,10 +474,24 @@ process:
     - say:   "{tree} is out, with {days} days of the calendar."
   HOURS:
     - check: {that: "{SINCE} at most {UNTIL}", else: The first day is after the last}
-    - total: {minutes: EVENTS.MINUTES, miles: EVENTS.MILES, where: {DONE: "at least {SINCE}"}}
-    - total: {after: EVENTS.MINUTES, beyond: EVENTS.MILES, where: {DONE: "after {UNTIL}"}}
-    - calculate: {hours: "({minutes} - {after}) / 60.0", way: "{miles} - {beyond}"}
-    - say:   "From {SINCE} to {UNTIL}: {hours} hours and {way} miles"
+    - total: {minutes: EVENTS.MINUTES, miles: EVENTS.MILES, where: {DONE: ["at least {SINCE}", "at most {UNTIL}"]}}
+    - calculate: {hours: "{minutes} / 60.0"}
+    - say:   "From {SINCE} to {UNTIL}: {hours} hours and {miles} miles"
+  SHEET:
+    - check: {that: "{SINCE} at most {UNTIL}", else: The first day is after the last}
+    - total: {minutes: EVENTS.MINUTES, miles: EVENTS.MILES, where: {DONE: ["at least {SINCE}", "at most {UNTIL}"]}}
+    - calculate: {hours: "{minutes} / 60.0"}
+    - paper:
+        title: "Hours and miles, {SINCE} to {UNTIL}"
+        text: "{hours} hours and {miles} miles"
+        from: LOG
+        columns: [DONE, WHAT, TREE, MINUTES, MILES]
+        where: {DONE: ["at least {SINCE}", "at most {UNTIL}"]}
+        first by: DONE
+        total per: TREE
+        add up: [MINUTES, MILES]
+        else: Nothing was done between {SINCE} and {UNTIL}
+    - say:   "{hours} hours and {miles} miles"
 
 # ---- OUTPUT: what we want to know. The first one is what the app opens on
 output:
@@ -523,7 +544,7 @@ output:
   LOG:
     title: What I did
     about: Done, with minutes and miles, the latest at the top
-    buttons: [HOURS]
+    buttons: [HOURS, SHEET]
     columns:
       EVENT:   [whole, Number]
       DONE:    [date, Done on]
@@ -582,6 +603,11 @@ try:
   - {do: HOURS, with: {SINCE: today-1}, get: done, because: 2 hours and 30 miles}
   - {do: HOURS, with: {SINCE: today-24, UNTIL: today-21}, get: done, because: 1.25 hours and 18 miles}
   - {do: HOURS, with: {SINCE: today, UNTIL: today-1}, get: refused, because: after the last}
+  # the same on paper: per case, and the meetings, which belong to no case
+  - {do: SHEET, with: {SINCE: today-24}, get: done, because: "Paper with 5 rows", paper: "Together Maple 75 18"}
+  - {do: SHEET, with: {SINCE: today-24}, get: done, paper: "Together, no case 60"}
+  - {do: SHEET, with: {SINCE: today-24}, get: done, paper: "All together 225 48"}
+  - {do: SHEET, with: {SINCE: today-400, UNTIL: today-300}, get: refused, because: Nothing was done}
   # a third case, seen from the day it began
   - {do: NEW_CASE, with: {TREE: Maple, NR: 1}, get: refused, because: a case Maple already}
   - {do: NEW_CASE, with: {TREE: Oak, NR: 2, OPENED: today-31}, get: done, because: That makes 3 open}
