@@ -2901,7 +2901,10 @@ enum class MessageId {
     DotFileRunning,
     DotFileLimit,
     // 2027-01-01, AIF-224: classes in Dot. APPENDED.
-    DotInRequired
+    DotInRequired,
+    DotOutsideUsingLine,
+    DotOutsideWorkspaceClass,
+    DotTableNotOpen
 };
 
 struct MessageDef {
