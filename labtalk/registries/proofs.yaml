@@ -1336,6 +1336,24 @@ proofs:
     what an earlier line took. Three changed words each turn a named case red. It would be false if the
     second line of order 2 were filled. NOT covered: Windows, and pressing the buttons in the window (the
     cases press them the way the window does).'
+- id: proof.gui.solution_send
+  label: A form puts letters in an outbox, and they go out only when a person says so
+  state: runtime_observed
+  source: labtalk/proofs/runs/20270101_solution_send_cloud.txt
+  item_id: dottalkpp/data/systems/solutions/solution_send.py
+  return_code: 0
+  related:
+  - dottalkpp/data/systems/solutions/toy_library/solution.yaml
+  - dottalkpp/data/systems/solutions/solution_words.py
+  - dottalkpp/data/systems/solutions/test_solution.py
+  - src/cli/cmd_smtp.cpp
+  notes: 'Linux cloud container, 2027-01-01 UTC. Toy library, 9 cases. The engine''s own SMTP SEND brought
+    two letters to a pretend mail server on the same computer, once each, with the address, subject and
+    text that were shown. Without a y, without a login, or without mail settings nothing went, and an
+    address at example.com is never written to. When the server took a letter and gave no answer, the
+    letter was not tried again. In the window of the app the button wrote two letters. It would be false
+    if anything reached the server that nobody had said yes to. NOT covered: a real mail server, a member
+    with a password, and Windows with its Credential Manager.'
 - id: proof.gui.solution_words
   label: A form's rules written as plain words do what the same rules in SQL do, and a changed word turns
     a case red

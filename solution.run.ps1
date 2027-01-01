@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: experimental
-# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset] [-Draw] [-As <person>] | -Look <file>
+# entry: .\solution.run.ps1 [<name>] [-Check] [-Reset] [-Draw] [-As <person>] [-Send [-ToMe]] | -Look <file>
 # invoked_by: manual
 #
 #   .\solution.run.ps1                      lists the solutions
@@ -15,6 +15,8 @@
 #   .\solution.run.ps1 book_shelf -Reset    opens it on the rows it started with; the old copy is moved aside
 #   .\solution.run.ps1 book_shelf -Draw     draws its diagrams from solution.yaml and opens them in the browser; needs no build
 #   .\solution.run.ps1 shared_purse -As P2  opens it as that person, without a sign-in; only an app with practice: yes allows it
+#   .\solution.run.ps1 toy_library -Send   shows each letter in its outbox, and sends the ones you say yes to
+#   .\solution.run.ps1 toy_library -Send -ToMe   a trial: they go to your own mailbox, and stay in the outbox
 #   .\solution.run.ps1 -Look C:\old\books.csv    shows what a customer's old file holds, and writes nothing
 #                                           (-Separator semicolon, -Encoding windows-1252, -Table Books for SQLite)
 #
@@ -28,6 +30,8 @@ param(
     [switch]$Reset,
     [switch]$Draw,
     [string]$As = '',
+    [switch]$Send,
+    [switch]$ToMe,
     [string]$Look = '',
     [string]$Table = '',
     [string]$Separator = '',
@@ -59,9 +63,16 @@ if ($Draw) {
     Start-Process -FilePath (Join-Path (Join-Path (Join-Path $solutions $Name) 'app') 'diagrams.html')
     exit 0
 }
+$engine = Join-Path $PSScriptRoot 'dottalkpp\bin\dottalkpp.exe'
+if ($Send -or $ToMe) {
+    $how = @('--send')
+    if ($ToMe) { $how += '--to-me' }
+    & $python -I $maker $Name --engine $engine @how
+    exit $LASTEXITCODE
+}
 $played = @()
 if ($As) { $played = '--as', $As }
-& $python -I $maker $Name --engine (Join-Path $PSScriptRoot 'dottalkpp\bin\dottalkpp.exe') @played
+& $python -I $maker $Name --engine $engine @played
 $code = $LASTEXITCODE
 if ($Check) { exit $code }
 if ($code -ne 0) { Write-Host 'The app is not opened until this is right.'; exit $code }

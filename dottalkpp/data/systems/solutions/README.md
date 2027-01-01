@@ -17,9 +17,11 @@ cd D:\code\ccode
 | `.\solution.run.ps1 book_shelf -Reset` | opens it on the rows it started with; the old copy is moved aside |
 | `.\solution.run.ps1 book_shelf -Draw` | draws its diagrams and opens them in the browser; needs no build |
 | `.\solution.run.ps1 shared_purse -As P2` | opens an example as that person, without a sign-in; see "A second person says yes" |
+| `.\solution.run.ps1 toy_library -Send` | shows each letter in its outbox, and sends the ones you say yes to; see "A letter" |
+| `.\solution.run.ps1 toy_library -Send -ToMe` | a trial: they go to your own mailbox, and stay in the outbox |
 | `.\solution.run.ps1 -Look C:\old\books.csv` | shows what a customer's old file holds, and writes nothing |
 
-On Linux: `./solution.run.sh book_shelf`, with `--check`, `--reset`, `--draw` or `--as P2`, and `--look <file>`. It needs `dottalkpp`,
+On Linux: `./solution.run.sh book_shelf`, with `--check`, `--reset`, `--draw`, `--as P2`, `--send` or `--to-me`, and `--look <file>`. It needs `dottalkpp`,
 `house_app` and `house_app_check` built, as for every house app (`dottalkpp/data/apps/README.md`).
 
 The first example is [`book_shelf/solution.yaml`](book_shelf/solution.yaml). The lesson about it is
@@ -29,6 +31,7 @@ has orders with many lines, each filled from one or more bags. The fourth, [`too
 has a waiting list, so its forms go one way or the other. The fifth, [`old_library/solution.yaml`](old_library/solution.yaml),
 starts with the files of three old programs, and hands its books back in the form the old one had. In the sixth,
 [`shared_purse/solution.yaml`](shared_purse/solution.yaml), nobody can agree to their own request.
+The seventh, [`toy_library/solution.yaml`](toy_library/solution.yaml), writes letters to everybody who is late.
 
 ## Start your own
 
@@ -84,6 +87,7 @@ process:
 | `remove` | takes one row away | `{in: TEAMS}` |
 | `approve` | a second person says yes | see below |
 | `export` | hands rows over in a file others can open | see below |
+| `send` | puts a letter in the outbox. A person sends it | see below |
 | `repeat` | does steps for each row of a table | see below |
 | `split` | spreads an amount over rows, one after another | see below |
 | `say` | tells what was done; always the last step | `"{title} is lent"` |
@@ -199,6 +203,31 @@ people:
 - Nothing is cut off to make it fit. The engine reads each row back before it writes it. When one value would come back different, the form is refused and there is no file.
 - It is done with the rest of the form: the file has what the steps above it did, and when a step below refuses, there is no file.
 - A case can hold it against an example the customer gave: `{do: GIVE_BOOKS, get: done, same as: old/BOOKS.DAT}`. How the lines end does not count.
+
+**A letter.** Mail cannot be taken back, so a form never sends any. `send` puts a letter in an outbox, and it goes when a person says so:
+
+```yaml
+    - send:
+        to: "{mail}"
+        subject: "{toy} is late"
+        text: |
+          Dear {name},
+
+          "{toy}" was due back on {due}.
+        else: "{name} has no mail address"
+```
+
+- `to` is one address, or one name that holds it. When it is empty, the form is refused with the sentence after `else`. Nothing can be added to a letter: it is plain text.
+- The letter is in `<name>/app/outbox`, as a text file you can read. It is there only when the whole form is done. Each letter has its own number.
+- In a subject, `"` becomes `'`, `%` becomes `percent` and `&` becomes `and`, because the engine's command does not take them. The text stays as you wrote it.
+- `-Send` shows the letters one by one, from whom, to whom, and every word, and asks each time. Only `y` sends. `x` puts a letter aside for good, and anything else leaves it waiting.
+- What went is in `outbox/sent`, with the day and the sender. When a try breaks off, the letter is called `.sending`. Nobody knows whether it went, so it is not tried again by itself.
+- The engine's own `SMTP SEND` takes it to the mail server. It wants a DotTalk++ member who may use `host.shell`, so `-Send` asks for your member name and password, and keeps neither.
+- Mail settings are `SMTP_USER` and `SMTP_PASS` (with `SMTP_HOST` when it is not Gmail), or on Windows the entry `x64base-gmail-smtp` in the Credential Manager,
+  the one the project's other mail uses. **Everybody who gets a letter sees that address as the sender.** Without settings, `-Send` only shows the letters.
+- Addresses at `example.com`, `.example` or `.test` are for examples. No letter is ever sent to one, and `-ToMe` is the way to try such a solution with real mail.
+- Cases never send. `letter: words` in a case says what must be in one: `{do: REMIND, get: done, letter: "Subject: Wooden train is late"}`.
+  The words of a letter may be on more lines than yours.
 
 **SQL, for what the words cannot say.** A step can be `run: UPDATE ...`, or `run: {run: UPDATE ..., rows: 3}` when it must change
 3 rows. `find` can take a whole SELECT, and `check: {no rows: SELECT ..., else: ...}` refuses when the SELECT finds a row. A form can also
@@ -337,7 +366,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - A page shows one list. The layout is always pages, buttons and a list.
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
 - `decide` looks at one comparison. For more than one, put a `decide` inside the other, or `total` the rows for which all of it is true.
-- `send` is not a word yet. `export` makes a file, and a person takes it from there.
+- `send` writes plain letters to one address each, and adds no file to them. `export` makes a file, and a person takes it from there.
 - `export` makes no Excel or SQLite file, and does not write into another database.
 - `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.
 - It has no sign-in of its own; `{me}` comes from the computer. Anyone who opens the app can change any kept row in its table, past the
@@ -349,6 +378,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - `solution_words.py`: the words, checked against the tables and turned into steps
 - `solution_import.py`: shows a customer's old file, and writes the map file by which the engine reads it
 - `solution_export.py`: writes the map file by which the engine writes a file for somebody else
+- `solution_send.py`: puts letters in the outbox, and goes through them with a person
 - `solution_diagrams.py`: draws the diagrams, in both views
 - `solution_work.py`: carries out the steps when a button is pressed
 - `test_solution.py`: mistakes that must be named, and rules that must go wrong when broken.
