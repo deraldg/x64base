@@ -20,17 +20,22 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 41,4,10,About this &menu,,help.menu,,Where this menu is kept and how to change it
 42,4,20,&About Cascade V2,,help.about,,The version of the app and the engine
 5,0,40,&Modules,,,,
-6,0,34,&Purchasing,,,,
-601,6,10,Ask for something to be bought...,,work.form,REQUEST,Writes a purchase request
-602,6,20,Approve a request and order it...,,work.form,APPROVE,"Makes a purchase order for each vendor, from the vendor we prefer for each item"
-603,6,30,Goods have come in...,,work.form,RECEIVE,Checks goods in against a line of an order
-604,6,40,Enter a vendor's invoice...,,work.form,INVOICE,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it"
-605,6,50,Pay a vendor...,,work.form,PAY,Writes down a payment and posts it
-7,0,35,&Supply chain,,,,
-701,7,10,Make a supply plan...,,work.form,PLAN,"Works out what to make and buy from the stock, the open orders and a forecast"
-702,7,20,Turn a planned order into a real one...,,work.form,ORDER,What we buy becomes a purchase order to the vendor we prefer
-703,7,30,Send goods to another warehouse...,,work.form,SEND,Takes the goods off one warehouse's stock
-704,7,40,Goods have arrived...,,work.form,ARRIVED,Puts all of a transfer on the shelves of the warehouse it was sent to
+6,0,34,Sa&les,,,,
+601,6,10,Take a customer's order...,,work.form,SELL,Writes an order at the customer's best price
+602,6,20,Send a customer's goods...,,work.form,SHIP,Takes the goods off the shelf and posts what they cost
+603,6,30,Invoice a customer...,,work.form,BILL,"Asks for what was shipped and not invoiced yet, and posts it"
+604,6,40,A customer has paid...,,work.form,PAID,Writes down what came in and posts it
+7,0,35,&Purchasing,,,,
+701,7,10,Ask for something to be bought...,,work.form,REQUEST,Writes a purchase request
+702,7,20,Approve a request and order it...,,work.form,APPROVE,"Makes a purchase order for each vendor, from the vendor we prefer for each item"
+703,7,30,Goods have come in...,,work.form,RECEIVE,Checks goods in against a line of an order
+704,7,40,Enter a vendor's invoice...,,work.form,INVOICE,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it"
+705,7,50,Pay a vendor...,,work.form,PAY,Writes down a payment and posts it
+8,0,36,&Supply chain,,,,
+801,8,10,Make a supply plan...,,work.form,PLAN,"Works out what to make and buy from the stock, the open orders and a forecast"
+802,8,20,Turn a planned order into a real one...,,work.form,ORDER,What we buy becomes a purchase order to the vendor we prefer
+803,8,30,Send goods to another warehouse...,,work.form,SEND,Takes the goods off one warehouse's stock
+804,8,40,Goods have arrived...,,work.form,ARRIVED,Puts all of a transfer on the shelves of the warehouse it was sent to
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
 52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices and returns (partly a stub)"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, purchase orders and what we owe"

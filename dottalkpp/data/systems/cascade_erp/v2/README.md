@@ -27,8 +27,8 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
-goods we accepted are worth, and what was invoiced and paid. **Entries in the books** has every entry line by line, and **Books and papers**
-puts what the books say of purchasing beside what its papers add up to: the difference must be 0.
+goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid. **Entries in the books** has every entry line by line, and **Books and papers**
+puts what the books say of purchasing and sales beside what their papers add up to: the difference must be 0.
 
 ## Supply chain
 
@@ -68,6 +68,23 @@ difference between an invoice and the goods. V1's own rows do not all agree: of 
 
     python gui/uidef/cascade_purchasing_test.py <dottalkpp>     every form on a copy, refusals too (about 10 seconds)
 
+## Sales
+
+The third one (2027-01-01). Its four steps are buttons on its tabs and rows of the **Sales** menu:
+
+1. **Take a customer's order**: up to three items, at the best price the price lists have for that customer and quantity. It refuses an
+   order that goes over the credit limit, unless "Take it anyway" is ticked.
+2. **Send a customer's goods**: all that is still to go, or a part of one line. Goods come from the shipping dock first and the main warehouse
+   next, or from the warehouse you name, and never from the quality hold. What is not on a shelf stays on the order.
+3. **Invoice a customer**: what was shipped and not invoiced yet, due by the customer's terms.
+4. **A customer has paid**: all or part. An order that is shipped, invoiced and paid is closed.
+
+The rules are in `scripts/cascade_sales.py`. What it does not do: work out sales tax, reserve stock for an order, take goods back, give a
+credit, take one payment for several invoices, or print the invoice. Quotes and returns are still stubs. V1 invoiced orders 1, 3 and 5 before they were
+shipped, so those have nothing to invoice when their goods leave.
+
+    python gui/uidef/cascade_sales_test.py <dottalkpp>     every form on a copy, refusals too (about 10 seconds)
+
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
 it: no form does a step with it, no rule checks it, and nothing is posted from it. Its
@@ -77,20 +94,25 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** Three steps of Purchasing post to the ledger, in the same commit as their papers (owner "v1 purchassing post", 2027-01-01):
+**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01) and three of Sales post to the ledger, in the same commit as their papers:
 
 | Step | Debit | Credit | How much |
 | --- | --- | --- | --- |
 | Goods have come in | 1200 Inventory | 2050 Goods Not Yet Invoiced | what we accepted, at the order's prices |
 | Enter a vendor's invoice | 2050 Goods Not Yet Invoiced | 2000 Accounts Payable | what the vendor asks |
 | Pay a vendor | 2000 Accounts Payable | 1000 Cash | what we pay |
+| Send a customer's goods | 5000 Cost of Goods Sold | 1200 Inventory | the goods at their standard cost |
+| Invoice a customer | 1100 Accounts Receivable | 4000 Sales Revenue | what we ask |
+| A customer has paid | 1000 Cash | 1100 Accounts Receivable | what came in |
 
 Each goes through `GLPOST()` of `scripts/cascade_erp_gl.dts`, so an entry balances, a closed month refuses it, and a refusal leaves the papers as they
 were. "Try it, save nothing" shows the entry. Finance has the entries, the months (2026 and 2027) and **Posting rules**, which say which account
-each kind of posting uses: change a row there, and the next step uses it. Only Purchasing posts so far.
+each kind of posting uses: change a row there, and the next step uses it. Only Purchasing and Sales post so far.
+Goods come in at the order's price and leave at standard cost, so where the two differ account 1200 keeps the difference: nothing settles it yet.
 
-V2 adds to V1's books account 2050 and one entry of March 31, 2026, `CATCH-UP`. V1's books have only some of its purchasing, and the entry
-adds the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. V1's invoices ask for more than its receiving
+V2 adds to V1's books account 2050 and two entries of March 31, 2026: `CATCH-UP` for purchasing and `CATCH-SALES` for sales. V1's books have only some of
+them, and the entries add the rest, worked out from V1's own rows, so that **Books and papers** agree from the start. `CATCH-SALES` also takes back the cost of V1's order 1, which was in the books
+before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.
 
 **Names.** Plain words of the trade, whoever else uses them: HR, production, material management.
@@ -99,7 +121,7 @@ No two-letter module codes, and no table or field named after another vendor's.
 **To change it:** edit `tools/cascade_erp/generate_modules.py`, which holds the whole map, then
 
     python tools/cascade_erp/generate_modules.py --engine <dottalkpp>
-    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the two tests above
+    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the three tests above
 
 Everything here but this page and `work/work.py` is written by the first line. A stub that something uses
 goes in its `BUILT`, and its input forms in `FORMS`.

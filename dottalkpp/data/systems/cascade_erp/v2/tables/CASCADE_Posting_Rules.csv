@@ -3,3 +3,6 @@ Rule_ID,Rule_Code,Used_For,Account_ID
 2,TO_INVOICE,"Goods we accepted, until the vendor's invoice comes",13
 3,PAYABLE,What we owe vendors,6
 4,CASH,Money we pay with,1
+5,RECEIVABLE,What customers owe us,2
+6,SALES,What we invoiced customers for,8
+7,COST,What the goods we shipped had cost us,9

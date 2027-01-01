@@ -23,3 +23,8 @@ Journal_ID,Entry_Date,Account_ID,Description,Debit,Credit,Source_Module,Source_R
 22,2026-03-31,13,V1's papers not in its books,4994.1,0,FINANCE,CATCH-UP,2026-03,1
 23,2026-03-31,6,V1's papers not in its books,0,7152.5,FINANCE,CATCH-UP,2026-03,1
 24,2026-03-31,1,V1's papers not in its books,0,1975.0,FINANCE,CATCH-UP,2026-03,1
+25,2026-03-31,2,V1's sales not in its books,2469.75,0,FINANCE,CATCH-SALES,2026-03,1
+26,2026-03-31,1,V1's sales not in its books,1798.25,0,FINANCE,CATCH-SALES,2026-03,1
+27,2026-03-31,8,V1's sales not in its books,0,4268.0,FINANCE,CATCH-SALES,2026-03,1
+28,2026-03-31,3,V1's sales not in its books,167.0,0,FINANCE,CATCH-SALES,2026-03,1
+29,2026-03-31,9,V1's sales not in its books,0,167.0,FINANCE,CATCH-SALES,2026-03,1
