@@ -8,7 +8,7 @@ LOCAL file_level = 3
 ? One(1, 2), RECNO()
 QUERY_ME = 1
 FUNCTION One(a)
-    RETURN a + file_level
+    RETURN a + file_levl
 ENDFUNC
 FUNCTION Upper(a)
 ENDFUNC

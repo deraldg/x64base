@@ -25,6 +25,7 @@ Each rule has a number (DL1, DL2 and so on) and a tag:
 | --- | --- |
 | [brief] | Stated in the approved design brief |
 | [inherited] | Already true of DotScript 1.0 or of the engine, and kept |
+| [ruled] | Decided by the owner on 2027-01-01, after the first draft |
 | [new] | Chosen here because the brief left it open. The ones that matter most are in section 15 for the owner |
 
 "Measured" means run on a Linux build of commit ffd3a77 (December 30, 2026).
@@ -95,10 +96,11 @@ property     := "PROPERTY" NAME "=" expr NEWLINE
 method       := "METHOD" NAME "(" [ names ] ")" NEWLINE block "ENDMETHOD" NEWLINE
 
 block        := { statement }
-statement    := local | print | if | foreach | for | while | walk | using
+statement    := local | public | print | if | foreach | for | while | walk | using
               | open | try | transaction | return | exit | continue | throw
               | do | sql | assign | call
 local        := "LOCAL" local_item { "," local_item } NEWLINE
+public       := "PUBLIC" local_item { "," local_item } NEWLINE
 local_item   := NAME [ "=" value ]
 print        := "?" [ args ] NEWLINE
 if           := "IF" expr NEWLINE block
@@ -153,8 +155,8 @@ ordinary name outside its own statement:
 ```reserved
 AND CATCH CLASS CONTINUE DELETE DO DOT ELSE ELSEIF ENDCLASS ENDFOR ENDFUNC
 ENDIF ENDMETHOD ENDQUERY ENDTRANSACTION ENDTRY ENDUSING ENDWALK ENDWHILE EXIT
-FALSE FOR FUNCTION IF INSERT IS LOCAL METHOD NOT NULL OPEN OR PARAMETERS QUERY
-REQUIRE RETURN SUPER THIS THROW TRANSACTION TRUE TRY UPDATE USING WALK WHILE
+FALSE FOR FUNCTION IF INSERT IS LOCAL METHOD NOT NULL OPEN OR PARAMETERS PUBLIC
+QUERY REQUIRE RETURN SUPER THIS THROW TRANSACTION TRUE TRY UPDATE USING WALK WHILE
 ```
 
 - **DL9 [new]** After a `.`, any word is allowed, reserved or not. A table with
@@ -206,14 +208,20 @@ REQUIRE RETURN SUPER THIS THROW TRANSACTION TRUE TRY UPDATE USING WALK WHILE
   Version 1 reads, compares and prints a date-time but does no arithmetic on it.
 - **DL22 [new]** `?` prints its values with one blank between them. `?` alone
   prints an empty line.
+- **DL105 [ruled]** How `?` prints a date is an option. The first of these that
+  is set wins [new]: `SET DATE` in the session, the person's date format, the
+  person's region, the app's region, the startup file, and the built-in
+  `2027-01-31`. It never changes a stored date or a date literal. Tests use the
+  built-in form. `SET DATE` (AIF-182) and regions are planned and not built, so
+  Dot starts with the built-in form.
 
 ### NULL
 
-- **DL23 [new]** Arithmetic or a comparison with NULL gives NULL. So
-  `x = NULL` is never true; write `x IS NULL`.
-- **DL24 [new]** `FALSE AND NULL` is false and `TRUE OR NULL` is true. Otherwise
+- **DL23 [ruled]** NULL works as in SQL. Arithmetic or a comparison with NULL
+  gives NULL. So `x = NULL` is never true; write `x IS NULL`.
+- **DL24 [ruled]** `FALSE AND NULL` is false and `TRUE OR NULL` is true. Otherwise
   NULL in `AND`, `OR` and `NOT` gives NULL.
-- **DL25 [new]** `IF`, `ELSEIF` and `WHILE` run only on true. NULL is not true.
+- **DL25 [ruled]** `IF`, `ELSEIF` and `WHILE` run only on true. NULL is not true.
   A condition that is neither logical nor NULL is `DOT_TYPE`.
 - **DL26 [inherited]** NULL is not blank. A blank C field is `""`. The result of
   a `LEFT JOIN` with no match is NULL.
@@ -252,17 +260,34 @@ start with one set of NULL rules in its expressions and its queries.
 
 ## 5. Variables and scope
 
-- **DL33 [brief]** A variable exists only after `LOCAL`, as a parameter, or as
-  the name in `FOR`, `FOR EACH`, `WALK`, `USING` or `CATCH`. Any other use of
-  the name is `DOT_NAME_UNKNOWN`, found by the check.
-- **DL34 [new]** A variable is seen from its declaration to the end of the
-  block it is in. Inside one function, a name may not be declared again while it
-  is still seen (`LOCAL_REDECLARED`).
-- **DL35 [brief]** A variable is private. A function or a script that is called
-  cannot see it.
-- **DL36 [new]** That includes a `LOCAL` at the top of the file. It belongs to
-  the top-level lines, and functions in the same file get values through their
-  parameters.
+- **DL33 [brief]** A variable exists only after `LOCAL` or `PUBLIC`, as a
+  parameter, or as the name in `FOR`, `FOR EACH`, `WALK`, `USING` or `CATCH`.
+  Any other use of the name is `DOT_NAME_UNKNOWN`, found by the check. A
+  misspelled name therefore never makes a new variable, local or global.
+- **DL34 [ruled]** Locals are strict, as in C and Pascal. A local is seen from
+  its declaration to the end of the block it is in, and nowhere else. Inside one
+  function, a name may not be declared again while it is still seen
+  (`LOCAL_REDECLARED`) [new].
+- **DL35 [ruled]** A function or script that is called never sees its caller's locals, as
+  it would with xBase `PRIVATE` or DotScript `LOCAL`.
+- **DL36 [ruled]** A `LOCAL` at the top of the file, outside any block, is a
+  file-level variable, as in C and Pascal. Every function and method in that
+  file may read it, and may change it [new]. The same goes for the names in
+  `PARAMETERS`. It is NULL in a function that runs before its line does.
+- **DL101 [ruled]** Globals are relaxed. `PUBLIC name` or `PUBLIC name = value`
+  makes a variable that every function and method of the whole program may read
+  and change, in all its files. The word `PUBLIC` is from xBase [new].
+- **DL102 [new]** `PUBLIC` may stand in any block, and the global is seen in the
+  whole program, also above that line and in files loaded with `REQUIRE`. It is
+  NULL until a line gives it a value. The same global may be declared more than
+  once: a value is assigned again, and no value changes nothing.
+- **DL103 [new]** A local or a parameter of a function may have the name of a
+  file-level variable or a global, and hides it while it is seen, as in C and
+  Pascal. One name cannot be both file-level and `PUBLIC`
+  (`LOCAL_REDECLARED`), and neither can a local that is seen.
+- **DL104 [new]** A global lasts as long as its program. Another program started
+  with `DO`, the dot prompt and DotScript do not see it, so values cross between
+  them only through `WITH`, as the brief says.
 - **DL37 [new]** `LOCAL x` with no value starts as NULL, each time the line runs.
 - **DL38 [brief]** A bare name is never a field. Fields are reached through an
   object, as `s.LNAME`.
@@ -328,7 +353,7 @@ DOT: <file>:<line>: error <id>: <message>
   unknown parent is `DOT_CLASS_PARENT`.
 - **DL55 [new]** `Name(args)` makes an object and then runs its method `INIT`
   with those arguments. Without an `INIT`, no arguments are allowed.
-- **DL56 [new]** `DATA` is what an object stores. Its starting value is worked
+- **DL56 [ruled]** `DATA` is what an object stores. Its starting value is worked
   out for each new object. Anyone may read it; only the object's own methods,
   through `THIS`, may change it (`DOT_READ_ONLY`).
 - **DL57 [brief]** `PROPERTY` is worked out each time it is read, and cannot be
@@ -478,17 +503,15 @@ DOT: <file>:<line>: error <id>: <message>
 | Shared parts, no syntax | `TREE ... LINK` (DL78) | The quantity has to come from somewhere |
 | `PROPERTY` only | `PROPERTY` and `DATA` (DL56) | One is worked out, the other is stored. One word for both would leave the reader guessing. `DATA` is Harbour's word |
 
-### Choices worth a second look
+### Choices
 
-None of these stops the work. Each can change before step 3 without loss.
-
-| # | Choice | Alternative |
+| # | Question | State |
 | --- | --- | --- |
-| 1 | No silent conversion (DL17) | Convert as DotScript does |
-| 2 | SQL rules for NULL (DL23 to DL25) | Treat NULL as blank |
-| 3 | Functions cannot see the file's own `LOCAL` (DL36) | Let them read it |
-| 4 | Only an object's own methods change its `DATA` (DL56) | Anyone may |
-| 5 | `?` prints a date as `2027-01-31` (section 4) | Follow `SET DATE` |
+| 1 | May Dot convert text and numbers silently? DL17 says no | Open. The owner is thinking about it |
+| 2 | NULL in a program | Ruled: the same as SQL (DL23 to DL25) |
+| 3 | Scope of variables | Ruled: "strict variable scoping like in c or pascal", "with a loosy goosy global policy" (DL33 to DL36, DL101 to DL104). "yes" to functions reading a variable declared at the top of the file. `PUBLIC` and its reach are proposals |
+| 4 | Who changes an object's `DATA` | Ruled: only its own methods (DL56) |
+| 5 | How `?` prints a date | Ruled: an option, by preference (DL105). The order is a proposal |
 
 ### The first engine change should be the first line
 
@@ -584,3 +607,4 @@ copied.
 ## Change log
 
 - 2027-01-01 PT: first draft for review.
+- 2027-01-01 PT: owner answers on NULL, scope, globals, `DATA` and dates.
