@@ -520,14 +520,29 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL86 [brief]** A transaction inside another is `DOT_TXN_NESTED`, also when
   the inner one is in a function that was called. The outer one then rolls back
   like after any error, unless a `TRY` inside it catches it.
-- **DL87 [brief]** `Save()` and `Delete()` inside a transaction belong to it.
+  One that someone began at the prompt with `BEGIN` counts as well.
+- **DL87 [brief]** `Save()` and `Delete()` inside a transaction belong to it. A new
+  row can be saved again and deleted inside it, and has no number until the commit;
+  afterwards the object shows it. After a rollback a row object keeps the values the
+  program gave it and is otherwise as it was before, so `Save()` can be tried again
+  [new].
 - **DL88 [new]** An `INSERT`, `UPDATE` or `DELETE` line outside a transaction
-  commits by itself.
+  commits by itself. Inside one, a statement that is refused undoes itself and
+  nothing else, so a program that catches the error can go on. A commit that is
+  refused, for example because another program uses a table, rolls everything back,
+  and `ENDTRANSACTION` throws the error.
 - **DL89 [new]** A `DO` that runs a `.dts` inside a transaction is refused with
   `DOT_CONTEXT`. A script may contain `COMMIT`, which would break DL85. This is
   the reason the brief left `COMMAND` out.
-- **DL90 [inherited]** A `SELECT` inside a transaction does not see its unsaved
-  changes. This is an engine gap in the brief, and the manual must say so.
+- **DL90 [inherited]** A `SELECT` inside a transaction sees its unsaved changes, and
+  no other program does. The brief called the opposite an engine gap; measured
+  2027-01-01, SQLSEL has closed it.
+- **DL112 [new]** A table is changed through one work area in a transaction. A
+  workspace that was opened inside it and whose tables it changes cannot close before
+  it ends (`DOT_TXN_WORKSPACE`), so such a `USING` goes around the transaction. If an
+  error leaves such a workspace and a `TRY` inside the transaction catches it, the
+  transaction is rolled back at once: every later statement that changes data, and
+  `ENDTRANSACTION`, throw `DOT_TXN_WORKSPACE`.
 
 ## 14. DO, REQUIRE and crossing between the languages
 
@@ -617,11 +632,10 @@ a `.prg` is checked.
 | Workspace classes: `INHERITS Workspace`, `TABLES`, `USING WORKSPACE c = Campus()`, `c.Tables(...)` | Runs |
 | Row classes: `FOR TABLE`, with `Find`, `All`, `New`, `Save` and `Delete` | Runs |
 | Trees: `TREE`, `WALK`, `Children()` | Runs |
-| `TRANSACTION`, and SQL statements that change data | Refused |
+| `TRANSACTION`, and `INSERT`, `UPDATE` and `DELETE` lines | Runs |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
-a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
-built yet is refused by the check with `DOT_NOT_BUILT`, and nothing in it runs.
+a Dot program with `DOT_NOT_AVAILABLE`.
 `?` prints a date in the built-in form of DL105, because the options above it
 are not in the engine yet. Two limits of queries today: every memo is copied,
 without the budget of DL68, and SQLSEL itself drops blanks at the
@@ -629,6 +643,10 @@ start of a text that the select list works out, as in `SELECT UPPER(:name)`.
 Two limits of row classes today: `Find` and `Save` read the whole table unless its
 key has an index, and a build that traces indexes (`DOTTALK_INDEX_TRACE`, on unless
 it is set to 0) prints a line for every row saved to an indexed table.
+Two limits of transactions today: at most 10,000 changed rows of one table
+(`DOTTALK_TABLE_BUFFER_MAX_CHANGES`), and a program that has a table open does not see
+rows that another running engine adds to it until it opens the table again or adds a
+row itself. The second holds for every `SELECT` in the engine.
 The code is in `src/dot`; the engine core is not changed.
 
 ## 16. Error ids
@@ -666,6 +684,7 @@ that raises them is built:
 | `DOT_ROW_CHANGED` | run | `This row of {table} was changed or deleted since it was read. Nothing was written.` |
 | `DOT_CLOSED` | run | `{name} belongs to a workspace that is closed.` |
 | `DOT_TXN_NESTED` | both | `A transaction is already open.` |
+| `DOT_TXN_WORKSPACE` | run | `Workspace {name} cannot be closed: a transaction that is still open writes to its tables.` |
 | `DOT_CROSSING` | run | `{what} cannot be passed between Dot and DotScript.` |
 | `DOT_THROWN` | run | `{text}` |
 | `DOT_FUNCTION` | run | `{name} failed: {reason}.` |
@@ -679,7 +698,6 @@ that raises them is built:
 | `DOT_FILE_LIMIT` | run | `{file} cannot start: {limit} programs and scripts are running inside each other already.` |
 | `DOT_TABLE_NOT_OPEN` | run | `{table} is not open in workspace {name}.` |
 | `DOT_TABLE_NO_KEY` | run | `{table} has no primary key, and a class over a table needs one.` |
-| `DOT_NOT_BUILT` | check | `{word} is part of Dot, and this build does not include it yet.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
 | `TREE_DEPTH` | run | `The tree is deeper than the limit of {limit}.` |
 
@@ -750,3 +768,6 @@ copied.
   `DOT_ROW_CHANGED`, and details in DL61, DL62 and DL63.
 - 2027-01-01 PT: added while building trees: details in DL77, DL80, DL82, DL83 and
   DL84, and `Count` of an array in DL30.
+- 2027-01-01 PT: added while building transactions: DL112 with `DOT_TXN_WORKSPACE`, and
+  details in DL86, DL87 and DL88. DL90 now says what the engine does. Nothing is refused
+  as not built any more, so `DOT_NOT_BUILT` is gone.

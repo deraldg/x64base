@@ -13,13 +13,13 @@
 #include "dot/dot_query.hpp"
 #include "dot/dot_table.hpp"
 #include "dot/dot_syntax.hpp"
+#include "dot/dot_transaction.hpp"
 #include "dot/dot_tree.hpp"
 
 #include "cli/command_output.hpp"
 #include "cli/dot_program_header.hpp"
 #include "cli/dotscript_frames.hpp"
 #include "cli/dotscript_functions.hpp"
-#include "cli/sqlsel_statement.hpp"
 #include "xbase_error_codes.hpp"
 #include "xbase_error_context.hpp"
 
@@ -50,8 +50,9 @@ enum class Op {
     Find, All, NewRow, OwnRow,                  // a class over a table; OwnRow: SUPER.Save() and SUPER.Delete()
     Print, Throw,
     StartFor, TestFor, StepFor, StartEach, NextEach, StartWalk, NextWalk,
-    Try, Query, Using, UsingClass, OpenTable, Do,
-    Leave                     // the end of a TRY or USING block
+    Try, Query, Sql, Transaction, Using, UsingClass, OpenTable, Do,
+    Commit,                   // the end of a TRANSACTION
+    Leave                     // out of `a` blocks
 };
 
 struct Instruction {
@@ -344,7 +345,7 @@ private:
         }
         case K::Exit: case K::Continue: {
             Loop& loop = loops_.back();
-            for (int i = loop.blocks; i < blocks_; ++i) emit(Op::Leave);
+            if (blocks_ > loop.blocks) emit(Op::Leave, blocks_ - loop.blocks);
             (n.kind == K::Exit ? loop.exits : loop.continues).push_back(emit(Op::Jump));
             break;
         }
@@ -353,7 +354,7 @@ private:
             ++blocks_;
             block(*n.kids[0]);
             --blocks_;
-            emit(Op::Leave);
+            emit(Op::Leave, 1);
             const std::size_t done = emit(Op::Jump);
             aim(handler);
             block(*n.kids[1]);
@@ -375,7 +376,20 @@ private:
             ++blocks_;
             block(*n.kids.back());
             --blocks_;
-            emit(Op::Leave);
+            emit(Op::Leave, 1);
+            break;
+        case K::Transaction:
+            emit(Op::Transaction);
+            ++blocks_;
+            block(*n.kids[0]);
+            --blocks_;
+            line_ = n.slot;
+            emit(Op::Commit);
+            break;
+        case K::Sql:
+            values(n);
+            out_.queries.push_back(n.names);
+            emit(Op::Sql, static_cast<int>(out_.queries.size()) - 1, count(n));
             break;
         case K::Open: for (const auto& table : n.names) emit(Op::OpenTable, name(table)); break;
         case K::Return:
@@ -675,14 +689,13 @@ public:
 
     ~Machine()
     {
-        leave_blocks(0);
+        unwind(0);
         // Globals last as long as their program (DL104). An object may outlive it, if
         // the caller got it; its methods then find them NULL.
         frames_.clear();
         let_go(std::move(stack_));
         empty(*module_);
-        if (!sqlsel::transaction_active())
-            for (auto at = opened_.rbegin(); at != opened_.rend(); ++at) cli::temporary_workspace::close_table(at->first, at->second);
+        for (auto at = opened_.rbegin(); at != opened_.rend(); ++at) transaction::close_table(at->first, at->second);
         running_.erase(std::find(running_.begin(), running_.end(), this));
         if (running_.empty()) drop_unreachable();
     }
@@ -696,7 +709,9 @@ public:
             } catch (Error& e) {
                 if (e.line == 0) e.line = line_;
                 if (e.file.empty()) e.file = frames_.back().routine->file;
-                while (!blocks_.empty() && !blocks_.back().is_try()) leave_block();
+                std::size_t keep = blocks_.size();
+                while (keep > 0 && !blocks_[keep - 1].is_try()) --keep;
+                unwind(keep);
                 if (blocks_.empty()) throw;
                 const Block h = blocks_.back();
                 blocks_.pop_back();
@@ -711,14 +726,15 @@ public:
 private:
     // `fills`: the result of this call becomes the object of a row in a tree.
     struct Frame { const Routine* routine; std::size_t next, base, calls; ModuleRef module; InstanceRef self; TreeNodeRef fills = nullptr; };
-    // An open TRY or USING block. For TRY: where CATCH starts, and its variable.
+    // An open TRY, USING or TRANSACTION block. For TRY: where CATCH starts, and its variable.
     // For a method of a workspace class that runs while another one is current: the way back.
     struct Block {
         std::size_t frame, height, at;
         int slot;
         std::shared_ptr<WorkspaceObject> workspace;
         std::optional<cli::temporary_workspace::Entered> back;
-        bool is_try() const { return !workspace && !back; }
+        bool transaction = false;
+        bool is_try() const { return !workspace && !back && !transaction; }
     };
 
     const ModuleRef module_;
@@ -733,16 +749,25 @@ private:
     std::vector<std::pair<std::uint64_t, std::string>> opened_;   // tables that a class opened, and their workspaces
     int line_ = 0;
 
-    void leave_block()
+    // Leaves every block after the first `keep`, innermost first. A transaction among
+    // them is rolled back before that, so the workspaces inside it can close.
+    void leave_blocks(std::size_t keep)
     {
-        if (blocks_.back().workspace) blocks_.back().workspace->close();
-        if (blocks_.back().back) cli::temporary_workspace::go_back(*blocks_.back().back);
-        blocks_.pop_back();
+        if (std::any_of(blocks_.begin() + static_cast<std::ptrdiff_t>(keep), blocks_.end(), [](const Block& b) { return b.transaction; })) transaction::rollback();
+        while (blocks_.size() > keep) {
+            if (blocks_.back().workspace) blocks_.back().workspace->close();
+            if (blocks_.back().back) cli::temporary_workspace::go_back(*blocks_.back().back);
+            blocks_.pop_back();
+        }
     }
-    // Leaves every block that was opened in frame `frame` or above, innermost first.
-    void leave_blocks(std::size_t frame)
+    // The same after an error. A workspace with changes of a transaction further out
+    // cannot stay, so that transaction is lost.
+    void unwind(std::size_t keep)
     {
-        while (!blocks_.empty() && blocks_.back().frame >= frame) leave_block();
+        try { leave_blocks(keep); } catch (const Error& e) {
+            transaction::give_up(e);
+            leave_blocks(keep);
+        }
     }
 
     Value pop()
@@ -1166,10 +1191,12 @@ private:
         case Op::CallBuiltin: { const std::vector<Value> args = pop(i.b); push(call_builtin(name(i.a), args)); break; }
         case Op::Return: {
             Value v = pop();
+            std::size_t keep = blocks_.size();
+            while (keep > 0 && blocks_[keep - 1].frame + 1 >= frames_.size()) --keep;
+            leave_blocks(keep);
             const TreeNodeRef fills = std::move(frame.fills);
             stack_.resize(frame.base);
             frames_.pop_back();
-            leave_blocks(frames_.size());
             if (fills) fills->object = std::get<ObjectRef>(v);
             else if (!frames_.empty()) push(std::move(v));
             break;
@@ -1262,6 +1289,12 @@ private:
         }
         case Op::Try: blocks_.push_back({frames_.size() - 1, stack_.size(), static_cast<std::size_t>(i.b), i.a, nullptr, {}}); break;
         case Op::Query: { const std::vector<Value> v = pop(i.b); push(run_query(program().queries[static_cast<std::size_t>(i.a)], v)); break; }
+        case Op::Sql: { const std::vector<Value> v = pop(i.b); transaction::run_line(program().queries[static_cast<std::size_t>(i.a)], v); break; }
+        case Op::Transaction:
+            transaction::begin();
+            blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, nullptr, {}, true});
+            break;
+        case Op::Commit: transaction::commit(); blocks_.pop_back(); break;
         case Op::Using: {
             std::shared_ptr<WorkspaceObject> parent;
             if (i.space == Space::Local) {
@@ -1281,7 +1314,7 @@ private:
             break;
         }
         case Op::OpenTable: open_table(name(i.a)); break;
-        case Op::Leave: leave_block(); break;
+        case Op::Leave: leave_blocks(blocks_.size() - static_cast<std::size_t>(i.a)); break;
         }
     }
 };
