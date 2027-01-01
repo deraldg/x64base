@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today at Cascade</title>
+<meta name="claude:search" content="The work of one day at a fictional manufacturer, December 9, 2026: deliveries, shipments, work orders, invoices, payments and bills as a to-do list. Each job shows the stock, papers and ledger entry it will change, and a button that does it. Also known as a worklist or task inbox in an ERP.">
+<link rel="stylesheet" href="screens.css">
+<link rel="stylesheet" href="today.css">
+</head>
+<body>
+<header id="top"><strong class="brand">Cascade Precision Mfg</strong><span id="date"></span><button id="next" type="button" hidden>Go to the next workday</button></header>
+<main id="main" tabindex="-1"><div class="wide">
+  <h1 id="head">Reading the tables</h1>
+  <p class="lead" id="news"></p>
+  <div id="desk"></div>
+  <section id="later" hidden><h2>Has to wait</h2><ul id="waits"></ul></section>
+  <section><h2 id="posted">Posted today</h2><div class="sheet"><ol id="done"></ol></div></section>
+</div></main>
+<dialog id="look" aria-labelledby="what"></dialog>
+<p id="word" role="status"></p>
+<p id="fine">Cascade Precision Mfg and its orders are made up. <span id="read"></span></p>
+<script src="today.js"></script>
+</body>
+</html>

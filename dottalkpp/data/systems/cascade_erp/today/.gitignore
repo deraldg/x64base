@@ -1,0 +1,4 @@
+# everything scripts/cascade_today.py writes; --new makes it again
+data/
+data.old-*/
+cascade_tape_*/
