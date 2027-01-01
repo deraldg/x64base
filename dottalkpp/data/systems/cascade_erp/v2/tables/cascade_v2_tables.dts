@@ -662,6 +662,21 @@ USE CASCADE_v_Planned_Orders NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Planned_Orders.display.json TO CASCADE_v_Planned_Orders.dbf
 
+DDL CREATE DBF X64 CASCADE_v_PO_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_PO_Lines.schema.json
+USE CASCADE_v_PO_Lines NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_PO_Lines.display.json TO CASCADE_v_PO_Lines.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Request_Lines.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Request_Lines.schema.json
+USE CASCADE_v_Request_Lines NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Request_Lines.display.json TO CASCADE_v_Request_Lines.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Order_Match.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Order_Match.schema.json
+USE CASCADE_v_Order_Match NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Order_Match.display.json TO CASCADE_v_Order_Match.dbf
+
 DDL CREATE DBF X64 CASCADE_v_Supply_Outlook.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Supply_Outlook.schema.json
 USE CASCADE_v_Supply_Outlook NOINDEX
 CLOSE ALL

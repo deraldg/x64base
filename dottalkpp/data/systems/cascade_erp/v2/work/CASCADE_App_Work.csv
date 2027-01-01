@@ -1,4 +1,37 @@
 Form_ID,Ordinal,Field,Caption,Kind,Choices,Take,Preset,Needed,Help
+REQUEST,0,,Ask for something to be bought,,,,Ask for it,,"Writes a purchase request. Somebody else approves it, and then it is ordered."
+REQUEST,10,WHO,Who asks,choice,C_People,,,Y,
+REQUEST,20,PART1,What,choice,C_Bought,,,Y,
+REQUEST,30,QTY1,How many,number,,,,Y,
+REQUEST,40,PART2,And,choice,C_Bought,,,,
+REQUEST,50,QTY2,How many,number,,,,,
+REQUEST,60,PART3,And,choice,C_Bought,,,,
+REQUEST,70,QTY3,How many,number,,,,,
+REQUEST,80,NEEDED,Needed by,date,,,,,
+REQUEST,90,DAY,Day,date,,,,Y,
+APPROVE,0,,Approve a request and order it,,,,Order it,,"Makes a purchase order for each vendor, from the vendor we prefer for each item."
+APPROVE,10,REQUEST,Request,choice,C_Requests,Request_ID,,Y,
+APPROVE,20,WHO,Who approves it,choice,C_People,,,Y,Not the one who asked
+APPROVE,30,DAY,Day,date,,,,,Leave it empty for the day it was asked for
+RECEIVE,0,,Goods have come in,,,,They are here,,Checks goods in against a line of an order. What is accepted goes on the shelf.
+RECEIVE,10,LINE,Order line,choice,C_To_Come,POLine_ID,,Y,
+RECEIVE,20,QTY,How many came,number,,,,,Leave it empty for all that is still to come
+RECEIVE,30,REJECTED,"Of those, rejected",number,,,,,They do not go on the shelf
+RECEIVE,40,INSPECTOR,Inspected by,choice,C_People,,,,
+RECEIVE,50,PLACE,Warehouse,choice,C_Warehouses,,,,Leave it empty for the main one
+RECEIVE,60,DAY,Day,date,,,,,Leave it empty for the day they were expected
+INVOICE,0,,Enter a vendor's invoice,,,,Enter it,,"Writes down what a vendor asks for an order, and compares it with the goods we accepted."
+INVOICE,10,PO,Order,choice,C_Orders,PO_ID,,Y,
+INVOICE,20,NUMBER,Their number,text,,,,Y,As it is on the invoice
+INVOICE,30,AMOUNT,Dollars,number,,,,Y,
+INVOICE,40,DAY,Date on it,date,,,,Y,
+PAY,0,,Pay a vendor,,,,It is paid,,"Writes down a payment. It sends no money, and refuses to pay for goods that did not come."
+PAY,10,INVOICE,Invoice,choice,C_Owed,AP_Invoice_ID,,Y,
+PAY,20,AMOUNT,Dollars,number,,,,,Leave it empty for all that is left
+PAY,30,METHOD,How,choice,C_Methods,,,,Leave it empty for a check
+PAY,40,NUMBER,Its number,text,,,,,Leave it empty for the next one
+PAY,50,DAY,Day,date,,,,,Leave it empty for the day it is due
+PAY,60,ANYWAY,Pay it anyway,check,,,,,Also when it is more than the goods we accepted are worth
 PLAN,0,,Make a supply plan,,,,Make the plan,,"Works out what to make and buy from the stock, the open orders and a forecast. Nothing is ordered yet."
 PLAN,10,FORECAST,Forecast,choice,C_Forecasts,Forecast_ID,,Y,
 PLAN,20,DAY,First day,date,,,,,Leave it empty for the forecast's first day

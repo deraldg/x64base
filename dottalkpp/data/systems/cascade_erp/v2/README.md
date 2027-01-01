@@ -12,7 +12,7 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Module | Works on | Stubs |
 | --- | --- | --- |
 | Sales | customers, orders, shipments, invoices, payments, prices | quotes, returns |
-| Purchasing | vendors, purchase orders, receiving, invoices, payments | purchase requests |
+| Purchasing | purchase requests, vendors, purchase orders, receiving, invoices, payments | |
 | Material management | items, warehouses, stock levels, movements | bins, lots, serial numbers, stock counts |
 | Supply chain | forecasts, supply plans, planned orders, stock transfers, carriers, loads, and the orders and stock of the others | |
 | Production | bills of material, work centers, routings, work orders | shop schedule, engineering changes |
@@ -26,7 +26,8 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Company setup | | companies, sites, currencies, exchange rates |
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
-is on hand, coming, asked for and planned.
+is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
+goods we accepted are worth, and what was invoiced and paid.
 
 ## Supply chain
 
@@ -48,6 +49,24 @@ the plan again, and see what moves.
 
     python gui/uidef/cascade_supply_test.py <dottalkpp>     its rules, and every form on a copy (about 5 seconds)
 
+## Purchasing
+
+The second one (owner "next", 2026-12-31). Its five steps are buttons on its tabs and rows of the **Purchasing** menu:
+
+1. **Ask for something to be bought**: anybody can, for up to three items.
+2. **Approve a request and order it**: somebody else does. It becomes a purchase order for each vendor.
+3. **Goods have come in**: against a line of any open order, those of a supply plan too. What is accepted goes on the shelf;
+   what is rejected does not. Part of a line can come, and the rest later.
+4. **Enter a vendor's invoice**: for an order, due by the vendor's terms, compared with the goods we accepted.
+5. **Pay a vendor**: all or part. It refuses to pay for goods that did not come, unless "Pay it anyway" is ticked.
+
+The rules are in `scripts/cascade_purchasing.py`. What it does not do: limit what a person may approve, send a rejected part
+back or ask the vendor for a credit, take in something nobody ordered, pay several invoices with one check, send money, or write in the
+books. V1's own rows do not all agree: of the order lines it says were received, 10 and 12 have no receiving row, so
+"Orders and invoices" shows their goods as not accepted.
+
+    python gui/uidef/cascade_purchasing_test.py <dottalkpp>     every form on a copy, refusals too (about 10 seconds)
+
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
 it: no form does a step with it, no rule checks it, and nothing is posted from it. Its
@@ -66,7 +85,7 @@ No two-letter module codes, and no table or field named after another vendor's.
 **To change it:** edit `tools/cascade_erp/generate_modules.py`, which holds the whole map, then
 
     python tools/cascade_erp/generate_modules.py --engine <dottalkpp>
-    python gui/uidef/cascade_modules_test.py <dottalkpp>
+    python gui/uidef/cascade_modules_test.py <dottalkpp>     and the two tests above
 
 Everything here but this page and `work/work.py` is written by the first line. A stub that something uses
 goes in its `BUILT`, and its input forms in `FORMS`.

@@ -20,9 +20,9 @@ from V1's own schemas and CSV rows, plus the stub tables below.
 
 A STUB is an empty table with its key and its links, a tab that shows it, and nothing
 else: no form, no rule, no posting. A table stops being a stub when something uses it:
-then its name goes in BUILT. Supply chain is the first module that got there (owner
-"continue" 2026-12-31): its rules are systems/cascade_erp/scripts/cascade_supply.py, and
-its input forms are FORMS below.
+then its name goes in BUILT. Supply chain got there first (owner "continue" 2026-12-31),
+then Purchasing ("next", the same day): their rules are cascade_supply.py and
+cascade_purchasing.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
 
 NAMES. Plain words of the trade: Human resources (HR), Material management, Production.
 No module codes (two-letter short names), and no table or field named after another
@@ -128,7 +128,7 @@ STUBS = [
 ]
 
 # The tables of STUBS that something uses by now. Their rows here are samples, made up for this app.
-BUILT = {"Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads"}
+BUILT = {"Purchase_Requests", "Request_Lines", "Forecasts", "Forecast_Lines", "Supply_Plans", "Planned_Orders", "Stock_Transfers", "Transfer_Lines", "Carriers", "Loads"}
 _MONTHS = ("2026-04", "2026-05", "2026-06")
 ROWS = {
     "Forecasts": [[1, "Spring 2026", "2026-04-01", "2026-06-30", "ACTIVE"]],
@@ -155,6 +155,23 @@ VIEWS = {
         ("Days_Late", "n", "Days late"), ("Needed_For", "c24", "Needed for"), ("Vendor_Name", "c40", "Vendor"), ("Order_Number", "c12", "Became order")],
         "SELECT o.Plan_ID, o.Planned_Order_ID, o.Status, o.Make_Or_Buy, i.SKU, i.Description, o.Qty_Planned, o.Start_Date, o.Due_Date, o.Needed_By, o.Days_Late, o.Needed_For, v.Vendor_Name, "
         "o.Order_Number FROM CASCADE_Planned_Orders o JOIN CASCADE_Items i ON i.Item_ID = o.Item_ID LEFT JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID ORDER BY Planned_Order_ID"),
+    "v_PO_Lines": ("What is on an order, with names, and what is still to come", [
+        ("POLine_ID", "key", "Line ID"), ("PO_ID", "key", "PO ID"), ("Item_ID", "key", "Item ID"), ("PO_Number", "c9", "Order"), ("Line_Number", "n", "Line"), ("SKU", "c13", "SKU"), ("Description", "c28", "Description"),
+        ("Qty_Ordered", "qty", "Ordered"), ("Qty_Received", "qty", "Received"), ("To_Come", "qty", "Still to come"), ("Unit_Price", "money", "Unit price"), ("Line_Total", "money", "Line total")],
+        "SELECT l.POLine_ID, l.PO_ID, l.Item_ID, o.PO_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Ordered, l.Qty_Received, l.Qty_Ordered - l.Qty_Received AS To_Come, l.Unit_Price, l.Line_Total "
+        "FROM CASCADE_PO_Lines l JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID ORDER BY POLine_ID"),
+    "v_Request_Lines": ("What was asked for, with names, and the order it is on", [
+        ("Request_Line_ID", "key", "Line ID"), ("Request_ID", "key", "Request ID"), ("PO_ID", "key", "PO ID"), ("Request_Number", "c20", "Request"), ("Line_Number", "n", "Line"), ("SKU", "c13", "SKU"),
+        ("Description", "c28", "Description"), ("Qty_Requested", "qty", "How many"), ("PO_Number", "c9", "On order")],
+        "SELECT l.Request_Line_ID, l.Request_ID, l.PO_ID, r.Request_Number, l.Line_Number, i.SKU, i.Description, l.Qty_Requested, o.PO_Number FROM CASCADE_Request_Lines l "
+        "JOIN CASCADE_Purchase_Requests r ON r.Request_ID = l.Request_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID LEFT JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID ORDER BY Request_Line_ID"),
+    "v_Order_Match": ("Each purchase order: what was ordered, accepted, invoiced and paid, in dollars", [
+        ("PO_Number", "c9", "Order"), ("Vendor_Name", "c40", "Vendor"), ("Status", "c8", "Status"), ("Ordered", "money", "Ordered"), ("Accepted", "money", "Goods accepted"), ("Invoiced", "money", "Invoiced"),
+        ("Paid", "money", "Paid"), ("Over", "money", "Invoiced over accepted")],
+        "SELECT o.PO_Number, v.Vendor_Name, o.Status, o.Total_Amount AS Ordered, COALESCE(r.Q, 0) AS Accepted, COALESCE(a.Q, 0) AS Invoiced, COALESCE(a.P, 0) AS Paid, COALESCE(a.Q, 0) - COALESCE(r.Q, 0) AS Over "
+        "FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID "
+        "LEFT JOIN (SELECT x.PO_ID, SUM(x.Qty_Accepted * l.Unit_Price) AS Q FROM CASCADE_Receiving x JOIN CASCADE_PO_Lines l ON l.POLine_ID = x.POLine_ID GROUP BY x.PO_ID) r ON r.PO_ID = o.PO_ID "
+        "LEFT JOIN (SELECT PO_ID, SUM(Total_Amount) AS Q, SUM(Amount_Paid) AS P FROM CASCADE_AP_Invoices GROUP BY PO_ID) a ON a.PO_ID = o.PO_ID WHERE o.Status <> 'DRAFT' ORDER BY PO_Number"),
     "v_Supply_Outlook": ("What we have, what is coming and what is asked for", [
         ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Usable", "qty", "On hand, not on hold"), ("Buying", "qty", "On purchase orders"), ("Making", "qty", "On work orders"),
         ("Sold", "qty", "Asked for by customers"), ("Planned", "qty", "Planned, not ordered yet"), ("Reorder_Point", "qty", "Reorder point")],
@@ -167,9 +184,19 @@ VIEWS = {
         "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Planned", "CASCADE_Planned_Orders x JOIN CASCADE_Supply_Plans h ON h.Plan_ID = x.Plan_ID WHERE h.Status = 'CURRENT' AND x.Status = 'PLANNED'") + " n ON n.Item_ID = i.Item_ID "
         "WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU"),
 }
-SHOWN_AS = {t: "v_" + t for t in ("Supply_Plans", "Planned_Orders")}      # a table whose lists are shown through a view
+SHOWN_AS = {t: "v_" + t for t in ("Supply_Plans", "Planned_Orders", "PO_Lines", "Request_Lines")}      # a table whose lists are shown through a view
 # What a box on an input form offers: the first column is the value, the others are what is read.
 CHOICES = {
+    "C_People": "SELECT CAST(Employee_ID AS INT) AS Employee_ID, First_Name || ' ' || Last_Name AS Name, Position FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Name",
+    "C_Bought": "SELECT CAST(Item_ID AS INT) AS Item_ID, SKU, Description FROM CASCADE_Items WHERE Item_Type IN ('RAW', 'MRO') ORDER BY SKU",
+    "C_Requests": "SELECT CAST(r.Request_ID AS INT) AS Request_ID, r.Request_Number, e.First_Name || ' ' || e.Last_Name AS Name FROM CASCADE_Purchase_Requests r "
+                  "JOIN CASCADE_Employees e ON e.Employee_ID = r.Employee_ID WHERE r.Status = 'OPEN' ORDER BY Request_ID",
+    "C_To_Come": "SELECT CAST(l.POLine_ID AS INT) AS POLine_ID, o.PO_Number, i.SKU, CAST(l.Qty_Ordered - l.Qty_Received AS INT) || ' to come' AS Left_Over FROM CASCADE_PO_Lines l "
+                 "JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Qty_Ordered > l.Qty_Received AND o.Status IN ('SENT', 'PARTIAL') ORDER BY POLine_ID",
+    "C_Orders": "SELECT CAST(o.PO_ID AS INT) AS PO_ID, o.PO_Number, v.Vendor_Name FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID WHERE o.Status NOT IN ('DRAFT', 'CANCELLED') ORDER BY PO_ID DESC",
+    "C_Owed": "SELECT CAST(i.AP_Invoice_ID AS INT) AS AP_Invoice_ID, i.Invoice_Number, v.Vendor_Name, i.Due_Date FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID "
+              "WHERE i.Status <> 'PAID' ORDER BY Due_Date",
+    "C_Methods": "SELECT DISTINCT Method FROM CASCADE_AP_Payments ORDER BY Method",
     "C_Forecasts": "SELECT CAST(Forecast_ID AS INT) AS Forecast_ID, Forecast_Name, From_Date FROM CASCADE_Forecasts WHERE Status = 'ACTIVE' ORDER BY Forecast_ID",
     "C_Planned": "SELECT CAST(o.Planned_Order_ID AS INT) AS Planned_Order_ID, CAST(o.Planned_Order_ID AS INT) || ' ' || o.Make_Or_Buy AS What, CAST(o.Qty_Planned AS INT) || ' of ' || i.SKU AS Goods, o.Start_Date "
                  "FROM CASCADE_Planned_Orders o JOIN CASCADE_Supply_Plans p ON p.Plan_ID = o.Plan_ID JOIN CASCADE_Items i ON i.Item_ID = o.Item_ID "
@@ -183,6 +210,24 @@ CHOICES = {
 # The input forms. A form: (title, its button, the button that opens it, what it does, on which masters' tabs,
 # [(field, caption, kind, choices, take, preset, needed, help)]). work.py beside them does the step.
 FORMS = {
+    "REQUEST": ("Ask for something to be bought", "Ask for it", "Ask for something", "Writes a purchase request. Somebody else approves it, and then it is ordered.", ["Purchase_Requests"], [
+        ("WHO", "Who asks", "choice", "C_People", "", "", "Y", ""), ("PART1", "What", "choice", "C_Bought", "", "", "Y", ""), ("QTY1", "How many", "number", "", "", "", "Y", ""),
+        ("PART2", "And", "choice", "C_Bought", "", "", "", ""), ("QTY2", "How many", "number", "", "", "", "", ""), ("PART3", "And", "choice", "C_Bought", "", "", "", ""), ("QTY3", "How many", "number", "", "", "", "", ""),
+        ("NEEDED", "Needed by", "date", "", "", "", "", ""), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "APPROVE": ("Approve a request and order it", "Order it", "Approve and order", "Makes a purchase order for each vendor, from the vendor we prefer for each item.", ["Purchase_Requests"], [
+        ("REQUEST", "Request", "choice", "C_Requests", "Request_ID", "", "Y", ""), ("WHO", "Who approves it", "choice", "C_People", "", "", "Y", "Not the one who asked"),
+        ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it was asked for")]),
+    "RECEIVE": ("Goods have come in", "They are here", "Receive goods", "Checks goods in against a line of an order. What is accepted goes on the shelf.", ["Purchase_Orders"], [
+        ("LINE", "Order line", "choice", "C_To_Come", "POLine_ID", "", "Y", ""), ("QTY", "How many came", "number", "", "", "", "", "Leave it empty for all that is still to come"),
+        ("REJECTED", "Of those, rejected", "number", "", "", "", "", "They do not go on the shelf"), ("INSPECTOR", "Inspected by", "choice", "C_People", "", "", "", ""),
+        ("PLACE", "Warehouse", "choice", "C_Warehouses", "", "", "", "Leave it empty for the main one"), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day they were expected")]),
+    "INVOICE": ("Enter a vendor's invoice", "Enter it", "Enter the invoice", "Writes down what a vendor asks for an order, and compares it with the goods we accepted.", ["Purchase_Orders"], [
+        ("PO", "Order", "choice", "C_Orders", "PO_ID", "", "Y", ""), ("NUMBER", "Their number", "text", "", "", "", "Y", "As it is on the invoice"), ("AMOUNT", "Dollars", "number", "", "", "", "Y", ""),
+        ("DAY", "Date on it", "date", "", "", "", "Y", "")]),
+    "PAY": ("Pay a vendor", "It is paid", "Pay it", "Writes down a payment. It sends no money, and refuses to pay for goods that did not come.", ["AP_Invoices"], [
+        ("INVOICE", "Invoice", "choice", "C_Owed", "AP_Invoice_ID", "", "Y", ""), ("AMOUNT", "Dollars", "number", "", "", "", "", "Leave it empty for all that is left"),
+        ("METHOD", "How", "choice", "C_Methods", "", "", "", "Leave it empty for a check"), ("NUMBER", "Its number", "text", "", "", "", "", "Leave it empty for the next one"),
+        ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day it is due"), ("ANYWAY", "Pay it anyway", "check", "", "", "", "", "Also when it is more than the goods we accepted are worth")]),
     "PLAN": ("Make a supply plan", "Make the plan", "Make a supply plan", "Works out what to make and buy from the stock, the open orders and a forecast. Nothing is ordered yet.", ["Forecasts", "Supply_Plans"], [
         ("FORECAST", "Forecast", "choice", "C_Forecasts", "Forecast_ID", "", "Y", ""), ("DAY", "First day", "date", "", "", "", "", "Leave it empty for the forecast's first day"),
         ("AHEAD", "Days ahead", "number", "", "", "", "", "Leave it empty to plan to the end of the forecast"), ("NAME", "Name", "text", "", "", "", "", "Leave it empty for its first day")]),
@@ -197,6 +242,8 @@ FORMS = {
     "ARRIVED": ("Goods have arrived", "They are here", "They have arrived", "Puts all of a transfer on the shelves of the warehouse it was sent to.", ["Stock_Transfers"], [
         ("TRANSFER", "Transfer", "choice", "C_On_The_Way", "Transfer_ID", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "", "Leave it empty for the day they were expected")]),
 }
+
+MENUS = [("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"])]
 
 # (screen id, caption, what it does, [(master, [children])]). A screen id is fixed once shipped.
 MODULES = [
@@ -336,7 +383,7 @@ def check_map():
     if set(STUB) & set(V1_TABLES):
         raise SystemExit("REFUSED: a stub has the name of a V1 table")
     wrong = [t for t, rows in ROWS.items() for r in rows if t not in BUILT or len(r) != len(fields_of(t))]
-    wrong += [f for f, form in FORMS.items() for m in form[4] if m not in BUILT] + [b[0] for form in FORMS.values() for b in form[5] if b[3] and b[3] not in CHOICES]
+    wrong += [f for f, form in FORMS.items() for m in form[4] if m not in shown] + [f for f in FORMS if sum(f in fs for _c, fs in MENUS) != 1] + [b[0] for form in FORMS.values() for b in form[5] if b[3] and b[3] not in CHOICES]
     if wrong or BUILT - set(STUB):
         raise SystemExit(f"REFUSED: sample rows, a form or BUILT do not fit the tables: {wrong} {sorted(BUILT - set(STUB))}")
     for t in STUB:   # a link is named as the key it points at, or ends with it: To_Warehouse_ID
@@ -370,7 +417,8 @@ def screens_csv():
             for m, kids in tabs]))
     reports = erp_pages.Page("REPORTS", "Reports", [
         erp_pages.Report(v1.screen_id(r), v1.caption(r), v1.alias(r), r if r in v1.VIEWS else "") for r in v1.REPORTS] + [
-        erp_pages.Report("OUTLOOK", "Supply outlook", v1.alias("v_Supply_Outlook"), "v_Supply_Outlook")])
+        erp_pages.Report("OUTLOOK", "Supply outlook", v1.alias("v_Supply_Outlook"), "v_Supply_Outlook"),
+        erp_pages.Report("ORDER_MATCH", "Orders and invoices", v1.alias("v_Order_Match"), "v_Order_Match")])
     ids = [p.id for p in pages + [reports]] + [t.id for p in pages + [reports] for t in p.tabs] + [c.id for p in pages for t in p.tabs for c in t.children]
     wrong = sorted({i for i in ids if len(i) > 12 or ids.count(i) > 1})
     if wrong:
@@ -405,8 +453,9 @@ def menu_csv():
         if r[0] == "42":
             r[3] = "&About Cascade V2"
     rows.append(["5", "0", "40", "&Modules", "", "", "", ""])
-    rows.append(["6", "0", "35", "&Supply chain", "", "", "", ""])
-    rows += [[str(600 + i), "6", str(10 * i), form[0] + "...", "", "work.form", fid, form[3].partition(". ")[0].rstrip(".")] for i, (fid, form) in enumerate(FORMS.items(), 1)]
+    for m, (name, forms) in enumerate(MENUS, 6):
+        rows.append([str(m), "0", str(28 + m), name, "", "", "", ""])
+        rows += [[str(100 * m + i), str(m), str(10 * i), FORMS[f][0] + "...", "", "work.form", f, FORMS[f][3].partition(". ")[0].rstrip(".")] for i, f in enumerate(forms, 1)]
     state = {r[6]: r[2] for r in module_rows()}
     entries = [HOME] + [m[:3] for m in MODULES] + [("REPORTS", "Reports", "Aging, stock, matching and other reports")]
     for i, (sid, name, does) in enumerate(entries):
@@ -427,9 +476,9 @@ def view_files(name):
     """A view's table has no rows: it only gives its columns their captions."""
     what, cols, _sql = VIEWS[name]
     doc = head(name, f"{what}. No rows: the list runs its SELECT.")
-    ties = next((f for _p, c, f in links() if SHOWN_AS.get(c) == name), "")     # every row under a master would say the same
+    ties = {f for _p, c, f in links() if SHOWN_AS.get(c) == name}     # every row under a master would say the same
     return (dict(doc, fields=[field_json(n, k) for n, k, _c in cols], relations=[]),
-            dict(doc, fields=[dict(field_json(n, k), display={"caption": c, **({"domain": DOMAIN[k]} if k in DOMAIN else {}), **({"hidden": True} if n == ties else {})}) for n, k, c in cols]))
+            dict(doc, fields=[dict(field_json(n, k), display={"caption": c, **({"domain": DOMAIN[k]} if k in DOMAIN else {}), **({"hidden": True} if n in ties else {})}) for n, k, c in cols]))
 
 
 def tables_dts():

@@ -139,7 +139,8 @@ if len(sys.argv) > 1:
             check(first == "NO" and ask(*counts) == before, f"{g.FORMS[name][0]}: refused, {what}", first + " " + rest)
 
         plans = "SELECT Plan_ID, Plan_Name, Run_Date, Days_Ahead, Status FROM CASCADE_Supply_Plans ORDER BY Plan_ID"
-        lists = {n: v[2] for n, v in g.VIEWS.items()}
+        mine = ("v_Supply_Plans", "v_Planned_Orders", "v_Supply_Outlook")
+        lists = {n: g.VIEWS[n][2] for n in mine}
         before = ask(*counts)
         first, rest = form("PLAN", 1, FORECAST=1)
         check(first == "OK" and "orders to start" in rest and ask(*counts) == before, "a plan can be tried, and nothing is written", first + " " + rest)
@@ -197,8 +198,9 @@ if len(sys.argv) > 1:
               and state == [["ARRIVED", "DELIVERED", "2026-04-03"]], "they are on the other shelf, and each way is in the movements", (there, moved, state))
         refuses("it has arrived already", "ARRIVED", TRANSFER=key)
 
-        shown = ask(*lists.values(), *g.CHOICES.values())
-        check([len(r[0]) for r in shown[:3]] == [len(v[1]) for v in g.VIEWS.values()] and len(shown[2]) == 17 and all(shown[3:-1]) and not shown[-1], "every list and every box of a form has its rows",
+        boxes = {b[3] for f in ("PLAN", "ORDER", "SEND", "ARRIVED") for b in g.FORMS[f][5] if b[3]}
+        shown = ask(*lists.values(), *(q for n, q in g.CHOICES.items() if n in boxes))
+        check([len(r[0]) for r in shown[:3]] == [len(g.VIEWS[n][1]) for n in mine] and len(shown[2]) == 17 and all(shown[3:-1]) and not shown[-1], "every list and every box of a form has its rows",
               [len(r) for r in shown])
         check([(r[2], float(r[7]), float(r[8])) for r in shown[0]] == [("CURRENT", total_2, total_2), ("REPLACED", 17, 15)], "the newest plan is on top, with how many of its orders are still open", shown[0])
         out = {r[0]: [float(x) for x in r[2:]] for r in shown[2]}

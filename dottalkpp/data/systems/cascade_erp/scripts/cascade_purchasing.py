@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: cascade_erp
+# layer: tool
+# owns: the rules of Cascade V2's purchasing: requests, orders made from them, goods coming in, vendors' invoices and paying them
+# project: project.x64base.runtime
+# lane: AIF-105
+# owner: member.derald
+# status: experimental
+# invoked_by: systems/cascade_erp/v2/work/work.py; gui/uidef/cascade_purchasing_test.py
+"""Cascade V2's purchasing. It works on the app's own copy, and writes its steps the way cascade_supply.py does. The rules:
+
+  ASK         anybody can ask for something a vendor sells us.
+  ORDER       somebody else must approve it. It becomes one purchase order for each vendor, from the vendor we prefer for each item, at
+              that vendor's price, and never fewer than the vendor's minimum.
+  RECEIVE     against a line of an order, never more than is still to come. What the inspector accepts goes on the shelf; what is rejected
+              does not. Both count as received, as in V1's rows, so a rejected part is asked for again and does not come by itself.
+  INVOICE     a vendor's invoice for an order, once. It is due after the vendor's own terms (NET30 is 30 days). What it asks is compared
+              with what was accepted, at the order's prices, and a difference is said.
+  PAY         all of what is left, or a part. Not for more than the goods we accepted are worth, unless the box for that is ticked.
+              Nothing here sends money: it writes down that it was paid.
+
+Nothing is written in the books yet.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+
+from cascade_supply import PO_DONE, SMALL, Supply, as_day, days, num, whole  # noqa: F401
+from company_kit.steps import Refused, literal
+
+
+def usd(v):
+    return f"${v:,.2f}"
+
+
+class Office(Supply):
+    """Purchasing's steps, beside the supply chain's."""
+    T = [*Supply.T, *(f"CASCADE_{t}" for t in ("Employees", "Purchase_Requests", "Request_Lines", "Receiving", "AP_Invoices", "AP_Payments"))]
+
+    def person(self, n, what):
+        found = self.ask(f"SELECT First_Name, Last_Name, Status FROM CASCADE_Employees WHERE Employee_ID = {n}")
+        if not found or found[0][2] != "ACTIVE":
+            raise Refused(f"{what} must be somebody who works here now")
+        return f"{found[0][0]} {found[0][1]}"
+
+    # ---- asking and ordering
+    def request(self, who, goods, day, needed=None):
+        name, items = self.person(who, "Whoever asks"), self.items()
+        if not goods:
+            raise Refused("Say what is needed")
+        self.dated(day)
+        if needed and needed < day:
+            raise Refused(f"It cannot be needed on {needed}, before it is asked for on {day}")
+        for i, qty in goods:
+            if i not in items:
+                raise Refused(f"There is no item {i}")
+            if items[i]["vendor"] is None:
+                raise Refused(f"No vendor sells us {items[i]['sku']}" + (". We make it ourselves" if items[i]["make"] else ""))
+            if not 0 < qty < 1e9:
+                raise Refused(f"How many of {items[i]['sku']}? It must be more than 0")
+        no = self.number("Purchase_Requests", "Request_Number", "PQ", day)
+        self.write(("Purchase_Requests", "Request_ID", dict(Request_Number=no, Employee_ID=who, Request_Date=str(day), Needed_By=str(needed) if needed else None, Status="OPEN"), "Request_Number",
+                    lambda n: self.rows("Request_Lines", [dict(Request_ID=n, Line_Number=k, Item_ID=i, Qty_Requested=q) for k, (i, q) in enumerate(goods, 1)])))
+        return [f"Request {no}, by {name}", *(f"  {q:g} of {items[i]['sku']}" for i, q in goods), "Somebody else can order it now"]
+
+    def approve(self, request, who, day=None):
+        """A request becomes a purchase order for each vendor."""
+        found = self.ask(f"SELECT Request_Number, Employee_ID, Request_Date, Needed_By, Status FROM CASCADE_Purchase_Requests WHERE Request_ID = {request}")
+        if not found:
+            raise Refused(f"There is no request {request}")
+        no, asker, asked, needed, state = found[0]
+        if state != "OPEN":
+            raise Refused(f"Request {no} is {state}")
+        name = self.person(who, "Whoever approves it")
+        if who == whole(asker):
+            raise Refused(f"{name} asked for it, so somebody else must approve it")
+        day, items, by_vendor, told = self.dated(day or as_day(asked)), self.items(), {}, []
+        if day < as_day(asked):
+            raise Refused(f"It cannot be ordered on {day}, before it was asked for on {asked}")
+        for line, i, qty in self.ask(f"SELECT Request_Line_ID, Item_ID, Qty_Requested FROM CASCADE_Request_Lines WHERE Request_ID = {request} ORDER BY Line_Number"):
+            it, qty = items.get(whole(i)), num(qty)
+            if it is None or it["vendor"] is None:
+                raise Refused(f"No vendor sells us item {whole(i)} now")
+            if qty < it["least"]:
+                told.append(f"{it['sku']}: {it['least']:g} and not {qty:g}, because the vendor sells no fewer")
+            by_vendor.setdefault(it["vendor"], []).append((whole(line), whole(i), max(qty, it["least"]), it))
+        if not by_vendor:
+            raise Refused(f"Request {no} has no lines")
+        vendors = {whole(v): n for v, n in self.ask("SELECT Vendor_ID, Vendor_Name FROM CASCADE_Vendors")}
+        new, said = [], [f"Request {no}, approved by {name}"]
+        for k, (v, lines) in enumerate(by_vendor.items()):
+            po, ready = self.number("Purchase_Orders", "PO_Number", "PO", day, k), day + dt.timedelta(max(it["lead"] for *_, it in lines))
+            total = round(sum(round(q * it["price"], 2) for _l, _i, q, it in lines), 2)
+
+            def rest(n, lines=lines):
+                return [*self.rows("PO_Lines", [dict(PO_ID=n, Item_ID=i, Line_Number=at, Qty_Ordered=q, Qty_Received=0, Unit_Price=it["price"], Line_Total=round(q * it["price"], 2))
+                                                for at, (_l, i, q, it) in enumerate(lines, 1)]),
+                        *((f"UPDATE CASCADE_Request_Lines SET PO_ID = {n} WHERE Request_Line_ID = {line}", 1) for line, *_ in lines)]
+            new.append(("Purchase_Orders", "PO_ID", dict(PO_Number=po, Vendor_ID=v, Order_Date=str(day), Expected_Date=str(ready), Status="SENT", Total_Amount=total, Approved_By=who,
+                                                         Notes=f"Request {no}"[:21]), "PO_Number", rest))
+            said.append(f"Purchase order {po}: {vendors[v]}, {usd(total)}, expected {ready}")
+            if needed and ready > as_day(needed):
+                said.append(f"  That is {days((ready - as_day(needed)).days)} later than it is needed")
+        first = new[0][4]       # the request is done in the same transaction as the orders
+        new[0] = (*new[0][:4], lambda n: [*first(n), (f"UPDATE CASCADE_Purchase_Requests SET Status = 'ORDERED' WHERE Request_ID = {request} AND Status = 'OPEN'", 1)])
+        self.write(*new)
+        return said + told
+
+    # ---- goods coming in
+    def receive(self, line, qty=None, rejected=0.0, inspector=None, warehouse=None, day=None):
+        found = self.ask("SELECT l.PO_ID, l.Item_ID, l.Qty_Ordered, l.Qty_Received, l.Unit_Price, o.PO_Number, o.Order_Date, o.Expected_Date, o.Status, i.SKU FROM CASCADE_PO_Lines l "
+                         f"JOIN CASCADE_Purchase_Orders o ON o.PO_ID = l.PO_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.POLine_ID = {line}")
+        if not found:
+            raise Refused(f"There is no order line {line}")
+        po, item, ordered, came, price, no, placed, expected, state, sku = found[0]
+        left = num(ordered) - num(came)
+        if state in PO_DONE or state == "DRAFT" or left < SMALL:
+            raise Refused(f"Nothing of {sku} is still to come on {no}")
+        qty, day = left if qty is None else qty, self.dated(day or as_day(expected or placed))
+        if day < as_day(placed):
+            raise Refused(f"It cannot come on {day}, before it was ordered on {placed}")
+        if not 0 < qty <= left + SMALL:
+            raise Refused(f"{left:g} of {sku} are still to come on {no}, not {qty:g}")
+        if not 0 <= rejected <= qty:
+            raise Refused(f"{qty:g} came, so {rejected:g} of them cannot be rejected")
+        if inspector is not None:
+            self.person(inspector, "The inspector")
+        places = {whole(w): (code, name) for w, code, name in self.ask("SELECT Warehouse_ID, Warehouse_Code, Warehouse_Name FROM CASCADE_Warehouses")}
+        there = warehouse or next((w for w, (code, _n) in places.items() if code == "MAIN"), None)
+        if there not in places:
+            raise Refused("There is no such warehouse")
+        good, item, po = qty - rejected, whole(item), whole(po)
+        todo = [*self.rows("Receiving", [dict(PO_ID=po, POLine_ID=line, Receipt_Date=str(day), Qty_Received=qty, Qty_Accepted=good, Qty_Rejected=rejected, Inspector_ID=inspector,
+                                             Warehouse_ID=there, Status="ACCEPTED" if not rejected else "PARTIAL" if good else "REJECTED")]),
+                (f"UPDATE CASCADE_PO_Lines SET Qty_Received = Qty_Received + {qty!r} WHERE POLine_ID = {line}", 1)]
+        if good:
+            todo += self.put(there, [(item, good)])
+            todo += self.rows("Inventory_Movements", [dict(Item_ID=item, Warehouse_ID=there, Movement_Type="RECEIPT", Qty=good, Unit_Cost=num(price), Reference_Type="PO", Reference_ID=po,
+                                                          Movement_Date=str(day), Created_By=inspector)])
+        others = sum(max(0.0, num(a) - num(b)) for a, b in self.ask(f"SELECT Qty_Ordered, Qty_Received FROM CASCADE_PO_Lines WHERE PO_ID = {po} AND POLine_ID <> {line}"))
+        more = others + left - qty
+        todo.append((f"UPDATE CASCADE_Purchase_Orders SET Status = '{'PARTIAL' if more > SMALL else 'RECEIVED'}' WHERE PO_ID = {po}", 1))
+        self.data.write(todo)
+        said = [f"{no}: {qty:g} of {sku} came in, {good:g} on the shelf of {places[there][1]}"]
+        if rejected:
+            said.append(f"{rejected:g} rejected. They are not on the shelf, and no more will come for them unless you order again")
+        return said + ["All of the order is here" if more <= SMALL else f"{more:g} pieces of the order are still to come"]
+
+    # ---- the vendor's invoice, and paying it
+    def accepted(self, po):
+        """What the goods we accepted on an order are worth, at the order's prices."""
+        return round(sum(num(q) * num(p) for q, p in self.ask(
+            f"SELECT r.Qty_Accepted, l.Unit_Price FROM CASCADE_Receiving r JOIN CASCADE_PO_Lines l ON l.POLine_ID = r.POLine_ID WHERE r.PO_ID = {po}")), 2)
+
+    def invoice(self, po, number, amount, day):
+        found = self.ask(f"SELECT o.PO_Number, o.Vendor_ID, o.Order_Date, o.Status, v.Vendor_Name, v.Payment_Terms FROM CASCADE_Purchase_Orders o JOIN CASCADE_Vendors v ON v.Vendor_ID = o.Vendor_ID WHERE o.PO_ID = {po}")
+        if not found or found[0][3] in ("DRAFT", "CANCELLED"):
+            raise Refused(f"There is no open order {po}")
+        no, vendor, placed, _state, name, terms = found[0]
+        number, self_day = number.strip(), self.dated(day)
+        if not 1 <= len(number.encode()) <= 14:
+            raise Refused("The vendor's invoice number must be 1 to 14 letters long")
+        if not 0.005 <= amount < 1e9:
+            raise Refused("An invoice asks for more than 0 dollars")
+        if round(amount, 2) != amount:
+            raise Refused(f"{amount!r} has more than two decimals")
+        if self_day < as_day(placed):
+            raise Refused(f"It cannot be of {day}, before the order of {placed}")
+        if any((n or "").upper() == number.upper() for n, in self.ask(f"SELECT Invoice_Number FROM CASCADE_AP_Invoices WHERE Vendor_ID = {whole(vendor)}")):
+            raise Refused(f"{name}'s invoice {number} is here already")
+        net = re.fullmatch(r"NET(\d{1,3})", terms or "")
+        due = day + dt.timedelta(int(net[1]) if net else 30)
+        before = sum(num(a) for a, in self.ask(f"SELECT Total_Amount FROM CASCADE_AP_Invoices WHERE PO_ID = {po}"))
+        self.data.write(self.rows("AP_Invoices", [dict(Vendor_ID=whole(vendor), Invoice_Number=number, Invoice_Date=str(day), Due_Date=str(due), Total_Amount=amount, Amount_Paid=0, Status="OPEN", PO_ID=po)]))
+        worth, asks = self.accepted(po), round(before + amount, 2)
+        said = [f"{name}'s invoice {number} for {no}: {usd(amount)}, due {due}"]
+        if asks == worth:
+            return [*said, "It asks for what we accepted"]
+        return [*said, f"Look at it before you pay: for this order we are asked {usd(asks)} in all, and the goods we accepted are worth {usd(worth)}"]
+
+    def pay(self, invoice, amount=None, method="CHECK", number="", day=None, anyway=False):
+        found = self.ask(f"SELECT i.Invoice_Number, i.Invoice_Date, i.Due_Date, i.Total_Amount, i.Amount_Paid, i.PO_ID, v.Vendor_Name FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.AP_Invoice_ID = {invoice}")
+        if not found:
+            raise Refused(f"There is no invoice {invoice}")
+        no, dated, due, total, paid, po, name = found[0]
+        left, day, po = round(num(total) - num(paid), 2), self.dated(day or as_day(due)), whole(po)
+        amount = left if amount is None else amount
+        if left <= 0:
+            raise Refused(f"{name}'s invoice {no} is paid")
+        if round(amount, 2) != amount or not 0 < amount <= left:
+            raise Refused(f"{usd(left)} is left to pay on {no}, not {amount:,g}")
+        if day < as_day(dated):
+            raise Refused(f"It cannot be paid on {day}, before the invoice of {dated}")
+        if po and not anyway:
+            worth = self.accepted(po)
+            out = round(sum(num(a) for a, in self.ask(f"SELECT Amount_Paid FROM CASCADE_AP_Invoices WHERE PO_ID = {po}")) + amount, 2)
+            if out > worth:
+                raise Refused(f"We would have paid {usd(out)} for goods worth {usd(worth)}: the rest did not come or was rejected. Tick \"Pay it anyway\" if that is right")
+        method, used = method.strip().upper() or "CHECK", [n or "" for n, in self.ask("SELECT Check_Number FROM CASCADE_AP_Payments")]
+        if method not in ("CHECK", "ACH"):
+            raise Refused("It is paid by CHECK or ACH")
+        if not (number := number.strip()):
+            start = "" if method == "CHECK" else f"ACH-{day:%y}"
+            last = max([int(u[len(start):]) for u in used if u.startswith(start) and u[len(start):].isdigit()], default=10000 if method == "CHECK" else 0)
+            number = f"{last + 1}" if method == "CHECK" else f"{start}{last + 1:04d}"
+        if len(number.encode()) > 10:
+            raise Refused("The number of a check or a transfer can be 10 letters long")
+        if number in used:
+            raise Refused(f"{number} is used already")
+        state = "PAID" if amount == left else "PARTIAL"
+        self.data.write([*self.rows("AP_Payments", [dict(AP_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Check_Number=number)]),
+                         (f"UPDATE CASCADE_AP_Invoices SET Amount_Paid = {round(num(paid) + amount, 2)!r}, Status = {literal(state)} WHERE AP_Invoice_ID = {invoice}", 1)])
+        return [f"{name}'s invoice {no}: {usd(amount)} paid by {method} {number}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left"]
