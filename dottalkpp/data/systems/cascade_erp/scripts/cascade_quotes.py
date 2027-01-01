@@ -108,7 +108,7 @@ class Quoter(Papers, Banker):
             raise Refused(f"It cannot be good until {until}, before it is written on {day}")
         rate, listing = self.rate(coin["id"], firm, day), self.listed(coin["id"], day) / coin["per"]
         show, usd = lambda v: self.show(v, coin["id"]), lambda v: self.show(v, ours)
-        lines, said, left, asks = [], [], 0.0, 0.0
+        lines, said, left, asks, loss = [], [], 0.0, 0.0, False
         for k, (i, qty) in enumerate(goods, 1):
             item = self.ask(f"SELECT SKU, List_Price, Standard_Cost, Item_Type, Lead_Days FROM CASCADE_Items WHERE Item_ID = {i} AND Active = 1")
             if not item:
@@ -125,6 +125,7 @@ class Quoter(Papers, Banker):
             worth = price * listing
             if worth < num(cost) - .004 and not anyway:
                 raise Refused(f"{sku} costs us {usd(num(cost))}, and {show(price)}{'' if coin['id'] == ours else ', which is ' + usd(rounded(worth)) + ','} is less. Tick \"Even below our cost\" if that is right")
+            loss = loss or worth < num(cost) - .004
             free = 0.0 if kind == "SERVICE" else self.free_of(i, firm, day)
             ready = 0 if kind == "SERVICE" or free >= qty - SMALL else max(1, whole(lead) or 0)
             total = rounded(qty * price, coin["decimals"])
@@ -139,6 +140,8 @@ class Quoter(Papers, Banker):
         total = round(goods_total + tax, 2)
         owes, more = self.owes(customer, day), total if coin["id"] == ours else rounded(total * listing)
         no = self.number("Quotes", "Quote_Number", "QT", day)
+        if loss:
+            self.allowed("OVER", day, [(f"C{customer}", total, coin["id"])], no)
 
         def rest(n):
             self.to_print = ("quote", n)

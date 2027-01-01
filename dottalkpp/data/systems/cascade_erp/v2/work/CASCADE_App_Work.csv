@@ -176,8 +176,7 @@ CREDIT,20,FEE,We keep,number,,,,,Leave it empty for the percent of the reason. 0
 CREDIT,30,ORDER,Or for order,choice,C_Billed,,,,When they keep the goods
 CREDIT,40,AMOUNT,How much,number,,,,,"Only for an order, in its money"
 CREDIT,50,WHY,Why,text,,,,,Needed for an order
-CREDIT,60,WHO,Who approves it,choice,C_People,,,Y,Not the one who looked at the goods
-CREDIT,70,DAY,Day,date,,,,,Leave it empty for the day the last goods came
+CREDIT,60,DAY,Day,date,,,,,Leave it empty for the day the last goods came
 USECREDIT,0,,"Use a credit, or pay it back",,,,Do it,,"Takes a credit off another invoice of the customer, or writes down that it was paid back. It sends no money."
 USECREDIT,10,CREDIT,Credit,choice,C_Our_Credits,Credit_ID,,Y,
 USECREDIT,20,INVOICE,On invoice,choice,C_Due,,,,Leave it empty to pay it back
@@ -231,7 +230,7 @@ MADE,30,SCRAP,Scrapped,number,,,,,Leave it empty for all that its steps scrapped
 MADE,40,PLACE,To,choice,C_Warehouses,,,,Leave it empty for the main warehouse
 MADE,50,DAY,Day,date,,,,,Leave it empty for the day it is due
 REQUEST,0,,Ask for something to be bought,,,,Ask for it,,"Writes a purchase request. Somebody else approves it, and then it is ordered."
-REQUEST,10,WHO,Who asks,choice,C_People,,,Y,
+REQUEST,10,WHO,Who asks,choice,C_People,,,,Leave it empty for yourself
 REQUEST,20,PART1,What,choice,C_Bought,,,Y,
 REQUEST,30,QTY1,How many,number,,,,Y,
 REQUEST,40,PART2,And,choice,C_Bought,,,,
@@ -243,8 +242,7 @@ REQUEST,90,DAY,Day,date,,,,Y,
 REQUEST,100,FIRM,For,choice,C_Companies,,,,Leave it empty for the first company
 APPROVE,0,,Approve a request and order it,,,,Order it,,"Makes a purchase order for each vendor, from the vendor we prefer for each item."
 APPROVE,10,REQUEST,Request,choice,C_Requests,Request_ID,,Y,
-APPROVE,20,WHO,Who approves it,choice,C_People,,,Y,Not the one who asked
-APPROVE,30,DAY,Day,date,,,,,Leave it empty for the day it was asked for
+APPROVE,20,DAY,Day,date,,,,,Leave it empty for the day it was asked for
 RECEIVE,0,,Goods have come in,,,,They are here,,Checks goods in against a line of an order. What is accepted goes on the shelf and in the books.
 RECEIVE,10,LINE,Order line,choice,C_To_Come,POLine_ID,,Y,
 RECEIVE,20,QTY,How many came,number,,,,,Leave it empty for all that is still to come
@@ -278,17 +276,15 @@ COUNTED,70,WHY,Why it differs,choice,C_Reasons,,,,Needed when it is not what the
 COUNTED,80,DAY,Day,date,,,,,Leave it empty for the day the count began
 FINISH,0,,Finish a stock count,,,,Finish it,,Puts the differences on the shelf and in the books. Who counted a difference cannot approve it.
 FINISH,10,COUNT,Count,choice,C_Counts,Count_ID,,Y,
-FINISH,20,WHO,Who approves it,choice,C_People,,,Y,Not the one who counted a difference
-FINISH,30,LEAVE,Leave out what was not counted,check,,,,,Those lines stay as they are
-FINISH,40,DAY,Day,date,,,,,Leave it empty for the day the last line was counted
+FINISH,20,LEAVE,Leave out what was not counted,check,,,,,Those lines stay as they are
+FINISH,30,DAY,Day,date,,,,,Leave it empty for the day the last line was counted
 ADJUST,0,,Adjust stock,,,,Adjust it,,"Changes how many we have of one item, with a reason, and posts it at standard cost."
 ADJUST,10,ITEM,What,choice,C_Goods,Item_ID,,Y,
 ADJUST,20,PLACE,Warehouse,choice,C_Warehouses,,,,"Leave it empty for where the bin is, or the main warehouse"
 ADJUST,30,SPOT,Bin or lot,choice,C_Places,,,,Leave it empty for goods that are not put away
 ADJUST,40,CHANGE,How many more or less,number,,,,Y,"2 for two more, -2 for two less"
 ADJUST,50,WHY,Why,choice,C_Reasons,,,Y,
-ADJUST,60,WHO,Who says so,choice,C_People,,,Y,
-ADJUST,70,DAY,Day,date,,,,Y,
+ADJUST,60,DAY,Day,date,,,,Y,
 PUTAWAY,0,,Put goods away,,,,Put them away,,"Gives goods that came in a bin, a lot, or both. Nothing is posted."
 PUTAWAY,10,ITEM,What,choice,C_Goods,Item_ID,,Y,
 PUTAWAY,20,PLACE,Warehouse,choice,C_Warehouses,,,,Leave it empty for the main warehouse
@@ -317,8 +313,7 @@ HIRE,60,RATE,Dollars,number,,,,Y,For an hour or a year
 HIRE,70,FILING,Taxes as,choice,C_Filings,,,,Leave it empty for SINGLE
 HIRE,80,ALLOW,Oregon allowances,number,,,,,Leave it empty for 0
 HIRE,90,BOSS,Reports to,choice,C_People,,,,Leave it empty for the department's manager
-HIRE,100,BY,Who hires them,choice,C_People,,,Y,
-HIRE,110,DAY,First day,date,,,,Y,
+HIRE,100,DAY,First day,date,,,,Y,
 CHANGE,0,,Change a job or pay,,,,Change it,,"Another job, department, boss or pay from a day on. What was true before is kept."
 CHANGE,10,WHO,Who,choice,C_People,Employee_ID,,Y,
 CHANGE,20,DAY,From,date,,,,Y,
@@ -330,30 +325,26 @@ CHANGE,70,KIND,Paid by,choice,C_Pay_Types,,,,Only when that changes
 CHANGE,80,FILING,Taxes as,choice,C_Filings,,,,
 CHANGE,90,ALLOW,Oregon allowances,number,,,,,
 CHANGE,100,WHY,Why,text,,,,,
-CHANGE,110,BY,Who approves it,choice,C_People,,,Y,Not the same person
 TIMEOFF,0,,Give time off,,,,Give it,,"Sick time, vacation or time off without pay, by the day. Payroll takes it from here."
 TIMEOFF,10,WHO,Who,choice,C_People,Employee_ID,,Y,
 TIMEOFF,20,KIND,What,choice,C_Off,,,Y,
 TIMEOFF,30,FROM,First day,date,,,,Y,
 TIMEOFF,40,TO,Last day,date,,,,,Leave it empty for one day
 TIMEOFF,50,HOURS,Hours a day,number,,,,,Leave it empty for 8
-TIMEOFF,60,BY,Who approves it,choice,C_People,,,Y,Not the same person
-TIMEOFF,70,ANYWAY,Give it anyway,check,,,,,Also when it is over the limit for a year
+TIMEOFF,60,ANYWAY,Give it anyway,check,,,,,Also when it is over the limit for a year
 HOURS,0,,Write down hours,,,,Write them down,,Hours that are not on a work order. Those on one are written down in Production.
 HOURS,10,WHO,Who,choice,C_People,Employee_ID,,Y,
 HOURS,20,DAY,Day,date,,,,Y,
 HOURS,30,HOURS,Hours,number,,,,Y,
 HOURS,40,CARD,Or put this card right,choice,C_Cards,,,,"One that is not approved yet, of any work"
 TIMEOK,0,,Approve time cards,,,,Approve them,,Payroll pays approved cards only. Nobody approves their own.
-TIMEOK,10,BY,Who approves them,choice,C_People,,,Y,
-TIMEOK,20,UNTIL,Until,date,,,,Y,All cards of that day and before
-TIMEOK,30,WHO,Only of,choice,C_People,,,,Leave it empty for everybody
+TIMEOK,10,UNTIL,Until,date,,,,Y,All cards of that day and before
+TIMEOK,20,WHO,Only of,choice,C_People,,,,Leave it empty for everybody
 LEFT,0,,Somebody leaves,,,,They leave,,Writes their last day. The next payday pays what is owed to them.
 LEFT,10,WHO,Who,choice,C_People,Employee_ID,,Y,
 LEFT,20,DAY,Last day,date,,,,Y,
 LEFT,30,WHY,Why,text,,,,,
 LEFT,40,BOSS,Their people report to,choice,C_People,,,,Needed when they have any
-LEFT,50,BY,Who says so,choice,C_People,,,Y,
 PAYWORK,0,,Work out the pay,,,,Work it out,,"Makes a slip for each person, from approved time cards, salaries and time off. Nothing is paid or posted."
 PAYWORK,10,PERIOD,Period,choice,C_Periods,Pay_Period_ID,,Y,The oldest one that is not paid
 PAYWORK,20,SKIP,Leave out what is not approved,check,,,,,The next payday pays it
@@ -365,8 +356,7 @@ RESULTS,10,PERIOD,Period,choice,C_Worked,Pay_Period_ID,,Y,
 RESULTS,20,FILE,File,text,,,,,Leave it empty for the one in the same folder as the hours
 PAYDAY,0,,Approve and pay,,,,It is right,,"Checks the slips against the time cards once more, and posts the pay. It sends no money."
 PAYDAY,10,PERIOD,Period,choice,C_Worked,Pay_Period_ID,,Y,
-PAYDAY,20,BY,Who approves it,choice,C_People,,,Y,
-PAYDAY,30,ANYWAY,Pay it anyway,check,,,,,Also when a payroll service's figures are not ours
+PAYDAY,20,ANYWAY,Pay it anyway,check,,,,,Also when a payroll service's figures are not ours
 PAYTAX,0,,Pay a payroll tax,,,,It is paid,,Writes down that a tax was paid over and posts it. It sends no money and files no return.
 PAYTAX,10,TAX,Tax,choice,C_Taxes,,,Y,
 PAYTAX,20,DAY,Day,date,,,,,Leave it empty for the day it is due
@@ -456,3 +446,29 @@ MONEY,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,,One of these two
 MONEY,20,VENDOR,Or vendor,choice,C_Vendors,Vendor_ID,,,Their prices are put into it
 MONEY,30,CURRENCY,Currency,choice,C_Currencies,,,Y,
 MONEY,40,DAY,From,date,,,,Y,
+WHOAMI,0,,Say who you are,,,,That is me,,"Every step after this is yours, and the app says what you may do. It asks for no password."
+WHOAMI,10,WHO,You are,choice,C_People,,,Y,
+WHOAMI,20,DAY,What may I do on,date,,,,,Leave it empty for the last day in the books
+WAITS,0,,What waits for me,,,,Show it,,"All that waits for a yes, in every module: yours first, and for the rest who can. Nothing is changed."
+WAITS,10,DAY,On,date,,,,,Leave it empty for the last day in the books
+GIVEROLE,0,,Give somebody a role,,,,Give it,,"From a day on, for good or until a day. It says what one person could do alone then."
+GIVEROLE,10,WHO,To,choice,C_People,,,Y,Not yourself
+GIVEROLE,20,ROLE,Role,choice,C_Roles,Role_ID,,Y,
+GIVEROLE,30,DAY,From,date,,,,Y,
+GIVEROLE,40,UNTIL,Until,date,,,,,Leave it empty for good
+TAKEROLE,0,,Take a role away,,,,Take it away,,"At once, for every day. Who leaves the company has no roles without this."
+TAKEROLE,10,HELD,Whose,choice,C_Held,,,Y,
+STANDIN,0,,Let somebody stand in,,,,They stand in,,Somebody has another person's roles for some days. It ends by itself.
+STANDIN,10,WHO,For,choice,C_People,,,,Leave it empty for yourself
+STANDIN,20,OTHER,Who stands in,choice,C_People,,,Y,
+STANDIN,30,FROM,First day,date,,,,Y,
+STANDIN,40,TO,Last day,date,,,,Y,
+ROLE,0,,Add a role,,,,Add it,,A name first. Then say what it may do.
+ROLE,10,CODE,Short name,text,,,,Y,At most 12 letters
+ROLE,20,NAME,Name,text,,,,Y,Such as: Buys office supplies
+LIMIT,0,,Change what a role may do,,,,Change it,,"Gives a role a right or takes it away, and says up to how much. Everybody with the role has it at once."
+LIMIT,10,ROLE,Role,choice,C_Roles,Role_ID,,Y,
+LIMIT,20,RIGHT,May,choice,C_Rights,Right_ID,,Y,
+LIMIT,30,AMOUNT,Up to,number,,,,,"At once, in the first company's money. Only for the six with a limit"
+LIMIT,40,FREE,Without a limit,check,,,,,
+LIMIT,50,AWAY,Not any more,check,,,,,
