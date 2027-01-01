@@ -114,6 +114,8 @@ FunctionRef def_of(const dottalk::expr::UserFnEntry& e) {
 
 } // namespace
 
+std::size_t active_call_depth() { return stack().depth(); }
+
 // ---- readers -----------------------------------------------------------------
 
 struct FunctionReader::State {

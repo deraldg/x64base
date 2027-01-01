@@ -18,6 +18,7 @@
 #include "unclosed_blocks.hpp"    // AIF-219 E15: names the --script file
 
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -187,6 +188,7 @@ static void warn_if_not_utf8_console(const char* where) {
 static int run_with_optional_script(int argc, char** argv) {
     emit_startup_trace("run_with_optional_script: enter");
     std::ifstream script;
+    std::istringstream dot_line;   // AIF-224
     CinRedirectGuard cin_guard;
 
     if (argc >= 2) {
@@ -216,7 +218,8 @@ static int run_with_optional_script(int argc, char** argv) {
                 return 2;
             }
 
-            if (dottalk::dotprogram::is_dot_program(path)) {   // AIF-224
+            const bool dot_program = dottalk::dotprogram::is_dot_program(path);   // AIF-224
+            if (dot_program && !DOTTALK_COMPONENT_DOT) {
                 std::cerr << "Error: "
                           << cli::cmdout::message_text(dottalk::helpdata::MessageId::DotNotAvailable, {{"file", path}})
                           << "\n";
@@ -224,7 +227,10 @@ static int run_with_optional_script(int argc, char** argv) {
             }
 
             emit_startup_trace("run_with_optional_script: script open ok");
-            cin_guard.redirect(std::cin, script.rdbuf());
+            // DO runs a Dot program, so the shell reads that one line instead of the file.
+            dot_line.str("DO \"" + std::filesystem::absolute(path).string() + "\"\n");
+            if (dot_program) cin_guard.redirect(std::cin, dot_line.rdbuf());
+            else cin_guard.redirect(std::cin, script.rdbuf());
             sqlsel::script_depth = 1;   // nobody is watching: see sqlsel_statement.hpp
             dottalk::dotscript::set_shell_script_file(path);
             dottalk::blocks::set_shell_script(path);
