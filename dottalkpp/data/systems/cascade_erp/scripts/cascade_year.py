@@ -114,12 +114,12 @@ def whole_year(db):
         "account 2000 is what was accepted and not paid": (-account(6), one("SELECT SUM(r.Qty_Accepted * p.Unit_Price) FROM Receiving r JOIN PO_Lines p USING (POLine_ID)") - one("SELECT SUM(Amount) FROM AP_Payments")),
         "account 4000 is what was invoiced": (-account(8), sold),
         "account 5100 is the pay": (account(10), one("SELECT SUM(Gross_Pay) FROM Payroll_Runs")),
-        "hours paid are the hours on the time cards": (one("SELECT SUM(Hours_Regular + Hours_OT) FROM Payroll_Runs"), one("SELECT SUM(Hours_Regular + Hours_OT) FROM Time_Cards")),
+        "hours paid are the hours on the time cards": (one("SELECT SUM(Hours_Regular + Hours_OT) FROM Payroll_Runs"), one("SELECT SUM(Hours_Regular + Hours_OT) FROM Time_Cards WHERE Work_Date <= (SELECT MAX(Period_End) FROM Payroll_Runs)")),
         "hours on work orders are on time cards": (one("SELECT SUM(Actual_Hours) FROM WO_Operations"), one("SELECT SUM(Hours_Regular + Hours_OT) FROM Time_Cards WHERE WO_ID IS NOT NULL")),
         "everything on a shipment left the shelf": (one("SELECT SUM(l.Qty_Shipped) FROM Shipment_Lines l JOIN SO_Lines s USING (SOLine_ID) WHERE s.Item_ID <> 18"), -one("SELECT SUM(Qty) FROM Inventory_Movements WHERE Reference_Type = 'SO'")),
         "every invoice, payment, shipment of goods, receipt and bill paid has its own entry": (
             one("SELECT COUNT(*) FROM GL_Entries WHERE Source_Ref LIKE 'AR-%' OR Source_Ref LIKE 'SH-%' OR Source_Ref LIKE 'RC-%' OR Source_Ref LIKE 'VB-%'"),
-            sum(one(f"SELECT COUNT(*) FROM {t}") for t in ("AR_Invoices", "AR_Payments", "Receiving", "AP_Payments"))
+            sum(one(f"SELECT COUNT(*) FROM {t}") for t in ("AR_Invoices", "AR_Payments", "Receiving WHERE Qty_Accepted > 0", "AP_Payments"))
             + one("SELECT COUNT(DISTINCT Shipment_ID) FROM Shipment_Lines l JOIN SO_Lines s USING (SOLine_ID) WHERE s.Item_ID <> 18")),
     }
     for name, (a, b) in pairs.items():
@@ -148,16 +148,16 @@ def check(db):
     print(f"{len(good)} checks hold")
 
 
-def tables_script(T, home):
-    """Builds the x64base tables. SEED keeps the rows' own numbers."""
+def tables_script(T, home, tags=True):
+    """Builds the x64base tables. SEED keeps the rows' own numbers. tags: also an index file for each."""
     at = home.relative_to(kit.DATA).as_posix()
     out = [f"SET PATH {slot} {at}/{folder}" for slot, folder in (("DBF", "dbf"), ("INDEXES", "indexes"), ("LMDB", "lmdb"), ("TMP", "dbf"))]
     for t in T:
         s = schema(t)
-        tags = list(dict.fromkeys([*s.get("primary_key", []), *(f["name"] for f in s["fields"] if f["name"] in ("SO_ID", "WO_ID", "PO_ID", "Customer_ID", "Item_ID", "Source_Ref"))]))
+        keys = list(dict.fromkeys([*s.get("primary_key", []), *(f["name"] for f in s["fields"] if f["name"] in ("SO_ID", "WO_ID", "PO_ID", "Customer_ID", "Item_ID", "Source_Ref"))]))
         out += [f"DDL CREATE DBF X64 CASCADE_{t}.dbf FROM {schema_file(t).relative_to(kit.DATA).as_posix()} SEED CSV {at}/csv/{t}.csv"]
-        if tags:
-            out += [f"USE CASCADE_{t} NOINDEX", "CDX CREATE", *(f"CDX ADDTAG {x}" for x in tags), "CLOSE ALL"]
+        if tags and keys:
+            out += [f"USE CASCADE_{t} NOINDEX", "CDX CREATE", *(f"CDX ADDTAG {x}" for x in keys), "CLOSE ALL"]
     return out
 
 
@@ -187,6 +187,31 @@ def told(T):
     return f"{len(T['Sales_Orders'])} orders, {len(late)} shipped late; sold ${-moved(8):,.2f}, earned ${-moved(8, 9, 10, 11, 12):,.2f}; customers owe ${moved(2):,.2f} on December 31"
 
 
+def save(T, home, engine, tags=True):
+    """Checks a year and writes it to home: SQLite, CSV, and with engine the x64base tables. A year that is there is moved aside."""
+    check(load_sqlite(":memory:", T))
+    if home.exists():                                               # your own work may be in it, so it is kept
+        old = home.with_name(f"data.old-{datetime.now():%Y%m%d-%H%M%S}")
+        home.rename(old)
+        print("what was there is now", old.relative_to(kit.DATA).as_posix())
+    for folder in ("sqlite", "csv", "dbf", "indexes", "lmdb"):
+        (home / folder).mkdir(parents=True)
+    load_sqlite(home / "sqlite" / "cascade_year.sqlite", T).close()
+    for t, rows in T.items():
+        with open(home / "csv" / f"{t}.csv", "w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f, lineterminator="\n")
+            w.writerow(rows[0])
+            w.writerows(["" if v is None else v for v in r.values()] for r in rows)
+    at = home.relative_to(kit.DATA).as_posix()
+    print(f"wrote {at}/sqlite and {at}/csv")
+    if engine:
+        (home / "dbf" / "CASCADE_GL_COPY.txt").write_text("A working copy: GLOPEN and GLPOST may be used here.\n", encoding="ascii")
+        script = home / "tables.dts"
+        script.write_text("\n".join(tables_script(T, home, tags)) + "\n", encoding="utf-8")
+        done = subprocess.run([str(engine.resolve()), "--script", str(script)], cwd=kit.DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        (home / "tables.log").write_text(done.stdout + done.stderr, encoding="utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--engine", type=Path)
@@ -203,26 +228,7 @@ def main():
             if a.trial:
                 check(load_sqlite(":memory:", T))
                 return 0
-            check(load_sqlite(":memory:", T))
-            if HOME.exists():                                       # your own work may be in it, so it is kept
-                old = HOME.with_name(f"data.old-{datetime.now():%Y%m%d-%H%M%S}")
-                HOME.rename(old)
-                print("the year that was there is now", old.relative_to(BUNDLE).as_posix())
-            for folder in ("sqlite", "csv", "dbf", "indexes", "lmdb"):
-                (HOME / folder).mkdir(parents=True)
-            load_sqlite(file, T).close()
-            for t, rows in T.items():
-                with open(HOME / "csv" / f"{t}.csv", "w", encoding="utf-8", newline="") as f:
-                    w = csv.writer(f, lineterminator="\n")
-                    w.writerow(rows[0])
-                    w.writerows(["" if v is None else v for v in r.values()] for r in rows)
-            print("wrote year/data/sqlite and year/data/csv")
-            if a.engine:
-                (HOME / "dbf" / "CASCADE_GL_COPY.txt").write_text("A working copy: GLOPEN and GLPOST may be used here.\n", encoding="ascii")
-                script = HOME / "tables.dts"
-                script.write_text("\n".join(tables_script(T, HOME)) + "\n", encoding="utf-8")
-                done = subprocess.run([str(a.engine.resolve()), "--script", str(script)], cwd=kit.DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
-                (HOME / "tables.log").write_text(done.stdout + done.stderr, encoding="utf-8")
+            save(T, HOME, a.engine)
         if not file.exists():
             raise Problem("there is no year yet; run cascade_year.py first")
         db = sqlite3.connect(file)

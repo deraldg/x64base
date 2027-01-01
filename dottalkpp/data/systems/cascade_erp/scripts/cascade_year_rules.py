@@ -41,7 +41,8 @@ STOPS_PAYING = (5, dt.date(2026, 9, 8), dt.date(2026, 11, 16))      # this custo
 
 
 class Year:
-    def __init__(self, v1, seed=SEED):
+    def __init__(self, v1, seed=SEED, last=LAST):
+        self.last = last                                            # an earlier day leaves that day's work undone: cascade_today.py
         self.r, self.v1, self.cal = random.Random(seed), v1, Calendar(FIRST - 30 * ONE, LAST + 200 * ONE)
         self.T = defaultdict(list)
         self.items = {r["Item_ID"]: r for r in v1["Items"]}
@@ -110,7 +111,7 @@ class Year:
         self.post(FIRST, "FINANCE", "OPEN-2026", "Opening balances", (CASH, 42000000), (STOCK, opening), (ASSETS, 38000000), (EQUITY, -80000000 - opening))
         self.plan_orders()
         day = FIRST
-        while day <= LAST:
+        while day <= self.last:
             for ship in self.delivered.pop(day, ()):
                 ship["Status"] = "DELIVERED"
                 self.log("SHIP", ship["Shipment_ID"], "DELIVERED", day)
@@ -540,7 +541,7 @@ class Year:
         self.post(day, "HR", f"PR-{day:%y%m}{'B' if ends else 'A'}", "Pay and what is withheld", (PAYROLL, total), (CASH, -total))
 
     def finish(self):
-        """What the shelf says on December 31, and what V1 gave."""
+        """What the shelf says on the last day, and what V1 gave."""
         for w in self.works:
             for op in w["ops"]:
                 op["row"]["Actual_Hours"] = op["hours"] / 100
@@ -549,13 +550,13 @@ class Year:
             coming = sum(x["qty"] - x["came"] for b in self.buys if b["open"] for x in b["lines"] if x["item"] == item) + sum(
                 w["qty"] - w["scrap"] for w in self.works if w["item"] == item and w["state"] != "COMPLETED")
             self.add("Stock_Levels", "Stock_ID", Item_ID=item, Warehouse_ID=self.home(item), Bin_Location=f"{'S' if self.home(item) == SHIP else 'A'}-{item:02d}", Qty_OnHand=self.hand[item], Qty_Committed=promised,
-                     Qty_OnOrder=coming, Last_Count_Date="2026-12-31" if item in (3, 4, 8, 9, 10) else None)
+                     Qty_OnOrder=coming, Last_Count_Date="2026-12-31" if self.last == LAST and item in (3, 4, 8, 9, 10) else None)
         for t in ("Departments", "Warehouses", "Work_Centers", "GL_Accounts", "Customers", "Vendors", "Vendor_Items", "Price_Lists", "BOM_Headers", "BOM_Details", "Routings", "Quality_Tests"):
             self.T[t] = [dict(r) for r in self.v1[t]]
         self.T["Employees"] = self.people
         self.T["Items"] = [dict(r, Reorder_Point=LEVELS[r["Item_ID"]][0], Reorder_Qty=LEVELS[r["Item_ID"]][1]) if r["Item_ID"] in LEVELS else dict(r) for r in self.v1["Items"]]
         for m in range(1, 13):
             end = (dt.date(2026, m, 28) + 4 * ONE).replace(day=1) - ONE
-            closed = m < 12
+            closed = m < self.last.month
             self.T["GL_Periods"].append(dict(Period=f"2026-{m:02d}", Start_Date=f"2026-{m:02d}-01", End_Date=end.isoformat(), Status="CLOSED" if closed else "OPEN",
                                              Closed_Date=self.cal.add(end + ONE, 4).isoformat() if closed else None, Closed_By="caleb.norris" if closed else None))

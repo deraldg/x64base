@@ -757,6 +757,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cascade_glpost_cli.py"
               ${_glpost_args})
     set_tests_properties(dottalkpp_cascade_glpost_test PROPERTIES TIMEOUT 180)
+    # AIF-105: Cascade's Today list. Papers, shelf and ledger are saved as one step, also when the program is killed.
+    add_test(NAME dottalkpp_cascade_today_test
+      COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cascade_today.py"
+              "$<TARGET_FILE:dottalkpp>")
+    set_tests_properties(dottalkpp_cascade_today_test PROPERTIES TIMEOUT 600)
     # A refused LOCK and a failed USE are recorded as errors (2026-12-30).
     add_test(NAME dottalkpp_refused_lock_and_use_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_refused_lock_and_use_cli.py"
