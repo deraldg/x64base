@@ -24,7 +24,7 @@ const KEPT = `{ const kept = localStorage.getItem('x64base-web.light'); if (kept
 export default async function Layout({ children }) {
   const app = await loadApp();
   return (
-    <html lang="en" style={app.theme.colors} data-stripe={app.theme.stripe} suppressHydrationWarning>
+    <html lang={app.language.now} style={app.theme.colors} data-stripe={app.theme.stripe} suppressHydrationWarning>
       <body><script dangerouslySetInnerHTML={{ __html: KEPT }} /><Shell app={app}>{children}</Shell></body>
     </html>
   );

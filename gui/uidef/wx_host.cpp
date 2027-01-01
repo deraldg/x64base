@@ -251,6 +251,7 @@ const uidef::app::App* app(std::string* why) {
         if (error.empty() && !(row = uidef::app::find(apps, id)))
             error = "There is no app \"" + std::string(id) + "\" in " + path + ".";
         std::cout << "uidef_host: " << (row ? "app " + row->id + " from " + path : error) << std::endl;
+        if (row) uidef::look::language_from(row->language);   // before any window is made
         return row;
     }();
     if (why) *why = error;
@@ -342,16 +343,16 @@ static bool menu_from_table(wxFrame* frame) {
     app.about = app.name;
     if (row && !row->about.empty()) app.about += "\n\n" + row->about;
 #ifdef CASCADE_APP_VERSION
-    app.about += "\n\nThe Cascade sample app, version " CASCADE_APP_VERSION " (" CASCADE_APP_MATURITY ")";
+    app.about += "\n\n" + uidef::words::tr("The Cascade sample app, version {version}", {{"version", CASCADE_APP_VERSION " (" CASCADE_APP_MATURITY ")"}});
 #endif
-    app.about += "\nEngine: x64base " + std::string(dottalk::version::display_version());
-    app.about += server && *server ? "\nData: server " + std::string(server) : std::string("\nData: the app's own copy");
-    app.where = "This menu is a table. Each row is one item.\n\n" + std::string(path) + "\n\n";
+    app.about += "\n" + uidef::words::tr("Engine: {version}", {{"version", "x64base " + std::string(dottalk::version::display_version())}});
+    app.about += "\n" + (server && *server ? uidef::words::tr("Data: server {server}", {{"server", server}}) : uidef::words::tr("Data: the app's own copy"));
+    app.where = uidef::words::tr("This menu is a table. Each row is one item.") + "\n\n" + std::string(path) + "\n\n";
     app.where += server && *server
-        ? "Change a row with DotTalk++, then start the app again."
-        : "To change it: File, Open table, " + stem + ". Change a row, Commit edits, then start the app again.";
-    app.where += "\n\nThe program adds View, Colors by itself.";
-    if (row) app.where += "\n\nThe app itself is a row too: " + row->id + " in\n" + std::getenv("UIDEF_APPS");
+        ? uidef::words::tr("Change a row with DotTalk++, then start the app again.")
+        : uidef::words::tr("To change it: File, Open table, {table}. Change a row, Commit edits, then start the app again.", {{"table", stem}});
+    app.where += "\n\n" + uidef::words::tr("The program adds View, Colors by itself.");
+    if (row) app.where += "\n\n" + uidef::words::tr("The app itself is a row too: {app} in", {{"app", row->id}}) + "\n" + std::getenv("UIDEF_APPS");
     const auto actions = uidef::menu::standard_actions(frame, uidef::data::provider(), app);
     const auto problems = uidef::menu::install(frame, table.rows, actions);
     std::cout << "uidef_host: menus read from " << path << ", " << table.rows.size() << " row(s)" << std::endl;
@@ -511,12 +512,12 @@ std::string uidef_host::start(const std::vector<std::string>& names) {
                   << " environment, so no area was opened and every bound"
                   << " control will be empty. Location is a workspace fact"
                   << " (AIF-120 R82).\n";
-        return "Nothing says where the app's tables are. Start it with house_app.run.ps1.";
+        return uidef::words::tr("Nothing says where the app's tables are. Start it with house_app.run.ps1.");
     }
     std::vector<std::string> t;
     t.reserve(names.size());
     for (const std::string& n : names) t.push_back(resolve_ci(root, n).string());
-    if (!uidef_host::begin(t)) return "One of the screen's tables cannot be opened. The app's log says which.";
+    if (!uidef_host::begin(t)) return uidef::words::tr("One of the screen's tables cannot be opened. The app's log says which.");
     std::cout << "uidef_host: " << t.size() << " area(s) open from the "
               << "document's SOURCE, cursor hook installed, "
               << "SOURCE relations attached\n";

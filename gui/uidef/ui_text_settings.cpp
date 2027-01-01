@@ -32,7 +32,10 @@
 #include <map>
 #include <string>
 
+#include "uidef_words_wx.hpp"
+
 namespace uidef_text {
+using uidef::words::trw;
 namespace {
 
 namespace fs = std::filesystem;
@@ -307,7 +310,7 @@ Look read_look() {
         const auto it = j.find(key);
         return it != j.end() && it->is_string() ? it->get<std::string>() : std::string();
     };
-    Look out{text("theme"), text("light"), false, text("row_selector"), text("region"), text("date_format")};
+    Look out{text("theme"), text("light"), false, text("row_selector"), text("region"), text("date_format"), text("language")};
     if (out.light != "light" && out.light != "dark") out.light.clear();
     if (out.selector != "left" && out.selector != "right" && out.selector != "both" && out.selector != "none") out.selector.clear();
     if (const auto it = j.find("grid_lines"); it != j.end() && it->is_boolean()) out.lines = it->get<bool>();
@@ -325,9 +328,15 @@ void keep_look(const Look& look) {
     put("row_selector", look.selector);
     put("region", look.region);
     put("date_format", look.date_format);
+    put("language", look.language);
     if (look.lines) j["grid_lines"] = true;
     else j.erase("grid_lines");
     write_object(std::move(j));
+}
+
+int view_menu(const wxMenuBar* bar) {
+    const int at = bar->FindMenu("View");
+    return at != wxNOT_FOUND ? at : bar->FindMenu(trw("&View"));
 }
 
 void step(wxFrame* frame, int by) { change(frame, by == 0 ? 0 : std::max(kMin, (g_now.size > 0 ? g_now.size : system_size()) + by)); }
@@ -367,14 +376,14 @@ void install(wxFrame* frame, bool menu) {
     wxMenuBar* bar = frame->GetMenuBar();
     if (!bar) { bar = new wxMenuBar; frame->SetMenuBar(bar); }
     // An app that already has a View menu (the Workbench) gets the items there.
-    const int at = bar->FindMenu("View");
+    const int at = uidef_text::view_menu(bar);
     wxMenu* view = at != wxNOT_FOUND ? bar->GetMenu(static_cast<size_t>(at)) : new wxMenu;
     if (at != wxNOT_FOUND && view->GetMenuItemCount() > 0) view->AppendSeparator();
     const int up = wxWindow::NewControlId(), down = wxWindow::NewControlId(), normal = wxWindow::NewControlId();
-    view->Append(up, "&Larger text\tCtrl+=");
-    view->Append(down, "&Smaller text\tCtrl+-");
-    view->Append(normal, "&Normal text size\tCtrl+0");
-    if (at == wxNOT_FOUND) bar->Append(view, "&View");
+    view->Append(up, trw("&Larger text") + "\tCtrl+=");
+    view->Append(down, trw("&Smaller text") + "\tCtrl+-");
+    view->Append(normal, trw("&Normal text size") + "\tCtrl+0");
+    if (at == wxNOT_FOUND) bar->Append(view, trw("&View"));
     frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { step(frame, +1); }, up);
     frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { step(frame, -1); }, down);
     frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { step(frame, 0); }, normal);

@@ -53,3 +53,19 @@ test('an app with a region writes dates and numbers as the browser, or the reade
   const { body } = await get(port, '/tables', german);
   for (const word of ['Date format', 'Germany (German)', 'British, French']) assert.ok(body.includes(word), word);
 });
+
+test('an app with a language speaks the browser\'s, or the reader\'s', { timeout: 120_000, skip: startPage.skip }, async (t) => {
+  const { port } = await startPage(t, async (_port, scratch) => {
+    await cp(path.join(data, 'systems/student_app/menu/STUDENT_App_Menu.dbf'), path.join(scratch, 'dbf/STUDENT_App_Menu.dbf'));
+    await cp(path.join(data, 'apps/HOUSE_Prefs.dbf'), path.join(scratch, 'dbf/HOUSE_Prefs.dbf'));
+    return { UIDEF_WEB_MENU: 'STUDENT_App_Menu', UIDEF_WEB_PREFS: 'HOUSE_Prefs', UIDEF_WEB_LANGUAGE: 'auto' };
+  });
+  await until('The web page', () => get(port, '/tables'));
+  const page = async (headers) => (await get(port, '/tables', headers)).body;
+  const english = await page({});
+  assert.ok(english.includes('<html lang="en-US"') && english.includes('Find a table') && !english.includes('Abbrechen'));
+  const german = await page({ 'accept-language': 'de-DE,de;q=0.9,en;q=0.8' });
+  for (const word of ['<html lang="de"', 'Tabelle suchen', 'Abbrechen', 'Português (Brasil)']) assert.ok(german.includes(word), word);
+  assert.ok((await page({ 'accept-language': 'de-DE', cookie: 'x64base-web.language=fr' })).includes('Chercher une table'));
+  assert.ok((await get(port, '/tables/NOPE', { cookie: 'x64base-web.language=es' })).body.includes('La base de datos no tiene la tabla NOPE.'));
+});

@@ -11,7 +11,7 @@
 // data.sql.read only, so nothing here looks into the text of a query.
 import 'server-only';
 import { JdbcType, MetaKind, ServerError } from '../../../bindings/js/src/index.js';
-import { ROW_STEPS, answer, read, realTable, thisApp } from './app.js';
+import { ROW_STEPS, answer, read, realTable, speech, thisApp } from './app.js';
 import { onSql } from './connection.js';
 import { nativeText } from './shown.js';
 
@@ -28,6 +28,7 @@ const PLAINLY = {
  * captions, because a query has to use them.
  */
 export const runQuery = (sql, wanted, signal) => answer(async () => onSql((await thisApp()).database, async (db) => {
+  const t = await speech();
   const limit = ROW_STEPS.includes(wanted) ? wanted : ROW_STEPS[0];
   const start = performance.now();
   try {
@@ -40,10 +41,10 @@ export const runQuery = (sql, wanted, signal) => answer(async () => onSql((await
   } catch (e) {
     if (e instanceof ServerError) {
       const unknown = e.state === '42S02' && /'([^']+)'/.exec(e.message);   // "SQLSEL: table 'X' is not open."
-      if (unknown) return { error: `The database has no table ${unknown[1]}. Click a name in the list to put it in the query.`, state: e.state };
-      return { error: PLAINLY[e.state] ?? e.message.trim(), state: e.state };
+      if (unknown) return { error: t('The database has no table {table}. Click a name in the list to put it in the query.', { table: unknown[1] }), state: e.state };
+      return { error: PLAINLY[e.state] ? t(PLAINLY[e.state]) : e.message.trim(), state: e.state };
     }
-    if (!db.connected) return { error: 'The SQL server ended the connection during this query. It may have needed too much time. Try a smaller one.' };
+    if (!db.connected) return { error: t('The SQL server ended the connection during this query. It may have needed too much time. Try a smaller one.') };
     throw e;
   }
 }));
@@ -51,7 +52,7 @@ export const runQuery = (sql, wanted, signal) => answer(async () => onSql((await
 /** The fields of a table: { fields: [{ name, type }] }, type as 'N(8,2)'; or { error }. */
 export const fieldsOf = (asked) => answer(async () => {
   const table = await realTable(asked);
-  if (!table) return { error: `The database has no table ${asked}.` };
+  if (!table) return { error: (await speech())('The database has no table {table}.', { table: asked }) };
   const { columns, rows } = await read((db) => db.meta(MetaKind.Display, table));
   const at = (name) => columns.findIndex((c) => c.name === name);
   const [of, name, type, length, decimals] = ['TABLE_NAME', 'COLUMN_NAME', 'X64_TYPE', 'FIELD_LENGTH', 'FIELD_DECIMALS'].map(at);

@@ -6,6 +6,10 @@
 // lane: AIF-201
 // owner: member.derald
 // status: experimental
+'use client';
+import { useShell } from '../../../components/context.js';
+
 export default function Loading() {
-  return <p className="wait" role="status">Opening the table...</p>;
+  const { t } = useShell();
+  return <p className="wait" role="status">{t('Opening the table...')}</p>;
 }

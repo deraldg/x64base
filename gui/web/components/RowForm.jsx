@@ -7,23 +7,23 @@
 // owner: member.derald
 // status: experimental
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from './Dialog.jsx';
-import { useShell } from './Shell.jsx';
+import { useShell } from './context.js';
+import { word } from '../lib/words.js';
 
 const TITLES = { save: 'Change row', add: 'Add row', delete: 'Delete row' };
-const BUTTONS = { save: 'Save', add: 'Add', delete: 'Delete' };
-const NO_ANSWER = { error: 'The page got no answer. Check your connection, then try again.' };
+const BUTTONS = { save: word('Save'), add: word('Add'), delete: word('Delete') };
 const byName = (boxes) => Object.fromEntries(boxes.map((b) => [b.name, b.value]));
 
 /** What belongs in a box, in a few words; '' when anything does. */
-function says({ type, required, parent, help }) {
-  const kind = parent ? `a number in ${parent}` : help || ('NFIBY'.includes(type) ? 'a number' : type === 'D' ? 'YYYY-MM-DD' : type === 'L' ? 'T or F' : '');
-  return [required && 'required', kind].filter(Boolean).join(', ');
+function says({ type, required, parent, help }, t) {
+  const kind = parent ? t('a number in {table}', { table: parent }) : help || ('NFIBY'.includes(type) ? t('a number') : type === 'D' ? t('YYYY-MM-DD') : type === 'L' ? t('T or F') : '');
+  return [required && t('required'), kind].filter(Boolean).join(', ');
 }
 
 function Box({ box, value, wrong, onChange }) {
-  const id = useId(), hint = says(box), Input = box.type === 'M' ? 'textarea' : 'input';
+  const id = useId(), { t } = useShell(), hint = says(box, t), Input = box.type === 'M' ? 'textarea' : 'input';
   return (
     <div className="box">
       <label htmlFor={id}>{box.caption}</label>
@@ -36,17 +36,18 @@ function Box({ box, value, wrong, onChange }) {
 
 /** `todo` is 'save', 'add' or 'delete'; `preset` is what a new row starts with. onChanged(answer, table) when lists are out of date. */
 export function RowForm({ todo, table, id, preset = {}, onChanged, onClose }) {
-  const { base } = useShell();
+  const { base, t } = useShell();
   const [form, setForm] = useState(null);     // what /rows answered
   const [values, setValues] = useState({});
   const [said, setSaid] = useState({});       // { error } or { wrong }
   const [busy, setBusy] = useState(false);
+  const noAnswer = useCallback(() => ({ error: t('The page got no answer. Check your connection, then try again.') }), [t]);
 
   useEffect(() => {
     const stop = new AbortController();
     (async () => {
       let found;
-      try { found = await (await fetch(`${base}/rows?${new URLSearchParams({ table, id })}`, { signal: stop.signal })).json(); } catch { found = NO_ANSWER; }
+      try { found = await (await fetch(`${base}/rows?${new URLSearchParams({ table, id })}`, { signal: stop.signal })).json(); } catch { found = noAnswer(); }
       if (stop.signal.aborted) return;
       if (found.boxes && todo === 'add') {
         const given = Object.fromEntries(Object.entries(preset).map(([name, value]) => [name.toUpperCase(), value]));
@@ -56,7 +57,7 @@ export function RowForm({ todo, table, id, preset = {}, onChanged, onClose }) {
       setForm(found);
     })();
     return () => stop.abort();
-  }, [base, table, id, todo, preset]);
+  }, [base, table, id, todo, preset, noAnswer]);
 
   // The dialog opened before the boxes were there.
   const first = useRef(null);
@@ -69,7 +70,7 @@ export function RowForm({ todo, table, id, preset = {}, onChanged, onClose }) {
     try {
       const body = JSON.stringify({ todo, table, id, ...(todo === 'delete' ? {} : { values, was: byName(form.boxes) }) });
       answer = await (await fetch(`${base}/rows`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })).json();
-    } catch { answer = NO_ANSWER; }
+    } catch { answer = noAnswer(); }
     setBusy(false);
     if (answer.changed || answer.done) onChanged(answer, table);
     if (answer.done) return close();
@@ -78,20 +79,20 @@ export function RowForm({ todo, table, id, preset = {}, onChanged, onClose }) {
 
   const boxes = form?.boxes;
   return (
-    <Dialog title={`${TITLES[todo]}: ${table}`} onClose={onClose} buttons={(close) => (
+    <Dialog title={`${t(TITLES[todo])}: ${table}`} onClose={onClose} buttons={(close) => (
       <div className="does">
         {said.error && <p className="refusal" role="alert">{said.error}</p>}
-        {said.wrong && <p className="refusal" role="alert">Nothing was saved. Look at the boxes marked in red.</p>}
-        {boxes && <button type="submit" form="row-form" className="go" disabled={busy}>{BUTTONS[todo]}</button>}
-        <button type="button" onClick={close}>{boxes ? 'Cancel' : 'Close'}</button>
+        {said.wrong && <p className="refusal" role="alert">{t('Nothing was saved. Look at the boxes marked in red.')}</p>}
+        {boxes && <button type="submit" form="row-form" className="go" disabled={busy}>{t(BUTTONS[todo])}</button>}
+        <button type="button" onClick={close}>{boxes ? t('Cancel') : t('Close')}</button>
       </div>
     )}>
-      {!form && <p>Reading...</p>}
+      {!form && <p>{t('Reading...')}</p>}
       {form?.error && <p className="refusal" role="alert">{form.error}</p>}
       {boxes && (
         <form ref={first} id="row-form" className="row" noValidate onSubmit={(e) => { e.preventDefault(); const box = e.currentTarget.closest('dialog'); send(() => box.close()); }}>
           {todo === 'delete'
-            ? <><p>Delete this row from your copy?</p><dl>{boxes.filter((b) => b.value).slice(0, 6).map((b) => <div key={b.name}><dt>{b.caption}</dt><dd>{b.value}</dd></div>)}</dl></>
+            ? <><p>{t('Delete this row from your copy?')}</p><dl>{boxes.filter((b) => b.value).slice(0, 6).map((b) => <div key={b.name}><dt>{b.caption}</dt><dd>{b.value}</dd></div>)}</dl></>
             : <div className="boxes">{boxes.map((b) => <Box key={b.name} box={b} value={values[b.name]} wrong={said.wrong?.[b.name]} onChange={(v) => setValues((was) => ({ ...was, [b.name]: v }))} />)}</div>}
         </form>
       )}

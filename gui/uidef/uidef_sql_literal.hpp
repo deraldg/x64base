@@ -19,6 +19,8 @@
 #include <string>
 #include <vector>
 
+#include "uidef_words.hpp"
+
 namespace uidef::sqllit {
 namespace detail {
 inline std::string trim(std::string v) {
@@ -41,6 +43,9 @@ inline std::string quoted(const std::string& v) {
     return out + "'";
 }
 
+// What to_literal() says of a type it does not take.
+inline std::string not_edited(char t) { return uidef::words::tr("Fields of type {type} are not edited here.", {{"type", std::string(1, t)}}); }
+
 // A value typed in the edit box as a SQLSEL literal for a field of type `t`;
 // empty `lit` with an error sentence when it is not one.
 inline bool to_literal(char t, const std::string& typed, std::string& lit, std::string& error) {
@@ -49,14 +54,14 @@ inline bool to_literal(char t, const std::string& typed, std::string& lit, std::
         case 'N': case 'F': case 'I': case 'B': case 'Y': {
             if (v.empty()) { lit = "NULL"; return true; }   // blank N over the wire is NULL (2026-12-05)
             static const std::regex num(R"(^-?[0-9]+(\.[0-9]+)?$)");
-            if (!std::regex_match(v, num)) { error = "'" + v + "' is not a number."; return false; }
+            if (!std::regex_match(v, num)) { error = uidef::words::tr("'{value}' is not a number.", {{"value", v}}); return false; }
             lit = v; return true;
         }
         case 'D': {
             if (v.empty()) { lit = "NULL"; return true; }
             static const std::regex d8(R"(^([0-9]{4})-?([0-9]{2})-?([0-9]{2})$)");
             std::smatch m;
-            if (!std::regex_match(v, m, d8)) { error = "'" + v + "' is not a date (YYYY-MM-DD or YYYYMMDD)."; return false; }
+            if (!std::regex_match(v, m, d8)) { error = uidef::words::tr("'{value}' is not a date (YYYY-MM-DD or YYYYMMDD).", {{"value", v}}); return false; }
             lit = "DATE '" + m[1].str() + "-" + m[2].str() + "-" + m[3].str() + "'";
             return true;
         }
@@ -64,12 +69,12 @@ inline bool to_literal(char t, const std::string& typed, std::string& lit, std::
             const std::string u = detail::upper(v);
             if (u == "T" || u == "Y" || u == ".T." || u == "TRUE") { lit = "TRUE"; return true; }
             if (u == "F" || u == "N" || u == ".F." || u == "FALSE") { lit = "FALSE"; return true; }
-            error = "'" + v + "' is not T or F."; return false;
+            error = uidef::words::tr("'{value}' is not T or F.", {{"value", v}}); return false;
         }
         case 'C': case 'V': case 'M':
             lit = quoted(typed); return true;
         default:
-            error = std::string("Fields of type ") + t + " are not edited here."; return false;
+            error = not_edited(t); return false;
     }
 }
 
@@ -128,7 +133,7 @@ inline std::string plain_refusal(const std::string& said, const std::vector<std:
                     if (detail::upper(fields[i]) == detail::upper(name) && !captions[i].empty()) { name = captions[i]; break; }
                 shown += (shown.empty() ? "" : ", ") + name;
             }
-            return shown + ": " + said.substr(close + 4, stop - close - 4) + " is already used by another row. Nothing was written.";
+            return uidef::words::tr("{fields}: {value} is already used by another row. Nothing was written.", {{"fields", shown}, {"value", said.substr(close + 4, stop - close - 4)}});
         }
     }
     const auto at = said.rfind(mark);
@@ -149,7 +154,7 @@ inline std::string plain_refusal(const std::string& said, const std::vector<std:
         if (up.compare(stop, echo.size(), echo) == 0) stop += echo.size();
         const std::string gap = sep == std::string::npos ? "" : ".\n";
         if (sep != std::string::npos) start = sep;
-        out.replace(start, stop - start, gap + said_as + need);
+        out.replace(start, stop - start, gap + uidef::words::tr("{field}: a value is required", {{"field", said_as}}));
     }
     return out;
 }
