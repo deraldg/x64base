@@ -96,6 +96,12 @@ Authoring Practices Guide** (W3C). Lane: AIF-201.
 header byte list follows Microsoft's Visual FoxPro documentation, and the `.cpg` file beside a table
 is the **ESRI** shapefile convention as **GDAL** (MIT) reads it. No code was copied.
 
+**How regions write dates and numbers** (AIF-120). The rows of `dottalkpp/data/apps/HOUSE_Regions.csv`
+are taken from the **Unicode Common Locale Data Repository** (CLDR 48, `cldr.unicode.org`), as Node.js
+carries it: Copyright (c) 2004-2025 Unicode, Inc., under the **Unicode License v3**. Its notice goes with
+the data: `dottalkpp/data/apps/HOUSE_Regions-LICENSE.txt`. The names of the date formats and the picture code `@D` are
+Visual FoxPro's.
+
 **ODBC** -- the Open Database Connectivity API (Microsoft, after the SQL Access Group's Call Level
 Interface, later ISO/IEC 9075-3 SQL/CLI). The `ODBC` command reads other databases through a driver
 manager: the **Microsoft ODBC Driver Manager** (`odbc32`, part of Windows) on Windows and **unixODBC**

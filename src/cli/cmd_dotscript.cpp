@@ -69,9 +69,9 @@
 //   WHICH and TRACE) is refused with DOTSCRIPT_PRG_REFUSED, which points to DO.
 //   RUN remains a shortcut for DOTSCRIPT, and uses the DO lookup: .prg first,
 //   then .dts. OS commands stay on ! (BANG).
-//   AIF-224: a .prg whose first line is DOT <version> is a Dot program. No build
-//   includes Dot yet, so it is refused with DOT_NOT_AVAILABLE and nothing in it
-//   runs. Every other .prg runs as DotScript, as before.
+//   AIF-224: a .prg whose first line is DOT <version> is a Dot program. Builds of
+//   the DEVELOPMENT product run it; every other build refuses it with
+//   DOT_NOT_AVAILABLE. Every other .prg runs as DotScript, as before.
 //   A miss lists every place looked. A bare name found in more than one place
 //   runs the first and prints each shadowed file.
 //   DOTSCRIPT WHICH <file> prints that search rung by rung and the file that
@@ -129,6 +129,7 @@
 //   DO <file>
 //   DO @<file>
 //   DO <file> OUT|OUTPUT <transcript-file> [APPEND]
+//   DO <file> WITH <value>[, <value>...] [OUT <transcript-file>]
 //   DO TRACE
 //   DO TRACE ON
 //   DO TRACE OFF
@@ -146,8 +147,13 @@
 //   DO TRACE myprog
 //   DO myprog OUT run.txt
 //   DO WHICH myprog
+//   DO "my pay.prg" WITH 2026, $dept
 //
 // notes:
+//   WITH (AIF-224) hands values to a Dot program, which names them on its
+//   PARAMETERS line. WITH outside quotes ends the file name. A file that is
+//   DotScript cannot receive values and is refused with DOT_CROSSING. Numbers,
+//   text, logicals, NIL and arrays cross; an array is copied.
 //   AIF-220 (owner ruling 2026-12-30): .prg names a program, like FoxPro; .dts
 //   remains the script extension. DO runs both as DotScript. This is not a
 //   FoxPro interpreter.
@@ -192,6 +198,10 @@
 #include "shell_lexicon.hpp"        // dottalk::lexicon::normalize_token
 #include "unclosed_blocks.hpp"      // AIF-219 E15
 #include "dot_program_header.hpp"   // AIF-224
+#if DOTTALK_COMPONENT_DOT
+#include "cli/expr/fn_error.hpp"
+#include "dot/dot_program.hpp"
+#endif
 #include "cli/command_output.hpp"   // AIF-220
 #include <unordered_map>
 
@@ -212,11 +222,6 @@ static DbArea& current_shell_area_or(DbArea& fallback)
     return fallback;
 }
 
-
-struct ScopeExit {
-    void (*fn)() = nullptr;
-    ~ScopeExit() { if (fn) fn(); }
-};
 
 static inline std::string ltrim_copy(std::string s) {
     size_t i = 0;
@@ -505,6 +510,32 @@ static bool g_dotscript_trace = false;
 static bool g_trace_banner_printed = false;
 static bool g_do_trace_banner_printed = false;
 
+// Cuts ` WITH <values>` off the file name of a DO (AIF-224). An OUT clause after the
+// values goes back to the file name, where it is read.
+static bool cut_with_clause(std::string& file_spec, std::string& values)
+{
+    // Where `word` starts outside quotes, from `from` on.
+    const auto find_word = [&](const std::string& s, const char* word, std::size_t from) {
+        const std::string upper = upper_copy(s), want = word;
+        const auto blank = [&](std::size_t i) { return i >= s.size() || s[i] == ' ' || s[i] == '\t'; };
+        char quote = 0;
+        for (std::size_t i = from; i < s.size(); ++i) {
+            if (quote) { if (s[i] == quote) quote = 0; continue; }
+            if (s[i] == '"' || s[i] == '\'') { quote = s[i]; continue; }
+            if (i > 0 && blank(i - 1) && blank(i + want.size()) && upper.compare(i, want.size(), want) == 0) return i;
+        }
+        return std::string::npos;
+    };
+    const std::size_t with = find_word(file_spec, "WITH", 0);
+    if (with == std::string::npos) return false;
+    std::size_t out = find_word(file_spec, "OUT", with);
+    if (out == std::string::npos) out = find_word(file_spec, "OUTPUT", with);
+    const std::string clause = out == std::string::npos ? std::string() : " " + file_spec.substr(out);
+    values = trim_copy(file_spec.substr(with + 4, out == std::string::npos ? out : out - with - 4));
+    file_spec = trim_copy(file_spec.substr(0, with)) + clause;
+    return true;
+}
+
 static void print_usage(const std::string& verb = "DOTSCRIPT") {
     const bool do_command = prg_first_verb(verb);
     const std::string c = verb;
@@ -515,6 +546,7 @@ static void print_usage(const std::string& verb = "DOTSCRIPT") {
              " TRACE", " TRACE ON|OFF", " TRACE <file>", " TRACE @<file>",
              " TRACE ON|OFF <file>", " TRACE ON|OFF @<file>", " WHICH <file>"})
         std::cout << "  " << c << form << "\n";
+    if (do_command) std::cout << "  " << c << " <file> WITH <value>[, <value>...]\n";
     std::cout
         << "Notes:\n"
         << "  - Bare names: the calling script's folder (inside a script), then SET PATH\n"
@@ -607,6 +639,16 @@ bool dotscript_active() { return g_dotscript_depth > 0; }
 // provenance: MDO-377G v1.1 shell transcript service source patch with usage-contract update.
 // @dottalk.contract.end
 
+// One running script or Dot program, after shell_script_push.
+struct RunningScript {
+    RunningScript() { ++g_dotscript_depth; ++sqlsel::script_depth; }
+    ~RunningScript() { --g_dotscript_depth; --sqlsel::script_depth; shell_script_pop(); }
+    RunningScript(const RunningScript&) = delete;
+    RunningScript& operator=(const RunningScript&) = delete;
+};
+
+static void run_script_lines(DbArea& area, const std::filesystem::path& script, bool trace_for_this_run);
+
 static void run_script_command(DbArea& area, std::istringstream& args, const std::string& verb)
 {
     std::string rest;
@@ -685,6 +727,9 @@ static void run_script_command(DbArea& area, std::istringstream& args, const std
         }
     }
 
+    std::string with_text;
+    const bool with = prg_first_verb(verb) && cut_with_clause(file_spec, with_text);
+
     std::string transcript_error;
     if (!extract_dotscript_output_clause(file_spec, transcript_spec, transcript_append, &transcript_error)) {
         std::cout << "DOTSCRIPT: " << transcript_error << "\n";
@@ -724,11 +769,20 @@ static void run_script_command(DbArea& area, std::istringstream& args, const std
 
     // AIF-224: a Dot program is never run as DotScript, and a .dts of the same
     // name never runs in its place.
-    if (dottalk::dotprogram::is_dot_program(*resolved)) {
+    const bool dot_program = dottalk::dotprogram::is_dot_program(*resolved);
+    if (dot_program && !DOTTALK_COMPONENT_DOT) {
         cli::cmdout::emit_error(dottalk::helpdata::MessageId::DotNotAvailable,
                                 xbase::error::e_not_implemented(), {{"file", resolved->string()}});
         return;
     }
+
+    if (with && !dot_program) {
+        cli::cmdout::emit_error(dottalk::helpdata::MessageId::DotCrossing,
+                                xbase::error::e_invalid_argument(), {{"what", "WITH " + with_text}});
+        return;
+    }
+    std::vector<dottalk::array::Value> values;
+    if (with && !dottalk::dotscript::with_values(area, with_text, values)) return;
 
     std::optional<shell_transcript::ScopedShellTranscript> transcript_guard;
     if (!transcript_spec.empty()) {
@@ -769,13 +823,50 @@ static void run_script_command(DbArea& area, std::istringstream& args, const std
         std::cout << "DOTSCRIPT: " << push_err << ": " << resolved->string() << "\n";
         return;
     }
+    const RunningScript running;
 
-    ScopeExit pop_guard{[] { shell_script_pop(); }};
-    ++g_dotscript_depth;
-    ++sqlsel::script_depth;
+#if DOTTALK_COMPONENT_DOT
+    if (dot_program) {
+        dottalk::dot::run_file(*resolved, values);
+        return;
+    }
+#endif
+    run_script_lines(area, *resolved, trace_for_this_run);
+}
+
+#if DOTTALK_COMPONENT_DOT
+// DO in a Dot program (rules DL91 to DL98). What goes wrong is an error in Dot.
+void dottalk::dot::run_do(const std::string& spec, bool with, std::vector<Value> values)
+{
+    using dottalk::helpdata::MessageId;
+    if (static_cast<std::size_t>(g_dotscript_depth) >= dottalk::dotscript::kDotScriptMaxScriptDepth)
+        raise(MessageId::DotFileLimit, {{"file", spec}, {"limit", std::to_string(dottalk::dotscript::kDotScriptMaxScriptDepth)}});
+    const auto resolved = resolve_existing_script_path(spec, nullptr, "DO");
+    if (!resolved) raise(MessageId::DotFileMissing, {{"file", spec}});
+    const bool dot_program = dottalk::dotprogram::is_dot_program(*resolved);
+    if (with && !dot_program) raise(MessageId::DotCrossing, {{"what", "WITH"}});
+    if (!shell_script_push(*resolved, true, nullptr)) raise(MessageId::DotFileRunning, {{"file", spec}});
+    const RunningScript running;
+    if (dot_program) {
+        run_called_file(*resolved, std::move(values));
+        return;
+    }
+
+    auto* eng = shell_engine();
+    const auto before = xbase::error::error_generation();
+    run_script_lines(eng->area(eng->currentArea()), *resolved, g_dotscript_trace);
+    const auto recorded = xbase::error::get_last_error();
+    if (xbase::error::error_generation() == before || recorded.get_severity() != xbase::error::severity::error) return;
+    // From here on it is Dot's error. If Dot catches it, the caller must not see it.
+    xbase::error::clear_last_error();
+    throw Error{dottalk::expr::error_code_text(recorded), xbase::error::to_string(recorded)};
+}
+#endif
+
+static void run_script_lines(DbArea& area, const std::filesystem::path& script, bool trace_for_this_run)
+{
+    const std::filesystem::path* const resolved = &script;
     const bool caller_transaction = sqlsel::transaction_active();
-    ScopeExit depth_guard{[] { --g_dotscript_depth; --sqlsel::script_depth; }};
-
     std::ifstream in(*resolved, std::ios::binary);
     if (!in) {
         std::cout << "DOTSCRIPT: unable to open '" << resolved->string() << "'\n";

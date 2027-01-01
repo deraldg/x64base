@@ -9,7 +9,10 @@
 
 #pragma once
 
+#include "xbase_error_codes.hpp"
+
 #include <cstddef>
+#include <string>
 
 namespace dottalk::expr {
 
@@ -17,5 +20,8 @@ struct BuiltinFnSpec;
 
 const BuiltinFnSpec* error_fn_specs();
 std::size_t error_fn_specs_count();
+
+// What ERROR_STATE("CODE") gives, as 0xC0050001.
+std::string error_code_text(xbase::error::code c);
 
 } // namespace dottalk::expr

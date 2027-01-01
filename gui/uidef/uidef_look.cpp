@@ -9,18 +9,24 @@
 #include "uidef_look.hpp"
 
 #include <wx/wx.h>
+#include <wx/uilocale.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include "ui_text_settings.hpp"
+#include "uidef_grid.hpp"
 #include "uidef_paint.hpp"
 #include "uidef_paper.hpp"
 #include "uidef_prefs.hpp"
+#include "uidef_record.hpp"
+#include "uidef_region.hpp"
 #include "uidef_theme.hpp"
 
 namespace uidef::look {
@@ -32,6 +38,8 @@ uidef_text::Look g_look;
 std::vector<std::pair<std::string, std::string>> g_themes;
 std::string g_prefs;
 std::vector<std::string> g_pieces;
+std::string g_region, g_computer;   // the app row's Region; empty = the app has no such piece
+uidef::region::Table g_regions;
 
 wxString text(const std::string& s) { return wxString::FromUTF8(s.c_str()); }
 bool same(const std::string& a, const std::string& b) { return text(a).CmpNoCase(text(b)) == 0; }
@@ -54,6 +62,21 @@ void use() {
     std::cout << "uidef_look: " << (theme.id.empty() ? "the system's colors" : "theme " + theme.id + " from " + g_path) << std::endl;
     uidef::paint::use(theme, g_look.light, g_look.lines);
     uidef::paper::use(g_look.selector, uidef::paint::on() ? "left" : kNone);
+}
+
+uidef::region::Wishes wishes() { return {g_region, g_computer, g_look.region, g_look.date_format}; }
+
+void use_region() {
+    if (!g_region.empty()) uidef::grid::set_style(uidef::region::style(g_regions, wishes()));
+}
+
+// A change of the region or the date format: no color changes, but every value does.
+void change_region(const std::function<void()>& pick) {
+    g_look = uidef_text::read_look();
+    pick();
+    uidef_text::keep_look(g_look);
+    use_region();
+    uidef::record::read_all_again();
 }
 
 // Every change of the look, from the menu or the Preferences window, is made here.
@@ -107,6 +130,25 @@ Line line(wxFrame* frame, const uidef::prefs::Pref& p) {
     } else if (p.id == "GRID_LINES") {
         out.now = [] { return std::string(g_look.lines ? "on" : ""); };
         out.pick = [](const std::string& v) { change([v] { g_look.lines = !v.empty(); }); };
+    } else if (p.id == "REGION") {
+        const auto like = [](const uidef::region::Region& r) {
+            return r.title + ": " + uidef::region::day_like(r.style) + ", " + uidef::region::number_like(r.style);
+        };
+        for (const auto& r : g_regions.rows) out.choices.emplace_back(r.id, like(r));
+        std::sort(out.choices.begin(), out.choices.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+        if (const auto* r = uidef::region::own(g_regions, wishes())) unset += ": " + r->title;
+        out.now = [] { return g_look.region; };
+        out.pick = [](const std::string& v) { change_region([v] { g_look.region = v; }); };
+    } else if (p.id == "DATE_FORMAT") {
+        auto w = wishes();
+        for (auto& [value, words] : out.choices) {
+            w.format = value;
+            words += ": " + uidef::region::day_like(uidef::region::style(g_regions, w));
+        }
+        w.format.clear();
+        unset += ": " + uidef::region::day_like(uidef::region::style(g_regions, w));
+        out.now = [] { return g_look.date_format; };
+        out.pick = [](const std::string& v) { change_region([v] { g_look.date_format = v; }); };
     } else {
         std::string uidef_text::Look::*const part = p.id == "LIGHT" ? &uidef_text::Look::light : &uidef_text::Look::selector;
         out.now = [part] { return g_look.*part; };
@@ -171,6 +213,22 @@ void preferences_from(const std::string& path, std::vector<std::string> pieces) 
     g_pieces = std::move(pieces);
 }
 
+void regions_from(const std::string& path, const std::string& own) {
+    g_regions = uidef::region::read(path);
+    for (const auto& p : g_regions.problems) std::cout << "uidef_look: " << p << std::endl;
+    if (!g_regions.error.empty()) std::cout << "uidef_look: " << g_regions.error << " Dates and numbers look as they do without a region." << std::endl;
+    g_region = own;
+    // Windows: the person's "Regional format". Elsewhere: LC_ALL and its companions.
+    g_computer = std::string(wxUILocale::GetSystemLocaleId().GetName().utf8_str());
+    for (const char* name : {"LC_ALL", "LC_TIME", "LANG"})   // Linux without that locale's files: what it was asked for
+        if (const char* said = std::getenv(name); g_computer.empty() && said) g_computer = said;
+    g_look = uidef_text::read_look();
+    const auto* r = uidef::region::chosen(g_regions, wishes());
+    std::cout << "uidef_look: the region is " << (r ? r->id : "not known") << " (the app says " << own << ", this computer "
+              << (g_computer.empty() ? "nothing" : g_computer) << ")" << std::endl;
+    use_region();
+}
+
 std::string no_preferences() { return uidef::prefs::read(g_prefs, g_pieces).error; }
 
 wxDialog* preferences_window(wxFrame* frame) {
@@ -182,6 +240,7 @@ wxDialog* preferences_window(wxFrame* frame) {
     auto* all = new wxBoxSizer(wxVERTICAL);
     auto* lines = new wxFlexGridSizer(2, wxSize(window->FromDIP(16), window->FromDIP(10)));
     lines->AddGrowableCol(1);
+    auto boxes = std::make_shared<std::vector<std::pair<wxChoice*, uidef::prefs::Pref>>>();
     for (const auto& p : table.rows) {
         const Line l = line(frame, p);
         auto* label = new wxStaticText(window, wxID_ANY, text(p.caption) + ":");
@@ -196,8 +255,16 @@ wxDialog* preferences_window(wxFrame* frame) {
             if (same(value, current)) at = static_cast<int>(box->GetCount()) - 1;
         }
         box->SetSelection(at);
-        box->Bind(wxEVT_CHOICE, [window, l](wxCommandEvent& e) {
+        boxes->emplace_back(box, p);
+        box->Bind(wxEVT_CHOICE, [window, frame, boxes, l](wxCommandEvent& e) {
             l.pick(l.choices.at(static_cast<std::size_t>(e.GetSelection())).first);
+            // "Same as the region: 31.12.2026" says another date after another region.
+            for (const auto& [other, pref] : *boxes)
+                if (const wxString words = text(line(frame, pref).choices.front().second); other->GetString(0) != words) {
+                    const int was = other->GetSelection();
+                    other->SetString(0, words);
+                    other->SetSelection(was);
+                }
             refit(window);
         });
         // Light or dark is a choice between a theme's two sets of colors.

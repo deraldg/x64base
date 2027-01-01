@@ -22,9 +22,9 @@
 namespace uidef::prefs {
 
 struct Pref {
-    std::string id;        // in capitals: TEXT_SIZE, THEME, LIGHT, GRID_LINES, ROW_SELECTOR
+    std::string id;        // in capitals: TEXT_SIZE, THEME, LIGHT, GRID_LINES, ROW_SELECTOR, REGION, DATE_FORMAT
     std::string caption, unset, message;   // unset: the words for "nothing picked"
-    std::vector<std::pair<std::string, std::string>> choices;   // value, words; empty for TEXT_SIZE and THEME, whose choices the program has
+    std::vector<std::pair<std::string, std::string>> choices;   // value, words; empty for TEXT_SIZE, THEME and REGION, whose choices the program has
 };
 
 struct Table {

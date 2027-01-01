@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: gui
-// owns: what every page shares: the menu's commands, the practice copy's buttons, the dialogs, the preferences (text size, theme, light or dark, grid lines, row selector) and the status bar
+// owns: what every page shares: the menu's commands, the practice copy's buttons, the dialogs, the preferences (text size, theme, light or dark, grid lines, row selector, region, date format) and the status bar
 // project: project.x64base.gui
 // lane: AIF-201
 // owner: member.derald
@@ -14,6 +14,7 @@ import { Dialog } from './Dialog.jsx';
 import { MenuBar } from './MenuBar.jsx';
 import { RowForm } from './RowForm.jsx';
 import { TableList } from './TableList.jsx';
+import { DATE_COOKIE, FORMATS, REGION_COOKIE, countLike, dayLike, numberLike, styleOf } from '../lib/region.js';
 import { THEME_COOKIE } from '../lib/theme.js';
 
 const SIZES = [80, 90, 100, 110, 125, 150, 175, 200];   // percent
@@ -25,8 +26,8 @@ const GRID_KEY = 'x64base-web.grid-lines';
 const BROWSER_KEYS = new Set(['view.text_larger', 'view.text_smaller', 'view.text_normal']);
 
 const Context = createContext(null);
-/** { base, setRow(cells | null), setPlace(text), setTarget, openForm, version, last }: where the
- *  app's addresses start (lib/apps.js), and how a page tells the frame what is selected.
+/** { base, count(n), setRow(cells | null), setPlace(text), setTarget, openForm, version, last }: where the
+ *  app's addresses start (lib/apps.js), a count of rows as the region writes it, and how a page tells the frame what is selected.
  *  setTarget({ table, id, preset } | null) says which row the buttons mean, and
  *  openForm('save' | 'add' | 'delete') is those buttons. After a change `version` is another
  *  number, so lists are read again, and `last` is { table, id }, the row it was. */
@@ -78,7 +79,8 @@ export function Shell({ app, children }) {
     setBusy('');
     setHint(answer.error);
   };
-  const shell = useMemo(() => ({ base, setRow, setPlace, setTarget, openForm, version, last }), [base, setRow, setTarget, openForm, version, last]);
+  const thousands = app.region?.style.thousands;
+  const shell = useMemo(() => ({ base, count: (n) => countLike(n, thousands && { thousands }), setRow, setPlace, setTarget, openForm, version, last }), [base, thousands, setRow, setTarget, openForm, version, last]);
   const close = useCallback(() => setDialog(''), []);
 
   useEffect(() => {
@@ -100,21 +102,31 @@ export function Shell({ app, children }) {
     else { delete document.documentElement.dataset.selector; localStorage.removeItem(SELECTOR_KEY); }
   };
   // The app's own theme is no choice at all, so it goes on following the app's row.
-  const pickTheme = (to) => {
-    document.cookie = `${THEME_COOKIE}=${to === app.theme.own ? '' : encodeURIComponent(to)}; path=/; max-age=${to === app.theme.own ? 0 : 31536000}; samesite=lax`;
+  const keep = (cookie, to) => {
+    document.cookie = `${cookie}=${encodeURIComponent(to)}; path=/; max-age=${to ? 31536000 : 0}; samesite=lax`;
     router.refresh();
   };
+  const pickTheme = (to) => keep(THEME_COOKIE, to === app.theme.own ? '' : to);
+  // The server writes the values, so every list is read again.
+  const pickRegion = (cookie, to) => { keep(cookie, to); setVersion((n) => n + 1); };
+  const { rows: regions = [], own, person = '', format = '' } = app.region ?? {};
+  const dated = (name) => dayLike(styleOf(regions, { app: own?.id ?? '', person, format: name }));
   // The lines of the Preferences window: each uses what the header and the View menu use.
   const settings = {
     TEXT_SIZE: { now: size === 100 ? '' : String(size), pick: (to) => resize(Number(to) || 100), choices: SIZES.filter((n) => n !== 100).map((n) => ({ value: String(n), text: `${n}%` })) },
     THEME: {
       now: app.theme.id === app.theme.own ? '' : app.theme.id, pick: (to) => pickTheme(to || app.theme.own),
-      unset: app.theme.all.find((t) => t.id === app.theme.own)?.title,
+      unset: app.theme.own && ` (${app.theme.all.find((t) => t.id === app.theme.own)?.title})`,
       choices: app.theme.all.filter((t) => t.id !== app.theme.own).map((t) => ({ value: t.id, text: t.title })),
     },
     LIGHT: { now: light, pick: pickLight },
     GRID_LINES: { now: grid ? 'on' : '', pick: (to) => pickGrid(to === 'on') },
     ROW_SELECTOR: { now: selector, pick: pickSelector },
+    REGION: {
+      now: regions.find((r) => r.id === person)?.id ?? '', pick: (to) => pickRegion(REGION_COOKIE, to), unset: own && `: ${own.title}`,
+      choices: regions.map((r) => ({ value: r.id, text: `${r.title}: ${dayLike(r.style)}, ${numberLike(r.style)}` })).sort((a, b) => (a.text < b.text ? -1 : 1)),
+    },
+    DATE_FORMAT: { now: Object.hasOwn(FORMATS, format) ? format : '', pick: (to) => pickRegion(DATE_COOKIE, to), unset: `: ${dated('')}`, example: dated },
   };
   const copyRow = async () => {
     if (!row.current) return setHint('Click a row first, then copy it.');
@@ -230,8 +242,8 @@ export function Shell({ app, children }) {
                 <label key={id} title={message}>
                   <span>{caption}</span>
                   <select value={s.now} onChange={(e) => s.pick(e.target.value)}>
-                    <option value="">{unset}{s.unset ? ` (${s.unset})` : ''}</option>
-                    {(s.choices ?? choices).map((c) => <option key={c.value} value={c.value}>{c.text}</option>)}
+                    <option value="">{unset}{s.unset}</option>
+                    {(s.choices ?? choices).map((c) => <option key={c.value} value={c.value}>{c.text}{s.example && `: ${s.example(c.value)}`}</option>)}
                   </select>
                 </label>
               );
@@ -253,6 +265,7 @@ export function Shell({ app, children }) {
           {app.problems.length > 0 && <><p>Rows to fix:</p><ul>{app.problems.map((p) => <li key={p}>{p}</li>)}</ul></>}
           {app.theme.id && <p>The colors are the theme {app.theme.title}, a row of the table <Link href={`${base}/tables/${encodeURIComponent(app.themeTable)}`} onClick={close}>{app.themeTable}</Link>.</p>}
           {app.theme.problems.length > 0 && <><p>Colors to fix:</p><ul>{app.theme.problems.map((p) => <li key={p}>{p}</li>)}</ul></>}
+          {app.region?.problems.length > 0 && <><p>Regions to fix:</p><ul>{app.region.problems.map((p) => <li key={p}>{p}</li>)}</ul></>}
           {app.prefs.length > 0 && <p>The lines of Edit, Preferences are the table <Link href={`${base}/tables/${encodeURIComponent(app.prefsTable)}`} onClick={close}>{app.prefsTable}</Link>.</p>}
           {app.screenTable && <p>The screens it goes to are the table <Link href={`${base}/tables/${encodeURIComponent(app.screenTable)}`} onClick={close}>{app.screenTable}</Link>.</p>}
           {app.screenProblems.length > 0 && <><p>Screens to fix:</p><ul>{app.screenProblems.map((p) => <li key={p}>{p}</li>)}</ul></>}

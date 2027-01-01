@@ -58,7 +58,6 @@ TEMPLATES.update({   # ids that x64base already has: src/help/helpdata_messages.
     "FUNC_UNDEFINED": "No function named {name} is defined.",
     "FUNC_REDEFINE_BUILTIN": "{name} is a built-in function and cannot be redefined.",
     "FUNC_NAME_CONFLICT": "{name} is already defined by {origin}.",
-    "FUNC_CALL_CONTEXT": "User function {name} cannot be called in {context}.",
     "LOCAL_REDECLARED": "Variable {name} is already declared in this function.",
     "RETURN_OUTSIDE_FRAME": "RETURN is allowed only inside a function.",
     "ARRAY_INDEX_RANGE": "Array index {index} is outside the valid range 1..{length}.",
@@ -405,7 +404,7 @@ class Check:
         if following == "call_args":
             given = count_args(node[1])
             if name in AREA_FUNCTIONS:
-                self.add("FUNC_CALL_CONTEXT", node.line, name=name, context="a Dot program")
+                self.add("DOT_CONTEXT", node.line, word=name, context="in a Dot program")
             elif name in self.functions:
                 wanted = count_names(self.functions[name])
                 if wanted != given:
@@ -486,6 +485,15 @@ def wrong(operation, *values):
     return DotError("DOT_TYPE", operation=operation, kinds=" and ".join(kind_of(v) for v in values))
 
 
+def moved(date, days, sign, direction):
+    try:
+        if days == int(days):
+            return date + dt.timedelta(days=int(days) * direction)
+    except OverflowError:
+        pass
+    raise DotError("DOT_RANGE", value=show(days), operation=sign)
+
+
 def arithmetic(sign, left, right):
     if left is None or right is None:
         return None
@@ -508,9 +516,9 @@ def arithmetic(sign, left, right):
     if sign == "+" and a == b == "text":
         return left + right
     if a == "date" and b == "number" and sign in "+-":
-        return left + dt.timedelta(days=int(right) * (1 if sign == "+" else -1))
+        return moved(left, right, sign, 1 if sign == "+" else -1)
     if sign == "+" and a == "number" and b == "date":
-        return right + dt.timedelta(days=int(left))
+        return moved(right, left, sign, 1)
     if sign == "-" and a == b == "date":
         return Decimal((left - right).days)
     raise wrong(sign, left, right)
@@ -846,14 +854,14 @@ class World:
             raise DotError("FUNC_PARAM_COUNT", name=name, expected=len(wanted), actual=len(args))
         if self.calls >= CALL_LIMIT:
             raise DotError("FUNC_DEPTH", name=name, limit=CALL_LIMIT)
-        self.calls += 1
+        self.calls, line = self.calls + 1, self.line
         frame.names = dict(zip(wanted, args))
         try:
             self.block(node.one("block"), frame)
         except Leave as leave:
             return leave.value
         finally:
-            self.calls -= 1
+            self.calls, self.line = self.calls - 1, line
 
     def start_data(self, thing):
         for _, node in reversed(list(thing.family())):
@@ -1136,7 +1144,7 @@ class World:
             value = self.evaluate(node[1], frame)
             if value is not None and kind_of(value) != "number":
                 raise wrong(node[0][1], value)
-            return value if value is None or node[0][1] == "+" else -value
+            return value if value is None or node[0][1] == "+" else value.copy_negate() if isinstance(value, Decimal) else -value
         if rule == "postfix":
             return self.postfix(node, frame, len(node))
         if rule == "primary":

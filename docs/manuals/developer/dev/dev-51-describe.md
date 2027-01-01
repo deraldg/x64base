@@ -86,7 +86,7 @@ header cap and projection clamps stay with LIST, which calls
 formatter for `TRANSFORM()` pictures, used by `TRANSFORM()`,
 `RecordView::formatted()` and the catalog writer (which refuses a bad picture
 before storing it). It implements a stated subset of the VFP picture language
-and refuses the rest by name (ruling U-c): function codes `@! @Z @B @J @I @R @$`;
+and refuses the rest by name (ruling U-c): function codes `@! @Z @B @J @I @R @$ @D`;
 template characters `9 # * . , X ! A N L` and literals. Refused: every other
 function code and the template characters `$` and `Y`.
 **Fit:** `include/cli/field_fit.hpp` (D3a) turns the descriptions into a

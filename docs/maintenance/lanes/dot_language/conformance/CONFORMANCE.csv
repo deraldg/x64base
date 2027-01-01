@@ -24,7 +24,7 @@ tree_depth,5,run,,1,DL83,A walk deeper than the limit says so; this one is built
 transaction,6,run,,,DL11 DL50 DL85 DL87 DL88 DL100,Only reaching ENDTRANSACTION commits
 transaction_nested,6,run,,,DL86,"A transaction reached through a call inside another is an error, and both roll back"
 bad_version,3,refuse,DOT_VERSION:1,,DL3,An unknown version is refused before anything runs
-bad_names,3,refuse,DOT_NAME_UNKNOWN:4 DOT_NAME_UNKNOWN:5 LOCAL_REDECLARED:6 FUNC_UNDEFINED:7 FUNC_PARAM_COUNT:8 FUNC_CALL_CONTEXT:8 DOT_NAME_UNKNOWN:9 DOT_NAME_UNKNOWN:11 FUNC_REDEFINE_BUILTIN:13 FUNC_NAME_CONFLICT:15,,DL4 DL5 DL33 DL38 DL42 DL43,"Nothing prints, and every error of meaning is listed"
+bad_names,3,refuse,DOT_NAME_UNKNOWN:4 DOT_NAME_UNKNOWN:5 LOCAL_REDECLARED:6 FUNC_UNDEFINED:7 FUNC_PARAM_COUNT:8 DOT_CONTEXT:8 DOT_NAME_UNKNOWN:9 DOT_NAME_UNKNOWN:11 FUNC_REDEFINE_BUILTIN:13 FUNC_NAME_CONFLICT:15,,DL4 DL5 DL33 DL38 DL42 DL43,"Nothing prints, and every error of meaning is listed"
 bad_block,3,refuse,DOT_BLOCK:3,,DL10,A missing ENDIF names the line of its IF
 bad_query,3,refuse,DOT_BLOCK:2,,DL10,A missing ENDQUERY names the line of its QUERY
 bad_bind,3,refuse,DOT_NAME_UNKNOWN:3,,DL12,An unknown :name in SQL is found by the check
@@ -45,9 +45,12 @@ cross_error,3,engine,TRY catches an error of a .dts; an uncaught Dot error trips
 cross_limit,3,engine,"FUNC_DEPTH at call 1,001, counted over both languages",,DL44,"A Dot function and a DotScript function that call each other through DO, and 17 nested files"
 script_in_transaction,6,engine,"DOT_CONTEXT, and the transaction rolls back",,DL89,"DO of a .dts that contains COMMIT, inside TRANSACTION"
 read_in_transaction,6,engine,"The SELECT gives the values from before the transaction, until the engine gap is closed",,DL90,UPDATE and then QUERY on the same row inside TRANSACTION
-temporary_workspace,3,engine,"No catalog row is written, the name is free again, the caller's work areas are unchanged, and level 33 is refused",,DL64 DL70 DL76,"USING WORKSPACE Term twice, with UNDER, with an error inside, and nested"
+temporary_workspace,3,engine,"No catalog row is written, the name is free again, the caller's work areas are unchanged, and level 33 is refused",,DL64 DL70 DL76 DL109,"USING WORKSPACE Term twice, with UNDER, with an error inside, and nested"
 memo_in_result,3,engine,"The memo is copied, or DOT_CLOSED past the budget; never the memo of a table opened later",,DL68,"A result with a memo column, read after ENDUSING and after another table took the work area"
 rules_on_save,4,engine,The same rule refuses it with the same id as in DotScript,,DL53 DL63,"Save() a row that breaks a required, value or key rule"
 require,4,engine,The class is usable; a statement in the file is DOT_CONTEXT; a name defined twice is FUNC_NAME_CONFLICT,,DL97 DL99,"REQUIRE ""campus.prg"""
 date_format,3,engine,"The screen follows the order of DL105; stored dates and literals do not change",,DL105,"? of one date with SET DATE, with a preference, and with neither"
 globals_stay,3,engine,"A second Dot program, a .dts and the prompt do not see the global",,DL104,"PUBLIC in one program, then DO another and print the name"
+builtins,3,engine,"NULL in gives NULL out; a wrong kind is DOT_TYPE; the count is checked",,DL106,"Cases in src/tests/test_dot_programs_cli.py"
+nesting,3,engine,"DOT_NESTING past 64, without a crash on a 1 MB stack",,DL107,"Cases in src/tests/test_dot_programs_cli.py"
+row_kinds,3,engine,"Each column type arrives as its Dot kind",,DL108,"Cases in src/tests/test_dot_programs_cli.py"

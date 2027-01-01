@@ -544,6 +544,15 @@ bool on_current_page(wxWindow* grid, wxWindow* page) {
     return true;
 }
 
+namespace { cli::picture::Style g_style; }
+
+void set_style(const cli::picture::Style& style) {
+    const auto& s = g_style;
+    if (s.date_order == style.date_order && s.date_mark == style.date_mark && s.decimal == style.decimal && s.thousands == style.thousands) return;
+    g_style = style;
+    read_all_again();
+}
+
 std::string shown_text(const cli::fielddisp::FieldDescription* d, const std::string& raw) {
     if (!d) return raw;
     std::string v = raw;
@@ -554,8 +563,8 @@ std::string shown_text(const cli::fielddisp::FieldDescription* d, const std::str
     // A blank value stays blank: a picture over "" prints its
     // punctuation (" ,  , .") and blank N/F is SQL NULL over ODBC.
     if (v.empty()) return v;
-    if (d->format.empty()) return uidef::datetext::shown(d->type, v);
-    return cli::picture::apply_for_type(raw, d->type, d->format);
+    if (d->format.empty()) return cli::picture::apply_for_type(v, d->type, d->type == 'D' ? "@D" : "", g_style);
+    return cli::picture::apply_for_type(raw, d->type, d->format, g_style);
 }
 
 int shown_width(const cli::fielddisp::FieldDescription& d) {

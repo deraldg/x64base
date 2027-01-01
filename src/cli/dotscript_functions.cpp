@@ -114,6 +114,11 @@ FunctionRef def_of(const dottalk::expr::UserFnEntry& e) {
 
 } // namespace
 
+std::size_t active_call_depth() { return stack().depth() + stack().outside; }
+
+WaitingDotCalls::WaitingDotCalls(std::size_t calls) : calls_(calls) { stack().outside += calls_; }
+WaitingDotCalls::~WaitingDotCalls() { stack().outside -= calls_; }
+
 // ---- readers -----------------------------------------------------------------
 
 struct FunctionReader::State {
@@ -1160,5 +1165,29 @@ void run_optin_defcmd(xbase::DbArea& area,
     Value result;
     std::string error;
     run_call(entry, std::move(args), &area, result, error);
+}
+
+bool with_values(xbase::DbArea& area, const std::string& raw, std::vector<Value>& out) {
+    const std::string site = site_or_empty(current_site());
+    std::vector<std::string> parts;
+    std::string err;
+    if (!split_defcmd_args(raw, parts, err)) { syntax(err, site); return false; }
+    if (parts.empty()) { syntax("WITH needs at least one value", site); return false; }
+    // A numeric field or built-in is a number here, as in an array index.
+    const auto numeric = [](const std::string& fn) {
+        const auto* sig = dottalk::expr::find_function_signature(fn);
+        return sig && sig->result == 'N';
+    };
+    for (const std::string& part : parts) {
+        Value v;
+        err.clear();
+        if (!dottalk::expr::eval_rhs_index(&area, part, v, &err, numeric)) {
+            cli::cmdout::print_line(err.empty() ? part : err);
+            xbase::error::set_last_error(xbase::error::e_invalid_argument());
+            return false;
+        }
+        out.push_back(std::move(v));
+    }
+    return true;
 }
 } // namespace dottalk::dotscript

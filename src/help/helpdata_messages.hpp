@@ -2850,7 +2850,56 @@ enum class MessageId {
     UndeffnOtherOrigin,
     UndeffnNoCustom,
     // 2027-01-01, AIF-224: a .prg marked as a Dot program is refused. APPENDED.
-    DotNotAvailable
+    DotNotAvailable,
+    // 2027-01-01, AIF-224: the first slice of Dot. The last fourteen are words that
+    // the other texts use. APPENDED.
+    DotVersion,
+    DotSyntax,
+    DotBlock,
+    DotNameUnknown,
+    DotAssign,
+    DotLoopWord,
+    DotContext,
+    DotClassParent,
+    DotOverride,
+    DotType,
+    DotRange,
+    DotNumberRange,
+    DotDivideZero,
+    DotMember,
+    DotNullObject,
+    DotReadOnly,
+    DotTxnNested,
+    DotThrown,
+    DotNotBuilt,
+    DotNesting,
+    DotFunction,
+    DotKindNumber,
+    DotKindText,
+    DotKindLogical,
+    DotKindDate,
+    DotKindDateTime,
+    DotKindArray,
+    DotKindPair,
+    DotOutsideClass,
+    DotOutsideUsing,
+    DotInProgram,
+    DotOriginProgram,
+    DotOriginClass,
+    DotOriginGlobal,
+    DotEndOfLine,
+    // 2027-01-01, AIF-224: queries and temporary workspaces. APPENDED.
+    DotMemberAmbiguous,
+    DotClosed,
+    DotTableMissing,
+    DotTableMemoTwice,
+    DotOpenFailed,
+    DotWorkspaceLimit,
+    // 2027-01-01, AIF-224: DO in Dot, and DO ... WITH. APPENDED.
+    DotCrossing,
+    DotFileMissing,
+    DotFileRunning,
+    DotFileLimit
 };
 
 struct MessageDef {

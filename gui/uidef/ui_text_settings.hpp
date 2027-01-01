@@ -70,7 +70,9 @@ void fit_list(wxListBox* list);
 // light  "light" or "dark"; empty = what the system has
 // lines  lines around every row and column of a list
 // selector  "left", "right", "both" or "none": the row selector of every list; empty = as its screen says
-struct Look { std::string theme, light; bool lines = false; std::string selector; };
+// region  a Region_ID of HOUSE_Regions; empty = the app's own. Only an app with a region reads it
+// date_format  a name of SET DATE, such as GERMAN; empty = as the region
+struct Look { std::string theme, light; bool lines = false; std::string selector, region, date_format; };
 Look read_look();
 void keep_look(const Look& look);
 

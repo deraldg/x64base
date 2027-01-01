@@ -33,6 +33,9 @@
 //     @I  centre within the width
 //     @R  template literals are INSERTED, not written over data characters
 //     @$  a currency sign "$" immediately before the first digit
+//     @D  a date in the current format (Style below), with no template. The value
+//         is YYYYMMDD or YYYY-MM-DD, whatever field type holds it; anything after
+//         the day (a time) is left out, and a value that is no date stays as it is
 //   Template characters:
 //     numeric    9 #  a digit position     *  a digit position, leading fill *
 //                .    the decimal point    ,  a group separator, shown only
@@ -40,7 +43,7 @@
 //     character  X  any character   !  uppercase   9 # A N L  passed through
 //                (display only: TRANSFORM formats; it does not validate input)
 //   Any other template character is a literal.
-// REFUSED, by name: every other function code (@K @T @S @D @E @L @X @C @^ ...)
+// REFUSED, by name: every other function code (@K @T @S @E @L @X @C @^ ...)
 // and the template characters $ and Y, whose VFP meanings (floating currency
 // symbol, Y/N logical) are not built. A refusal is an exception carrying one
 // sentence; TRANSFORM() surfaces it like any other function error.
@@ -49,6 +52,13 @@
 // A number that does not fit the template displays as asterisks across the
 // template's width, as VFP does. A negative number needs one free position for
 // its sign.
+//
+// STYLE (AIF-120, rulings P-a..P-l, 2027-01-01): a program may say how its reader
+// writes dates and numbers. The stored picture stays the same everywhere: "." and
+// "," in it mean the decimal and thousands marks, as in FoxPro, and the style says
+// which characters are shown for them. Without a style nothing changes. The engine
+// passes none (SET DATE and its companions are AIF-182); the house apps take one
+// from HOUSE_Regions.
 
 #include <cctype>
 #include <cmath>
@@ -57,6 +67,13 @@
 #include <string>
 
 namespace cli::picture {
+
+struct Style {
+    std::string date_order = "YMD";     // YMD, MDY or DMY
+    std::string date_mark = "-";        // between day, month and year
+    std::string decimal = ".";          // shown for "." in a number
+    std::string thousands = ",";        // shown for "," in a number; UTF-8, may be several bytes
+};
 
 struct Parsed {
     std::string codes;      // function code letters, without '@', upper-cased
@@ -70,7 +87,7 @@ inline bool has_code(const Parsed& p, char c) noexcept
 
 inline const char* supported_text() noexcept
 {
-    return "supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals";
+    return "supported: function codes @! @Z @B @J @I @R @$ @D; template 9 # * . , X ! A N L and literals";
 }
 
 // Parse and check a picture. Returns "" when it is in the subset, otherwise one
@@ -86,11 +103,14 @@ inline std::string check(const std::string& pic, Parsed* out = nullptr)
         if (codes.empty()) return "picture '" + pic + "' has '@' with no function code; " + supported_text();
         for (char c : codes) {
             const char u = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-            if (std::string("!ZBJIR$").find(u) == std::string::npos) {
+            if (std::string("!ZBJIR$D").find(u) == std::string::npos) {
                 return std::string("picture function @") + u + " is not supported; " + supported_text();
             }
             if (p.codes.find(u) == std::string::npos) p.codes.push_back(u);
         }
+    }
+    if (has_code(p, 'D') && !rest.empty()) {
+        return "picture function @D takes no template; " + std::string(supported_text());
     }
     for (char c : rest) {
         if (c == '$') {
@@ -253,6 +273,34 @@ inline std::string text_with_template(const std::string& s, const std::string& t
     return out;
 }
 
+// The marks of a shown number, in the style's characters.
+inline std::string marks(const std::string& s, const Style& style)
+{
+    std::string out;
+    for (const char c : s) out += c == '.' ? style.decimal : c == ',' ? style.thousands : std::string(1, c);
+    return out;
+}
+
+// "20261231" or "2026-12-31", maybe with a time after it, to the style's date.
+// False when the value is not written like that.
+inline bool date_text(const std::string& value, const Style& style, std::string& out)
+{
+    const std::size_t b = value.find_first_not_of(' ');
+    if (b == std::string::npos) return false;
+    const std::string v = value.substr(b);
+    const bool dashes = v.size() >= 10 && v[4] == '-' && v[7] == '-';
+    const std::string day = dashes ? v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2) : v.substr(0, 8);
+    if (day.size() != 8 || day.find_first_not_of("0123456789") != std::string::npos) return false;
+    const std::size_t end = dashes ? 10 : 8;
+    if (v.size() > end && v[end] != ' ' && v[end] != 'T') return false;
+    out.clear();
+    for (const char part : style.date_order) {
+        if (!out.empty()) out += style.date_mark;
+        out += part == 'Y' ? day.substr(0, 4) : part == 'M' ? day.substr(4, 2) : day.substr(6, 2);
+    }
+    return true;
+}
+
 inline std::string upper(std::string s)
 {
     for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -264,11 +312,13 @@ inline std::string upper(std::string s)
 // Format `value` as a number (as_number) or as text. Throws
 // std::invalid_argument with one sentence when the picture is outside the
 // subset.
-inline std::string apply_as(const std::string& value, const std::string& pic, bool as_number)
+inline std::string apply_as(const std::string& value, const std::string& pic, bool as_number, const Style& style = {})
 {
     Parsed p;
     const std::string bad = check(pic, &p);
     if (!bad.empty()) throw std::invalid_argument(bad);
+
+    if (std::string day; has_code(p, 'D') && detail::date_text(value, style, day)) return detail::justify(day, p);
 
     double v = 0;
     if (as_number && parse_number(value, v)) {
@@ -283,7 +333,7 @@ inline std::string apply_as(const std::string& value, const std::string& pic, bo
         }
         if (has_code(p, 'Z') && v == 0) return std::string(s.size(), ' ');
         if (has_code(p, '$') && s.find_first_not_of('*') != std::string::npos) s = detail::currency(s);
-        return detail::justify(s, p);
+        return detail::marks(detail::justify(s, p), style);
     }
 
     std::string s = p.tmpl.empty() ? value : detail::text_with_template(value, p.tmpl, has_code(p, 'R'));
@@ -306,10 +356,10 @@ inline std::string apply(const std::string& value, const std::string& pic)
 
 // A field of known type (RecordView, the GUI, ODBC): numeric field types take
 // the number path whatever the value looks like.
-inline std::string apply_for_type(const std::string& value, char type, const std::string& pic)
+inline std::string apply_for_type(const std::string& value, char type, const std::string& pic, const Style& style = {})
 {
     const bool num = type == 'N' || type == 'F' || type == 'I' || type == 'B' || type == 'Y';
-    return apply_as(value, pic, num);
+    return apply_as(value, pic, num, style);
 }
 
 } // namespace cli::picture
