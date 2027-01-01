@@ -363,6 +363,8 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 
 - A text cannot hold a `|` between spaces, or a line break, because that is how the forms tell values and rows apart. An old file that has one is named.
 - One column is the key of a table, not two together.
+- The button "Add row" in the page "What is kept" adds nothing: it is for tables whose numbers the engine gives out. Give the app a form that
+  does a `store`, as `NEW_FAMILY` does in `toy_library`. Changing and deleting rows works there.
 - A page shows one list. The layout is always pages, buttons and a list.
 - A form has the boxes you gave it, not a list to fill in. An order with many lines is typed one line at a time.
 - `decide` looks at one comparison. For more than one, put a `decide` inside the other, or `total` the rows for which all of it is true.

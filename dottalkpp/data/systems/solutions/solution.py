@@ -730,6 +730,7 @@ def main() -> int:
     path = HERE / a.name / "solution.yaml"
     if not re.fullmatch(r"[a-z][a-z0-9_]{0,15}", a.name) or not path.is_file():
         print(f"There is no {path}. A solution's folder has a name of 1 to 16 small letters, digits or _")
+        print("If it should be there, this copy of the project may be behind GitHub. On Windows: .\\Sync-Development.ps1")
         return 2
     if a.send or a.to_me:
         if not a.engine or not a.engine.is_file():
