@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A year at Cascade</title>
+<meta name="claude:search" content="A made-up year of trade at a fictional manufacturer, 2026. Press play and orders move across a board from taken to paid, and stock of each part rises and falls. Each order opens into its work order, shipment, invoice, payment and ledger entries.">
+<link rel="stylesheet" href="screens.css">
+</head>
+<body>
+<header id="top"><a class="brand" href="#orders">Cascade Precision Mfg</a><nav id="nav" aria-label="Pages"></nav></header>
+<main id="main" tabindex="-1"></main>
+<footer id="dial">
+  <button id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button>
+  <div id="when"><strong id="date"></strong><span id="said"></span></div>
+  <div id="days"><svg id="curve" aria-hidden="true"></svg><input id="day" type="range" min="0" step="1" aria-label="Day"></div>
+</footer>
+<p id="fine">Cascade Precision Mfg is made up. <span id="read"></span></p>
+<script src="yeardata.js"></script>
+<script src="board.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

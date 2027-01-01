@@ -1,0 +1,49 @@
+{
+ "version": "1.0",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_NULL",
+ "logical_policy": "ZERO_ONE",
+ "name": "CASCADE_GL_Periods",
+ "table": "CASCADE_GL_Periods",
+ "description": "The months of 2026, as GLSETUP() of cascade_erp_gl.dts makes them.",
+ "fields": [
+  {
+   "name": "Period",
+   "type": "C",
+   "length": 7,
+   "required": false
+  },
+  {
+   "name": "Start_Date",
+   "type": "C",
+   "length": 10,
+   "required": false
+  },
+  {
+   "name": "End_Date",
+   "type": "C",
+   "length": 10,
+   "required": false
+  },
+  {
+   "name": "Status",
+   "type": "C",
+   "length": 6,
+   "required": false
+  },
+  {
+   "name": "Closed_Date",
+   "type": "C",
+   "length": 10,
+   "required": false
+  },
+  {
+   "name": "Closed_By",
+   "type": "C",
+   "length": 32,
+   "required": false
+  }
+ ],
+ "relations": []
+}
