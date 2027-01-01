@@ -12,6 +12,7 @@
 // Compiled into dottalkpp via the src glob.
 
 #include "identity/identity_admin.hpp"
+#include "identity/app_roles.hpp"
 #include "xbase_locks.hpp"   // AIF-144 stage 1: push the acting member to the lock layer
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"   // AIF-179: default_identity_dir for USER SAVE
@@ -64,7 +65,7 @@ AdminResult require_owner() {
 } // namespace
 
 AdminResult admit_member(const std::string& key, MemberKind kind, RoleId default_role) {
-    if (auto r = require_owner(); !r.ok) return r;
+    if (auto r = app::may_admit(key, kind, default_role); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
     if (find_member_by_key(s, key)) return AdminResult::fail("member '" + key + "' already exists");
@@ -467,6 +468,14 @@ AdminResult remove_member(const std::string& member_key) {
         [&](const MemberPermissionOverride& ov) { return ov.member == who; }), s.overrides.end());
     s.grants.erase(std::remove_if(s.grants.begin(), s.grants.end(),
         [&](const AuthorizationGrant& g) { return g.granted_to == who || g.requested_by == who; }), s.grants.end());
+    // The next member admitted may get this id, and must not get this one's org or password.
+    s.assignments.erase(std::remove_if(s.assignments.begin(), s.assignments.end(),
+        [&](const TeamAssignment& a) { return a.member == who; }), s.assignments.end());
+    if (m->user_id) {
+        const UserId uid = *m->user_id;
+        s.users.erase(std::remove_if(s.users.begin(), s.users.end(),
+            [&](const User& u) { return u.id == uid; }), s.users.end());
+    }
     s.members.erase(std::remove_if(s.members.begin(), s.members.end(),
         [&](const TeamMember& x) { return x.id == who; }), s.members.end());
 
@@ -615,6 +624,8 @@ CredentialCheck verify_member_credential(const std::string& member_key, const st
     if (!m->user_id) return refuse("'" + member_key + "' has no login account (AI/service) — owner may USER AS it");
     const User* u = find_user_by_id(s, *m->user_id);
     if (!u) return refuse("no user account for '" + member_key + "'");
+    if (m->status != EntityStatus::Active || u->status != EntityStatus::Active)
+        return refuse("'" + member_key + "' is not active");
 
     if (is_invite_credential(u->credential_ref)) {
         const std::string& c = u->credential_ref;
@@ -701,8 +712,7 @@ AdminResult set_password(const std::string& member_key, const std::string& secre
 
 AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std::string& out_code) {
     out_code.clear();
-    if (!(g_authenticated && is_owner_member(g_principal)))
-        return AdminResult::fail("requires an authenticated owner (USER LOGIN first)");
+    if (auto r = app::may_invite(member_key); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     if (is_owner_member(member_key)) return AdminResult::fail("an owner-class account is not invited; it sets its own password");
     InMemoryIdentityStore& s = mutable_identity_store();

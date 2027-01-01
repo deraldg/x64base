@@ -26,6 +26,7 @@
 // Build BY NAME (build.ps1 does not build it); registered with ctest when BUILD_TESTING.
 
 #include "identity/identity_admin.hpp"
+#include "identity/app_roles.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
 #include "common/path_state.hpp"
@@ -258,6 +259,75 @@ int main() {
         check(remove_member("member.g7.human").ok, "G11 USER DELETE failed");
         std::vector<MemberPref> left; std::string err;
         check(load_member_prefs(default_identity_dir(), old_id, left, err) && left.empty(), "G11 USER DELETE left preferences behind");
+        logout();
+    }
+
+    // G12: an app's own permissions and roles, and how far those who give them reach.
+    {
+        const std::string chief = "member.shop.chief", ann = "member.shop.ann", bob = "member.shop.bob";
+        const auto sign_in = [&](const std::string& who, const std::string& pw) { logout(); return login(who, pw, LoginChannel::Console).ok; };
+        const auto may = [&](const std::string& who, const std::string& perm) {
+            identity_refresh_clock();
+            const InMemoryIdentityStore& s = identity_store();
+            return authorize(s, find_member_by_key(s, who)->id, *find_permission_by_key(s, perm), Scope{}, RuntimeContext{}).allowed();
+        };
+        const auto shows = [&](const std::string& start) {
+            for (const auto& line : app::show("shop")) if (line.rfind(start, 0) == 0) return true;
+            return false;
+        };
+        const auto role = [](const char* key) { return find_role_by_key(identity_store(), key)->id; };
+        check(!app::add_permission("shop.roles", RiskClass::High).ok, "G12 a permission was added while logged out");
+        check(sign_in(owner, ""), "G12 owner login failed");
+        check(!app::add_permission("shop.sell", RiskClass::Low).ok, "G12 an app began without <app>.roles");
+        check(!app::add_permission("host.roles", RiskClass::Low).ok && !app::add_permission("git.roles", RiskClass::Low).ok, "G12 an app took a name of x64base");
+        check(app::add_permission("shop.roles", RiskClass::High).ok && app::add_permission("shop.sell", RiskClass::Medium).ok, "G12 the owner could not add permissions");
+        check(!app::add_role("role.maintainer", "").ok && !app::add_role("role.other.x", "").ok, "G12 a role outside an app was added");
+        check(app::add_role("role.shop.person", "Person").ok && app::add_role("role.shop.seller", "Seller").ok && app::add_role("role.shop.chief", "Chief").ok, "G12 add_role failed");
+        check(app::allow("role.shop.chief", "shop.roles", true).ok && app::allow("role.shop.seller", "shop.sell", true).ok, "G12 allow failed");
+        check(!app::allow("role.shop.seller", "git.push", true).ok && !app::allow("role.maintainer", "shop.sell", true).ok, "G12 a binding crossed the app's edge");
+        check(admit_member(chief, MemberKind::Human, role("role.shop.person")).ok && app::give("role.shop.chief", chief, 0).ok, "G12 the owner could not admit the chief");
+        check(set_password(chief, "chief-pw-1").ok, "G12 chief password");
+
+        check(sign_in(chief, "chief-pw-1"), "G12 chief login failed");
+        check(admit_member(ann, MemberKind::Human, role("role.shop.person")).ok && admit_member(bob, MemberKind::Human, role("role.shop.person")).ok, "G12 the chief could not admit people");
+        check(!admit_member("member.other", MemberKind::Human, role("role.shop.person")).ok, "G12 the chief admitted somebody outside the app");
+        check(!admit_member("member.shop.x", MemberKind::Human, role("role.maintainer")).ok, "G12 the chief admitted a maintainer");
+        check(!admit_member("member.shop.bot", MemberKind::AI, role("role.shop.person")).ok, "G12 the chief admitted an agent");
+        check(!app::add_permission("shop.more", RiskClass::Low).ok, "G12 the chief added a permission");
+        check(!app::give("role.maintainer", ann, 0).ok && !app::give("role.shop.seller", chief, 0).ok, "G12 the chief reached outside, or gave to themselves");
+        check(app::lend("role.shop.chief", ann, 1, "").ok && sign_in(owner, "") && set_password(ann, "ann-pw-000").ok && sign_in(ann, "ann-pw-000")
+              && !app::allow("role.shop.chief", "shop.sell", true).ok && sign_in(chief, "chief-pw-1") && app::take("role.shop.chief", ann, true).ok, "G12 somebody gave more to a role lent to them");
+        check(!app::allow("role.shop.chief", "shop.sell", true).ok, "G12 the chief gave more to a role of their own");
+        check(app::give("role.shop.seller", ann, 0).ok && may(ann, "shop.sell") && !may(bob, "shop.sell"), "G12 giving a role");
+        check(!grant_permission_to(ann, "git.push", 0).ok && !remove_member(bob).ok && !set_password(ann, "x").ok, "G12 the chief did what only an owner may");
+        std::string code;
+        check(!issue_invite("member.g7.nobody", 1, code).ok && !issue_invite(owner, 1, code).ok && !issue_invite(chief, 1, code).ok, "G12 the chief got a code for somebody they may not");
+        check(issue_invite(ann, 1, code).ok && redeem_invite(ann, code, "ann-pw-123").ok, "G12 the chief's code did not work");
+        check(issue_invite(bob, 1, code).ok && redeem_invite(bob, code, "bob-pw-123").ok, "G12 the chief's second code did not work");
+
+        check(sign_in(ann, "ann-pw-123"), "G12 ann login failed");
+        check(!app::give("role.shop.seller", bob, 0).ok && !app::take("role.shop.seller", ann, false).ok, "G12 somebody without shop.roles gave or took a role");
+        check(!app::lend("role.shop.chief", bob, 5, "").ok && !app::lend("role.shop.seller", bob, 0, "").ok && !app::lend("role.shop.seller", bob, app::kLongestLoan + 1, "").ok, "G12 a loan that is not theirs, or without end");
+        check(!app::lend("role.shop.seller", owner, 5, "").ok, "G12 a role was lent out of the app");
+        check(app::lend("role.shop.seller", bob, 5, "").ok && may(bob, "shop.sell") && shows("lent " + bob + " role.shop.seller by " + ann), "G12 lending a role");
+        check(sign_in(bob, "bob-pw-123") && !app::lend("role.shop.seller", chief, 5, "").ok, "G12 a lent role was lent on");
+        {   // it ends by itself
+            mutable_identity_store().now = identity_now() + 6 * 3600;
+            const InMemoryIdentityStore& s = identity_store();
+            check(!authorize(s, find_member_by_key(s, bob)->id, *find_permission_by_key(s, "shop.sell"), Scope{}, RuntimeContext{}).allowed(), "G12 a loan outlived its end");
+        }
+        check(sign_in(chief, "chief-pw-1") && app::take("role.shop.seller", ann, false).ok && !may(ann, "shop.sell") && !may(bob, "shop.sell"), "G12 the lender lost the role and the loan stayed");
+        check(!app::lend("role.shop.chief", ann, 5, owner).ok && !app::lend("role.shop.chief", ann, 5, bob).ok, "G12 a role was lent for somebody who does not have it");
+        check(app::give("role.shop.seller", ann, 0).ok && !app::lend("role.shop.seller", chief, 5, ann).ok && app::lend("role.shop.seller", bob, 5, ann).ok && may(bob, "shop.sell"), "G12 lending for somebody who is away");
+        check(app::take("role.shop.seller", bob, true).ok && !may(bob, "shop.sell") && may(ann, "shop.sell") && app::take("role.shop.seller", ann, false).ok, "G12 ending a loan");
+        check(app::give("role.shop.seller", ann, 2).ok && may(ann, "shop.sell") && shows("has " + ann + " role.shop.seller until"), "G12 a role for a time");
+        check(!shows("has " + owner) && app::show("none").empty(), "G12 show told of others");
+
+        check(sign_in(owner, ""), "G12 owner login failed again");
+        for (auto& m : mutable_identity_store().members) if (m.key == bob) m.status = EntityStatus::Suspended;
+        check(!verify_member_credential(bob, "bob-pw-123", LoginChannel::Console).ok, "G12 a suspended member could log in");
+        const std::size_t users = identity_store().users.size();
+        check(remove_member(bob).ok && identity_store().users.size() == users - 1, "G12 USER DELETE left the account behind");
         logout();
     }
 

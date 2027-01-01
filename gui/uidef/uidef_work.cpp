@@ -52,6 +52,10 @@ std::string one_line(std::string s) {
     return b == std::string::npos ? std::string() : s.substr(b, s.find_last_not_of(' ') - b + 1);
 }
 
+// Who signed in, for as long as the app runs.
+struct SignedIn { wxString who, secret; };
+SignedIn& signed_in() { static SignedIn s; return s; }
+
 struct Box {
     const Field* field = nullptr;
     wxTextCtrl* line = nullptr;
@@ -88,7 +92,8 @@ public:
             const wxSize wide(FromDIP(440), -1);
             if (f.kind == "choice") made = b.list = new wxComboBox(pane, wxID_ANY, wxEmptyString, wxDefaultPosition, wide);
             else if (f.kind == "check") made = b.check = new wxCheckBox(pane, wxID_ANY, wxEmptyString);
-            else made = b.line = new wxTextCtrl(pane, wxID_ANY, wxEmptyString, wxDefaultPosition, f.kind == "text" ? wide : wxSize(FromDIP(150), -1));
+            else made = b.line = new wxTextCtrl(pane, wxID_ANY, wxEmptyString, wxDefaultPosition, f.kind == "text" ? wide : wxSize(FromDIP(f.kind == "secret" ? 260 : 150), -1),
+                                                      f.kind == "secret" ? wxTE_PASSWORD : 0);
             if (f.kind == "date") b.line->SetHint(trw("YYYY-MM-DD"));
             made->SetName(text(f.name));
             made->SetToolTip(text(f.help));
@@ -249,11 +254,20 @@ private:
     void say(const std::string& s) { said_->SetValue(text(s)); said_->ShowPosition(0); }
 
     void run(bool only_try) {
+        wxExecuteEnv its;
+        wxGetEnvMap(&its.env);
+        if (!signed_in().who.empty()) { its.env["UIDEF_WHO"] = signed_in().who; its.env["UIDEF_SECRET"] = signed_in().secret; }
         const std::string dbf = from_env("UIDEF_DBF_ROOT"), lmdb = from_env("UIDEF_LMDB_ROOT");
         std::ostringstream ask;
         ask << "form=" << form_.id << "\ntry=" << (only_try ? 1 : 0) << "\ndbf=" << dbf << "\nlmdb=" << lmdb << "\n";
         for (const Box& b : boxes_) {
             std::string why;
+            if (b.field->kind == "secret") {        // as it was typed, and never in the request
+                const wxString typed = b.line->GetValue();
+                if (b.field->needed && typed.empty()) { say(tr("{field} is needed.", {{"field", b.field->caption}})); return; }
+                its.env["UIDEF_SECRET_" + text(b.field->name)] = typed;
+                continue;
+            }
             const std::string v = value(b, why);
             if (!why.empty()) { say(why); return; }
             if (b.list)     // typed in part: show the whole of what it was taken for
@@ -291,7 +305,7 @@ private:
             for (const auto& k : kept) argv.push_back(k.data());
 #endif
             argv.push_back(nullptr);
-            code = wxExecute(argv.data(), wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE);
+            code = wxExecute(argv.data(), wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE, nullptr, &its);
         }
         const std::string back = data_.come_back();
         uidef::grid::hold(false);
@@ -299,15 +313,19 @@ private:
         try_->Enable();
         std::cout << "uidef_work: " << form_.id << (only_try ? " (try)" : "") << " ended " << code << " after "
                   << (wxGetUTCTimeMillis() - began).ToString().utf8_str() << " ms" << std::endl;
-        std::string first_line, rest, page;
+        std::string first_line, rest, page, signs;
+        bool signing = false;
         if (std::ifstream in(answer, std::ios::binary); in) {
             std::getline(in, first_line);
             for (std::string line; std::getline(in, line);) {
                 if (!line.empty() && line.back() == '\r') line.pop_back();
-                if (line.rfind("OPEN ", 0) == 0) page = line.substr(5); else rest += line + "\n";
+                if (line.rfind("OPEN ", 0) == 0) page = line.substr(5);
+                else if (line.rfind("SIGNEDIN", 0) == 0) { signing = true; signs = line.substr(std::min<std::size_t>(9, line.size())); }
+                else rest += line + "\n";
             }
             if (!first_line.empty() && first_line.back() == '\r') first_line.pop_back();
         }
+        fs::remove(answer, ec);      // it can hold a setup code, which is shown once
         if (first_line.empty()) {
             say(tr("The step did not answer, so look at the lists before you do it again.") + "\n\n" + tr("It ran: {program}", {{"program", python + "\n" + setup_.program}}) +
                 "\n" + tr("(ended with {code})", {{"code", std::to_string(code)}}) + (back.empty() ? "" : "\n\n" + back));
@@ -319,6 +337,12 @@ private:
         if (!page.empty()) show_page(page, lmdb);
         uidef::grid::read_all_again();
         if (only_try || first_line != "OK") return;
+        if (signing) {
+            const auto gap = signs.find(' ');
+            const auto at = its.env.find("UIDEF_SECRET_" + text(signs.substr(0, gap)));
+            signed_in() = gap == std::string::npos || at == its.env.end() ? SignedIn{} : SignedIn{text(signs.substr(gap + 1)), at->second};
+        }
+        for (Box& b : boxes_) if (b.field->kind == "secret") b.line->Clear();
         for (Box& b : boxes_) if (b.list) choices(b);   // an order just paid is not offered again
     }
 

@@ -104,13 +104,16 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 1509,1500,90,Write down a sales tax rate...,,work.form,TAXRATE,"A new rate of an area, or only that somebody looked and nothing changed"
 1510,1500,100,Pay sales tax over...,,work.form,TAXOVER,"Adds up what we collected for a tax office until a day, by area and rate, and posts the payment"
 1600,0,42,R&oles,,,,
-1601,1600,10,Say who you are...,,work.form,WHOAMI,"Every step after this is yours, and the app says what you may do"
-1602,1600,20,What waits for me...,,work.form,WAITS,"All that waits for a yes, in every module: yours first, and for the rest who can"
-1603,1600,30,Let somebody stand in...,,work.form,STANDIN,Somebody has another person's roles for some days
-1604,1600,40,Give somebody a role...,,work.form,GIVEROLE,"From a day on, for good or until a day"
-1605,1600,50,Take a role away...,,work.form,TAKEROLE,"At once, for every day"
-1606,1600,60,Change what a role may do...,,work.form,LIMIT,"Gives a role a right or takes it away, and says up to how much"
-1607,1600,70,Add a role...,,work.form,ROLE,A name first
+1601,1600,10,Sign in...,,work.form,WHOAMI,"Every step after this is yours, until you sign out or close the app"
+1602,1600,20,Sign out...,,work.form,SIGNOUT,Nobody is signed in then
+1603,1600,30,What waits for me...,,work.form,WAITS,"All that waits for a yes, in every module: yours first, and for the rest who can"
+1604,1600,40,Let somebody stand in...,,work.form,STANDIN,Somebody has another person's roles for some days
+1605,1600,50,Give somebody a role...,,work.form,GIVEROLE,"From a day on, for good or until a day"
+1606,1600,60,Take a role away...,,work.form,TAKEROLE,"At once, for every day"
+1607,1600,70,Change what a role may do...,,work.form,LIMIT,"Gives a role a right or takes it away, and says up to how much"
+1608,1600,80,Add a role...,,work.form,ROLE,A name first
+1609,1600,90,Give somebody a sign-in...,,work.form,SIGNIN,"A setup code, for somebody new or who forgot their password"
+1610,1600,100,Set up sign-in...,,work.form,MEMBERS,Once
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
 52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices, returns and credits"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, orders, what we owe, returns and credits"

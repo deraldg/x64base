@@ -30,6 +30,8 @@
 //   USER WHOAMI
 //   USER CAN <permission.key> [FOR <member.key>]
 //   USER STORE           report boot origin (SEED/DBF/DEGRADED), writability, active counts
+//   USER STORE INIT      a new member list where there is none, as BBS INIT makes, without a BBS: for an
+//                        app that keeps its people apart from the house (SET PATH DATA first)
 //   USER ORGS            list orgs and each member's org (who it answers to)
 //   USER ORG ADD <org.key> [display name]                  admit an outside party (PARTNER)
 //   USER ORG ADD <org.key> TYPE <type> [PARENT <org.key>] [display name]
@@ -47,12 +49,24 @@
 //   USER UNGRANT <permission.key> FROM <member.key>
 //   USER DELETE <member.key>
 //   USER LOGIN <member.key> [secret] | LOGOUT
+//                        a secret may be FROM ENV <name>, here, in PASSWD and in REDEEM
 //   USER PASSWD <member.key> [secret] | TOKEN <member.key> [SHOW]
 //   USER INVITE <member.key> [HOURS n] [MAIL <address>] [HOST <bbs-host>]   owner: one-time setup code;
 //                        the person sets their own password. MAIL sends it through SMTP (start via
 //                        dottalk_with_smtp.py) in the sender’s session language.
 //                        HOST marks a remote member: the mail gives the
 //                        Tailscale + BBS REMOTE SETUP steps against that host instead of USER LOGIN
+//   USER REDEEM <member.key> <setup code> <new password>   the same first password, for a program that
+//                        cannot prompt (an app's sign-in form); logs nobody in
+//   USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]    owner: a permission of an application. The first
+//                        one of an app is <app>.roles: whoever holds it gives the app's roles
+//   USER ROLE SHOW <app>                                   who has which role of an app, and what it may
+//   USER ROLE ADD <role.app.name> [name]                   the rest: an owner, or a holder of <app>.roles,
+//   USER ROLE ALLOW | DISALLOW <role> <permission>         only inside that app, and never for themselves
+//   USER ROLE GIVE <role> TO <member> [HOURS n]
+//   USER ROLE TAKE <role> FROM <member> [LENT]
+//   USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]   a role you have, for some time. FOR: of
+//                        somebody who is away, by who gives the app's roles
 //   USER PREF [LIST]                    your own saved preferences and what is in use now
 //   USER PREF SET <name> <value>        save one (LANGUAGE, COLOR) and use it now
 //   USER PREF CLEAR <name>              forget one
@@ -98,6 +112,7 @@
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
 #include "identity/identity_admin.hpp"
+#include "identity/app_roles.hpp"
 #include "bbs/bbs_client.hpp"       // AIF-191: kDefaultBbsPort for the remote invite steps
 #include "cli/command_output.hpp"
 #include <initializer_list>
@@ -602,6 +617,16 @@ std::string rest_of_line_trimmed(std::istringstream& iss) {
     return (b == std::string::npos) ? std::string() : rest.substr(b);
 }
 
+// FROM ENV <name>: a program hands over a secret that no command line, script or log then holds.
+// A name that is not set gives a secret that fits nothing, never an empty one.
+std::string secret_of(const std::string& rest) {
+    std::istringstream words(rest);
+    std::string from, env, name, more;
+    if (!(words >> from >> env >> name) || (words >> more) || upcase(from) != "FROM" || upcase(env) != "ENV") return rest;
+    const char* v = std::getenv(name.c_str());
+    return v && *v ? std::string(v) : rest;
+}
+
 void warn_inline_secret(const char* verb) {
     if (!can_prompt_for_secret()) return;   // scripts and agent logins: no noise
     std::cout << user_text(MessageId::UserInlineWarning, {{"verb", verb}});
@@ -610,7 +635,7 @@ void warn_inline_secret(const char* verb) {
 void user_login(std::istringstream& iss) {
     std::string member;
     iss >> member;
-    std::string secret = rest_of_line_trimmed(iss);
+    std::string secret = secret_of(rest_of_line_trimmed(iss));
     if (member.empty()) { std::cout << message_text(MessageId::UserLoginUsage); return; }
     if (!secret.empty()) {
         warn_inline_secret("LOGIN");
@@ -659,7 +684,7 @@ void user_login(std::istringstream& iss) {
 void user_passwd(std::istringstream& iss) {
     std::string member;
     iss >> member;
-    std::string secret = rest_of_line_trimmed(iss);
+    std::string secret = secret_of(rest_of_line_trimmed(iss));
     if (member.empty()) { std::cout << message_text(MessageId::UserPasswdUsage); return; }
     if (!secret.empty()) {
         warn_inline_secret("PASSWD");
@@ -787,6 +812,57 @@ void user_invite(xbase::DbArea& area, std::istringstream& iss) {
         std::cout << user_text(MessageId::UserInviteRemote, {{"host", host}, {"member", member}});
     else
         std::cout << user_text(MessageId::UserInviteLocal, {{"member", member}});
+}
+
+void say(const char* command, const AdminResult& r) {
+    std::cout << user_text(MessageId::UserResult, {{"command", command}, {"detail", (r.ok ? "" : "refused: ") + r.message}});
+}
+
+void user_redeem(std::istringstream& iss) {
+    std::string member, code;
+    iss >> member >> code;
+    const std::string pw = secret_of(rest_of_line_trimmed(iss));
+    if (pw.empty()) { say("REDEEM", AdminResult::fail("USER REDEEM <member.key> <setup code> <new password>")); return; }
+    warn_inline_secret("REDEEM");
+    say("REDEEM", redeem_invite(member, code, pw));
+}
+
+void user_perm_add(std::istringstream& iss) {
+    std::string key, risk;
+    iss >> key >> risk;
+    const std::string u = upcase(risk);
+    RiskClass r = RiskClass::Medium;
+    if (u == "LOW") r = RiskClass::Low;
+    else if (u == "HIGH") r = RiskClass::High;
+    else if (u == "CRITICAL") r = RiskClass::Critical;
+    else if (!u.empty() && u != "MEDIUM") key.clear();
+    if (key.empty()) { say("PERM", AdminResult::fail("USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]")); return; }
+    say("PERM", app::add_permission(key, r));
+}
+
+void user_role(std::istringstream& iss) {
+    std::string verb, a, b, c, d;
+    iss >> verb >> a;
+    verb = upcase(verb);
+    if (verb == "SHOW" && !a.empty()) { for (const auto& line : app::show(a)) std::cout << "  " << line << "\n"; return; }
+    if (verb == "ADD" && !a.empty()) { say("ROLE", app::add_role(a, rest_of_line_trimmed(iss))); return; }
+    iss >> b;
+    if ((verb == "ALLOW" || verb == "DISALLOW") && !b.empty()) { say("ROLE", app::allow(a, b, verb == "ALLOW")); return; }
+    iss >> c >> d;
+    std::string number, more, lender;
+    iss >> number >> more;
+    if (verb == "LEND" && upcase(more) == "FOR" && (iss >> lender)) { more.clear(); iss >> more; }
+    const std::string word = upcase(b), last = upcase(d);
+    std::uint64_t hours = 0;
+    const bool timed = last == "HOURS" && !number.empty() && number.size() < 7 && number.find_first_not_of("0123456789") == std::string::npos
+                    && (hours = std::strtoull(number.c_str(), nullptr, 10)) > 0;
+    if (more.empty() && !c.empty()) {
+        if (verb == "GIVE" && word == "TO" && (timed || d.empty())) { say("ROLE", app::give(a, c, hours)); return; }
+        if (verb == "LEND" && word == "TO" && timed) { say("ROLE", app::lend(a, c, hours, lender)); return; }
+        if (verb == "TAKE" && word == "FROM" && (d.empty() || (last == "LENT" && number.empty()))) { say("ROLE", app::take(a, c, last == "LENT")); return; }
+    }
+    say("ROLE", AdminResult::fail("USER ROLE SHOW <app> | ADD <role> [name] | ALLOW <role> <permission> | DISALLOW <role> <permission> | "
+                                  "GIVE <role> TO <member> [HOURS n] | LEND <role> TO <member> HOURS n [FOR <member>] | TAKE <role> FROM <member> [LENT]"));
 }
 
 void user_token(std::istringstream& iss) {
@@ -1046,6 +1122,13 @@ void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
         list_perms(s);
         return;
     }
+    if (u == "ROLE")   { user_role(iss); return; }
+    if (u == "PERM") {
+        std::string verb;
+        if (iss >> verb && upcase(verb) != "ADD") verb.clear();
+        if (!verb.empty()) { user_perm_add(iss); return; }
+    }
+    if (u == "REDEEM") { user_redeem(iss); return; }
     if (u == "WHOAMI") { user_whoami(s); return; }
     if (u == "LOGIN")   { user_login(iss); return; }
     if (u == "PREF")    { cli::user_prefs::command(iss); return; }
@@ -1065,7 +1148,13 @@ void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
         user_can(s, perm_key, member_key);
         return;
     }
-    if (u == "STORE")    { user_store(); return; }
+    if (u == "STORE") {
+        std::string verb, err;
+        if (!(iss >> verb)) { user_store(); return; }
+        if (upcase(verb) != "INIT") { say("STORE", AdminResult::fail("USER STORE | USER STORE INIT")); return; }
+        say("STORE", init_identity_store(err) ? AdminResult::good("new member list in " + default_identity_dir()) : AdminResult::fail(err));
+        return;
+    }
     if (u == "ORGS")     { user_orgs(); return; }
     if (u == "ORG")      { user_org(iss); return; }
     if (u == "ADD")      { user_add(iss); return; }

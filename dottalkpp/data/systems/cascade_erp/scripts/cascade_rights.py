@@ -10,8 +10,10 @@
 # invoked_by: systems/cascade_erp/v2/work/work.py; tools/cascade_erp/generate_modules.py; gui/uidef/cascade_roles_test.py
 """Roles and approval limits of Cascade V2. It works on the app's own copy. The rules:
 
-  WHO YOU ARE   somebody says it once, and every step after it is theirs. So no form asks who approves: it is whoever presses the button. There is no
-                password. It keeps an honest list, and does not stop somebody who says a wrong name or opens the tables another way.
+  WHO YOU ARE   x64base says it (company_kit/members.py): somebody signs in with their password, and every step after it is theirs. So no form asks who approves: it is
+                whoever presses the button. Each step asks x64base again.
+  TWO LISTS     x64base's own security holds who has which role and what a role may do. The tables here hold it too, with what x64base cannot: the limits, the days of
+                the books, and who gave it. Only what both say counts. So a row that somebody writes into these tables by hand gives nobody a right.
   A ROLE        is a name for some rights. A right is a kind of step, such as "Pay". Six of them have a limit: no more than so much at once. A person has one
                 role or several, from a day on and maybe until one. Of several limits the highest counts. Who left has none.
   A LIMIT       is in the first company's money, whatever the paper is in. What the same person approved for the same vendor or customer in the 6 days before
@@ -37,6 +39,7 @@ from cascade_money import rounded
 from cascade_places import SMALL, num, whole
 from cascade_quotes import Quoter
 from cascade_supply import as_day
+from company_kit.members import hours as hours_until, slug
 from company_kit.steps import Refused
 
 # code: (name, has it a limit, what it covers)
@@ -75,7 +78,7 @@ STEPS = {
     "CALENDAR": None, "JOBS": "PLAN", "MOVEJOB": "PLAN", "SHIFTS": "PLAN", "OFFSHIFT": "PLAN", "COPYWEEK": "PLAN", "TRAINED": "PEOPLE",
     "COMPANY": "SETUP", "SITE": "SETUP", "STORE": "SETUP", "RATE": "SETUP", "RATES": "SETUP", "MONEY": "SETUP",
     "STATEMENT": "BANK", "MATCHALL": "BANK", "BANKLINE": "BANK", "BYHAND": "BANK", "UNMATCH": "BANK", "BANKDONE": "BANK", "TAXED": "TAX", "COLLECT": "TAX", "TAXRATE": "TAX", "TAXOVER": "PAY",
-    "WHOAMI": None, "WAITS": "", "GIVEROLE": "ROLES", "TAKEROLE": "", "STANDIN": "", "ROLE": "ROLES", "LIMIT": "ROLES",
+    "MEMBERS": None, "WHOAMI": None, "SIGNOUT": None, "SIGNIN": "ROLES", "WAITS": "", "GIVEROLE": "ROLES", "TAKEROLE": "", "STANDIN": "", "ROLE": "ROLES", "LIMIT": "ROLES",
 }
 # Two rights that one person should not have together, and why. They are rows of Kept_Apart
 APART = [("INVOICES", "PAY", "Could enter an invoice that no vendor sent, and pay it"), ("ORDER", "INVOICES", "Could order from a friend, and enter the invoice"), ("ORDER", "RECEIVE", "Could say that goods came which never did"),
@@ -91,6 +94,7 @@ class Keyholder(Quoter):
     """Asks, before a step, whether the one who does it may. And the steps that say who may."""
     T = [*Quoter.T, *(f"CASCADE_{t}" for t in ("Roles", "Rights", "Role_Rights", "Person_Roles", "Kept_Apart", "Step_Log"))]
     me, form, title = None, "", ""          # who presses the button, and which one. Without a form nobody is asked anything
+    house, by_owner = None, False           # x64base's member list of this app. Without it nobody has a right. by_owner: its owner acts as me
 
     def __init__(self, data):
         super().__init__(data)
@@ -109,7 +113,7 @@ class Keyholder(Quoter):
         found = re.search(r"\b[A-Z]{2}-\d{6}\b", words)
         rows = self.noted or [dict()]
         return [dict(Step_Date=str(self.entry.day if getattr(self, "entry", None) else self.newest_day()), Employee_ID=self.me, For_Employee_ID=self.stands or 0, Form_ID=self.form, What=self.title[:40],
-                     Paper=(r.get("paper") or (found[0] if found else ""))[:24], Right_Code=r.get("right") or STEPS[self.form] or "", Party=r.get("party", ""), Amount=r.get("amount", 0.0), Note=r.get("note", "")[:90],
+                     Paper=(r.get("paper") or (found[0] if found else ""))[:24], Right_Code=r.get("right") or STEPS[self.form] or "", Party=r.get("party", ""), Amount=r.get("amount", 0.0), Note=(("x64base's owner did this. " if self.by_owner else "") + r.get("note", ""))[:90],
                      Written_At=f"{dt.datetime.now():%Y-%m-%d %H:%M:%S}") for r in rows]
 
     def with_log(self, statements):
@@ -130,12 +134,28 @@ class Keyholder(Quoter):
         found = self.ask(f"SELECT First_Name, Last_Name FROM CASCADE_Employees WHERE Employee_ID = {n}")
         return f"{found[0][0]} {found[0][1]}" if found else f"person {n}"
 
+    def member(self, n):
+        return self.house.member(f"e{n}")
+
+    def both_say(self, who, role, instead=None, right=None):
+        """Does x64base say so too? role: its short name."""
+        if self.house is None:
+            return False
+        may, has, lent = self.house.show()
+        key = self.house.role(role)
+        return ((self.member(who), key, self.member(instead)) in lent if instead else (self.member(who), key) in has) and (right is None or (key, self.house.right(right)) in may)
+
+    def tell(self, what, *about):
+        """A change in x64base's list, before the one here. When the second one fails, the first gives nobody a right."""
+        if self.house is not None and not self.data.only_try:
+            getattr(self.house, what)(*about)
+
     def grants(self, day):
-        """[(person, right, up to how much, whom they stand in for or None)] on a day, of people who work here."""
+        """[(person, right, up to how much, whom they stand in for or None)] on a day, of people who work here. Only what x64base says too."""
         if day not in self.grants_of:
-            self.grants_of[day] = [(whole(e), code, math.inf if num(free) or not num(has) else num(most), whole(instead) or None) for e, code, free, has, most, instead in self.ask(
-                "SELECT p.Employee_ID, r.Right_Code, x.No_Limit, r.Has_Limit, x.Limit_Amount, p.For_Employee_ID FROM CASCADE_Person_Roles p JOIN CASCADE_Role_Rights x ON x.Role_ID = p.Role_ID JOIN CASCADE_Rights r ON r.Right_ID = x.Right_ID "
-                f"JOIN CASCADE_Employees e ON e.Employee_ID = p.Employee_ID WHERE p.Active = 1 AND e.Status = 'ACTIVE' AND p.From_Date <= '{day}' AND (p.To_Date = '' OR p.To_Date IS NULL OR p.To_Date >= '{day}')")]
+            self.grants_of[day] = [(whole(e), code, math.inf if num(free) or not num(has) else num(most), whole(instead) or None) for e, code, free, has, most, instead, role in self.ask(
+                "SELECT p.Employee_ID, r.Right_Code, x.No_Limit, r.Has_Limit, x.Limit_Amount, p.For_Employee_ID, o.Role_Code FROM CASCADE_Person_Roles p JOIN CASCADE_Roles o ON o.Role_ID = p.Role_ID JOIN CASCADE_Role_Rights x ON x.Role_ID = p.Role_ID JOIN CASCADE_Rights r ON r.Right_ID = x.Right_ID "
+                f"JOIN CASCADE_Employees e ON e.Employee_ID = p.Employee_ID WHERE p.Active = 1 AND e.Status = 'ACTIVE' AND p.From_Date <= '{day}' AND (p.To_Date = '' OR p.To_Date IS NULL OR p.To_Date >= '{day}')") if self.both_say(whole(e), role, whole(instead) or None, code)]
         return self.grants_of[day]
 
     def limits(self, who, day, asked_by=()):
@@ -171,6 +191,8 @@ class Keyholder(Quoter):
             usd = lambda v: self.show(v, self.firm()["money"])  # noqa: E731
             what = f"This is {usd(amount)}" + (f", and {usd(together)} together with {', '.join(p for p, _a in before)} for the same one in those days" if before else "")
             raise Refused(f"{what}. {name} may \"{called}\" up to {usd(most)}. {self.who_can(right, together, day, (*but, self.me))}")
+        if not self.house.can(self.member(self.me), right):
+            raise Refused(f"{name} may not do this: x64base says no to the right \"{called}\"")
         self.stands = instead
 
     def allowed(self, right, day, asks=(), paper="", but=()):
@@ -215,7 +237,7 @@ class Keyholder(Quoter):
             return
         if self.me is None or not self.ask(f"SELECT Employee_ID FROM CASCADE_Employees WHERE Employee_ID = {self.me} AND Status = 'ACTIVE'"):
             self.me = None
-            raise Refused("The app does not know who you are. Choose \"Say who you are\" in the Roles menu first")
+            raise Refused("The app does not know who you are. Choose \"Sign in\" in the Roles menu first")
         if right and not day and self.ask("SELECT p.Person_Role_ID FROM CASCADE_Person_Roles p JOIN CASCADE_Role_Rights x ON x.Role_ID = p.Role_ID JOIN CASCADE_Rights r ON r.Right_ID = x.Right_ID "
                                           f"WHERE p.Employee_ID = {self.me} AND p.Active = 1 AND r.Right_Code = '{right}'"):
             self.later = right              # the step finds its day itself, and dated() asks then
@@ -271,15 +293,50 @@ class Keyholder(Quoter):
     def i_am(self, who, day=None):
         name, day = self.person(who, "Whoever you are"), day or self.newest_day()
         self.me = who
-        roles = self.ask("SELECT r.Role_Name, p.From_Date, p.To_Date, p.For_Employee_ID FROM CASCADE_Person_Roles p JOIN CASCADE_Roles r ON r.Role_ID = p.Role_ID "
+        roles = self.ask("SELECT r.Role_Name, p.From_Date, p.To_Date, p.For_Employee_ID, r.Role_Code FROM CASCADE_Person_Roles p JOIN CASCADE_Roles r ON r.Role_ID = p.Role_ID "
                          f"WHERE p.Employee_ID = {who} AND p.Active = 1 AND (p.To_Date = '' OR p.To_Date IS NULL OR p.To_Date >= '{day}') ORDER BY p.Person_Role_ID")
         mine = self.limits(who, day)
-        said = [f"You are {name}. Every step from now on is yours, until somebody else says who they are", "", f"On {day} you may:" if mine else "You have no role. You can ask for something to be bought, and write down your own hours"]
+        said = [f"You are {name}. Every step from now on is yours, until you sign out or close the app", "", f"On {day} you may:" if mine else "You have no role. You can ask for something to be bought, and write down your own hours"]
         for code, (title, has, covers) in RIGHTS.items():
             if code in mine:
                 most, instead = mine[code]
                 said.append(f"  {title}" + ("" if not has else ", without a limit" if most == math.inf else f", up to {self.show(most, self.firm()['money'])}") + (f", for {self.who_is(instead)}" if instead else "") + f": {covers[0].lower() + covers[1:]}")
-        return [*said, "", *(f"{r}" + (f", for {self.who_is(whole(f))}" if whole(f) else "") + (f", from {a}" if a > str(day) else "") + (f", until {b}" if b else "") for r, a, b, f in roles)]
+        return [*said, "", *(f"{r}" + (f", for {self.who_is(whole(f))}" if whole(f) else "") + (f", from {a}" if a > str(day) else "") + (f", until {b}" if b else "") + ("" if self.both_say(who, c, whole(f) or None) else ". x64base does not have that, so it does not count") for r, a, b, f, c in roles)]
+
+    def sign_in_for(self, who):
+        """A setup code, with which somebody chooses their own password."""
+        name = self.person(who, "Whoever gets it")
+        self.dated(self.newest_day())
+        if who == self.me:
+            raise Refused("You have one. To change your password, choose \"Sign in\" and fill in the boxes for a new one")
+        self.note(note=f"A setup code for {name}"[:90])
+        if self.data.only_try:
+            return [f"{name} would get a setup code. An old password of theirs would end"]
+        self.house.add(self.member(who))
+        code = self.house.invite(self.member(who))
+        self.data.write(self.rows("Step_Log", self.log_rows("")))
+        return [f"The setup code for {name}:  {code}", "", "Give it to them yourself. It is shown only now, and good for 72 hours, once", "They choose \"Sign in\", type it as their password, and choose a password of their own", "An old password of theirs does not work any more"]
+
+    def first_sign_in(self, who, begin):
+        """Puts x64base's list in place, from the roles that the tables here hold now. begin(rights, roles, people, held) makes it."""
+        name = self.person(who, "Whoever gives roles")
+        if self.ask("SELECT Step_Log_ID FROM CASCADE_Step_Log WHERE Form_ID = 'MEMBERS'"):
+            raise Refused("There was a member list before, and it is gone. Put the folder \"members\" back from a copy. Nobody starts a new one over it")
+        day = self.newest_day()
+        rows = [(whole(e), code, until or "", whole(f)) for e, code, until, f, _n in self.ask("SELECT p.Employee_ID, r.Role_Code, p.To_Date, p.For_Employee_ID, p.Person_Role_ID FROM CASCADE_Person_Roles p JOIN CASCADE_Roles r ON r.Role_ID = p.Role_ID JOIN CASCADE_Employees e "
+                f"ON e.Employee_ID = p.Employee_ID WHERE p.Active = 1 AND e.Status = 'ACTIVE' AND (p.To_Date = '' OR p.To_Date IS NULL OR p.To_Date >= '{day}') ORDER BY p.Person_Role_ID")]
+        roles = {code: (words, []) for code, words in self.ask("SELECT Role_Code, Role_Name FROM CASCADE_Roles ORDER BY Role_ID")}
+        for code, right, _n in self.ask("SELECT r.Role_Code, g.Right_Code, x.Role_Right_ID FROM CASCADE_Role_Rights x JOIN CASCADE_Roles r ON r.Role_ID = x.Role_ID JOIN CASCADE_Rights g ON g.Right_ID = x.Right_ID ORDER BY x.Role_Right_ID"):
+            roles[code][1].append(right)
+        if not any(e == who and "ROLES" in roles[code][1] and not until and not f for e, code, until, f in rows):
+            raise Refused(f"{name} does not give roles. Whoever sets this up has to be somebody who does, such as whoever runs the company")
+        if not self.data.only_try:
+            begin([(r, r == "ROLES") for r in RIGHTS], roles, [whole(e) for e, in self.ask("SELECT Employee_ID FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Employee_ID")],
+                  [(e, code, hours_until(day, as_day(until)) if until else 0, f) for e, code, until, f in rows])
+        self.data.write(self.rows("Step_Log", [dict(Step_Date=str(day), Employee_ID=who, For_Employee_ID=0, Form_ID="MEMBERS", What=self.title[:40], Paper="", Right_Code="", Party="", Amount=0.0, Note="x64base's member list for this app",
+                                                    Written_At=f"{dt.datetime.now():%Y-%m-%d %H:%M:%S}")]))
+        return [f"x64base keeps who can sign in to this app now, {len(rows)} roles that they have, and what each role may do", f"You are {name}. For everybody else, choose \"Give somebody a sign-in\"",
+                "Keep the owner's password somewhere safe. It is the only way in when nobody can give roles any more"]
 
     def waits(self, day=None):
         """What waits for somebody's yes, in all modules: what I can do first, and for the rest who can."""
@@ -332,6 +389,9 @@ class Keyholder(Quoter):
         return [f"On {day}, for {self.who_is(self.me)}:", *(mine or ["  Nothing waits for you"]), *(["", "For others:", *others] if others else [])]
 
     # ---- giving roles
+    def code_of(self, role):
+        return self.ask(f"SELECT Role_Code FROM CASCADE_Roles WHERE Role_ID = {role}")[0][0]
+
     def role(self, n):
         found = self.ask(f"SELECT Role_Name FROM CASCADE_Roles WHERE Role_ID = {n}")
         if not found:
@@ -339,6 +399,7 @@ class Keyholder(Quoter):
         return found[0][0]
 
     def holds_one(self, who, role, day):
+        """Rows, whether x64base has them too or not."""
         return [whole(n) for n, in self.ask(f"SELECT Person_Role_ID FROM CASCADE_Person_Roles WHERE Employee_ID = {who} AND Role_ID = {role} AND Active = 1 AND For_Employee_ID = 0 AND (To_Date = '' OR To_Date IS NULL OR To_Date >= '{day}')")]
 
     def together(self, who, more):
@@ -354,9 +415,9 @@ class Keyholder(Quoter):
 
     def one_left(self, lost_row=None, lost_role=None):
         """Refuses when nobody would be left who can give roles for good."""
-        left = self.ask("SELECT p.Person_Role_ID, p.Role_ID FROM CASCADE_Person_Roles p JOIN CASCADE_Role_Rights x ON x.Role_ID = p.Role_ID JOIN CASCADE_Rights r ON r.Right_ID = x.Right_ID JOIN CASCADE_Employees e ON e.Employee_ID = p.Employee_ID "
+        left = self.ask("SELECT p.Person_Role_ID, p.Role_ID, p.Employee_ID, o.Role_Code FROM CASCADE_Person_Roles p JOIN CASCADE_Roles o ON o.Role_ID = p.Role_ID JOIN CASCADE_Role_Rights x ON x.Role_ID = p.Role_ID JOIN CASCADE_Rights r ON r.Right_ID = x.Right_ID JOIN CASCADE_Employees e ON e.Employee_ID = p.Employee_ID "
                         "WHERE r.Right_Code = 'ROLES' AND p.Active = 1 AND p.For_Employee_ID = 0 AND (p.To_Date = '' OR p.To_Date IS NULL) AND e.Status = 'ACTIVE'")
-        if not [n for n, r in left if whole(n) != lost_row and whole(r) != lost_role]:
+        if not [n for n, r, e, c in left if whole(n) != lost_row and whole(r) != lost_role and self.both_say(whole(e), c, None, "ROLES")]:
             raise Refused("Then nobody could give roles any more. Give that right to somebody else first")
 
     def give_role(self, who, role, day, until=None):
@@ -366,11 +427,14 @@ class Keyholder(Quoter):
             raise Refused(f"Nobody gives a role to themselves. {self.who_can('ROLES', 0, day, (who,))}")
         if until and until < day:
             raise Refused(f"It cannot end on {until}, before it starts on {day}")
-        if self.holds_one(who, role, day):
+        code, held = self.code_of(role), self.holds_one(who, role, day)
+        if held and self.both_say(who, code):
             raise Refused(f"{name} has that role already")
         warn = self.together(who, self.rights_of(role))
         self.note(note=f"{title}, to {name}"[:90])
-        self.data.write(self.rows("Person_Roles", [dict(Employee_ID=who, Role_ID=role, From_Date=str(day), To_Date=str(until or ""), For_Employee_ID=0, By_Employee_ID=self.me, Active=1)]))
+        self.tell("add", self.member(who))
+        self.tell("give", code, self.member(who), hours_until(day, until) if until else 0)
+        self.data.write([(f"UPDATE CASCADE_Person_Roles SET Active = 0 WHERE Person_Role_ID = {n}", 1) for n in held] + self.rows("Person_Roles", [dict(Employee_ID=who, Role_ID=role, From_Date=str(day), To_Date=str(until or ""), For_Employee_ID=0, By_Employee_ID=self.me, Active=1)]))
         return [f"{name} has the role \"{title}\" from {day}" + (f" until {until}" if until else " on"), *warn]
 
     def take_role(self, row):
@@ -384,6 +448,7 @@ class Keyholder(Quoter):
         if not instead and "ROLES" in self.rights_of(role):
             self.one_left(lost_row=row)
         self.note(note=f"{title}, from {self.who_is(who)}"[:90])
+        self.tell("take", self.code_of(role), self.member(who), bool(instead))
         self.data.write([(f"UPDATE CASCADE_Person_Roles SET Active = 0 WHERE Person_Role_ID = {row} AND Active = 1", 1)])
         return [f"{self.who_is(who)} does not have the role \"{title}\"" + (f" for {self.who_is(instead)}" if instead else "") + " any more, for no day", "What they did with it stays in the list"]
 
@@ -400,8 +465,9 @@ class Keyholder(Quoter):
             raise Refused(f"Nobody gives a role to themselves. {name} or somebody else who gives roles has to do it")
         if not first <= last <= first + dt.timedelta(LONGEST):
             raise Refused(f"Somebody can stand in for {LONGEST} days at most. For longer, give them the role")
-        roles = self.ask(f"SELECT p.Role_ID, r.Role_Name, p.To_Date, p.From_Date FROM CASCADE_Person_Roles p JOIN CASCADE_Roles r ON r.Role_ID = p.Role_ID WHERE p.Employee_ID = {who} AND p.Active = 1 AND p.For_Employee_ID = 0 AND p.From_Date <= '{last}' "
+        roles = self.ask(f"SELECT p.Role_ID, r.Role_Name, p.To_Date, p.From_Date, r.Role_Code FROM CASCADE_Person_Roles p JOIN CASCADE_Roles r ON r.Role_ID = p.Role_ID WHERE p.Employee_ID = {who} AND p.Active = 1 AND p.For_Employee_ID = 0 AND p.From_Date <= '{last}' "
                          f"AND (p.To_Date = '' OR p.To_Date IS NULL OR p.To_Date >= '{first}') ORDER BY p.Person_Role_ID")
+        roles = [r[:4] for r in roles if self.both_say(who, r[4])]
         if not roles:
             raise Refused(f"{name} has no role in those days")
         if self.ask(f"SELECT Person_Role_ID FROM CASCADE_Person_Roles WHERE Employee_ID = {by} AND For_Employee_ID = {who} AND Active = 1 AND From_Date <= '{last}' AND To_Date >= '{first}'"):
@@ -410,6 +476,8 @@ class Keyholder(Quoter):
             raise Refused(f"{other} is off too, from {off[0][0]} to {off[0][1]}")
         warn = self.together(by, set().union(*(self.rights_of(whole(r)) for r, *_ in roles)))
         self.note(note=f"{other} for {name}, until {last}"[:90])
+        for r, _t, b, _a in roles:
+            self.tell("lend", self.code_of(whole(r)), self.member(by), hours_until(first, min(last, as_day(b)) if b else last), self.member(who))
         self.data.write(self.rows("Person_Roles", [dict(Employee_ID=by, Role_ID=whole(r), From_Date=max(str(first), a), To_Date=min(str(last), b or str(last)), For_Employee_ID=who, By_Employee_ID=self.me, Active=1) for r, _t, b, a in roles]))
         return [f"{other} stands in for {name} from {first} to {last}:", *(f"  {t}" for _r, t, *_ in roles), f"But not for what {name} asks for. It ends by itself", *warn]
 
@@ -417,10 +485,13 @@ class Keyholder(Quoter):
         code, name = typed(code.strip().upper(), "A short name"), typed(name.strip(), "A name")
         if not code or not name or len(code) > 12 or len(name) > 40:
             raise Refused("Write a short name of at most 12 letters, and a name of at most 40")
+        if not re.fullmatch(r"[A-Z0-9][A-Z0-9 _-]*", code) or slug(code) in {"person", *(slug(c) for c, in self.ask("SELECT Role_Code FROM CASCADE_Roles WHERE Role_Code <> '" + code + "'"))}:
+            raise Refused("Write a short name of letters and figures that is not like another role's")
         if any(code == c or name.upper() == n.upper() for c, n in self.ask("SELECT Role_Code, Role_Name FROM CASCADE_Roles")):
             raise Refused("There is a role with that name already")
         self.dated(self.newest_day())
         self.note(note=name)
+        self.tell("add_role", code, name)
         self.data.write(self.rows("Roles", [dict(Role_Code=code, Role_Name=name)]))
         return [f"The role \"{name}\" is there. It may do nothing yet. Add its rights with \"Change what a role may do\""]
 
@@ -433,7 +504,9 @@ class Keyholder(Quoter):
             raise Refused("There is no such right")
         code, called, has = found[0][0], found[0][1], num(found[0][2])
         row = self.ask(f"SELECT Role_Right_ID, No_Limit, Limit_Amount FROM CASCADE_Role_Rights WHERE Role_ID = {role} AND Right_ID = {right}")
-        was = None if not row else math.inf if num(row[0][1]) or not has else num(row[0][2])
+        short = self.code_of(role)
+        both = self.house is not None and (self.house.role(short), self.house.right(code)) in self.house.show()[0]
+        was = None if not row or not both else math.inf if num(row[0][1]) or not has else num(row[0][2])
         says = lambda v: "no" if v is None else "yes" if not has else "without a limit" if v == math.inf else f"up to {usd(v)}"  # noqa: E731
         if away + free + (amount is not None) > 1 or has and not (away or free or amount is not None):
             raise Refused("Say one of these: up to how much, without a limit, or not any more")
@@ -451,6 +524,8 @@ class Keyholder(Quoter):
         holders = [whole(e) for e, in self.ask(f"SELECT DISTINCT p.Employee_ID FROM CASCADE_Person_Roles p JOIN CASCADE_Employees e ON e.Employee_ID = p.Employee_ID WHERE p.Role_ID = {role} AND p.Active = 1 AND e.Status = 'ACTIVE' AND (p.To_Date = '' OR p.To_Date IS NULL OR p.To_Date >= '{day}')")]
         warn = [x for e in holders for x in self.together(e, {code})] if now is not None else []
         self.note(note=f"{title}, {code}: {says(now)}, was {says(was)}"[:90])
+        if (now is None) != (was is None):
+            self.tell("allow", short, code, now is not None)
         if now is None:
             todo = [(f"DELETE FROM CASCADE_Role_Rights WHERE Role_Right_ID = {whole(row[0][0])}", 1)]
         elif row:

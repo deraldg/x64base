@@ -1175,8 +1175,15 @@ FORMS = {
     "MONEY": ("Choose a customer or vendor currency", "Use it", "Choose a currency", "New orders and invoices are in it. Those that are there keep theirs.", ["Customers", "Vendors"], [
         ("CUSTOMER", "Customer", "choice", "C_Customers", "Customer_ID", "", "", "One of these two"), ("VENDOR", "Or vendor", "choice", "C_Vendors", "Vendor_ID", "", "", "Their prices are put into it"),
         ("CURRENCY", "Currency", "choice", "C_Currencies", "", "", "Y", ""), ("DAY", "From", "date", "", "", "", "Y", "")]),
-    "WHOAMI": ("Say who you are", "That is me", "Say who you are", "Every step after this is yours, and the app says what you may do. It asks for no password.", ["Roles", "Step_Log"], [
-        ("WHO", "You are", "choice", "C_People", "", "", "Y", ""), ("DAY", "What may I do on", "date", "", "", "", "", "Leave it empty for the last day in the books")]),
+    "MEMBERS": ("Set up sign-in", "Set it up", "Set up sign-in", "Once. x64base keeps who can sign in to this app, and what each role may do.", ["Roles"], [
+        ("WHO", "You are", "choice", "C_People", "", "", "Y", "Somebody who gives roles"), ("PASSWORD", "Your password", "secret", "", "", "", "Y", "At least 8 letters, figures or signs, and no blank"), ("PASSWORD2", "The same again", "secret", "", "", "", "Y", ""),
+        ("OWNERS", "The owner's password", "secret", "", "", "", "Y", "Another one. Keep it safe: it is the way in when nobody can give roles"), ("OWNERS2", "The same again", "secret", "", "", "", "Y", "")]),
+    "WHOAMI": ("Sign in", "Sign in", "Sign in", "Every step after this is yours, until you sign out or close the app. It says what you may do.", ["Roles", "Step_Log"], [
+        ("WHO", "You are", "choice", "C_People", "", "", "Y", ""), ("PASSWORD", "Password", "secret", "", "", "", "Y", "Or the setup code that somebody gave you"),
+        ("NEW", "New password", "secret", "", "", "", "", "With a setup code, or to change yours. At least 8 letters"), ("NEW2", "The same again", "secret", "", "", "", "", ""), ("OWNER", "It is the owner's password", "check", "", "", "", "", "x64base's owner can act as anybody, and the step log says so"), ("DAY", "What may I do on", "date", "", "", "", "", "Leave it empty for the last day in the books")]),
+    "SIGNOUT": ("Sign out", "Sign out", "Sign out", "Nobody is signed in then. Closing the app does the same.", ["Roles"], []),
+    "SIGNIN": ("Give somebody a sign-in", "Give it", "Give a sign-in", "A setup code, for somebody new or who forgot their password. They choose their own password with it.", ["Roles"], [
+        ("WHO", "To", "choice", "C_People", "", "", "Y", "An old password of theirs ends")]),
     "WAITS": ("What waits for me", "Show it", "What waits for me", "All that waits for a yes, in every module: yours first, and for the rest who can. Nothing is changed.", ["Roles", "Step_Log"], [
         ("DAY", "On", "date", "", "", "", "", "Leave it empty for the last day in the books")]),
     "GIVEROLE": ("Give somebody a role", "Give it", "Give a role", "From a day on, for good or until a day. It says what one person could do alone then.", ["Roles"], [
@@ -1197,7 +1204,7 @@ MENUS = [("Sa&les", ["QUOTE", "QUOTEYES", "QUOTENO", "SELL", "SHIP", "BILL", "PR
          ("H&uman resources", ["HIRE", "CHANGE", "TIMEOFF", "HOURS", "TIMEOK", "LEFT"]), ("Pa&yroll", ["PAYWORK", "HOURSOUT", "RESULTS", "PAYDAY", "PAYTAX", "SLIP"]), ("Schedul&ing", ["CALENDAR", "JOBS", "MOVEJOB", "SHIFTS", "OFFSHIFT", "COPYWEEK", "TRAINED"]),
          ("&Company setup", ["COMPANY", "SITE", "STORE", "RATE", "RATES", "MONEY"]),
          ("Ba&nk and sales tax", ["STATEMENT", "MATCHALL", "BANKLINE", "BYHAND", "UNMATCH", "BANKDONE", "TAXED", "COLLECT", "TAXRATE", "TAXOVER"]),
-         ("R&oles", ["WHOAMI", "WAITS", "STANDIN", "GIVEROLE", "TAKEROLE", "LIMIT", "ROLE"])]
+         ("R&oles", ["WHOAMI", "SIGNOUT", "WAITS", "STANDIN", "GIVEROLE", "TAKEROLE", "LIMIT", "ROLE", "SIGNIN", "MEMBERS"])]
 
 # (screen id, caption, what it does, [(master, [children])]). A screen id is fixed once shipped.
 MODULES = [

@@ -446,9 +446,22 @@ MONEY,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,,One of these two
 MONEY,20,VENDOR,Or vendor,choice,C_Vendors,Vendor_ID,,,Their prices are put into it
 MONEY,30,CURRENCY,Currency,choice,C_Currencies,,,Y,
 MONEY,40,DAY,From,date,,,,Y,
-WHOAMI,0,,Say who you are,,,,That is me,,"Every step after this is yours, and the app says what you may do. It asks for no password."
+MEMBERS,0,,Set up sign-in,,,,Set it up,,"Once. x64base keeps who can sign in to this app, and what each role may do."
+MEMBERS,10,WHO,You are,choice,C_People,,,Y,Somebody who gives roles
+MEMBERS,20,PASSWORD,Your password,secret,,,,Y,"At least 8 letters, figures or signs, and no blank"
+MEMBERS,30,PASSWORD2,The same again,secret,,,,Y,
+MEMBERS,40,OWNERS,The owner's password,secret,,,,Y,Another one. Keep it safe: it is the way in when nobody can give roles
+MEMBERS,50,OWNERS2,The same again,secret,,,,Y,
+WHOAMI,0,,Sign in,,,,Sign in,,"Every step after this is yours, until you sign out or close the app. It says what you may do."
 WHOAMI,10,WHO,You are,choice,C_People,,,Y,
-WHOAMI,20,DAY,What may I do on,date,,,,,Leave it empty for the last day in the books
+WHOAMI,20,PASSWORD,Password,secret,,,,Y,Or the setup code that somebody gave you
+WHOAMI,30,NEW,New password,secret,,,,,"With a setup code, or to change yours. At least 8 letters"
+WHOAMI,40,NEW2,The same again,secret,,,,,
+WHOAMI,50,OWNER,It is the owner's password,check,,,,,"x64base's owner can act as anybody, and the step log says so"
+WHOAMI,60,DAY,What may I do on,date,,,,,Leave it empty for the last day in the books
+SIGNOUT,0,,Sign out,,,,Sign out,,Nobody is signed in then. Closing the app does the same.
+SIGNIN,0,,Give somebody a sign-in,,,,Give it,,"A setup code, for somebody new or who forgot their password. They choose their own password with it."
+SIGNIN,10,WHO,To,choice,C_People,,,Y,An old password of theirs ends
 WAITS,0,,What waits for me,,,,Show it,,"All that waits for a yes, in every module: yours first, and for the rest who can. Nothing is changed."
 WAITS,10,DAY,On,date,,,,,Leave it empty for the last day in the books
 GIVEROLE,0,,Give somebody a role,,,,Give it,,"From a day on, for good or until a day. It says what one person could do alone then."
