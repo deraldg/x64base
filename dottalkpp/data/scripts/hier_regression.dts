@@ -1,0 +1,13 @@
+* DQ-0402: REGRESSION HIER. Read-only, using the shipped development tree.
+* A missing ID and the full scan both have to pass the final record.
+SET ECHO OFF
+SET PATH DBF dbf/dev
+SELECT 0
+USE HIERNODE NOINDEX
+? "HIER_BEGIN"
+HIER SUBTREE MISSING
+HIER VALIDATE
+HIER CHILDREN CURR001
+HIER SUBTREE CURR001
+? "HIER_END"
+CLOSE

@@ -24,7 +24,7 @@
 //   HIER USAGE
 //   HIER CREATE ROOT <node_id> [NAME <text>] [TYPE <text>] [SORT <n>]
 //   HIER ADD CHILD <parent_id> <node_id> [NAME <text>] [TYPE <text>] [SORT <n>]
-//   HIER INSERT BETWEEN <left_id> <right_id> <node_id>
+//   HIER INSERT BETWEEN <left_id> <right_id> <node_id> [NAME <text>] [TYPE <text>] [SORT <n>]
 //   HIER MOVE <node_id> TO <new_parent_id>
 //   HIER DELETE <node_id>
 //   HIER DELETE SUBTREE <node_id>
@@ -53,6 +53,7 @@
 #include "hierarchy_service.hpp"
 
 #include <iostream>
+#include <stdexcept>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -64,7 +65,7 @@ static void usage()
         "  HIER USAGE\n"
         "  HIER CREATE ROOT <node_id> [NAME <text>] [TYPE <text>] [SORT <n>]\n"
         "  HIER ADD CHILD <parent_id> <node_id> [NAME <text>] [TYPE <text>] [SORT <n>]\n"
-        "  HIER INSERT BETWEEN <left_id> <right_id> <node_id>\n"
+        "  HIER INSERT BETWEEN <left_id> <right_id> <node_id> [NAME <text>] [TYPE <text>] [SORT <n>]\n"
         "  HIER MOVE <node_id> TO <new_parent_id>\n"
         "  HIER DELETE <node_id>\n"
         "  HIER DELETE SUBTREE <node_id>\n"
@@ -78,6 +79,8 @@ static void usage()
         "  HIER VALIDATE\n"
         "  HIER CHILDREN ROOT\n"
         "Notes:\n"
+        "  - INSERT BETWEEN without SORT derives sibling order for REBUILD.\n"
+        "  - NAME and SORT must fit their fields. Oversized values are refused.\n"
         "  - HIER USAGE does not inspect or mutate hierarchy state.\n"
         "  - HIER is a developer command and may mutate the current table.\n";
 }
@@ -102,9 +105,14 @@ static HierNodeInput parse_input(const std::vector<std::string>& toks, size_t st
             i += 2;
             continue;
         }
-        if (key == "SORT" && i + 1 < toks.size())
+        if (key == "SORT")
         {
-            in.sort_hint = std::stoi(toks[i+1]);
+            const std::string value = i + 1 < toks.size() ? toks[i+1] : "";
+            size_t used = 0;
+            try { in.sort_hint = std::stoi(value, &used); }
+            catch (const std::logic_error&) { used = 0; }
+            if (!used || used != value.size())
+                throw std::invalid_argument("SORT requires an integer in range");
             i += 2;
             continue;
         }
@@ -116,6 +124,7 @@ static HierNodeInput parse_input(const std::vector<std::string>& toks, size_t st
 }
 
 void cmd_HIER(xbase::DbArea& area, std::istringstream& iss)
+try
 {
     auto toks = textio::tokenize(iss);
 
@@ -191,7 +200,7 @@ void cmd_HIER(xbase::DbArea& area, std::istringstream& iss)
             std::string right = toks[3];
             std::string node  = toks[4];
 
-            HierNodeInput in;
+            auto in = parse_input(toks, 5);
             in.node_id = node;
 
             if (!hs.insert_between(left, right, in))
@@ -314,4 +323,8 @@ void cmd_HIER(xbase::DbArea& area, std::istringstream& iss)
     }
 
     usage();
+}
+catch (const std::invalid_argument& error)
+{
+    std::cout << "HIER failed: " << error.what() << "\n";
 }

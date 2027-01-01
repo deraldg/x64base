@@ -322,6 +322,7 @@ enum class RegressionValidator {
     RelSeekV1,           // 2026-12-15 the keyed relation hop answers as the scan does
     RelSeekInxV1,        // 2026-12-17 the keyed hop over an attached 2INX answers as the scan does
     RelSeekCnxV1,        // 2026-12-23 the keyed hop over a CNX child answers as the scan does
+    HierV1,             // DQ-0402: populated HIERNODE scans terminate
     CommitChunkV1,       // 2026-12-17 chunked COMMIT phase 1 lands every row, same as OFF
     MemoryBudgetV1,      // 2026-12-22 SET MEMORY (budget B3) sets, refuses and reports only
     InxNumericKeyV1,     // 2026-12-18 DQ-0083: a numeric 2INX orders and seeks as numbers
@@ -2232,6 +2233,13 @@ constexpr RegressionSpec kRegressionSpecs[] = {
         false,
         RegressionValidator::RelSeekCnxV1,
         true    // markers, ENUM rows and STATUS lines are in the capture
+    },
+    {
+        "HIER",
+        "hier_regression.dts",
+        "DQ-0402: read-only HIERNODE lookup, validation, children and subtree in the developer build. "
+        "The isolated dottalkpp_hier_cli_test covers writes and bounds each run with a timeout.",
+        false, false, RegressionValidator::HierV1, true
     },
     {
         "COMMITCHUNK",
@@ -20898,6 +20906,21 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_seek_inx(transcript);
         case RegressionValidator::RelSeekCnxV1:
             return validate_rel_seek_cnx(transcript);
+        case RegressionValidator::HierV1: {
+            std::vector<std::string> lines;
+            std::string error;
+            if (!transcript_block(transcript, "HIER_BEGIN", "HIER_END", lines, error)) {
+                std::cout << "HIER: FAIL -- " << error << "\n";
+                return false;
+            }
+            const std::vector<std::string> expected{
+                "OK", "MOD001 100.010", "MOD002 100.020",
+                "100 CURR001", "100.010 MOD001", "100.020 MOD002"
+            };
+            if (lines == expected) return true;
+            std::cout << "HIER: FAIL -- unexpected validation or tree order\n";
+            return false;
+        }
         case RegressionValidator::CommitChunkV1:
             return validate_commit_chunk(transcript);
         case RegressionValidator::MemoryBudgetV1:

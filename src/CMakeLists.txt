@@ -794,6 +794,12 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_unclosed_blocks_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_unclosed_blocks_cli_test PROPERTIES TIMEOUT 300)
+    if (DOTTALK_WITH_DEV)
+      add_test(NAME dottalkpp_hier_cli_test
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_hier_cli.py"
+                "$<TARGET_FILE:dottalkpp>")
+      set_tests_properties(dottalkpp_hier_cli_test PROPERTIES TIMEOUT 240)
+    endif()
     # AIF-220: DO prefers .prg; DOTSCRIPT runs .dts only.
     add_test(NAME dottalkpp_do_prg_lookup_cli_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_do_prg_lookup_cli.py"
