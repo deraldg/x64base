@@ -1,5 +1,5 @@
 Module_ID,Module_Name,State,Tables_Ready,Tables_Stub,What_It_Does,Screen_ID
-1,Sales,Part stub,16,2,"Quotes, orders, shipments, invoices, returns and credits",SALES
+1,Sales,Ready,20,0,"Quotes, orders, shipments, invoices, returns and credits",SALES
 2,Purchasing,Ready,12,0,"Requests, vendors, orders, what we owe, returns and credits",PURCHASING
 3,Material management,Part stub,14,1,"Items, warehouses, bins, lots and stock counts",MATERIALS
 4,Supply chain,Ready,8,0,"Forecasts, supply plans, transfers between warehouses and freight",SUPPLY

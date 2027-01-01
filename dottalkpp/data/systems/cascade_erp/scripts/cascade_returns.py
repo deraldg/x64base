@@ -149,6 +149,20 @@ class Returner(Group):
         had = sum(num(g) for g, in self.ask(f"SELECT Goods_Amount FROM CASCADE_Customer_Credits WHERE Return_ID = {back} AND Status <> 'DRAFT'"))
         return round(max(0.0, min(goods - had, self.sold(order) - self.credited(order) - self.value(lines, "kept"))), 2)
 
+    def credit_rows(self, back, order, goods):
+        """The lines of a credit for a return, below zero, as they take away lines of invoices: what came back of each, and was invoiced and not kept."""
+        lines, had, came = self.lines(order), self.invoiced(order), {}
+        for line, qty in self.ask(f"SELECT SOLine_ID, Qty_Back FROM CASCADE_Return_Lines WHERE Return_ID = {back} AND What_Next = 'CREDIT'"):
+            came[whole(line)] = round(came.get(whole(line), 0.0) + num(qty), 6)
+        for line, qty in self.ask(f"SELECT l.SOLine_ID, l.Qty_Invoiced FROM CASCADE_Invoice_Lines l JOIN CASCADE_Customer_Credits k ON k.Credit_ID = l.Credit_ID WHERE k.Return_ID = {back} AND k.Status <> 'DRAFT'"):
+            came[whole(line)] = round(came.get(whole(line), 0.0) + num(qty), 6)
+        parts = {}
+        for x in lines:
+            qty, (asked, _amount) = came.get(x["id"], 0.0), had.get(x["id"], (0.0, 0.0))
+            if (take := round(min(qty, asked - x["kept"]), 6)) > SMALL:
+                parts[x["id"]] = (-take, -round(take * x["price"], 2))
+        return self.invoice_rows(lines, parts, -goods)
+
     def came_back(self, line, qty, good, scrap, who, warehouse=None, lot=None, day=None, last=False):
         found = self.ask("SELECT l.Return_ID, l.SOLine_ID, l.Item_ID, l.Qty_Agreed, l.Qty_Back, l.Qty_Good, l.Qty_Scrapped, l.What_Next, l.No_More, r.Return_Number, r.SO_ID, r.Return_Date, r.Status, r.Return_Reason_ID, i.SKU, l.Last_Date, l.Employee_ID "
                          f"FROM CASCADE_Return_Lines l JOIN CASCADE_Returns r ON r.Return_ID = l.Return_ID JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.Return_Line_ID = {line}")
@@ -341,6 +355,7 @@ class Returner(Group):
             raise Refused(f"All of {o['no']} is given back already")
         self.dated(day)
         rate = self.newest_rate("customer", order, money, firm, day)
+        goods_back = self.credit_rows(back, order, goods) if goods else []
         net, number = total, self.number("Customer_Credits", "Credit_Number", "CN", day)
         tax, tax_booked, taxed = self.tax_back(order, net, round(asked - given, 2), money, rate, firm, day) if net else (0.0, 0.0, [])
         total = round(net + tax, 2)
@@ -362,6 +377,8 @@ class Returner(Group):
                 step.change("Customer_Credits", "Credit_ID", n, Status=("DRAFT", "USED"))
             if back is not None and state == "HERE":
                 step.change("Returns", "Return_ID", back, Status=("HERE", "DONE"))
+            for row in goods_back:
+                step.add("Invoice_Lines", Credit_ID=n or 1, **row)
             for row in taxed:
                 step.add("Tax_Lines", Credit_ID=n or 1, **row)
             done = self.close_orders(step, orders, order, goods)

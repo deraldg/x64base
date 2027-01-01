@@ -11,7 +11,7 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 
 | Module | Works on | Stubs |
 | --- | --- | --- |
-| Sales | customers, orders, shipments, invoices, payments, prices, returns, credits | quotes |
+| Sales | customers, quotes, orders, shipments, invoices and their lines, payments, prices, returns, credits | |
 | Purchasing | purchase requests, vendors, purchase orders, receiving, invoices, payments, goods sent back, vendors' credits | |
 | Material management | items, warehouses, stock levels, movements, bins, lots, stock counts, reasons | serial numbers |
 | Supply chain | forecasts, supply plans, planned orders, stock transfers, carriers, loads, and the orders and stock of the others | |
@@ -29,7 +29,7 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
-goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid. Both say what came or went back, and what was credited.
+goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid. **What became of our quotes** counts them and adds them up: ordered, still waiting, or no, and why. Both say what came or went back, and what was credited.
 **Returns and credits to finish** has every return and credit that still waits for somebody, and **Why goods come back** counts them by item and reason.
 **Where stock is** has each item in each warehouse: on hand, in bins and lots, not put away, on hold, and when it was counted.
 **Bins and lots, in and out** has every movement with its lot, its bin, the paper it was for, and why. **Production runs** has one row for each work order: pieces ordered, good and scrapped, hours and what they cost at the work centers' rates, parts, and the value of what
@@ -80,7 +80,7 @@ difference between an invoice and the goods. V1's own rows do not all agree: of 
 
 ## Sales
 
-The third one (2027-01-01). Its four steps are buttons on its tabs and rows of the **Sales** menu:
+The third one (2027-01-01). A sale can start with a quote, and its papers are printed: see Quotes and printed papers below. Its four steps are buttons on its tabs and rows of the **Sales** menu:
 
 1. **Take a customer's order**: up to three items, at the best price the price lists have for that customer and quantity. It refuses an
    order that goes over the credit limit, unless "Take it anyway" is ticked.
@@ -89,11 +89,37 @@ The third one (2027-01-01). Its four steps are buttons on its tabs and rows of t
 3. **Invoice a customer**: what was shipped and not invoiced yet, due by the customer's terms.
 4. **A customer has paid**: all or part. An order that is shipped, invoiced and paid is closed.
 
-The rules are in `scripts/cascade_sales.py`. Sales tax, and one payment for several invoices, are under Bank and sales tax below. What it does not do: reserve stock for an order,
-or print the invoice. Goods that come back are under Returns and credits below. Quotes are still a stub. V1 invoiced orders 1, 3 and 5 before they were
+The rules are in `scripts/cascade_sales.py`. Sales tax, and one payment for several invoices, are under Bank and sales tax below. What it does not do: reserve stock for an order. Goods that come back are under Returns and credits below. V1 invoiced orders 1, 3 and 5 before they were
 shipped, so those have nothing to invoice when their goods leave.
 
     python gui/uidef/cascade_sales_test.py <dottalkpp>     every form on a copy, refusals too (about 10 seconds)
+
+## Quotes and printed papers
+
+A sale has its paper from start to finish (owner "yes", 2027-01-01). Four steps in the **Sales** menu:
+
+1. **Write a quote**: up to three items, at the customer's best price or at one you agreed, good for 30 days or until the day you name. To change one, write another in its place.
+   The old one stays as it was sent, marked as replaced. A quote that names no goods takes those of the old one.
+2. **The customer said yes**: makes the order, at the quote's prices, also when our lists changed since. They may take less of a line, or leave it out. After its last day
+   a quote is refused, unless "Take it anyway" is ticked.
+3. **The customer said no**: closes it, with a reason from **Quote reasons**.
+4. **Print quotes, invoices, packing slips**: opens the paper as a page again. Print it from there, or save it as a PDF.
+
+A quote, an invoice and a packing slip open by themselves when their step is done. **Send a customer's goods** makes the slip and **Invoice a customer** the invoice.
+
+- **You see what a quote is worth before it goes out.** The step says what is left after what the goods cost, which quantity has a lower price on our lists, and whether a yes would go over the credit limit. None of that is on the paper.
+  A price below our cost is refused, unless "Even below our cost" is ticked.
+- **The customer sees when it can leave**: from stock, when enough is free that no open order waits for, and otherwise after the item's lead days.
+- **An invoice keeps its lines.** V1 kept only an amount. Now each invoice has what it is for, line by line, and so has each credit for goods that came back, so a paper printed again next year says the same.
+  The lines of V1's six invoices were made from their orders.
+- **An invoice names only the boxes it is for**, with the carrier and the tracking number. It says what is paid and what is left, each sales tax with its rate, and why there is none for a customer who is exempt or buys to sell again.
+- **A packing slip has no prices.** It says what is in this box, what comes later, and the lot when there is one, and has a box to tick for whoever unpacks it.
+- **The same order is not taken twice.** An order keeps the customer's own number, which is on both papers. The same number from the same customer is refused, unless "Take it anyway" is ticked.
+
+The rules are in `scripts/cascade_quotes.py`, and the papers in `scripts/cascade_papers.py`. What they do not do: confirm an order on paper, print a credit, send mail, put more than three items on a quote, hold stock for a quote, count the time of
+the parts in the lead days, or keep the address a paper had: one printed again has the customer's address of today. The two sample quotes and the reasons are made up.
+
+    python gui/uidef/cascade_quotes_test.py <dottalkpp>     every form on a copy, refusals too, and what the pages say (about a minute)
 
 ## Production
 

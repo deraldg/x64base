@@ -10,14 +10,14 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_returns.py, cascade_tax.py, cascade_payments.py or cascade_bank.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_returns.py, cascade_tax.py, cascade_payments.py, cascade_bank.py, cascade_quotes.py or cascade_papers.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import sys
 from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_bank import Banker  # noqa: E402  (also puts the kit on the path)
+from cascade_quotes import Quoter  # noqa: E402  (also puts the kit on the path)
 from cascade_pay_rules import week_of  # noqa: E402
 from company_kit import app_desk  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
@@ -26,7 +26,7 @@ from company_kit.steps import Refused  # noqa: E402
 
 class Desk(app_desk.Desk):
     firm, motto, small = "Cascade", "A made-up company, for learning", ""
-    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO", "PERMIT", "OFTEN")
+    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO", "PERMIT", "OFTEN", "NOTE", "THEIRNO")
 
     def __init__(self, office, asked, papers):
         super().__init__(office, asked, papers)
@@ -91,6 +91,33 @@ class Desk(app_desk.Desk):
     def jobs(self, lines):
         return self.week(self.date("DAY") or self.office.shown["start"], lines)
 
+    def prices(self):
+        """{item: the price somebody agreed}, from the boxes beside the goods."""
+        out = {}
+        for i in "123":
+            if (price := self.number(f"PRICE{i}")) is not None:
+                if not self[f"PART{i}"]:
+                    raise Refused(f"Say what the price of {price:,g} is for, and how many")
+                out[int(float(self[f"PART{i}"]))] = price
+        return out
+
+    def print_out(self, kind, n):
+        """A paper for a customer, as a page to print."""
+        name, title, body, self.firm, self.motto, what = self.office.paper(kind, n)
+        self.page(name, title, body, what)
+        return [f"{title} is open as a page. Print it from there, or save it as a PDF"]
+
+    def printed(self, lines):
+        """What a step said, and the paper it just wrote. A step that is only tried has none."""
+        kind, n = self.office.to_print or ("", 0)
+        return [*lines, "", *self.print_out(kind, n)] if n and not self.office.data.only_try else lines
+
+    def chosen(self, **papers):
+        some = [(kind, n) for kind, n in papers.items() if n is not None]
+        if len(some) != 1:
+            raise Refused("Choose one: a quote, an invoice or a packing slip")
+        return some[0]
+
     def steps(self, _today):
         do = self.office
         return {
@@ -103,9 +130,13 @@ class Desk(app_desk.Desk):
             "RECEIVE": lambda: do.receive(self.need("LINE", "line of an order"), self.number("QTY"), self.number("REJECTED", 0.0), self.key("INSPECTOR"), self.key("PLACE"), self.date("DAY")),
             "INVOICE": lambda: do.invoice(self.need("PO", "order"), self["NUMBER"], self.amount("AMOUNT"), self.day_of("DAY")),
             "PAY": lambda: do.pay(self.need("INVOICE", "invoice"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.date("DAY"), bool(self["ANYWAY"])),
-            "SELL": lambda: do.sell(self.need("CUSTOMER", "customer"), self.some(), self.day_of("DAY"), self.date("WANTED"), self.key("REP"), bool(self["ANYWAY"]), self.key("FIRM")),
-            "SHIP": lambda: do.ship(self.need("ORDER", "order"), self.key("LINE"), self.number("QTY"), self.key("PLACE"), self.key("CARRIER"), self["NUMBER"], self.date("DAY")),
-            "BILL": lambda: do.bill(self.need("ORDER", "order"), self.date("DAY")),
+            "QUOTE": lambda: self.printed(do.quote(self.key("CUSTOMER"), self.some(), self.prices(), self.day_of("DAY"), self.date("UNTIL"), self.key("REP"), self.key("FIRM"), self.key("OLD"), self["NOTE"], bool(self["ANYWAY"]))),
+            "QUOTEYES": lambda: do.said_yes(self.need("QUOTE", "quote"), [self.number(f"TAKE{i}") for i in "123"], self.day_of("DAY"), self.date("WANTED"), self["THEIRNO"], bool(self["ANYWAY"])),
+            "QUOTENO": lambda: do.said_no(self.need("QUOTE", "quote"), self.need("WHY", "reason"), self.day_of("DAY")),
+            "PRINT": lambda: self.print_out(*self.chosen(quote=self.key("QUOTE"), invoice=self.key("INVOICE"), shipment=self.key("SHIPMENT"))),
+            "SELL": lambda: do.sell(self.need("CUSTOMER", "customer"), self.some(), self.day_of("DAY"), self.date("WANTED"), self.key("REP"), bool(self["ANYWAY"]), self.key("FIRM"), self["THEIRNO"]),
+            "SHIP": lambda: self.printed(do.ship(self.need("ORDER", "order"), self.key("LINE"), self.number("QTY"), self.key("PLACE"), self.key("CARRIER"), self["NUMBER"], self.date("DAY"))),
+            "BILL": lambda: self.printed(do.bill(self.need("ORDER", "order"), self.date("DAY"))),
             "PAID": lambda: do.paid(self.need("INVOICE", "invoice"), self.number("AMOUNT"), self["METHOD"], self["NUMBER"], self.date("DAY")),
             "RUN": lambda: do.run(self.need("ITEM", "item"), self.number("QTY", 0.0), self.day_of("DAY"), self.date("READY"), self.key("SALE")),
             "PARTS": lambda: do.give(self.need("ORDER", "work order"), self.key("PLACE"), self.date("DAY")),
@@ -168,4 +199,4 @@ class Desk(app_desk.Desk):
 
 
 if __name__ == "__main__":
-    raise SystemExit(app_desk.main(Desk, Banker, ERP.parents[1]))
+    raise SystemExit(app_desk.main(Desk, Quoter, ERP.parents[1]))

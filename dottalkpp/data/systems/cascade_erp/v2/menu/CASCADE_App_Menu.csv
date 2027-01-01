@@ -21,16 +21,20 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 42,4,20,&About Cascade V2,,help.about,,The version of the app and the engine
 5,0,45,&Modules,,,,
 600,0,32,Sa&les,,,,
-601,600,10,Take a customer's order...,,work.form,SELL,Writes an order at the customer's best price
-602,600,20,Send a customer's goods...,,work.form,SHIP,Takes the goods off the shelf and posts what they cost
-603,600,30,Invoice a customer...,,work.form,BILL,"Asks for what was shipped and not invoiced yet, and posts it"
-604,600,40,A customer has paid...,,work.form,PAID,Writes down what came in and posts it
-605,600,50,One payment for several invoices...,,work.form,PAIDMANY,A customer paid several invoices at once
-606,600,60,Use money we keep for a customer...,,work.form,KEPT,"Takes it off an invoice of theirs, or writes down that it was paid back"
-607,600,70,Agree to take goods back...,,work.form,AGREE,Writes down what a customer may send back
-608,600,80,Returned goods are here...,,work.form,BACK,Puts good ones on the shelf and takes their cost back
-609,600,90,Give a customer credit...,,work.form,CREDIT,"For goods that came back, or for something that was not right"
-610,600,100,"Use a credit, or pay it back...",,work.form,USECREDIT,"Takes a credit off another invoice of the customer, or writes down that it was paid back"
+601,600,10,Write a quote...,,work.form,QUOTE,"An offer at the customer's best price, or at yours, and a page to print"
+602,600,20,The customer said yes...,,work.form,QUOTEYES,"Makes the order from a quote, at the quote's prices"
+603,600,30,The customer said no...,,work.form,QUOTENO,"Closes a quote and keeps why, so that you can see what you lose quotes by"
+604,600,40,Take a customer's order...,,work.form,SELL,Writes an order at the customer's best price
+605,600,50,Send a customer's goods...,,work.form,SHIP,Takes the goods off the shelf and posts what they cost
+606,600,60,Invoice a customer...,,work.form,BILL,"Asks for what was shipped and not invoiced yet, and posts it"
+607,600,70,"Print quotes, invoices, packing slips...",,work.form,PRINT,"Opens it as a page, to print or to save as a PDF"
+608,600,80,A customer has paid...,,work.form,PAID,Writes down what came in and posts it
+609,600,90,One payment for several invoices...,,work.form,PAIDMANY,A customer paid several invoices at once
+610,600,100,Use money we keep for a customer...,,work.form,KEPT,"Takes it off an invoice of theirs, or writes down that it was paid back"
+611,600,110,Agree to take goods back...,,work.form,AGREE,Writes down what a customer may send back
+612,600,120,Returned goods are here...,,work.form,BACK,Puts good ones on the shelf and takes their cost back
+613,600,130,Give a customer credit...,,work.form,CREDIT,"For goods that came back, or for something that was not right"
+614,600,140,"Use a credit, or pay it back...",,work.form,USECREDIT,"Takes a credit off another invoice of the customer, or writes down that it was paid back"
 700,0,33,&Purchasing,,,,
 701,700,10,Ask for something to be bought...,,work.form,REQUEST,Writes a purchase request
 702,700,20,Approve a request and order it...,,work.form,APPROVE,"Makes a purchase order for each vendor, from the vendor we prefer for each item"
@@ -100,7 +104,7 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 1509,1500,90,Write down a sales tax rate...,,work.form,TAXRATE,"A new rate of an area, or only that somebody looked and nothing changed"
 1510,1500,100,Pay sales tax over...,,work.form,TAXOVER,"Adds up what we collected for a tax office until a day, by area and rate, and posts the payment"
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
-52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices, returns and credits (partly a stub)"
+52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices, returns and credits"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, orders, what we owe, returns and credits"
 54,5,40,Material management,Ctrl+3,open.screen,MATERIALS,"Items, warehouses, bins, lots and stock counts (partly a stub)"
 55,5,50,Supply chain,Ctrl+4,open.screen,SUPPLY,"Forecasts, supply plans, transfers between warehouses and freight"
