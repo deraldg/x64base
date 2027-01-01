@@ -213,13 +213,23 @@ def door(company):
 
 # ------------------------------------------------------------------ 4. killed while it saves
 def killed(company):
-    r, real, before, whole, cut, wrong = random.Random(3), company.part, state(company), 0, 0, ""
+    r, real, whole, cut, wrong, took = random.Random(3), company.part, 0, 0, "", []
+    saves = lambda lines: any("GLPOST(" in x and x.startswith("VAR said") for x in lines)  # noqa: E731
+
+    def timed(program, lines):
+        began, out = time.perf_counter(), real(program, lines)
+        if saves(lines):
+            took.append(time.perf_counter() - began)
+        return out
 
     def part(program, lines):
-        if any("GLPOST(" in x and x.startswith("VAR said") for x in lines):
-            threading.Timer(r.uniform(0, .2), program.engine.kill).start()
+        if saves(lines):
+            threading.Timer(r.uniform(0, 1.3 * max(took)), program.engine.kill).start()
         return real(program, lines)
-    company.part = part
+    company.part = timed                    # first see how long a save takes here, so the kills fall before, in and after it
+    for _ in range(3):
+        press(company, ready(company)[0])
+    company.part, before = part, state(company)
     for k in range(KILLS):
         tasks = ready(company)
         while not tasks:
@@ -247,7 +257,7 @@ def killed(company):
             break
         before = now
     del company.part
-    check(not wrong, f"killed {KILLS} times while saving: {cut} steps not done at all, {whole} whole", wrong)
+    check(not wrong, f"killed {KILLS} times while saving: {cut} steps not done at all, {whole} whole (a save takes {max(took):.2f} s here)", wrong)
     check(cut and whole, "the kills came before and after the save", (cut, whole))
     press(company, ready(company)[0])
     with contextlib.redirect_stdout(io.StringIO()) as out:
