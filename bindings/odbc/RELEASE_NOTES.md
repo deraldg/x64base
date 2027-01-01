@@ -15,6 +15,11 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
   started. Files written by 0.3.16 and earlier do not have this, so they keep the
   old rule until they are cleared. Old and new versions can share a table.
   Guard: dottalkpp_lock_protocol_test, G14.
+- **Fixed: on Linux, two containers could both write to one table.** A program in
+  one container could not see that the owner of a lock in another was running, and
+  took the lock. It now respects it. A lock left by a crashed container stays until
+  the computer restarts or you delete it; see the user guide, section 7.
+  Guard: dottalkpp_lock_protocol_test, G14.
 
 ## 0.3.16 -- foreign keys are checked
 

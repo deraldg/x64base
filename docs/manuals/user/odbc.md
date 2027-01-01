@@ -402,6 +402,12 @@ back on with a transaction open commits it.
   process N has
   nothing to do with x64base, close every program that uses the table, then
   delete the files `<table>.dbf.lock*` and `<table>.dbf.tbj.lock` beside it.
+- On Linux, a program in one container cannot tell whether a program in another
+  container, or outside it, is still running. So it respects that program's lock
+  files. If such a program crashes, its locks stay until the computer restarts.
+  To clear them sooner, close every program that uses the table, in every
+  container, then delete the same files. This also applies to a restarted
+  container and to a WSL distribution that was terminated.
 - Isolation is READ COMMITTED. `SQL_TXN_READ_UNCOMMITTED` is raised to it
   (`01S02`); REPEATABLE READ and SERIALIZABLE are `HYC00`.
 

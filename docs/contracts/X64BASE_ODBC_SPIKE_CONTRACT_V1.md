@@ -452,7 +452,9 @@ was written on this host and its pid is dead, or belongs by now to a process
 that started at another time than the recorded `pstart=` (2027-01-01;
 `dottalkpp_lock_protocol_test` G14). A sidecar without `hostid=` (an older
 writer) is judged by the host name in its owner token, and one without
-`pstart=` by its pid alone. Another
+`pstart=` by its pid alone. On Linux the pid counts only in the PID namespace
+and boot that `pidspace=` records: a lock from another namespace is kept, one
+from an earlier boot is reclaimed. Another
 host's lock is `40001`, never reclaimed (`wm12.*`).
 
 **Formats and values.** Only x64 tables are writable; dBASE, FoxPro and VFP

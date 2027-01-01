@@ -34,6 +34,9 @@
 //       with another host's id. With another start time its number belongs to a
 //       different process, and the lock is reclaimed. The same for a record
 //       lock, a path lock, and a leftover that carries this process's number.
+//       A cut-off or damaged start time proves nothing. On Linux neither does a
+//       number that names nobody HERE when the lock comes from another PID
+//       namespace (a container), or from one that could not be read.
 
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
@@ -990,15 +993,39 @@ int main(int argc, char** argv) {
                 refused(with(live,"pstart",""), "no start time (older build)");
                 refused(with(live,"pstart",token.substr(0,4)+"1,234"), "damaged start time");
                 refused(with(live,"pstart","xyz-1"), "start time read by another method");
+                refused(with(live,"pstart",token.substr(0,4)), "start time with no value");
+                refused(with(live,"pstart",token.substr(0,4)+"1."), "start time with an empty part");
+                refused(with(live,"pstart",token.substr(0,token.size()-1)), "start time cut by one digit");
+                refused(with(live,"pstart",token+"0"), "start time with a digit too many");
+                refused(with(live,"pstart",token.substr(0,token.size()-1)+"x"), "start time with a letter");
+                if (const auto dot = token.rfind('.'); dot != std::string::npos)
+                    refused(with(live,"pstart",token.substr(0,dot+1)), "start time with its last part empty");
 #ifdef __linux__
                 // nix-<pid ns>.<time ns>.<boot>.<ticks>: in another namespace
                 // the same live process may show other ticks.
                 const auto p1 = token.find('.'), p2 = token.find('.', p1 + 1), p3 = token.find('.', p2 + 1);
                 ok &= require(p3 != std::string::npos, "G14 Linux token has four parts: " + token);
                 if (p3 != std::string::npos) {
-                    refused(with(live,"pstart",token.substr(0,p1+1)+"1"+token.substr(p2,p3-p2)+".1"), "another time namespace");
-                    refused(with(live,"pstart","nix-1"+token.substr(p1,p3-p1)+".1"), "another PID namespace");
+                    refused(with(live,"pstart",token.substr(0,p1+1)+"1"+token.substr(p2,p3-p2)+"."+std::string(19,'0')+"1"), "another time namespace");
+                    refused(with(live,"pstart","nix-1"+token.substr(p1,p3-p1)+"."+std::string(19,'0')+"1"), "another PID namespace");
                     refused(with(live,"pstart",token.substr(0,p3)), "shortened start time");
+                    refused(with(live,"pstart",token.substr(0,p2+1)+token.substr(p3)), "start time with no boot");
+                }
+                // pidspace=nix-<boot>.<pid ns>. "gone" names no process here:
+                // the live owner is in a container that we cannot see into.
+                const auto sp = live.find("\npidspace=");
+                ok &= require(sp != std::string::npos && sp < live.find("\npid="), "G14 a lock records its process space: " + live);
+                if (sp != std::string::npos) {
+                    const std::string space = live.substr(sp + 10, live.find('\n', sp + 1) - sp - 10);
+                    const std::string boot = space.substr(0, space.find('.'));
+                    const std::string gone = with(live,"pid","2147483646");
+                    refused(with(gone,"pidspace",boot+".1"), "unseen owner in another PID namespace");
+                    refused(with(with(gone,"pidspace",boot+".1"),"pstart",""), "unseen owner there, no start time");
+                    refused(with(gone,"pidspace",boot+".?"), "unseen owner, PID namespace not readable");
+                    refused(with(gone,"pidspace",boot+"."), "unseen owner, PID namespace missing");
+                    refused(with(gone,"pidspace",boot.substr(0,boot.size()-1)+space.substr(boot.size())), "unseen owner, boot cut short");
+                    refused(with(gone,"pidspace","?"), "unseen owner, damaged process space");
+                    refused(with(live,"pid","4294967295"), "process number out of range");
                 }
 #endif
                 refused(with(with(live,"pstart",other),"hostid","win-0"), "another host");
@@ -1015,7 +1042,10 @@ int main(int argc, char** argv) {
                 reclaimed(table_lock, reused, "table lock", take_table, give_table);
 #ifdef __linux__
                 if (p3 != std::string::npos)
-                    reclaimed(table_lock, with(live,"pstart",token.substr(0,p2+1)+"0"+token.substr(p3)), "same ticks, earlier boot", take_table, give_table);
+                    reclaimed(table_lock, with(live,"pstart",token.substr(0,p2+1)+std::string(16,'0')+token.substr(p3)), "same ticks, earlier boot", take_table, give_table);
+                reclaimed(table_lock, with(live,"pid","2147483646"), "ended process of this PID namespace", take_table, give_table);
+                reclaimed(table_lock, with(live,"pidspace","nix-"+std::string(16,'0')+".1"), "another PID namespace, earlier boot", take_table, give_table);
+                reclaimed(table_lock, with(with(with(live,"pid","2147483646"),"pidspace",""),"pstart",""), "ended process, older build", take_table, give_table);
 #endif
                 reclaimed(record_lock, reused, "record lock under a table lock", take_table, give_table);
                 reclaimed(record_lock, reused, "record lock", [&]{ return try_lock_record(writer,1,w,&error); }, [&]{ unlock_record(writer,1,w,&error); });
@@ -1025,6 +1055,14 @@ int main(int argc, char** argv) {
                 ok &= require(try_lock_table(writer,w,&error), "G14 own table lock");
                 const std::string own = read_text(table_lock);
                 unlock_table(writer,w,&error);
+                const fs::path probe = dir/"g14.ours.lock";
+                const auto ours = [&](const std::string& body) { return write_text(probe, body) && sidecar_from_this_process(probe.string()); };
+                ok &= require(ours(own) && !ours(live), "G14 tells its own lock from the child's");
+                ok &= require(!ours(with(own,"pstart",other)), "G14 our number in an earlier process is not us");
+#ifdef __linux__
+                ok &= require(!ours(with(own,"pidspace","nix-"+std::string(16,'0')+".1")), "G14 our number in another container is not us");
+#endif
+                fs::remove(probe);
                 const auto own_at = own.find("\npstart=");
                 std::string earlier = own_at == std::string::npos ? std::string() : own.substr(own_at + 8, own.find('\n', own_at + 1) - own_at - 8);
                 ok &= require(!earlier.empty() && earlier != token, "G14 two processes carry different start times");
