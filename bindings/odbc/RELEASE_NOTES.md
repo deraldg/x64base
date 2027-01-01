@@ -2,8 +2,16 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## After 0.3.16 (not released yet)
+## 0.3.17 -- locks and crash recovery are safer
 
+One version number and the same source for Windows and Linux. The Linux
+requirements are those of 0.3.8 (below). No index needs a rebuild when you come
+from 0.3.9 or later; from 0.3.8 or earlier, read the 0.3.9 notes first.
+
+- **Update every program that writes to a shared table.** When a program ends in
+  the middle of a commit, it leaves a journal file beside the table, and the next
+  program finishes the work. Driver 0.3.16 and earlier cannot finish the new
+  journal. It refuses it and keeps the file, so that a newer program can.
 - **Fixed: on Windows, a program that ended without closing its connection
   crashed as it exited** (access violation in the driver, 0.3.16 and earlier).
   Saved changes stay and an open transaction is undone, as before. The lock
@@ -20,6 +28,23 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
   took the lock. It now respects it. A lock left by a crashed container stays until
   the computer restarts or you delete it; see the user guide, section 7.
   Guard: dottalkpp_lock_protocol_test, G14.
+- **Fixed: a write could be refused `HY000` "owner unreadable" although nothing was
+  locked any more.** It happened when another program released its lock at the moment
+  the driver looked at it. Guard: dottalkpp_lock_protocol_test, G3b.
+- **Fixed: after a crash in the middle of a commit, new rows could be stored
+  twice.** Recovery now adds each new row once.
+- **Fixed: crash recovery could undo another program's change.** A row that
+  another program changed after the crash now keeps that change, and the journal
+  is set aside as `<table>.dbf.tbj.conflict`.
+- **Fixed: after a crash in the middle of a commit, a key number could be given
+  twice** to a program that already had the table open.
+- **Fixed: a write that the disk refused could still reach the table later.** It is
+  now thrown away.
+- **Fixed: a date compared with a date and time kept the wrong rows.** `D <=
+  '2024-12-31 23:59:59'` compared the two as text. The date now counts as midnight
+  of its day.
+- **Faster:** `WHERE RECNO() = n` reads one row instead of the whole table, and a
+  transaction that adds many rows no longer gets slower with every row.
 
 ## 0.3.16 -- foreign keys are checked
 
