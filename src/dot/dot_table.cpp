@@ -14,6 +14,7 @@
 #include "cli/sqlsel_statement.hpp"
 #include "cli/temporary_workspace.hpp"
 #include "dot/dot_memo.hpp"
+#include "dot/dot_minidb.hpp"
 #include "dot/dot_query.hpp"
 #include "xbase.hpp"
 
@@ -234,6 +235,23 @@ void TableRow::rolled_back() noexcept
     before_.reset();
 }
 
+// A field as SQL. The bytes of a BLOB are written as X'0A1B', and a minidb fits there.
+std::string TableRow::stored(std::size_t i) const
+{
+    const Value& value = fields_[i];
+    if (layout_->types[i] != 'W' || is_null(value)) return literal(value, "Save( )");
+    const auto* text = std::get_if<std::string>(&value);
+    const auto* object = std::get_if<ObjectRef>(&value);
+    const auto* db = object ? dynamic_cast<const MiniDb*>(object->get()) : nullptr;
+    if (!text && !db) wrong_kind("Save( )", value);
+    std::string out = "X'";
+    for (const unsigned char c : text ? *text : db->payload()) {
+        out += "0123456789ABCDEF"[c >> 4];
+        out += "0123456789ABCDEF"[c & 15];
+    }
+    return out + "'";
+}
+
 void TableRow::save()
 {
     if (state_ == State::New) return insert();
@@ -241,7 +259,7 @@ void TableRow::save()
     std::string set;
     for (std::size_t i = 0; i < fields_.size(); ++i)
         if (!same(fields_[i], cell(columns_[i], read_, i)))
-            set += (set.empty() ? "" : ", ") + layout_->columns[i] + " = " + literal(fields_[i]);
+            set += (set.empty() ? "" : ", ") + layout_->columns[i] + " = " + stored(i);
     if (set.empty()) {
         if (!unchanged()) raise(Message::DotRowChanged, {{"table", layout_->table}});
         return;
@@ -257,7 +275,7 @@ void TableRow::insert()
     for (std::size_t i = 0; i < fields_.size(); ++i) {
         if (!given_[i]) continue;
         names += (names.empty() ? "" : ", ") + layout_->columns[i];
-        values += (values.empty() ? "" : ", ") + literal(fields_[i]);
+        values += (values.empty() ? "" : ", ") + stored(i);
     }
     if (names.empty()) { names = layout_->columns[0]; values = "DEFAULT"; }
 

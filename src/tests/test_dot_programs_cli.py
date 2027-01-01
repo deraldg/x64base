@@ -1043,6 +1043,124 @@ p.BODY = "changed!"
         got = dot('? Agent("MERMAID", "ALL")\n')
         check("Agent() takes one argument", [] if len(got) == 1 and "FUNC_PARAM_COUNT" in got[0] else ["wrong"], "\n".join(got))
 
+        # ---- minidbs ---------------------------------------------------------------
+        refill()
+        made = run(["CREATE X64 STU (ID N(5), NAME C(10) NULL, NOTES M NULL)", "SET UNIQUE FIELD ID PRIMARY",
+                    "SQLSEL INSERT INTO STU (NAME, NOTES) VALUES ('Ann', 'first note')", "SQLSEL INSERT INTO STU (NAME, NOTES) VALUES ('Bob', 'second')",
+                    "INDEX ON NAME TAG NAME", "CLOSE", "CREATE X64 ENR (EID N(5), SID N(5))", "SET UNIQUE FIELD EID PRIMARY",
+                    "SQLSEL INSERT INTO ENR (SID) VALUES (2)", "CLOSE", "CREATE X64 SHELF (ID N(5), SNAP W NULL)", "SET UNIQUE FIELD ID PRIMARY", "CLOSE"])
+        check("the tables to seal", [] if made.count("INSERT affected 1 row(s)") == 3 else ["3 rows expected"], made)
+        camp = """CLASS Campus INHERITS Workspace
+TABLES STU, ENR
+METHOD Count()
+RETURN Stu.All().Count
+ENDMETHOD
+METHOD Pack(name)
+RETURN THIS.Seal(name)
+ENDMETHOD
+ENDCLASS
+CLASS Stu FOR TABLE STU
+ENDCLASS
+CLASS Shelf FOR TABLE SHELF
+ENDCLASS
+"""
+        sealed = "LOCAL db\nUSING WORKSPACE c = Campus()\ndb = c.Seal()\nENDUSING\n"
+        gives("a sealed workspace", ["{MiniDB} .T. MINIDB 1 .T. 2 STU ENR .T.", "camp camp"],
+              """LOCAL db, d
+USING WORKSPACE c = Campus()
+db = c.Seal()
+d = c.Pack("camp").Name
+ENDUSING
+? db, db.Name = "", db.Format, db.Size > 1000, db.Tables.Count, db.Tables[1], db.Tables[2], LEN(db.Definition()) > 0
+? d, MiniDB("camp").Name
+""" + camp)
+        ram = data / "tmp" / "minidb"
+        gives("a minidb opens in memory, and the tables on disk stay as they are", ["M Bob 1 Ann first note", "3 Cy", "2 first note", "2"], sealed + """USING WORKSPACE m = db
+FOR EACH r IN QUERY
+SELECT S.NAME, E.EID FROM STU S JOIN ENR E ON E.SID = S.ID
+ENDQUERY
+? m.Name, r.NAME, r.EID, Stu.Find(1).NAME, Stu.Find(1).NOTES
+ENDFOR
+LOCAL s = Stu.New()
+s.NAME = "Cy"
+s.Save()
+s = Stu.Find(1)
+s.NOTES = "changed"
+s.Save()
+? Stu.All().Count, Stu.Find(3).NAME
+ENDUSING
+USING WORKSPACE c = Campus()
+? c.Count(), Stu.Find(1).NOTES
+ENDUSING
+USING WORKSPACE c = Campus.From(db)
+? c.Count()
+ENDUSING
+""" + camp)
+        check("nothing of a minidb stays on disk", [] if not ram.exists() else ["left behind"], str(ram))
+        gives("minidbs in each other", ["3 2 3"], sealed + """LOCAL changed, a, b
+USING WORKSPACE m = db
+TRANSACTION
+INSERT INTO STU (NAME) VALUES ('Cy')
+ENDTRANSACTION
+a = Stu.All().Count
+changed = m.Seal()
+USING WORKSPACE n = db
+b = Stu.All().Count
+ENDUSING
+ENDUSING
+USING WORKSPACE c = Campus.From(changed)
+? a, b, c.Count()
+ENDUSING
+""" + camp)
+        back = data / "dbf" / "copy"
+        gives("a minidb goes back to disk", [".T.", "DOT_FILE_EXISTS"],
+              sealed + 'USING WORKSPACE m = db\n? RIGHT(m.WriteBack("copy"), 4) = "copy"\n' + caught('m.WriteBack("copy")') +
+              'ENDUSING\n' + camp)
+        gives("the tables that went back", ["2 second"], "? Stu.All().Count, Stu.Find(2).NOTES\n" + camp, "SETPATH DBF " + back.as_posix())
+        names = sorted(p.name.upper() for p in back.iterdir()) if back.exists() else []
+        check("what goes back to disk", [] if names == ["ENR.DBF", "STU.DBF", "STU.DTX"] else ["other files"], " ".join(names))
+        gives("a minidb in a BLOB field", [".T. BinaryMemo application/x-x64base-minidb", "2 Ann", "3", "SQL_0A000", "DOT_TYPE", "DOT_TYPE"], sealed + """LOCAL s = Shelf.New(), t
+s.SNAP = db
+s.Save()
+? LEN(s.SNAP) = db.Size, s.Memo("SNAP").Kind, s.Memo("SNAP").Type
+USING WORKSPACE c = Campus.From(s.Memo("SNAP").AsDatabase())
+? c.Count(), Stu.Find(1).NAME
+ENDUSING
+t = Shelf.New()
+t.SNAP = "a" + CHR(0) + "b"
+t.Save()
+? LEN(t.SNAP)
+""" + caught('s.SNAP = "x"\ns.Save()') + caught("LOCAL n = Stu.New()\nn.NOTES = db\nn.Save()") + caught("t.SNAP = 3\nt.Save()") + camp)
+        gives("a minidb with a minidb inside", ["1 2"], sealed + """LOCAL outer
+USING WORKSPACE o
+OPEN TABLES SHELF
+LOCAL s = Shelf.New()
+s.SNAP = db
+s.Save()
+outer = o.Seal()
+ENDUSING
+USING WORKSPACE o = outer
+USING WORKSPACE c = Campus.From(Shelf.Find(1).Memo("SNAP").AsDatabase())
+? outer.Tables.Count, c.Count()
+ENDUSING
+ENDUSING
+""" + camp)
+        bare = caught("LOCAL s = Stu.New()\ns.NOTES = \"no name\"\ns.Save()")
+        (data / "dbf" / "schemas").mkdir(exist_ok=True)   # makes the folder a database with rules
+        gives("the rules go with the tables", ["SQL_23000", "SQL_23000", "4"], sealed + "USING WORKSPACE m = db\n" + bare + 'm.WriteBack("ruled")\nENDUSING\nUSING WORKSPACE c = Campus()\n' + bare +
+              "ENDUSING\n? LEN(\"done\")\n" + camp, "USE STU", "RULE DEFINE NM REQUIRED ON", "RULE BIND STU.NAME TO NM", "CLOSE")
+        check("the rules that went back to disk", [] if (data / "dbf" / "ruled" / "schemas" / "SYSRULE.dbf").is_file() else ["no SYSRULE"], "")
+        gives("what a minidb refuses", ["DOT_MINIDB", "DOT_TYPE", ".T.", "DOT_MINIDB", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_MEMBER", "FUNC_PARAM_COUNT", "FUNC_PARAM_COUNT"],
+              sealed + caught('MiniDB("nope")') + caught("MiniDB(1)") + "? MiniDB(NULL) IS NULL\n" + caught('Stu.Find(1).Memo("NOTES").AsDatabase()') +
+              "".join(caught("USING WORKSPACE m = " + x + "\n? 1\nENDUSING") for x in ("NULL", '"camp"', "Campus.From(NULL)", "Campus.From(7)")) + caught("db.Open()") + caught("db.Definition(1)") +
+              "USING WORKSPACE w\n" + caught("w.WriteBack()") + "ENDUSING\n" + camp)
+        gives("only the tables of the minidb are there", ["1 STU", "DOT_TABLE_MISSING", "DOT_TABLE_MISSING"],
+              "LOCAL db\nUSING WORKSPACE w\nOPEN TABLES STU\ndb = w.Seal()\nENDUSING\n? db.Tables.Count, db.Tables[1]\n" + caught("USING WORKSPACE c = Campus.From(db)\n? 1\nENDUSING") +
+              caught("USING WORKSPACE m = db\nOPEN TABLES ENR\nENDUSING") + camp)
+        gives("no sealing inside a transaction, and none after the end", ["DOT_CONTEXT", "DOT_CONTEXT", "DOT_CLOSED"],
+              "LOCAL keep\nUSING WORKSPACE c = Campus()\nkeep = c\n" + caught("TRANSACTION\nc.Seal()\nENDTRANSACTION") + caught('TRANSACTION\nc.WriteBack("x")\nENDTRANSACTION') + "ENDUSING\n" + caught("keep.Seal()") + camp)
+        gives("a class with its own Seal()", ["mine 1000"], 'USING WORKSPACE o = Own()\n? o.Seal()\nENDUSING\nCLASS Own INHERITS Workspace\nTABLES STU\nMETHOD Seal()\nRETURN "mine " + STR(1000, 4)\nENDMETHOD\nENDCLASS\n')
+
         # 1,001 calls in both languages together, and 17 files inside each other.
         file("count.dts", "FUNCTION down($n)\nIF $n > 0\nRETURN down($n - 1) + 1\nENDIF\nRETURN 0\nENDFUNC\n")
         file("ask.dts", "VAR r = down($want)\n? $r\n")

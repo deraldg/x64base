@@ -70,6 +70,7 @@ private:
 
     void take(const TupleColumns& columns, TupleRow row);
     void insert();
+    std::string stored(std::size_t i) const;
     void join();
     void read_again();
     std::string where() const;

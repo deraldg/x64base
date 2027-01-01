@@ -18,6 +18,7 @@
 // and swapped in, so a reader never sees half a table.
 
 #include "cli/agents.hpp"
+#include "cli/quiet_output.hpp"
 
 #include "cli/append_fence.hpp"
 #include "cli/command_output.hpp"
@@ -476,26 +477,6 @@ namespace {
 std::string g_last_message;   // AGENTMSG(): "<verdict>: <sentence>" of the last AGENT()
 int g_function_depth = 0;     // an agent that evaluates AGENT() again is refused
 
-// Drops every line written while an agent runs inside an expression: the
-// routed stream (console, capture, taps, print/alternate files) and plain
-// std::cout, which some code still writes to directly.
-struct QuietRun {
-    struct NullBuf : std::streambuf {
-        int overflow(int ch) override { return ch; }
-        std::streamsize xsputn(const char*, std::streamsize n) override { return n; }
-    } null_buf;
-    std::streambuf* saved = nullptr;
-    QuietRun() {
-        cli::OutputRouter::instance().push_mute();
-        saved = std::cout.rdbuf(&null_buf);
-    }
-    ~QuietRun() {
-        std::cout.flush();
-        std::cout.rdbuf(saved);
-        cli::OutputRouter::instance().pop_mute();
-    }
-};
-
 std::string agent_function(const std::vector<std::string>& argv)
 {
     const Result r = run_quiet(argv.empty() ? std::string() : argv[0], "FUNCTION", argv.size() > 1 ? argv[1] : std::string());
@@ -535,7 +516,7 @@ Result run_quiet(const std::string& id, const char* cls, const std::string& text
         Depth() { ++g_function_depth; }
         ~Depth() { --g_function_depth; }
     } const depth;
-    const QuietRun quiet;
+    const cli::QuietOutput quiet;
     return run(id, cls, *area, args);
 }
 

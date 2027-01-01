@@ -62,3 +62,4 @@ row_race,4,engine,"Two engines count up in one row at the same time and no step 
 memos,7,engine,"The kind and type of a memo come from its first bytes; lines, Find, and what each kind refuses",,DL113 DL114 DL115,"Cases in src/tests/test_dot_programs_cli.py"
 agents,7,engine,"An agent runs without printing; a refusal is DOT_AGENT; none runs in a transaction",,DL116 DL117 DL118,"Cases in src/tests/test_dot_programs_cli.py"
 rows_in_transaction,6,engine,"New rows get their numbers with the commit, and a rollback leaves the objects ready to be saved again",,DL87 DL88 DL112,"Cases in src/tests/test_dot_programs_cli.py"
+minidbs,7,engine,"A workspace sealed, opened in memory, written back, kept in a BLOB; its rules go with it",,DL119 DL120 DL121 DL122 DL123 DL124 DL125,"Cases in src/tests/test_dot_programs_cli.py"
