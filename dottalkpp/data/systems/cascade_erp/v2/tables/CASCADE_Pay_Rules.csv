@@ -21,3 +21,5 @@ Pay_Rule_ID,Rule_Code,Rule_Name,Law,Paid_By,How,Rate,Limit_Amount,From_Date,Sour
 20,ORJOB,"Oregon unemployment tax, new employer",OREGON,COMPANY,PAY,2.4,56700,2026-01-01,"Oregon Employment Department, 2025-11-18"
 21,LANE,Lane Transit tax,OREGON,COMPANY,PAY,0.8,0,2026-01-01,"oregon.gov/dor 150-211-155-2, 2026"
 22,INJURY_C,"Workers' Benefit Fund, company's half",OREGON,COMPANY,HOUR,0.009,0,2026-01-01,"oregon.gov/dor 150-211-155-2, 2026"
+23,MAX_WEEK_OK,"Most hours in a week, agreed in writing",OREGON,,MOST,0,60,2026-01-01,"oregon.gov/boli, overtime in manufacturing"
+24,REST,Hours of rest after 8 hours of work,OREGON,,LEAST,0,10,2026-01-01,"oregon.gov/boli, overtime in manufacturing"

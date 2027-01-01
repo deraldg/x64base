@@ -3,12 +3,13 @@ Module_ID,Module_Name,State,Tables_Ready,Tables_Stub,What_It_Does,Screen_ID
 2,Purchasing,Ready,9,0,"Requests, vendors, purchase orders and what we owe",PURCHASING
 3,Material management,Part stub,14,1,"Items, warehouses, bins, lots and stock counts",MATERIALS
 4,Supply chain,Ready,8,0,"Forecasts, supply plans, transfers between warehouses and freight",SUPPLY
-5,Production,Part stub,8,3,"Bills of material, work centers, work orders and the shop's schedule",PRODUCTION
+5,Production,Part stub,10,1,"Bills of material, work centers, work orders and the shop's schedule",PRODUCTION
 6,Quality,Part stub,2,2,"Tests, results, and what is done when something is wrong",QUALITY
 7,Maintenance,Stub,0,3,"Machines, the service they need and repairs",MAINTENANCE
-8,Human resources (HR),Part stub,8,3,"Departments, people, shifts, hours, time off and training",HR
+8,Human resources (HR),Part stub,10,1,"Departments, people, shifts, hours, time off and training",HR
 9,Finance,Part stub,5,5,"Accounts, the journal, budgets, banks and fixed assets",FINANCE
 10,Payroll,Ready,8,0,"Paydays, pay slips, rates, rules, payroll services and taxes",PAYROLL
-11,Projects,Stub,0,2,Projects and their tasks,PROJECTS
-12,Customer service,Stub,0,2,Customers' questions and service contracts,SERVICE
-13,Company setup,Stub,0,4,"Companies, sites, currencies and exchange rates",COMPANY
+11,Scheduling,Ready,3,0,People's shifts and the shop's jobs on one calendar,SCHEDULE
+12,Projects,Stub,0,2,Projects and their tasks,PROJECTS
+13,Customer service,Stub,0,2,Customers' questions and service contracts,SERVICE
+14,Company setup,Stub,0,4,"Companies, sites, currencies and exchange rates",COMPANY

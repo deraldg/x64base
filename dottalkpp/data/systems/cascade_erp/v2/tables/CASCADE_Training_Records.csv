@@ -1,0 +1,9 @@
+Training_ID,Employee_ID,Course_Name,Center_ID,Completed_Date,Expiry_Date
+1,6,CNC setup and operation,1,2021-06-30,
+2,7,Drive and pump assembly,2,2022-03-15,
+3,16,Drive and pump assembly,2,2024-05-20,
+4,8,"Load, pressure and leak tests",3,2025-02-10,2027-02-10
+5,10,"Load, pressure and leak tests",3,2025-02-10,2027-02-10
+6,16,Spray booth safety,4,2025-09-08,2026-09-08
+7,9,Packing and labels,5,2020-10-01,
+8,7,Packing and labels,5,2023-01-16,

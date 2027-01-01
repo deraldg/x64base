@@ -29,6 +29,16 @@
    }
   },
   {
+   "name": "WO_Op_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "WO op ID",
+    "domain": "KEY"
+   }
+  },
+  {
    "name": "Center_ID",
    "type": "N",
    "length": 20,
@@ -55,6 +65,14 @@
    }
   },
   {
+   "name": "End_Time",
+   "type": "C",
+   "length": 5,
+   "display": {
+    "caption": "End time"
+   }
+  },
+  {
    "name": "Planned_Hours",
    "type": "N",
    "length": 20,
@@ -62,6 +80,16 @@
    "display": {
     "caption": "Planned hours",
     "domain": "QTY"
+   }
+  },
+  {
+   "name": "Pinned",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Pinned",
+    "domain": "FLAG"
    }
   }
  ]

@@ -499,14 +499,14 @@ CDX ADDTAG Leave_ID
 CDX ADDTAG Employee_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Training_Records.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Training_Records.schema.json
+DDL CREATE DBF X64 CASCADE_Training_Records.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Training_Records.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Training_Records.csv
 USE CASCADE_Training_Records NOINDEX
 CDX CREATE
 CDX ADDTAG Training_ID
 CDX ADDTAG Employee_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_People_Shifts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_People_Shifts.schema.json
+DDL CREATE DBF X64 CASCADE_People_Shifts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_People_Shifts.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_People_Shifts.csv
 USE CASCADE_People_Shifts NOINDEX
 CDX CREATE
 CDX ADDTAG Shift_ID
@@ -795,6 +795,26 @@ DDL CREATE DBF X64 CASCADE_v_Overtime_By_Law.dbf FROM systems/cascade_erp/v2/tab
 USE CASCADE_v_Overtime_By_Law NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Overtime_By_Law.display.json TO CASCADE_v_Overtime_By_Law.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Calendar_Days.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Calendar_Days.schema.json
+USE CASCADE_v_Calendar_Days NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Calendar_Days.display.json TO CASCADE_v_Calendar_Days.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Shop_Schedule.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Shop_Schedule.schema.json
+USE CASCADE_v_Shop_Schedule NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Shop_Schedule.display.json TO CASCADE_v_Shop_Schedule.dbf
+
+DDL CREATE DBF X64 CASCADE_v_People_Shifts.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_People_Shifts.schema.json
+USE CASCADE_v_People_Shifts NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_People_Shifts.display.json TO CASCADE_v_People_Shifts.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Training_Records.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Training_Records.schema.json
+USE CASCADE_v_Training_Records NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Training_Records.display.json TO CASCADE_v_Training_Records.dbf
 
 DDL CREATE DBF X64 CASCADE_v_Lots.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Lots.schema.json
 USE CASCADE_v_Lots NOINDEX
