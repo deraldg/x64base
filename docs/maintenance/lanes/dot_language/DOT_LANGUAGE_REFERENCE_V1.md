@@ -256,7 +256,8 @@ start with one set of NULL rules in its expressions and its queries.
 
 - **DL30 [inherited]** Arrays are one-based, hold any kinds, and are shared:
   after `b = a`, both names mean the same array. `a[2, 3]` is `a[2][3]`. An
-  array may not contain itself (`ARRAY_CYCLE`).
+  array may not contain itself (`ARRAY_CYCLE`). `a.Count` is how many elements
+  it has, and cannot be set [new].
 - **DL31 [inherited]** `=` on two arrays compares their contents.
 - **DL32 [new]** Objects are shared like arrays. `=` on two objects asks whether
   they are the same object.
@@ -595,7 +596,7 @@ DOT: <file>:<line>: error <id>: <message>
 | 3 | Scope of variables | Ruled: "strict variable scoping like in c or pascal", "with a loosy goosy global policy" (DL33 to DL36, DL101 to DL104). "yes" to functions reading a variable declared at the top of the file. Globals are not shared with DotScript or the dot prompt (DL104). The word `PUBLIC` is a proposal |
 | 4 | Who changes an object's `DATA` | Ruled: only its own methods (DL56) |
 | 5 | How `?` prints a date | Ruled: an option, by preference (DL105). The order is a proposal |
-| 6 | How a program asks for the length of an array | Open. There is no way yet but to count with `FOR EACH`. Proposal: `a.Count`, as a result has |
+| 6 | How a program asks for the length of an array | Proposal, built: `a.Count`, as a result has (DL30) |
 
 ### The first engine change is the first line (AIF-224)
 
@@ -748,4 +749,4 @@ copied.
 - 2027-01-01 PT: added while building row classes: `DOT_TABLE_NO_KEY`, the text of
   `DOT_ROW_CHANGED`, and details in DL61, DL62 and DL63.
 - 2027-01-01 PT: added while building trees: details in DL77, DL80, DL82, DL83 and
-  DL84, and choice 6.
+  DL84, and `Count` of an array in DL30.

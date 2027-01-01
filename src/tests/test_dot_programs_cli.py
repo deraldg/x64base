@@ -679,7 +679,6 @@ ENDCLASS
         node = "CLASS Node FOR TABLE NODES\nTREE KEY ID PARENT UP\nENDCLASS\n"
         use = "CLASS Use FOR TABLE NODES\nTREE KEY ID LINK USES PARENT UP CHILD DOWN QUANTITY N\nMETHOD Count()\nLOCAL n = 1\nFOR EACH p IN THIS.Children()\nn = n + p.Count()\nENDFOR\nRETURN n\nENDMETHOD\nENDCLASS\n"
         case = "CLASS Case FOR TABLE CASES\nTREE KEY K PARENT UP\nENDCLASS\n"
-        size = "FUNCTION size(a)\nLOCAL n = 0\nFOR EACH x IN a\nn = n + 1\nENDFOR\nRETURN n\nENDFUNC\n"
         walk = lambda of, body, rest="": f"WALK p FROM {of}{rest}\n{body}\nENDWALK\n"
         gives("leaving a WALK, and one inside the other", ["Bicycle", "Frame", "Wheel", "Spokes", "BIKE/WHEEL", "0 WHEEL 1 SPOKE 1 TIRE", "0 Bicycle 1 Frame 2 Bell", "e DOT_THROWN"],
               walk('Part.Find("BIKE")', 'IF p.NAME = "Bell"\nCONTINUE\nENDIF\nIF p.NAME = "Tire"\nEXIT\nENDIF\n? p.NAME')
@@ -699,12 +698,12 @@ ENDWALK
 ? kept.NAME, kept.PART_ID, kept.LoopSkipped, kept.Quantity, kept.PathQuantity, kept.Depth
 ? kept.Parent().NAME, kept.Root().NAME, kept.Root().Parent() IS NULL
 ? kept.Row.NAME, kept.Seen, kept.Row.Twice
-? kept.Parent().Row.Seen, size(kept.Parent().Children())
+? kept.Parent().Row.Seen, kept.Parent().Children().Count
 ? kept, kept.Row.Children() IS NOT NULL, kept.Parent().PART_ID
-? size(kept.Children())
+? kept.Children().Count
 LOCAL kids = Part.Find("BIKE").Children()[2].Children()
 ? kids[2].Root().Path + "/" + kids[2].Parent().PART_ID + "/" + kids[2].PART_ID
-""" + size + part)
+""" + part)
         gives("what a visit refuses", ["DOT_READ_ONLY", "DOT_READ_ONLY", "DOT_READ_ONLY", "DOT_MEMBER", "DOT_MEMBER", "FUNC_PARAM_COUNT", "FUNC_PARAM_COUNT"],
               'LOCAL v = Part.Find("FRAME").Children()[1]\n' + "".join(caught(x) for x in ("v.Depth = 1", "v.Row = 1", "v.Seen = 1", "? v.Nope", "? v.Nope()", "? v.Parent(1)", "? v.Row.Children(1)")) + part)
         gives("where a WALK starts", ["DOT_NULL_OBJECT", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_MEMBER", "DOT_MEMBER", "0 SPOKE"],
@@ -745,7 +744,7 @@ ENDMETHOD
 ENDCLASS
 """)
         left("a WALK in a workspace, and its visit afterwards", ["Tire BIKE/WHEEL/TIRE 4", "Tire BIKE/WHEEL/TIRE 4 Wheel", "0"],
-             "LOCAL last\nUSING WORKSPACE w\nOPEN TABLES PARTS\n" + walk('Part.Find("BIKE")', "last = p") + "? last.NAME, last.Path, last.COST\nENDUSING\n? last.NAME, last.Path, last.COST, last.Parent().Look()\n? size(last.Children())\n" + size + part)
+             "LOCAL last\nUSING WORKSPACE w\nOPEN TABLES PARTS\n" + walk('Part.Find("BIKE")', "last = p") + "? last.NAME, last.Path, last.COST\nENDUSING\n? last.NAME, last.Path, last.COST, last.Parent().Look()\n? last.Children().Count\n" + part)
 
         # Two engines count up in one row at the same time: no step may get lost.
         # SQL_HY000 is a lock file that went away while the engine read it ("owner

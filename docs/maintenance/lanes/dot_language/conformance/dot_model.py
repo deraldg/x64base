@@ -457,7 +457,17 @@ def make_date(text, line):
 
 
 class Array(list):
-    pass
+    def get(self, name):
+        if name == "COUNT":
+            return Decimal(len(self))
+        raise DotError("DOT_MEMBER", kind="array", name=name)
+
+    def put(self, name, value, inside):
+        self.get(name)
+        raise DotError("DOT_READ_ONLY", name=name)
+
+    def call(self, name, args):
+        raise DotError("DOT_MEMBER", kind="array", name=name)
 
 
 def kind_of(value):
@@ -1098,7 +1108,7 @@ class World:
         name = last.names()[0]
         if owner is None:
             raise DotError("DOT_NULL_OBJECT", name=name)
-        if not isinstance(owner, Thing):
+        if not isinstance(owner, (Thing, Array)):
             raise DotError("DOT_MEMBER", kind=kind_of(owner), name=name)
         owner.put(name, value, owner is frame.this)
 
@@ -1198,7 +1208,7 @@ class World:
             word = part.names()[0]
             if value is None:
                 raise DotError("DOT_NULL_OBJECT", name=word)
-            if not isinstance(value, Thing):
+            if not isinstance(value, (Thing, Array)):
                 raise DotError("DOT_MEMBER", kind=kind_of(value), name=word)
             if at < upto and node[at].rule == "call_args":
                 args = self.args(node[at], frame)

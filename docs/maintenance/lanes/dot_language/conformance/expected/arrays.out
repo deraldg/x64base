@@ -2,3 +2,6 @@
 ARRAY_INDEX_RANGE Array index 3 is outside the valid range 1..2.
 ARRAY_CYCLE
 ARRAY_INDEX_TYPE
+2 2 0
+DOT_READ_ONLY
+DOT_MEMBER array has no member named LENGTH.

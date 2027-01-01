@@ -1039,6 +1039,7 @@ private:
             }
             if (!settle(stack_.back(), name(i.a), Use::Read)) break;
             const Value v = pop();
+            if (const auto* a = std::get_if<ArrayRef>(&v); a && name(i.a) == "COUNT") { push(number(static_cast<long long>((*a)->items.size()))); break; }
             Object& owner = object(v, name(i.a));
             const InstanceRef o = std::dynamic_pointer_cast<Instance>(std::get<ObjectRef>(v));
             if (!o) { push(owner.get(name(i.a))); break; }
@@ -1054,6 +1055,7 @@ private:
             if (!settle(stack_.back(), name(i.a), Use::Write)) break;
             const Value owner = pop();
             Value v = pop();
+            if (std::holds_alternative<ArrayRef>(owner) && name(i.a) == "COUNT") raise(Message::DotReadOnly, {{"name", "COUNT"}});
             Object& target = object(owner, name(i.a));
             auto* o = dynamic_cast<Instance*>(&target);
             if (!o) target.put(name(i.a));
