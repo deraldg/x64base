@@ -1117,15 +1117,24 @@ static bool lock_kind_admits_readers(const std::string& kind) {
 static bool foreign_sidecar(const std::string& path, const Owner& me,
                             std::string* err, ReadLockFailure* failure, const char* kind = "table",
                             bool intent_admits_readers = false) {
-    std::error_code ec;
-    if (!fs::exists(path, ec) && !ec) return false;
-    // OI-084: an empty sidecar past the grace names no owner and is not live.
-    if (!ec && reclaim_abandoned_empty_lock(path)) return false;
     LockMeta meta;
-    if (ec || !read_lock_meta(path, meta)) {
-        if (err) *err = std::string(kind) + " locked (owner unreadable)";
-        if (failure) *failure = ReadLockFailure::Access;
-        return true;
+    // An owner can release its lock after the look at the file and before it is
+    // read. Then there is nothing to read, and no lock, or already the next one:
+    // look again. A lock that stays unreadable for 50 ms is refused (AIF-116).
+    const auto give_up = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+    for (int looks = 1;; ++looks) {
+        std::error_code ec;
+        if (!fs::exists(path, ec) && !ec) return false;
+        // OI-084: an empty sidecar past the grace names no owner and is not live.
+        if (!ec && reclaim_abandoned_empty_lock(path)) return false;
+        meta = {};
+        if (!ec && read_lock_meta(path, meta)) break;
+        if (looks > 1 && std::chrono::steady_clock::now() >= give_up) {
+            if (err) *err = std::string(kind) + " locked (owner unreadable)";
+            if (failure) *failure = ReadLockFailure::Access;
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     if (lock_is_mine(meta, me)) return false;
     if (owner_provably_dead(meta)) {

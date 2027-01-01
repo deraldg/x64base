@@ -42,6 +42,7 @@
 #include "xbase/dbf_create.hpp"
 #include "xbase_locks.hpp"
 
+#include <atomic>
 #include <cstdlib>
 #include <chrono>
 #include <filesystem>
@@ -399,6 +400,40 @@ int main(int argc, char** argv) {
         ok &= require(fs::exists(record_lock) && !fs::exists(table_lock),
                       "fail-closed path removed evidence or leaked table lock");
         fs::remove(record_lock, ec);
+
+        // G3b: an owner that releases its lock between the two looks of a check
+        // (the file is there, then it is read) leaves nothing to read. That is
+        // no lock, or the next one; never an unreadable owner.
+        {
+            const fs::path aside = dir / "churn.tmp";   // no lock name, so no scan reads it half written
+            std::atomic<bool> stop{false};
+            std::thread owner([&] {
+                while (!stop) {
+                    std::error_code e2;
+                    write_live_foreign_lock(aside);
+                    fs::rename(aside, record_lock, e2);
+                    fs::remove(record_lock, e2);
+                }
+            });
+            int unreadable = 0, granted = 0, refused = 0;
+            const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+            while (std::chrono::steady_clock::now() < until && !unreadable) {
+                error.clear();
+                if (xbase::locks::try_lock_table(area, me, &error)) {
+                    ++granted;
+                    std::string ignored;
+                    xbase::locks::unlock_table(area, me, &ignored);
+                } else if (error.find("unreadable") != std::string::npos) ++unreadable;
+                else ++refused;
+            }
+            stop = true;
+            owner.join();
+            ok &= require(unreadable == 0, "G3b a released lock was reported as unreadable: " + error);
+            ok &= require(granted > 0 && refused > 0, "G3b the race did not happen (" + std::to_string(granted) +
+                                                     " granted, " + std::to_string(refused) + " refused)");
+            fs::remove(record_lock, ec);
+            fs::remove(aside, ec);
+        }
 
         // G4: the reverse order is protected too. A record writer cannot enter
         // beneath a live foreign table fence and must leave no record sidecar.
