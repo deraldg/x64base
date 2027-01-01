@@ -8,11 +8,11 @@
     "ccode:docs/manuals/assets/diagrams/templates/command_reference_harvest_v1.svg.in"
   ],
   "generator": "ccode:tools/fullstack_docs/command_catalog_sync.py",
-  "registered_command_keys": 262,
-  "parsed_usage_contracts": 262,
-  "registry_sha256": "eadec245e20031a3ef8005c86aec5d79a89691e6c044bc4550cba7c64db64d4b",
-  "template_sha256": "40fdac74b55c84f91dee29a28e7be482ff818b28c5d24dfb6c8e27afb92bd239",
-  "output_sha256": "892a6f6acfc7a94a108d458e38e2ee54c1222e1099efb1a8455391977262235b",
+  "registered_command_keys": 267,
+  "parsed_usage_contracts": 267,
+  "registry_sha256": "61bbf126db785c65909a90b2f992b0746c46c4287160f569296cf2f620faf369",
+  "template_sha256": "ab88b38dbc067572c1d47aaa54f027a25ee52b81043a950fcc76599561857e9e",
+  "output_sha256": "8d16d4c03736bfb098403d69c815e0ddbbcb9d77d55e2617220f6094b2a52110",
   "truth_status": "source-derived",
   "review_status": "reviewed"
 }
