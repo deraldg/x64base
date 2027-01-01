@@ -148,7 +148,7 @@ export function Shell({ app, children }) {
   return (
     <Context value={shell}>
       <header>
-        {app.home && <a className="to-home" href={app.home} title="The home page: what this site is, and what else is on it">Home</a>}
+        {app.home && <a className="to-home" href={app.home} title="The home page: what this site is, and what else is on it"><img src="/favicon.ico" width="18" height="18" alt="" />Home</a>}
         {app.bar.length > 0 && <MenuBar bar={app.bar} run={run} setHint={setHint} />}
         <Link href={base || '/'}>{app.title}</Link>
         {app.apps.length > 0 && (
