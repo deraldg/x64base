@@ -21,7 +21,7 @@ namespace {
 const std::map<std::string, std::set<std::string>>& known() {
     static const std::map<std::string, std::set<std::string>> all = {
         {"TEXT_SIZE", {}}, {"THEME", {}}, {"LIGHT", {"light", "dark"}}, {"GRID_LINES", {"on"}},
-        {"ROW_SELECTOR", {"left", "right", "both", "none"}}, {"REGION", {}},
+        {"ROW_SELECTOR", {"left", "right", "both", "none"}}, {"REGION", {}}, {"LANGUAGE", {}},
         {"DATE_FORMAT", {"AMERICAN", "ANSI", "BRITISH", "FRENCH", "GERMAN", "ITALIAN", "JAPAN", "TAIWAN", "USA", "MDY", "DMY", "YMD"}},
     };
     return all;

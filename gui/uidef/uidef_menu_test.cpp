@@ -16,6 +16,7 @@
 #include "uidef_look.hpp"
 #include "uidef_paint.hpp"
 #include "uidef_paper.hpp"
+#include "uidef_words_wx.hpp"
 #include "ui_text_settings.hpp"
 #include "xbase.hpp"
 
@@ -466,6 +467,29 @@ int main(int argc, char** argv) {
             check(format->GetStringSelection() == "Same as the region: 31/12/2026", "the open window says the new date: " + std::string(format->GetStringSelection().utf8_str()));
             delete window;
             check(seen() == "05/04/2026 3.75" && file() == none, "and both can be put back: " + seen());
+        }
+
+        // An app with a language: one line more, and the shared words in it from the next start.
+        {
+            uidef::look::preferences_from(HOUSE_PREFS_DBF, {"Language"});
+            uidef::look::language_from("fr");
+            const auto line = [](const char* unset, const char* name) { return uidef::words::trw(unset) + ": " + wxString::FromUTF8(name); };
+            check(uidef::words::tr("Cancel") == "Annuler" && uidef::words::tr("no row for this") == "no row for this", "the app's own language; a text without a row stays English");
+            check(uidef::words::tr("{n} rows", {{"n", "3"}}) == "3 lignes", "a value stands where its name was");
+            check(prefer("LANGUAGE") == line("Same as the app", "Fran\303\247ais") && prefer("LIGHT") == uidef::words::trw("System default"), "the window is in that language");
+            wxDialog* window = uidef::look::preferences_window(frame);
+            auto* close = window ? wxWindow::FindWindowById(wxID_CLOSE, window) : nullptr;
+            check(window && window->GetTitle() == uidef::words::trw("Preferences") && close && close->GetLabel() == "Fermer", "its title and its button too");
+            delete window;
+            const std::string none = file();
+            prefer("LANGUAGE", "Deutsch");
+            check(uidef_text::read_look().language == "de" && uidef::words::tr("Cancel") == "Annuler", "the pick is kept, and shows at the next start");
+            uidef::look::language_from("fr");
+            check(uidef::words::tr("Cancel") == "Abbrechen", "the next app speaks it");
+            prefer("LANGUAGE", line("Same as the app", "Fran\303\247ais"));
+            check(file() == none, "and it can be put back");
+            uidef::look::language_from("xx");
+            check(uidef::words::tr("Cancel") == "Cancel", "a language without words is English");
         }
         frame->Destroy();
         other->Destroy();

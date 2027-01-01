@@ -394,11 +394,22 @@ back on with a transaction open commits it.
   stay until the next program on that computer writes to the table. For a table
   on a network share, end the transaction before the program ends: another
   computer cannot clear those locks (below).
-- Rarely, Windows or Linux gives the ended program's process number to another
-  program. The lock files then look held, and a write is refused ("held by
-  process N") while that other program runs. If process N has
+- Lock files left by driver 0.3.16 and earlier, or by DotTalk++ built before
+  2027-01-01, have one more limit. Rarely, Windows or Linux gives the ended
+  program's process number to another program. The lock files then look held,
+  and a write is refused ("held by process N") while that other program runs.
+  Newer builds also record when the program started and are not misled. If
+  process N has
   nothing to do with x64base, close every program that uses the table, then
   delete the files `<table>.dbf.lock*` and `<table>.dbf.tbj.lock` beside it.
+- On Linux, a program in one container cannot tell whether a program in another
+  container, or outside it, is still running. So it respects that program's lock
+  files. If such a program crashes, its locks stay until the computer restarts.
+  To clear them sooner, close every program that uses the table, in every
+  container, then delete the same files. This also applies to a restarted
+  container and to a WSL distribution that was terminated. Some containers
+  (systemd-nspawn) hide when the computer last started; their locks stay after a
+  restart too, and you clear them the same way.
 - Isolation is READ COMMITTED. `SQL_TXN_READ_UNCOMMITTED` is raised to it
   (`01S02`); REPEATABLE READ and SERIALIZABLE are `HYC00`.
 

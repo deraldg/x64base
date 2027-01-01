@@ -26,8 +26,11 @@
 #include "uidef_grid.hpp"
 #include "uidef_look.hpp"
 #include "uidef_record.hpp"
+#include "uidef_words_wx.hpp"
 
 namespace uidef::menu {
+using uidef::words::tr;
+using uidef::words::trw;
 namespace {
 
 Actions g_actions;                     // of that menu, for run()
@@ -109,7 +112,7 @@ wxMenu* draw(wxFrame* frame, const std::vector<Item>& items, const Actions& acti
         const int id = wxWindow::NewControlId();
         wxString label = text(r.caption);
         if (!it.key.empty()) label += "\t" + text(it.key);
-        menu->Append(id, label, text(it.why.empty() ? r.message : "Not available: " + it.why));
+        menu->Append(id, label, it.why.empty() ? text(r.message) : trw("Not available: {why}", {{"why", it.why}}));
         const auto a = actions.find(lower(r.action));
         if (!it.why.empty() || a == actions.end()) { menu->Enable(id, false); continue; }
         frame->Bind(wxEVT_MENU, [run = a->second.run, target = r.target](wxCommandEvent&) { run(target); }, id);
@@ -124,7 +127,7 @@ wxMenu* draw(wxFrame* frame, const std::vector<Item>& items, const Actions& acti
 Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App& app) {
     using uidef::grid::Do;
     const auto show = [frame, name = app.name](const std::string& what, const wxString& title) {
-        wxMessageBox(text(what), title.empty() ? text(name) : title, wxOK | wxICON_INFORMATION, frame);
+        uidef::words::tell(frame, text(what), title.empty() ? text(name) : title);
     };
     const auto row = [frame](Do what) {
         // A window with a list: the list. A designed form: its record.
@@ -141,9 +144,9 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
     a["file.open_table"] = {[frame, &data](const std::string&) { uidef::form::pick(frame, data); }, {}, {}};
     // The list on screen as a page in the browser, which can print it or keep it.
     a["file.print_list"] = {[frame, show, app](const std::string&) {
-                                const std::string page = uidef::grid::list_page(frame, app.name, "Printed " +
-                                    std::string(wxDateTime::Now().Format("%Y-%m-%d %H:%M").utf8_str()));
-                                if (page.empty()) { show("There is no list with rows on this screen.", "Print list"); return; }
+                                const std::string page = uidef::grid::list_page(frame, app.name, tr("Printed {when}",
+                                    {{"when", std::string(wxDateTime::Now().Format("%Y-%m-%d %H:%M").utf8_str())}}));
+                                if (page.empty()) { show(tr("There is no list with rows on this screen."), trw("Print list")); return; }
                                 const char* mine = std::getenv("UIDEF_LMDB_ROOT");
                                 wxFileName file(mine && *mine ? text(mine) : wxFileName::GetTempDir(), "list.html");
                                 file.AppendDir("papers");
@@ -151,7 +154,7 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
                                 wxFileName::Mkdir(file.GetPath(), wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
                                 wxFFile out;
                                 if (!out.Open(file.GetFullPath(), "wb") || out.Write(page.data(), page.size()) != page.size() || !out.Close()) {
-                                    show("The page could not be written to " + std::string(file.GetFullPath().utf8_str()) + ".", "Print list");
+                                    show(tr("The page could not be written to {file}.", {{"file", std::string(file.GetFullPath().utf8_str())}}), trw("Print list"));
                                     return;
                                 }
                                 wxLaunchDefaultBrowser(wxFileName::FileNameToURL(file));
@@ -180,23 +183,23 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
     a["view.text_normal"] = letters(0);
     a["open.screen"] = {[frame](const std::string& t) { screen(frame, t, true); }, {},
                         [frame](const std::string& t) {
-                            return screen(frame, t, false) ? std::string() : "there is no screen \"" + t + "\".";
+                            return screen(frame, t, false) ? std::string() : tr("there is no screen \"{screen}\".", {{"screen", t}});
                         }};
     // The table is looked for when the item is used: over a server, asking at
     // the start would cost a request for each row.
     a["open.table"] = {[frame, &data, show](const std::string& t) {
                            std::string error;
-                           if (!uidef::form::open(frame, data, t, error)) show(error, "Open a table");
+                           if (!uidef::form::open(frame, data, t, error)) show(error, trw("Open a table"));
                        }, {},
-                       [](const std::string& t) { return t.empty() ? std::string("its target names no table.") : std::string(); }};
+                       [](const std::string& t) { return t.empty() ? tr("its target names no table.") : std::string(); }};
     a["work.form"] = {[](const std::string& t) { if (g_work) g_work(t); }, {},
-                      [](const std::string& t) { return g_no_work ? g_no_work(t) : std::string("this app has no work forms."); }};
-    a["help.about"] = {[show, app](const std::string&) { show(app.about, "About " + text(app.name)); }, {}, {}};
+                      [](const std::string& t) { return g_no_work ? g_no_work(t) : tr("this app has no work forms."); }};
+    a["help.about"] = {[show, app](const std::string&) { show(app.about, trw("About {app}", {{"app", app.name}})); }, {}, {}};
     a["help.menu"] = {[show, app](const std::string&) {
                           std::string s = app.where;
-                          if (!g_problems.empty()) s += "\n\nRows to fix:";
+                          if (!g_problems.empty()) s += "\n\n" + tr("Rows to fix:");
                           for (const auto& p : g_problems) s += "\n- " + p;
-                          show(s, "About this menu");
+                          show(s, trw("About this menu"));
                       }, {}, {}};
     return a;
 }
@@ -210,7 +213,7 @@ void run(const std::string& action, const std::string& target) {
     const auto a = g_actions.find(lower(action));
     if (a == g_actions.end() || (a->second.ready && !a->second.ready())) return;
     if (const std::string why = a->second.refuse ? a->second.refuse(target) : std::string(); !why.empty()) {
-        wxMessageBox(text("Not available: " + why), "Button", wxOK | wxICON_INFORMATION);
+        uidef::words::tell(nullptr, trw("Not available: {why}", {{"why", why}}), trw("Button"));
         return;
     }
     a->second.run(target);

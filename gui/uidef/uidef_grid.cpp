@@ -14,6 +14,7 @@
 #include "uidef_grid.hpp"
 #include "uidef_paper.hpp"
 #include "uidef_date_text.hpp"
+#include "uidef_words_wx.hpp"
 
 #include <wx/wx.h>
 #include <wx/bookctrl.h>
@@ -46,6 +47,8 @@
 #include "cli/picture.hpp"
 
 namespace uidef::grid {
+using uidef::words::tr;
+using uidef::words::trw;
 namespace {
 
 Host g_host;
@@ -138,14 +141,14 @@ int lead_of(wxListCtrl* g) {
     return it == g_view.end() ? 0 : it->second.lead;
 }
 
-const char* state_text(Cursor::RowState st) {
+std::string state_text(Cursor::RowState st) {
     switch (st) {
-    case Cursor::RowState::Deleted:       return "Deleted";
-    case Cursor::RowState::DeletePending: return "Delete pending";
-    case Cursor::RowState::Buffered:      return "Buffered";
+    case Cursor::RowState::Deleted:       return tr("Deleted");
+    case Cursor::RowState::DeletePending: return tr("Delete pending");
+    case Cursor::RowState::Buffered:      return tr("Buffered");
     case Cursor::RowState::Current:       break;
     }
-    return "Current";
+    return tr("Current");
 }
 
 // Cursors handed over by bind(); the grid owns them.
@@ -241,8 +244,7 @@ void edit_refill(Edit& e, long keep_row) {
 }
 
 void edit_say(wxWindow* w, const std::string& text) {
-    wxMessageBox(wxString::FromUTF8(text.c_str()), wxString::FromUTF8(g_host.title.c_str()),
-                 wxOK | wxICON_INFORMATION, w);
+    uidef::words::tell(w, wxString::FromUTF8(text.c_str()), wxString::FromUTF8(g_host.title.c_str()));
 }
 
 void edit_cell(Edit& e, long row) {
@@ -259,14 +261,15 @@ void edit_cell(Edit& e, long row) {
             e.grid->GetColumn(c, li);
             names.Add(li.GetText());
         }
-        wxSingleChoiceDialog pick(e.grid, "Which field?", "Edit value", names);
+        wxSingleChoiceDialog pick(e.grid, trw("Which field?"), trw("Edit value"), names);
+        uidef::words::name_buttons(&pick);
         if (e.guess >= 0 && e.guess < static_cast<int>(names.size())) pick.SetSelection(e.guess);
         if (pick.ShowModal() != wxID_OK) return;
         e.col = pick.GetSelection();
     }
-    if (e.col < lead) { edit_say(e.grid, "Only this table's own fields can be edited here."); return; }
+    if (e.col < lead) { edit_say(e.grid, tr("Only this table's own fields can be edited here.")); return; }
     const auto& tc = it->second[static_cast<std::size_t>(e.col - lead)];
-    if (tc.area_slot != e.slot) { edit_say(e.grid, "Only this table's own fields can be edited here."); return; }
+    if (tc.area_slot != e.slot) { edit_say(e.grid, tr("Only this table's own fields can be edited here.")); return; }
     const auto rn = static_cast<std::uint64_t>(e.grid->GetItemData(row));
     if (!rn) return;
     auto& data = *e.data;
@@ -275,9 +278,10 @@ void edit_cell(Edit& e, long row) {
     const auto* d = describe_col(data, described, tc);
     if (!fv.error.empty() || !fv.editable) { edit_say(e.grid, why_locked(d, fv)); return; }
     const char type = d ? d->type : 'C';
-    wxTextEntryDialog dlg(e.grid, "New value. It is staged: Commit edits writes it, Roll back drops it.",
+    wxTextEntryDialog dlg(e.grid, trw("New value. It is staged: Commit edits writes it, Roll back drops it."),
                           wxString::FromUTF8(fv.title.c_str()),
                           wxString::FromUTF8(uidef::datetext::shown(type, fv.text).c_str()));
+    uidef::words::name_buttons(&dlg);
     dress(&dlg);
     if (dlg.ShowModal() != wxID_OK) return;
     const std::string err = data.edit_stage(e.slot, fv, uidef::datetext::typed(type, std::string(dlg.GetValue().utf8_str())));
@@ -298,16 +302,17 @@ void edit_finish(Edit& e, bool commit) {
 // DQ-0047: delete the selected row (staged) after a confirmation.
 void row_delete(Edit& e) {
     const long row = e.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-    if (row < 0) { edit_say(e.grid, "Select the row to delete first."); return; }
+    if (row < 0) { edit_say(e.grid, tr("Select the row to delete first.")); return; }
     const auto rn = static_cast<std::uint64_t>(e.grid->GetItemData(row));
     if (!rn) return;
     auto& data = *e.data;
     const auto r = data.row_delete_begin(e.slot, rn);
     if (!r.error.empty()) { edit_say(e.grid, r.error); return; }
     if (!r.editable) { edit_say(e.grid, r.reason); return; }
-    const std::string ask = "Delete " + r.text + "?\n\nIt is staged: Commit edits removes the row, Roll back keeps it.";
-    wxMessageDialog sure(e.grid, wxString::FromUTF8(ask.c_str()), "Delete row",
+    const std::string ask = tr("Delete {row}?", {{"row", r.text}}) + "\n\n" + tr("It is staged: Commit edits removes the row, Roll back keeps it.");
+    wxMessageDialog sure(e.grid, wxString::FromUTF8(ask.c_str()), trw("Delete row"),
                          wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION);
+    uidef::words::name_buttons(sure);
     if (sure.ShowModal() != wxID_YES) return;
     const std::string err = data.row_delete(e.slot, r);
     if (!err.empty()) { edit_say(e.grid, err); edit_refill(e, row); return; }
@@ -322,15 +327,14 @@ void row_add(Edit& e) {
     const auto nr = data.row_add_begin(e.slot);
     if (!nr.error.empty()) { edit_say(e.grid, nr.error); return; }
     if (!nr.reason.empty()) { edit_say(e.grid, nr.reason); return; }
-    wxDialog dlg(e.grid, wxID_ANY, "Add row", wxDefaultPosition, wxDefaultSize,
+    wxDialog dlg(e.grid, wxID_ANY, trw("Add row"), wxDefaultPosition, wxDefaultSize,
                  wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
     auto* top = new wxBoxSizer(wxVERTICAL);
     const auto must = [&](std::size_t i) { return i < nr.required.size() && nr.required[i]; };
     bool any_must = false;
     for (std::size_t i = 0; i < nr.fields.size(); ++i) any_must |= must(i);
-    top->Add(new wxStaticText(&dlg, wxID_ANY, wxString::FromUTF8(("The key (" + nr.key +
-        ") is minted when the row is written. Blank fields are left out." +
-        (any_must ? "\nFields marked * need a value." : "")).c_str())), 0, wxALL, 8);
+    top->Add(new wxStaticText(&dlg, wxID_ANY, trw("The key ({key}) is minted when the row is written. Blank fields are left out.", {{"key", nr.key}}) +
+        (any_must ? "\n" + trw("Fields marked * need a value.") : wxString())), 0, wxALL, 8);
     auto* form = new wxFlexGridSizer(2, 4, 8);
     form->AddGrowableCol(1, 1);
     std::vector<wxTextCtrl*> boxes;
@@ -340,14 +344,15 @@ void row_add(Edit& e) {
         auto* box = new wxTextCtrl(&dlg, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(260, -1));
         box->SetName(wxString::FromUTF8(nr.fields[i].c_str()));
         if (i < nr.defaults.size() && !nr.defaults[i].empty())
-            box->SetHint(wxString::FromUTF8((nr.defaults[i] + " if left blank").c_str()));
-        else if (nr.types[i] == 'D') box->SetHint("YYYY-MM-DD");
-        else if (nr.types[i] == 'L') box->SetHint("T or F");
+            box->SetHint(trw("{value} if left blank", {{"value", nr.defaults[i]}}));
+        else if (nr.types[i] == 'D') box->SetHint(trw("YYYY-MM-DD"));
+        else if (nr.types[i] == 'L') box->SetHint(trw("T or F"));
         form->Add(box, 1, wxEXPAND);
         boxes.push_back(box);
     }
     top->Add(form, 1, wxEXPAND | wxLEFT | wxRIGHT, 8);
     top->Add(dlg.CreateStdDialogButtonSizer(wxOK | wxCANCEL), 0, wxEXPAND | wxALL, 8);
+    uidef::words::name_buttons(&dlg);
     dlg.SetSizerAndFit(top);
     dress(&dlg);
     if (!boxes.empty()) boxes.front()->SetFocus();   // type at once
@@ -371,8 +376,8 @@ void row_add(Edit& e) {
                 e.grid->EnsureVisible(i);
                 break;
             }
-        edit_say(e.grid, "Added the row with " + nr.key + " " + (key.empty() ? std::string("(not returned)") : key) +
-                       (n ? "." : "; it is not on the page shown."));
+        edit_say(e.grid, tr(n ? "Added the row with {key} {value}." : "Added the row with {key} {value}; it is not on the page shown.",
+                            {{"key", nr.key}, {"value", key.empty() ? tr("(not returned)") : key}}));
         return;
     }
 }
@@ -419,18 +424,18 @@ void act(wxWindow* top, Do what) {
     const auto mine = std::find_if(all.begin(), all.end(), [at](const Edit* e) { return e->grid == at; });
     const bool to_a_row = what == Do::Edit || what == Do::Add || what == Do::Delete;
     if (mine == all.end() && at && to_a_row) {
-        edit_say(top, "The list you are in cannot be changed here. Click in the list you mean first.");
+        edit_say(top, tr("The list you are in cannot be changed here. Click in the list you mean first."));
         return;
     }
     if (mine == all.end() && all.size() > 1) {
-        edit_say(top, "More than one list here can be changed. Click in the one you mean first.");
+        edit_say(top, tr("More than one list here can be changed. Click in the one you mean first."));
         return;
     }
     Edit& e = mine == all.end() ? *all.front() : **mine;
     switch (what) {
     case Do::Edit: {
         const long row = selected(e.grid);
-        if (row < 0) { edit_say(top, "Select the row to change first."); return; }
+        if (row < 0) { edit_say(top, tr("Select the row to change first.")); return; }
         e.col = e.guess = -1;   // no pointer: it asks which field
         edit_cell(e, row);
         e.col = -1;
@@ -574,7 +579,7 @@ int shown_width(const cli::fielddisp::FieldDescription& d) {
 std::string why_locked(const cli::fielddisp::FieldDescription* d, const uidef::data::EditField& field) {
     if (!field.error.empty()) return field.error;
     if (!field.key) return field.reason;
-    return (!d ? field.field_name : d->caption.empty() ? d->name : d->caption) + " is made by the engine and can't be changed.";
+    return tr("{field} is made by the engine and can't be changed.", {{"field", !d ? field.field_name : d->caption.empty() ? d->name : d->caption}});
 }
 
 // next_page(max_rows) is the paging verb (contract 4c); the house clamps
@@ -660,7 +665,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
             const int want = static_cast<int>(t.values.size());
             for (int c = have; c < lead + want; ++c)
                 grid->InsertColumn(c, wxEmptyString, wxLIST_FORMAT_LEFT, 90);
-            auto head = [&](int c, const char* text, int cells, bool right) {
+            auto head = [&](int c, const wxString& text, int cells, bool right) {
                 wxListItem col;
                 col.SetMask(wxLIST_MASK_TEXT | wxLIST_MASK_FORMAT);
                 col.SetText(text);
@@ -668,8 +673,8 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
                 grid->SetColumn(c, col);
                 grid->SetColumnWidth(c, (cells * 6 / 5 + 2) * cell);
             };
-            if (rec_col >= 0) head(rec_col, "Record", 8, true);
-            if (state_col >= 0) head(state_col, "State", 14, false);
+            if (rec_col >= 0) head(rec_col, trw("Record"), 8, true);
+            if (state_col >= 0) head(state_col, trw("State"), 14, false);
             descs.assign(static_cast<std::size_t>(want), nullptr);
             for (int c = 0; c < want; ++c) {
                 const auto uc = static_cast<std::size_t>(c);
@@ -700,8 +705,8 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
         auto state_of = [&]() {
             Cursor::RowState st = ri < states.size() ? states[ri] : Cursor::RowState::Current;
             if (st == Cursor::RowState::Current && deleted_of(t)) st = Cursor::RowState::Deleted;
-            if (st == Cursor::RowState::Current) return wxString(rn && rn == at ? "Current" : "");
-            return wxString(state_text(st));
+            if (st == Cursor::RowState::Current) return rn && rn == at ? trw("Current") : wxString();
+            return wxString::FromUTF8(state_text(st).c_str());
         };
         const wxString first = rec_col == 0 ? (rn ? wxString::Format("%llu", static_cast<unsigned long long>(rn)) : wxString())
                              : state_col == 0 ? state_of()
@@ -722,7 +727,7 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     if (!reconciled && grid->GetColumnCount() == 1) {     // no row, so no columns yet: say so, not "V_WAITING.*"
         wxListItem head;
         head.SetMask(wxLIST_MASK_TEXT);
-        head.SetText("Nothing here");
+        head.SetText(trw("Nothing here"));
         grid->SetColumn(0, head);
         grid->SetColumnWidth(0, 16 * cell);
     }
@@ -969,7 +974,7 @@ std::string list_page(wxWindow* top, const std::string& title, const std::string
         if (auto* book = dynamic_cast<wxBookCtrlBase*>(w->GetParent()))
             if (const int at = book->FindPage(w); at != wxNOT_FOUND) tabs.insert(tabs.begin(), wxStripMenuCodes(book->GetPageText(static_cast<std::size_t>(at))));
     for (std::size_t i = 0; i < tabs.size(); ++i) name = i ? name + " / " + tabs[i] : tabs[i];
-    std::string out = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + safe(name) + "</title>\n<style>"
+    std::string out = "<!DOCTYPE html>\n<html lang=\"" + std::string(uidef::words::language()) + "\"><head><meta charset=\"utf-8\"><title>" + safe(name) + "</title>\n<style>"
         "body{font:14px/1.4 sans-serif;margin:2em}table{border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:3px 10px;text-align:left}"
         ".n{text-align:right}tr:nth-child(even) td{background:#edf5ed}</style></head><body>\n<h1>" + safe(name) + "</h1>\n<p>" +
         safe(wxString::FromUTF8(title.c_str())) + "</p>\n<table>\n<thead>" + line("th", [&](int c) {
@@ -982,7 +987,7 @@ std::string list_page(wxWindow* top, const std::string& title, const std::string
     const std::string many = std::to_string(g->GetItemCount());
     const auto view = g_view.find(g);
     const bool full = view != g_view.end() && static_cast<std::size_t>(g->GetItemCount()) >= view->second.rows;
-    return out + "</tbody></table>\n<p>" + (full ? "The first " + many + " rows; the list shows no more." : many + " row(s).") + "</p>\n<p>" +
+    return out + "</tbody></table>\n<p>" + safe(trw(full ? "The first {n} rows; the list shows no more." : "{n} row(s).", {{"n", many}})) + "</p>\n<p>" +
            safe(wxString::FromUTF8(foot.c_str())) + "</p>\n</body></html>\n";
 }
 
@@ -1234,7 +1239,7 @@ wxSizer* edit_row(wxListCtrl* grid, Cursor& cursor, int slot, int rows, wxWindow
     auto* all = new wxBoxSizer(wxVERTICAL);
     auto* buttons = new wxWrapSizer(wxHORIZONTAL, 0);   // 0: the last button keeps its size
     auto* hint = new wxStaticText(parent, wxID_ANY,
-        "Double-click a cell (or F2) to stage a new value; the Delete key stages removing the row.",
+        trw("Double-click a cell (or F2) to stage a new value; the Delete key stages removing the row."),
         wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE);
     hint->SetMinSize(wxSize(1, -1));
     // Wrap to the width the sizer gave the hint; a new wrap changes only its
@@ -1251,12 +1256,12 @@ wxSizer* edit_row(wxListCtrl* grid, Cursor& cursor, int slot, int rows, wxWindow
         busy = false;
         hint->CallAfter([hint] { if (hint->GetParent()) hint->GetParent()->Layout(); });
     });
-    auto* commit = new wxButton(parent, wxID_ANY, "Commit edits");
-    auto* rollback = new wxButton(parent, wxID_ANY, "Roll back");
+    auto* commit = new wxButton(parent, wxID_ANY, trw("Commit edits"));
+    auto* rollback = new wxButton(parent, wxID_ANY, trw("Roll back"));
     // DQ-0047: Add row writes at once (the key is minted when it is written);
     // Delete row is staged like an edit.
-    auto* add = new wxButton(parent, wxID_ANY, "Add row...");
-    auto* del = new wxButton(parent, wxID_ANY, "Delete row");
+    auto* add = new wxButton(parent, wxID_ANY, trw("Add row..."));
+    auto* del = new wxButton(parent, wxID_ANY, trw("Delete row"));
     all->Add(hint, 0, wxEXPAND | wxALL, 3);
     all->Add(buttons, 0, wxEXPAND);
     for (auto* b : {add, del, commit, rollback}) buttons->Add(b, 0, wxALL, 3);

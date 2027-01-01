@@ -8,13 +8,13 @@
 // status: experimental
 import { Grid } from '../../../components/Grid.jsx';
 import { Trouble } from '../../../components/Trouble.jsx';
-import { ROW_STEPS, loadTable } from '../../../lib/app.js';
+import { ROW_STEPS, loadTable, speech } from '../../../lib/app.js';
 
 const read = async ({ params, searchParams }) =>
   loadTable(decodeURIComponent((await params).table), Number((await searchParams).rows));
 
 export async function generateMetadata(props) {
-  return { title: (await read(props)).table ?? 'Not opened' };
+  return { title: (await read(props)).table ?? (await speech())('Not opened') };
 }
 
 export default async function TablePage(props) {

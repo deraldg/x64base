@@ -2899,7 +2899,21 @@ enum class MessageId {
     DotCrossing,
     DotFileMissing,
     DotFileRunning,
-    DotFileLimit
+    DotFileLimit,
+    // 2027-01-01, AIF-224: classes in Dot. APPENDED.
+    DotInRequired,
+    DotOutsideUsingLine,
+    DotOutsideWorkspaceClass,
+    DotTableNotOpen,
+    DotFieldClash,
+    DotRowChanged,
+    DotTableNoKey,
+    DotForTableClass,
+    DotBeforeSave,
+    DotBeforeCommit,
+    TreeLoop,
+    TreeDepth,
+    DotOutsideTableClass
 };
 
 struct MessageDef {

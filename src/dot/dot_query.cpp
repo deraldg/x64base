@@ -22,13 +22,13 @@
 
 namespace dottalk::dot {
 
-namespace {
-
 std::string upper(std::string s)
 {
     for (char& c : s) if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
     return s;
 }
+
+namespace {
 
 std::string trimmed(const std::string& s)
 {
@@ -62,6 +62,8 @@ std::string text_literal(const std::string& s)
     return out.size() == 1 ? "('')" : out + ")";
 }
 
+} // namespace
+
 std::string literal(const Value& v)
 {
     if (is_null(v)) return "NULL";
@@ -77,6 +79,43 @@ std::string literal(const Value& v)
     if (std::holds_alternative<DateTime>(v)) return "TIMESTAMP '" + show(v) + "'";
     wrong_kind("QUERY", v);
 }
+
+Value cell(const dottalk::TupleColumn& column, const dottalk::TupleRow& row, std::size_t i)
+{
+    if (dottalk::is_null_cell(row.cell_kind(i))) return {};
+    const std::string& stored = row.values[i];
+    const std::string text = trimmed(stored);
+    switch (column.ftype) {
+    case 'C': case 'c': return stored.substr(0, stored.find_last_not_of(' ') + 1);   // without the padding (DL19)
+    case 'L': case 'l':
+        if (text.empty() || text == "?") return {};
+        return std::string("TtYy1").find(text == ".T." ? 'T' : text[0]) != std::string::npos;
+    case 'D': case 'd': case 'T': case 't': {
+        Value v;
+        if (from_date8(text, v) || parse_date(text, v)) return v;
+        return {};
+    }
+    case 'N': case 'n': case 'F': case 'f': case 'I': case 'i': case 'Y': case 'y': case 'B': case 'b': {
+        if (text.empty()) return {};
+        // A number that was worked out as a double is exact only when it is whole.
+        Exact exact;
+        const bool floating = dottalk::column_text_from_double(column);
+        if (dottalk::expr::parse_exact_decimal(text, exact)) {
+            if (!floating) return exact;
+            const double d = dottalk::expr::exact_to_double(exact);
+            if (d == std::floor(d) && std::fabs(d) < 9007199254740992.0) return dottalk::expr::exact_round(exact, 0);
+            return d;
+        }
+        char* end = nullptr;
+        const double d = std::strtod(text.c_str(), &end);
+        if (end == text.c_str()) return {};
+        return d;
+    }
+    default: return stored;
+    }
+}
+
+namespace {
 
 // ---- results --------------------------------------------------------------------------
 
@@ -143,41 +182,6 @@ std::vector<Column> name_columns(const std::string& sql, const dottalk::TupleCol
     return out;
 }
 
-Value cell(const dottalk::TupleColumn& column, const dottalk::TupleRow& row, std::size_t i)
-{
-    if (dottalk::is_null_cell(row.cell_kind(i))) return {};
-    const std::string& stored = row.values[i];
-    const std::string text = trimmed(stored);
-    switch (column.ftype) {
-    case 'C': case 'c': return stored.substr(0, stored.find_last_not_of(' ') + 1);   // without the padding (DL19)
-    case 'L': case 'l':
-        if (text.empty() || text == "?") return {};
-        return std::string("TtYy1").find(text == ".T." ? 'T' : text[0]) != std::string::npos;
-    case 'D': case 'd': case 'T': case 't': {
-        Value v;
-        if (from_date8(text, v) || parse_date(text, v)) return v;
-        return {};
-    }
-    case 'N': case 'n': case 'F': case 'f': case 'I': case 'i': case 'Y': case 'y': case 'B': case 'b': {
-        if (text.empty()) return {};
-        // A number that was worked out as a double is exact only when it is whole.
-        Exact exact;
-        const bool floating = dottalk::column_text_from_double(column);
-        if (dottalk::expr::parse_exact_decimal(text, exact)) {
-            if (!floating) return exact;
-            const double d = dottalk::expr::exact_to_double(exact);
-            if (d == std::floor(d) && std::fabs(d) < 9007199254740992.0) return dottalk::expr::exact_round(exact, 0);
-            return d;
-        }
-        char* end = nullptr;
-        const double d = std::strtod(text.c_str(), &end);
-        if (end == text.c_str()) return {};
-        return d;
-    }
-    default: return stored;
-    }
-}
-
 class Row final : public Object {
 public:
     Row(std::shared_ptr<const Answer> answer, std::size_t index) : answer_(std::move(answer)), index_(index) {}
@@ -239,6 +243,23 @@ private:
 
 } // namespace
 
+void refuse(const std::vector<sqlsel::Diagnostic>& diagnostics, const std::string& sql)
+{
+    for (const auto& d : diagnostics) {
+        if (!d.is_error()) continue;
+        std::string text = d.text.rfind("SQLSEL: ", 0) == 0 ? d.text.substr(8) : d.text;
+        throw Error{std::string("SQL_") + d.sqlstate(), trimmed(text.substr(0, text.find('\n'))), 0};
+    }
+    throw Error{"SQL_HY000", sql, 0};
+}
+
+sqlsel::QueryResult select_rows(const std::string& sql)
+{
+    sqlsel::SelectResult got = sqlsel::select_result(sql);
+    if (!got.rows.ok) refuse(got.diagnostics, sql);
+    return std::move(got.rows);
+}
+
 ObjectRef run_query(const std::vector<std::string>& pieces, const std::vector<Value>& values)
 {
     std::string sql = pieces[0];
@@ -246,21 +267,34 @@ ObjectRef run_query(const std::vector<std::string>& pieces, const std::vector<Va
     sql = trimmed(sql);
 
     auto answer = std::make_shared<Answer>();
-    sqlsel::SelectResult got = sqlsel::select_result(sql);
-    if (!got.rows.ok) {
-        for (const auto& d : got.diagnostics) {
-            if (!d.is_error()) continue;
-            std::string text = d.text.rfind("SQLSEL: ", 0) == 0 ? d.text.substr(8) : d.text;
-            throw Error{std::string("SQL_") + d.sqlstate(), trimmed(text.substr(0, text.find('\n'))), 0};
-        }
-        throw Error{"SQL_HY000", sql, 0};
-    }
-    answer->columns = name_columns(sql, got.rows.columns);
-    answer->rows = std::move(got.rows);
+    answer->rows = select_rows(sql);
+    answer->columns = name_columns(sql, answer->rows.columns);
     return std::make_shared<Result>(std::move(answer));
 }
 
 // ---- workspaces ---------------------------------------------------------------------------
+
+namespace {
+// c.Tables("STUDENTS") (DL73).
+class TableObject final : public Object {
+public:
+    TableObject(std::shared_ptr<const WorkspaceObject> workspace, std::string name) : workspace_(std::move(workspace)), name_(std::move(name)) {}
+    std::string title() const override { return "Table"; }
+    Value get(const std::string& name) const override
+    {
+        workspace_->need_open();
+        return name == "NAME" ? Value{name_} : Object::get(name);
+    }
+    Value call(const std::string& name, const std::vector<Value>& args) override
+    {
+        workspace_->need_open();
+        return Object::call(name, args);
+    }
+private:
+    const std::shared_ptr<const WorkspaceObject> workspace_;
+    const std::string name_;
+};
+}
 
 WorkspaceObject::WorkspaceObject(std::string name, const WorkspaceObject* parent) : name_(std::move(name))
 {
@@ -272,7 +306,7 @@ WorkspaceObject::WorkspaceObject(std::string name, const WorkspaceObject* parent
 
 void WorkspaceObject::need_open() const
 {
-    if (!open_) raise(Message::DotClosed, {{"name", name_}});
+    if (!open_ || !cli::temporary_workspace::exists(entered_.handle)) raise(Message::DotClosed, {{"name", name_}});
 }
 
 Value WorkspaceObject::get(const std::string& name) const
@@ -284,8 +318,23 @@ Value WorkspaceObject::get(const std::string& name) const
 Value WorkspaceObject::call(const std::string& name, const std::vector<Value>& args)
 {
     need_open();
-    if (name == "TABLES") raise(Message::DotNotBuilt, {{"word", "Tables( )"}});
-    return Object::call(name, args);
+    if (name != "TABLES") return Object::call(name, args);
+    if (args.size() != 1) raise(Message::FuncParamCount, {{"name", name}, {"expected", "1"}, {"actual", std::to_string(args.size())}});
+    const auto* table = std::get_if<std::string>(&args[0]);
+    if (!table) wrong_kind("Tables( )", args[0]);
+    std::string upper = *table;
+    for (char& c : upper) if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    if (!cli::temporary_workspace::has_table(entered_.handle, upper)) raise(Message::DotTableNotOpen, {{"table", upper}, {"name", name_}});
+    return std::make_shared<TableObject>(shared_from_this(), std::move(upper));
+}
+
+bool WorkspaceObject::visit(cli::temporary_workspace::Entered& back) const
+{
+    need_open();
+    if (cli::temporary_workspace::current() == entered_.handle) return false;
+    if (!cli::temporary_workspace::visit(entered_.handle, back))
+        raise(Message::DotWorkspaceLimit, {{"limit", std::to_string(xbase::workspace::kMaxWorkspaceDepth)}});
+    return true;
 }
 
 void WorkspaceObject::close()

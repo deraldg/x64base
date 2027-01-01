@@ -36,13 +36,13 @@ struct Where {
 
 class Checker {
 public:
-    Checker(Node& program, Checked& out) : program_(program), out_(out) {}
+    Checker(Node& program, const std::vector<std::string>& files, Checked& out) : program_(program), files_(files), out_(out) {}
 
     void run()
     {
         for (const auto& item : program_.kids) {
             if (item->kind != K::Function && item->kind != K::Class) continue;
-            if (is_builtin_name(item->name)) add(Message::FuncRedefineBuiltin, *item, {{"name", item->name}});
+            if (is_builtin_name(item->name) || (item->kind == K::Class && item->name == "WORKSPACE")) add(Message::FuncRedefineBuiltin, *item, {{"name", item->name}});
             if (functions_.count(item->name) || classes_.count(item->name))
                 add(Message::FuncNameConflict, *item, {{"name", item->name}, {"origin", message(Message::DotOriginProgram)}});
             (item->kind == K::Function ? functions_ : classes_)[item->name] = item.get();
@@ -54,23 +54,35 @@ public:
         }
         for (const auto& [name, node] : classes_)
             if (globals_.count(name)) add(Message::FuncNameConflict, *node, {{"name", name}, {"origin", message(Message::DotOriginGlobal)}});
-        for (const auto& [name, node] : classes_) parents(name, *node);
+        for (const auto& [name, node] : classes_) { parents(name, *node); members(*node); }
 
         Scope top;
         for (auto& item : program_.kids) {
             slots_ = &program_;
+            if (item->file && item->kind != K::Function && item->kind != K::Class && item->kind != K::Require) {
+                add(Message::DotContext, *item, {{"word", statement_word(*item)}, {"context", message(Message::DotInRequired)}});
+                continue;
+            }
             switch (item->kind) {
             case K::Parameters: for (const auto& n : item->names) { variable(n, *item, top); top[n] = -1; } break;   // kept with the file
-            case K::Require: not_built(*item, "REQUIRE"); break;
+            case K::Require: break;   // the loader has added the file
             case K::Function: routine(*item, nullptr); break;
             case K::Class:
-                not_built(*item, "CLASS");
+                if (!item->tables.empty() && !is_workspace(*item))
+                    add(Message::DotContext, *item, {{"word", "TABLES"}, {"context", message(Message::DotOutsideWorkspaceClass)}});
+                if (!item->tree.empty() && !is_over_table(*item))
+                    add(Message::DotContext, *item, {{"word", "TREE"}, {"context", message(Message::DotOutsideTableClass)}});
+                if (is_over_table(*item)) {
+                    if (is_workspace(*item)) add(Message::DotClassParent, *item, {{"name", item->name}, {"parent", "WORKSPACE"}});
+                    for (const auto& member : item->kids)   // Find, All and New make its objects
+                        if (member->name == "INIT") add(Message::DotContext, *member, {{"word", "INIT"}, {"context", message(Message::DotForTableClass)}});
+                }
                 for (auto& member : item->kids) {
                     if (member->kind == K::Method) { routine(*member, item.get()); continue; }
                     Scope none;
                     Where where;
                     where.owner = item.get();
-                    where.file = true;
+                    where.file = item->file == 0;
                     each(*member, none, where);
                 }
                 break;
@@ -82,13 +94,17 @@ public:
             }
         }
         if (out_.errors.empty()) out_.errors = std::move(later_);
-        std::stable_sort(out_.errors.begin(), out_.errors.end(), [](const Error& a, const Error& b) { return a.line < b.line; });
+        const auto place = [&](const Error& e) {
+            return std::make_pair(e.file.empty() ? files_.begin() : std::find(files_.begin(), files_.end(), e.file), e.line);
+        };
+        std::stable_sort(out_.errors.begin(), out_.errors.end(), [&](const Error& a, const Error& b) { return place(a) < place(b); });
         out_.file_slots = static_cast<int>(file_.size());
         out_.global_slots = static_cast<int>(globals_.size());
     }
 
 private:
     Node& program_;
+    const std::vector<std::string>& files_;
     Checked& out_;
     std::vector<Error> later_;     // parts of Dot that this build does not run yet
     std::map<std::string, Node*> functions_, classes_;
@@ -96,13 +112,65 @@ private:
     Node* slots_ = nullptr;        // the function that the locals belong to
     int in_block_ = 0;
 
-    void add(Message id, const Node& at, const Vars& vars = {}) { out_.errors.push_back(make_error(id, vars, at.line)); }
-    void not_built(const Node& at, const char* word) { later_.push_back(make_error(Message::DotNotBuilt, {{"word", word}}, at.line)); }
+    Error error(Message id, const Node& at, const Vars& vars) const
+    {
+        Error e = make_error(id, vars, at.line);
+        if (at.file) e.file = files_[static_cast<std::size_t>(at.file)];
+        return e;
+    }
+    void add(Message id, const Node& at, const Vars& vars = {}) { out_.errors.push_back(error(id, at, vars)); }
+    void not_built(const Node& at, const char* word) { later_.push_back(error(Message::DotNotBuilt, at, {{"word", word}})); }
 
     void find_globals(const Node& n)
     {
         if (n.kind == K::Public) for (const auto& item : n.kids) globals_.emplace(item->name, static_cast<int>(globals_.size()));
         for (const auto& kid : n.kids) find_globals(*kid);
+    }
+
+    // The name of a member belongs to one kind of member, in the whole family (DL110).
+    void members(const Node& node)
+    {
+        std::set<std::string> own;
+        const auto of_tree = [&](const Node& at) { add(Message::FuncNameConflict, at, {{"name", "CHILDREN"}, {"origin", "TREE"}}); };
+        const auto inherits = [&](auto&& has) {
+            std::set<const Node*> seen{&node};
+            for (const Node* at = parent(node); at && seen.insert(at).second; at = parent(*at)) if (has(*at)) return true;
+            return false;
+        };
+        if (!node.tree.empty() && inherits([](const Node& at) { return std::any_of(at.kids.begin(), at.kids.end(), [](const auto& m) { return m->name == "CHILDREN"; }); }))
+            of_tree(node);
+        for (const auto& mine : node.kids) {
+            if (mine->name == "CHILDREN" && (!node.tree.empty() || inherits([](const Node& at) { return !at.tree.empty(); }))) { of_tree(*mine); continue; }
+            bool clash = !own.insert(mine->name).second;
+            std::set<const Node*> seen{&node};
+            for (const Node* at = parent(node); at && seen.insert(at).second; at = parent(*at))
+                for (const auto& theirs : at->kids) clash = clash || (theirs->name == mine->name && theirs->kind != mine->kind);
+            if (clash) add(Message::FuncNameConflict, *mine, {{"name", mine->name}, {"origin", message(Message::DotOriginClass)}});
+        }
+    }
+
+    const Node* parent(const Node& node) const
+    {
+        const auto found = node.names.empty() ? classes_.end() : classes_.find(node.names[0]);
+        return found == classes_.end() ? nullptr : found->second;
+    }
+
+    // A class with FOR TABLE, or a parent that has it (DL61).
+    bool is_over_table(const Node& node) const
+    {
+        std::set<const Node*> seen;
+        for (const Node* at = &node; at && seen.insert(at).second; at = parent(*at))
+            if (!at->text.empty()) return true;
+        return false;
+    }
+
+    // A class whose first ancestor is Workspace (DL71).
+    bool is_workspace(const Node& node) const
+    {
+        std::set<const Node*> seen;
+        const Node* at = &node;
+        while (const Node* next = seen.insert(at).second ? parent(*at) : nullptr) at = next;
+        return !at->names.empty() && at->names[0] == "WORKSPACE";
     }
 
     void parents(const std::string& name, const Node& node)
@@ -147,9 +215,9 @@ private:
         return false;
     }
 
-    void use(Node& n, const std::string& name, const Scope& scope, const Where& where, int line)
+    void use(Node& n, const Scope& scope, const Where& where)
     {
-        if (!find(n, name, scope, where)) out_.errors.push_back(make_error(Message::DotNameUnknown, {{"name", name}}, line));
+        if (!find(n, n.name, scope, where)) add(Message::DotNameUnknown, n, {{"name", n.name}});
     }
 
     void routine(Node& n, const Node* owner)
@@ -157,7 +225,7 @@ private:
         Scope scope;
         Where where;
         where.owner = owner;
-        where.file = true;
+        where.file = n.file == 0;   // a file that REQUIRE loads does not see this one's variables
         slots_ = &n;
         for (const auto& name : n.names) variable(name, n, scope);
         walk(*n.kids[0], scope, where);
@@ -211,8 +279,6 @@ private:
             Where inside = where;
             (n.kind == K::Using ? inside.in_using : inside.loop) = true;
             named_block(n, scope, inside);
-            if (n.kind == K::Walk) not_built(n, "WALK");
-            if (n.text == "=") not_built(n, "USING WORKSPACE =");   // a workspace class
             return;
         }
         case K::While: {
@@ -256,16 +322,21 @@ private:
             if (n.kind == K::Sql) not_built(n, "SQL");
             return;
         case K::This: case K::Super:
+            if (where.owner && n.kind == K::Super) add(Message::DotSyntax, n, {{"text", "SUPER"}});   // only SUPER.Name(args)
             if (!where.owner)
                 add(Message::DotContext, n, {{"word", n.kind == K::This ? "THIS" : "SUPER"}, {"context", message(Message::DotOutsideClass)}});
             return;
         case K::Member: case K::MethodCall:
+            if (n.kind == K::MethodCall && n.kids[0]->kind == K::Super && where.owner) {
+                for (std::size_t i = 1; i < n.kids.size(); ++i) walk(*n.kids[i], scope, where);
+                return;
+            }
             if (n.kids[0]->kind == K::Name && !find(*n.kids[0], n.kids[0]->name, scope, where) && classes_.count(n.kids[0]->name)) {
                 for (std::size_t i = 1; i < n.kids.size(); ++i) walk(*n.kids[i], scope, where);
                 return;
             }
             break;
-        case K::Name: use(n, n.name, scope, where, n.line); return;
+        case K::Name: use(n, scope, where); return;
         case K::Call: call(n); break;
         default: break;
         }
@@ -288,6 +359,32 @@ private:
                 count(std::to_string(least) + (most < 0 ? "+" : least == most ? "" : "-" + std::to_string(most)));
         } else if (!classes_.count(n.name)) {
             add(Message::FuncUndefined, n, {{"name", n.name}});
+        }
+    }
+
+    static std::string statement_word(const Node& n)
+    {
+        switch (n.kind) {
+        case K::Parameters: return "PARAMETERS";
+        case K::Local: return "LOCAL";
+        case K::Public: return "PUBLIC";
+        case K::Print: return "?";
+        case K::If: return "IF";
+        case K::ForEach: case K::For: return "FOR";
+        case K::While: return "WHILE";
+        case K::Walk: return "WALK";
+        case K::Using: return "USING";
+        case K::Open: return "OPEN TABLES";
+        case K::Try: return "TRY";
+        case K::Transaction: return "TRANSACTION";
+        case K::Return: return "RETURN";
+        case K::Exit: return "EXIT";
+        case K::Continue: return "CONTINUE";
+        case K::Throw: return "THROW";
+        case K::Do: return "DO";
+        case K::Sql: return "SQL";
+        case K::Assign: return "=";
+        default: return label(*n.kids[0]);
         }
     }
 
@@ -319,6 +416,7 @@ private:
             auto variable = std::make_unique<Node>();
             variable->kind = K::Name;
             variable->line = line;
+            variable->file = n.file;
             while (i + 1 < s.size() && (letter(s[i + 1]) || (s[i + 1] >= '0' && s[i + 1] <= '9'))) {
                 const char c = s[++i];
                 variable->name += c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
@@ -343,10 +441,10 @@ bool is_builtin_name(const std::string& name)
            find_function_signature(name) || name == "CAST" || name == "EXTRACT";
 }
 
-Checked check(Node& program)
+Checked check(Node& program, const std::vector<std::string>& files)
 {
     Checked out;
-    Checker(program, out).run();
+    Checker(program, files, out).run();
     return out;
 }
 

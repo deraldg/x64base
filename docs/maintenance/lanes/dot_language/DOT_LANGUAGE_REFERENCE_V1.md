@@ -256,7 +256,8 @@ start with one set of NULL rules in its expressions and its queries.
 
 - **DL30 [inherited]** Arrays are one-based, hold any kinds, and are shared:
   after `b = a`, both names mean the same array. `a[2, 3]` is `a[2][3]`. An
-  array may not contain itself (`ARRAY_CYCLE`).
+  array may not contain itself (`ARRAY_CYCLE`). `a.Count` is how many elements
+  it has, and cannot be set [new].
 - **DL31 [inherited]** `=` on two arrays compares their contents.
 - **DL32 [new]** Objects are shared like arrays. `=` on two objects asks whether
   they are the same object.
@@ -379,19 +380,40 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL59 [new]** `THIS` and `SUPER` outside a class are `DOT_CONTEXT`.
 - **DL60 [new]** A missing member is `DOT_MEMBER`. Any member of NULL is
   `DOT_NULL_OBJECT`.
+- **DL110 [new]** In a class and its parents, one name is one kind of member.
+  Two members of one name in a class, or a method named like a parent's `DATA`,
+  are `FUNC_NAME_CONFLICT`. A class may give a parent's `DATA` another starting
+  value, and replace its `PROPERTY`. The starting values are worked out parents
+  first. `SUPER` stands only before a method call: alone it is `DOT_SYNTAX`.
+- **DL111 [new]** An object that a program got from another program runs the code
+  of the program that defines its class, also after that program has ended. Its
+  globals are NULL by then (DL104). An object is freed when no program can reach
+  it, also when objects point at each other in a circle.
 
 ### Row classes: FOR TABLE
 
 - **DL61 [brief]** The class takes its fields, types, key, defaults and rules
   from the table. A `DATA`, `PROPERTY` or `METHOD` with the name of a field is
-  `DOT_FIELD_CLASH`, found when the class first meets the table [new].
+  `DOT_FIELD_CLASH`, found when the class first meets the table [new]. The key is
+  the declared primary key; a table without one is `DOT_TABLE_NO_KEY` [new]. Such a
+  class has no `INIT` (`DOT_CONTEXT`) and no `INHERITS Workspace`
+  (`DOT_CLASS_PARENT`), and `Student()` is `DOT_CONTEXT`: rows come from DL62 [new].
 - **DL62 [new]** The class itself answers `Find(key)`, which gives a row or
   NULL, `All()`, which gives a result in key order, and `New()`, which gives an
-  empty row with its defaults.
+  empty row with its defaults. A key of several fields is given in their order,
+  `Find(2026, "A")`, and a value of another kind than the field is `DOT_TYPE`. Text
+  keys are compared as `=` compares them in Dot, so `"a"` does not find `"A"`.
 - **DL63 [new]** A row object is a copy. Assigning to a field changes the copy,
   and `Save()` writes it. `Save()` and `Delete()` meet the same rules as every
   other program. If someone changed the row since it was read, `Save()` refuses
-  with `DOT_ROW_CHANGED`.
+  with `DOT_ROW_CHANGED`. The row is locked first, then compared with what was read,
+  then written, so no change by another program is lost in between, and a refused
+  `Save()` has written nothing. After `Save()` the object shows what is stored, with
+  the number the table gave a new row. `Save()` writes the fields that changed and no
+  others. A row that another program is using at that moment is `SQL_HYT00` or
+  `SQL_40001`: try again. `Delete()` before the first `Save()` is `DOT_CONTEXT`, and a
+  deleted row can be neither saved nor deleted again (`DOT_ROW_CHANGED`). A `Save` or
+  `Delete` method of the class calls the built-in one with `SUPER.Save()`.
 - **DL64 [new]** The table is the one of that name in the current workspace. If
   it is not open there, Dot opens it and closes it when that block or program
   ends.
@@ -423,13 +445,20 @@ DOT: <file>:<line>: error <id>: <message>
   however the block is left.
 - **DL71 [brief]** `USING WORKSPACE c = Campus()` does the same with a workspace
   class and opens its `TABLES`. Inside the block `c`, or `Term` above, is the
-  workspace object.
+  workspace object. `TABLES` of a parent class are opened first, and then the
+  starting values are worked out and `INIT` runs, in the new workspace [new].
+  `TABLES` in a class that does not inherit from `Workspace` is `DOT_CONTEXT`, and
+  a program cannot define a class `Workspace` itself [new].
 - **DL72 [new]** A workspace class can be made only in a `USING` line
   (`DOT_CONTEXT`), so none can be left open by accident.
 - **DL73 [brief]** Tables are reached by name, `c.Tables("STUDENTS")`, never by
-  a work area number. After the workspace closes, the workspace object and its
+  a work area number. One that is not open there is `DOT_TABLE_NOT_OPEN` [new].
+  `c.Name` is the name of the workspace, and it and `Tables` are also there for
+  `Term`, unless a class has members of its own with these names [new]. After the workspace closes, the workspace object and its
   table objects give `DOT_CLOSED`.
 - **DL74 [new]** A method of a workspace class runs in its own workspace.
+  So do its properties. The caller is back in its own workspace, folders and work
+  area afterwards, also after an error.
 - **DL75 [new]** `OPEN TABLES` is allowed only inside `USING` (`DOT_CONTEXT`).
 - **DL76 [brief]** Workspaces nest up to 32 deep, the engine's limit. One more is
   `DOT_WORKSPACE_LIMIT`.
@@ -440,7 +469,11 @@ DOT: <file>:<line>: error <id>: <message>
 ## 12. Trees and WALK
 
 - **DL77 [brief]** `TREE KEY PART_ID PARENT PARENT_ID` says that each row names
-  its parent. A row whose parent is NULL, blank or zero is a root [new].
+  its parent. A row whose parent is NULL, blank or zero is a root [new]. `TREE`
+  belongs in a class over a table, once, and its subclasses inherit it. The key
+  may be any column, and need not be the primary key. Key and parent columns hold
+  the same kind of value, else `DOT_TYPE`; a column that is not there is
+  `DOT_MEMBER`. Keys compare as in DL19, so `a` and `A` are two keys.
 - **DL78 [new]** `TREE KEY PART_ID LINK BOM PARENT PARENT_ID CHILD CHILD_ID
   QUANTITY QTY` says that the parent and child pairs are rows of the table
   `BOM`. The brief asks for shared parts but gives no way to write them.
@@ -460,16 +493,25 @@ DOT: <file>:<line>: error <id>: <message>
 | `p.Row` | The plain row, for a field whose name is in this list |
 
 - **DL80 [brief]** A row used twice is visited twice, each time with its own
-  parent, path and quantity.
+  parent, path and quantity. In one walk it is one object, so a change made at
+  the first visit is there at the second [new].
 - **DL81 [brief]** A row that is its own ancestor is `TREE_LOOP`. With `NOCYCLE`
   it is not visited again, and the row above it has `LoopSkipped` set.
 - **DL82 [brief]** `DEPTH FIRST` is the default. `ORDER BY` sorts the children
-  of each parent. Without it, children come in key order [new].
+  of each parent, by columns of the table, NULL first, and equal ones in key
+  order. Without it, children come in key order [new]. `WALK` reads the rows below
+  `x` when it starts, so a row that is moved or added during the walk does not
+  change its course, and saving a visit whose row someone changed since is
+  `DOT_ROW_CHANGED` [new].
 - **DL83 [brief]** A walk that would go deeper than the limit stops with
-  `TREE_DEPTH`. The limit is a build vector; the proposed default is 1,000 [new].
+  `TREE_DEPTH`. The limit is the build vector `DOTTALK_DOT_MAX_TREE_DEPTH`, 1,000
+  by default [new].
   Workspaces keep their own limit of 32 and relations of 24.
 - **DL84 [new]** `Children()` of a row gives visits too, so a recursive method
-  can read `p.Quantity`. A loop in the data then ends in `FUNC_DEPTH`.
+  can read `p.Quantity`. A loop in the data then ends in `FUNC_DEPTH`. Each call
+  reads the table, so on a large table give the parent column an index, or use
+  `WALK`, which needs at most a few reads. A class with `TREE` has no other member
+  named `Children`.
 
 ## 13. Transactions
 
@@ -529,6 +571,9 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL99 [new]** `REQUIRE "campus.prg"` loads the functions and classes of
   another Dot file. That file may contain definitions only (`DOT_CONTEXT`). Each
   file is loaded once, and two definitions of one name are `FUNC_NAME_CONFLICT`.
+  It is found as `DO` finds one, from the folder of the file that requires it. It
+  sees the globals of the program, but not the variables at the top of another
+  file. Its errors carry its own name and line.
 
 ## 15. For the owner
 
@@ -551,6 +596,7 @@ DOT: <file>:<line>: error <id>: <message>
 | 3 | Scope of variables | Ruled: "strict variable scoping like in c or pascal", "with a loosy goosy global policy" (DL33 to DL36, DL101 to DL104). "yes" to functions reading a variable declared at the top of the file. Globals are not shared with DotScript or the dot prompt (DL104). The word `PUBLIC` is a proposal |
 | 4 | Who changes an object's `DATA` | Ruled: only its own methods (DL56) |
 | 5 | How `?` prints a date | Ruled: an option, by preference (DL105). The order is a proposal |
+| 6 | How a program asks for the length of an array | Proposal, built: `a.Count`, as a result has (DL30) |
 
 ### The first engine change is the first line (AIF-224)
 
@@ -562,21 +608,28 @@ a `.prg` is checked.
 
 ### What runs in the engine today (AIF-224)
 
-| Part of build step 3 | State |
+| Part | State |
 | --- | --- |
 | The language by itself: variables, functions, loops, arrays, dates, NULL, `TRY`, built-ins, globals | Runs |
 | `QUERY`, `FOR EACH` over a result, `USING WORKSPACE`, `OPEN TABLES` | Runs |
 | `DO ... WITH`, `PARAMETERS`, and errors that cross to and from DotScript | Runs |
+| Classes with one parent, `DATA`, `PROPERTY`, methods, `SUPER`, and `REQUIRE` | Runs |
+| Workspace classes: `INHERITS Workspace`, `TABLES`, `USING WORKSPACE c = Campus()`, `c.Tables(...)` | Runs |
+| Row classes: `FOR TABLE`, with `Find`, `All`, `New`, `Save` and `Delete` | Runs |
+| Trees: `TREE`, `WALK`, `Children()` | Runs |
+| `TRANSACTION`, and SQL statements that change data | Refused |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
 built yet is refused by the check with `DOT_NOT_BUILT`, and nothing in it runs.
 `?` prints a date in the built-in form of DL105, because the options above it
-are not in the engine yet. Three limits of queries today: every memo is copied,
-without the budget of DL68; `c.Tables(...)` is refused when it is reached,
-because table objects come with classes; and SQLSEL itself drops blanks at the
-start of a text that the select list works out, as in `SELECT UPPER(:name)`. The code is in `src/dot`; the engine core is not
-changed.
+are not in the engine yet. Two limits of queries today: every memo is copied,
+without the budget of DL68, and SQLSEL itself drops blanks at the
+start of a text that the select list works out, as in `SELECT UPPER(:name)`.
+Two limits of row classes today: `Find` and `Save` read the whole table unless its
+key has an index, and a build that traces indexes (`DOTTALK_INDEX_TRACE`, on unless
+it is set to 0) prints a line for every row saved to an indexed table.
+The code is in `src/dot`; the engine core is not changed.
 
 ## 16. Error ids
 
@@ -610,7 +663,7 @@ that raises them is built:
 | `DOT_MEMBER_AMBIGUOUS` | run | `More than one column is named {name}.` |
 | `DOT_NULL_OBJECT` | run | `{name} was asked of NULL.` |
 | `DOT_READ_ONLY` | run | `{name} cannot be changed.` |
-| `DOT_ROW_CHANGED` | run | `The row of {table} was changed by someone else after it was read.` |
+| `DOT_ROW_CHANGED` | run | `This row of {table} was changed or deleted since it was read. Nothing was written.` |
 | `DOT_CLOSED` | run | `{name} belongs to a workspace that is closed.` |
 | `DOT_TXN_NESTED` | both | `A transaction is already open.` |
 | `DOT_CROSSING` | run | `{what} cannot be passed between Dot and DotScript.` |
@@ -624,6 +677,8 @@ that raises them is built:
 | `DOT_FILE_MISSING` | run | `There is no program or script {file}.` |
 | `DOT_FILE_RUNNING` | run | `{file} is running already and cannot start itself again.` |
 | `DOT_FILE_LIMIT` | run | `{file} cannot start: {limit} programs and scripts are running inside each other already.` |
+| `DOT_TABLE_NOT_OPEN` | run | `{table} is not open in workspace {name}.` |
+| `DOT_TABLE_NO_KEY` | run | `{table} has no primary key, and a class over a table needs one.` |
 | `DOT_NOT_BUILT` | check | `{word} is part of Dot, and this build does not include it yet.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
 | `TREE_DEPTH` | run | `The tree is deeper than the limit of {limit}.` |
@@ -687,3 +742,11 @@ copied.
   code of an SQL error in DL53, and four error ids.
 - 2027-01-01 PT: added while building `DO`: three error ids, and the details in
   DL91, DL93, DL94, DL97 and DL98.
+- 2027-01-01 PT: added while building plain classes: DL110 and DL111, and how
+  `REQUIRE` finds a file in DL99.
+- 2027-01-01 PT: added while building workspace classes: `DOT_TABLE_NOT_OPEN`, and
+  details in DL71, DL73 and DL74.
+- 2027-01-01 PT: added while building row classes: `DOT_TABLE_NO_KEY`, the text of
+  `DOT_ROW_CHANGED`, and details in DL61, DL62 and DL63.
+- 2027-01-01 PT: added while building trees: details in DL77, DL80, DL82, DL83 and
+  DL84, and `Count` of an array in DL30.

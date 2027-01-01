@@ -55,7 +55,7 @@ struct Array {
     explicit Array(std::vector<Value> v) : items(std::move(v)) {}
     Array(const Array&) = delete;
     Array& operator=(const Array&) = delete;
-    ~Array();   // without recursion, however deep the arrays are nested
+    ~Array();
 };
 
 class Object {
@@ -68,7 +68,12 @@ public:
     // What FOR EACH goes through. item() is false after the last one.
     virtual bool is_list() const { return false; }
     virtual bool item(std::size_t, Value&) const { return false; }
+    // Moves the values it holds to `out`, when it goes away.
+    virtual void hand_over(std::vector<Value>&) {}
 };
+
+// Lets go of values without recursion, however deep arrays and objects are nested.
+void let_go(std::vector<Value> values);
 
 inline bool is_null(const Value& v) { return v.index() == 0; }
 inline bool is_number(const Value& v) { return std::holds_alternative<Exact>(v) || std::holds_alternative<double>(v); }
