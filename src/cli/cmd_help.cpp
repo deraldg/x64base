@@ -255,7 +255,9 @@ inline void show_ed_pointers(const edref::Item& topic)
         const std::string data_root = "dottalkpp/data/";
         out() << "\nRun it\n    DOTSCRIPT "
               << (script.rfind(data_root, 0) == 0 ? script.substr(data_root.size()) : script)
-              << "\n";
+              << "\n"
+              << "    The shell also reports its own steps, such as VAR stored: or ENDLOOP:.\n"
+              << "    Skip those lines. The answers are the ones under \"You should see\".\n";
     }
 
     bool heading = false;

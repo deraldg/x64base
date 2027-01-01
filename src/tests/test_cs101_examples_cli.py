@@ -112,8 +112,11 @@ def main():
         if got != want:
             faults.append(f"the page says {want}\n      the run says {got}")
         faults += [f"not printed, but worked out here: {a}" for a in WORKED_OUT.get(topic, ["?"]) if a not in got]
-        if command not in run(program, [f"HELP /ED {topic}"]):
+        page = run(program, [f"HELP /ED {topic}"])
+        if command not in page:
             faults.append("HELP does not show how to run it")
+        if "such as VAR stored:" not in page:
+            faults.append("HELP does not say that the shell prints lines of its own")
         concept = e["prereq"].split(",")[0].strip()
         if f"HELP /ED {topic}" not in run(program, [f"HELP /ED {concept}"]):
             faults.append(f"HELP /ED {concept} does not point to it")
