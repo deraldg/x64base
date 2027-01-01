@@ -379,6 +379,15 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL59 [new]** `THIS` and `SUPER` outside a class are `DOT_CONTEXT`.
 - **DL60 [new]** A missing member is `DOT_MEMBER`. Any member of NULL is
   `DOT_NULL_OBJECT`.
+- **DL110 [new]** In a class and its parents, one name is one kind of member.
+  Two members of one name in a class, or a method named like a parent's `DATA`,
+  are `FUNC_NAME_CONFLICT`. A class may give a parent's `DATA` another starting
+  value, and replace its `PROPERTY`. The starting values are worked out parents
+  first. `SUPER` stands only before a method call: alone it is `DOT_SYNTAX`.
+- **DL111 [new]** An object that a program got from another program runs the code
+  of the program that defines its class, also after that program has ended. Its
+  globals are NULL by then (DL104). An object is freed when no program can reach
+  it, also when objects point at each other in a circle.
 
 ### Row classes: FOR TABLE
 
@@ -529,6 +538,9 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL99 [new]** `REQUIRE "campus.prg"` loads the functions and classes of
   another Dot file. That file may contain definitions only (`DOT_CONTEXT`). Each
   file is loaded once, and two definitions of one name are `FUNC_NAME_CONFLICT`.
+  It is found as `DO` finds one, from the folder of the file that requires it. It
+  sees the globals of the program, but not the variables at the top of another
+  file. Its errors carry its own name and line.
 
 ## 15. For the owner
 
@@ -562,11 +574,14 @@ a `.prg` is checked.
 
 ### What runs in the engine today (AIF-224)
 
-| Part of build step 3 | State |
+| Part | State |
 | --- | --- |
 | The language by itself: variables, functions, loops, arrays, dates, NULL, `TRY`, built-ins, globals | Runs |
 | `QUERY`, `FOR EACH` over a result, `USING WORKSPACE`, `OPEN TABLES` | Runs |
 | `DO ... WITH`, `PARAMETERS`, and errors that cross to and from DotScript | Runs |
+| Classes with one parent, `DATA`, `PROPERTY`, methods, `SUPER`, and `REQUIRE` | Runs |
+| Classes over a workspace or a table (`INHERITS Workspace`, `TABLES`, `FOR TABLE`, `TREE`) | Refused |
+| `WALK`, `TRANSACTION` | Refused |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
@@ -574,7 +589,7 @@ built yet is refused by the check with `DOT_NOT_BUILT`, and nothing in it runs.
 `?` prints a date in the built-in form of DL105, because the options above it
 are not in the engine yet. Three limits of queries today: every memo is copied,
 without the budget of DL68; `c.Tables(...)` is refused when it is reached,
-because table objects come with classes; and SQLSEL itself drops blanks at the
+because table objects come with row classes; and SQLSEL itself drops blanks at the
 start of a text that the select list works out, as in `SELECT UPPER(:name)`. The code is in `src/dot`; the engine core is not
 changed.
 
@@ -687,3 +702,5 @@ copied.
   code of an SQL error in DL53, and four error ids.
 - 2027-01-01 PT: added while building `DO`: three error ids, and the details in
   DL91, DL93, DL94, DL97 and DL98.
+- 2027-01-01 PT: added while building plain classes: DL110 and DL111, and how
+  `REQUIRE` finds a file in DL99.

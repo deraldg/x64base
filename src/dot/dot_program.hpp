@@ -30,6 +30,10 @@ bool run_file(const std::filesystem::path& file, const std::vector<dottalk::arra
 // Of several errors in the file, that is the first.
 void run_called_file(const std::filesystem::path& file, std::vector<Value> values);
 
+// The file of a REQUIRE line in `from`, found as DO finds one. Empty: there is none.
+// It is in cmd_dotscript.cpp too.
+std::filesystem::path find_required(const std::string& spec, const std::filesystem::path& from);
+
 // DO in a Dot program. It is in cmd_dotscript.cpp, with the DO of DotScript.
 void run_do(const std::string& spec, bool with, std::vector<Value> values);
 

@@ -238,7 +238,7 @@ const std::set<std::string> kReserved = {
 
 class Parser {
 public:
-    explicit Parser(std::vector<Token> tokens) : tokens_(std::move(tokens)) {}
+    Parser(std::vector<Token> tokens, int file) : tokens_(std::move(tokens)), file_(file) {}
 
     NodeRef program()
     {
@@ -267,6 +267,7 @@ public:
 
 private:
     std::vector<Token> tokens_;
+    int file_;
     std::size_t at_ = 0;
     int depth_ = 0;
 
@@ -305,6 +306,7 @@ private:
         NodeRef n = std::make_unique<Node>();
         n->kind = kind;
         n->line = now().line;
+        n->file = file_;
         return n;
     }
     NodeRef wrap(K kind, NodeRef kid) const
@@ -312,6 +314,7 @@ private:
         NodeRef n = std::make_unique<Node>();
         n->kind = kind;
         n->line = kid->line;
+        n->file = file_;
         n->kids.push_back(std::move(kid));
         return n;
     }
@@ -349,8 +352,9 @@ private:
                 if (member->kind == K::Property || is("=")) { need("="); member->kids.push_back(expr()); }
                 n->kids.push_back(std::move(member));
             } else if (take("TABLES")) {
-                do word(); while (take(","));
+                do n->tables.push_back(word()); while (take(","));
             } else if (take("TREE")) {
+                n->tree = true;
                 need("KEY");
                 word();
                 if (take("LINK")) {
@@ -705,11 +709,11 @@ private:
 
 } // namespace
 
-NodeRef parse(const std::string& source)
+NodeRef parse(const std::string& source, int file)
 {
     std::vector<Token> tokens = Lexer(source).run();
     check_blocks(tokens);
-    return Parser(std::move(tokens)).program();
+    return Parser(std::move(tokens), file).program();
 }
 
 } // namespace dottalk::dot
