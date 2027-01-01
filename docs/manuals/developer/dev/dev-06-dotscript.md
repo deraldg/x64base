@@ -53,7 +53,7 @@ Every other `.prg` runs as DotScript.
 
 Only a build of the DEVELOPMENT product includes Dot, and so far only a first
 part of it: the language, queries, temporary workspaces, `DO`, and classes,
-also over a workspace but not yet over a table. There the whole file is checked and then run. An error prints as `DOT: <file>:<line>: error <id>:
+also over a workspace and over a table. Trees and transactions are not in it yet. There the whole file is checked and then run. An error prints as `DOT: <file>:<line>: error <id>:
 <message>` and sets the error state, so `STOP_ON_ERROR` in a calling script sees
 it. Every other build refuses the file with `DOT_NOT_AVAILABLE` and runs nothing
 in it. The code is in `src/dot`, the rules are in

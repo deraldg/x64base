@@ -393,14 +393,26 @@ DOT: <file>:<line>: error <id>: <message>
 
 - **DL61 [brief]** The class takes its fields, types, key, defaults and rules
   from the table. A `DATA`, `PROPERTY` or `METHOD` with the name of a field is
-  `DOT_FIELD_CLASH`, found when the class first meets the table [new].
+  `DOT_FIELD_CLASH`, found when the class first meets the table [new]. The key is
+  the declared primary key; a table without one is `DOT_TABLE_NO_KEY` [new]. Such a
+  class has no `INIT` (`DOT_CONTEXT`) and no `INHERITS Workspace`
+  (`DOT_CLASS_PARENT`), and `Student()` is `DOT_CONTEXT`: rows come from DL62 [new].
 - **DL62 [new]** The class itself answers `Find(key)`, which gives a row or
   NULL, `All()`, which gives a result in key order, and `New()`, which gives an
-  empty row with its defaults.
+  empty row with its defaults. A key of several fields is given in their order,
+  `Find(2026, "A")`, and a value of another kind than the field is `DOT_TYPE`. Text
+  keys are compared as `=` compares them in Dot, so `"a"` does not find `"A"`.
 - **DL63 [new]** A row object is a copy. Assigning to a field changes the copy,
   and `Save()` writes it. `Save()` and `Delete()` meet the same rules as every
   other program. If someone changed the row since it was read, `Save()` refuses
-  with `DOT_ROW_CHANGED`.
+  with `DOT_ROW_CHANGED`. The row is locked first, then compared with what was read,
+  then written, so no change by another program is lost in between, and a refused
+  `Save()` has written nothing. After `Save()` the object shows what is stored, with
+  the number the table gave a new row. `Save()` writes the fields that changed and no
+  others. A row that another program is using at that moment is `SQL_HYT00` or
+  `SQL_40001`: try again. `Delete()` before the first `Save()` is `DOT_CONTEXT`, and a
+  deleted row can be neither saved nor deleted again (`DOT_ROW_CHANGED`). A `Save` or
+  `Delete` method of the class calls the built-in one with `SUPER.Save()`.
 - **DL64 [new]** The table is the one of that name in the current workspace. If
   it is not open there, Dot opens it and closes it when that block or program
   ends.
@@ -588,8 +600,8 @@ a `.prg` is checked.
 | `DO ... WITH`, `PARAMETERS`, and errors that cross to and from DotScript | Runs |
 | Classes with one parent, `DATA`, `PROPERTY`, methods, `SUPER`, and `REQUIRE` | Runs |
 | Workspace classes: `INHERITS Workspace`, `TABLES`, `USING WORKSPACE c = Campus()`, `c.Tables(...)` | Runs |
-| Classes over a table: `FOR TABLE`, `TREE` | Refused |
-| `WALK`, `TRANSACTION` | Refused |
+| Row classes: `FOR TABLE`, with `Find`, `All`, `New`, `Save` and `Delete` | Runs |
+| `TREE`, `WALK`, `TRANSACTION` | Refused |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
@@ -598,6 +610,9 @@ built yet is refused by the check with `DOT_NOT_BUILT`, and nothing in it runs.
 are not in the engine yet. Two limits of queries today: every memo is copied,
 without the budget of DL68, and SQLSEL itself drops blanks at the
 start of a text that the select list works out, as in `SELECT UPPER(:name)`.
+Two limits of row classes today: `Find` and `Save` read the whole table unless its
+key has an index, and a build that traces indexes (`DOTTALK_INDEX_TRACE`, on unless
+it is set to 0) prints a line for every row saved to an indexed table.
 The code is in `src/dot`; the engine core is not changed.
 
 ## 16. Error ids
@@ -632,7 +647,7 @@ that raises them is built:
 | `DOT_MEMBER_AMBIGUOUS` | run | `More than one column is named {name}.` |
 | `DOT_NULL_OBJECT` | run | `{name} was asked of NULL.` |
 | `DOT_READ_ONLY` | run | `{name} cannot be changed.` |
-| `DOT_ROW_CHANGED` | run | `The row of {table} was changed by someone else after it was read.` |
+| `DOT_ROW_CHANGED` | run | `This row of {table} was changed or deleted since it was read. Nothing was written.` |
 | `DOT_CLOSED` | run | `{name} belongs to a workspace that is closed.` |
 | `DOT_TXN_NESTED` | both | `A transaction is already open.` |
 | `DOT_CROSSING` | run | `{what} cannot be passed between Dot and DotScript.` |
@@ -647,6 +662,7 @@ that raises them is built:
 | `DOT_FILE_RUNNING` | run | `{file} is running already and cannot start itself again.` |
 | `DOT_FILE_LIMIT` | run | `{file} cannot start: {limit} programs and scripts are running inside each other already.` |
 | `DOT_TABLE_NOT_OPEN` | run | `{table} is not open in workspace {name}.` |
+| `DOT_TABLE_NO_KEY` | run | `{table} has no primary key, and a class over a table needs one.` |
 | `DOT_NOT_BUILT` | check | `{word} is part of Dot, and this build does not include it yet.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
 | `TREE_DEPTH` | run | `The tree is deeper than the limit of {limit}.` |
@@ -714,3 +730,5 @@ copied.
   `REQUIRE` finds a file in DL99.
 - 2027-01-01 PT: added while building workspace classes: `DOT_TABLE_NOT_OPEN`, and
   details in DL71, DL73 and DL74.
+- 2027-01-01 PT: added while building row classes: `DOT_TABLE_NO_KEY`, the text of
+  `DOT_ROW_CHANGED`, and details in DL61, DL62 and DL63.

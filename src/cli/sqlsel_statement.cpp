@@ -12905,6 +12905,10 @@ StatementResult*& current_dml_result() noexcept {
 
 std::ostream& dml_out();   // WM-3e-3: the context's console, defined below
 
+// dml_result: where the CLI's lines go instead of the screen, and the caller's question.
+thread_local std::ostream* g_dml_sink = nullptr;
+thread_local const std::function<std::string()>* g_dml_objection = nullptr;
+
 class DmlMessage {
     DiagnosticCode code_;
     DiagnosticSeverity severity_;
@@ -13208,7 +13212,7 @@ SqlTransactionState& sql_transaction_state() {
 // WM-3e-3: the four places the DML path used to reach the CLI directly.
 std::ostream& dml_out() {
     DmlContext& context = current_dml_context();
-    if (context.cli) return std::cout;
+    if (context.cli) return g_dml_sink ? *g_dml_sink : std::cout;
     if (context.out) return *context.out;
     static thread_local std::ostringstream discard;
     discard.str(std::string{});
@@ -13406,7 +13410,7 @@ void rollback_sql_transaction(const char* reason = nullptr) {
         DmlContext& context = current_dml_context();
         const auto focus = context.cli ? context.cli->focus_area(*m.area) : nullptr;
         cli::rollback::Outcome discarded;
-        cli::rollback::rollback_slot(m.area0, discarded, context.cli ? nullptr : context.out);
+        cli::rollback::rollback_slot(m.area0, discarded, context.cli ? g_dml_sink : context.out);
         dottalk::table::settle_new_row(*m.area, m.area0);
     }
     release_sql_transaction(true);
@@ -13710,7 +13714,7 @@ bool commit_sql_transaction(std::string& error,
     }
     cli::commit::CommitOptions options;
     options.index_txn = context.cli ? context.cli->index_txn() : context.maintain_indexes;
-    options.out       = context.cli ? nullptr : context.out;
+    options.out       = context.cli ? g_dml_sink : context.out;
     const cli::commit::GroupCommitResult result =
         cli::commit::commit_group(group, options);
 
@@ -14423,6 +14427,15 @@ bool refuse_if_stopped(const char* verb, bool implicit_scope) {
     return true;
 }
 
+// dml_result's question, asked with the rows locked and nothing staged yet.
+bool refuse_if_objected(const char* verb, bool implicit_scope, const std::vector<PendingDmlRow>& changes) {
+    if (!g_dml_objection || !*g_dml_objection || changes.empty()) return false;
+    const std::string why = (*g_dml_objection)();
+    if (why.empty()) return false;
+    refuse_locked_statement(verb, implicit_scope, why);
+    return true;
+}
+
 void refuse_staged_statement(const char* verb, bool implicit_scope, bool undone,
                              DiagnosticCode code, const std::string& error) {
     if (implicit_scope || !undone) rollback_sql_transaction(error.c_str());
@@ -14977,6 +14990,7 @@ bool execute_update_statement(const std::string& statement) {
             return true;
         }
     }
+    if (refuse_if_objected("UPDATE", implicit_scope, changes)) return true;
     // WM-10: memo texts become objects only now, after every value passed.
     if (!append_memo_objects(*table.area, changes, error, error_code)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
@@ -15078,6 +15092,7 @@ bool execute_delete_statement(const std::string& statement) {
             return true;
         }
     }
+    if (refuse_if_objected("DELETE", implicit_scope, changes)) return true;
     bool undone = false;
     if (!stage_dml_rows(*table.area, changes, error, undone)) {
         refuse_staged_statement("DELETE", implicit_scope, undone, error_code, error);
@@ -15380,8 +15395,10 @@ bool select_rows(const std::string& statement, QueryResult& out) {
 SelectResult select_result(const std::string& statement) {
     SelectResult out;
     struct Quiet {
+        QueryResult* wanted = g_rows_wanted;
+        bool was = g_quiet_select;   // dml_result's question may itself read rows
         explicit Quiet(QueryResult* to) { g_rows_wanted = to; g_quiet_select = true; }
-        ~Quiet() { g_rows_wanted = nullptr; g_quiet_select = false; }
+        ~Quiet() { g_rows_wanted = wanted; g_quiet_select = was; }
     };
     const Quiet quiet(&out.rows);
     const SqlCliMessages messages;
@@ -15582,6 +15599,26 @@ StatementResult execute_dml_statement(DmlContext& context, const std::string& st
 }
 
 #ifndef SQLSEL_CORE_ONLY
+StatementResult dml_result(const std::string& statement, const std::function<std::string()>& objection) {
+    std::ostringstream discard;
+    struct Scope {
+        std::ostream* sink = g_dml_sink;
+        const std::function<std::string()>* asked = g_dml_objection;
+        bool quiet = g_quiet_select;
+        DmlContext& context = current_dml_context();
+        DmlContext::CommitFailure failure = context.on_commit_failure;
+        ~Scope() { g_dml_sink = sink; g_dml_objection = asked; g_quiet_select = quiet; context.on_commit_failure = failure; }
+    } before;
+    // Nobody is at the keyboard to end a held autocommit, and the caller still has
+    // its values: a statement of its own that cannot commit is rolled back. Inside
+    // somebody's transaction the transaction stays theirs.
+    if (!transaction_active()) before.context.on_commit_failure = DmlContext::CommitFailure::RollBack;
+    g_dml_sink = &discard;
+    g_quiet_select = true;
+    g_dml_objection = &objection;
+    return execute_dml_statement(statement);
+}
+
 // SET VERBOSE (Derald ruling 2026-12-09): the CLI stays quiet about 01S07 by
 // default, because a printed note would change every script's transcript.
 // With SET VERBOSE ON it prints the notes the statement recorded, after its

@@ -11,12 +11,14 @@
 
 #include "dot/dot_builtin.hpp"
 #include "dot/dot_query.hpp"
+#include "dot/dot_table.hpp"
 #include "dot/dot_syntax.hpp"
 
 #include "cli/command_output.hpp"
 #include "cli/dot_program_header.hpp"
 #include "cli/dotscript_frames.hpp"
 #include "cli/dotscript_functions.hpp"
+#include "cli/sqlsel_statement.hpp"
 #include "xbase_error_codes.hpp"
 #include "xbase_error_context.hpp"
 
@@ -43,6 +45,7 @@ enum class Op {
     MakeArray, Index, StoreElement, Member, StoreMember, CallMember, CallValue,
     Call, CallBuiltin, Return,
     This, New, SetData, Init, Super, OfClass,   // OfClass: a member of a class itself
+    Find, All, NewRow, OwnRow,                  // a class over a table; OwnRow: SUPER.Save() and SUPER.Delete()
     Print, Throw,
     StartFor, TestFor, StepFor, StartEach, NextEach,
     Try, Query, Using, UsingClass, OpenTable, Do,
@@ -74,6 +77,7 @@ struct Class {
     int data = 0;
     bool workspace = false;            // it, or its first ancestor, inherits from Workspace
     std::vector<std::string> tables;   // opened with it, those of its parents first
+    std::string table;                 // FOR TABLE
     std::map<std::string, Member> members;
 };
 inline const Member* find_member(const Class& c, const std::string& name)
@@ -150,6 +154,7 @@ private:
         }
         else if (!n.names.empty()) c.workspace = true;   // the check lets only Workspace be no class here
         c.tables.insert(c.tables.end(), n.tables.begin(), n.tables.end());
+        if (!n.text.empty()) c.table = n.text;
         c.name = c.title = n.name;
         for (std::size_t i = 1; i < c.title.size(); ++i)
             if (c.title[i] >= 'A' && c.title[i] <= 'Z') c.title[i] = static_cast<char>(c.title[i] - 'A' + 'a');
@@ -380,7 +385,14 @@ private:
     bool of_class(const Node& n)
     {
         if (n.kids[0]->kind != K::Name || n.kids[0]->space != Space::None) return false;
-        emit(Op::OfClass, classes_.at(n.kids[0]->name), name(n.name));
+        const int at = classes_.at(n.kids[0]->name);
+        if (n.kind == K::MethodCall && !out_.classes[static_cast<std::size_t>(at)].table.empty() &&
+            (n.name == "FIND" || n.name == "ALL" || n.name == "NEW")) {
+            values(n, 1);
+            emit(n.name == "FIND" ? Op::Find : n.name == "ALL" ? Op::All : Op::NewRow, at, count(n, 1));
+            return true;
+        }
+        emit(Op::OfClass, at, name(n.name));
         return true;
     }
 
@@ -433,6 +445,11 @@ private:
             if (n.kids[0]->kind == K::Super) {
                 const int parent = out_.classes[static_cast<std::size_t>(owner_)].parent;
                 const Member* m = parent < 0 ? nullptr : find_member(out_.classes[static_cast<std::size_t>(parent)], n.name);
+                if (!m && !out_.classes[static_cast<std::size_t>(owner_)].table.empty() && (n.name == "SAVE" || n.name == "DELETE")) {
+                    values(n, 1);
+                    emit(Op::OwnRow, name(n.name), count(n, 1));
+                    break;
+                }
                 if (!m || m->kind != K::Method) { emit(Op::OfClass, parent < 0 ? owner_ : parent, name(n.name)); break; }
                 values(n, 1);
                 emit(Op::Super, m->at, count(n, 1));
@@ -504,8 +521,30 @@ public:
     const Class& type;
     std::vector<Value> data;
     std::shared_ptr<WorkspaceObject> workspace;   // of a workspace class
+    TableRowRef row;                              // of a class over a table
 };
 using InstanceRef = std::shared_ptr<Instance>;
+
+// What All() gives. The machine makes an object of a row when it is asked for.
+class RowSet final : public Object {
+public:
+    RowSet(ModuleRef m, const Class& c, std::shared_ptr<TableRows> r) : module(std::move(m)), type(c), rows(std::move(r)) {}
+    std::string title() const override { return "Result"; }
+    Value get(const std::string& name) const override
+    {
+        if (name == "COUNT") return number(static_cast<long long>(size()));
+        if (name != "COLUMNS") return Object::get(name);
+        auto names = std::make_shared<Array>();
+        for (const auto& c : rows->layout->columns) names->items.push_back(c);
+        return names;
+    }
+    bool is_list() const override { return true; }
+    std::size_t size() const { return rows->rows.rows.size(); }
+
+    const ModuleRef module;
+    const Class& type;
+    const std::shared_ptr<TableRows> rows;
+};
 
 class Machine {
 public:
@@ -528,6 +567,8 @@ public:
         frames_.clear();
         let_go(std::move(stack_));
         empty(*module_);
+        if (!sqlsel::transaction_active())
+            for (auto at = opened_.rbegin(); at != opened_.rend(); ++at) cli::temporary_workspace::close_table(at->first, at->second);
         running_.erase(std::find(running_.begin(), running_.end(), this));
         if (running_.empty()) drop_unreachable();
     }
@@ -574,6 +615,7 @@ private:
     inline static thread_local std::vector<std::weak_ptr<Instance>> born_;
     inline static thread_local std::size_t look_at_ = 10000;   // so many call for drop_unreachable()
     std::vector<Block> blocks_;
+    std::vector<std::pair<std::uint64_t, std::string>> opened_;   // tables that a class opened, and their workspaces
     int line_ = 0;
 
     void leave_block()
@@ -682,6 +724,45 @@ private:
         enter(o->module, c.maker, arguments, o);
     }
 
+    // A class over a table uses the one of the current workspace, and opens it there
+    // for as long as the program runs (DL64).
+    const std::string& table_of(const Class& c)
+    {
+        namespace tw = cli::temporary_workspace;
+        if (!tw::has_table(tw::current(), c.table)) {
+            open_table(c.table);
+            opened_.emplace_back(tw::current(), c.table);
+        }
+        return c.table;
+    }
+
+    // Puts the object of a row on the stack, or NULL.
+    void push_row(const ModuleRef& module, const Class& c, TableRowRef row)
+    {
+        if (!row) { push({}); return; }
+        for (const auto& column : row->layout().columns)
+            if (c.members.count(column)) raise(Message::DotFieldClash, {{"name", column}, {"table", c.table}});
+        auto o = std::make_shared<Instance>(module, c);
+        o->row = std::move(row);
+        if (c.data == 0) { push(ObjectRef(std::move(o))); return; }
+        born_.push_back(o);
+        enter(module, c.maker, 0, o);
+    }
+
+    static void no_arguments(const std::string& name, int given)
+    {
+        if (given != 0) raise(Message::FuncParamCount, {{"name", name}, {"expected", "0"}, {"actual", std::to_string(given)}});
+    }
+
+    // Save() and Delete() of a row. The arguments are on the stack.
+    void own_row(const InstanceRef& o, const std::string& name, int arguments)
+    {
+        no_arguments(name, arguments);
+        (void)table_of(o->type);
+        if (name == "SAVE") o->row->save(); else o->row->remove();
+        push({});
+    }
+
     // Runs a member of `o`, found as `m`. The arguments are on the stack.
     void run_member(const InstanceRef& o, const Member& m, int arguments)
     {
@@ -768,6 +849,7 @@ private:
             const InstanceRef o = std::dynamic_pointer_cast<Instance>(std::get<ObjectRef>(v));
             if (!o) { push(owner.get(name(i.a))); break; }
             if (asks_workspace(*o, name(i.a))) { push(o->workspace->get(name(i.a))); break; }
+            if (const Value* field = o->row ? o->row->field(name(i.a)) : nullptr) { push(*field); break; }
             const Member* m = o->member(name(i.a));
             if (!m || m->kind == K::Method) o->missing(name(i.a));
             if (m->kind == K::Data) push(o->data[static_cast<std::size_t>(m->at)]);
@@ -781,6 +863,7 @@ private:
             auto* o = dynamic_cast<Instance*>(&target);
             if (!o) target.put(name(i.a));
             if (asks_workspace(*o, name(i.a))) raise(Message::DotReadOnly, {{"name", name(i.a)}});
+            if (o->row && o->row->field(name(i.a))) { o->row->set(name(i.a), std::move(v)); break; }
             const Member* m = o->member(name(i.a));
             if (!m || m->kind == K::Method) o->missing(name(i.a));
             if (m->kind != K::Data || o != frame.self.get()) raise(Message::DotReadOnly, {{"name", name(i.a)}});
@@ -792,6 +875,7 @@ private:
         case Op::New: {
             if (born_.size() >= look_at_) drop_unreachable();
             const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            if (!c.table.empty()) raise(Message::DotContext, {{"word", c.title + "()"}, {"context", message(Message::DotForTableClass)}});
             if (c.workspace) raise(Message::DotContext, {{"word", c.title + "()"}, {"context", message(Message::DotOutsideUsingLine)}});
             make(c, i.b, nullptr);
             break;
@@ -812,6 +896,25 @@ private:
             break;
         }
         case Op::Super: enter(frame.module, i.a, i.b, frame.self); break;
+        case Op::Find: {
+            const std::vector<Value> key = pop(i.b);
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            push_row(frame.module, c, find_row(table_of(c), key));
+            break;
+        }
+        case Op::NewRow: {
+            no_arguments("New", i.b);
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            push_row(frame.module, c, new_row(table_of(c)));
+            break;
+        }
+        case Op::All: {
+            no_arguments("All", i.b);
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            push(std::make_shared<RowSet>(frame.module, c, all_rows(table_of(c))));
+            break;
+        }
+        case Op::OwnRow: own_row(InstanceRef(frame.self), name(i.a), i.b); break;
         case Op::OfClass:
             raise(Message::DotMember, {{"kind", program().classes[static_cast<std::size_t>(i.a)].title}, {"name", name(i.b)}});
         case Op::CallMember: {
@@ -825,6 +928,12 @@ private:
                     break;
                 }
                 const Member* m = o->member(name(i.a));
+                if (!m && o->row && (name(i.a) == "SAVE" || name(i.a) == "DELETE")) {
+                    no_arguments(name(i.a), i.b);
+                    pop();
+                    own_row(o, name(i.a), 0);
+                    break;
+                }
                 if (!m || m->kind != K::Method) o->missing(name(i.a));
                 stack_.erase(stack_.end() - i.b - 1);
                 run_member(o, *m, i.b);
@@ -832,6 +941,10 @@ private:
             }
             const std::vector<Value> args = pop(i.b);
             const Value v = pop();
+            if (const auto set = std::dynamic_pointer_cast<RowSet>(std::get<ObjectRef>(v))) {
+                if (name(i.a) == "FIRST" && args.empty()) { push_row(set->module, set->type, set->size() ? set->rows->at(0) : nullptr); break; }
+                if (name(i.a) == "ROW" && args.size() == 1) { push_row(set->module, set->type, set->rows->at(position(args[0], set->size()))); break; }
+            }
             push(object(v, name(i.a)).call(name(i.a), args));
             break;
         }
@@ -900,6 +1013,11 @@ private:
             if (auto* a = std::get_if<ArrayRef>(&local(i.a))) {
                 if (at >= (*a)->items.size()) { jump(); break; }
                 item = (*a)->items[at];
+            } else if (const auto set = std::dynamic_pointer_cast<RowSet>(std::get<ObjectRef>(local(i.a)))) {
+                if (at >= set->size()) { jump(); break; }
+                next += 1;
+                push_row(set->module, set->type, set->rows->at(at));
+                break;
             } else if (!std::get<ObjectRef>(local(i.a))->item(at, item)) { jump(); break; }
             next += 1;
             push(std::move(item));
