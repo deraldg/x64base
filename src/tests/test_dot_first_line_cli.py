@@ -2,16 +2,19 @@
 # @dottalk.file v1
 # subsystem: tests
 # layer: test
-# owns: the CLI check that a .prg marked as a Dot program is refused
+# owns: the CLI check that the first line decides how a .prg runs
 # project: project.x64base.dotscript
 # lane: AIF-224
 # owner: member.derald
 # status: candidate
-# entry: python src/tests/test_dot_first_line_cli.py <dottalkpp program>
+# entry: python src/tests/test_dot_first_line_cli.py <dottalkpp program> [--dot]
 # invoked_by: ctest dottalkpp_dot_first_line_cli_test
-"""A .prg whose first line is DOT <version> is refused, and nothing in it runs (AIF-224).
+"""A .prg whose first line is DOT <version> is never run as DotScript (AIF-224).
 
-    python3 src/tests/test_dot_first_line_cli.py <dottalkpp program>
+    python3 src/tests/test_dot_first_line_cli.py <dottalkpp program> [--dot]
+
+A build without Dot refuses the file and runs nothing in it. Use --dot for a build
+with Dot, which runs it as Dot.
 """
 import os
 import re
@@ -41,6 +44,7 @@ UNMARKED = {"blank": "\nDOT 1.0", "after": "&& payroll\nDOT 1.0", "indent": " DO
 
 def main():
     engine = str(Path(sys.argv[1]).resolve())
+    with_dot = "--dot" in sys.argv[2:]
     total = failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp).resolve() / "data"
@@ -75,9 +79,15 @@ def main():
 
         for name, first in MARKED.items():
             put("m_" + name + ".prg", first, RAN)
-        check("every marked first line is refused", run(["DO m_" + n for n in MARKED]),
-              ["scripts/m_" + n + ".prg" + REFUSED for n in MARKED],
-              ["BODY-RAN", "Unknown command", "DOTSCRIPT: running"], len(MARKED))
+        if with_dot:
+            for name in MARKED:
+                right = ["DOT: m_other.prg:1: error DOT_VERSION: This engine runs DOT 1.0, not DOT 9.0."]
+                check("runs as Dot: " + name, run(["DO m_" + name]), right if name == "other" else ["BODY-RAN"],
+                      ["Unknown command", "DOTSCRIPT: running"] + ["BODY-RAN"] * (name == "other"), 0)
+        else:
+            check("every marked first line is refused", run(["DO m_" + n for n in MARKED]),
+                  ["scripts/m_" + n + ".prg" + REFUSED for n in MARKED],
+                  ["BODY-RAN", "Unknown command", "DOTSCRIPT: running"], len(MARKED))
 
         for name, first in UNMARKED.items():
             put("u_" + name + ".prg", first, '? "BODY" + "-' + name + '"')
@@ -91,14 +101,18 @@ def main():
 
         pay = put("pay.prg", "DOT 1.0", RAN)
         put("pay.dts", '? "OTHER" + "-RAN"')
+        want, ban, times = (["BODY-RAN"], [], 0) if with_dot else ([pay + REFUSED], ["BODY-RAN"], 1)
         check("a .dts of the same name does not run instead", run(["DO pay", "RUN pay", "DO pay.prg"]),
-              [pay + REFUSED], ["BODY-RAN", "OTHER-RAN"], 3)
+              want, [*ban, "OTHER-RAN"], 3 * times)
         check("DO WHICH still shows the file", run(["DO WHICH pay"]), ["Runs: " + pay], refusals=0)
-        check("TEST refuses it", run(["TEST " + pay]), [pay + REFUSED], ["BODY-RAN"], 1)
-
-        check("--script refuses it", run(args=["--script", pay]), [pay + REFUSED], ["BODY-RAN"], 1, 2)
+        check("TEST does the same", run(["TEST " + pay]), want, ban, times)
+        check("--script does the same", run(args=["--script", pay]), want, [*ban, "Unknown command"], times, 0 if with_dot else 2)
         check("--script still runs an unmarked .prg",
               run(args=["--script", (scripts / "u_none.prg").as_posix()]), ["BODY-none"], refusals=0)
+
+        if with_dot:
+            report(total, failed)
+            return 1 if failed else 0
 
         out = scripts / "pay.log"
         out.write_text("keep", encoding="utf-8")
@@ -113,8 +127,12 @@ def main():
         for lang, text in TRANSLATED.items():
             check("translated: " + lang, run(["SET LANGUAGE TO " + lang, "DO pay"]), [text], ["BODY-RAN"], 0)
 
-    print(f"{total - failed} of {total} cases passed")
+    report(total, failed)
     return 1 if failed else 0
+
+
+def report(total, failed):
+    print(f"{total - failed} of {total} cases passed")
 
 
 if __name__ == "__main__":

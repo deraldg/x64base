@@ -49,6 +49,9 @@ private:
     State* state_;
 };
 
+// How many DotScript calls are active now. Dot counts its own calls on top (AIF-224).
+std::size_t active_call_depth();
+
 // The file given to --script, for the shell loop's reader.
 void set_shell_script_file(const std::string& file);
 const std::string& shell_script_file();

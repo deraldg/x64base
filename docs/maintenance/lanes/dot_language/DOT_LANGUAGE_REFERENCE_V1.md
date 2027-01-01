@@ -1,8 +1,10 @@
 # Dot language reference, version 1 (draft)
 
-    status  : DRAFT FOR REVIEW. Design only; no engine code exists and nothing
-              here runs in x64base yet. Owner (member.derald), 2027-01-01,
-              6:24 AM PT: "go" for this reference and its test programs.
+    status  : DRAFT FOR REVIEW. Owner (member.derald), 2027-01-01: "go" for
+              this reference and its test programs (6:24 AM PT), and "yes" to
+              the first working slice, build step 3 (10:06 AM PT). Section 15
+              says which parts run in the engine. They run only in a build of
+              the DEVELOPMENT product.
     date    : 2027-01-01 (Pacific)
     author  : Claude (member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm), thread
               "Design the Dot programming language"
@@ -205,6 +207,7 @@ QUERY REQUIRE RETURN SUPER THIS THROW TRANSACTION TRUE TRY UPDATE USING WALK WHI
   other kind of quote.
 - **DL21 [new]** A date plus or minus a number is a date, in days. A date minus
   a date is a number. A date literal that is not a real date is `DOT_SYNTAX`.
+  A number with decimals, or a day outside the years 1 to 9999, is `DOT_RANGE`.
   Version 1 reads, compares and prints a date-time but does no arithmetic on it.
 - **DL22 [new]** `?` prints its values with one blank between them. `?` alone
   prints an empty line.
@@ -311,13 +314,21 @@ start with one set of NULL rules in its expressions and its queries.
 - **DL42 [inherited]** Built-in functions are those of DotScript. A program
   cannot redefine one (`FUNC_REDEFINE_BUILTIN`).
 - **DL43 [new]** Built-ins that read the current work area or the error flag are
-  refused with `FUNC_CALL_CONTEXT`: `RECNO`, `EOF`, `BOF`, `FOUND`, `DELETED`,
-  `RECCOUNT`, `ERROR_STATE` and `ERROR_GEN`. Dot has rows and `CATCH` instead.
+  refused with `DOT_CONTEXT`: `RECNO`, `EOF`, `BOF`, `FOUND`, `DELETED`,
+  `RECCOUNT`, `ISNULL`, `ERROR_STATE` and `ERROR_GEN`. Dot has rows, `IS NULL`
+  and `CATCH` instead.
+- **DL106 [new]** A built-in gives NULL when a value given to it is NULL.
+  `COALESCE`, `NVL`, `IFNULL` and `NULLIF` are the exceptions. The check counts
+  the values (`FUNC_PARAM_COUNT`). A value of a kind that the function does not
+  take is `DOT_TYPE`, and any other refusal by the function is `DOT_FUNCTION`.
 - **DL44 [brief]** 1,000 calls, 16 nested files and 64 nested DEFCMD runs are
   the limits, and calls in both languages count together. Call 1,001 is
   `FUNC_DEPTH`. Both languages therefore use one call stack and one script
-  count, those of DotScript (`include/cli/dotscript_frames.hpp`); Dot adds no
-  counter of its own [new].
+  count, those of DotScript (`include/cli/dotscript_frames.hpp`); Dot adds its
+  own open calls to DotScript's [new].
+- **DL107 [new]** Statements, brackets and signs may stand 64 deep inside each
+  other, and so may the links of one chain such as `a[1].b(2)`. Deeper is
+  `DOT_NESTING`, found by the check. A long sum or a long list is not deep.
 
 ## 7. Flow
 
@@ -528,16 +539,29 @@ DOT: <file>:<line>: error <id>: <message>
 Approved 2027-01-01. An engine without this check prints `Unknown command: DOT`
 for a marked file and then runs every following line as DotScript, and a line
 that is also a DotScript command acts. With the check, `DO`, `RUN`, `TEST` and
-`--script` refuse the file with `DOT_NOT_AVAILABLE` and run nothing in it. No
-build includes Dot yet, so every version gets that message; `DOT_VERSION` comes
-with the language. Only a `.prg` is checked. The approval covers this check and
-no other Dot code.
+`--script` refuse the file with `DOT_NOT_AVAILABLE` and run nothing in it. Only
+a `.prg` is checked.
+
+### What runs in the engine today (AIF-224)
+
+| Part of build step 3 | State |
+| --- | --- |
+| The language by itself: variables, functions, loops, arrays, dates, NULL, `TRY`, built-ins, globals | Runs |
+| `QUERY`, `FOR EACH` over a result, `USING WORKSPACE`, `OPEN TABLES` | Next |
+| `DO ... WITH`, `PARAMETERS`, and errors that cross to and from DotScript | After that |
+
+Only a build of the DEVELOPMENT product includes Dot; every other build refuses
+a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
+built yet is refused by the check with `DOT_NOT_BUILT`, and nothing in it runs.
+`?` prints a date in the built-in form of DL105, because the options above it
+are not in the engine yet. The code is in `src/dot`; the engine core is not
+changed.
 
 ## 16. Error ids
 
 Ids already in the catalog are reused as they are: `FUNC_DEPTH`,
 `FUNC_PARAM_COUNT`, `FUNC_UNDEFINED`, `FUNC_REDEFINE_BUILTIN`,
-`FUNC_NAME_CONFLICT`, `FUNC_CALL_CONTEXT`, `LOCAL_REDECLARED`,
+`FUNC_NAME_CONFLICT`, `LOCAL_REDECLARED`,
 `RETURN_OUTSIDE_FRAME`, `ARRAY_EXPECTED`, `ARRAY_INDEX_TYPE`,
 `ARRAY_INDEX_RANGE`, `ARRAY_INTERMEDIATE_TYPE` and `ARRAY_CYCLE`.
 
@@ -570,6 +594,9 @@ that raises them is built:
 | `DOT_TXN_NESTED` | both | `A transaction is already open.` |
 | `DOT_CROSSING` | run | `{what} cannot be passed between Dot and DotScript.` |
 | `DOT_THROWN` | run | `{text}` |
+| `DOT_FUNCTION` | run | `{name} failed: {reason}.` |
+| `DOT_NESTING` | check | `More than {limit} levels are nested inside each other.` |
+| `DOT_NOT_BUILT` | check | `{word} is part of Dot, and this build does not include it yet.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
 | `TREE_DEPTH` | run | `The tree is deeper than the limit of {limit}.` |
 
@@ -597,7 +624,8 @@ belongs to, its expected result and the rules it covers.
 `dot_model.py` is a small model of this reference in Python, with SQLite standing
 in for the SQL engine. It is a check on this document, not a version of Dot: it
 proves that the grammar parses the programs and that the rules give the expected
-results. It proves nothing about x64base.
+results. It proves nothing about x64base. ctest
+`dottalkpp_dot_programs_cli_test` runs the same programs in the engine.
 
 ```text
 python3 docs/maintenance/lanes/dot_language/conformance/dot_model.py
@@ -623,3 +651,7 @@ copied.
   3002 and 3008). It agreed with the rules it was asked about and found four
   gaps, now closed in DL44, DL96, DL98 and DL104.
 - 2027-01-01 PT: owner accepted DL17 and DL104 ("agree and accept al").
+- 2027-01-01 PT: changes found while building the first slice. DL43 uses
+  `DOT_CONTEXT`, because the text of `FUNC_CALL_CONTEXT` speaks of a user
+  function, and names `ISNULL`. DL21 says what a date plus 0.5 is. DL106 and
+  DL107 are new, with `DOT_FUNCTION`, `DOT_NESTING` and `DOT_NOT_BUILT`.

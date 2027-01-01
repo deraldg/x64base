@@ -64,7 +64,6 @@
 #include "cli/dotscript_functions.hpp"   // AIF-218
 #include "textio.hpp"
 #include "xbase_error_codes.hpp"
-#include "command_output.hpp"     // AIF-224
 #include "dot_program_header.hpp" // AIF-224
 #include <fstream>
 #include <sstream>
@@ -275,9 +274,10 @@ void cmd_TEST(DbArea& A, std::istringstream& in)
 
     fs::path scriptResolved = shell_resolve_script_path(scriptPath);
 
-    if (dottalk::dotprogram::is_dot_program(scriptResolved)) {   // AIF-224
-        cli::cmdout::emit_error(dottalk::helpdata::MessageId::DotNotAvailable,
-                                xbase::error::e_not_implemented(), {{"file", scriptResolved.string()}});
+    if (dottalk::dotprogram::is_dot_program(scriptResolved)) {   // AIF-224: DO runs it, or refuses it
+        std::string run = "DO \"" + scriptResolved.string() + "\"";
+        if (!logPath.empty() && logPath != "-") run += " OUT \"" + logPath + "\"";
+        shell_execute_line(current_shell_area_or(A), run);
         return;
     }
 

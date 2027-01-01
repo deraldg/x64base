@@ -11,9 +11,9 @@
 // Nothing comes before it, not even a blank line. Only a .prg can be a Dot program.
 // Rules DL1 to DL3: docs/maintenance/lanes/dot_language/DOT_LANGUAGE_REFERENCE_V1.md
 //
-// No build includes Dot yet, so DO, RUN, TEST and --script refuse every marked
-// file with DOT_NOT_AVAILABLE before its first line runs. Before this check they
-// printed "Unknown command: DOT" and ran the other lines as DotScript.
+// A build with DOTTALK_COMPONENT_DOT runs a marked file with src/dot. In every
+// other build DO, RUN, TEST and --script refuse it with DOT_NOT_AVAILABLE before
+// its first line runs. It never runs as DotScript.
 #pragma once
 
 #include <algorithm>

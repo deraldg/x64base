@@ -1,0 +1,572 @@
+// @dottalk.file v1
+// subsystem: dot
+// layer: helper
+// owns: compiling and running a checked Dot program
+// project: project.x64base.dotscript
+// lane: AIF-224
+// owner: member.derald
+// status: experimental
+
+#include "dot/dot_program.hpp"
+
+#include "dot/dot_builtin.hpp"
+#include "dot/dot_syntax.hpp"
+
+#include "cli/command_output.hpp"
+#include "cli/dotscript_frames.hpp"
+#include "cli/dotscript_functions.hpp"
+#include "xbase_error_codes.hpp"
+#include "xbase_error_context.hpp"
+
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <utility>
+
+namespace dottalk::dot {
+
+namespace {
+
+// The program becomes instructions for a small stack machine, so that a call
+// uses the heap and not the C++ stack: 1,000 calls are safe on a 1 MB stack.
+enum class Op {
+    Constant, Nothing, Load, Store, Drop,
+    Arithmetic, Negate, Check, Invert, Compare, IsNull, IsNotNull,
+    Decide, Combine,          // AND and OR: a is 1 for OR
+    Jump, Unless,
+    MakeArray, Index, StoreElement, Member, StoreMember, CallMember, CallValue,
+    Call, CallBuiltin, Return,
+    Print, Throw,
+    StartFor, TestFor, StepFor, StartEach, NextEach,
+    Try, EndTry
+};
+
+struct Instruction {
+    Op op;
+    int a = 0, b = 0;
+    int line = 0;
+    Space space = Space::None;
+};
+
+struct Routine {
+    std::string name;
+    int parameters = 0;
+    int slots = 0;
+    std::vector<Instruction> code;
+};
+
+struct Program {
+    std::vector<Routine> routines;      // the first is the top of the file
+    std::vector<Value> constants;
+    std::vector<std::string> names;
+    int file_slots = 0, global_slots = 0;
+};
+
+class Compiler {
+public:
+    Program run(const Node& program, const Checked& checked)
+    {
+        out_.file_slots = checked.file_slots;
+        out_.global_slots = checked.global_slots;
+        out_.routines.resize(1);
+        for (const auto& item : program.kids) {
+            if (item->kind != K::Function) continue;
+            index_[item->name] = static_cast<int>(out_.routines.size());
+            out_.routines.emplace_back();
+        }
+        begin(0, program, "");
+        for (const auto& item : program.kids) if (item->kind != K::Function) statement(*item);
+        emit(Op::Nothing);
+        emit(Op::Return);
+        for (const auto& item : program.kids) {
+            if (item->kind != K::Function) continue;
+            begin(index_[item->name], *item, item->name);
+            block(*item->kids[0]);
+            emit(Op::Nothing);
+            emit(Op::Return);
+        }
+        return std::move(out_);
+    }
+
+private:
+    struct Loop { std::vector<std::size_t> exits, continues; int tries; };
+
+    Program out_;
+    std::map<std::string, int> index_, name_index_;
+    Routine* now_ = nullptr;
+    std::vector<Loop> loops_;
+    int tries_ = 0, line_ = 0;
+
+    void begin(int index, const Node& n, const std::string& name)
+    {
+        now_ = &out_.routines[static_cast<std::size_t>(index)];
+        now_->name = name;
+        now_->parameters = static_cast<int>(n.names.size());
+        now_->slots = n.slots;
+        loops_.clear();
+        tries_ = 0;
+    }
+
+    std::size_t emit(Op op, int a = 0, int b = 0, Space space = Space::None)
+    {
+        now_->code.push_back({op, a, b, line_, space});
+        return now_->code.size() - 1;
+    }
+    int here() const { return static_cast<int>(now_->code.size()); }
+    void aim(std::size_t jump) { now_->code[jump].b = here(); }
+    int hidden(int count) { const int first = now_->slots; now_->slots += count; return first; }
+    int name(const std::string& s)
+    {
+        const auto [at, fresh] = name_index_.emplace(s, static_cast<int>(out_.names.size()));
+        if (fresh) out_.names.push_back(s);
+        return at->second;
+    }
+    void constant(Value v)
+    {
+        out_.constants.push_back(std::move(v));
+        emit(Op::Constant, static_cast<int>(out_.constants.size()) - 1);
+    }
+
+    void block(const Node& n) { for (const auto& kid : n.kids) statement(*kid); }
+    void values(const Node& n, std::size_t from = 0) { for (std::size_t i = from; i < n.kids.size(); ++i) value(*n.kids[i]); }
+    int count(const Node& n, std::size_t from = 0) const { return static_cast<int>(n.kids.size() - from); }
+
+    void finish_loop(int again)
+    {
+        for (std::size_t at : loops_.back().continues) now_->code[at].b = again;
+        for (std::size_t at : loops_.back().exits) aim(at);
+        loops_.pop_back();
+    }
+
+    void statement(const Node& n)
+    {
+        line_ = n.line;
+        switch (n.kind) {
+        case K::Local: case K::Public:
+            for (const auto& item : n.kids) {
+                if (n.kind == K::Public && item->kids.empty()) continue;
+                if (item->kids.empty()) emit(Op::Nothing); else value(*item->kids[0]);
+                emit(Op::Store, item->slot, 0, item->space);
+            }
+            break;
+        case K::Print: values(n); emit(Op::Print, count(n)); break;
+        case K::If: {
+            std::vector<std::size_t> done;
+            std::size_t i = 0;
+            for (; i + 1 < n.kids.size(); i += 2) {
+                line_ = n.kids[i]->line;
+                value(*n.kids[i]);
+                const std::size_t skip = emit(Op::Unless, name("IF"));
+                block(*n.kids[i + 1]);
+                done.push_back(emit(Op::Jump));
+                aim(skip);
+            }
+            if (i < n.kids.size()) block(*n.kids[i]);
+            for (std::size_t at : done) aim(at);
+            break;
+        }
+        case K::For: {
+            values_before_block(n);
+            if (n.kids.size() == 3) constant(number(1));
+            const int slot = hidden(3);
+            emit(Op::StartFor, slot);
+            const int test = here();
+            const std::size_t leave = emit(Op::TestFor, slot);
+            emit(Op::Store, n.slot, 0, Space::Local);
+            loop_body(n);
+            const int step = here();
+            line_ = n.line;
+            emit(Op::StepFor, slot);
+            emit(Op::Jump, 0, test);
+            aim(leave);
+            finish_loop(step);
+            break;
+        }
+        case K::ForEach: {
+            values_before_block(n);
+            const int slot = hidden(2);
+            emit(Op::StartEach, slot);
+            const int test = here();
+            const std::size_t leave = emit(Op::NextEach, slot);
+            emit(Op::Store, n.slot, 0, Space::Local);
+            loop_body(n);
+            line_ = n.line;
+            emit(Op::Jump, 0, test);
+            aim(leave);
+            finish_loop(test);
+            break;
+        }
+        case K::While: {
+            const int test = here();
+            value(*n.kids[0]);
+            const std::size_t leave = emit(Op::Unless, name("WHILE"));
+            loop_body(n);
+            emit(Op::Jump, 0, test);
+            aim(leave);
+            finish_loop(test);
+            break;
+        }
+        case K::Exit: case K::Continue: {
+            Loop& loop = loops_.back();
+            for (int i = loop.tries; i < tries_; ++i) emit(Op::EndTry);
+            (n.kind == K::Exit ? loop.exits : loop.continues).push_back(emit(Op::Jump));
+            break;
+        }
+        case K::Try: {
+            const std::size_t handler = emit(Op::Try, n.slot);
+            ++tries_;
+            block(*n.kids[0]);
+            --tries_;
+            emit(Op::EndTry);
+            const std::size_t done = emit(Op::Jump);
+            aim(handler);
+            block(*n.kids[1]);
+            aim(done);
+            break;
+        }
+        case K::Return:
+            if (n.kids.empty()) emit(Op::Nothing); else value(*n.kids[0]);
+            emit(Op::Return);
+            break;
+        case K::Throw: values(n); emit(Op::Throw, count(n)); break;
+        case K::CallLine: value(*n.kids[0]); emit(Op::Drop); break;
+        case K::Assign: {
+            const Node& target = *n.kids[0];
+            value(*n.kids[1]);
+            if (target.kind == K::Name) { emit(Op::Store, target.slot, 0, target.space); break; }
+            value(*target.kids[0]);
+            if (target.kind == K::Member) { emit(Op::StoreMember, name(target.name)); break; }
+            values(target, 1);
+            emit(Op::StoreElement, count(target, 1));
+            break;
+        }
+        default: break;   // the check refuses what this build does not run
+        }
+    }
+
+    void values_before_block(const Node& n) { for (std::size_t i = 0; i + 1 < n.kids.size(); ++i) value(*n.kids[i]); }
+    void loop_body(const Node& n)
+    {
+        loops_.push_back({{}, {}, tries_});
+        block(*n.kids.back());
+    }
+
+    void value(const Node& n)
+    {
+        switch (n.kind) {
+        case K::Number: {
+            Exact d;
+            if (!dottalk::expr::parse_exact_decimal(n.text, d)) raise(Message::DotNumberRange, {}, n.line);
+            constant(d);
+            break;
+        }
+        case K::Text: constant(n.text); break;
+        case K::Date: { Value d; parse_date(n.text, d); constant(d); break; }
+        case K::True: constant(true); break;
+        case K::False: constant(false); break;
+        case K::Null: emit(Op::Nothing); break;
+        case K::Name: emit(Op::Load, n.slot, 0, n.space); break;
+        case K::Group: value(*n.kids[0]); break;
+        case K::Or: case K::And: {
+            const int is_or = n.kind == K::Or;
+            std::vector<std::size_t> known;
+            value(*n.kids[0]);
+            for (std::size_t i = 1; i < n.kids.size(); ++i) {
+                known.push_back(emit(Op::Decide, is_or));
+                value(*n.kids[i]);
+                emit(Op::Combine, is_or);
+            }
+            for (std::size_t at : known) aim(at);
+            break;
+        }
+        case K::Not: value(*n.kids[0]); emit(Op::Invert); break;
+        case K::IsNull: value(*n.kids[0]); emit(Op::IsNull); break;
+        case K::IsNotNull: value(*n.kids[0]); emit(Op::IsNotNull); break;
+        case K::Compare: values(n); emit(Op::Compare, name(n.name)); break;
+        case K::Sum: case K::Product:
+            value(*n.kids[0]);
+            for (std::size_t i = 1; i < n.kids.size(); ++i) { value(*n.kids[i]); emit(Op::Arithmetic, n.text[i - 1]); }
+            break;
+        case K::Minus: value(*n.kids[0]); emit(Op::Negate); break;
+        case K::Plus: value(*n.kids[0]); emit(Op::Check); break;
+        case K::ArrayOf: values(n); emit(Op::MakeArray, count(n)); break;
+        case K::Index: values(n); emit(Op::Index, count(n, 1)); break;
+        case K::Member: value(*n.kids[0]); emit(Op::Member, name(n.name)); break;
+        case K::MethodCall: values(n); emit(Op::CallMember, name(n.name), count(n, 1)); break;
+        case K::CallValue: value(*n.kids[0]); emit(Op::CallValue); break;
+        case K::Call: {
+            values(n);
+            const auto f = index_.find(n.name);
+            if (f != index_.end()) emit(Op::Call, f->second, count(n));
+            else emit(Op::CallBuiltin, name(n.name), count(n));
+            break;
+        }
+        default: break;
+        }
+    }
+};
+
+// What CATCH gives the program (DL49).
+class CaughtError final : public Object {
+public:
+    CaughtError(Error e, std::string file) : error(std::move(e)), file_(std::move(file)) {}
+    std::string title() const override { return "Error"; }
+    Value get(const std::string& name) const override
+    {
+        if (name == "CODE") return error.code;
+        if (name == "MESSAGE") return error.text;
+        if (name == "LINE") return number(error.line);
+        if (name == "FILE") return file_;
+        return Object::get(name);
+    }
+    const Error error;
+private:
+    std::string file_;
+};
+
+class Machine {
+public:
+    Machine(const Program& program, std::string file)
+        : program_(program), file_name_(std::move(file)), file_(static_cast<std::size_t>(program.file_slots)),
+          globals_(static_cast<std::size_t>(program.global_slots)) {}
+
+    void run()
+    {
+        enter(0, 0);
+        while (!frames_.empty()) {
+            try {
+                while (!frames_.empty()) step();
+            } catch (Error& e) {
+                if (e.line == 0) e.line = line_;
+                if (tries_.empty()) throw;
+                const Handler h = tries_.back();
+                tries_.pop_back();
+                frames_.resize(h.frame + 1);
+                stack_.resize(h.height);
+                frames_.back().next = h.at;
+                stack_[frames_.back().base + static_cast<std::size_t>(h.slot)] = std::make_shared<CaughtError>(std::move(e), file_name_);
+            }
+        }
+    }
+
+private:
+    struct Frame { const Routine* routine; std::size_t next, base; };
+    struct Handler { std::size_t frame, height, at; int slot; };
+
+    const Program& program_;
+    const std::string file_name_;
+    std::vector<Value> file_, globals_, stack_;
+    std::vector<Frame> frames_;
+    std::vector<Handler> tries_;
+    int line_ = 0;
+
+    Value pop()
+    {
+        Value v = std::move(stack_.back());
+        stack_.pop_back();
+        return v;
+    }
+    std::vector<Value> pop(int count)
+    {
+        const auto from = stack_.end() - count;
+        std::vector<Value> out(std::make_move_iterator(from), std::make_move_iterator(stack_.end()));
+        stack_.erase(from, stack_.end());
+        return out;
+    }
+    void push(Value v) { stack_.push_back(std::move(v)); }
+
+    // The arguments are on the stack and become the first locals.
+    void enter(int index, int arguments)
+    {
+        const Routine& r = program_.routines[static_cast<std::size_t>(index)];
+        // Calls of both languages count together (DL44). The top of the file is no call.
+        if (index != 0 && frames_.size() - 1 + dottalk::dotscript::active_call_depth() >= dottalk::dotscript::kDotScriptMaxCallDepth)
+            raise(Message::FuncDepth, {{"name", r.name}, {"limit", std::to_string(dottalk::dotscript::kDotScriptMaxCallDepth)}});
+        const std::size_t base = stack_.size() - static_cast<std::size_t>(arguments);
+        stack_.resize(base + static_cast<std::size_t>(r.slots));
+        frames_.push_back({&r, 0, base});
+    }
+
+    Value& place(const Instruction& i)
+    {
+        const auto slot = static_cast<std::size_t>(i.a);
+        return i.space == Space::File ? file_[slot] : i.space == Space::Global ? globals_[slot] : local(i.a);
+    }
+    Value& local(int slot) { return stack_[frames_.back().base + static_cast<std::size_t>(slot)]; }
+    const std::string& name(int at) const { return program_.names[static_cast<std::size_t>(at)]; }
+
+    Object& object(const Value& v, const std::string& member)
+    {
+        if (is_null(v)) raise(Message::DotNullObject, {{"name", member}});
+        auto* o = std::get_if<ObjectRef>(&v);
+        if (!o) raise(Message::DotMember, {{"kind", kind_of(v)}, {"name", member}});
+        return **o;
+    }
+
+    void step()
+    {
+        Frame& frame = frames_.back();
+        const Instruction& i = frame.routine->code[frame.next++];
+        line_ = i.line;
+        const auto jump = [&] { frame.next = static_cast<std::size_t>(i.b); };
+        switch (i.op) {
+        case Op::Constant: push(program_.constants[static_cast<std::size_t>(i.a)]); break;
+        case Op::Nothing: push({}); break;
+        case Op::Load: push(place(i)); break;
+        case Op::Store: { Value v = pop(); place(i) = std::move(v); break; }
+        case Op::Drop: pop(); break;
+        case Op::Arithmetic: { const Value b = pop(), a = pop(); push(arithmetic(static_cast<char>(i.a), a, b)); break; }
+        case Op::Negate: push(negate(pop())); break;
+        case Op::Check: { Value v = pop(); if (!is_null(v) && !is_number(v)) wrong_kind("+", v); push(std::move(v)); break; }
+        case Op::Invert: { const Value v = logical("NOT", pop()); push(is_null(v) ? Value{} : Value{!is_true(v)}); break; }
+        case Op::Compare: { const Value b = pop(), a = pop(); push(compare(name(i.a), a, b)); break; }
+        case Op::IsNull: push(is_null(pop())); break;
+        case Op::IsNotNull: push(!is_null(pop())); break;
+        case Op::Decide: {
+            const Value& v = stack_.back();
+            logical(i.a ? "OR" : "AND", v);
+            if (!is_null(v) && is_true(v) == (i.a == 1)) jump();
+            break;
+        }
+        case Op::Combine: {
+            const Value b = logical(i.a ? "OR" : "AND", pop()), a = pop();
+            const bool stop = i.a == 1;
+            push(!is_null(b) && is_true(b) == stop ? Value{stop} : is_null(a) || is_null(b) ? Value{} : Value{!stop});
+            break;
+        }
+        case Op::Jump: jump(); break;
+        case Op::Unless: if (!is_true(logical(name(i.a), pop()))) jump(); break;
+        case Op::MakeArray: push(std::make_shared<Array>(pop(i.a))); break;
+        case Op::Index: {
+            const std::vector<Value> at = pop(i.a);
+            Value v = pop();
+            for (const Value& index : at) { Value next = element(v, index); v = std::move(next); }
+            push(std::move(v));
+            break;
+        }
+        case Op::StoreElement: {
+            const std::vector<Value> at = pop(i.a);
+            Value owner = pop(), v = pop();
+            for (std::size_t k = 0; k + 1 < at.size(); ++k) { Value next = element(owner, at[k]); owner = std::move(next); }
+            store(owner, at.back(), std::move(v));
+            break;
+        }
+        case Op::Member: { const Value v = pop(); push(object(v, name(i.a)).get(name(i.a))); break; }
+        case Op::StoreMember: { const Value owner = pop(); pop(); object(owner, name(i.a)).put(name(i.a)); break; }
+        case Op::CallMember: {
+            const std::vector<Value> args = pop(i.b);
+            const Value v = pop();
+            push(object(v, name(i.a)).call(name(i.a), args));
+            break;
+        }
+        case Op::CallValue: wrong_kind("( )", pop());
+        case Op::Call: enter(i.a, i.b); break;
+        case Op::CallBuiltin: { const std::vector<Value> args = pop(i.b); push(call_builtin(name(i.a), args)); break; }
+        case Op::Return: {
+            Value v = pop();
+            stack_.resize(frame.base);
+            frames_.pop_back();
+            while (!tries_.empty() && tries_.back().frame >= frames_.size()) tries_.pop_back();
+            if (!frames_.empty()) push(std::move(v));
+            break;
+        }
+        case Op::Print: {
+            std::string line;
+            bool first = true;
+            for (const Value& v : pop(i.a)) { if (!first) line += ' '; first = false; line += show(v); }
+            cli::cmdout::print_line(line);
+            break;
+        }
+        case Op::Throw: {
+            const std::vector<Value> v = pop(i.a);
+            if (auto* o = std::get_if<ObjectRef>(&v[0]))
+                if (auto* caught = dynamic_cast<const CaughtError*>(o->get())) throw Error(caught->error);
+            auto* text = std::get_if<std::string>(&v[0]);
+            if (!text) wrong_kind("THROW", v[0]);
+            Error e = make_error(Message::DotThrown, {{"text", *text}});
+            if (v.size() > 1) {
+                auto* code = std::get_if<std::string>(&v[1]);
+                if (!code) wrong_kind("THROW", v[1]);
+                e.code = *code;
+            }
+            e.text = *text;
+            throw e;
+        }
+        case Op::StartFor: {
+            std::vector<Value> v = pop(3);
+            for (std::size_t k = 0; k < 3; ++k) {
+                if (!is_number(v[k])) wrong_kind("FOR", v[k]);
+                local(i.a + static_cast<int>(k)) = v[k];
+            }
+            if (to_double(v[2]) == 0) raise(Message::DotRange, {{"value", "0"}, {"operation", "STEP"}});
+            break;
+        }
+        case Op::TestFor: {
+            const int order = compare_numbers(local(i.a), local(i.a + 1));
+            if (to_double(local(i.a + 2)) > 0 ? order > 0 : order < 0) jump();
+            else push(local(i.a));
+            break;
+        }
+        case Op::StepFor: local(i.a) = arithmetic('+', local(i.a), local(i.a + 2)); break;
+        case Op::StartEach: {
+            const Value v = pop();
+            auto* a = std::get_if<ArrayRef>(&v);
+            if (!a) wrong_kind("FOR EACH", v);
+            local(i.a) = std::make_shared<Array>((*a)->items);   // a change in the loop does not change the loop
+            local(i.a + 1) = 0.0;
+            break;
+        }
+        case Op::NextEach: {
+            const auto& items = std::get<ArrayRef>(local(i.a))->items;
+            double& at = std::get<double>(local(i.a + 1));
+            if (at >= static_cast<double>(items.size())) { jump(); break; }
+            Value next = items[static_cast<std::size_t>(at)];
+            at += 1;
+            push(std::move(next));
+            break;
+        }
+        case Op::Try: tries_.push_back({frames_.size() - 1, stack_.size(), static_cast<std::size_t>(i.b), i.a}); break;
+        case Op::EndTry: tries_.pop_back(); break;
+        }
+    }
+};
+
+// Refuses a version other than 1.0 (DL3). The caller has seen the first line.
+void check_version(const std::string& source)
+{
+    std::string line = source.substr(0, source.find('\n'));
+    line.resize(std::min(line.size(), line.find("&&")));
+    const std::size_t from = line.find_first_not_of(" \t", line.find_first_of(" \t"));
+    const std::string version = line.substr(from, line.find_first_of(" \t\r", from) - from);
+    if (version != "1.0") raise(Message::DotVersion, {{"version", version}}, 1);
+}
+
+} // namespace
+
+bool run_file(const std::filesystem::path& file)
+{
+    const std::string name = file.filename().string();
+    const auto report = [&](const Error& e) {
+        cli::cmdout::print_line("DOT: " + name + ":" + std::to_string(e.line) + ": error " + e.code + ": " + e.text);
+        xbase::error::set_last_error(xbase::error::e_cli_parse_error());
+    };
+    try {
+        std::ifstream in(file, std::ios::binary);
+        const std::string source{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        check_version(source);
+        const NodeRef tree = parse(source);
+        const Checked checked = check(*tree);
+        if (!checked.errors.empty()) {
+            for (const Error& e : checked.errors) report(e);
+            return false;
+        }
+        const Program program = Compiler().run(*tree, checked);
+        Machine(program, name).run();
+        return true;
+    } catch (const Error& e) {
+        report(e);
+        return false;
+    }
+}
+
+} // namespace dottalk::dot

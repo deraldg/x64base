@@ -192,6 +192,9 @@
 #include "shell_lexicon.hpp"        // dottalk::lexicon::normalize_token
 #include "unclosed_blocks.hpp"      // AIF-219 E15
 #include "dot_program_header.hpp"   // AIF-224
+#if DOTTALK_COMPONENT_DOT
+#include "dot/dot_program.hpp"
+#endif
 #include "cli/command_output.hpp"   // AIF-220
 #include <unordered_map>
 
@@ -724,7 +727,8 @@ static void run_script_command(DbArea& area, std::istringstream& args, const std
 
     // AIF-224: a Dot program is never run as DotScript, and a .dts of the same
     // name never runs in its place.
-    if (dottalk::dotprogram::is_dot_program(*resolved)) {
+    const bool dot_program = dottalk::dotprogram::is_dot_program(*resolved);
+    if (dot_program && !DOTTALK_COMPONENT_DOT) {
         cli::cmdout::emit_error(dottalk::helpdata::MessageId::DotNotAvailable,
                                 xbase::error::e_not_implemented(), {{"file", resolved->string()}});
         return;
@@ -775,6 +779,13 @@ static void run_script_command(DbArea& area, std::istringstream& args, const std
     ++sqlsel::script_depth;
     const bool caller_transaction = sqlsel::transaction_active();
     ScopeExit depth_guard{[] { --g_dotscript_depth; --sqlsel::script_depth; }};
+
+#if DOTTALK_COMPONENT_DOT
+    if (dot_program) {
+        dottalk::dot::run_file(*resolved);
+        return;
+    }
+#endif
 
     std::ifstream in(*resolved, std::ios::binary);
     if (!in) {
