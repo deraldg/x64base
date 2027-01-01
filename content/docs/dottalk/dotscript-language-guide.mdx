@@ -30,7 +30,7 @@ Variables are expected to support command substitution and repeatable scripts wi
 
 ## DOTSCRIPT nesting
 
-Since DotScript 1.0 (milestone M4), scripts may nest deeper than one level. The number of active `DOTSCRIPT` runs, counting the outermost script, is capped by the build vector `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` (default 16, recorded as provisional pending the owner's confirmation). A script that is already running still cannot call itself. Function calls do not count toward this cap; they have their own limit (see [Functions and procedures](#functions-and-procedures)).
+Since DotScript 1.0 (milestone M4), scripts may nest deeper than one level. The number of active `DOTSCRIPT` runs, counting the outermost script, is capped by the build vector `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` (default 16). A script that is already running still cannot call itself. Function calls do not count toward this cap; they have their own limit (see [Functions and procedures](#functions-and-procedures)).
 
 Before M4, the runner supported a main script plus one subscript, and deeper nesting was blocked.
 
@@ -78,7 +78,7 @@ ENDFUNC
 | Build vector | Default | Counts | Refusal |
 | --- | --- | --- | --- |
 | `DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH` | 1000 | active function frames, including opt-in DEFFN | `FUNC_DEPTH` |
-| `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` | 16 (provisional, pending owner confirmation) | active DOTSCRIPT runs, the outermost included; function calls use none of it | `DOTSCRIPT: nesting limit reached (max 16 active scripts).` |
+| `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` | 16 (default) | active DOTSCRIPT runs, the outermost included; function calls use none of it | `DOTSCRIPT: nesting limit reached (max 16 active scripts).` |
 | `DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH` | 64 | active opt-in DEFCMD runs, direct or through a function | `FUNC_DEPTH` |
 
 The 1000th active function frame is allowed and the 1001st is refused with `FUNC_DEPTH`.
