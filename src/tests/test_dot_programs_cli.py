@@ -929,7 +929,7 @@ ENDFUNC
               caught(inner.format("UPDATE TILLS SET N = 8 WHERE ID = 1").replace("SLIPS", "TILLS"))) + "show()\n")
 
         # Programs and scripts inside each other.
-        holds("DO of a script", ["DOT_CONTEXT DO plain is not allowed inside a transaction.", both, "DOTSCRIPT: running " + (scripts / "plain.dts").as_posix(), "plain"],
+        holds("DO of a script", ["DOT_CONTEXT DO plain is not allowed inside a transaction.", both, "DOTSCRIPT: running " + str(scripts / "plain.dts"), "plain"],
               fails.format("DO plain").replace("? e.Code", "? e.Code, e.Message") + "DO plain.dts\n")
         file("joins.prg", "DOT 1.0\nLOCAL t = Till.Find(2)\nt.N = 7\nt.Save()\nUPDATE SLIPS SET C = 'j' WHERE ID = 1\n" + tills)
         shutil.copytree(scripts, Path(tmp) / "tills" / "scripts", dirs_exist_ok=True)
