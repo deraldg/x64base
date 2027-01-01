@@ -70,6 +70,8 @@ status still applies unless specifically marked production-ready.
 
 ## Language And Runtime
 
+DotScript 1.0 is on the development branch, not in the current download (v1.4.0-beta).
+
 | Feature | [x64base / DotTalk++ Workbench](/products/dottalk) | [Harbour](https://harbour.github.io/) | [xHarbour](https://www.xharbour.org/) | [Alaska Xbase++](https://www.alaska-software.com/products/features-list.cxp) | [XSharp](https://www.xsharp.eu/) | [dBASE / DBF tools](https://www.dbase.com/) | [Python DBF libs](https://github.com/ethanfurman/dbf) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | xBase-style command language | Yes | Yes | Yes | Yes | Yes/dialects | Yes | No |
@@ -79,7 +81,7 @@ status still applies unless specifically marked production-ready.
 | Loops | Yes: `LOOP`, `ENDLOOP`, `WHILE`, `UNTIL`, `SCAN`, `ENDSCAN` | Yes | Yes | Yes | Yes | Yes | Python |
 | Script nesting | Yes, nested scripts up to a build-time cap (DotScript 1.0; default 16 active scripts) | Yes/language dependent | Yes | Yes | Yes | Product dependent | Python |
 | Scalar functions | Yes, runtime catalog present; SYSFUNC promotion lane still maturing | Yes | Yes | Yes | Yes | Yes | Python/library functions |
-| User-defined functions | Yes, DotScript 1.0: `FUNCTION` / `ENDFUNC` with `LOCAL` and `RETURN`, recursion, and opt-in `DEFFN` / `DEFCMD` (proof: `DOTSCRIPT_FUNC`, `DEFPROMO`) | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown |
+| User-defined functions | Yes, DotScript 1.0: `FUNCTION` / `ENDFUNC` with `LOCAL` and `RETURN`, recursion, and opt-in `DEFFN` / `DEFCMD` (DEFFN and DEFCMD: DEVELOPMENT product only) (proof: `DOTSCRIPT_FUNC`, `DEFPROMO`) | Yes: [`FUNCTION`](https://github.com/harbour/core/blob/master/tests/funcarr.prg) | Yes: [`FUNCTION`](https://www.xharbour.com/xharbour.html) | Yes: [`FUNCTION`](https://doc.alaska-software.com/content/stmt_xpplrm_function.cxp) | Yes: [`FUNCTION`](https://github.com/X-Sharp/xsharp-notebooks/blob/main/FirstSteps/12-Functions_and_Procedures.ipynb) | Yes in dBASE: `FUNCTION` (dBASE online help); Yes in Visual FoxPro: [FUNCTION](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/10cc6ya9%28v=vs.80%29) | Yes, through Python: [`def`](https://docs.python.org/3/tutorial/controlflow.html#defining-functions) |
 | Object-oriented support | Hybrid C++ object model for DB areas, memos, workspaces, and workbench services | Language-level class/object features exist, but the public implementation is mostly C and should not be described as C++ OO architecture | Language-level class/object features exist, but the public implementation is mostly C and should not be described as C++ OO architecture | Yes, Xbase++ platform/language support | Yes, .NET class/object model | Product dependent; do not generalize classic DBF tools as OO | Python object APIs, not DBF engine OO architecture |
 | Compile to native/runtime application | Yes | Yes | Yes | Yes | Yes/.NET | Yes/product dependent | No |
 

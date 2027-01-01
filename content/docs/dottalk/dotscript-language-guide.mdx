@@ -5,6 +5,8 @@ description: "Language guide for DotScript command files and automation."
 
 DotScript is the repeatable script form of the DotTalk++ command language. It is for command files, labs, smoke runs, validation passes, CSV/DBF import-export exercises, and automation that should be readable by students and maintainers.
 
+DotScript 1.0 is on the development branch, not in the current download (v1.4.0-beta).
+
 ## Script shape
 
 A DotScript file is a sequence of DotTalk++ commands:
@@ -95,7 +97,7 @@ Proof: `REGRESSION RUN DOTSCRIPT_ARRAY_ASSIGN` and `REGRESSION RUN DOTSCRIPT_ARR
 
 ## DEFFN and DEFCMD
 
-The experimental text macros DEFFN and DEFCMD gained an opt-in form in DotScript 1.0 (M6). The opt-in form is selected only when `(` follows the name directly.
+DEFFN and DEFCMD exist only in the DEVELOPMENT product. The experimental text macros DEFFN and DEFCMD gained an opt-in form in DotScript 1.0 (M6). The opt-in form is selected only when `(` follows the name directly.
 
 ```text
 DEFFN DOUBLE($N) = $N * 2
