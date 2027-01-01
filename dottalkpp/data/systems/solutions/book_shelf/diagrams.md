@@ -13,8 +13,8 @@ flowchart LR
   BOOKS[("<b>Books</b><br/>Number<br/>Title<br/>Author")]:::kept
   READERS[("<b>Readers</b><br/>Number<br/>Name")]:::kept
   LOANS[("<b>Loans</b><br/>Loan<br/>Book<br/>Reader<br/>Lent<br/>Back, may be empty")]:::kept
-  LOANS -->|"Book"| BOOKS
-  LOANS -->|"Reader"| READERS
+  LOANS ---|"Book"| BOOKS
+  LOANS ---|"Reader"| READERS
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -66,15 +66,12 @@ flowchart LR
     T_LOANS[("<b>Loans</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_OUT["<b>Out now</b>"]:::out
-    O_POPULAR["<b>Most borrowed</b>"]:::out
+    O_OUT["<b>Out now</b><br/>with Books, Readers"]:::out
+    O_POPULAR["<b>Most borrowed</b><br/>with Books"]:::out
   end
   F_LEND ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
   T_LOANS --> O_OUT
-  T_BOOKS --> O_OUT
-  T_READERS --> O_OUT
-  T_BOOKS --> O_POPULAR
   T_LOANS --> O_POPULAR
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
@@ -98,15 +95,12 @@ flowchart LR
     T_LOANS[("<b>LOANS</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_OUT["<b>OUT</b>"]:::out
-    O_POPULAR["<b>POPULAR</b>"]:::out
+    O_OUT["<b>OUT</b><br/>with BOOKS, READERS"]:::out
+    O_POPULAR["<b>POPULAR</b><br/>with BOOKS"]:::out
   end
   F_LEND ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
   T_LOANS --> O_OUT
-  T_BOOKS --> O_OUT
-  T_READERS --> O_OUT
-  T_BOOKS --> O_POPULAR
   T_LOANS --> O_POPULAR
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111

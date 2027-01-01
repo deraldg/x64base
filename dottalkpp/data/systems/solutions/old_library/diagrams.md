@@ -13,8 +13,8 @@ flowchart LR
   MEMBERS[("<b>Members</b><br/>Number<br/>Name<br/>Joined<br/>Owes, may be empty<br/>Kind")]:::kept
   BOOKS[("<b>Books</b><br/>Number<br/>Title<br/>Author<br/>Bought, may be empty<br/>Price")]:::kept
   LOANS[("<b>Loans</b><br/>Loan<br/>Member<br/>Book<br/>Lent<br/>Back, may be empty")]:::kept
-  LOANS -->|"Member"| MEMBERS
-  LOANS -->|"Book"| BOOKS
+  LOANS ---|"Member"| MEMBERS
+  LOANS ---|"Book"| BOOKS
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -73,7 +73,7 @@ flowchart LR
     T_LOANS[("<b>Loans</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_OUT["<b>Out now</b>"]:::out
+    O_OUT["<b>Out now</b><br/>with Books, Members"]:::out
     O_OWING["<b>Who owes</b>"]:::out
     O_SHELF["<b>Books</b>"]:::out
     X1[/"<b>File BOOKS_[today].DAT</b>"/]:::out
@@ -82,8 +82,6 @@ flowchart LR
   F_LEND ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
   T_LOANS --> O_OUT
-  T_BOOKS --> O_OUT
-  T_MEMBERS --> O_OUT
   T_MEMBERS --> O_OWING
   T_BOOKS --> O_SHELF
   F_GIVE_BOOKS -->|makes| X1
@@ -112,7 +110,7 @@ flowchart LR
     T_LOANS[("<b>LOANS</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_OUT["<b>OUT</b>"]:::out
+    O_OUT["<b>OUT</b><br/>with BOOKS, MEMBERS"]:::out
     O_OWING["<b>OWING</b>"]:::out
     O_SHELF["<b>SHELF</b>"]:::out
     X1[/"<b>File BOOKS_{today}.DAT</b>"/]:::out
@@ -121,8 +119,6 @@ flowchart LR
   F_LEND ==>|adds| T_LOANS
   F_RETURN ==>|changes| T_LOANS
   T_LOANS --> O_OUT
-  T_BOOKS --> O_OUT
-  T_MEMBERS --> O_OUT
   T_MEMBERS --> O_OWING
   T_BOOKS --> O_SHELF
   F_GIVE_BOOKS -->|makes| X1

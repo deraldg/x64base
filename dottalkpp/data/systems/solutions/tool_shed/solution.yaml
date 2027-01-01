@@ -122,7 +122,7 @@ output:
       FROM LOANS l JOIN TOOLS t ON t.TOOL = l.TOOL JOIN NEIGHBORS n ON n.NEIGHBOR = l.NEIGHBOR
       WHERE l.BACK IS NULL ORDER BY DUE, LOAN
   LIST:
-    title: Waiting
+    title: Who waits
     about: Who waits for what, the first in line at the top
     columns:
       WAIT: [whole, Number]

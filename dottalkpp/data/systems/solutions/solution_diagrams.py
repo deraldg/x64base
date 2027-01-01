@@ -215,7 +215,16 @@ def data(s, dev):
     out = ["flowchart LR"]
     for name, t in s.tables.items():
         out.append(f"  {name}[({label(*(c[3] + (', may be empty' if c[2] else '') for c in t['cols']), head=plain(name))})]:::kept")
-    out += [f"  {name} -->|{label(next(c[3] for c in t['cols'] if c[0] == col))}| {parent}" for name, t in s.tables.items() for (col,), parent, _k in t["fks"]]
+    # Two tables that point at the same two would cross their lines. So the second one goes to the other side; the lines have no heads, and its name says what it is.
+    points = {name: {parent for _c, parent, _k in t["fks"]} for name, t in s.tables.items()}
+    left = []
+    for name, t in s.tables.items():
+        other_side = any(len(points[name] & points[x]) > 1 for x in left) and not any(name in p for p in points.values())
+        if not other_side:
+            left.append(name)
+        for (col,), parent, _k in t["fks"]:
+            ends = (parent, name) if other_side else (name, parent)
+            out.append(f"  {ends[0]} ---|{label(next(c[3] for c in t['cols'] if c[0] == col))}| {ends[1]}")
     return "\n".join(out) + "\n" + STYLE
 
 
@@ -244,11 +253,16 @@ def flow(s, dev):
     out += ["  end", f"  subgraph KEPT[{label(head='What is kept')}]"]
     out += [f"    T_{t}[({label(head=t if dev else plain(t))})]:::kept" for t in s.tables]
     out += ["  end", f"  subgraph OUT[{label(head='What comes out')}]"]
-    out += [f"    O_{n}[{label(head=n if dev else title)}]:::out" for n, title, *_ in s.pages]
+    arrows, changed = [], {t for _f, t in writes}
+    for (n, title, *_), r in zip(s.pages, s.lists):
+        of = tables_of(s.expanded(r["sql"]), s)
+        drawn = [t for t in of if t in changed] or of          # a table that no form changes is named in the box: its lines would cross all the others
+        out.append(f"    O_{n}[{label(*(['with ' + ', '.join(t if dev else plain(t) for t in of if t not in drawn)] if len(drawn) < len(of) else []), head=n if dev else title)}]:::out")
+        arrows += [f"  T_{t} --> O_{n}" for t in drawn]
     out += [f"    X{i}[/{label(head='File ' + (f if dev else HOLE.sub(lambda m: '[' + s.plan[form]['boxes'].get(m[1], dict(ask=m[1]))['ask'] + ']', f)))}/]:::out" for i, (form, f) in enumerate(files, 1)]
     out.append("  end")
     out += [f"  F_{f} ==>|{', '.join(dict.fromkeys(verbs))}| T_{t}" for (f, t), verbs in writes.items()]
-    out += [f"  T_{t} --> O_{n}" for (n, *_), r in zip(s.pages, s.lists) for t in tables_of(s.expanded(r["sql"]), s)]
+    out += arrows
     out += [f"  F_{form} -->|makes| X{i}" for i, (form, _f) in enumerate(files, 1)]
     return "\n".join(out) + "\n" + STYLE
 
@@ -297,10 +311,13 @@ def as_md(s, drawn, before):
 
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%(name)s: diagrams</title>
+<script>const dark = matchMedia("(prefers-color-scheme: dark)").matches; document.documentElement.classList.toggle("dark", dark);</script>
 <style>
 body{margin:0 auto;max-width:1100px;padding:1.5rem;background:#fff;color:#111;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 nav a{margin-right:1rem}section{border-top:1px solid #d0d7de;margin-top:2rem;padding-top:.5rem}h2{margin:.5rem 0 0}code{color:#555}
 pre{overflow-x:auto;margin:1rem 0;text-align:center}pre svg{max-width:100%%;height:auto}.off{display:none}label{margin-right:1rem}
+.dark body{background:#0d1117;color:#e6edf3}.dark a{color:#79b8ff}.dark code{color:#9da7b3}.dark section{border-color:#30363d}
+@media print{.dark pre{background:#0d1117;print-color-adjust:exact}.dark body{background:#fff;color:#111}}
 @media print{nav,form{display:none}section{break-inside:avoid}}
 </style></head><body>
 <h1>%(name)s</h1><p>%(problem)s</p>
@@ -314,7 +331,7 @@ const show = v => document.querySelectorAll('pre').forEach(p => p.classList.togg
 const now = () => show(document.querySelector('input:checked').value);
 document.querySelectorAll('input').forEach(i => i.addEventListener('change', now));
 // drawn first and hidden after, because a hidden drawing has no size
-if (window.mermaid) { mermaid.initialize({startOnLoad: false, theme: 'neutral'}); mermaid.run({querySelector: 'pre'}).finally(() => { now(); if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }); }
+if (window.mermaid) { mermaid.initialize({startOnLoad: false, theme: dark ? 'dark' : 'neutral', themeVariables: dark ? {edgeLabelBackground: '#0d1117', clusterBkg: '#161b22', clusterBorder: '#484f58'} : {}}); mermaid.run({querySelector: 'pre'}).finally(() => { now(); if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }); }
 else { document.getElementById('note').classList.remove('off'); now(); }
 </script></body></html>
 """

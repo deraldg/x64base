@@ -15,11 +15,11 @@ flowchart LR
   ORDERS[("<b>Orders</b><br/>Order<br/>Member<br/>Sent, may be empty<br/>Amount, may be empty")]:::kept
   LINES[("<b>Lines</b><br/>Line<br/>Order<br/>Seed<br/>Packets")]:::kept
   PARCELS[("<b>Parcels</b><br/>Number<br/>Line<br/>Bag<br/>Packets")]:::kept
-  BAGS -->|"Seed"| SEEDS
-  LINES -->|"Order"| ORDERS
-  LINES -->|"Seed"| SEEDS
-  PARCELS -->|"Line"| LINES
-  PARCELS -->|"Bag"| BAGS
+  BAGS ---|"Seed"| SEEDS
+  LINES ---|"Order"| ORDERS
+  LINES ---|"Seed"| SEEDS
+  PARCELS ---|"Line"| LINES
+  PARCELS ---|"Bag"| BAGS
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -91,7 +91,7 @@ flowchart LR
   end
   subgraph OUT["<b>What comes out</b>"]
     O_OPEN["<b>Orders</b>"]:::out
-    O_LEFT_OVER["<b>Packets left</b>"]:::out
+    O_LEFT_OVER["<b>Packets left</b><br/>with Seeds"]:::out
     O_FROM_BAG["<b>Which bag it came from</b>"]:::out
   end
   F_ASK ==>|adds| T_ORDERS
@@ -103,7 +103,6 @@ flowchart LR
   T_ORDERS --> O_OPEN
   T_LINES --> O_OPEN
   T_BAGS --> O_LEFT_OVER
-  T_SEEDS --> O_LEFT_OVER
   T_PARCELS --> O_FROM_BAG
   T_LINES --> O_FROM_BAG
   T_ORDERS --> O_FROM_BAG
@@ -133,7 +132,7 @@ flowchart LR
   end
   subgraph OUT["<b>What comes out</b>"]
     O_OPEN["<b>OPEN</b>"]:::out
-    O_LEFT_OVER["<b>LEFT_OVER</b>"]:::out
+    O_LEFT_OVER["<b>LEFT_OVER</b><br/>with SEEDS"]:::out
     O_FROM_BAG["<b>FROM_BAG</b>"]:::out
   end
   F_ASK ==>|adds| T_ORDERS
@@ -145,7 +144,6 @@ flowchart LR
   T_ORDERS --> O_OPEN
   T_LINES --> O_OPEN
   T_BAGS --> O_LEFT_OVER
-  T_SEEDS --> O_LEFT_OVER
   T_PARCELS --> O_FROM_BAG
   T_LINES --> O_FROM_BAG
   T_ORDERS --> O_FROM_BAG
