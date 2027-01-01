@@ -643,7 +643,7 @@ class Cases(Case):
         return n, out.getvalue()
 
     def test_the_example_goes_as_expected(self):
-        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (SHED, 15), (OLD, 12), (PURSE, 13), (TOYS, 9):
+        for text, cases in (SHELF, 12), (IN_SQL, 12), (ART, 19), (SEEDS, 17), (SHED, 15), (OLD, 12), (PURSE, 13), (TOYS, 14):
             n, said = self.wrong(text)
             self.assertEqual(n, 0, said)
             self.assertEqual(said.count("ok    case"), cases)

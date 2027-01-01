@@ -61,6 +61,9 @@ flowchart LR
   subgraph IN["<b>What goes in</b>"]
     F_REMIND(["<b>Remind everybody who is late</b>"]):::form
     F_RETURN(["<b>A toy came back</b>"]):::form
+    F_NEW_FAMILY(["<b>A new family</b>"]):::form
+    F_NEW_TOY(["<b>A new toy</b>"]):::form
+    F_LEND(["<b>Lend a toy</b>"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_FAMILIES[("<b>Families</b>")]:::kept
@@ -68,17 +71,26 @@ flowchart LR
     T_LOANS[("<b>Loans</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_LATE["<b>Late toys</b><br/>with Toys, Families"]:::out
-    O_TO_WRITE["<b>Gets a letter</b><br/>with Toys, Families"]:::out
-    O_TO_CALL["<b>To call</b><br/>with Toys, Families"]:::out
+    O_LATE["<b>Late toys</b>"]:::out
+    O_TO_WRITE["<b>Gets a letter</b>"]:::out
+    O_TO_CALL["<b>To call</b>"]:::out
     X1[/"<b>Letter [toy] is late</b>"/]:::out
     X2[/"<b>Letter [toy] is back, thank you</b>"/]:::out
   end
   F_REMIND ==>|changes| T_LOANS
   F_RETURN ==>|changes| T_LOANS
+  F_NEW_FAMILY ==>|adds| T_FAMILIES
+  F_NEW_TOY ==>|adds| T_TOYS
+  F_LEND ==>|adds| T_LOANS
   T_LOANS --> O_LATE
+  T_TOYS --> O_LATE
+  T_FAMILIES --> O_LATE
   T_LOANS --> O_TO_WRITE
+  T_TOYS --> O_TO_WRITE
+  T_FAMILIES --> O_TO_WRITE
   T_LOANS --> O_TO_CALL
+  T_TOYS --> O_TO_CALL
+  T_FAMILIES --> O_TO_CALL
   F_REMIND -->|makes| X1
   F_RETURN -->|makes| X2
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
@@ -96,6 +108,9 @@ flowchart LR
   subgraph IN["<b>What goes in</b>"]
     F_REMIND(["<b>REMIND</b><br/>reads TOYS, FAMILIES"]):::form
     F_RETURN(["<b>RETURN</b><br/>reads TOYS, FAMILIES"]):::form
+    F_NEW_FAMILY(["<b>NEW_FAMILY</b>"]):::form
+    F_NEW_TOY(["<b>NEW_TOY</b>"]):::form
+    F_LEND(["<b>LEND</b><br/>reads TOYS, FAMILIES"]):::form
   end
   subgraph KEPT["<b>What is kept</b>"]
     T_FAMILIES[("<b>FAMILIES</b>")]:::kept
@@ -103,17 +118,26 @@ flowchart LR
     T_LOANS[("<b>LOANS</b>")]:::kept
   end
   subgraph OUT["<b>What comes out</b>"]
-    O_LATE["<b>LATE</b><br/>with TOYS, FAMILIES"]:::out
-    O_TO_WRITE["<b>TO_WRITE</b><br/>with TOYS, FAMILIES"]:::out
-    O_TO_CALL["<b>TO_CALL</b><br/>with TOYS, FAMILIES"]:::out
+    O_LATE["<b>LATE</b>"]:::out
+    O_TO_WRITE["<b>TO_WRITE</b>"]:::out
+    O_TO_CALL["<b>TO_CALL</b>"]:::out
     X1[/"<b>Letter {toy} is late</b>"/]:::out
     X2[/"<b>Letter {toy} is back, thank you</b>"/]:::out
   end
   F_REMIND ==>|changes| T_LOANS
   F_RETURN ==>|changes| T_LOANS
+  F_NEW_FAMILY ==>|adds| T_FAMILIES
+  F_NEW_TOY ==>|adds| T_TOYS
+  F_LEND ==>|adds| T_LOANS
   T_LOANS --> O_LATE
+  T_TOYS --> O_LATE
+  T_FAMILIES --> O_LATE
   T_LOANS --> O_TO_WRITE
+  T_TOYS --> O_TO_WRITE
+  T_FAMILIES --> O_TO_WRITE
   T_LOANS --> O_TO_CALL
+  T_TOYS --> O_TO_CALL
+  T_FAMILIES --> O_TO_CALL
   F_REMIND -->|makes| X1
   F_RETURN -->|makes| X2
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
@@ -139,11 +163,17 @@ flowchart LR
   O_TO_CALL["<b>To call</b><br/>Loan | Family | Phone | Toy"]:::out
   F_REMIND(["<b>Remind everybody who is late</b>"]):::form
   F_RETURN(["<b>A toy came back</b><br/>Toy, picked from a list<br/>Write a thank-you letter"]):::form
+  F_NEW_FAMILY(["<b>A new family</b><br/>Number, such as F4<br/>Name<br/>Mail address<br/>Phone"]):::form
+  F_NEW_TOY(["<b>A new toy</b><br/>Number, such as T5<br/>Name"]):::form
+  F_LEND(["<b>Lend a toy</b><br/>Toy, picked from a list<br/>Family, picked from a list"]):::form
   START -->|opens on| O_LATE
   START -->|menu Reports| O_TO_WRITE
   START -->|menu Reports| O_TO_CALL
   O_LATE -->|"button Write the letters"| F_REMIND
   O_LATE -->|"button It is back"| F_RETURN
+  O_LATE -->|"button Lend it"| F_LEND
+  O_LATE -->|"button Add them"| F_NEW_FAMILY
+  O_LATE -->|"button Add it"| F_NEW_TOY
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -162,11 +192,17 @@ flowchart LR
   O_TO_CALL["<b>TO_CALL</b><br/>LOAN | NAME | PHONE | TOY"]:::out
   F_REMIND(["<b>REMIND</b>"]):::form
   F_RETURN(["<b>RETURN</b><br/>LOAN: choice AWAY<br/>THANK: check"]):::form
+  F_NEW_FAMILY(["<b>NEW_FAMILY</b><br/>FAMILY: text<br/>NAME: text<br/>MAIL: text<br/>PHONE: text"]):::form
+  F_NEW_TOY(["<b>NEW_TOY</b><br/>TOY: text<br/>NAME: text"]):::form
+  F_LEND(["<b>LEND</b><br/>TOY: choice HERE<br/>FAMILY: choice ALL_FAMILIES"]):::form
   START -->|opens on| O_LATE
   START -->|menu Reports| O_TO_WRITE
   START -->|menu Reports| O_TO_CALL
   O_LATE -->|"button REMIND"| F_REMIND
   O_LATE -->|"button RETURN"| F_RETURN
+  O_LATE -->|"button LEND"| F_LEND
+  O_LATE -->|"button NEW_FAMILY"| F_NEW_FAMILY
+  O_LATE -->|"button NEW_TOY"| F_NEW_TOY
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111
@@ -309,6 +345,135 @@ flowchart TB
   n9 -->|yes| n11
   n11 --> n12
   n8 -->|no| n12
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-TOYLIBRARY-NEW_FAMILY"></a>
+## A new family
+
+`DIAG-TOYLIBRARY-NEW_FAMILY` Is this what must happen?
+
+```mermaid
+flowchart TB
+  n1(["<b>A new family</b><br/>Number, such as F4<br/>Name<br/>Mail address<br/>Phone"]):::form
+  n2["<b>Keep a new row in Families</b><br/>Number = [Number, such as F4]<br/>Name<br/>Mail address<br/>Phone"]:::kept
+  n3(["<b>Done</b><br/>[Name] can borrow toys now"]):::out
+  n1 --> n2
+  n2 --> n3
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_FAMILY</b><br/>FAMILY: text<br/>NAME: text<br/>MAIL: text<br/>PHONE: text"]):::form
+  n2["<b>Keep a new row in FAMILIES</b><br/>FAMILY = {FAMILY}<br/>NAME = {NAME}<br/>MAIL = {MAIL}<br/>PHONE = {PHONE}"]:::kept
+  n3(["<b>Done</b><br/>{NAME} can borrow toys now"]):::out
+  n1 --> n2
+  n2 --> n3
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-TOYLIBRARY-NEW_TOY"></a>
+## A new toy
+
+`DIAG-TOYLIBRARY-NEW_TOY` Is this what must happen?
+
+```mermaid
+flowchart TB
+  n1(["<b>A new toy</b><br/>Number, such as T5<br/>Name"]):::form
+  n2["<b>Keep a new row in Toys</b><br/>Number = [Number, such as T5]<br/>Name"]:::kept
+  n3(["<b>Done</b><br/>[Name] is on the shelf"]):::out
+  n1 --> n2
+  n2 --> n3
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>NEW_TOY</b><br/>TOY: text<br/>NAME: text"]):::form
+  n2["<b>Keep a new row in TOYS</b><br/>TOY = {TOY}<br/>NAME = {NAME}"]:::kept
+  n3(["<b>Done</b><br/>{NAME} is on the shelf"]):::out
+  n1 --> n2
+  n2 --> n3
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+</details>
+
+<a id="DIAG-TOYLIBRARY-LEND"></a>
+## Lend a toy
+
+`DIAG-TOYLIBRARY-LEND` Would you refuse this too?
+
+```mermaid
+flowchart TB
+  n1(["<b>Lend a toy</b><br/>Toy<br/>Family"]):::form
+  n2["<b>Look up</b><br/>toy: Name in Toys<br/>name: Name in Families"]:::step
+  n3{{"None in Loans with this Toy, Back on<br/>empty?"}}:::ask
+  n4["<b>Refused</b><br/>[toy] is not here"]:::no
+  n5["<b>Keep a new row in Loans</b><br/>Number = the next number<br/>Toy<br/>Family<br/>Lent on = [today]"]:::kept
+  n6(["<b>Done</b><br/>[name] has [toy] for 14 days"]):::out
+  n1 --> n2
+  n2 --> n3
+  n3 -->|no| n4
+  n3 -->|yes| n5
+  n5 --> n6
+  classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef out fill:#dcfce7,stroke:#15803d,color:#111
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#111
+  classDef ask fill:#fef3c7,stroke:#b45309,color:#111
+  classDef step fill:#ffffff,stroke:#6b7280,color:#111
+```
+
+<details><summary>For developers</summary>
+
+```mermaid
+flowchart TB
+  n1(["<b>LEND</b><br/>TOY: text<br/>FAMILY: text"]):::form
+  n2["<b>Look up</b><br/>toy: NAME in TOYS<br/>name: NAME in FAMILIES"]:::step
+  n3{{"None in LOANS with TOY = {TOY}, BACK<br/>empty?"}}:::ask
+  n4["<b>Refused</b><br/>{toy} is not here"]:::no
+  n5["<b>Keep a new row in LOANS</b><br/>LOAN = the next number<br/>TOY = {TOY}<br/>FAMILY = {FAMILY}<br/>LENT = {today}"]:::kept
+  n6(["<b>Done</b><br/>{name} has {toy} for DAYS (14) days"]):::out
+  n1 --> n2
+  n2 --> n3
+  n3 -->|no| n4
+  n3 -->|yes| n5
+  n5 --> n6
   classDef form fill:#ede9fe,stroke:#6d28d9,color:#111
   classDef kept fill:#dbeafe,stroke:#1d4ed8,color:#111
   classDef out fill:#dcfce7,stroke:#15803d,color:#111

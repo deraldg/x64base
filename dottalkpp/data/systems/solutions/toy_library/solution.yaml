@@ -61,7 +61,32 @@ input:
       LOAN:  {ask: Toy, pick: AWAY}
       THANK: {ask: Write a thank-you letter, type: check}
 
+  NEW_FAMILY:
+    title: A new family
+    button: Add them
+    boxes:
+      FAMILY: {ask: "Number, such as F4", type: text}
+      NAME:   {ask: Name, type: text}
+      MAIL:   {ask: Mail address, type: text, optional: yes}
+      PHONE:  {ask: Phone, type: text}
+  NEW_TOY:
+    title: A new toy
+    button: Add it
+    boxes:
+      TOY:  {ask: "Number, such as T5", type: text}
+      NAME: {ask: Name, type: text}
+  LEND:
+    title: Lend a toy
+    button: Lend it
+    boxes:
+      TOY:    {ask: Toy, pick: HERE}
+      FAMILY: {ask: Family, pick: ALL_FAMILIES}
+
 choices:
+  HERE: >
+    SELECT t.TOY AS TOY, t.NAME AS NAME FROM TOYS t LEFT JOIN (SELECT TOY, LOAN FROM LOANS WHERE BACK IS NULL) o ON o.TOY = t.TOY
+    WHERE o.LOAN IS NULL ORDER BY NAME
+  ALL_FAMILIES: SELECT FAMILY, NAME FROM FAMILIES ORDER BY NAME
   AWAY: SELECT LOAN, t.NAME AS TOYNAME, f.NAME AS NAME FROM LOANS l JOIN TOYS t ON t.TOY = l.TOY JOIN FAMILIES f ON f.FAMILY = l.FAMILY WHERE BACK IS NULL ORDER BY LOAN
 
 # ---- PROCESS: what each form does, one plain word for each step
@@ -105,13 +130,24 @@ process:
                 Your toy library
               else: "{name} has no mail address. Take the mark away, and say thank you in person"
     - say: "{toy} is back"
+  NEW_FAMILY:
+    - store: {in: FAMILIES, FAMILY: "{FAMILY}", NAME: "{NAME}", MAIL: "{MAIL}", PHONE: "{PHONE}"}
+    - say: "{NAME} can borrow toys now"
+  NEW_TOY:
+    - store: {in: TOYS, TOY: "{TOY}", NAME: "{NAME}"}
+    - say: "{NAME} is on the shelf"
+  LEND:
+    - find:  {toy: TOYS.NAME, name: FAMILIES.NAME}
+    - check: {none in: LOANS, where: {TOY: "{TOY}", BACK: empty}, else: "{toy} is not here"}
+    - store: {in: LOANS, LOAN: new, TOY: "{TOY}", FAMILY: "{FAMILY}", LENT: "{today}"}
+    - say: "{name} has {toy} for {DAYS} days"
 
 # ---- OUTPUT: what we want to know. The first one is what the app opens on
 output:
   LATE:
     title: Late toys
     about: What should be back by now
-    buttons: [REMIND, RETURN]
+    buttons: [REMIND, RETURN, LEND, NEW_FAMILY, NEW_TOY]
     columns:
       LOAN:     [whole, Loan]
       TOY:      [text 30, Toy]
@@ -160,3 +196,8 @@ try:
   # a subject cannot hold every sign. The letter itself can
   - {do: RETURN, with: {LOAN: 3, THANK: Y}, get: done, letter: "Subject: Blocks 'Big and Small' is back"}
   - {see: LATE, rows: 1}
+  - {do: NEW_FAMILY, with: {FAMILY: F1, NAME: Di Example, PHONE: 555-0104}, get: refused, because: already one with the number F1}
+  - {do: NEW_FAMILY, with: {FAMILY: F4, NAME: Di Example, PHONE: 555-0104}, get: done, because: can borrow toys now}
+  - {do: NEW_TOY, with: {TOY: T5, NAME: Puzzle}, get: done}
+  - {do: LEND, with: {TOY: T5, FAMILY: F4}, get: done, because: Di Example has Puzzle for 14 days}
+  - {do: LEND, with: {TOY: T5, FAMILY: F1}, get: refused, because: Puzzle is not here}

@@ -810,8 +810,8 @@ public:
         if (!area.isOpen()) { r.error = "The table is not open."; return r; }
         const int key = area.primaryFieldIndex();
         if (key <= 0) {
-            r.reason = "Table " + area.logicalName() + " has no declared primary key; the app adds rows only "
-                       "where the engine mints the key.";
+            r.reason = "A new row for " + area.logicalName() + " cannot be typed in here. This button works only for a table "
+                       "whose numbers the engine gives out by itself.\n\nIf the app has a form that adds one, use the form.";
             return r;
         }
         r.key = area.fields()[static_cast<std::size_t>(key - 1)].name;
