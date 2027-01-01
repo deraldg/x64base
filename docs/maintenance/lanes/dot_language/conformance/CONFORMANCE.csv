@@ -1,0 +1,48 @@
+id,step,kind,expect,walk_limit,rules,proves
+values,3,run,,,DL7 DL14 DL16 DL19 DL20 DL22 DL28 DL31,"Numbers, text, precedence and printing"
+null_rules,3,run,,,DL23 DL24 DL25 DL26 DL37,"NULL in arithmetic, comparisons, AND, OR and IF"
+short_circuit,3,run,,,DL27,The right side of AND and OR does not run when the answer is known
+dates,3,run,,,DL18 DL21,Dates are values; text that looks like a date is text
+arrays,3,run,,,DL30 DL32,"One-based, shared, and checked"
+loops,3,run,,,DL6 DL34 DL45 DL46 DL47 DL48,"FOR, FOR EACH, WHILE, EXIT, CONTINUE and a continued line"
+functions,3,run,,,DL8 DL35 DL39 DL40 DL41,"Recursion with private variables, use before definition, RETURN with no value"
+call_limit,3,run,,,DL44,"1,000 calls are allowed and call 1,001 is a named error"
+errors,3,run,,,DL15 DL17 DL49 DL51,"TRY, CATCH, the line of the error, THROW with and without a code"
+uncaught,3,run,,,DL52,An error nobody catches ends the program with one line
+grades,3,run,,,DL65 DL69 DL70 DL75,"The first slice: a join in a child workspace outlives it, twice, with an unmatched student"
+bind,3,run,,,DL11 DL12,A bound value is never part of the SQL text
+results,3,run,,,DL9 DL60 DL65 DL66 DL67,"Reading a result, and what is refused"
+row_class,4,run,,,DL38 DL57 DL61 DL62 DL63,"A class over a flat table: fields, a property, a method, and a total"
+row_changed,4,run,,,DL63,Save refuses a row that someone else changed after it was read
+field_clash,4,run,,,DL61,A member may not hide a field of the table
+inherit,4,run,,,DL54 DL55 DL56 DL58,"One parent, a replaced method, SUPER, INIT and DATA"
+campus,4,run,,,DL71 DL72 DL73 DL74,"A workspace class, and what happens to it after ENDUSING"
+bicycle,5,run,,,DL77 DL79 DL82,"The six-part bicycle costs 60, by recursion and by WALK"
+shared_part,5,run,,,DL78 DL80 DL84,A bolt used in two places is visited twice: (2 + 3) bolts at 4 is 20
+tree_loop,5,run,,,DL81,"A loop in the data is an error, and NOCYCLE marks where it was cut"
+tree_depth,5,run,,1,DL83,A walk deeper than the limit says so; this one is built with a limit of 1
+transaction,6,run,,,DL11 DL50 DL85 DL87 DL88 DL100,Only reaching ENDTRANSACTION commits
+transaction_nested,6,run,,,DL86,"A transaction reached through a call inside another is an error, and both roll back"
+bad_version,3,refuse,DOT_VERSION:1,,DL3,An unknown version is refused before anything runs
+bad_names,3,refuse,DOT_NAME_UNKNOWN:4 DOT_NAME_UNKNOWN:5 LOCAL_REDECLARED:6 FUNC_UNDEFINED:7 FUNC_PARAM_COUNT:8 FUNC_CALL_CONTEXT:8 DOT_NAME_UNKNOWN:9 DOT_NAME_UNKNOWN:11 FUNC_REDEFINE_BUILTIN:13 FUNC_NAME_CONFLICT:15,,DL4 DL5 DL33 DL36 DL38 DL42 DL43,"Nothing prints, and every error of meaning is listed"
+bad_block,3,refuse,DOT_BLOCK:3,,DL10,A missing ENDIF names the line of its IF
+bad_query,3,refuse,DOT_BLOCK:2,,DL10,A missing ENDQUERY names the line of its QUERY
+bad_bind,3,refuse,DOT_NAME_UNKNOWN:3,,DL12,An unknown :name in SQL is found by the check
+bad_chain,3,refuse,DOT_SYNTAX:3,,DL29,Comparisons do not chain
+bad_comment,3,refuse,DOT_SYNTAX:2,,DL7,A DotScript // comment is not a Dot comment
+bad_date,3,refuse,DOT_SYNTAX:2,,DL21,A date that does not exist
+bad_places,3,refuse,DOT_LOOP_WORD:2 DOT_CONTEXT:3 DOT_CONTEXT:4 DOT_ASSIGN:5 DOT_TXN_NESTED:7 RETURN_OUTSIDE_FRAME:10,,DL13 DL41 DL48 DL59 DL75 DL86,Statements in the wrong place
+bad_classes,4,refuse,DOT_CLASS_PARENT:2 DOT_CLASS_PARENT:4 DOT_CLASS_PARENT:6 DOT_OVERRIDE:13 FUNC_NAME_CONFLICT:16,,DL54 DL58 DL100,"Unknown parent, a loop of parents, and a replaced method with other arguments"
+unmarked_prg,3,engine,DO on a .prg whose first line is not DOT 1.0 gives the same output as before Dot,,DL2,Every .prg in the tree today; also one with a blank line above DOT 1.0
+lean_build,3,engine,"DOT_NOT_AVAILABLE, and pay.dts does not run",,DL1 DL3,"pay.prg (Dot) and pay.dts side by side, in a build without Dot"
+do_with,3,engine,my pay.prg gets 2026 and the value of $dept; one value too few is FUNC_PARAM_COUNT,,DL39 DL91 DL92 DL93 DL94,"DO ""my pay.prg"" WITH 2026, $dept; also a file named ""pay WITH tax.prg"""
+cross_values,3,engine,"NIL arrives as NULL, a date as eight digits of text, and a change to the array in Dot is not seen in DotScript",,DL94 DL95,One value of each kind through WITH
+cross_scope,3,engine,"The script does not see the LOCAL, and DO with WITH on a .dts is DOT_CROSSING",,DL35 DL96,A Dot LOCAL named x and a .dts that prints $x
+cross_error,3,engine,TRY catches an error of a .dts; an uncaught Dot error trips STOP_ON_ERROR in the calling .dts,,DL52 DL98,Both directions
+cross_limit,3,engine,"FUNC_DEPTH at call 1,001, counted over both languages",,DL44,"A Dot function and a DotScript function that call each other through DO, and 17 nested files"
+script_in_transaction,6,engine,"DOT_CONTEXT, and the transaction rolls back",,DL89,"DO of a .dts that contains COMMIT, inside TRANSACTION"
+read_in_transaction,6,engine,"The SELECT gives the values from before the transaction, until the engine gap is closed",,DL90,UPDATE and then QUERY on the same row inside TRANSACTION
+temporary_workspace,3,engine,"No catalog row is written, the name is free again, the caller's work areas are unchanged, and level 33 is refused",,DL64 DL70 DL76,"USING WORKSPACE Term twice, with UNDER, with an error inside, and nested"
+memo_in_result,3,engine,"The memo is copied, or DOT_CLOSED past the budget; never the memo of a table opened later",,DL68,"A result with a memo column, read after ENDUSING and after another table took the work area"
+rules_on_save,4,engine,The same rule refuses it with the same id as in DotScript,,DL53 DL63,"Save() a row that breaks a required, value or key rule"
+require,4,engine,The class is usable; a statement in the file is DOT_CONTEXT; a name defined twice is FUNC_NAME_CONFLICT,,DL97 DL99,"REQUIRE ""campus.prg"""

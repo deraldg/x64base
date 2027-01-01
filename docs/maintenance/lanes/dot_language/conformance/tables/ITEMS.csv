@@ -1,0 +1,5 @@
+ITEM_ID:C,NAME:C,COST:N
+BIKE,Bike,0
+LEFT,Left side,0
+RIGHT,Right side,0
+BOLT,Bolt,4

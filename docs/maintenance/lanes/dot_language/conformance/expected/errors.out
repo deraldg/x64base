@@ -1,0 +1,6 @@
+DOT_DIVIDE_ZERO 3 Division by zero.
+DOT_TYPE + does not work with text and number.
+DOT_TYPE
+DOT_NUMBER_RANGE
+first 24
+TERM_MISSING 24 no such term

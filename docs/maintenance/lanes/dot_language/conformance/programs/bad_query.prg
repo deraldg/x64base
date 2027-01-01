@@ -1,0 +1,3 @@
+DOT 1.0
+LOCAL q = QUERY
+    SELECT 1

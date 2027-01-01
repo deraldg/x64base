@@ -1,0 +1,4 @@
+11 21 {array:2} .T.
+ARRAY_INDEX_RANGE Array index 3 is outside the valid range 1..2.
+ARRAY_CYCLE
+ARRAY_INDEX_TYPE
