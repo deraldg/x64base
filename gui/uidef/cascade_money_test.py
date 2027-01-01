@@ -28,6 +28,8 @@ import cascade_statement  # noqa: E402
 from cascade_bank import Banker  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
+from cascade_rights import Keyholder  # noqa: E402
+from cascade_signed_in import EVERYBODY, signed_in  # noqa: E402
 
 FORMS = ("PAIDMANY", "KEPT", "PAYMANY", "COLLECT", "TAXED", "TAXRATE", "TAXOVER", "STATEMENT", "MATCHALL", "BANKLINE", "BYHAND", "UNMATCH", "BANKDONE")
 failures = 0
@@ -81,7 +83,7 @@ else:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Banker.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))
@@ -89,8 +91,11 @@ else:
             finally:
                 data.close()
 
+        ask(change=EVERYBODY)
+
         def form(name, only_try=0, **fields):
             known = {b[0]: "" for b in g.FORMS[name][5]}
+            fields = signed_in(home, name, fields)
             assert set(fields) <= set(known), (name, fields)
             request, answer = home / "request.txt", home / "answer.txt"
             request.write_text("".join(f"{k}={v}\n" for k, v in {"form": name, "try": only_try, "dbf": dbf.as_posix(), "lmdb": (home / "data").as_posix(), **known, **fields}.items()), encoding="utf-8")
@@ -171,6 +176,7 @@ else:
         entry("CP-260001", 1, ("1000", 786.5), ("1100", -786.5))
         does("Alpha paid", "BANKLINE", "matched with it", LINE=2, CUSTOMER=1)
         does("our check, with the bank's number", "BANKLINE", "CHECK 10246", LINE=3, VENDOR=3)
+        check(ask("SELECT Right_Code, Note FROM CASCADE_Step_Log WHERE Form_ID = 'BANKLINE' ORDER BY Step_Log_ID")[0][-1] == ["PAY", "The bank paid it already. Nobody was asked"], "the list of steps says that nobody was asked whether to pay it")
         entry("VP-260001", 1, ("1000", -912.5), ("2000", 912.5))
         refuses("money out is no interest", "BANKLINE", "Choose the charges", LINE=4, KIND="INTEREST")
         does("the bank's charge", "BANKLINE", "", LINE=4, KIND="BANK_FEE")

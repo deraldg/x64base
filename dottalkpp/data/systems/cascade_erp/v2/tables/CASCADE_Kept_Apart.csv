@@ -1,0 +1,11 @@
+Kept_Apart_ID,Right_ID,Other_Right_ID,Why
+1,11,2,"Could enter an invoice that no vendor sent, and pay it"
+2,1,11,"Could order from a friend, and enter the invoice"
+3,1,12,Could say that goods came which never did
+4,1,2,"Could order something for themselves, and pay it"
+5,17,3,"Could change a slip, and pay it"
+6,16,3,"Could hire somebody who does not exist, and pay them"
+7,10,4,"Could keep a customer's money, and hide it with a credit"
+8,5,8,"Could take goods, and call them lost"
+9,18,2,"Could pay somebody, and be the only one who looks at the bank"
+10,21,2,"Could raise their own limit, by way of somebody else"

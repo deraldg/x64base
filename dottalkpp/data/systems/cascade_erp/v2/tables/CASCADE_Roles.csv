@@ -1,0 +1,12 @@
+Role_ID,Role_Code,Role_Name
+1,OWNER,Runs the company
+2,BOOKS,Runs the books
+3,PLANT,Runs the plant
+4,SALES LEAD,Runs sales
+5,SALES,Sells
+6,QUALITY,Looks after quality
+7,WAREHOUSE,Runs the warehouse
+8,SHOP,Works in the shop
+9,PAYABLES,Keeps what we owe
+10,RECEIVABLES,Keeps what we are owed
+11,PEOPLE,Looks after people

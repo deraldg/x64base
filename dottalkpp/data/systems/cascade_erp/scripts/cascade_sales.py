@@ -153,6 +153,8 @@ class Seller(Taxes, Office):
         if owes + more > limit + .004 and not anyway:
             raise Refused(f"With this order {name} would owe us {usd(owes + more)}, and the credit limit is {usd(limit)}. Tick \"Take it anyway\" if that is right")
         no = self.number("Sales_Orders", "SO_Number", "SO", day)
+        if owes + more > limit + .004:
+            self.allowed("OVER", day, [(f"C{customer}", total, coin["id"])], no)
         self.write(("Sales_Orders", "SO_ID", dict(Company_ID=firm["id"], Currency_ID=coin["id"], Exchange_Rate=rate, SO_Number=no, Customer_ID=customer, Order_Date=str(day), Required_Date=str(wanted or day), Status="CONFIRMED", Subtotal=goods, Tax_Amount=tax, Total_Amount=total,
                                                   Sales_Rep_ID=rep, Their_Number=theirs, Quote_ID=quote["id"] if quote else 0), "SO_Number", lambda n: [*self.rows("SO_Lines", [dict(SO_ID=n, **x) for x in lines]), *(quote["also"] if quote else [])]))
         return [f"Order {no} of {name}: {self.show(total, coin['id'])}, wanted on {wanted or day}" + ("" if firm["id"] == OURS else f", sold by {firm['name']}"), *said, *(self.tax_said(area, taxed, coin["id"]) if tax else []),
