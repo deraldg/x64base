@@ -7,6 +7,10 @@
 // owner: member.derald
 // status: experimental
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
+// Before windows.h, whose macros clash with a constant in cnx.hpp.
+#include "cnx/cnx.hpp"
+#include "xindex/attach.hpp"
+#include "xindex/index_manager.hpp"
 #if defined(_WIN32)
 #include <windows.h>
 #endif
@@ -532,9 +536,10 @@ void repeated_key(SQLHENV env, const wstr& driver, const fs::path& dir) {
 }
 
 // A program that ends while a connection is open (it returned from main, or
-// failed, without SQLDisconnect) must end cleanly: a saved change stays, an open
-// transaction is undone, and the next program can write the same row. Each case
-// runs in a child process, which is this test started again with --exit-child.
+// failed, without SQLDisconnect) must end cleanly: a saved change stays, in
+// the table and in its index, an open transaction is undone, and the next
+// program can write the same row. Each case runs in a child process, which is
+// this test started again with --exit-child.
 // Up to 0.3.16 the driver closed the connection from a static destructor, after
 // the engine's own lock and hook tables were gone: access violation at exit.
 int exit_child(const wstr& mode, const fs::path& driver, const fs::path& dir) {
@@ -554,20 +559,41 @@ int exit_child(const wstr& mode, const fs::path& driver, const fs::path& dir) {
             ok(SQLSetConnectAttrW(dbc,SQL_ATTR_AUTOCOMMIT,reinterpret_cast<SQLPOINTER>(static_cast<std::uintptr_t>(SQL_AUTOCOMMIT_OFF)),0),
                SQL_HANDLE_DBC,dbc,"Child manual commit");
         ok(SQLAllocHandle(SQL_HANDLE_STMT,dbc,&stmt),SQL_HANDLE_DBC,dbc,"Child statement");
-        const wstr sql=mode==W("read") ? W("SELECT ID, NOTES FROM notes") : W("UPDATE rows SET LABEL = 'child' WHERE ID = 100");
+        const wstr sql=mode==W("read") ? W("SELECT ID, NOTES FROM notes")
+            : mode==W("indexed") ? W("INSERT INTO rows (ID, LABEL) VALUES (103, 'child')") : W("UPDATE rows SET LABEL = 'child' WHERE ID = 100");
         ok(SQLExecDirectW(stmt,Q(sql.c_str()),SQL_NTS),SQL_HANDLE_STMT,stmt,"Child statement run");
         if (mode==W("read")) ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Child fetch");
         registry.verify_cleanup();
         return 0;   // on purpose: cursor, transaction and connection stay open
     } catch (const std::exception& e) { std::cerr << "FAIL (child): " << e.what() << '\n'; return 1; }
 }
+// Mode "indexed": rows.dbf gets a CNX with one tag. index_state() returns the
+// entries the file holds, and -1 while it is marked for a rebuild.
+long long index_state(const fs::path& cnx, bool create=false) {
+    cnxfile::CNXHandle* h=nullptr;
+    require(cnxfile::open(cnx.string(),h) && h,"CNX open");
+    if (create) require(cnxfile::add_tag(h,"ID") && cnxfile::set_dirty(h,true),"CNX tag");
+    std::vector<cnxfile::TagInfo> tags; cnxfile::CNXHeader header{};
+    const bool read=cnxfile::read_tagdir(h,tags) && cnxfile::read_header(h,header);
+    cnxfile::close(h);
+    require(read && tags.size()==1,"CNX read");
+    return (header.flags & cnxfile::CNX_HDRF_DIRTY) ? -1 : static_cast<long long>(tags[0].stats_rec);
+}
+void index_fixture(const fs::path& dir) {
+    index_state(dir/"rows.cnx",true);
+    xbase::DbArea area; area.open((dir/"rows.dbf").string());
+    require(xindex::ensure_manager(area).openCnx((dir/"rows.cnx").string(),{}),"CNX build");
+    xindex::detach_manager(area);
+    require(index_state(dir/"rows.cnx")==3,"CNX fixture is not complete");
+}
 void exit_while_connected(SQLHENV env, const wstr& driver, const fs::path& program,
                           const fs::path& driver_file, const fs::path& root) {
-    for (const auto* m : {W("read"),W("saved"),W("transaction")}) {
+    for (const auto* m : {W("read"),W("saved"),W("indexed"),W("transaction")}) {
         const wstr mode=m;
         const auto dir=root/(W("exit-")+mode);
         fs::create_directories(dir);
         sql_fixture(dir,100); memo_fixture(dir,"notes","text");
+        if (mode==W("indexed")) index_fixture(dir);
 #if defined(_WIN32)
         const auto command=L"\"\""+program.wstring()+L"\" --exit-child "+mode+L" \""+driver_file.wstring()+L"\" \""+dir.wstring()+L"\"\"";
         const int rc=_wsystem(command.c_str());
@@ -576,6 +602,7 @@ void exit_while_connected(SQLHENV env, const wstr& driver, const fs::path& progr
         const int rc=std::system(command.c_str());
 #endif
         require(rc==0,("A program that ends while connected ("+out(mode)+") ended with code "+std::to_string(rc)).c_str());
+        if (mode==W("indexed")) require(index_state(dir/"rows.cnx")==4,"The saved row is missing from the index after a child");
         SQLHDBC dbc{}; SQLHSTMT stmt{};
         ok(SQLAllocHandle(SQL_HANDLE_DBC,env,&dbc),SQL_HANDLE_ENV,env,"DBC after a child");
         auto cs=W("DRIVER=")+braces(driver)+W(";DATABASE=")+braces(ptext(dir))+W(";ACCESS=READWRITE;");
