@@ -902,8 +902,9 @@ void cmd_DOTSCRIPT(DbArea& area, std::istringstream& args)
         std::string first;
         args >> first;
         args.clear();
+        // -1 means the arguments were already exhausted. Seeking to the
+        // start of the stream would reread the command word itself.
         if (pos != std::istringstream::pos_type(-1)) args.seekg(pos);
-        else args.seekg(0);
         const std::string u = upper_copy(first);
         if (u == "WHILE" || u == "CASE") verb = "DOTSCRIPT";
     }

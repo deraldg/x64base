@@ -11,8 +11,9 @@
 # invoked_by: ctest dottalkpp_do_prg_lookup_cli_test
 """DO and RUN prefer .prg and fall back to .dts; DOTSCRIPT runs .dts only (AIF-220).
 
-    python3 src/tests/test_do_prg_lookup_cli.py <dottalkpp program> [-v]
+    python3 src/tests/test_do_prg_lookup_cli.py <dottalkpp program>
 """
+import difflib
 import os
 import re
 import subprocess
@@ -72,12 +73,40 @@ def main():
                                   errors="replace", timeout=60, env=env)
             said = ANSI.sub("", done.stdout).replace("\r\n", "\n")
             # Windows prints native separators. Compare paths with forward slashes.
-            return said.replace("\\", "/")
+            normalized = said.replace("\\", "/") if os.name == "nt" else said
+            return normalized, said, done.returncode
+
+        def report(name, lines, want, said, raw, code=None):
+            print("--- FAILED CASE: " + name)
+            print("--- commands: " + " | ".join(lines))
+            if code is not None:
+                print(f"--- exit code: {code}")
+            # The checks look for substrings, so compare each missing one with
+            # the closest line that the command actually printed.
+            actual_lines = raw.splitlines()
+            for expected in want:
+                if expected in said:
+                    continue
+
+                def score(line):
+                    matcher = difflib.SequenceMatcher(None, expected, line)
+                    return matcher.find_longest_match(0, len(expected), 0, len(line)).size
+
+                closest = max(actual_lines, key=score) if actual_lines else ""
+                print("--- expected (escaped): " + ascii(expected))
+                print("--- closest actual (escaped): " + ascii(closest))
+                for d in difflib.unified_diff([expected], [closest], fromfile="expected",
+                                              tofile="actual", lineterm=""):
+                    print(d)
+            print("--- full output:")
+            print(raw)
+            print("--- end failed case: " + name)
+            sys.stdout.flush()
 
         def check(name, lines, want=(), forbid=(), notices=None):
             nonlocal total, failed
             total += 1
-            said = run(lines)
+            said, raw, code = run(lines)
             problems = [f"missing '{w}'" for w in want if w not in said]
             problems += [f"printed '{f}'" for f in forbid if f in said]
             count = said.count(NOTICE)
@@ -87,9 +116,7 @@ def main():
             print(f"{'FAIL' if problems else 'ok  '} {name}" +
                   (": " + "; ".join(problems) if problems else ""))
             if problems:
-                print("--- output of: " + " | ".join(lines))
-                print(said)
-                print("--- end output")
+                report(name, lines, want, said, raw, code)
 
         check("DO bare name runs .prg", ["DO onlyprog"],
               [f"DOTSCRIPT: running {prg}", "RAN-ONLYPROG"], notices=0)
@@ -151,6 +178,12 @@ def main():
               ["DOTSCRIPT WHICH both  [bare name, at the prompt]", f"Runs: {both_dts}",
                "Not found: DOTSCRIPT onlyprog would report script not found."],
               [f"exists   {both_prg}", "RAN-BOTH"], notices=0)
+        for bare in ("DO", "RUN", "DOTSCRIPT"):
+            usage = "  " + bare + " WHICH <file>"
+            for label, command in (("", bare), (" with trailing spaces", bare + "   ")):
+                check("bare " + bare + label + " prints usage", [command],
+                      ["Usage:", usage], ["script not found."], notices=0)
+
         transcript = (data / "out.txt")
         check("DO shares TRACE and OUT", ["DO TRACE onlyprog", "DO both.prg OUT " + transcript.as_posix()],
               ["DO TRACE: resolver search order:", "1) calling script's folder",
@@ -162,6 +195,11 @@ def main():
         ok = "RAN-BOTH-PRG" in out
         failed += not ok
         print(f"{'ok  ' if ok else 'FAIL'} DO OUT writes the transcript")
+        if not ok:
+            if not transcript.exists():
+                print("--- transcript file does not exist: " + str(transcript))
+            report("DO OUT writes the transcript", ["DO both.prg OUT " + transcript.as_posix()],
+                   ["RAN-BOTH-PRG"], out, out)
         check("DOTSCRIPT TRACE describes its own search", ["DOTSCRIPT TRACE onlyscript"],
               ["DOTSCRIPT TRACE: resolver search order:", "2) SET PATH SCRIPTS: <name>.dts",
                "never the working directory, never tests/", "RAN-ONLYSCRIPT"],
