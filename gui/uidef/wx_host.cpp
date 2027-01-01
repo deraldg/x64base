@@ -73,6 +73,8 @@
 #endif
 #ifdef UIDEF_MENU_TABLE
 #include <wx/msgdlg.h>
+#include <wx/notebook.h>
+#include <wx/stattext.h>
 #include "uidef_look.hpp"
 #include "uidef_paint.hpp"
 #include "uidef_app.hpp"                // the whole app as one row
@@ -383,6 +385,25 @@ static bool menu_from_table(wxFrame* frame) {
 }
 #endif
 
+#ifdef UIDEF_MENU_TABLE
+// A compiled screen has its English captions in the program, so they are put in
+// the person's language here, once the parts are made. house_app's screens come
+// from a table and are translated before that (Document::say).
+static void say_own(wxWindow* top) {
+    const auto* row = uidef_host::app(nullptr);
+    if (!top || !row || row->program == "house_app" || uidef::words::own_words().empty()) return;
+    const auto own = [](const wxString& english) {
+        return wxString::FromUTF8(uidef::words::own(std::string(english.utf8_str())).c_str());
+    };
+    for (wxWindow* part : top->GetChildren()) {
+        if (auto* book = dynamic_cast<wxNotebook*>(part))
+            for (std::size_t i = 0; i < book->GetPageCount(); ++i) book->SetPageText(i, own(book->GetPageText(i)));
+        else if (auto* label = dynamic_cast<wxStaticText*>(part)) label->SetLabel(own(label->GetLabel()));
+        if (!part->IsTopLevel()) say_own(part);
+    }
+}
+#endif
+
 // One text size for the house apps (owner 2026-12-19: "one source of truth for
 // all our apps"): the per-user file the LabTalk Portal writes too
 // (gui/uidef/ui_text_settings.hpp). Applied after the window is built and before it
@@ -390,6 +411,7 @@ static bool menu_from_table(wxFrame* frame) {
 extern "C" void uidef_host_frame_ready(wxFrame* frame) {
     bool menus = false;   // the menu bar came from the app's menu table
 #ifdef UIDEF_MENU_TABLE
+    say_own(frame);
     if (frame) menus = menu_from_table(frame);
 #endif
 #ifdef UIDEF_TEXT_SIZE
@@ -429,6 +451,7 @@ extern "C" void uidef_host_page(wxWindow* page, const std::function<void()>& mak
     make();
 #endif
 #ifdef UIDEF_MENU_TABLE
+    say_own(page);
     uidef::paint::apply(page);
 #endif
     (void)page;

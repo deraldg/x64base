@@ -63,6 +63,7 @@ not stored numbers.
 | The screens | `gui/uidef/author_sap.py`, layout shared with Cascade in `gui/uidef/erp_pages.py` |
 | The same screens as rows, for the web page | `screens/SAP_App_Screens`, made from the same document; `screens/sap_app_screens.dts` says how. `uidef_screen_test_sap` says when the two differ |
 | The menu | `menu/SAP_App_Menu`, built by `menu/sap_app_menu.dts` |
+| The words in six more languages | `words/SAP_App_Words`, built by `words/sap_app_words.dts`; machine translations. SAP's field and table names stay as they are |
 | The app itself, one row | `dottalkpp/data/apps/HOUSE_Apps`, row `sap` |
 
 Test: `python gui/uidef/s4style_app_test.py`; with a `dottalkpp` program and a new

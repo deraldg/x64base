@@ -20,6 +20,7 @@
 # And after the shared words in seven languages (2027-01-01): uidef_menu_test opens Preferences in French.
 # And after designed screens in seven languages (2027-01-01): the FoxPro form and Chinook.
 # And after the boat company and the creamery in seven languages (2027-01-01): their screens, forms and menus.
+# And after pseudo-SAP in seven languages (2027-01-01): a compiled screen takes the words when it opens.
 # And after the student app's own words (2027-01-01): its check names any text with no translation.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
