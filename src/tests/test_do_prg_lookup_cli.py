@@ -70,7 +70,9 @@ def main():
             done = subprocess.run([engine], cwd=data, input=text, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                                   errors="replace", timeout=60, env=env)
-            return ANSI.sub("", done.stdout).replace("\r\n", "\n")
+            said = ANSI.sub("", done.stdout).replace("\r\n", "\n")
+            # Windows prints native separators. Compare paths with forward slashes.
+            return said.replace("\\", "/")
 
         def check(name, lines, want=(), forbid=(), notices=None):
             nonlocal total, failed
@@ -84,8 +86,10 @@ def main():
             failed += bool(problems)
             print(f"{'FAIL' if problems else 'ok  '} {name}" +
                   (": " + "; ".join(problems) if problems else ""))
-            if problems and "-v" in sys.argv:
+            if problems:
+                print("--- output of: " + " | ".join(lines))
                 print(said)
+                print("--- end output")
 
         check("DO bare name runs .prg", ["DO onlyprog"],
               [f"DOTSCRIPT: running {prg}", "RAN-ONLYPROG"], notices=0)
