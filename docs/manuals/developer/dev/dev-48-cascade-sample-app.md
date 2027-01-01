@@ -118,7 +118,8 @@ as every house app starts (`dottalkpp/data/apps/README.md`). From that script:
 
 1. **First run (or `-Reset`)** copies `dbf/*`, `indexes/*.cdx` and `schemas/`
    into `app/data/` (gitignored). `-Reset` MOVES the old copy aside to
-   `app/data.old-<stamp>`; nothing is deleted.
+   `app/data.old-<stamp>`. Old copies keep their tables; only the newest keeps
+   its indexes, which are nearly all of a copy's size and can be built again.
 2. **Every run** gives a table that has a CDX but no LMDB environment one, built
    from the copy's current rows with `BUILDLMDB YES QUIET` through
    `datarun.ps1`, so edits made in the app are kept. `-NoIndexBuild` skips this.

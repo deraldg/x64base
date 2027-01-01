@@ -91,7 +91,8 @@ SQLite comparison data (owner ruling 2026-12-17). Its home is `app/`:
 The first run copies `dbf/`, the CDX files and `schemas/` into `app/data/`
 (gitignored), builds the LMDB indexes once, and starts the app there. Later runs
 reuse that copy, so edits stay. `-Reset` (`--reset`) moves the copy aside to
-`app/data.old-<stamp>`; nothing is deleted. Build first:
+`app/data.old-<stamp>`; its tables are never deleted, and only the newest old copy
+keeps its indexes. Build first:
 
     cmake -S . -B build-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON -DDOTTALK_INDEX_MODE=LMDB
     cmake --build build-wb --target dottalkpp cascade_app

@@ -40,7 +40,10 @@ Chinook sample store by Luis Rocha (MIT): designed screens over the tables of
 `gui/uidef/uidef_app.hpp` says what every column means.
 
 An app works on its own copy of the tables, in `data/` inside its `Folder`. The
-first start makes the copy, and `-Reset` moves it aside and makes a new one. If the
+first start makes the copy, and `-Reset` moves it aside and makes a new one. Old copies
+keep their tables; only the newest keeps its indexes too, which are nearly all of a copy's size. `BUILDLMDB`
+makes such indexes again from the tables, and the launcher does it by itself for an old copy that is put back as
+`data/`, unless the app's table definitions have changed since. If the
 app's `Folder` has a script in `tables/`, the launcher builds the tables with it
 (output in `data/tables.log`), and again when that folder changes, with the old copy moved aside; otherwise it copies the files in `Tables`.
 If there is a `make.py` beside that script, it runs first, with the house Python: it makes the
