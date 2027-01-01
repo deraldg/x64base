@@ -33,7 +33,8 @@
 //   The report includes the DotScript limits: call depth
 //   (DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH, default 1000), script depth
 //   (DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH, default 16) and DEFCMD depth
-//   (DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH, default 64).
+//   (DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH, default 64); and for the Dot language
+//   the depth of a tree for WALK (DOTTALK_DOT_MAX_TREE_DEPTH, default 1000).
 //
 // risk:
 //   mutates_table_data: no

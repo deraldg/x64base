@@ -68,6 +68,13 @@ def ready(company, kind=None):
     return [t for t in company.desk().tasks if not t["wait"] and kind in (None, t["kind"])]
 
 
+def with_work(company):
+    """What is ready, on the next day that has any: a day whose work is all done has none."""
+    while not (tasks := ready(company)):
+        company.next_day()
+    return tasks
+
+
 # ------------------------------------------------------------------ 1. three days of work, and SQLite beside it
 def in_sqlite(db, step, day):
     for t, key, n, fields in step.sets:
@@ -228,13 +235,10 @@ def killed(company):
         return real(program, lines)
     company.part = timed                    # first see how long a save takes here, so the kills fall before, in and after it
     for _ in range(3):
-        press(company, ready(company)[0])
+        press(company, with_work(company)[0])
     company.part, before = part, state(company)
     for k in range(KILLS):
-        tasks = ready(company)
-        while not tasks:
-            company.next_day()
-            tasks = ready(company)
+        tasks = with_work(company)
         task, said = r.choice(tasks), ""
         step = company.desk().step(task["id"], {})
         try:
@@ -259,7 +263,7 @@ def killed(company):
     del company.part
     check(not wrong, f"killed {KILLS} times while saving: {cut} steps not done at all, {whole} whole (a save takes {max(took):.2f} s here)", wrong)
     check(cut and whole, "the kills came before and after the save", (cut, whole))
-    press(company, ready(company)[0])
+    press(company, with_work(company)[0])
     with contextlib.redirect_stdout(io.StringIO()) as out:
         good = company.check()
     check(good, "work goes on, and every rule of the company holds", out.getvalue())

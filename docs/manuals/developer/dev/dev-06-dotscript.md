@@ -52,8 +52,8 @@ in its place. The line must be the very first one and may carry a `&&` comment.
 Every other `.prg` runs as DotScript.
 
 Only a build of the DEVELOPMENT product includes Dot, and so far only a first
-part of it: the language, queries, temporary workspaces, `DO`, and classes,
-also over a workspace but not yet over a table. There the whole file is checked and then run. An error prints as `DOT: <file>:<line>: error <id>:
+part of it: the language, queries, temporary workspaces, `DO`, classes, also over
+a workspace and over a table, and trees (`WALK`). Transactions are not in it yet. There the whole file is checked and then run. An error prints as `DOT: <file>:<line>: error <id>:
 <message>` and sets the error state, so `STOP_ON_ERROR` in a calling script sees
 it. Every other build refuses the file with `DOT_NOT_AVAILABLE` and runs nothing
 in it. The code is in `src/dot`, the rules are in
@@ -199,9 +199,10 @@ ENDFUNC
 | `DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH` | 1000 | active function frames, including opt-in DEFFN | `FUNC_DEPTH` |
 | `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` | 16 | active DOTSCRIPT runs, the outermost included; function calls use none of it | `DOTSCRIPT: nesting limit reached (max 16 active scripts).` |
 | `DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH` | 64 | active opt-in DEFCMD runs, direct or through a function | `FUNC_DEPTH` |
+| `DOTTALK_DOT_MAX_TREE_DEPTH` | 1000 | levels below the start of a `WALK` in a Dot program | `TREE_DEPTH` |
 
-The constants are declared in `include/cli/dotscript_frames.hpp`. `BUILDVECTORS`
-reports the three values (`include/cli/build_vectors_report.hpp`). Before M4,
+The DotScript constants are declared in `include/cli/dotscript_frames.hpp`. `BUILDVECTORS`
+reports all of them (`include/cli/build_vectors_report.hpp`). Before M4,
 scripts could nest only a main script plus one subscript; M4 lifted that to
 the script-depth cap, and a script that is already running still cannot call
 itself (`src/cli/cmd_dotscript.cpp`). Proof: `REGRESSION RUN DOTSCRIPT_NEST`.

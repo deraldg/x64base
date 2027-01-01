@@ -12,6 +12,8 @@
 
 #include "cli/temporary_workspace.hpp"
 #include "dot/dot_value.hpp"
+#include "sqlsel/query_result.hpp"
+#include "sqlsel/select_context.hpp"
 
 #include <memory>
 #include <string>
@@ -23,6 +25,13 @@ namespace dottalk::dot {
 // a :name stood; values[i] goes between pieces[i] and pieces[i + 1]. A refusal is
 // an error whose code is "SQL_" and the SQLSTATE, as SQL_42S02.
 ObjectRef run_query(const std::vector<std::string>& pieces, const std::vector<Value>& values);
+
+// The parts of it that classes over a table use too (dot_table.cpp).
+std::string upper(std::string s);
+std::string literal(const Value& v);             // a value as SQL
+Value cell(const TupleColumn& column, const TupleRow& row, std::size_t i);
+sqlsel::QueryResult select_rows(const std::string& sql);
+[[noreturn]] void refuse(const std::vector<sqlsel::Diagnostic>& diagnostics, const std::string& sql);   // throws the first error
 
 // The temporary workspace of one USING block. close() is called however the block
 // is left; the object stays usable only for saying that it is closed.

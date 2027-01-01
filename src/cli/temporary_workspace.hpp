@@ -16,6 +16,8 @@
 #include <cstdint>
 #include <string>
 
+namespace xbase { class DbArea; }
+
 namespace cli::temporary_workspace {
 
 // What the caller had before, for leave().
@@ -42,6 +44,8 @@ Opened open_table(const std::string& name, std::string& detail);
 std::uint64_t current();
 bool exists(std::uint64_t handle);
 bool has_table(std::uint64_t handle, const std::string& name);
+xbase::DbArea* find_table(std::uint64_t handle, const std::string& name);   // null: not open there
+void close_table(std::uint64_t handle, const std::string& name);            // nothing when it is not open
 
 // Goes to an open workspace for a while, with one of its tables selected. False
 // when it has no table and no work area is free; nothing has changed then.

@@ -42,6 +42,7 @@ struct BuildVectors {
     std::uint32_t dotscript_max_call_depth;
     std::uint32_t dotscript_max_script_depth;
     std::uint32_t dotscript_max_defcmd_depth;
+    std::uint32_t dot_max_tree_depth;
     char          prompt_char;
 };
 
@@ -63,6 +64,7 @@ inline const BuildVectors& build_vectors() noexcept {
         static_cast<std::uint32_t>(dotscript_max_call_depth),
         static_cast<std::uint32_t>(dotscript_max_script_depth),
         static_cast<std::uint32_t>(dotscript_max_defcmd_depth),
+        static_cast<std::uint32_t>(dot_max_tree_depth),
         ui::prompt_char_default
     };
     return v;
@@ -101,6 +103,8 @@ inline std::string build_vector_fingerprint() {
     // ADDED 2026-12-30 (AIF-218 M6, review #2218): dotscript_max_defcmd_depth (default 64).
     mix(v.max_relation_depth); mix(v.max_workspace_depth); mix(v.dotscript_max_call_depth); mix(v.dotscript_max_script_depth);
     mix(v.dotscript_max_defcmd_depth);
+    mix(v.dot_max_tree_depth);   // ADDED 2027-01-01 (AIF-224, trees): default 1000.
+                                 // Observed fingerprint: 06e80b16 -> be7ab416.
     mix(static_cast<std::uint64_t>(static_cast<unsigned char>(v.prompt_char)));
     char buf[9];
     std::snprintf(buf, sizeof(buf), "%08llx",
@@ -127,6 +131,7 @@ inline void print_build_vectors(std::ostream& os) {
        << "  DotScript call depth    " << v.dotscript_max_call_depth << "\n"
        << "  DotScript script depth  " << v.dotscript_max_script_depth << "\n"
        << "  DotScript DEFCMD depth  " << v.dotscript_max_defcmd_depth << "\n"
+       << "  Dot tree depth          " << v.dot_max_tree_depth << "\n"
        << "  Prompt character        " << v.prompt_char << "\n"
        << "  Fingerprint             " << build_vector_fingerprint() << "\n";
 }

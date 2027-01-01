@@ -17,8 +17,10 @@ The programs are those of docs/maintenance/lanes/dot_language/conformance, which
 dot_model.py also runs. LATER lists the parts that the engine does not have yet.
 """
 import csv
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,9 +30,7 @@ SUITE = Path(__file__).resolve().parents[2] / "docs/maintenance/lanes/dot_langua
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 ERROR = re.compile(r"DOT: (\S+):(\d+): error (\w+): (.+)")
 # Not built yet: the check must refuse these programs and name the part.
-LATER = {"row_class": "CLASS", "row_changed": "CLASS", "field_clash": "CLASS",
-         "bicycle": "WALK", "shared_part": "WALK", "tree_loop": "WALK", "tree_depth": "WALK",
-         "transaction": "TRANSACTION", "transaction_nested": "TRANSACTION"}
+LATER = {"transaction": "TRANSACTION", "transaction_nested": "TRANSACTION"}
 
 
 def main():
@@ -72,25 +72,63 @@ def main():
                 columns, *records = csv.reader(f)
             columns = [c.split(":") for c in columns]
             size = {"C": "C(12)", "D": "D", "N": "N(8,2)"}
-            lines.append(f"CREATE X64 {table} (" + ", ".join(f"{c} {size[t]} NULL" for c, t in columns) + ")")
+            # STUDENTS has a primary key, which numbers its rows 1, 2, 3 as in the file.
+            keyed = table == "STUDENTS"
+            lines.append(f"CREATE X64 {table} (" + ", ".join(f"{c} {size[t]}" + ("" if keyed and c == "SID" else " NULL") for c, t in columns) + ")")
+            if keyed:
+                lines.append("SET UNIQUE FIELD SID PRIMARY")
             for record in records:
                 values = ["NULL" if v == ".NULL." else v if t == "N" else "'" + v.replace("'", "''") + "'"
                           for v, (_, t) in zip(record, columns)]
-                lines.append(f"SQLSEL INSERT INTO {table} ({', '.join(c for c, _ in columns)}) VALUES ({', '.join(values)})")
+                lines.append(f"SQLSEL INSERT INTO {table} ({', '.join(c for c, _ in columns[keyed:])}) VALUES ({', '.join(values[keyed:])})")
         lines += ["CREATE X64 NOTED (ID N(4,0), BODY M, WHEN_AT T, OKAY L)",
                   "SQLSEL INSERT INTO NOTED (ID, BODY, WHEN_AT, OKAY) VALUES (1, 'a long note', '2027-01-31 10:20:30', .T.)",
                   "SQLSEL INSERT INTO NOTED (ID) VALUES (2)"]
+        def create(table, fields, key, rows):
+            """DDL with its rows: a PRIMARY KEY of text is written by no INSERT."""
+            fields = [{"name": f, "type": "C" if kind == "C" else "N", "length": 12, "decimals": 0 if kind == "I" else 2, "nullable": f not in key}
+                      for f, kind in (f.split(":") for f in fields.split(","))]
+            (data / f"{table}.json").write_text(json.dumps({"version": "1.0", "name": table, "table": table, "encoding": "UTF-8", "date_policy": "ISO",
+                "null_policy": "EMPTY_AS_NULL", "logical_policy": "TF", "fields": fields, "primary_key": key}), encoding="utf-8")
+            (data / f"{table}.csv").write_text("\n".join([",".join(f["name"] for f in fields), *rows]) + "\n", encoding="utf-8", newline="\n")
+            return (f"DDL CREATE DBF X64 {(data / 'dbf' / (table + '.dbf')).as_posix()} FROM {(data / (table + '.json')).as_posix()} "
+                    f"SEED CSV {(data / (table + '.csv')).as_posix()}")
+
+        (data / "schemas").mkdir(exist_ok=True)
+        depth = int(re.search(r"Dot tree depth +(\d+)", run(["BUILDVECTORS"]))[1])
+        for table, key in (("PARTS", ["PART_ID"]), ("ITEMS", ["ITEM_ID"]), ("BOM", ["PARENT_ID", "CHILD_ID"]), ("LOOPS", ["NODE_ID"])):
+            head, *rest = (SUITE / "tables" / (table + ".csv")).read_text(encoding="utf-8").split()if table == "LOOPS" else \
+                (SUITE / "tables" / (table + ".csv")).read_text(encoding="utf-8").strip().split("\n")
+            lines.append(create(table, head, key, [r.replace(".NULL.", "") for r in rest]))
+        chain = ["BIKE"] + [f"P{i}" for i in range(1, depth + 3)]
+        lines += [create("DEEP", "PART_ID:C,PARENT_ID:C,NAME:C,COST:N", ["PART_ID"], [f"{p},{up},x,1" for p, up in zip(chain, ["", *chain])]),
+                  create("NODES", "ID:I,UP:I,DEPTH:C,RANK:N", ["ID"], ["1,0,top,1", "2,1,two,2", "3,1,three,", "4,1,four,2", "5,3,five,1", "6,,other,1", "7,0,last,1"]),
+                  create("CASES", "K:C,UP:C,N:I", ["K"], ["a,,1", "A,a,2", "b,A,3", "01,a,4", "1,b,5", "c,01,6", "d,B,7"]),
+                  create("USES", "UP:I,DOWN:I,N:I", ["UP", "DOWN"], ["1,2,2", "1,3,3", "2,4,", "3,4,5", "4,99,1", "3,5,2", "5,3,1"])]
         made = run(lines)
-        if made.count("INSERT affected 1 row(s)") != 8:
+        if made.count("INSERT affected 1 row(s)") != 8 or made.count("DDL CREATE DBF: OK") != 8:
             print("--- the tables could not be made", made, sep="\n")
             return 1
+        shutil.copytree(data, Path(tmp) / "fresh")
+
+        def refill():
+            """The tables as they were made; some programs change them."""
+            shutil.rmtree(data)
+            shutil.copytree(Path(tmp) / "fresh", data)
+
         opened = ("USE STUDENTS", "SELECT 1", "USE ENROLL")
 
         # ---- the conformance programs ------------------------------------------
         rows = [r for r in csv.DictReader((SUITE / "CONFORMANCE.csv").open(encoding="utf-8")) if r["kind"] != "engine"]
         for row in rows:
             name = row["id"]
-            (scripts / (name + ".prg")).write_bytes((SUITE / "programs" / (name + ".prg")).read_bytes())
+            refill()
+            text = (SUITE / "programs" / (name + ".prg")).read_text(encoding="utf-8")
+            limit = lambda s: s
+            if row["walk_limit"]:   # this engine has its own limit, and a table that is deeper
+                text = text.replace("TABLE PARTS", "TABLE DEEP")
+                limit = lambda s: s.replace("limit of 1.", f"limit of {depth}.").replace("\n2\n", f"\n{depth + 1}\n")
+            (scripts / (name + ".prg")).write_text(text, encoding="utf-8", newline="\n")
             got = between(run([*(opened if name != "grades" else ()), '? "MARK" + "1"', "DO " + name, '? "MARK" + "2"']))
             found = [ERROR.fullmatch(line) for line in got]
             if name in LATER:
@@ -99,10 +137,12 @@ def main():
                 ids = [f"{m[3]}:{m[2]}" if m else "?" for m in found]
                 wrong = [] if sorted(ids) == sorted(row["expect"].split()) else ["expected: " + row["expect"], "got: " + " ".join(ids)]
             else:
-                want = (SUITE / "expected" / (name + ".out")).read_text(encoding="utf-8").rstrip("\n").split("\n")
+                want = limit((SUITE / "expected" / (name + ".out")).read_text(encoding="utf-8")).rstrip("\n").split("\n")
                 wrong = [f"line {i + 1}: expected {w!r}, got {g!r}" for i, (w, g) in
                          enumerate(zip(want + [None] * len(got), got + [None] * len(want))) if w != g][:5]
             check(name, wrong, "\n".join(got))
+
+        refill()
 
         # ---- what the model cannot show ------------------------------------------
         def gives(name, want, text, *before):
@@ -377,7 +417,11 @@ ENDCLASS
                 "CLASS A\nDATA x\nPROPERTY x = 1\nMETHOD m()\nENDMETHOD\nENDCLASS\nCLASS B INHERITS A\nDATA m\nPROPERTY x = 2\nENDCLASS\n")
         refuses("places of THIS and SUPER", ["probe.prg:2:DOT_CONTEXT", "probe.prg:3:DOT_CONTEXT", "probe.prg:6:DOT_SYNTAX", "probe.prg:10:DOT_CONTEXT"],
                 "? THIS.x\n? SUPER.f()\nCLASS A\nMETHOD m()\nRETURN SUPER\nENDMETHOD\nENDCLASS\nFUNCTION f()\nRETURN THIS\nENDFUNC\n")
-        refuses("parts of a class for later", ["probe.prg:2:DOT_NOT_BUILT"], "CLASS B\nTREE KEY ID PARENT UP\nENDCLASS\n")
+        refuses("places of TREE", ["probe.prg:2:DOT_CONTEXT", "probe.prg:7:FUNC_NAME_CONFLICT", "probe.prg:10:FUNC_NAME_CONFLICT", "probe.prg:17:FUNC_NAME_CONFLICT"],
+                "CLASS B\nTREE KEY ID PARENT UP\nENDCLASS\nCLASS C FOR TABLE X\nTREE KEY ID PARENT UP\nDATA Children\nENDCLASS\n"
+                "CLASS D INHERITS C\nMETHOD Children()\nENDMETHOD\nENDCLASS\nCLASS E FOR TABLE X\nMETHOD Children()\nENDMETHOD\nENDCLASS\n"
+                "CLASS F INHERITS E\nTREE KEY ID PARENT UP\nENDCLASS\n")
+        refuses("one TREE in a class", ["probe.prg:4:DOT_SYNTAX"], "CLASS C FOR TABLE X\nTREE KEY ID PARENT UP\nTREE KEY ID PARENT UP\nENDCLASS\n")
         refuses("places of TABLES and Workspace", ["probe.prg:2:DOT_CONTEXT", "probe.prg:5:FUNC_REDEFINE_BUILTIN"],
                 "CLASS A\nTABLES STUDENTS\nENDCLASS\nCLASS Workspace\nENDCLASS\n")
 
@@ -526,6 +570,231 @@ ENDCLASS
         file("closer.dts", "WORKSPACE CLOSE\n")
         got = dot("USING WORKSPACE c = Campus(3.5)\nDO closer\n" + caught("? c.Count()") + "ENDUSING\n? 7\n" + campus)
         check("a script closes the workspace", [] if got[-2:] == ["SQL_42S02", "7"] else ["wrong end"], "\n".join(got))
+
+        # ---- classes over a table ------------------------------------------------------
+        fields = [{"name": "ONO", "type": "N", "length": 4}, {"name": "ITEM", "type": "C", "length": 3},
+                  {"name": "QTY", "type": "N", "length": 4, "default": 7}, {"name": "NAME", "type": "C", "length": 8, "required": True},
+                  {"name": "DUE", "type": "D", "length": 8, "nullable": True}]
+        (data / "schemas").mkdir(exist_ok=True)
+        (data / "lines.json").write_text(json.dumps({"version": "1.0", "name": "LINES", "table": "LINES", "encoding": "UTF-8", "date_policy": "ISO",
+                                         "null_policy": "EMPTY_AS_NULL", "logical_policy": "TF", "fields": fields, "primary_key": ["ONO", "ITEM"]}), encoding="utf-8")
+        said = run(["CREATE X64 GOODS (ID N(6,0), NAME C(10), PRICE N(8,2) NULL, DUE D NULL, OKAY L NULL, NOTE M NULL, MADE T NULL, WEIGHT B NULL)",
+                    "SET UNIQUE FIELD ID PRIMARY", f"DDL CREATE DBF X64 {(data / 'dbf/LINES.dbf').as_posix()} FROM {(data / 'lines.json').as_posix()} WITH RULES"])
+        goods = "CLASS Good FOR TABLE GOODS\nDATA Seen = THIS.NAME + \"!\"\nENDCLASS\nCLASS Dear INHERITS Good\nPROPERTY Twice = THIS.PRICE * 2\nMETHOD Save()\nTHIS.PRICE = THIS.PRICE + 1\nSUPER.Save()\nENDMETHOD\nENDCLASS\n"
+        gives("a new row", [".NULL.", "1 a'b\"c\\ 12.35 2027-02-03 .T. line one|two .F.", "a'b\"c\\! {Good} 1", "2 caf\u00e9", "0"],
+              """LOCAL g = Good.New()
+? g.ID
+g.NAME = "a'b" + CHR(34) + "c\\"
+g.PRICE = 12.345
+g.DUE = {^2027-02-03}
+g.OKAY = .T.
+g.NOTE = "line one|two"
+g.Save()
+LOCAL b = Good.Find(1)
+? g.ID, g.NAME, g.PRICE, b.DUE, b.OKAY, b.NOTE, b.MADE IS NOT NULL
+? b.Seen, b, Good.All().Count
+LOCAL c = Good.New()
+c.NAME = "caf\u00e9"
+c.Save()
+? c.ID, Good.Find(2).NAME
+c.Delete()
+b.Delete()
+? Good.All().Count
+"""+ goods)
+        line = "CLASS Line FOR TABLE LINES\nENDCLASS\n"
+        made = "".join(f'n = Line.New()\nn.ONO = {o}\nn.ITEM = "{i}"\nn.NAME = "{w}"\nn.Save()\n' for o, i, w in ((2, "b", "two b"), (1, "ab", "one ab"), (1, "a", "one a"), (1, "A", "one A")))
+        gives("a key of two fields, defaults, and text keys that differ in case",
+              ["7", "one a 7", "one A", ".T. .T.", "1 a 1 ab 2 b", "FUNC_PARAM_COUNT", "DOT_TYPE", "SQL_23000", "SQL_23000", "0 one A"],
+              "LOCAL n = Line.New()\n? n.QTY\n" + made + '? Line.Find(1, "a").NAME, Line.Find(1, "a").QTY\n? Line.Find(1, "A").NAME\n'
+              '? Line.Find(1, "x") IS NULL, Line.Find(1, NULL) IS NULL\nLOCAL t = ""\nFOR EACH x IN Line.All()\nIF x.ITEM <> "A"\nt = t + " " + LTRIM(STR(x.ONO, 2)) + " " + x.ITEM\nENDIF\nENDFOR\n? LTRIM(t)\n'
+              + caught("? Line.Find(1)") + caught('? Line.Find("1", "a")') + caught("n = Line.New()\nn.ONO = 3\nn.ITEM = \"z\"\nn.Save()")
+              + caught('n = Line.Find(1, "a")\nn.NAME = NULL\nn.Save()') + 'n = Line.Find(1, "a")\nn.QTY = 0\nn.Save()\n? Line.Find(1, "a").QTY, Line.Find(1, "A").NAME\n' + line)
+        gives("what a class over a table refuses", ["DOT_TABLE_NO_KEY", "DOT_TABLE_MISSING", "DOT_CONTEXT", "DOT_MEMBER", "DOT_MEMBER", "FUNC_PARAM_COUNT", "FUNC_PARAM_COUNT",
+                                                    "DOT_CONTEXT", "DOT_ROW_CHANGED", "DOT_ROW_CHANGED", "SQL_23000", "SQL_22018", "DOT_TYPE", "DOT_MEMBER"],
+              "LOCAL g\n" + "".join(caught(x) for x in ("? Plain.All()", "? Lost.New()", "g = Good()", "? Good.Nope(1)", "? Good.New().Nope", "? Good.New(1)", "Good.New().Save(1)",
+                                                       "Good.New().Delete()", 'g = Good.New()\ng.NAME = "x"\ng.Save()\ng.Delete()\ng.Save()', "g.Delete()",
+                                                       'g = Good.New()\ng.NAME = "y"\ng.Save()\ng.ID = 99\ng.Save()', 'g = Good.Find(4)\ng.PRICE = "dear"\ng.Save()',
+                                                       "g.PRICE = {1}\ng.Save()", "g.Nope = 1"))
+              + goods + "CLASS Plain FOR TABLE ENROLL\nENDCLASS\nCLASS Lost FOR TABLE NOWHERE\nENDCLASS\n", *opened)
+        refuses("FOR TABLE in the wrong place", ["probe.prg:3:DOT_CONTEXT", "probe.prg:6:DOT_CLASS_PARENT"],
+                "CLASS A FOR TABLE GOODS\nMETHOD Init()\nENDMETHOD\nENDCLASS\nCLASS B INHERITS Workspace FOR TABLE GOODS\nENDCLASS\n")
+        gives("a parent over a table, and SUPER.Save()", ["{Dear} 3 6 .NULL.", "Result 2 .T. {Dear}", "ID NAME", "ARRAY_INDEX_RANGE", "3 4"],
+              """LOCAL d = Dear.New()
+d.NAME = "x"
+d.PRICE = 2
+d.Save()
+? d, d.PRICE, d.Twice, d.Seen
+LOCAL all = Dear.All()
+? "Result", all.Count, all.First().ID < all.Row(2).ID, all.Row(2)
+? all.Columns[1], all.Columns[2]
+""" + caught("? all.Row(3)") + """LOCAL same = Good.Find(d.ID)
+same.Save()
+d.Save()
+? same.PRICE, d.PRICE
+""" + goods)
+        file("outside.dts", "SQLSEL UPDATE GOODS SET PRICE = 50 WHERE NAME = 'x'\n")
+        want = ["50", "DOT_ROW_CHANGED 50", "DOT_ROW_CHANGED 50", "DOT_ROW_CHANGED 51", "51"]
+        got = dot("".join(f"""{what}
+DO outside
+TRY
+{then}
+CATCH e
+? e.Code, Good.Find(5).PRICE
+ENDTRY
+""" for what, then in (("LOCAL g = Good.Find(5)", "? Good.Find(5).PRICE"), ("g.PRICE = 1", "g.Save()"), ("g.PRICE = 4", "g.Delete()"))) + """g = Good.Find(5)
+LOCAL h = Good.Find(5)
+h.PRICE = 51
+h.Save()
+TRY
+g.Save()
+CATCH e
+? e.Code, Good.Find(5).PRICE
+ENDTRY
+? h.PRICE
+""" + goods)
+        got = [g for g in got if not g.startswith(("DO: no ", "DOTSCRIPT: running ", "SQLSEL: UPDATE affected 1 "))]
+        check("someone else changes the row", [] if got == want else [f"expected {want!r}"], "\n".join(got))
+        left("a table that a class opened", ["2 5", "5", "0"], "? Good.All().Count, Dear.Find(5).ID\n? f()\nUSING WORKSPACE w\n? Line.All().Count - 4\nENDUSING\nFUNCTION f()\nRETURN Good.Find(5).ID\nENDFUNC\n" + goods + line)
+        left("rows in a workspace class", ["Lind 3", "Lind"], """LOCAL s
+USING WORKSPACE c = School()
+s = c.Last()
+? s.LNAME, c.Size()
+ENDUSING
+? s.LNAME
+CLASS School INHERITS Workspace
+TABLES STUDENTS
+METHOD Last()
+RETURN Student.Find(THIS.Size())
+ENDMETHOD
+METHOD Size()
+RETURN Student.All().Count
+ENDMETHOD
+ENDCLASS
+CLASS Student FOR TABLE STUDENTS
+ENDCLASS
+""")
+
+        # ---- trees ---------------------------------------------------------------------
+        part = "CLASS Part FOR TABLE PARTS\nTREE KEY PART_ID PARENT PARENT_ID\nDATA Seen = 0\nPROPERTY Twice = THIS.COST * 2\nMETHOD Look()\nTHIS.Seen = THIS.Seen + 1\nRETURN THIS.NAME\nENDMETHOD\nENDCLASS\n"
+        node = "CLASS Node FOR TABLE NODES\nTREE KEY ID PARENT UP\nENDCLASS\n"
+        use = "CLASS Use FOR TABLE NODES\nTREE KEY ID LINK USES PARENT UP CHILD DOWN QUANTITY N\nMETHOD Count()\nLOCAL n = 1\nFOR EACH p IN THIS.Children()\nn = n + p.Count()\nENDFOR\nRETURN n\nENDMETHOD\nENDCLASS\n"
+        case = "CLASS Case FOR TABLE CASES\nTREE KEY K PARENT UP\nENDCLASS\n"
+        walk = lambda of, body, rest="": f"WALK p FROM {of}{rest}\n{body}\nENDWALK\n"
+        gives("leaving a WALK, and one inside the other", ["Bicycle", "Frame", "Wheel", "Spokes", "BIKE/WHEEL", "0 WHEEL 1 SPOKE 1 TIRE", "0 Bicycle 1 Frame 2 Bell", "e DOT_THROWN"],
+              walk('Part.Find("BIKE")', 'IF p.NAME = "Bell"\nCONTINUE\nENDIF\nIF p.NAME = "Tire"\nEXIT\nENDIF\n? p.NAME')
+              + "? f()\nFUNCTION f()\n" + walk('Part.Find("BIKE")', 'TRY\nIF p.NAME = "Wheel"\nRETURN p.Path\nENDIF\nCATCH e\nENDTRY') + "ENDFUNC\n"
+              + "LOCAL t\n" + walk('Part.Find("BIKE")', 't = ""\nIF p.NAME = "Wheel"\nWALK q FROM p\nt = t + " " + LTRIM(STR(q.Depth, 1)) + " " + q.Path\nENDWALK\n? SUBSTR(STRTRAN(t, "WHEEL/", ""), 2, 40)\nENDIF')
+              + 't = ""\n' + walk('Part.Find("BIKE")', 't = t + " " + LTRIM(STR(p.Depth, 1)) + " " + p.NAME\nIF p.NAME = "Bell"\nEXIT\nENDIF') + "? LTRIM(t)\n"
+              + "TRY\n" + walk('Part.Find("BIKE")', 'THROW "x"') + 'CATCH e\n? "e", e.Code\nENDTRY\n' + part)
+        gives("the members of a visit", ["Bell BELL .F. 1 1 2", "Frame Bicycle .T.", "Bell 1 6", "1 1", "{Part} .T. FRAME", "0", "BIKE/WHEEL/TIRE"],
+              """LOCAL kept
+LOCAL looks = 0
+WALK p FROM Part.Find("BIKE")
+looks = looks + LEN(p.Look())
+IF p.NAME = "Bell"
+kept = p
+ENDIF
+ENDWALK
+? kept.NAME, kept.PART_ID, kept.LoopSkipped, kept.Quantity, kept.PathQuantity, kept.Depth
+? kept.Parent().NAME, kept.Root().NAME, kept.Root().Parent() IS NULL
+? kept.Row.NAME, kept.Seen, kept.Row.Twice
+? kept.Parent().Row.Seen, kept.Parent().Children().Count
+? kept, kept.Row.Children() IS NOT NULL, kept.Parent().PART_ID
+? kept.Children().Count
+LOCAL kids = Part.Find("BIKE").Children()[2].Children()
+? kids[2].Root().Path + "/" + kids[2].Parent().PART_ID + "/" + kids[2].PART_ID
+""" + part)
+        gives("what a visit refuses", ["DOT_READ_ONLY", "DOT_READ_ONLY", "DOT_READ_ONLY", "DOT_MEMBER", "DOT_MEMBER", "FUNC_PARAM_COUNT", "FUNC_PARAM_COUNT"],
+              'LOCAL v = Part.Find("FRAME").Children()[1]\n' + "".join(caught(x) for x in ("v.Depth = 1", "v.Row = 1", "v.Seen = 1", "? v.Nope", "? v.Nope()", "? v.Parent(1)", "? v.Row.Children(1)")) + part)
+        gives("where a WALK starts", ["DOT_NULL_OBJECT", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_MEMBER", "DOT_MEMBER", "0 SPOKE"],
+              "".join(caught(walk(x, "? 1")) for x in ('Part.Find("NONE")', "5", "{1}", "Other()", "Plain.Find(1)")) + caught("? Plain.Find(1).Children()")
+              + walk('Part.Find("WHEEL").Children()[1]', "? p.Depth, p.Path") + "CLASS Other\nENDCLASS\nCLASS Plain FOR TABLE NODES\nENDCLASS\n" + part)
+        gives("wrong columns of a TREE", ["DOT_MEMBER PARTS has no member named NO.", "DOT_MEMBER PARTS has no member named NO.", "DOT_MEMBER PARTS has no member named PRICE.", "DOT_TYPE", "DOT_TABLE_MISSING"],
+              "LOCAL x\n" + "".join(f'TRY\nx = {c}.Find("BIKE")\n' + walk("x", "? 1", r) + "CATCH e\n? " + ("e.Code, e.Message" if c in "ABQ" else "e.Code") + "\nENDTRY\n"
+                                   for c, r in (("A", ""), ("B", ""), ("Q", " ORDER BY PRICE"), ("C", ""), ("D", "")))
+              + "".join(f"CLASS {c} FOR TABLE PARTS\nTREE KEY {t}\nENDCLASS\n" for c, t in (("A", "NO PARENT PARENT_ID"), ("B", "PART_ID PARENT NO"), ("Q", "PART_ID PARENT PARENT_ID"),
+                                                                                         ("C", "PART_ID PARENT COST"), ("D", "PART_ID LINK NOWHERE PARENT A CHILD B"))))
+        gives("number keys, a field named as a member, and the order of children", ["0 top .NULL.", "1 two 1", "1 three 1", "2 five 3", "1 four 1", "3 2 4", "2 4 3", "4 2 3 5"],
+              "LOCAL t\n" + walk("Node.Find(1)", "? p.Depth, p.Row.DEPTH, up(p)")
+              + "".join('t = ""\n' + walk("Node.Find(1)", 'IF p.Depth = 1\nt = t + " " + LTRIM(STR(p.ID, 1))\nENDIF', " ORDER BY " + o) + "? LTRIM(t)\n" for o in ("RANK", "RANK DESC"))
+              + 't = ""\n' + walk("Node.Find(1)", 'IF p.ID > 1\nt = t + " " + LTRIM(STR(p.ID, 1))\nENDIF', " BREADTH FIRST ORDER BY RANK DESC, ID DESC") + "? LTRIM(t)\n"
+              + "FUNCTION up(p)\nIF p.Parent() IS NULL\nRETURN NULL\nENDIF\nRETURN p.Parent().ID\nENDFUNC\n" + node)
+        gives("text keys are not the same when only case or a zero differs", ["a", "a/01", "a/01/c", "a/A", "a/A/b", "a/A/b/1"], walk('Case.Find("a")', "? p.Path") + case)
+        gives("a link table: quantities, a loop, and a row that is missing",
+              ["TREE_LOOP The tree contains a loop: 1/3/5/3.", "1 1 1 .F.", "1/2 2 2 .F.", "1/2/4 .NULL. .NULL. .F.", "1/3 3 3 .F.", "1/3/4 5 15 .F.", "1/3/5 2 6 .T.", "FUNC_DEPTH", "2"],
+              "TRY\n" + walk("Use.Find(1)", "") + "CATCH e\n? e.Code, e.Message\nENDTRY\n" + walk("Use.Find(1)", "? p.Path, p.Quantity, p.PathQuantity, p.LoopSkipped", " NOCYCLE")
+              + caught("? Use.Find(1).Count()") + "? Use.Find(2).Count()\n" + use)
+        gives("changes during a WALK", ["Bicycle 11", "Frame 26", "Bell 4", "Wheel 13", "Spokes 7", "DOT_ROW_CHANGED BIKE/WHEEL/TIRE", "65 BIKE/FRAME/BELL/TIRE", "7"],
+              "LOCAL n\n" + walk('Part.Find("BIKE")', 'TRY\np.COST = p.COST + 1\np.Save()\n? p.NAME, p.COST\nCATCH e\n? e.Code, p.Path\nENDTRY\nIF p.Depth = 0\nn = Part.Find("TIRE")\nn.PARENT_ID = "BELL"\nn.Save()\nENDIF')
+              + "LOCAL s = 0\n" + walk('Part.Find("BIKE")', "s = s + p.COST\nIF p.COST = 4 AND p.NAME = \"Tire\"\nt = p.Path\nENDIF").replace("WALK p", "LOCAL t\nWALK p") + "? s, t\nn.PARENT_ID = \"WHEEL\"\nn.Save()\nLOCAL b = Use.Find(1)\ns = 0\n" + walk("b", "IF p.ID = 4\np.RANK = p.RANK + 2.5\np.Save()\ns = p.RANK\nENDIF", " NOCYCLE") + "? s\n" + part + use)
+        gives("visits that point at each other are freed", ["3000"], """LOCAL n = 0
+FOR i = 1 TO 500
+WALK p FROM Ring.Find("BIKE")
+p.Keep(p)
+n = n + 1
+ENDWALK
+ENDFOR
+? n
+CLASS Ring FOR TABLE PARTS
+TREE KEY PART_ID PARENT PARENT_ID
+DATA Mine
+METHOD Keep(v)
+THIS.Mine = v
+ENDMETHOD
+ENDCLASS
+""")
+        left("a WALK in a workspace, and its visit afterwards", ["Tire BIKE/WHEEL/TIRE 4", "Tire BIKE/WHEEL/TIRE 4 Wheel", "0"],
+             "LOCAL last\nUSING WORKSPACE w\nOPEN TABLES PARTS\n" + walk('Part.Find("BIKE")', "last = p") + "? last.NAME, last.Path, last.COST\nENDUSING\n? last.NAME, last.Path, last.COST, last.Parent().Look()\n? last.Children().Count\n" + part)
+
+        # Two engines count up in one row at the same time: no step may get lost.
+        # SQL_HY000 is a lock file that went away while the engine read it ("owner
+        # unreadable", xbase_locks.cpp): busy, like the other two.
+        file("counting.prg", """DOT 1.0
+LOCAL done = 0
+LOCAL tries = 0
+LOCAL g
+WHILE done < 40 AND tries < 20000
+tries = tries + 1
+TRY
+g = Good.Find(5)
+g.PRICE = g.PRICE + 1
+g.Save()
+done = done + 1
+CATCH e
+IF e.Code <> "DOT_ROW_CHANGED" AND e.Code <> "SQL_HYT00" AND e.Code <> "SQL_HY000" AND e.Code <> "SQL_40001"
+? "STOPPED", e.Code, e.Message
+done = 99
+ENDIF
+ENDTRY
+ENDWHILE
+? "COUNTED", done
+""" + goods)
+        both = [subprocess.Popen([engine], cwd=data, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                 errors="replace", env={**os.environ, "DOTTALK_DATA": data.as_posix()}) for _ in range(2)]
+        for one in both:
+            one.stdin.write("DO counting\nQUIT\n")
+            one.stdin.close()
+        said = "".join(one.stdout.read() for one in both)
+        for one in both:
+            one.wait(timeout=120)
+        got = dot("? Good.Find(5).PRICE\n" + goods)
+        check("two engines at once", [] if said.count("COUNTED 40") == 2 and got == ["131"] else ["expected 131", *got], said)
+        file("price.prg", "DOT 1.0\nPARAMETERS r, n\nr.WEIGHT = n / 3\nr.Save()\n")
+        gives("a row given to another program, and a moment", [".T. .T. .T.", ".NULL. .NULL."], """LOCAL g = Good.New()
+g.NAME = "row"
+g.MADE = DATETIME()
+g.Save()
+DO price WITH g, 1
+g.Save()
+LOCAL b = Good.Find(g.ID)
+? b.WEIGHT = 1 / 3, b.MADE = g.MADE, g.WEIGHT = b.WEIGHT
+b.WEIGHT = NULL
+b.MADE = NULL
+b.Save()
+g = Good.Find(b.ID)
+? g.WEIGHT, g.MADE
+g.Delete()
+""" + goods)
 
         # 1,001 calls in both languages together, and 17 files inside each other.
         file("count.dts", "FUNCTION down($n)\nIF $n > 0\nRETURN down($n - 1) + 1\nENDIF\nRETURN 0\nENDFUNC\n")

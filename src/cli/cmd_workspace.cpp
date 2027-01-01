@@ -5758,7 +5758,16 @@ std::uint64_t current() { return xbase::workspace::current_handle(); }
 bool exists(std::uint64_t handle) { return xbase::workspace::exists(handle); }
 
 bool has_table(std::uint64_t handle, const std::string& name) {
-    return cli::find_open_area_in_workspace_ci(name, handle, "Dot Tables") != nullptr;
+    return find_table(handle, name) != nullptr;
+}
+
+xbase::DbArea* find_table(std::uint64_t handle, const std::string& name) {
+    return cli::find_open_area_in_workspace_ci(name, handle, "Dot Tables");
+}
+
+void close_table(std::uint64_t handle, const std::string& name) {
+    const xbase::DbArea* area = exists(handle) ? find_table(handle, name) : nullptr;
+    if (area) (void)close_area_if_open(cli::slot_of_area(area));
 }
 
 bool visit(std::uint64_t handle, Entered& out) {

@@ -11,17 +11,21 @@
 
 #include "dot/dot_builtin.hpp"
 #include "dot/dot_query.hpp"
+#include "dot/dot_table.hpp"
 #include "dot/dot_syntax.hpp"
+#include "dot/dot_tree.hpp"
 
 #include "cli/command_output.hpp"
 #include "cli/dot_program_header.hpp"
 #include "cli/dotscript_frames.hpp"
 #include "cli/dotscript_functions.hpp"
+#include "cli/sqlsel_statement.hpp"
 #include "xbase_error_codes.hpp"
 #include "xbase_error_context.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -43,8 +47,9 @@ enum class Op {
     MakeArray, Index, StoreElement, Member, StoreMember, CallMember, CallValue,
     Call, CallBuiltin, Return,
     This, New, SetData, Init, Super, OfClass,   // OfClass: a member of a class itself
+    Find, All, NewRow, OwnRow,                  // a class over a table; OwnRow: SUPER.Save() and SUPER.Delete()
     Print, Throw,
-    StartFor, TestFor, StepFor, StartEach, NextEach,
+    StartFor, TestFor, StepFor, StartEach, NextEach, StartWalk, NextWalk,
     Try, Query, Using, UsingClass, OpenTable, Do,
     Leave                     // the end of a TRY or USING block
 };
@@ -74,6 +79,8 @@ struct Class {
     int data = 0;
     bool workspace = false;            // it, or its first ancestor, inherits from Workspace
     std::vector<std::string> tables;   // opened with it, those of its parents first
+    std::string table;                 // FOR TABLE
+    std::optional<TreeShape> tree;
     std::map<std::string, Member> members;
 };
 inline const Member* find_member(const Class& c, const std::string& name)
@@ -82,12 +89,15 @@ inline const Member* find_member(const Class& c, const std::string& name)
     return found == c.members.end() ? nullptr : &found->second;
 }
 
+struct WalkPlan { bool no_cycle = false, breadth = false; TreeOrder order; };
+
 struct Program {
     std::vector<Routine> routines;      // the first is the top of the file
     std::vector<Value> constants;
     std::vector<std::string> names;
     std::vector<std::vector<std::string>> queries;
     std::vector<Class> classes;
+    std::vector<WalkPlan> walks;
     int parameters = 0;                 // the first file slots
     int file_slots = 0, global_slots = 0;
 };
@@ -150,6 +160,9 @@ private:
         }
         else if (!n.names.empty()) c.workspace = true;   // the check lets only Workspace be no class here
         c.tables.insert(c.tables.end(), n.tables.begin(), n.tables.end());
+        if (!n.text.empty()) c.table = n.text;
+        if (const auto& t = n.tree; !t.empty())
+            c.tree = TreeShape{t[0], t[1], t.size() > 2 ? t[2] : "", t.size() > 2 ? t[3] : "", t.size() > 4 ? t[4] : ""};
         c.name = c.title = n.name;
         for (std::size_t i = 1; i < c.title.size(); ++i)
             if (c.title[i] >= 'A' && c.title[i] <= 'Z') c.title[i] = static_cast<char>(c.title[i] - 'A' + 'a');
@@ -302,6 +315,23 @@ private:
             finish_loop(test);
             break;
         }
+        case K::Walk: {
+            WalkPlan plan{n.text.find("NOCYCLE") != std::string::npos, n.text.find("BREADTH") != std::string::npos, {}};
+            for (const auto& by : n.names) plan.order.emplace_back(by.substr(by[0] == '-'), by[0] == '-');
+            out_.walks.push_back(std::move(plan));
+            values_before_block(n);
+            const int slot = hidden(1);
+            emit(Op::StartWalk, slot, static_cast<int>(out_.walks.size()) - 1);
+            const int test = here();
+            const std::size_t leave = emit(Op::NextWalk, slot);
+            emit(Op::Store, n.slot, 0, Space::Local);
+            loop_body(n);
+            line_ = n.line;
+            emit(Op::Jump, 0, test);
+            aim(leave);
+            finish_loop(test);
+            break;
+        }
         case K::While: {
             const int test = here();
             value(*n.kids[0]);
@@ -380,7 +410,14 @@ private:
     bool of_class(const Node& n)
     {
         if (n.kids[0]->kind != K::Name || n.kids[0]->space != Space::None) return false;
-        emit(Op::OfClass, classes_.at(n.kids[0]->name), name(n.name));
+        const int at = classes_.at(n.kids[0]->name);
+        if (n.kind == K::MethodCall && !out_.classes[static_cast<std::size_t>(at)].table.empty() &&
+            (n.name == "FIND" || n.name == "ALL" || n.name == "NEW")) {
+            values(n, 1);
+            emit(n.name == "FIND" ? Op::Find : n.name == "ALL" ? Op::All : Op::NewRow, at, count(n, 1));
+            return true;
+        }
+        emit(Op::OfClass, at, name(n.name));
         return true;
     }
 
@@ -433,6 +470,11 @@ private:
             if (n.kids[0]->kind == K::Super) {
                 const int parent = out_.classes[static_cast<std::size_t>(owner_)].parent;
                 const Member* m = parent < 0 ? nullptr : find_member(out_.classes[static_cast<std::size_t>(parent)], n.name);
+                if (!m && !out_.classes[static_cast<std::size_t>(owner_)].table.empty() && (n.name == "SAVE" || n.name == "DELETE")) {
+                    values(n, 1);
+                    emit(Op::OwnRow, name(n.name), count(n, 1));
+                    break;
+                }
                 if (!m || m->kind != K::Method) { emit(Op::OfClass, parent < 0 ? owner_ : parent, name(n.name)); break; }
                 values(n, 1);
                 emit(Op::Super, m->at, count(n, 1));
@@ -504,8 +546,119 @@ public:
     const Class& type;
     std::vector<Value> data;
     std::shared_ptr<WorkspaceObject> workspace;   // of a workspace class
+    TableRowRef row;                              // of a class over a table
 };
 using InstanceRef = std::shared_ptr<Instance>;
+
+// What All() gives. The machine makes an object of a row when it is asked for.
+class RowSet final : public Object {
+public:
+    RowSet(ModuleRef m, const Class& c, std::shared_ptr<TableRows> r) : module(std::move(m)), type(c), rows(std::move(r)) {}
+    std::string title() const override { return "Result"; }
+    Value get(const std::string& name) const override
+    {
+        if (name == "COUNT") return number(static_cast<long long>(size()));
+        if (name != "COLUMNS") return Object::get(name);
+        auto names = std::make_shared<Array>();
+        for (const auto& c : rows->layout->columns) names->items.push_back(c);
+        return names;
+    }
+    bool is_list() const override { return true; }
+    std::size_t size() const { return rows->rows.rows.size(); }
+
+    const ModuleRef module;
+    const Class& type;
+    const std::shared_ptr<TableRows> rows;
+};
+
+// One use of a row in a WALK or in Children() (DL79). The machine makes the object of
+// the row when a method or another member of the class is asked for.
+class Visit final : public Object {
+public:
+    Visit(ModuleRef m, const Class& c, TreeNodeRef n, std::shared_ptr<Visit> a, Value q)
+        : module(std::move(m)), type(c), depth(a ? a->depth + 1 : 0), quantity(std::move(q)), node(std::move(n)), above(std::move(a)) {}
+    ~Visit() override
+    {
+        std::vector<Value> rest;
+        hand_over(rest);
+        let_go(std::move(rest));
+    }
+    std::string title() const override { return type.title; }
+    static bool has(const std::string& name)
+    {
+        return name == "DEPTH" || name == "PATH" || name == "QUANTITY" || name == "PATHQUANTITY" || name == "LOOPSKIPPED" || name == "ROW";
+    }
+    static bool answers(const std::string& name) { return name == "PARENT" || name == "ROOT" || name == "CHILDREN"; }
+    Value get(const std::string& name) const override
+    {
+        if (name == "DEPTH") return number(static_cast<long long>(depth));
+        if (name == "PATH") return path();
+        if (name == "QUANTITY") return quantity;
+        if (name == "LOOPSKIPPED") return loop_skipped;
+        if (name == "ROW") return node->object;
+        if (name != "PATHQUANTITY") return Object::get(name);
+        Value all = number(1);
+        for (const Visit* at = this; at; at = at->above.get()) all = arithmetic('*', all, at->quantity);
+        return all;
+    }
+    std::string path() const
+    {
+        std::vector<const Value*> keys;
+        for (const Visit* at = this; at; at = at->above.get()) keys.push_back(&at->node->key);
+        std::string out;
+        for (auto at = keys.rbegin(); at != keys.rend(); ++at) out += (out.empty() ? "" : "/") + show(**at);
+        return out;
+    }
+    void hand_over(std::vector<Value>& out) override
+    {
+        if (above) out.push_back(ObjectRef(std::move(above)));
+        if (node && node.use_count() == 1 && node->object) out.push_back(std::move(node->object));
+        above = nullptr;
+        node = nullptr;
+    }
+
+    const ModuleRef module;
+    const Class& type;
+    const std::size_t depth;
+    const Value quantity;
+    TreeNodeRef node;
+    std::shared_ptr<Visit> above;
+    bool loop_skipped = false;
+};
+using VisitRef = std::shared_ptr<Visit>;
+
+// A WALK that is going on.
+class Walk final : public Object {
+public:
+    Walk(const WalkPlan& p, Tree t, VisitRef first) : plan(p), tree(std::move(t)), waiting{std::move(first)} {}
+    std::string title() const override { return "Walk"; }
+
+    // The next visit, or null. Its children are looked at first, so that LoopSkipped is known.
+    VisitRef next()
+    {
+        constexpr std::size_t limit = dottalk::build::dot_max_tree_depth;
+        if (too_deep) raise(Message::TreeDepth, {{"limit", std::to_string(limit)}});
+        if (waiting.empty()) return nullptr;
+        VisitRef visit = std::move(waiting.front());
+        waiting.pop_front();
+        std::vector<VisitRef> below;
+        for (const TreeChild& child : tree.below(visit->node->key)) {
+            bool loop = false;
+            for (const Visit* at = visit.get(); at && !loop; at = at->above.get()) loop = same_key(at->node->key, child.node->key);
+            if (loop && !plan.no_cycle) raise(Message::TreeLoop, {{"path", visit->path() + "/" + show(child.node->key)}});
+            if (loop) visit->loop_skipped = true;
+            else below.push_back(std::make_shared<Visit>(visit->module, visit->type, child.node, visit, child.quantity));
+        }
+        too_deep = !below.empty() && visit->depth >= limit;
+        if (!too_deep) waiting.insert(plan.breadth ? waiting.end() : waiting.begin(), below.begin(), below.end());
+        return visit;
+    }
+
+    const WalkPlan& plan;
+    const Tree tree;
+    std::deque<VisitRef> waiting;
+    bool too_deep = false;
+};
 
 class Machine {
 public:
@@ -528,6 +681,8 @@ public:
         frames_.clear();
         let_go(std::move(stack_));
         empty(*module_);
+        if (!sqlsel::transaction_active())
+            for (auto at = opened_.rbegin(); at != opened_.rend(); ++at) cli::temporary_workspace::close_table(at->first, at->second);
         running_.erase(std::find(running_.begin(), running_.end(), this));
         if (running_.empty()) drop_unreachable();
     }
@@ -554,7 +709,8 @@ public:
     }
 
 private:
-    struct Frame { const Routine* routine; std::size_t next, base, calls; ModuleRef module; InstanceRef self; };
+    // `fills`: the result of this call becomes the object of a row in a tree.
+    struct Frame { const Routine* routine; std::size_t next, base, calls; ModuleRef module; InstanceRef self; TreeNodeRef fills = nullptr; };
     // An open TRY or USING block. For TRY: where CATCH starts, and its variable.
     // For a method of a workspace class that runs while another one is current: the way back.
     struct Block {
@@ -574,6 +730,7 @@ private:
     inline static thread_local std::vector<std::weak_ptr<Instance>> born_;
     inline static thread_local std::size_t look_at_ = 10000;   // so many call for drop_unreachable()
     std::vector<Block> blocks_;
+    std::vector<std::pair<std::uint64_t, std::string>> opened_;   // tables that a class opened, and their workspaces
     int line_ = 0;
 
     void leave_block()
@@ -622,6 +779,10 @@ private:
         const auto instance = [&](const Instance* o) {
             if (o && seen.insert(o).second) { all(o->data); module(o->module); }
         };
+        const auto node = [&](const TreeNodeRef& n) { instance(dynamic_cast<const Instance*>(n->object.get())); };
+        const auto visit = [&](const Visit* at) {
+            for (; at && seen.insert(at).second; at = at->above.get()) { node(at->node); module(at->module); }
+        };
         for (const Machine* m : running_) {
             module(m->module_);
             all(m->given_);
@@ -632,7 +793,14 @@ private:
             const Value* v = rest.back();
             rest.pop_back();
             if (auto* a = std::get_if<ArrayRef>(v)) { if (seen.insert(a->get()).second) all((*a)->items); }
-            else if (auto* o = std::get_if<ObjectRef>(v)) instance(dynamic_cast<const Instance*>(o->get()));
+            else if (auto* o = std::get_if<ObjectRef>(v)) {
+                instance(dynamic_cast<const Instance*>(o->get()));
+                visit(dynamic_cast<const Visit*>(o->get()));
+                if (auto* walk = dynamic_cast<const Walk*>(o->get()); walk && seen.insert(walk).second) {
+                    for (const auto& n : walk->tree.nodes()) node(n);
+                    for (const auto& w : walk->waiting) visit(w.get());
+                }
+            }
         }
         std::vector<InstanceRef> lost;
         std::vector<std::weak_ptr<Instance>> kept;
@@ -660,7 +828,7 @@ private:
             raise(Message::FuncDepth, {{"name", r.name}, {"limit", std::to_string(dottalk::dotscript::kDotScriptMaxCallDepth)}});
         const std::size_t base = stack_.size() - static_cast<std::size_t>(arguments);
         stack_.resize(base + static_cast<std::size_t>(r.slots));
-        frames_.push_back({&r, 0, base, calls, std::move(module), std::move(self)});
+        frames_.push_back({&r, 0, base, calls, std::move(module), std::move(self), nullptr});
     }
 
     Value& place(const Instruction& i)
@@ -680,6 +848,105 @@ private:
         o->workspace = std::move(workspace);
         born_.push_back(o);
         enter(o->module, c.maker, arguments, o);
+    }
+
+    // A class over a table uses the one of the current workspace, and opens it there
+    // for as long as the program runs (DL64).
+    const std::string& table_of(const Class& c) { return opened(c.table); }
+    const std::string& opened(const std::string& table)
+    {
+        namespace tw = cli::temporary_workspace;
+        if (!tw::has_table(tw::current(), table)) {
+            open_table(table);
+            opened_.emplace_back(tw::current(), table);
+        }
+        return table;
+    }
+
+    // Puts the object of a row on the stack, or NULL.
+    void push_row(const ModuleRef& module, const Class& c, TableRowRef row)
+    {
+        if (!row) { push({}); return; }
+        InstanceRef o = object_of_row(module, c, std::move(row));
+        if (c.data == 0) push(ObjectRef(std::move(o)));
+        else enter(module, c.maker, 0, o);
+    }
+    InstanceRef object_of_row(const ModuleRef& module, const Class& c, TableRowRef row)
+    {
+        for (const auto& column : row->layout().columns)
+            if (c.members.count(column)) raise(Message::DotFieldClash, {{"name", column}, {"table", c.table}});
+        if (born_.size() >= look_at_) drop_unreachable();
+        auto o = std::make_shared<Instance>(module, c);
+        o->row = std::move(row);
+        if (c.data != 0) born_.push_back(o);
+        return o;
+    }
+
+    // True when the row of `visit` has its object. Else its maker runs now, and the
+    // instruction that asked comes again after it.
+    bool has_object(const Visit& visit)
+    {
+        TreeNode& node = *visit.node;
+        if (node.object) return true;
+        InstanceRef o = object_of_row(visit.module, visit.type, node.row);
+        if (visit.type.data == 0) { node.object = std::move(o); return true; }
+        --frames_.back().next;
+        enter(visit.module, visit.type.maker, 0, o);
+        frames_.back().fills = visit.node;
+        return false;
+    }
+
+    // What a program does with a visit, it does with the object of its row, except
+    // for the members of the visit itself. False: the instruction comes again.
+    enum class Use { Read, Write, Call };
+    bool settle(Value& target, const std::string& member, Use use)
+    {
+        const auto* o = std::get_if<ObjectRef>(&target);
+        const auto* visit = o ? dynamic_cast<const Visit*>(o->get()) : nullptr;
+        if (!visit) return true;
+        const bool own = use == Use::Call ? Visit::answers(member) : Visit::has(member);
+        if (own && !(member == "ROW" && use == Use::Read)) return true;
+        if (!has_object(*visit)) return false;
+        if (!own) target = Value(ObjectRef(visit->node->object));
+        return true;
+    }
+
+    Tree read_tree(const Class& c, const TreeNodeRef& top, const TreeOrder& order, std::size_t levels)
+    {
+        if (!c.tree->link.empty()) opened(c.tree->link);
+        return Tree(table_of(c), *c.tree, order, top, levels);
+    }
+
+    // The visit of a row that the program has: the top of a WALK, or above what Children() gives.
+    VisitRef top_visit(const ObjectRef& object)
+    {
+        const auto o = std::dynamic_pointer_cast<Instance>(object);
+        if (!o || !o->row || !o->type.tree) return nullptr;
+        TreeNodeRef node = tree_node(*o->type.tree, o->row);
+        node->object = object;
+        return std::make_shared<Visit>(o->module, o->type, std::move(node), nullptr, number(1));
+    }
+    Value children(const VisitRef& visit)
+    {
+        const Tree tree = read_tree(visit->type, visit->node, {}, 1);
+        auto out = std::make_shared<Array>();
+        for (const TreeChild& child : tree.below(visit->node->key))
+            out->items.push_back(ObjectRef(std::make_shared<Visit>(visit->module, visit->type, child.node, visit, child.quantity)));
+        return out;
+    }
+
+    static void no_arguments(const std::string& name, int given)
+    {
+        if (given != 0) raise(Message::FuncParamCount, {{"name", name}, {"expected", "0"}, {"actual", std::to_string(given)}});
+    }
+
+    // Save() and Delete() of a row. The arguments are on the stack.
+    void own_row(const InstanceRef& o, const std::string& name, int arguments)
+    {
+        no_arguments(name, arguments);
+        (void)table_of(o->type);
+        if (name == "SAVE") o->row->save(); else o->row->remove();
+        push({});
     }
 
     // Runs a member of `o`, found as `m`. The arguments are on the stack.
@@ -763,11 +1030,21 @@ private:
             break;
         }
         case Op::Member: {
+            if (const auto* o = std::get_if<ObjectRef>(&stack_.back())) {   // a field of a visit needs no object
+                const auto* visit = dynamic_cast<const Visit*>(o->get());
+                if (const Value* field = visit && !Visit::has(name(i.a)) ? visit->node->row->field(name(i.a)) : nullptr) {
+                    stack_.back() = Value(*field);
+                    break;
+                }
+            }
+            if (!settle(stack_.back(), name(i.a), Use::Read)) break;
             const Value v = pop();
+            if (const auto* a = std::get_if<ArrayRef>(&v); a && name(i.a) == "COUNT") { push(number(static_cast<long long>((*a)->items.size()))); break; }
             Object& owner = object(v, name(i.a));
             const InstanceRef o = std::dynamic_pointer_cast<Instance>(std::get<ObjectRef>(v));
             if (!o) { push(owner.get(name(i.a))); break; }
             if (asks_workspace(*o, name(i.a))) { push(o->workspace->get(name(i.a))); break; }
+            if (const Value* field = o->row ? o->row->field(name(i.a)) : nullptr) { push(*field); break; }
             const Member* m = o->member(name(i.a));
             if (!m || m->kind == K::Method) o->missing(name(i.a));
             if (m->kind == K::Data) push(o->data[static_cast<std::size_t>(m->at)]);
@@ -775,12 +1052,15 @@ private:
             break;
         }
         case Op::StoreMember: {
+            if (!settle(stack_.back(), name(i.a), Use::Write)) break;
             const Value owner = pop();
             Value v = pop();
+            if (std::holds_alternative<ArrayRef>(owner) && name(i.a) == "COUNT") raise(Message::DotReadOnly, {{"name", "COUNT"}});
             Object& target = object(owner, name(i.a));
             auto* o = dynamic_cast<Instance*>(&target);
             if (!o) target.put(name(i.a));
             if (asks_workspace(*o, name(i.a))) raise(Message::DotReadOnly, {{"name", name(i.a)}});
+            if (o->row && o->row->field(name(i.a))) { o->row->set(name(i.a), std::move(v)); break; }
             const Member* m = o->member(name(i.a));
             if (!m || m->kind == K::Method) o->missing(name(i.a));
             if (m->kind != K::Data || o != frame.self.get()) raise(Message::DotReadOnly, {{"name", name(i.a)}});
@@ -792,6 +1072,7 @@ private:
         case Op::New: {
             if (born_.size() >= look_at_) drop_unreachable();
             const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            if (!c.table.empty()) raise(Message::DotContext, {{"word", c.title + "()"}, {"context", message(Message::DotForTableClass)}});
             if (c.workspace) raise(Message::DotContext, {{"word", c.title + "()"}, {"context", message(Message::DotOutsideUsingLine)}});
             make(c, i.b, nullptr);
             break;
@@ -812,11 +1093,39 @@ private:
             break;
         }
         case Op::Super: enter(frame.module, i.a, i.b, frame.self); break;
+        case Op::Find: {
+            const std::vector<Value> key = pop(i.b);
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            push_row(frame.module, c, find_row(table_of(c), key));
+            break;
+        }
+        case Op::NewRow: {
+            no_arguments("New", i.b);
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            push_row(frame.module, c, new_row(table_of(c)));
+            break;
+        }
+        case Op::All: {
+            no_arguments("All", i.b);
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            push(std::make_shared<RowSet>(frame.module, c, all_rows(table_of(c))));
+            break;
+        }
+        case Op::OwnRow: own_row(InstanceRef(frame.self), name(i.a), i.b); break;
         case Op::OfClass:
             raise(Message::DotMember, {{"kind", program().classes[static_cast<std::size_t>(i.a)].title}, {"name", name(i.b)}});
         case Op::CallMember: {
-            const Value& target = *(stack_.end() - i.b - 1);
+            Value& target = *(stack_.end() - i.b - 1);
             object(target, name(i.a));
+            if (!settle(target, name(i.a), Use::Call)) break;
+            if (const auto visit = std::dynamic_pointer_cast<Visit>(std::get<ObjectRef>(target))) {
+                no_arguments(name(i.a), i.b);
+                VisitRef at = name(i.a) == "PARENT" ? visit->above : visit;
+                if (name(i.a) == "ROOT") while (at->above) at = at->above;
+                Value answer = name(i.a) == "CHILDREN" ? children(visit) : at ? Value(ObjectRef(at)) : Value();
+                stack_.back() = std::move(answer);
+                break;
+            }
             if (const InstanceRef o = std::dynamic_pointer_cast<Instance>(std::get<ObjectRef>(target))) {
                 if (asks_workspace(*o, name(i.a))) {
                     const std::vector<Value> args = pop(i.b);
@@ -825,6 +1134,19 @@ private:
                     break;
                 }
                 const Member* m = o->member(name(i.a));
+                if (!m && o->row && (name(i.a) == "SAVE" || name(i.a) == "DELETE")) {
+                    no_arguments(name(i.a), i.b);
+                    pop();
+                    own_row(o, name(i.a), 0);
+                    break;
+                }
+                if (!m && name(i.a) == "CHILDREN") {
+                    if (const VisitRef top = top_visit(o)) {
+                        no_arguments(name(i.a), i.b);
+                        stack_.back() = children(top);
+                        break;
+                    }
+                }
                 if (!m || m->kind != K::Method) o->missing(name(i.a));
                 stack_.erase(stack_.end() - i.b - 1);
                 run_member(o, *m, i.b);
@@ -832,6 +1154,10 @@ private:
             }
             const std::vector<Value> args = pop(i.b);
             const Value v = pop();
+            if (const auto set = std::dynamic_pointer_cast<RowSet>(std::get<ObjectRef>(v))) {
+                if (name(i.a) == "FIRST" && args.empty()) { push_row(set->module, set->type, set->size() ? set->rows->at(0) : nullptr); break; }
+                if (name(i.a) == "ROW" && args.size() == 1) { push_row(set->module, set->type, set->rows->at(position(args[0], set->size()))); break; }
+            }
             push(object(v, name(i.a)).call(name(i.a), args));
             break;
         }
@@ -840,10 +1166,12 @@ private:
         case Op::CallBuiltin: { const std::vector<Value> args = pop(i.b); push(call_builtin(name(i.a), args)); break; }
         case Op::Return: {
             Value v = pop();
+            const TreeNodeRef fills = std::move(frame.fills);
             stack_.resize(frame.base);
             frames_.pop_back();
             leave_blocks(frames_.size());
-            if (!frames_.empty()) push(std::move(v));
+            if (fills) fills->object = std::get<ObjectRef>(v);
+            else if (!frames_.empty()) push(std::move(v));
             break;
         }
         case Op::Print: {
@@ -900,9 +1228,36 @@ private:
             if (auto* a = std::get_if<ArrayRef>(&local(i.a))) {
                 if (at >= (*a)->items.size()) { jump(); break; }
                 item = (*a)->items[at];
+            } else if (const auto set = std::dynamic_pointer_cast<RowSet>(std::get<ObjectRef>(local(i.a)))) {
+                if (at >= set->size()) { jump(); break; }
+                next += 1;
+                push_row(set->module, set->type, set->rows->at(at));
+                break;
             } else if (!std::get<ObjectRef>(local(i.a))->item(at, item)) { jump(); break; }
             next += 1;
             push(std::move(item));
+            break;
+        }
+        case Op::StartWalk: {
+            if (is_null(stack_.back())) raise(Message::DotNullObject, {{"name", "WALK"}});
+            const auto* from = std::get_if<ObjectRef>(&stack_.back());
+            const auto visit = from ? std::dynamic_pointer_cast<Visit>(*from) : nullptr;
+            if (visit && !has_object(*visit)) break;
+            const auto row = from ? std::dynamic_pointer_cast<Instance>(visit ? visit->node->object : *from) : nullptr;
+            if (!row || !row->row) wrong_kind("WALK", stack_.back());
+            const VisitRef top = top_visit(row);
+            if (!top) row->missing("CHILDREN");
+            const WalkPlan& plan = program().walks[static_cast<std::size_t>(i.b)];
+            Value walk = ObjectRef(std::make_shared<Walk>(plan, read_tree(row->type, top->node, plan.order, dottalk::build::dot_max_tree_depth + 1), top));
+            pop();
+            local(i.a) = std::move(walk);
+            break;
+        }
+        case Op::NextWalk: {
+            VisitRef visit = static_cast<Walk&>(*std::get<ObjectRef>(local(i.a))).next();
+            if (visit) { push(ObjectRef(std::move(visit))); break; }
+            local(i.a) = Value{};
+            jump();
             break;
         }
         case Op::Try: blocks_.push_back({frames_.size() - 1, stack_.size(), static_cast<std::size_t>(i.b), i.a, nullptr, {}}); break;
