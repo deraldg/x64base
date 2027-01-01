@@ -183,8 +183,8 @@ reports the three values (`include/cli/build_vectors_report.hpp`). Before M4,
 scripts could nest only a main script plus one subscript; M4 lifted that to
 the script-depth cap, and a script that is already running still cannot call
 itself (`src/cli/cmd_dotscript.cpp`). Proof: `REGRESSION RUN DOTSCRIPT_NEST`.
-The script-depth default of 16 is recorded as provisional for the owner
-(functions spec sec. 19).
+The owner confirmed the script-depth default of 16 as final on
+2026-12-31 (functions spec sec. 19).
 
 ### DEFFN and DEFCMD (M6)
 
@@ -215,9 +215,10 @@ SAY "hello"                && hello
 - An opt-in DEFCMD body is one command line, so a body that opens SCAN, LOOP,
   WHILE or UNTIL is refused at definition, with the same messages a FUNCTION
   body gives (review #2218).
-- An opt-in DEFCMD may not take the name of a built-in shortcut, because the
+- No DEFCMD form may take the name of a built-in shortcut, because the
   dispatcher expands shortcuts first (`src/cli/cmd_defcmd.cpp`, guard 3).
-  The legacy DEFCMD forms do not make this check.
+  Since AIF-222 the legacy forms `<NAME> = <text>` and `<NAME> <text>`
+  make the same check as the opt-in form and print the same refusal.
 - Nested opt-in DEFCMD runs stop at `DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH`
   (default 64) with `FUNC_DEPTH`.
 - `UNDEFFN` removes legacy and opt-in DEFFN entries and never removes a
@@ -307,6 +308,10 @@ en-US text in the same file.
 The DO/DOTSCRIPT lookup messages are `DO_FALLBACK_TO_DTS` and
 `DOTSCRIPT_PRG_REFUSED`, with en-US, it, es, fr and de texts.
 
-Some DEFCMD refusals are still printed directly and have no message id, for
-example `DEFCMD: <name> is a built-in shortcut and cannot be redefined.`
-(`src/cli/cmd_defcmd.cpp`).
+Since AIF-222 the DEFCMD and DEFFN refusals are message ids too, each with
+en-US, it, es, fr and de texts: `DEFCMD_PROTECTED_BUILTIN`,
+`DEFCMD_EXISTS_NON_SCRATCH`, `DEFCMD_SHORTCUT_NAME`, `UNDEFCMD_NO_SCRATCH`,
+`DEFFN_BUILTIN_FUNCTION`, `DEFFN_DEFINE_FAILED`, `UNDEFFN_BUILTIN_FUNCTION`,
+`UNDEFFN_OTHER_ORIGIN` and `UNDEFFN_NO_CUSTOM`. The English texts are
+unchanged, for example `DEFCMD: <name> is a built-in shortcut and cannot be
+redefined.`

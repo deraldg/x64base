@@ -106,7 +106,6 @@ SHELL_SHORTCUTS = {
     "TESTRUN": "TEST",
     "TR": "TEST",
     "SL": "SMARTLIST",
-    "LP": "LOOP",
     "EL": "ENDLOOP",
     "LL": "LIST_LMDB",
     "WH": "SQL",

@@ -42,6 +42,9 @@
 //   Legacy <NAME> = <body-text> and <NAME> <body-text> keep returning stored text.
 //   DEFFN refuses to shadow a compiled-in builtin or a FUNCTION name; redefining
 //   your own DEFFN is OK. Remove with UNDEFFN (UNDEFFN never removes FUNCTION).
+//   The DEFFN and UNDEFFN refusals are message ids DEFFN_BUILTIN_FUNCTION,
+//   DEFFN_DEFINE_FAILED, UNDEFFN_BUILTIN_FUNCTION, UNDEFFN_OTHER_ORIGIN and
+//   UNDEFFN_NO_CUSTOM (AIF-222).
 //
 // risk:
 //   mutates_table_data: no
@@ -158,8 +161,7 @@ void cmd_DEFFN(xbase::DbArea&, std::istringstream& iss)
 
     // Guard: never shadow a compiled-in builtin function.
     if (dottalk::expr::is_builtin_fn(key)) {
-        std::cout << "DEFFN: '" << key
-                  << "' is a builtin function; cannot redefine.\n";
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::DeffnBuiltinFunction, {{"name", key}});
         return;
     }
 
@@ -180,7 +182,7 @@ void cmd_DEFFN(xbase::DbArea&, std::istringstream& iss)
         });
 
     if (!ok) {
-        std::cout << "DEFFN: could not define '" << key << "'.\n";
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::DeffnDefineFailed, {{"name", key}});
         return;
     }
 
@@ -231,7 +233,7 @@ void cmd_UNDEFFN(xbase::DbArea&, std::istringstream& iss)
     }
 
     if (dottalk::expr::is_builtin_fn(key)) {
-        std::cout << "UNDEFFN: '" << key << "' is a builtin function; cannot remove.\n";
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::UndeffnBuiltinFunction, {{"name", key}});
         return;
     }
     if (const auto user = dottalk::expr::find_user_fn(key)) {
@@ -240,12 +242,12 @@ void cmd_UNDEFFN(xbase::DbArea&, std::istringstream& iss)
             std::cout << "UNDEFFN: removed " << key << "\n";
             return;
         }
-        std::cout << "UNDEFFN: '" << key << "' was defined with " << user->origin
-                  << "; UNDEFFN removes only DEFFN definitions.\n";
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::UndeffnOtherOrigin,
+                                  {{"name", key}, {"origin", user->origin}});
         return;
     }
     if (!dottalk::expr::find_custom_fn(key)) {
-        std::cout << "UNDEFFN: no custom function named '" << key << "'.\n";
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::UndeffnNoCustom, {{"name", key}});
         return;
     }
 

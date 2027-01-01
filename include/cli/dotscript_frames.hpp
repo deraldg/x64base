@@ -34,7 +34,7 @@ inline constexpr std::size_t kDotScriptMaxCallDepth = dottalk::build::dotscript_
 // M4: the most DOTSCRIPT runs that may be active at once, the outermost
 // included. Same discipline as the call cap, and a separate count: a function
 // call uses no script depth. Subscripts still nest on the C++ stack, so this
-// cap is far below the call cap. The value is provisional, for the owner.
+// cap is far below the call cap. The default of 16 is final (owner, 2026-12-31).
 inline constexpr std::size_t kDotScriptMaxScriptDepth = dottalk::build::dotscript_max_script_depth;
 
 // M6 (review #2218): the most opt-in DEFCMD runs that may be active at once.

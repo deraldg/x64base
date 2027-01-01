@@ -75,7 +75,8 @@ DEFPROMO_MESSAGES = [
 # Review #2218 (1): DEFFN and DEFCMD are registered only when DOTTALK_COMPONENT_EXTERNAL
 # is on (DEVELOPMENT product). The LEAN CI build has neither, so the M6 cases run only
 # when the build has the commands, and say so when they are skipped.
-M6_CASES = {"defcmd refuses shortcut names", "defcmd standalone without functions", "deffn depth cap", "M6 DEFPROMO proof script"}
+M6_CASES = {"defcmd refuses shortcut names", "defcmd standalone without functions", "deffn depth cap", "M6 DEFPROMO proof script",
+             "legacy defcmd refuses shortcut names", "def refusals localized (de)"}
 CALLS_MARKERS = 18
 SCRIPT_DEPTH = 16  # kDotScriptMaxScriptDepth
 
@@ -149,6 +150,44 @@ CASES = [
       "UNDEFCMD: removed LP"],
      ["DEFCMD: defined EL", "DEFCMD: defined SWITCH", "DEFCMD: defined USE",
       "EL() =", "SHORTCUT-RAN", "buffering", "is not closed"]),
+    # AIF-222: the legacy DEFCMD forms (<NAME> = <text> and <NAME> <text>) refuse
+    # shortcut names exactly as the opt-in form does, and define nothing.
+    ("legacy defcmd refuses shortcut names",
+     ["DEFCMD EL = legacy_eq", "DEFCMD el legacy_space", "DEFCMD SWITCH = legacy_eq",
+      "DEFCMD LIST", "UNDEFCMD EL", "UNDEFCMD SWITCH",
+      "DEFCMD LP = legacy_lp", "LP", "UNDEFCMD LP"],
+     ["DEFCMD: EL is a built-in shortcut and cannot be redefined.",
+      "DEFCMD: SWITCH is a built-in shortcut and cannot be redefined.",
+      "DEFCMD: no scratch commands defined.",
+      "UNDEFCMD: no scratch command named 'EL'.",
+      "UNDEFCMD: no scratch command named 'SWITCH'.",
+      "DEFCMD: defined LP", "legacy_lp", "UNDEFCMD: removed LP"],
+     ["DEFCMD: defined EL", "DEFCMD: defined SWITCH", "legacy_eq", "legacy_space",
+      "EL = legacy", "SWITCH = legacy"]),
+    # AIF-222: every DEFCMD/DEFFN refusal goes through its message id, so under
+    # SET LANGUAGE TO de each one prints its German catalog text.
+    ("def refusals localized (de)",
+     ["SET LANGUAGE TO de",
+      "DEFCMD EL = legacy_eq", "DEFCMD el legacy_space", "DEFCMD EL() = ? 1",
+      "DEFCMD USE = legacy_eq", "DEFCMD USE() = ? 1",
+      "DEFCMD STUDENTHELLO = legacy_eq", "DEFCMD SHELLO() = ? 1",
+      "UNDEFCMD NOSUCHX",
+      "DEFFN UPPER = 1", "UNDEFFN UPPER", "UNDEFFN NOSUCHFN",
+      "FUNCTION FN1()", "RETURN 1", "ENDFUNC", "UNDEFFN FN1",
+      "SET LANGUAGE TO en"],
+     ["DEFCMD: EL ist ein eingebautes Kuerzel und kann nicht neu definiert werden.",
+      "DEFCMD: 'USE' ist ein geschuetzter eingebauter Befehl; er kann nicht neu definiert werden.",
+      "DEFCMD: 'STUDENTHELLO' existiert bereits als nicht temporaerer Befehl; Ueberschreiben wird abgelehnt.",
+      "DEFCMD: 'SHELLO' existiert bereits als nicht temporaerer Befehl; Ueberschreiben wird abgelehnt.",
+      "UNDEFCMD: kein temporaerer Befehl namens 'NOSUCHX'.",
+      "DEFFN: 'UPPER' ist eine eingebaute Funktion; sie kann nicht neu definiert werden.",
+      "UNDEFFN: 'UPPER' ist eine eingebaute Funktion; sie kann nicht entfernt werden.",
+      "UNDEFFN: keine benutzerdefinierte Funktion namens 'NOSUCHFN'.",
+      "UNDEFFN: 'FN1' wurde mit FUNCTION definiert; UNDEFFN entfernt nur DEFFN-Definitionen."],
+     ["is a built-in shortcut and cannot be redefined.", "is a protected built-in",
+      "already exists as a non-scratch command", "no scratch command named",
+      "is a builtin function", "no custom function named", "was defined with FUNCTION",
+      "DEFCMD: defined"]),
     ("defcmd standalone without functions",
      ["VAR out = 0", "DEFCMD BUMP($N) = VAR out = $N * 3", "BUMP 14", '? "R=" + $out', "UNDEFCMD BUMP"],
      ["R=42"], ["Unknown command"]),
