@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "diagram_id": "DIAG-CMDAUTH-004",
-  "path": "command_reference_harvest_v1.svg",
+  "path": "public/images/dottalk/command_reference_harvest_v1.svg",
   "derived_from": [
     "ccode:src/cli/shell_commands.cpp",
     "ccode:src/**/@dottalk.usage",
