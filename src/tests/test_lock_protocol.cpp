@@ -990,6 +990,17 @@ int main(int argc, char** argv) {
                 refused(with(live,"pstart",""), "no start time (older build)");
                 refused(with(live,"pstart",token.substr(0,4)+"1,234"), "damaged start time");
                 refused(with(live,"pstart","xyz-1"), "start time read by another method");
+#ifdef __linux__
+                // nix-<pid ns>.<time ns>.<boot>.<ticks>: in another namespace
+                // the same live process may show other ticks.
+                const auto p1 = token.find('.'), p2 = token.find('.', p1 + 1), p3 = token.find('.', p2 + 1);
+                ok &= require(p3 != std::string::npos, "G14 Linux token has four parts: " + token);
+                if (p3 != std::string::npos) {
+                    refused(with(live,"pstart",token.substr(0,p1+1)+"1"+token.substr(p2,p3-p2)+".1"), "another time namespace");
+                    refused(with(live,"pstart","nix-1"+token.substr(p1,p3-p1)+".1"), "another PID namespace");
+                    refused(with(live,"pstart",token.substr(0,p3)), "shortened start time");
+                }
+#endif
                 refused(with(with(live,"pstart",other),"hostid","win-0"), "another host");
                 refused(with(with(live,"pstart",other),"pid","1,234"), "unreadable process number");
                 const std::string reused = with(live,"pstart",other);
@@ -1002,6 +1013,10 @@ int main(int argc, char** argv) {
                 const auto take_table = [&]{ return try_lock_table(writer,w,&error); };
                 const auto give_table = [&]{ unlock_table(writer,w,&error); };
                 reclaimed(table_lock, reused, "table lock", take_table, give_table);
+#ifdef __linux__
+                if (p3 != std::string::npos)
+                    reclaimed(table_lock, with(live,"pstart",token.substr(0,p2+1)+"0"+token.substr(p3)), "same ticks, earlier boot", take_table, give_table);
+#endif
                 reclaimed(record_lock, reused, "record lock under a table lock", take_table, give_table);
                 reclaimed(record_lock, reused, "record lock", [&]{ return try_lock_record(writer,1,w,&error); }, [&]{ unlock_record(writer,1,w,&error); });
                 const fs::path journal(dbf.string()+".tbj.lock");

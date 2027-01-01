@@ -145,7 +145,9 @@ same-session callers are unaffected, which is why every test to date passes.
   never as times, and not against `ms=`: a clock set back would make a live owner
   look newer than its own lock. A lock without `pstart=` (an older build) keeps
   the old rule. Guard: `dottalkpp_lock_protocol_test` G14. Reuse of a real number
-  was also forced on Linux, in a private process namespace.
+  was also forced on Linux, in a private process namespace. Linux start times are
+  compared only inside one PID and time namespace: a container with its own clock
+  reads other ticks for the same live process (found by member.ai.codex.local).
   As it was: liveness is pid-only; `ms=` is written and
   never read back. A dead owner whose pid is recycled by any unrelated live process
   looks permanently alive, and the lock is never reclaimed. The failure direction is

@@ -137,8 +137,13 @@ static const HostIdentity& this_host() {
 // clock setting can make a running owner look gone.
 //
 //   Windows: "win-" + the creation FILETIME
-//   Linux:   "nix-" + hash of the boot id + "-" + start time in ticks since
-//            that boot (ticks alone repeat from one boot to the next)
+//   Linux:   "nix-" + PID namespace "." time namespace "." hash of the boot id
+//            "." start time in ticks since that boot (ticks alone repeat from
+//            one boot to the next). /proc shows the ticks in the READER's time
+//            namespace, so a container with its own clock offset sees other
+//            ticks for the same live process. Tokens from different namespaces
+//            are therefore not comparable (found by member.ai.codex.local in
+//            the second opinion on PR 1328).
 //   macOS:   "mac-" + seconds "." microseconds
 //
 // Empty when it cannot be read: no such process, no permission, or a platform
@@ -160,7 +165,27 @@ static std::string process_start_token(unsigned long pid) {
         std::string id;
         return in && std::getline(in, id) && !id.empty() ? fnv64_hex(id) : std::string();
     }();
-    if (boot.empty()) return std::string();
+    // "pid:[4026531836]" -> "4026531836". A kernel before 5.6 has no time
+    // namespaces and no such link: every reader then shares one, written "0".
+    const auto ns = [](const char* link, bool optional) {
+        char buf[64];
+        const ssize_t n = ::readlink(link, buf, sizeof(buf));
+        if (n < 0) return std::string(optional && errno == ENOENT ? "0" : "");
+        const std::string text(buf, static_cast<std::size_t>(n));
+        const auto open = text.find('['), close = text.find(']');
+        return open == std::string::npos || close == std::string::npos || close < open + 2
+                   ? std::string() : text.substr(open + 1, close - open - 1);
+    };
+    const std::string pid_ns = ns("/proc/self/ns/pid", false);
+    const std::string time_ns = ns("/proc/self/ns/time", true);
+    if (boot.empty() || pid_ns.empty() || time_ns.empty()) return std::string();
+    // A /proc mounted for another PID namespace numbers processes differently,
+    // so /proc/<pid> could be somebody else. Then nothing can be told.
+    char self[32];
+    const ssize_t self_len = ::readlink("/proc/self", self, sizeof(self));
+    if (self_len <= 0 ||
+        std::string(self, static_cast<std::size_t>(self_len)) != std::to_string(::getpid()))
+        return std::string();
     std::ifstream in("/proc/" + std::to_string(pid) + "/stat");
     std::string line;
     if (!in || !std::getline(in, line)) return std::string();
@@ -171,7 +196,7 @@ static std::string process_start_token(unsigned long pid) {
     std::istringstream rest(line.substr(close + 1));
     std::string field;
     for (int i = 0; i < 20; ++i) if (!(rest >> field)) return std::string();
-    os << "nix-" << boot << "-" << field;
+    os << "nix-" << pid_ns << "." << time_ns << "." << boot << "." << field;
 #elif defined(__APPLE__)
     int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, static_cast<int>(pid) };
     struct kinfo_proc info{};
@@ -197,15 +222,25 @@ static std::string own_start_token(unsigned long pid) {
     return cached;
 }
 
-// Two tokens that were both read properly, by the same method, and differ.
-// Anything else (one missing, another method, damaged text) proves nothing.
+// Two tokens that were both read properly, by the same method and in the same
+// namespaces, and differ. Anything else (one missing, another method, another
+// namespace, damaged text) proves nothing.
 static bool start_tokens_differ(const std::string& recorded, const std::string& running) {
     const auto usable = [](const std::string& t) {
         return t.size() > 4 && t[3] == '-' &&
                t.find_first_not_of("0123456789abcdef.-", 4) == std::string::npos;
     };
-    return usable(recorded) && usable(running) &&
-           recorded.compare(0, 4, running, 0, 4) == 0 && recorded != running;
+    if (!usable(recorded) || !usable(running)) return false;
+    std::size_t basis = 4;                       // "win-", "mac-"
+    if (running.compare(0, 4, "nix-") == 0) {    // and both namespaces
+        basis = running.find('.');
+        if (basis != std::string::npos) basis = running.find('.', basis + 1);
+        if (basis == std::string::npos) return false;
+        ++basis;
+        // Four parts: a shortened token proves nothing either.
+        if (std::count(recorded.begin(), recorded.end(), '.') != 3) return false;
+    }
+    return recorded.compare(0, basis, running, 0, basis) == 0 && recorded != running;
 }
 
 // ---------------- process/session owner --------------------------------------
