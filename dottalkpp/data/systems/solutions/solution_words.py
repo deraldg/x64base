@@ -143,6 +143,12 @@ class Rules:
             raise Slip(f"{table} has no column {name}. It has {', '.join(columns)}")
         return columns[name]
 
+    def may_read(self, cols, table):
+        """A form works for everybody, so what it reads could come out in what it says. It may fill a covered column, and not read one."""
+        for col in cols:
+            if any(col in of for t, of in self.s.covered.items() if t == table or table in self.s.outputs):
+                raise Slip(f"{col} of {table} is covered: not everybody may see it. A form can fill it, and cannot read it")
+
     def kind(self, tree, columns=()):
         """The kind of what a calculation makes. Text and mixed-up days are refused."""
         if isinstance(tree, ast.Constant):
@@ -279,6 +285,7 @@ class Rules:
                 self.new_word(word, "any", select=sql, none=otherwise)
                 continue
             kind, table = self.column(columns, col, name.removeprefix("V_")), name.removeprefix("V_")
+            self.may_read([col], table)
             rows, _one = self.rows(about, table, columns, key, order is None)
             by = ""
             if order:
@@ -403,6 +410,7 @@ class Rules:
         none = self.text(about["else"]) if "else" in about else f"There are no rows of {table} to go through"
         outside, steps = dict(self.kinds), self.steps
         picked = {**dict(first), **about["words"]}
+        self.may_read(picked.values(), table)
         for w, col in picked.items():
             kind = self.column(columns, col, table) if isinstance(col, str) else self.none(f"{w} needs a column of {table}")
             self.new_word(w, kind, w.startswith("_"))
@@ -573,6 +581,7 @@ class Rules:
         if order:
             self.column(columns, order, table)
         theirs = about.get("columns") or {c: c for c in columns}
+        self.may_read(theirs, table)
         if rows or by or key:
             shown = list(dict.fromkeys([*theirs, *([order] if order else []), *([key] if key else [])]))
             order = f" ORDER BY {order}{' DESC' if by == ['last by'] else ''}" + (f", {key}" if key and key != order else "") if order else ""

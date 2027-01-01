@@ -1,0 +1,624 @@
+# A solution: the problem, and the app that answers it, in one file.
+# Make it, try it and open it: .\solution.run.ps1 case_calendar       The guide is ../README.md
+#
+# READ THIS FIRST. A volunteer advocate's work is about children, and the law protects what they know. So this app keeps times, and as little else as
+# it can: no addresses, no court numbers, no notes. A case is called after a tree, and its children are numbers. That is enough for everything here.
+# There is a box for an ordinary name, and it may stay empty. People who may not see names get ********** there. The files themselves are not encrypted.
+# Whether a volunteer may keep even this on their own computer is for their program to say, before the first real day is typed. README.md has more.
+
+name: Case calendar
+problem: >
+  I am a volunteer advocate for children in court cases. I should have one case at a time, but often there are more, and they overlap.
+  Visits, court days, reports that are due and meetings with my supervisor are all in different places, and two of them can fall together.
+  Some cases have several children, and each of them must be seen.
+  I want one list of what comes next. It must work without saying who the children are, and I can add a name when I may.
+
+numbers:
+  VISITS: 30      # a child is seen at least once in so many days. Ask your program for its own number
+  REPORTS: 14     # a report is due so many days before the hearing, when no other day is given. Ask for this one too
+  BACK: 60       # a day further back than this is taken for a typing mistake
+
+# ---- KEPT: what must be remembered. Everything here is made up
+kept:
+  PEOPLE:
+    about: Who uses this calendar, and who of them may see names
+    columns:
+      PERSON:  [text 4, Number]
+      NAME:    [text 30, Name]
+      NAMES:   [text 1, May see names]
+      ACCOUNT: [text 40, Account on the computer, may be empty]
+    rows:
+      - [P1, Ana Example, "Y", ana]
+      - [P2, Ben Example, "N", ben]
+  TREES:
+    about: Names for cases. They say nothing about anybody
+    columns:
+      TREE: [text 10, Tree]
+    rows:
+      - [Alder]
+      - [Aspen]
+      - [Birch]
+      - [Cedar]
+      - [Cherry]
+      - [Hazel]
+      - [Juniper]
+      - [Larch]
+      - [Maple]
+      - [Oak]
+      - [Pine]
+      - [Willow]
+  CLOCK:
+    about: The times to pick from
+    columns:
+      CLOCK: [text 5, Time]
+      SHOWN: [text 8, Shown as]
+    rows:
+      - ["07:00", "7:00 am"]
+      - ["07:30", "7:30 am"]
+      - ["08:00", "8:00 am"]
+      - ["08:30", "8:30 am"]
+      - ["09:00", "9:00 am"]
+      - ["09:30", "9:30 am"]
+      - ["10:00", "10:00 am"]
+      - ["10:30", "10:30 am"]
+      - ["11:00", "11:00 am"]
+      - ["11:30", "11:30 am"]
+      - ["12:00", "12:00 pm"]
+      - ["12:30", "12:30 pm"]
+      - ["13:00", "1:00 pm"]
+      - ["13:30", "1:30 pm"]
+      - ["14:00", "2:00 pm"]
+      - ["14:30", "2:30 pm"]
+      - ["15:00", "3:00 pm"]
+      - ["15:30", "3:30 pm"]
+      - ["16:00", "4:00 pm"]
+      - ["16:30", "4:30 pm"]
+      - ["17:00", "5:00 pm"]
+      - ["17:30", "5:30 pm"]
+      - ["18:00", "6:00 pm"]
+      - ["18:30", "6:30 pm"]
+      - ["19:00", "7:00 pm"]
+      - ["19:30", "7:30 pm"]
+      - ["20:00", "8:00 pm"]
+      - ["20:30", "8:30 pm"]
+  KINDS:
+    about: What can be in the calendar
+    columns:
+      KIND: [text 6, Kind]
+      NAME: [text 20, Shown as]
+    rows:
+      - [VISIT, Visit]
+      - [COURT, Court]
+      - [REPORT, Report due]
+      - [MEET, Supervisor meeting]
+  SIZES:
+    about: How many children a case can have
+    columns:
+      NR: [whole, Children]
+    rows: [[1], [2], [3], [4], [5], [6], [7], [8]]
+  CASES:
+    about: My cases, each called after a tree
+    columns:
+      CASE_NO: [whole, Number]
+      TREE:   [text 10, Case, from TREES]
+      OPENED: [date, Mine since]
+      CLOSED: [date, Closed on, may be empty]
+      NAME:   [text 30, Name, may be empty, covered]
+    rows:
+      - [1, Maple, today-90, "", Maple Street family]
+      - [2, Cedar, today-40, "", ""]
+  CHILDREN:
+    about: The children of a case, by number. A name is not needed
+    columns:
+      CHILD:   [whole, Number here]
+      CASE_NO: [whole, Case number, from CASES]
+      NR:      [whole, Child]
+      SINCE:   [date, In the case since]
+      GONE:    [date, No longer since, may be empty]
+      NAME:    [text 30, Name, may be empty, covered]
+    rows:
+      - [1, 1, 1, today-90, "", Ari Example]
+      - [2, 1, 2, today-90, "", Robin Example]
+      - [3, 2, 1, today-40, "", ""]
+  EVENTS:
+    about: Every time that matters, and when it was done
+    columns:
+      EVENT:   [whole, Number]
+      KIND:    [text 6, Kind, from KINDS]
+      CASE_NO: [whole, Case number, may be empty, from CASES]
+      DAY:     [date, Day]
+      CLOCK:   [text 5, Time, may be empty, from CLOCK]
+      HEARING: [whole, For court day number, may be empty]
+      DONE:    [date, Done on, may be empty]
+      MINUTES: [whole, Minutes, may be empty]
+      MILES:   [whole, Miles, may be empty]
+    rows:
+      - [1, VISIT, 1, today-24, "15:30", "", today-24, 75, 18]
+      - [2, VISIT, 2, today-35, "10:00", "", today-35, 60, 32]
+      - [3, MEET, "", today-20, "09:00", "", today-20, 30, ""]
+      - [4, COURT, 1, today+17, "09:30", "", "", "", ""]
+      - [5, REPORT, 1, today+3, "", 4, "", "", ""]
+      - [6, VISIT, 1, today+5, "15:30", "", "", "", ""]
+      - [7, MEET, "", today+5, "15:30", "", "", "", ""]
+  SEEN:
+    about: Which child was seen on which visit
+    columns:
+      SEEN:  [whole, Number]
+      EVENT: [whole, Visit, from EVENTS]
+      CHILD: [whole, Child, from CHILDREN]
+      DAY:   [date, Seen on]
+    rows:
+      - [1, 1, 1, today-24]
+      - [2, 1, 2, today-24]
+      - [3, 2, 3, today-35]
+
+# ---- who is at the keyboard. Who may not see names gets ********** in their place
+people:
+  in: PEOPLE
+  account: ACCOUNT
+  may see: {NAMES: "Y"}
+  practice: yes         # an example: -As P1 sees the names, and -As P2 does not. Take this line out of a real one
+
+# ---- INPUT: the forms. Pick, a day, or a number. Only NAME takes words, and it may stay empty
+input:
+  VISIT:
+    title: Plan a visit
+    button: Plan a visit
+    boxes:
+      CASE_NO:  {ask: Case, pick: OPEN_CASES}
+      DAY:   {ask: Day, type: date}
+      CLOCK: {ask: Time, pick: TIMES}
+  COURT:
+    title: A court day
+    about: The report for it goes in the calendar too.
+    button: Add a court day
+    boxes:
+      CASE_NO:   {ask: Case, pick: OPEN_CASES}
+      DAY:    {ask: Court day, type: date}
+      CLOCK:  {ask: Time, pick: TIMES}
+      REPORT: {ask: Report due on, type: date, optional: yes, help: "Leave it empty for {REPORTS} days before the court day"}
+  REPORT:
+    title: Another report
+    button: Add a report
+    boxes:
+      CASE_NO: {ask: Case, pick: OPEN_CASES}
+      DAY:  {ask: Due on, type: date}
+  MEET:
+    title: Meet supervisor
+    button: Plan a meeting
+    boxes:
+      DAY:   {ask: Day, type: date}
+      CLOCK: {ask: Time, pick: TIMES}
+  DONE:
+    title: It is done
+    button: It is done
+    boxes:
+      EVENT:   {ask: What, pick: TO_DO}
+      DAY:     {ask: Done on, type: date, if_empty: today}
+      CHILD:   {ask: Only this child, pick: CHILDREN, optional: yes, help: Leave it empty when you saw all the children of the case}
+      MINUTES: {ask: Minutes, type: whole, optional: yes}
+      MILES:   {ask: Miles, type: whole, optional: yes}
+  MOVE:
+    title: Move it
+    button: Move it
+    about: When a court day moves, the report for it moves as many days.
+    boxes:
+      EVENT: {ask: What, pick: TO_DO}
+      DAY:   {ask: New day, type: date}
+      CLOCK: {ask: New time, pick: TIMES, optional: yes}
+  CANCEL:
+    title: Call it off
+    button: Call it off
+    about: When a court day is off, the report for it is off too.
+    boxes:
+      EVENT: {ask: What, pick: TO_DO}
+  NEW_CASE:
+    title: A new case
+    button: A new case
+    about: Pick any tree. Everything works without a name.
+    boxes:
+      TREE:   {ask: Call it, pick: FREE_TREES}
+      NAME:   {ask: Name, type: text, optional: yes, help: "Not needed. Leave it empty unless your program says you may"}
+      NR:     {ask: How many children, pick: SIZES}
+      OPENED: {ask: Mine since, type: date, if_empty: today}
+  NEW_CHILD:
+    title: One more child
+    button: One more child
+    boxes:
+      CASE_NO: {ask: Case, pick: OPEN_CASES}
+      NAME:    {ask: Name, type: text, optional: yes, help: "Not needed. Leave it empty unless your program says you may"}
+      SINCE:   {ask: In the case since, type: date, if_empty: today}
+  NAME_CASE:
+    title: Name a case
+    button: Save
+    about: Gives a case a name, or another one. Left empty, the name is taken away.
+    boxes:
+      CASE_NO: {ask: Case, pick: OPEN_CASES}
+      NAME:    {ask: Name, type: text, optional: yes, help: "Not needed. Leave it empty unless your program says you may"}
+  NAME_CHILD:
+    title: Name a child
+    button: Save
+    about: Gives a child a name, or another one. Left empty, the name is taken away.
+    boxes:
+      CHILD: {ask: Child, pick: CHILDREN}
+      NAME:  {ask: Name, type: text, optional: yes, help: "Not needed. Leave it empty unless your program says you may"}
+  CHILD_OUT:
+    title: A child is out
+    about: The child is no longer in the case. The others stay.
+    button: A child is out
+    boxes:
+      CHILD: {ask: Child, pick: CHILDREN}
+  CLOSE_CASE:
+    title: Close a case
+    button: Close a case
+    boxes:
+      CASE_NO: {ask: Case, pick: OPEN_CASES}
+  FORGET:
+    title: Take a case out
+    button: Take it out
+    about: Takes the case and all its days out of every list. It cannot be undone.
+    boxes:
+      CASE_NO:  {ask: Case, pick: CLOSED_CASES}
+      GIVEN: {ask: My program has my notes and hours, type: check}
+  HOURS:
+    title: Add up my hours
+    button: Add up my hours
+    boxes:
+      SINCE: {ask: From, type: date}
+      UNTIL: {ask: Up to and with, type: date, if_empty: today}
+
+choices:
+  FREE_TREES:   SELECT t.TREE AS TREE FROM TREES t LEFT JOIN CASES c ON c.TREE = t.TREE WHERE c.OPENED IS NULL ORDER BY TREE
+  OPEN_CASES:   SELECT CASE_NO, TREE, NAME FROM CASES WHERE CLOSED IS NULL ORDER BY TREE
+  CLOSED_CASES: SELECT CASE_NO, TREE, NAME FROM CASES WHERE CLOSED IS NOT NULL ORDER BY TREE
+  SIZES:        SELECT NR FROM SIZES ORDER BY NR
+  CHILDREN: >
+    SELECT k.CHILD AS CHILD, c.TREE AS TREE, k.NR AS NR, k.NAME AS NAME FROM CHILDREN k JOIN CASES c ON c.CASE_NO = k.CASE_NO
+    WHERE k.GONE IS NULL AND c.CLOSED IS NULL ORDER BY TREE, NR
+  TIMES:        SELECT CLOCK, SHOWN FROM CLOCK ORDER BY CLOCK
+  TO_DO: >
+    SELECT e.EVENT AS EVENT, e.DAY AS DAY, k.NAME AS WHAT, c.TREE AS TREE, c.NAME AS NAME
+    FROM EVENTS e JOIN KINDS k ON k.KIND = e.KIND LEFT JOIN CASES c ON c.CASE_NO = e.CASE_NO WHERE e.DONE IS NULL ORDER BY DAY, EVENT
+
+# ---- PROCESS: what each form does, one plain word for each step
+process:
+  VISIT:
+    - find:  {tree: CASES.TREE}
+    - check: {that: "{DAY} at least {today} - {BACK}", else: "{DAY} is long ago. Look at the year"}
+    - total: {same: EVENTS, where: {DAY: "{DAY}", CLOCK: "{CLOCK}", DONE: empty}}
+    - decide: {watch: {if: "{same} more than 0", then: "WATCH OUT: something else starts at that time.", else: Nothing else starts at that time.}}
+    - store: {in: EVENTS, EVENT: new, KIND: VISIT, CASE_NO: "{CASE_NO}", DAY: "{DAY}", CLOCK: "{CLOCK}"}
+    - say:   "Visit for {tree} on {DAY}. {watch}"
+  COURT:
+    - find:  {tree: CASES.TREE}
+    - check: {that: "{DAY} at least {today} - {BACK}", else: "{DAY} is long ago. Look at the year"}
+    - total: {same: EVENTS, where: {DAY: "{DAY}", CLOCK: "{CLOCK}", DONE: empty}}
+    - decide: {watch: {if: "{same} more than 0", then: "WATCH OUT: something else starts at that time.", else: Nothing else starts at that time.}}
+    - decide:
+        if: "{REPORT} is empty"
+        then:
+          - calculate: {due: "{DAY} - {REPORTS}"}
+        else:
+          - check:     {that: "{REPORT} at most {DAY}", else: The report would be due after the court day}
+          - calculate: {due: "{REPORT} + 0"}
+    - store: {in: EVENTS, EVENT: new, KIND: COURT, CASE_NO: "{CASE_NO}", DAY: "{DAY}", CLOCK: "{CLOCK}"}
+    - choose: {hearing: EVENTS.EVENT, last by: EVENT, where: {CASE_NO: "{CASE_NO}", KIND: COURT}}
+    - store: {in: EVENTS, EVENT: new, KIND: REPORT, CASE_NO: "{CASE_NO}", DAY: "{due}", HEARING: "{hearing}"}
+    - say:   "Court for {tree} on {DAY}, report due {due}. {watch}"
+  REPORT:
+    - find:  {tree: CASES.TREE}
+    - check: {that: "{DAY} at least {today} - {BACK}", else: "{DAY} is long ago. Look at the year"}
+    - store: {in: EVENTS, EVENT: new, KIND: REPORT, CASE_NO: "{CASE_NO}", DAY: "{DAY}"}
+    - say:   "Report for {tree} due {DAY}"
+  MEET:
+    - check: {that: "{DAY} at least {today} - {BACK}", else: "{DAY} is long ago. Look at the year"}
+    - total: {same: EVENTS, where: {DAY: "{DAY}", CLOCK: "{CLOCK}", DONE: empty}}
+    - decide: {watch: {if: "{same} more than 0", then: "WATCH OUT: something else starts at that time.", else: Nothing else starts at that time.}}
+    - store: {in: EVENTS, EVENT: new, KIND: MEET, DAY: "{DAY}", CLOCK: "{CLOCK}"}
+    - say:   "Supervisor meeting on {DAY}. {watch}"
+  DONE:
+    - find:  {was: EVENTS.DONE, kind: EVENTS.KIND, case: EVENTS.CASE_NO}
+    - check: {that: "{was} is empty", else: That was done already}
+    - check: {that: "{DAY} at most {today}", else: That day has not come yet}
+    - save:  {in: EVENTS, DONE: "{DAY}", MINUTES: "{MINUTES}", MILES: "{MILES}"}
+    - decide:
+        if: "{kind} is VISIT"
+        then:
+          - decide:
+              if: "{CHILD} is empty"
+              then:
+                - repeat:
+                    for each: CHILDREN
+                    where: {CASE_NO: "{case}", GONE: empty, SINCE: "at most {DAY}"}
+                    words: {child: CHILD}
+                    else: No child was in this case on {DAY}
+                    do:
+                      - store: {in: SEEN, SEEN: new, EVENT: "{EVENT}", CHILD: "{child}", DAY: "{DAY}"}
+              else:
+                - find:  {one: CHILDREN.CHILD, where: {CHILD: "{CHILD}", CASE_NO: "{case}"}, else: That child is in another case}
+                - store: {in: SEEN, SEEN: new, EVENT: "{EVENT}", CHILD: "{one}", DAY: "{DAY}"}
+        else:
+          - check: {that: "{CHILD} is empty", else: Only a visit is to a child}
+    - total: {next: EVENTS, where: {KIND: "{kind}", DONE: empty}}
+    - decide:
+        if: "{kind} is MEET"
+        then:
+          - decide: {more: {if: "{next} more than 0", then: The next meeting is planned., else: No next meeting is planned yet.}}
+          - say:    "Done. {more}"
+        else:
+          - say:    Done.
+  MOVE:
+    - find:  {was: EVENTS.DONE, kind: EVENTS.KIND, old: EVENTS.DAY, clock: EVENTS.CLOCK}
+    - check: {that: "{was} is empty", else: That was done already}
+    - check: {that: "{DAY} at least {today}", else: The new day is over already}
+    - decide:
+        if: "{CLOCK} is empty"
+        then:
+          - save: {in: EVENTS, DAY: "{DAY}"}
+        else:
+          - check: {that: "{kind} is not REPORT", else: "A report has a day, and no time"}
+          - save: {in: EVENTS, DAY: "{DAY}", CLOCK: "{CLOCK}"}
+    - find:  {at: EVENTS.CLOCK}
+    - total: {same: EVENTS, where: {DAY: "{DAY}", CLOCK: "{at}", DONE: empty}}
+    - decide: {watch: {if: "{same} more than 1", then: "WATCH OUT: something else starts at that time.", else: Nothing else starts at that time.}}
+    - total: {reports: EVENTS, where: {HEARING: "{EVENT}", DONE: empty}}
+    - decide:
+        if: "{reports} more than 0"
+        then:
+          - choose:    {report: EVENTS.EVENT, first by: DAY, where: {HEARING: "{EVENT}", DONE: empty}}
+          - find:      {before: EVENTS.DAY, where: {EVENT: "{report}"}}
+          - calculate: {due: "{before} + ({DAY} - {old})"}
+          - save:      {in: EVENTS, where: {EVENT: "{report}"}, DAY: "{due}"}
+          - say:       "Moved to {DAY}. The report is now due {due}: ask whether that is right. {watch}"
+        else:
+          - say:       "Moved to {DAY}. {watch}"
+  CANCEL:
+    - find:  {was: EVENTS.DONE}
+    - check: {that: "{was} is empty", else: "It was done, so it stays"}
+    - total: {reports: EVENTS, where: {HEARING: "{EVENT}", DONE: empty}}
+    - remove: {in: EVENTS}
+    - decide:
+        if: "{reports} more than 0"
+        then:
+          - choose: {report: EVENTS.EVENT, first by: DAY, where: {HEARING: "{EVENT}", DONE: empty}}
+          - remove: {in: EVENTS, where: {EVENT: "{report}"}}
+          - say:    It is off. So is the report for it.
+        else:
+          - say:    It is off.
+  NEW_CASE:
+    - check: {none in: CASES, where: {TREE: "{TREE}"}, else: "You have a case {TREE} already"}
+    - store: {in: CASES, CASE_NO: new, TREE: "{TREE}", OPENED: "{OPENED}", NAME: "{NAME}"}
+    - repeat:
+        for each: SIZES
+        where: {NR: "at most {NR}"}
+        words: {nr: NR}
+        do:
+          - store: {in: CHILDREN, CHILD: new, CASE_NO: "{new CASES.CASE_NO}", NR: "{nr}", SINCE: "{OPENED}"}
+    - total: {open: CASES, where: {CLOSED: empty}}
+    - say:   "{TREE} is a case of yours. That makes {open} open."
+  NEW_CHILD:
+    - find:   {tree: CASES.TREE}
+    - choose: {last: CHILDREN.NR, last by: NR, where: {CASE_NO: "{CASE_NO}"}}
+    - store:  {in: CHILDREN, CHILD: new, CASE_NO: "{CASE_NO}", NR: "{last} + 1", SINCE: "{SINCE}", NAME: "{NAME}"}
+    - calculate: {nr: "{last} + 1"}
+    - say:    "{tree} has a child {nr} now"
+  NAME_CASE:
+    - find:  {ok: PEOPLE.NAMES, where: {PERSON: "{me}"}}
+    - check: {that: "{ok} is Y", else: Only somebody who may see names can change one}
+    - save: {in: CASES, NAME: "{NAME}"}
+    - find: {tree: CASES.TREE}
+    - decide: {what: {if: "{NAME} is empty", then: has no name now, else: has a name now}}
+    - say:  "{tree} {what}"
+  NAME_CHILD:
+    - find:  {ok: PEOPLE.NAMES, where: {PERSON: "{me}"}}
+    - check: {that: "{ok} is Y", else: Only somebody who may see names can change one}
+    - save: {in: CHILDREN, NAME: "{NAME}"}
+    - find: {case: CHILDREN.CASE_NO, nr: CHILDREN.NR}
+    - find: {tree: CASES.TREE, where: {CASE_NO: "{case}"}}
+    - decide: {what: {if: "{NAME} is empty", then: has no name now, else: has a name now}}
+    - say:  "{tree} {nr} {what}"
+  CHILD_OUT:
+    - find:  {was: CHILDREN.GONE, case: CHILDREN.CASE_NO, nr: CHILDREN.NR}
+    - check: {that: "{was} is empty", else: That child was out already}
+    - total: {left: CHILDREN, where: {CASE_NO: "{case}", GONE: empty}}
+    - check: {that: "{left} more than 1", else: It is the last child of the case. Close the case}
+    - save:  {in: CHILDREN, GONE: "{today}"}
+    - say:   Child {nr} is out. The others stay.
+  CLOSE_CASE:
+    - find:  {was: CASES.CLOSED, tree: CASES.TREE}
+    - check: {that: "{was} is empty", else: That case was closed already}
+    - total: {left: EVENTS, where: {CASE_NO: "{CASE_NO}", DONE: empty}}
+    - check: {that: "{left} is 0", else: "{tree} still has {left} open in the calendar. Say they are done, or call them off"}
+    - save:  {in: CASES, CLOSED: "{today}"}
+    - say:   "{tree} is closed. Give your notes back the way your program wants."
+  FORGET:
+    - find:  {was: CASES.CLOSED, tree: CASES.TREE}
+    - check: {that: "{was} is not empty", else: Close the case first}
+    - check: {that: "{GIVEN} is Y", else: Give your notes and hours to your program first}
+    - total: {days: EVENTS, where: {CASE_NO: "{CASE_NO}"}}
+    - decide:
+        if: "{days} more than 0"
+        then:
+          - repeat:
+              for each: EVENTS
+              where: {CASE_NO: "{CASE_NO}"}
+              words: {event: EVENT}
+              do:
+                - total: {seen: SEEN, where: {EVENT: "{event}"}}
+                - decide:
+                    if: "{seen} more than 0"
+                    then:
+                      - repeat:
+                          for each: SEEN
+                          where: {EVENT: "{event}"}
+                          words: {one: SEEN}
+                          do:
+                            - remove: {in: SEEN, where: {SEEN: "{one}"}}
+                - remove: {in: EVENTS, where: {EVENT: "{event}"}}
+    - repeat:
+        for each: CHILDREN
+        where: {CASE_NO: "{CASE_NO}"}
+        words: {child: CHILD}
+        do:
+          - save:   {in: CHILDREN, where: {CHILD: "{child}"}, NAME: empty}       # a removed row stays in the file, so the name goes first
+          - remove: {in: CHILDREN, where: {CHILD: "{child}"}}
+    - save:   {in: CASES, NAME: empty}
+    - remove: {in: CASES}
+    - say:   "{tree} is out, with {days} days of the calendar."
+  HOURS:
+    - check: {that: "{SINCE} at most {UNTIL}", else: The first day is after the last}
+    - total: {minutes: EVENTS.MINUTES, miles: EVENTS.MILES, where: {DONE: "at least {SINCE}"}}
+    - total: {after: EVENTS.MINUTES, beyond: EVENTS.MILES, where: {DONE: "after {UNTIL}"}}
+    - calculate: {hours: "({minutes} - {after}) / 60.0", way: "{miles} - {beyond}"}
+    - say:   "From {SINCE} to {UNTIL}: {hours} hours and {way} miles"
+
+# ---- OUTPUT: what we want to know. The first one is what the app opens on
+output:
+  COMING:
+    title: What comes next
+    about: Everything that is not done yet, for all cases together
+    buttons: [VISIT, COURT, REPORT, MEET, DONE, MOVE, CANCEL]
+    columns:
+      EVENT: [whole, Number]
+      DAY:   [date, Day]
+      SHOWN: [text 8, Time]
+      WHAT:  [text 20, What]
+      TREE:  [text 10, Case]
+      NAME:  [text 30, Name]
+      DAYS:  [whole, Days from now]
+      WATCH: [text 12, Watch out]
+    select: >
+      SELECT e.EVENT AS EVENT, e.DAY AS DAY, c.SHOWN AS SHOWN, k.NAME AS WHAT, m.TREE AS TREE, m.NAME AS NAME, CAST(e.DAY - CURRENT_DATE AS INTEGER) AS DAYS,
+      CASE WHEN e.DAY < CURRENT_DATE THEN 'LATE' WHEN s.N > 1 THEN 'SAME TIME' WHEN d.N > 1 THEN 'same day' ELSE '' END AS WATCH
+      FROM EVENTS e JOIN KINDS k ON k.KIND = e.KIND LEFT JOIN CLOCK c ON c.CLOCK = e.CLOCK LEFT JOIN CASES m ON m.CASE_NO = e.CASE_NO
+      LEFT JOIN (SELECT DAY, CLOCK, COUNT(EVENT) AS N FROM EVENTS WHERE DONE IS NULL AND CLOCK IS NOT NULL GROUP BY DAY, CLOCK) s ON s.DAY = e.DAY AND s.CLOCK = e.CLOCK
+      LEFT JOIN (SELECT DAY, COUNT(EVENT) AS N FROM EVENTS WHERE DONE IS NULL GROUP BY DAY) d ON d.DAY = e.DAY
+      WHERE e.DONE IS NULL ORDER BY DAY, e.CLOCK, EVENT
+  MINE:
+    title: My cases
+    about: For each child, when I saw them last and what comes next
+    buttons: [NEW_CASE, NEW_CHILD, NAME_CASE, NAME_CHILD, CHILD_OUT, CLOSE_CASE, FORGET]
+    columns:
+      TREE:     [text 10, Case]
+      NR:       [whole, Child]
+      NAME:     [text 30, Name]
+      LAST:     [date, Last seen]
+      SEE_BY:   [date, See again before]
+      VISIT:    [date, Next visit]
+      COURT:    [date, Court]
+      REPORT:   [date, Report due]
+      STATE:    [text 16, State]
+    select: >
+      SELECT c.TREE AS TREE, k.NR AS NR, k.NAME AS NAME, l.DAY AS LAST, CASE WHEN l.DAY IS NULL THEN k.SINCE + {VISITS} ELSE l.DAY + {VISITS} END AS SEE_BY,
+      v.DAY AS VISIT, h.DAY AS COURT, r.DAY AS REPORT,
+      CASE WHEN r.DAY < CURRENT_DATE THEN 'REPORT LATE'
+      WHEN l.DAY IS NULL AND k.SINCE + {VISITS} < CURRENT_DATE THEN 'VISIT LATE' WHEN l.DAY + {VISITS} < CURRENT_DATE THEN 'VISIT LATE'
+      WHEN v.DAY IS NULL THEN 'plan a visit' ELSE 'ok' END AS STATE
+      FROM CHILDREN k JOIN CASES c ON c.CASE_NO = k.CASE_NO
+      LEFT JOIN (SELECT CHILD, MAX(DAY) AS DAY FROM SEEN GROUP BY CHILD) l ON l.CHILD = k.CHILD
+      LEFT JOIN (SELECT CASE_NO, MIN(DAY) AS DAY FROM EVENTS WHERE KIND = 'VISIT' AND DONE IS NULL GROUP BY CASE_NO) v ON v.CASE_NO = c.CASE_NO
+      LEFT JOIN (SELECT CASE_NO, MIN(DAY) AS DAY FROM EVENTS WHERE KIND = 'COURT' AND DONE IS NULL GROUP BY CASE_NO) h ON h.CASE_NO = c.CASE_NO
+      LEFT JOIN (SELECT CASE_NO, MIN(DAY) AS DAY FROM EVENTS WHERE KIND = 'REPORT' AND DONE IS NULL GROUP BY CASE_NO) r ON r.CASE_NO = c.CASE_NO
+      WHERE c.CLOSED IS NULL AND k.GONE IS NULL ORDER BY TREE, NR
+  LOG:
+    title: What I did
+    about: Done, with minutes and miles, the latest at the top
+    buttons: [HOURS]
+    columns:
+      EVENT:   [whole, Number]
+      DONE:    [date, Done on]
+      WHAT:    [text 20, What]
+      TREE:    [text 10, Case]
+      MINUTES: [whole, Minutes]
+      MILES:   [whole, Miles]
+    select: >
+      SELECT e.EVENT AS EVENT, e.DONE AS DONE, k.NAME AS WHAT, m.TREE AS TREE, e.MINUTES AS MINUTES, e.MILES AS MILES
+      FROM EVENTS e JOIN KINDS k ON k.KIND = e.KIND LEFT JOIN CASES m ON m.CASE_NO = e.CASE_NO WHERE e.DONE IS NOT NULL ORDER BY DONE DESC, EVENT DESC
+
+# ---- TRY: cases, with the answer we expect. They run in order, on a copy
+try:
+  # what it opens with: a visit and a meeting at the same time, and a child who was not seen for 35 days
+  - {see: COMING, rows: 4}
+  - {see: COMING, where: {EVENT: 6}, shows: {WHAT: Visit, SHOWN: 3:30 pm, DAYS: 5, WATCH: SAME TIME}}
+  - {see: COMING, where: {EVENT: 5}, shows: {WHAT: Report due, WATCH: ""}}
+  - {see: MINE, where: {TREE: Cedar}, shows: {LAST: today-35, SEE_BY: today-5, STATE: VISIT LATE}}
+  - {see: MINE, where: {TREE: Maple, NR: 2}, shows: {SEE_BY: today+6, VISIT: today+5, COURT: today+17, REPORT: today+3, STATE: ok}}
+  # the meeting moves out of the way of the visit, first to the same day, then to another
+  - {do: MOVE, with: {EVENT: 7, DAY: today+5, CLOCK: "09:00"}, get: done, because: Nothing else starts}
+  - {see: COMING, where: {EVENT: 6}, shows: {WATCH: same day}}
+  - {do: MOVE, with: {EVENT: 7, DAY: today+6}, get: done}
+  - {see: COMING, where: {EVENT: 6}, shows: {WATCH: ""}}
+  - {do: MOVE, with: {EVENT: 7, DAY: today-1}, get: refused, because: is over already}
+  - {do: MOVE, with: {EVENT: 5, DAY: today+4, CLOCK: "09:00"}, get: refused, because: no time}
+  # the court moves by a week, and the report with it
+  - {do: MOVE, with: {EVENT: 4, DAY: today+24}, get: done, because: ask whether that is right}
+  - {see: COMING, where: {EVENT: 5}, shows: {DAY: today+10}}
+  # a court day for the other case, at the time of the first. It cannot be refused, so it warns. The report is due 14 days before
+  - {do: COURT, with: {CASE_NO: 2, DAY: today+24, CLOCK: "09:30"}, get: done, because: WATCH OUT}
+  - {see: MINE, where: {TREE: Cedar}, shows: {COURT: today+24, REPORT: today+10}}
+  - {do: COURT, with: {CASE_NO: 2, DAY: today+50, CLOCK: "09:30", REPORT: today+51}, get: refused, because: after the court day}
+  - {do: COURT, with: {CASE_NO: 2, DAY: today+50, CLOCK: "09:30", REPORT: today+30}, get: done, because: Nothing else starts}
+  - {see: COMING, where: {EVENT: 11}, shows: {DAY: today+30}}
+  # one is off, with its report; the other stays
+  - {do: CANCEL, with: {EVENT: 10}, get: done, because: So is the report}
+  - {see: COMING, rows: 6}
+  - {do: CANCEL, with: {EVENT: 1}, get: refused, because: so it stays}
+  # visits
+  - {do: VISIT, with: {CASE_NO: 2, DAY: today-400, CLOCK: "10:00"}, get: refused, because: Look at the year}
+  - {do: VISIT, with: {CASE_NO: 2, DAY: today, CLOCK: "10:00"}, get: done}
+  - {do: DONE, with: {EVENT: 12, DAY: today+1}, get: refused, because: has not come yet}
+  - {do: DONE, with: {EVENT: 12, MINUTES: 90, MILES: 30}, get: done}
+  - {do: DONE, with: {EVENT: 12}, get: refused, because: done already}
+  - {see: MINE, where: {TREE: Cedar}, shows: {LAST: today, SEE_BY: today+30, STATE: plan a visit}}
+  # two children, and only one of them was there
+  - {do: DONE, with: {EVENT: 6, DAY: today, CHILD: 3}, get: refused, because: in another case}
+  - {do: DONE, with: {EVENT: 6, DAY: today, CHILD: 1}, get: done}
+  - {see: MINE, where: {TREE: Maple, NR: 1}, shows: {LAST: today}}
+  - {see: MINE, where: {TREE: Maple, NR: 2}, shows: {LAST: today-24, STATE: plan a visit}}
+  # the supervisor
+  - {do: DONE, with: {EVENT: 7, MINUTES: 30}, get: done, because: No next meeting is planned}
+  - {do: MEET, with: {DAY: today+30, CLOCK: "09:00"}, get: done}
+  # 90 + 30 minutes since yesterday; 75 more and 18 miles in the 24 days before
+  - {do: HOURS, with: {SINCE: today-1}, get: done, because: 2 hours and 30 miles}
+  - {do: HOURS, with: {SINCE: today-24, UNTIL: today-21}, get: done, because: 1.25 hours and 18 miles}
+  - {do: HOURS, with: {SINCE: today, UNTIL: today-1}, get: refused, because: after the last}
+  # a third case, seen from the day it began
+  - {do: NEW_CASE, with: {TREE: Maple, NR: 1}, get: refused, because: a case Maple already}
+  - {do: NEW_CASE, with: {TREE: Oak, NR: 2, OPENED: today-31}, get: done, because: That makes 3 open}
+  - {see: MINE, where: {TREE: Oak}, shows: {LAST: "", STATE: VISIT LATE}}
+  - {do: REPORT, with: {CASE_NO: 3, DAY: today-1}, get: done}
+  - {see: MINE, where: {TREE: Oak}, shows: {STATE: REPORT LATE}}
+  - {do: NEW_CHILD, with: {CASE_NO: 3}, get: done, because: a child 3 now}
+  - {see: MINE, rows: 6}
+  - {do: CHILD_OUT, with: {CHILD: 4}, get: done, because: Child 1 is out}
+  - {do: CHILD_OUT, with: {CHILD: 4}, get: refused, because: out already}
+  - {do: CHILD_OUT, with: {CHILD: 3}, get: refused, because: last child}
+  - {do: VISIT, with: {CASE_NO: 3, DAY: today, CLOCK: "16:00"}, get: done}
+  - {do: DONE, with: {EVENT: 15, MINUTES: 60}, get: done}
+  - {see: MINE, where: {TREE: Oak, NR: 2}, shows: {LAST: today}}
+  # a name may be there. It is shown, and it can go again
+  - {do: NAME_CHILD, as: P2, with: {CHILD: 5, NAME: Sky}, get: refused, because: Only somebody who may see names}
+  - {do: NAME_CHILD, as: P1, with: {CHILD: 5, NAME: Robin O'Example}, get: done, because: Oak 2 has a name now}
+  - {see: MINE, as: P1, where: {TREE: Oak, NR: 2}, shows: {NAME: Robin O'Example}}
+  - {see: MINE, as: P2, where: {TREE: Oak, NR: 2}, shows: {NAME: "**********"}}
+  - {see: MINE, where: {TREE: Oak, NR: 2}, shows: {NAME: "**********"}}
+  - {see: MINE, as: P1, where: {TREE: Oak, NR: 3}, shows: {NAME: ""}}
+  - {see: MINE, as: P2, where: {TREE: Oak, NR: 3}, shows: {NAME: ""}}
+  - {do: NAME_CASE, as: P1, with: {CASE_NO: 1, NAME: Example}, get: done, because: Maple has a name now}
+  - {see: COMING, as: P1, where: {EVENT: 4}, shows: {TREE: Maple, NAME: Example}}
+  - {do: NAME_CASE, as: P1, with: {CASE_NO: 1}, get: done, because: Maple has no name now}
+  - {see: COMING, where: {EVENT: 4}, shows: {NAME: ""}}
+  # a case ends: nothing may be left open, and the program has everything first
+  - {do: FORGET, with: {CASE_NO: 3, GIVEN: "Y"}, get: refused, because: Close the case first}
+  - {do: CLOSE_CASE, with: {CASE_NO: 3}, get: refused, because: still has 1 open}
+  - {do: DONE, with: {EVENT: 14}, get: done}
+  - {do: CLOSE_CASE, with: {CASE_NO: 3}, get: done}
+  - {do: CLOSE_CASE, with: {CASE_NO: 3}, get: refused, because: closed already}
+  - {do: FORGET, with: {CASE_NO: 3}, get: refused, because: to your program first}
+  - {do: FORGET, with: {CASE_NO: 3, GIVEN: "Y"}, get: done, because: 2 days}
+  - {see: MINE, rows: 3}
+  # the tree is free for another child, and the number of the old case is not given again
+  - {do: NEW_CASE, with: {TREE: Oak, NR: 1, NAME: Sample}, get: done, because: That makes 3 open}
+  - {see: MINE, where: {TREE: Oak}, shows: {NAME: ""}}
+  - {do: VISIT, with: {CASE_NO: 4, DAY: today+2, CLOCK: "10:00"}, get: done, because: Visit for Oak}
+  - {see: LOG, rows: 6}

@@ -32,6 +32,8 @@ has a waiting list, so its forms go one way or the other. The fifth, [`old_libra
 starts with the files of three old programs, and hands its books back in the form the old one had. In the sixth,
 [`shared_purse/solution.yaml`](shared_purse/solution.yaml), nobody can agree to their own request.
 The seventh, [`toy_library/solution.yaml`](toy_library/solution.yaml), writes letters to everybody who is late.
+The eighth, [`case_calendar/solution.yaml`](case_calendar/solution.yaml), keeps the times of a volunteer advocate for children. It shows
+what to leave out: it works without a name, and a name that is there is covered for those who may not see it. Read [its own page](case_calendar/README.md) first.
 
 ## Start your own
 
@@ -96,7 +98,7 @@ Two more words live elsewhere: a person **picks** in a box, and rows are **sorte
 
 - **All or nothing.** What `store`, `save`, `transfer` and `remove` do is seen by every step below them, but it is written
   only at the end. When a check refuses, nothing is written, also when the check is the last step.
-- **`new`** gives a new row the next free number. After that, `{new ORDERS.ORDER_NO}` is the number it was given, for the rows that point at it.
+- **`new`** gives a new row the next free number. The number of a row that was removed is not given again. After that, `{new ORDERS.ORDER_NO}` is the number it was given, for the rows that point at it.
 - **`{me}`** is the key of the person who is signed in, when the file has a part `people`.
 - **`{BOOK}`** is what was typed in that box, `{title}` what a step above found, `{DAYS}` one of the numbers.
   `{today}` and `{today-7}` are days. Put quotes around a value that starts with `{`. Nothing typed can become part of a statement.
@@ -182,6 +184,25 @@ people:
 - A case says who presses the button: `{do: AGREE, as: P3, with: {REQUEST: 1}, get: done}`.
 - `practice: yes` under `people` lets one person play all parts: `-As P2` opens the app as P2, and every answer says it was practice. It is for examples. Leave it out of a real app.
 - This is a rule, not a lock. Somebody who opens the tables themselves, in the page "What is kept" or with another program, is past it.
+
+**Not for everybody's eyes.** Write `covered` after the caption of a text column, and say who may see it:
+
+```yaml
+kept:
+  CHILDREN:
+    columns:
+      NAME: [text 30, Name, may be empty, covered]
+people:
+  in: PEOPLE
+  account: ACCOUNT
+  may see: {NAMES: "Y"}
+```
+
+- In every output and choice, everybody else gets `**********` in its place. An empty value stays empty. The page "What is kept" leaves the column out, for all.
+- Who you are comes from the computer, as above. The app looks at it when it starts, so a change of account needs a new start.
+- A form can fill a covered column. It cannot read one, because what it says is seen by everybody who uses it.
+- A case can look as somebody: `{see: MINE, as: P2, where: {NR: 2}, shows: {NAME: "**********"}}`. Without `as` it looks as nobody, who may see nothing.
+- This too is a rule and not a lock. The value is in the table file, and "Open table" shows it, as does another program.
 
 **A file for somebody else.** `export` puts rows of a kept table or an output in a file:
 
@@ -372,6 +393,7 @@ is deleted. A change to rules, choices or lists keeps your data. Close the app b
 - `send` writes plain letters to one address each, and adds no file to them. `export` makes a file, and a person takes it from there.
 - `export` makes no Excel or SQLite file, and does not write into another database.
 - `import` fills the tables when the app is made. A form cannot read a file, and a new file from the customer means a new copy of the app.
+- `remove` marks a row as deleted, as the engine does. No list shows it, but it is in the file until the table is packed.
 - It has no sign-in of its own; `{me}` comes from the computer. Anyone who opens the app can change any kept row in its table, past the
   rules of the forms.
 
