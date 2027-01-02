@@ -314,6 +314,27 @@ xbase::DbArea* Session::writable_table(const std::string& name) {
                 impl_->fresh.erase(key);
                 return nullptr;
             }
+            // DQ-0477: the file may have been replaced since this session
+            // cached it. Read the version on disk again before reopening it
+            // for writing, as the first open below does, so a table that is
+            // no longer x64 is refused and never opened for writing.
+            try {
+                xbase::DbArea probe;
+                probe.open(file, xbase::DbArea::OpenMode::ReadOnly);
+                const bool x64 = probe.versionByte() == xbase::DBF_VERSION_64;
+                probe.close();
+                if (!x64) {
+                    impl_->refusal = Impl::Refusal::format;
+                    impl_->refused_table = name;
+                    impl_->fresh.erase(key);
+                    return nullptr;
+                }
+            } catch (const std::exception&) {
+                impl_->refusal = Impl::Refusal::io;
+                impl_->refused_table = name;
+                impl_->fresh.erase(key);
+                return nullptr;
+            }
             bool memo_bound = false;
             try {
                 cli_memo::memo_auto_on_close(*found->second);
