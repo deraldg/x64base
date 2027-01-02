@@ -73,6 +73,10 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
   dates, numbers and counts of rows as that region does; `auto` is the first language the browser asks
   for. The reader's **Region** and **Date format** are the cookies `x64base-web.region` and
   `x64base-web.date-format` (`lib/region.js`; `dottalkpp/data/apps/README.md`, "Region").
+- An app with a time zone (`UIDEF_WEB_TIME_ZONE` for a single app) shows a T field as the clocks there
+  showed it, with the difference from UTC. With `auto` the page tells the server the browser's own zone once, in the
+  cookie `x64base-web.browser-zone`. The reader's **Time zone** is the cookie `x64base-web.time-zone`
+  (`lib/zone.js`; `dottalkpp/data/apps/README.md`, "Time zone"). `/api/sql` and the SQL page give UTC.
 - An app with a language (`UIDEF_WEB_LANGUAGE` for a single app) says the page's own words in it;
   `auto` is the first language the browser asks for that there are words in. The reader's **Language** is the
   cookie `x64base-web.language` (`lib/words.js`; `dottalkpp/data/apps/README.md`, "Language"). Its title, menu,

@@ -12,8 +12,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <chrono>
-#include <exception>
 #include <iterator>
 #include <set>
 #include <sstream>
@@ -21,6 +19,7 @@
 
 #include "help/helpdata_messages.hpp"
 #include "uidef_rows.hpp"
+#include "uidef_zone.hpp"
 
 namespace uidef::app {
 namespace {
@@ -63,22 +62,6 @@ bool is_region(const std::string& s) {
     if (language.size() < 2 || language.size() > 3 || !all(language, 0, 'a', 'z')) return false;
     if (country.size() != 2 || !all(country, 0, 'A', 'Z')) return false;
     return parts.size() == 2 || (parts[1].size() == 4 && parts[1][0] >= 'A' && parts[1][0] <= 'Z' && all(parts[1], 1, 'a', 'z'));
-}
-
-// Is this a zone's IANA name, by the system's own list? A compiler or a system without
-// the list can't say: then only how it is written counts.
-bool is_zone(const std::string& s) {
-#if defined(_MSC_VER) || (defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE >= 13)
-    bool listed = false;
-    try {
-        listed = !std::chrono::get_tzdb().zones.empty();
-        if (listed) return std::chrono::locate_zone(s) != nullptr;
-    } catch (const std::exception&) {
-        if (listed) return false;
-    }
-#endif
-    return s == "UTC" || (s.find('/') != std::string::npos && s.front() != '/' && s.back() != '/' &&
-                          std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isalnum(c) || c == '/' || c == '_' || c == '-' || c == '+'; }));
 }
 
 } // namespace
@@ -145,7 +128,7 @@ std::vector<std::string> piece_problems(const App& app) {
     }
     if (set(app.region) && !is_region(app.region))
         out.push_back("Region must be auto, or a language and a country such as de-DE, not \"" + app.region + "\".");
-    if (set(app.time_zone) && !is_zone(app.time_zone))
+    if (set(app.time_zone) && !uidef::zone::known(app.time_zone))
         out.push_back("Time_Zone must be auto, UTC or a zone's name such as America/Los_Angeles, not \"" + app.time_zone + "\".");
     return out;
 }

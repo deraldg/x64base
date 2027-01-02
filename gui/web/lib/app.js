@@ -20,6 +20,7 @@ import { HOME, LIMITS, PUBLIC } from './public.js';
 import { DATE_COOKIE, REGION_COOKIE, browserCode, chosenRegion, ownRegion, readRegions, styleOf } from './region.js';
 import { listOf, readScreens, screenRows, sheetOf } from './screens.js';
 import { nativeText, shownText } from './shown.js';
+import { CLOCK_COOKIE, ZONE_COOKIE, chosenZone, isZone } from './zone.js';
 import { literal, rowsOf } from './sql.js';
 import { THEME_COOKIE, plainTheme, readTheme } from './theme.js';
 import { LANGUAGES, WORDS } from './generated_words.js';
@@ -153,6 +154,15 @@ const loadRegion = cache(async () => {
   return { rows, problems, style: styleOf(rows, wishes), id: chosenRegion(rows, wishes)?.id ?? '', own: ownRegion(rows, wishes) ?? null, person: wishes.person, format: wishes.format };
 });
 
+/** The time zone this reader sees a moment in (lib/zone.js), for an app that has one, else null: { id, own, auto, computer, person }.
+ *  own is the zone without the reader's pick; computer is what the browser said, once it has (Shell.jsx). */
+const loadZone = cache(async () => {
+  const { zone: app } = await thisApp();
+  if (!app) return null;
+  const jar = await cookies(), computer = jar.get(CLOCK_COOKIE)?.value ?? '', person = jar.get(ZONE_COOKIE)?.value ?? '';
+  return { id: chosenZone({ app, computer, person }), own: chosenZone({ app, computer }), auto: app === 'auto', computer, person: isZone(person) ? person : '' };
+});
+
 /** The app: its name, its menu, its screens, its theme and its tables. Read once for each page. */
 export const loadApp = cache(async () => {
   const mine = await thisApp(), { menu: menuTable, screens: screenTable } = mine;
@@ -171,7 +181,7 @@ export const loadApp = cache(async () => {
     const server = await read(async (db) => `${db.welcome.serverName} ${db.welcome.serverVersion}`);
     const doc = await loadScreens();
     const known = {
-      tables, server, title: own(mine.title), about: own(mine.about), theme: await loadTheme(), region: await loadRegion(), first: doc.screens[0] ? sheetOf(doc, mine.first || doc.screens[0].id)?.id ?? '' : '',
+      tables, server, title: own(mine.title), about: own(mine.about), theme: await loadTheme(), region: await loadRegion(), zone: await loadZone(), first: doc.screens[0] ? sheetOf(doc, mine.first || doc.screens[0].id)?.id ?? '' : '',
       screenProblems: screenTable ? [doc.error, ...doc.problems].filter(Boolean) : [],
     };
     const real = await realTable(menuTable);
@@ -217,7 +227,7 @@ export const editable = cache(async (table) => {
  * x64base holds it. edit is there when the rows can be changed: { table, ids }, each row's key.
  */
 async function readRows({ table, limit, fields = [], where = '', view = '', keep = [] }) {
-  const style = (await loadRegion())?.style;
+  const style = (await loadRegion())?.style, zone = (await loadZone())?.id;
   const hints = await hintsOf(table), key = !view && await editable(table) ? await keyOf(table) : '';
   const data = await select(rowsOf(table, view, where), limit);
   const total = data.rows.length < limit ? data.rows.length
@@ -236,7 +246,7 @@ async function readRows({ table, limit, fields = [], where = '', view = '', keep
     limit, total,
     edit: named < 0 ? null : { table, ids: data.rows.map((row) => nativeText(row[named]).trim()) },
     columns: shown.map((c) => c.head),
-    rows: data.rows.map((row) => shown.map((c) => shownText(row[c.i], c.type, c.format, c.date, style))),
+    rows: data.rows.map((row) => shown.map((c) => shownText(row[c.i], c.type, c.format, c.date, style, zone))),
     keys: Object.fromEntries(kept.map(([name, i]) => [name, data.rows.map((row) => nativeText(row[i]).trim())])),
   };
 }

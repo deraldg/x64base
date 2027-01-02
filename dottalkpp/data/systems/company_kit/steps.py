@@ -109,9 +109,20 @@ class EngineCopy:
             raise RuntimeError(f"the engine did not confirm the write:\n{last.strip()}")
 
 
+class EngineNow:
+    """The moment a row is written, in UTC, by x64base's own clock. For a T field."""
+    def __str__(self):
+        return "UNOW()"
+
+
+NOW = EngineNow()
+
+
 def literal(v):
     if v is None:
         return "NULL"
+    if v is NOW:
+        return str(v)
     return repr(v) if isinstance(v, (int, float)) else "'" + str(v).replace("'", "''") + "'"
 
 

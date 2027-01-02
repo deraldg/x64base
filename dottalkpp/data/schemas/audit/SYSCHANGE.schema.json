@@ -1,0 +1,25 @@
+{
+ "version": "1.0",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "name": "SYSCHANGE",
+ "table": "SYSCHANGE",
+ "description": "Audit log, step 1 (2027-01-01 PT): one row, one field of one record that changed. Saved in the same commit as the change. Rows are only added.",
+ "primary_key": [
+  "CHANGE_ID"
+ ],
+ "fields": [
+  {"name": "CHANGE_ID", "type": "N", "length": 18, "decimals": 0, "required": true, "description": "Numbered by the engine"},
+  {"name": "EVENT_ID", "type": "N", "length": 18, "decimals": 0, "required": true, "description": "The row of SYSEVENT that says who and when. One commit is one event"},
+  {"name": "TABLE_NAME", "type": "C", "length": 64, "required": true, "description": "As the engine writes it in its rule catalog"},
+  {"name": "ROW_KEY", "type": "C", "length": 64, "required": true, "description": "The record's primary key, as text. Not its record number, which PACK changes"},
+  {"name": "OP", "type": "C", "length": 6, "required": true, "description": "INSERT, UPDATE, DELETE or RECALL"},
+  {"name": "FIELD_NAME", "type": "C", "length": 32, "description": "Blank for INSERT and RECALL, which have one row for the record"},
+  {"name": "OLD_STATE", "type": "C", "length": 1, "description": "V a value, N null, H hidden on purpose, L too long: the fingerprint is there instead. Blank: none"},
+  {"name": "OLD_VALUE", "type": "M", "description": "The value as text"},
+  {"name": "NEW_STATE", "type": "C", "length": 1, "description": "As OLD_STATE"},
+  {"name": "NEW_VALUE", "type": "M", "description": "The value as text"}
+ ]
+}

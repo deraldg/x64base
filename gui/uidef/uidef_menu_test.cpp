@@ -471,6 +471,28 @@ int main(int argc, char** argv) {
             check(seen() == "05/04/2026 3.75" && file() == none, "and both can be put back: " + seen());
         }
 
+        // An app with a time zone: one line more, and every list shows a moment in that zone.
+        {
+            cli::fielddisp::FieldDescription at;
+            at.name = "STAMP"; at.type = 'T';
+            const auto seen = [&] { return uidef::grid::shown_text(&at, "20261231214505"); };
+            const std::string stored = seen(), none = file();
+            uidef::look::zone_from("America/Los_Angeles");
+            uidef::look::preferences_from(HOUSE_PREFS_DBF, {"Time_Zone"});
+            check(seen().find("13:45:05 UTC-8") != std::string::npos, "the app's own time zone: " + seen());
+            check(prefer("TIME_ZONE").StartsWith("Same as the app: America/Los Angeles (UTC-"), "nothing picked: the line says what that is");
+            prefer("TIME_ZONE", "Asia/Kolkata (UTC+5:30)");
+            check(seen().find("03:15:05 UTC+5:30") != std::string::npos && uidef_text::read_look().time_zone == "Asia/Kolkata", "the person's time zone shows at once, and is kept: " + seen());
+            uidef::look::zone_from("UTC");   // the next app
+            check(seen().find("UTC+5:30") != std::string::npos, "and the next app starts with it");
+            uidef::look::zone_from("");
+            check(seen() == stored, "an app without the piece shows what is stored");
+            uidef::look::zone_from("UTC");
+            prefer("TIME_ZONE", "Same as the app: UTC");
+            check(seen().find("21:45:05 UTC") != std::string::npos && file() == none, "and it can be put back: " + seen());
+            uidef::look::zone_from("");
+        }
+
         // An app with a language: one line more, and the shared words in it from the next start.
         {
             uidef::look::preferences_from(HOUSE_PREFS_DBF, {"Language"});

@@ -361,7 +361,7 @@ The app knows who may order, approve and pay, and up to how much (owner "yes sta
 - **The app warns when one person could do two things alone that two should do**, when a role is given and not a year later. The pairs, and why, are rows of **Kept apart**. It does not refuse: a small company may have no second person.
 - **A boss approves the hours and time off of their own people**, and needs no role for it. Time off says what nobody else can do in those days.
 - **Nobody gives a role to themselves**, or more to a role they have. One person who can give roles is always left.
-- **Step log** says who did what: for whom, which paper, how much, and when it was really written. It is saved in the same commit as the step, so there is no step without its row. What the bank has already paid is not refused, and the log says that nobody was asked.
+- **Step log** says who did what: for whom, which paper, how much, and when it was really written: by x64base's own clock, kept in UTC and shown in your time zone. It is saved in the same commit as the step, so there is no step without its row. What the bank has already paid is not refused, and the log says that nobody was asked.
 
 **Two lists, and only what both say counts.** x64base's own security (AIF-045, the `USER` commands) holds the people, their passwords, which role each has, who lends one to whom, and what each role may do. Cascade's tables hold the roles too, with what x64base has no place for: the money limits,
 the days of the books, and who gave what. Each step signs in to x64base again and asks it. So a role or a right that somebody writes into Cascade's tables by hand gives nobody anything. Giving, lending and taking a role changes both, x64base first.

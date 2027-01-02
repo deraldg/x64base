@@ -7,3 +7,4 @@ ROW_SELECTOR,50,Row selector,As the screen says,left=Left; right=Right; both=Bot
 LANGUAGE,55,Language,Same as the app,,Language,"The language of the app's menus, screens and messages; its data stays as it is"
 REGION,60,Region,Same as the app,,Region,How dates and numbers look; what is stored and what you type stay the same
 DATE_FORMAT,70,Date format,Same as the region,"AMERICAN=American; USA=USA; BRITISH=British, French; GERMAN=German; ITALIAN=Italian; ANSI=ANSI; JAPAN=Japan, Taiwan",Region,The order of day month and year and the mark between them
+TIME_ZONE,80,Time zone,Same as the app,,Time_Zone,The zone that a date with a time is shown in; what is stored stays in UTC

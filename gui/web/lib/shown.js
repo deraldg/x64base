@@ -10,6 +10,7 @@
 // The same steps as the wx apps: native_text() in gui/uidef/uidef_data_server.cpp gives
 // the text x64base itself holds, and shown_text() in uidef_grid.cpp dresses it.
 import { applyForType } from './picture.js';
+import { isMoment, momentText } from './zone.js';
 
 /** The text x64base itself holds for a value from the server. */
 export function nativeText(v) {
@@ -22,8 +23,10 @@ export function nativeText(v) {
 }
 
 /** `type` is the x64 field type, `format` the picture stored with the field, or '', and `style` how the
- *  reader's region writes dates and numbers (region.js); without one a date is YYYY-MM-DD. */
-export function shownText(v, type, format, jdbcDate = false, style = undefined) {
+ *  reader's region writes dates and numbers (region.js); without one a date is YYYY-MM-DD. `zone` is the
+ *  time zone the reader sees a moment in (zone.js); without one it reads as it is stored, in UTC. */
+export function shownText(v, type, format, jdbcDate = false, style = undefined, zone = '') {
+  if (zone && v instanceof Date && isMoment(format)) return momentText(v, format, zone, style);
   const raw = nativeText(v), text = raw.trim();
   if (!text) return '';
   // DATE arrives as YYYY-MM-DD. A picture is written for the stored form, YYYYMMDD.

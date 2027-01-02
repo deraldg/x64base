@@ -333,7 +333,7 @@ if(UIDEF_BUILD_WORKBENCH)
     uidef_record.cpp       # step 4: typing in a form's boxes
     uidef_menu.cpp uidef_menu_rules.cpp    # GUI app harness step 1: the menu bar read from a table
     uidef_app.cpp uidef_rows.cpp          # step 3: the whole app as one row
-    uidef_theme.cpp uidef_paint.cpp uidef_look.cpp uidef_prefs.cpp uidef_region.cpp)       # its colors: a row of HOUSE_Themes
+    uidef_theme.cpp uidef_paint.cpp uidef_look.cpp uidef_prefs.cpp uidef_region.cpp uidef_zone.cpp)       # its colors: a row of HOUSE_Themes
   target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
   # The app's own version (owner 2026-12-17: "we version it starting alpha", and
   # "yes" to the app having its own). Set here and nowhere else; rendered by
@@ -408,7 +408,7 @@ if(UIDEF_BUILD_WORKBENCH)
     DEPENDS "${_sap_doc}" uidef_screens.py manifest.py
     COMMENT "UIDEF: listing the pseudo-SAP sample app's screens")
   add_executable(sap_app WIN32 "${_sap_cpp}" wx_host.cpp uidef_grid.cpp uidef_paper.cpp uidef_data_local.cpp uidef_data_server.cpp
-    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp uidef_prefs.cpp uidef_region.cpp)
+    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp uidef_prefs.cpp uidef_region.cpp uidef_zone.cpp)
   target_compile_definitions(sap_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1)
   target_include_directories(sap_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
   target_link_libraries(sap_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
@@ -417,7 +417,7 @@ if(UIDEF_BUILD_WORKBENCH)
     target_sources(sap_app PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res/x64base.rc" "${CMAKE_CURRENT_SOURCE_DIR}/house_dpi_aware.manifest")
   endif()
 
-  add_executable(house_app_check uidef_app_check.cpp uidef_app.cpp uidef_prefs.cpp uidef_region.cpp uidef_document.cpp uidef_dot_rules.cpp uidef_work_rules.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" "${_sap_screens}")
+  add_executable(house_app_check uidef_app_check.cpp uidef_app.cpp uidef_prefs.cpp uidef_region.cpp uidef_zone.cpp uidef_document.cpp uidef_dot_rules.cpp uidef_work_rules.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" "${_sap_screens}")
   target_include_directories(house_app_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(house_app_check PRIVATE uidef_session dottalk_cli_runtime)
   add_dependencies(cascade_app house_app_check)   # one build gives both
@@ -427,7 +427,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # app is a row of dottalkpp/data/apps/HOUSE_Apps. Its designed screens, if it
   # has any, are read from their table when it starts (step 5).
   add_executable(house_app WIN32 house_app.cpp uidef_dot.cpp uidef_dot_rules.cpp uidef_work.cpp uidef_work_rules.cpp uidef_screen.cpp uidef_document.cpp wx_host.cpp uidef_grid.cpp uidef_paper.cpp uidef_data_local.cpp uidef_data_server.cpp
-    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp uidef_prefs.cpp uidef_region.cpp)
+    ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp uidef_prefs.cpp uidef_region.cpp uidef_zone.cpp)
   target_compile_definitions(house_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1 UIDEF_WORK_WINDOW=1)
   target_include_directories(house_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
   target_link_libraries(house_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
@@ -483,11 +483,11 @@ if(UIDEF_BUILD_WORKBENCH)
   target_link_libraries(uidef_document_test PRIVATE uidef_session dottalk_cli_runtime)
 
   # The table of apps: the shipped rows read, and wrong rows named.
-  add_executable(uidef_app_test uidef_app_test.cpp uidef_app.cpp uidef_prefs.cpp uidef_region.cpp uidef_theme.cpp uidef_menu_rules.cpp uidef_rows.cpp)
+  add_executable(uidef_app_test uidef_app_test.cpp uidef_app.cpp uidef_prefs.cpp uidef_region.cpp uidef_zone.cpp uidef_theme.cpp uidef_menu_rules.cpp uidef_rows.cpp)
   target_include_directories(uidef_app_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_app_test PRIVATE uidef_session dottalk_cli_runtime)
   target_compile_definitions(uidef_app_test PRIVATE HOUSE_APPS_DBF="${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Apps.dbf"
-    REGION_CASES="${DOTTALK_ROOT}/gui/web/test/region_cases.txt")   # the web page's test reads the same cases
+    REGION_CASES="${DOTTALK_ROOT}/gui/web/test/region_cases.txt" ZONE_CASES="${DOTTALK_ROOT}/gui/web/test/zone_cases.txt")   # the web page's test reads the same cases
 
   # Work forms are rows too: the boat company's table of them is read.
   add_executable(uidef_dot_test uidef_dot_test.cpp uidef_dot_rules.cpp)
@@ -499,7 +499,7 @@ if(UIDEF_BUILD_WORKBENCH)
 
   # The menu bar from a table (GUI app harness steps 1 and 2): the shipped Cascade menu
   # table read and built, then a changed row, wrong rows and a missing table.
-  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" uidef_form.cpp uidef_record.cpp uidef_grid.cpp uidef_paper.cpp ui_text_settings.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp uidef_prefs.cpp uidef_region.cpp)
+  add_executable(uidef_menu_test uidef_menu_test.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" uidef_form.cpp uidef_record.cpp uidef_grid.cpp uidef_paper.cpp ui_text_settings.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp uidef_prefs.cpp uidef_region.cpp uidef_zone.cpp)
   target_include_directories(uidef_menu_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_menu_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
   target_compile_definitions(uidef_menu_test PRIVATE

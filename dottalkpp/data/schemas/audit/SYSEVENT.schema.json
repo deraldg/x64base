@@ -1,0 +1,28 @@
+{
+ "version": "1.0",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "name": "SYSEVENT",
+ "table": "SYSEVENT",
+ "description": "Audit log, step 1 (2027-01-01 PT): one row, something that happened. Who, when, from where, what, and did it work. Rows are only added.",
+ "primary_key": [
+  "EVENT_ID"
+ ],
+ "fields": [
+  {"name": "EVENT_ID", "type": "N", "length": 18, "decimals": 0, "required": true, "description": "Numbered by the engine"},
+  {"name": "AT_UTC", "type": "C", "length": 24, "required": true, "description": "UTC, to the millisecond: 2027-01-02T04:53:48.123Z"},
+  {"name": "KIND", "type": "C", "length": 16, "required": true, "description": "SIGN_IN, SIGN_OUT, REFUSED, PASSWORD, ROLE, PROTECT, LOG_SETTING, LOG_READ, CHANGE, SEAL, HOLD, KEEP or REMOVE"},
+  {"name": "RESULT", "type": "C", "length": 8, "required": true, "description": "OK, FAILED or REFUSED"},
+  {"name": "MEMBER", "type": "C", "length": 64, "description": "Who. The name that was tried when a sign-in failed. Blank: nobody was signed in"},
+  {"name": "ACTS_AS", "type": "C", "length": 64, "description": "Whom they acted as, when that is somebody else"},
+  {"name": "OS_USER", "type": "C", "length": 64, "description": "The computer's own account"},
+  {"name": "HOST", "type": "C", "length": 64, "description": "The computer the program ran on"},
+  {"name": "ADDRESS", "type": "C", "length": 45, "description": "Where a network connection came from"},
+  {"name": "PROGRAM", "type": "C", "length": 24, "description": "dottalkpp, x64base_sqld, dottalk_bbsd, odbc or an app's own name"},
+  {"name": "SESSION_ID", "type": "C", "length": 36, "description": "The same for all rows of one run of one program"},
+  {"name": "TARGET", "type": "C", "length": 128, "description": "What it was done to: a member, a role, a table"},
+  {"name": "NOTE", "type": "C", "length": 200, "description": "Why it was refused, or which right was missing. Never a password, token or setup code"}
+ ]
+}

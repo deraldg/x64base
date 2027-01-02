@@ -310,7 +310,7 @@ Look read_look() {
         const auto it = j.find(key);
         return it != j.end() && it->is_string() ? it->get<std::string>() : std::string();
     };
-    Look out{text("theme"), text("light"), false, text("row_selector"), text("region"), text("date_format"), text("language")};
+    Look out{text("theme"), text("light"), false, text("row_selector"), text("region"), text("date_format"), text("language"), text("time_zone")};
     if (out.light != "light" && out.light != "dark") out.light.clear();
     if (out.selector != "left" && out.selector != "right" && out.selector != "both" && out.selector != "none") out.selector.clear();
     if (const auto it = j.find("grid_lines"); it != j.end() && it->is_boolean()) out.lines = it->get<bool>();
@@ -329,6 +329,7 @@ void keep_look(const Look& look) {
     put("region", look.region);
     put("date_format", look.date_format);
     put("language", look.language);
+    put("time_zone", look.time_zone);
     if (look.lines) j["grid_lines"] = true;
     else j.erase("grid_lines");
     write_object(std::move(j));
