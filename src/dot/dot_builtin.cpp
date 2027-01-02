@@ -10,6 +10,7 @@
 #include "dot/dot_builtin.hpp"
 
 #include "dot/dot_agent.hpp"
+#include "dot/dot_minidb.hpp"
 
 #include "cli/expr/fn_date.hpp"
 #include "cli/expr/fn_error.hpp"
@@ -138,6 +139,7 @@ Value read_result(const std::string& name, const FunctionSignature& sig, const s
 Value call_builtin(const std::string& name, const std::vector<Value>& args)
 {
     if (name == "AGENT") return agent_object(args[0]);
+    if (name == "MINIDB") return stored_minidb(args[0]);
     if (name == "COALESCE" || name == "NVL" || name == "IFNULL") {
         for (const Value& v : args) if (!is_null(v)) return v;
         return {};

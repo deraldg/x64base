@@ -25,6 +25,9 @@ namespace {
 const std::set<std::string> kAreaFunctions = {"RECNO", "EOF", "BOF", "FOUND", "DELETED", "RECCOUNT", "ISNULL",
                                               "ERROR_STATE", "ERROR_GEN"};
 
+// Agent("X") and MiniDB("x") take one argument and give an object.
+bool is_object_builtin(const std::string& name) { return name == "AGENT" || name == "MINIDB"; }
+
 using Scope = std::map<std::string, int>;   // the locals that are seen, and their slots
 
 struct Where {
@@ -347,7 +350,7 @@ private:
             add(Message::DotContext, n, {{"word", n.name}, {"context", message(Message::DotInProgram)}});
         } else if (const auto f = functions_.find(n.name); f != functions_.end()) {
             if (f->second->names.size() != n.kids.size()) count(std::to_string(f->second->names.size()));
-        } else if (n.name == "AGENT") {   // an object here; AGENT() of DotScript gives a text
+        } else if (is_object_builtin(n.name)) {   // AGENT() of DotScript gives a text
             if (n.kids.size() != 1) count("1");
         } else if (is_callable_builtin(n.name)) {
             int least = 0, most = 0;
@@ -428,13 +431,13 @@ private:
 
 bool is_callable_builtin(const std::string& name)
 {
-    return name == "AGENT" || (!kAreaFunctions.count(name) && dottalk::expr::function_is_callable(name) && dottalk::expr::find_function_signature(name));
+    return is_object_builtin(name) || (!kAreaFunctions.count(name) && dottalk::expr::function_is_callable(name) && dottalk::expr::find_function_signature(name));
 }
 
 bool is_builtin_name(const std::string& name)
 {
     using namespace dottalk::expr;
-    return kAreaFunctions.count(name) || is_builtin_fn(name) || function_is_callable(name) || get_function_doc(name) ||
+    return kAreaFunctions.count(name) || is_object_builtin(name) || is_builtin_fn(name) || function_is_callable(name) || get_function_doc(name) ||
            find_function_signature(name) || name == "CAST" || name == "EXTRACT";
 }
 

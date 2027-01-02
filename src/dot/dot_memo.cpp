@@ -9,6 +9,7 @@
 
 #include "dot/dot_memo.hpp"
 
+#include "dot/dot_minidb.hpp"
 #include "dot/dot_query.hpp"
 #include "memo/memo_object.hpp"
 
@@ -62,6 +63,10 @@ public:
     }
     Value call(const std::string& name, const std::vector<Value>& args) override
     {
+        if (name == "ASDATABASE") {
+            if (!args.empty()) raise(Message::FuncParamCount, {{"name", name}, {"expected", "0"}, {"actual", std::to_string(args.size())}});
+            return std::make_shared<MiniDb>(std::string(), bytes_);
+        }
         const bool find = name == "FIND" && can_.searchable_text;
         const bool whole = name == "TEXT" && can_.text_displayable;
         if (!find && !whole && !(name == "LINES" && can_.line_pageable)) return Object::call(name, args);

@@ -2917,7 +2917,9 @@ enum class MessageId {
     SqlselThisTransactionChangesTheTableInAnotherWorkArea,
     DotNotMemo,
     DotAgentMissing,
-    DotAgent
+    DotAgent,
+    DotMinidb,
+    DotFileExists
 };
 
 struct MessageDef {

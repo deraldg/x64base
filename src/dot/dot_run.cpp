@@ -11,6 +11,7 @@
 
 #include "dot/dot_builtin.hpp"
 #include "dot/dot_memo.hpp"
+#include "dot/dot_minidb.hpp"
 #include "dot/dot_query.hpp"
 #include "dot/dot_table.hpp"
 #include "dot/dot_syntax.hpp"
@@ -51,7 +52,7 @@ enum class Op {
     Find, All, NewRow, OwnRow,                  // a class over a table; OwnRow: SUPER.Save() and SUPER.Delete()
     Print, Throw,
     StartFor, TestFor, StepFor, StartEach, NextEach, StartWalk, NextWalk,
-    Try, Query, Sql, Transaction, Using, UsingClass, OpenTable, Do,
+    Try, Query, Sql, Transaction, Using, UsingClass, UsingMinidb, OpenTable, Do,
     Commit,                   // the end of a TRANSACTION
     Leave                     // out of `a` blocks
 };
@@ -365,10 +366,15 @@ private:
         case K::Using:
             if (n.text == "=") {
                 const Node& made = *n.kids[0];
-                const auto c = made.kind == K::Call ? classes_.find(made.name) : classes_.end();
-                const bool ok = c != classes_.end() && !index_.count(made.name) && out_.classes[static_cast<std::size_t>(c->second)].workspace;
-                if (ok) { values(made); constant(Value{n.name}); } else value(made);
-                emit(Op::UsingClass, ok ? c->second : -1, count(made));
+                // Campus.From(db): the tables of a minidb, with the methods of the class.
+                const bool from = made.kind == K::MethodCall && made.name == "FROM" && made.kids.size() == 2 && made.kids[0]->kind == K::Name;
+                const std::string& title = from ? made.kids[0]->name : made.name;
+                const auto c = from || made.kind == K::Call ? classes_.find(title) : classes_.end();
+                const bool ok = c != classes_.end() && !index_.count(title) && out_.classes[static_cast<std::size_t>(c->second)].workspace;
+                if (!ok || from) value(from && ok ? *made.kids[1] : made);   // the minidb
+                else values(made);
+                constant(Value{n.name});
+                emit(!ok || from ? Op::UsingMinidb : Op::UsingClass, ok ? c->second : -1, ok && !from ? count(made) : 0);
                 emit(Op::Store, n.slot, 0, Space::Local);
             } else {
                 if (n.kids.size() > 1) value(*n.kids[0]);
@@ -998,7 +1004,7 @@ private:
     {
         if (!o.workspace) return false;
         o.workspace->need_open();
-        return !o.member(member) && (member == "NAME" || member == "TABLES");
+        return !o.member(member) && WorkspaceObject::has(member);
     }
 
 
@@ -1106,9 +1112,22 @@ private:
             make(c, i.b, nullptr);
             break;
         }
+        case Op::UsingMinidb: {
+            const Value called = pop(), v = pop();
+            const auto* o = std::get_if<ObjectRef>(&v);
+            const auto db = o ? std::dynamic_pointer_cast<MiniDb>(*o) : nullptr;
+            if (!db) wrong_kind("USING WORKSPACE", v);
+            auto workspace = std::make_shared<WorkspaceObject>(std::get<std::string>(called), nullptr);
+            blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, workspace, {}});
+            db->open();
+            if (i.a < 0) { push(ObjectRef(workspace)); break; }
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            for (const auto& table : c.tables) open_table(table);
+            make(c, 0, std::move(workspace));
+            break;
+        }
         case Op::UsingClass: {
             const Value v = pop();
-            if (i.a < 0) wrong_kind("USING WORKSPACE", v);
             const Class& c = program().classes[static_cast<std::size_t>(i.a)];
             auto workspace = std::make_shared<WorkspaceObject>(std::get<std::string>(v), nullptr);
             blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, workspace, {}});

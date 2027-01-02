@@ -502,6 +502,42 @@ DOT: <file>:<line>: error <id>: <message>
   open in another workspace is opened a second time, in record order, as `USE
   ... AGAIN` does. One with memo fields cannot be (`DOT_TABLE_MEMO_TWICE`).
 
+### Minidbs
+
+A minidb is a whole workspace as one value: its tables, indexes, memos and rules, in
+the container `MINIDB 1` that `WORKSPACE SAVE name MEMO MINIDB` writes.
+
+- **DL119 [brief]** `c.Seal()` packs the tables that are open in the workspace `c` and
+  gives a `MiniDB`. `c.Seal("campus_2026")` also saves it in the workspace catalog, as
+  the command does: a second one of that name takes the place of the first, which stays
+  in the catalog as its earlier version. `MiniDB("campus_2026")` reads it from there.
+  Nothing changes a `MiniDB` afterwards.
+- **DL120 [new]** A `MiniDB` has `Name` (empty when it was not read or saved by name),
+  `Size` in bytes, `Format` (`MINIDB 1`), `Tables`, an array of names, and
+  `Definition()`, the text that describes its tables and how they belong together.
+- **DL121 [brief]** `USING WORKSPACE m = db` opens a minidb as a temporary workspace,
+  and `USING WORKSPACE c = Campus.From(db)` opens it with the methods of a workspace
+  class. `INIT` runs without arguments, and a table of the class that the minidb does not
+  have is `DOT_TABLE_MISSING`. Its tables live in memory. They can be read and changed
+  like others, and nothing reaches the disk or `db` itself: at the end the changes are
+  gone, unless the program sealed the workspace again or wrote it back.
+- **DL122 [new]** Inside that block the folders of the workspace are in the same memory,
+  so `OPEN TABLES` finds the tables of the minidb and no others. Its rules come with it
+  and hold there. The memory budget of `WORKSPACE LOAD name MEMO RAM` holds here too.
+- **DL123 [new]** `c.WriteBack("folder")` writes the tables, memos and rules of a
+  workspace to a folder and gives its full path. A plain name is a folder inside the DBF
+  folder of the data. It never replaces a file: if one of them is there already,
+  nothing is written and the error is `DOT_FILE_EXISTS`. Indexes are not written, because
+  each can be made again from its table.
+- **DL124 [new]** A field of type `W` (BLOB) of a row object can hold a minidb:
+  `s.SNAP = db`, then `s.Save()`. `r.Memo("SNAP").AsDatabase()` gives it back. The bytes
+  of any other text can be stored there too. SQL does not replace a minidb that is
+  already in a field (`SQL_0A000`): delete the row, or add another.
+- **DL125 [new]** `Seal` and `WriteBack` are `DOT_CONTEXT` inside a transaction,
+  because what it changed is not in the tables yet. Bytes that are no minidb, a name that
+  is not in the catalog, or a container that cannot be opened are `DOT_MINIDB`, with the
+  reason. Dot code inside a minidb is never run.
+
 ## 12. Trees and WALK
 
 - **DL77 [brief]** `TREE KEY PART_ID PARENT PARENT_ID` says that each row names
@@ -670,7 +706,8 @@ a `.prg` is checked.
 | Trees: `TREE`, `WALK`, `Children()` | Runs |
 | `TRANSACTION`, and `INSERT`, `UPDATE` and `DELETE` lines | Runs |
 | Memo objects, `r.Memo("NOTES")`, and `Agent("MERMAID").Run(...)` | Runs |
-| Minidb objects, and menus and buttons that run a Dot function | Not built |
+| Minidb objects: `Seal`, `MiniDB("name")`, `USING WORKSPACE m = db`, `WriteBack` | Runs |
+| Menus and buttons that run a Dot function | Not built |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`.
@@ -685,6 +722,8 @@ Two limits of transactions today: at most 10,000 changed rows of one table
 (`DOTTALK_TABLE_BUFFER_MAX_CHANGES`), and a program that has a table open does not see
 rows that another running engine adds to it until it opens the table again or adds a
 row itself. The second holds for every `SELECT` in the engine.
+A limit of memos today: a `SELECT` that joins tables gives the number of a memo and not
+its text, here as at the prompt. Read the memo from one table.
 The code is in `src/dot`; the engine core is not changed.
 
 ## 16. Error ids
@@ -737,6 +776,8 @@ that raises them is built:
 | `DOT_NOT_MEMO` | run | `{name} is not a memo field.` |
 | `DOT_AGENT_MISSING` | run | `There is no agent {name}.` |
 | `DOT_AGENT` | run | `Agent {name} did not run: {reason}` |
+| `DOT_MINIDB` | run | `Minidb {name}: {reason}` |
+| `DOT_FILE_EXISTS` | run | `{file} is there already. Nothing was written.` |
 | `DOT_TABLE_NOT_OPEN` | run | `{table} is not open in workspace {name}.` |
 | `DOT_TABLE_NO_KEY` | run | `{table} has no primary key, and a class over a table needs one.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
@@ -749,8 +790,7 @@ that raises them is built:
 `COMMAND`, user-written interfaces, Dot code in a minidb, code blocks (`{|` stays
 reserved), default or optional arguments, private methods, `FINALLY` (the blocks
 close themselves), date-time arithmetic, and writing through a query result.
-Also opening a memo in another program, and saving a session. Minidb objects are
-the next part of step 7; their exact rules are written with it.
+Also opening a memo in another program, and saving a session.
 
 ## 18. Tests
 
@@ -817,3 +857,5 @@ copied.
   that text works as in every other field.
 - 2027-01-01 PT: DL63 now says what `Save()` does when the row cannot be read back. It
   reported an error for a row that was written, so a program that tried again wrote twice.
+- 2027-01-01 PT: added while building minidb objects (step 7): DL119 to DL125 and two
+  error ids.

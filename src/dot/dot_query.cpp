@@ -10,6 +10,7 @@
 #include "dot/dot_query.hpp"
 
 #include "dot/dot_memo.hpp"
+#include "dot/dot_minidb.hpp"
 
 #include "dot/dot_transaction.hpp"
 
@@ -340,6 +341,14 @@ Value WorkspaceObject::get(const std::string& name) const
 Value WorkspaceObject::call(const std::string& name, const std::vector<Value>& args)
 {
     need_open();
+    if (name == "SEAL" || name == "WRITEBACK") {
+        cli::temporary_workspace::Entered back;
+        struct Return {   // however it ends
+            const cli::temporary_workspace::Entered* from;
+            ~Return() { if (from) cli::temporary_workspace::go_back(*from); }
+        } const way{visit(back) ? &back : nullptr};
+        return name == "SEAL" ? seal(args) : write_back(args);
+    }
     if (name != "TABLES") return Object::call(name, args);
     if (args.size() != 1) raise(Message::FuncParamCount, {{"name", name}, {"expected", "1"}, {"actual", std::to_string(args.size())}});
     const auto* table = std::get_if<std::string>(&args[0]);
