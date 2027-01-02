@@ -30,7 +30,7 @@ sys.path.insert(0, str(ERP / "scripts"))
 from cascade_rights import PROTECTED, Keyholder  # noqa: E402
 from cascade_signed_in import MINE, press, set_up, sign  # noqa: E402
 from company_kit import backup  # noqa: E402
-from company_kit.app_desk import AppEngine  # noqa: E402
+from company_kit.app_desk import AppEngine, OneAtATime  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
 
 TOOL, failures = ERP / "v2/work/backup.py", 0
@@ -81,6 +81,19 @@ with tempfile.TemporaryDirectory() as tmp:
         return {n: hashlib.sha256(p.read_bytes()).hexdigest() for n, p in backup.found(data)[0].items()}
 
     dottalkpp("DOTSCRIPT systems/cascade_erp/v2/tables/cascade_v2_tables.dts")
+    shutil.copytree(ERP / "v2/tables", home / "tables")         # the installed app, and what its launcher writes
+    stamp = sorted(backup.stamps(home))[0]
+    (data / "tables.stamp").write_text(stamp + "\n", encoding="utf-8")
+    spare = home / "spare"
+    whole, _made = backup.take(data, spare, "cascade")
+    check(_made["protected"] == 0 and not _made["members"], "a fresh copy, before sign-in is set up, is backed up too")
+    aside = dbf / "CASCADE_Items.dbf"
+    aside.rename(home / "Items.dbf")
+    no(lambda: backup.take(data, spare, "cascade"), "a copy without one of the app's tables is refused", "1 table is missing (CASCADE_Items)")
+    (home / "Items.dbf").rename(aside)
+    empty = home / "empty/data"
+    (empty / "dbf").mkdir(parents=True)
+    no(lambda: backup.take(empty, spare, "cascade"), "so is one without any table", "no tables")
     limit = "SELECT Limit_Amount FROM CASCADE_Role_Rights WHERE Role_ID = 6 ORDER BY Role_Right_ID"
 
     # ---- who may
@@ -131,7 +144,7 @@ with tempfile.TemporaryDirectory() as tmp:
     olds = sorted(home.glob("data.old-*"))
     check(code == 0 and "Put back" in said and everything() == before, "putting it back gives every file as it was", said)
     check(len(olds) == 1 and (olds[0] / "papers/a paper.html").is_file() and hashlib.sha256((olds[0] / "dbf/CASCADE_Role_Rights.dbf").read_bytes()).hexdigest() == changed["dbf/CASCADE_Role_Rights.dbf"], "what was there is moved aside whole")
-    check(not (home / "data.new").exists() and not (data / "work/busy").exists() and not (olds[0] / "work/busy").exists(), "nothing half done is left")
+    check(not [*home.glob("data.new*")] and not (data / "work/busy").exists() and not (olds[0] / "work/busy").exists(), "nothing half done is left")
     check(ask(limit) == limits, "the limit is the old one again")
     check(press(home, "WHOAMI", fields=dict(WHO=1), PASSWORD="another-password")[0] == "NO" and press(home, "WHOAMI", fields=dict(WHO=1), PASSWORD=MINE)[0] == "OK", "so is the password")
 
@@ -183,18 +196,132 @@ with tempfile.TemporaryDirectory() as tmp:
         parts["../escaped.txt"] = b"x"
         inside["files"]["../escaped.txt"] = hashlib.sha256(b"x").hexdigest()
 
+    def without(name):
+        return lambda parts, inside: (parts.pop(name), inside["files"].pop(name))
+
     def without_list(parts, inside):
         for n in [n for n in parts if n.startswith("members/")]:
             del parts[n], inside["files"][n]
 
     for change, what, words in ((out_of_it, "a file that would land elsewhere is refused", "leads out"), (without_list, "a backup without the list of its tables is refused", "do not belong"),
-                                (lambda _p, i: i.update(app="other"), "another app's backup is refused", "of the app other"), (lambda p, _i: p.pop("dbf/CASCADE_Items.dbf"), "one that lacks a table is refused", "does not hold"),
+                                (lambda _p, i: i.update(app="other"), "another app's backup is refused", "of the app other"), (lambda p, _i: p.pop("dbf/CASCADE_Items.dbf"), "one that lacks a table is refused", "does not hold"), (without("dbf/CASCADE_Items.dbf"), "one that never had that table is refused", "CASCADE_Items"),
+                                (without("members/metadata/identity/SYSROLEPERM.dbf"), "one with half a member list is refused", "SYSROLEPERM"), (lambda _p, i: i.update(stamp=""), "one that does not say its version is refused", "another version"),
                                 (lambda _p, i: i.update(stamp="other"), "one from another version is refused", "another version")):
         made_of(change)
         no(lambda: backup.put_back(bad, data, "cascade"), what, words)
+        if "version" not in words:
+            code, said = tool("check", bad)
+            check(code == 1 and words in said, "and checking it says so", said)
+    code, said = tool("check", bad)
+    check(code == 0 and "another version" in said, "checking one from another version says that", said)
     check(backup.put_back(bad, data, "cascade", anyway=True)[1] is not None, "another version's goes back with --anyway")
-    check(everything() == now and not (home / "escaped.txt").exists() and not (home / "data.new").exists(), "none of them changed anything")
+    check(everything() == now and not (home / "escaped.txt").exists() and not [*home.glob("data.new*")], "none of them changed anything")
     no(lambda: backup.put_back(home / "nothing.zip", data, "cascade"), "a file that is not there is refused", "There is no file")
+
+    # ---- a new version of the app is installed, and its launcher has not run yet
+    definition = home / "tables/CASCADE_Items.schema.json"
+    was = definition.read_bytes()
+    definition.write_bytes(was + b"\n")
+    no(lambda: backup.put_back(good, data, "cascade"), "a backup that fits the data but not the installed app is refused", "another version")
+    definition.write_bytes(was)
+
+    # ---- two at once
+    class Meanwhile:
+        """Runs something right before a folder gets another name, or a file its name."""
+        def __init__(self, does):
+            self.does, self.rename, self.once = does, Path.rename, True
+
+        def __enter__(self):
+            def rename(path, to):
+                if self.once:
+                    self.once = False
+                    self.does()
+                return self.rename(path, to)
+            Path.rename = rename
+
+        def __exit__(self, *_):
+            Path.rename = self.rename
+
+    got, threads = {}, []
+
+    def aside_run(name, does):
+        def run():
+            try:
+                got[name] = does()
+            except Exception as wrong:  # noqa: BLE001
+                got[name] = wrong
+        threads.append(threading.Thread(target=run))
+        threads[-1].start()
+
+    def a_step():
+        with OneAtATime(data / "work"):
+            got["step saw"] = (data / "dbf/CASCADE_Items.dbf").is_file() and everything() == before
+            return True
+
+    def everybody():
+        aside_run("step", a_step)
+        aside_run("second", lambda: backup.put_back(good, data, "cascade"))
+        time.sleep(1)
+        got["waited"] = "step" not in got and "second" not in got
+
+    (data / "notes.txt").write_text("from before")
+    olds = set(home.glob("data.old-*"))
+    with Meanwhile(everybody):
+        _c, first_old = backup.put_back(good, data, "cascade")
+    for t in threads:
+        t.join(60)
+    check(got.get("waited") is True, "a step and a second restore wait until the swap is over", got)
+    check(got.get("step") is True and got.get("step saw") is True, "then the step finds the restored data", got)
+    new_olds = set(home.glob("data.old-*")) - olds
+    check(isinstance(got.get("second"), tuple) and len(new_olds) == 2 and (first_old / "notes.txt").is_file() and everything() == before, "the second restore is done after it, and both copies from before are kept", got)
+    check(not [*home.glob("data.new*")] and not (data / "work/busy").exists() and not [o for o in new_olds if (o / "work/busy").exists()], "nothing half done is left")
+    os.rename(data, home / "gone")
+    threads.clear()
+    with Meanwhile(lambda: os.rename(home / "gone", data)):
+        no(lambda: backup.put_back(good, data, "cascade"), "data that is there all at once is not written over", "Everything is as it was")
+    check(everything() == before and not [*home.glob("data.new*")], "and it is whole")
+
+    def failing(path, to):
+        if ".new-" in path.name:
+            raise OSError(13, "no")
+        return really(path, to)
+    really, Path.rename = Path.rename, failing
+    try:
+        no(lambda: backup.put_back(good, data, "cascade"), "a restore that cannot take its place gives the data back", "Everything is as it was")
+    finally:
+        Path.rename = really
+    check(everything() == before and not (data / "work/busy").exists() and not [*home.glob("data.new*")], "and it is as it was")
+
+    # ---- two backups in one second, in one folder
+    same, clock = home / "same", backup.dt.datetime
+    class Stopped(clock):
+        @classmethod
+        def now(cls, tz=None):
+            return clock(2027, 1, 2, 3, 4, 5)
+    backup.dt.datetime = Stopped
+    try:
+        threads.clear()
+        for n in "ab":
+            aside_run(n, lambda: backup.take(data, same, "cascade"))
+        for t in threads:
+            t.join(60)
+    finally:
+        backup.dt.datetime = clock
+    check(sorted(p.name for p in same.iterdir()) == ["cascade-2027-01-02-030405-2.zip", "cascade-2027-01-02-030405.zip"] and all(tool("check", p)[0] == 0 for p in same.iterdir()), "both are made, each under its own name, and nothing else is left", (got.get("a"), got.get("b"), list(same.iterdir())))
+
+    # ---- a step that waited while a backup was put back
+    request, answer = data / "work/request.txt", data / "work/answer.txt"
+    (data / "work").mkdir(exist_ok=True)
+    request.write_text("form=WAITS\ntry=0\nDAY=\n" + f"dbf={dbf.as_posix()}\nlmdb={data.as_posix()}\n", encoding="utf-8")
+    step = []
+    def press_it():
+        step.append(subprocess.Popen([sys.executable, "-I", str(ERP / "v2/work/work.py"), str(request), str(answer)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        time.sleep(2)
+    with Meanwhile(press_it):
+        backup.put_back(good, data, "cascade")
+    step[0].wait(60)
+    said = answer.read_text(encoding="utf-8") if answer.is_file() else "no answer"
+    check(said.startswith("NO") and "was put back while this step waited" in said, "a step from before the restore is not done on the restored data", said)
 
     # ---- one moment
     lock = dbf / "CASCADE_Items.dbf.lock"

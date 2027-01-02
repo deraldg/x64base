@@ -14,7 +14,8 @@
   ONE MOMENT   no step of the app runs meanwhile (OneAtATime). Another program is noticed: nothing is saved while a table is locked or a journal is open, and after the copy
                every file is read again. If one is not what was copied, the copy is made again.
   BEFORE IT COUNTS  the file is read back and compared, and each protected table is matched with the member list. A backup that could not be used is refused when it is made.
-  PUTTING BACK it is unpacked and checked beside the data, and only then takes its place. What was there is moved aside as data.old-<time>, never deleted.
+               So is one without all tables of the app, or with half a member list.
+  PUTTING BACK it is unpacked and checked beside the data, and only then takes its place. No step runs until that is over. What was there is moved aside as data.old-<time>, never deleted.
 
 The file holds all that the tables hold, and the hashes of the passwords. Keep it where only those may look who may see all of it.
 """
@@ -26,9 +27,11 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import struct
 import sys
+import tempfile
 import time
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -37,6 +40,7 @@ from .app_desk import OneAtATime
 from .steps import Refused
 
 LIST, CONTENTS, FORMAT = "members/metadata/identity", "BACKUP.json", 1
+LISTS = ("SYSUSER", "SYSMEMBER", "SYSROLE", "SYSPERM", "SYSROLEPERM", "SYSMEMROLE", "SYSASSIGN", "SYSOVERRIDE", "SYSGRANT")      # without one of them x64base opens no list: include/identity/identity_schema.hpp
 PROTECTED, MEMBER_LIST = 0x80, 2 ** 64 - 1                  # include/xbase_64.hpp, include/xbase/table_protect.hpp
 LEFT_OUT = ("logs", "work", "members.new")                  # folders of the data copy
 INDEXES = (".cdx.d", ".kix")
@@ -138,6 +142,19 @@ def must_match(data, what):
     return protected
 
 
+def must_be_whole(data, app_folder, names, what):
+    """All tables of the app are there, as far as its definitions are the ones that made this data, and all of the member list, when there is one."""
+    tables = {PurePosixPath(n).stem for n in names if re.fullmatch(r"dbf/[^/]+\.dbf", n, re.I)}
+    if not tables:
+        raise Refused(f"{what}: there are no tables in it")
+    wanted = {p.name.removesuffix(".schema.json") for p in (Path(app_folder) / "tables").glob("*.schema.json")} if stamp_in(data) in stamps(app_folder) else set()
+    lost = sorted(wanted - tables)
+    if any(n.startswith("members/") for n in names):
+        lost += [t for t in LISTS if f"{LIST}/{t}.dbf" not in names]
+    if lost:
+        raise Refused(f"{what}: {len(lost)} table{'s are' if len(lost) > 1 else ' is'} missing ({', '.join(lost[:4])}{' and more' if len(lost) > 4 else ''})")
+
+
 # ------------------------------------------------------------------ making one
 def take(data, folder, app, wait=WAIT):
     """Saves the data copy and its member list. Whoever calls it holds OneAtATime. Returns (the file, its contents)."""
@@ -152,17 +169,12 @@ def take(data, folder, app, wait=WAIT):
         raise Refused(f"The folder {folder} cannot be used: {no.strerror}") from None
     for _ in range(TRIES):
         now = dt.datetime.now()
-        path = folder / f"{app}-{now:%Y-%m-%d-%H%M%S}.zip"
-        if path.exists():
-            time.sleep(1.1)
-            continue
-        part = path.with_suffix(".part")
+        part = folder / f"{app}-{secrets.token_hex(6)}.part"     # only this run knows it, and clears it away
         try:
             contents = copy(data, part, app, now, wait)
             if contents is None:
                 continue
-            os.replace(part, path)
-            return path, contents
+            return publish(part, folder / f"{app}-{now:%Y-%m-%d-%H%M%S}.zip"), contents
         except OSError as no:
             raise Refused(f"The backup could not be written to {folder}: {no.strerror or no}") from None
         finally:
@@ -170,9 +182,28 @@ def take(data, folder, app, wait=WAIT):
     raise Refused("Another program keeps changing the tables, so no copy of one moment could be made. Try again when it is done")
 
 
+def publish(part, path):
+    """Gives it its name, never that of a backup that is there already."""
+    name, n = path, 1
+    while True:
+        try:
+            os.close(os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+            break
+        except FileExistsError:
+            n += 1
+            name = path.with_stem(f"{path.stem}-{n}")
+    try:
+        os.replace(part, name)
+    except OSError:
+        name.unlink()
+        raise
+    return name
+
+
 def copy(data, part, app, now, wait):
     """One try. None when something changed meanwhile."""
     files = quiet(data, wait)
+    must_be_whole(data, data.parent, files, "A backup of this would be no use")
     protected = must_match(data, "A backup of this would be no use")
     with open(os.open(part, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "w+b") as raw:
         sums, total = {}, 0
@@ -241,50 +272,69 @@ def stamp_in(data):
 
 
 def stamps(app_folder):
-    """What the launchers would write in tables.stamp for this version of the app: start_house_app.sh or Start-HouseApp.ps1."""
+    """What the launchers would write in tables.stamp for this version of the app: start_house_app.sh or Start-HouseApp.ps1. Nothing for an app without definitions of its own."""
     files = [p for p in (Path(app_folder) / "tables").glob("*") if p.is_file()]
     out = set()
+    if not files:
+        return out
     for order in (lambda p: p.name, lambda p: p.name.casefold(), lambda p: re.sub(r"[^a-z0-9]", "", p.name.casefold())):
         put = sorted(files, key=order)
         out |= {hashlib.sha256(b"".join(p.read_bytes() for p in put)).hexdigest()} if os.name != "nt" else {" ".join(digest_of(p).upper() for p in put)}
     return out
 
 
+def examine(path, into, app, app_folder, anyway=False):
+    """Unpacks a backup in an empty folder and looks at all of it. Returns its contents, and why it does not fit the installed app, or ""."""
+    contents = look(path, into)
+    if contents.get("app") != app:
+        raise Refused(f"This is a backup of the app {contents.get('app')}, not of {app}")
+    must_be_whole(into, app_folder, contents["files"], "This backup is no use")
+    must_match(into, "This backup is no use")
+    fits = not stamps(app_folder) or contents.get("stamp") in stamps(app_folder)
+    other = "" if fits else "This backup has the tables of another version of the app than the one that is installed, or was made on another kind of computer. The app's launcher would move them aside at the next start and make new, empty ones"
+    if other and not anyway:
+        raise Refused(other + ". Get the version of x64base from that day first, or say --anyway")
+    return contents, other
+
+
 def put_back(path, data, app, anyway=False, wait=WAIT):
     """Returns (the contents, where the data that was there is now, or None)."""
     data = Path(data).resolve()
-    new = data.with_name(data.name + ".new")
-    if new.exists():
-        raise Refused(f"{new} is there, from a backup that was not put back to the end. Look at it, move it away, and try again")
+    new, old = data.with_name(f"{data.name}.new-{secrets.token_hex(6)}"), None     # only this run knows it, and clears it away
+    new.mkdir(mode=0o700)
     try:
-        new.mkdir(mode=0o700)
-        contents = look(path, new)
-        if contents.get("app") != app:
-            raise Refused(f"This is a backup of the app {contents.get('app')}, not of {app}")
-        must_match(new, "This backup is no use")
-        if contents.get("stamp") and not anyway and contents["stamp"] not in {stamp_in(data), *stamps(data.parent)}:
-            raise Refused("This backup has the tables of another version of the app, or was made on another kind of computer. The app's launcher would move them aside at the next start and make new, empty ones. Get the version of x64base from that day first, or say --anyway")
-        old = None
+        contents, _other = examine(path, new, app, data.parent, anyway)
         if data.exists():
             (data / "work").mkdir(exist_ok=True)
-            with OneAtATime(data / "work"):
+            with OneAtATime(data / "work"):                 # held until the swap is over: the new data comes with the same sign, and leaving takes that one away
                 quiet(data, wait)
-            while (old := data.with_name(f"{data.name}.old-{dt.datetime.now():%Y%m%d-%H%M%S}")).exists():
-                time.sleep(0.2)
-            try:
-                data.rename(old)
-            except OSError as no:
-                raise Refused(f"The tables there now could not be moved aside ({no.strerror}). Close the app, and every program that has them open") from None
-        try:
-            new.rename(data)
-        except OSError as no:
-            if old:
-                old.rename(data)
-            raise Refused(f"The backup could not take its place ({no.strerror}). Everything is as it was") from None
+                (new / "work/busy").mkdir(parents=True)
+                while (old := data.with_name(f"{data.name}.old-{dt.datetime.now():%Y%m%d-%H%M%S}")).exists():
+                    time.sleep(0.2)
+                try:
+                    data.rename(old)
+                except OSError as no:
+                    raise Refused(f"The tables there now could not be moved aside ({no.strerror}). Close the app, and every program that has them open") from None
+                take_its_place(new, data, old)
+                (old / "work/busy").rmdir()
+        else:
+            take_its_place(new, data, None)
         return contents, old
     finally:
         if new.exists():
             shutil.rmtree(new, ignore_errors=True)
+
+
+def take_its_place(new, data, old):
+    try:
+        new.rename(data)
+    except OSError as no:
+        if old:
+            try:
+                old.rename(data)
+            except OSError:
+                raise Refused(f"The backup could not take its place ({no.strerror}). What was there is in {old}, and nothing in it has changed: give it the name {data.name} again") from None
+        raise Refused(f"The backup could not take its place ({no.strerror}). Everything is as it was") from None
 
 
 # ------------------------------------------------------------------ for a person
@@ -311,10 +361,13 @@ def main(app, data, folder) -> int:
                 path, contents = take(a.data, a.folder or folder, app)
             print(f"Saved in {path}\n{in_words(contents)}")
         elif a.what == "check":
-            print(f"This backup is good.\n{in_words(look(a.file))}")
+            with tempfile.TemporaryDirectory() as folder:       # only for who runs this
+                contents, other = examine(a.file, Path(folder), app, a.data.resolve().parent, anyway=True)
+            print(f"{other + '. Otherwise it is good.' if other else 'This backup is good.'}\n{in_words(contents)}")
         else:
             contents, old = put_back(a.file, a.data, app, a.anyway)
-            print(f"Put back in {a.data}\n{in_words(contents)}" + (f"\nWhat was there is in {old}" if old else "") + "\nPasswords and roles are those of that day too. Start the app with its launcher, which makes the indexes")
+            left = sorted(p.name for p in a.data.resolve().parent.glob(a.data.name + ".new-*"))
+            print(f"Put back in {a.data}\n{in_words(contents)}" + (f"\nWhat was there is in {old}" if old else "") + "\nPasswords and roles are those of that day too. Start the app with its launcher, which makes the indexes" + (f"\n{', '.join(left)} is left from a restore that was cut off, if none is running now. Delete it: it holds everybody's pay" if left else ""))
     except Refused as no:
         print(f"Not done: {no}", file=sys.stderr)
         return 1
