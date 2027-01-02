@@ -1,0 +1,10 @@
+Fault_Kind_ID,Kind_Code,Kind_Name,Active
+1,TEST,Failed a test,1
+2,RETURNED,A customer sent it back,1
+3,SIZE,Wrong size,1
+4,DAMAGED,Damaged,1
+5,MISSING,Something is missing,1
+6,WORKS NOT,Does not work,1
+7,LOOKS,Does not look right,1
+8,LABEL,Wrong label or papers,1
+9,OTHER,Something else,1

@@ -1,0 +1,3 @@
+Follow_Up_ID,Fault_ID,Employee_ID,What_To_Do,Due_Date,Done_Date,By_Employee_ID
+1,1,10,"Measure five bearings of each delivery, not one",2026-03-20,2026-03-18,10
+2,2,8,"Look at the seal press, and change its worn die",2026-04-10,,0

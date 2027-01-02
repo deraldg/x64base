@@ -1,0 +1,10 @@
+OK
+RAW-BEAR-6205, Incoming Bearing OD: 52.08 MM. It has to be 51.95 to 52.05, so it FAILED
+Tested by Victor Chen
+Fault FT-260003 is open. Nothing of lot PO-260007-R1 leaves until somebody else decides: 40 of it are here
+It is not the first of this kind: FT-260001
+  after FT-260001, this was done on 2026-03-18, and it did not help: Measure five bearings of each delivery, not one
+
+Done by Victor Chen
+
+Dated 2026-04-13

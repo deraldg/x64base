@@ -15,7 +15,8 @@
   WHAT LEAVES     when a step takes goods off a shelf, whatever module it is of, they come out of the lot that expires first, then bins without a
                   lot, which are the oldest, then lots that do not expire, the oldest first, and last what is not put away. That is a rule: nobody scanned it.
   ON HOLD         a lot that is on hold, or that expired before the day of the step, does not leave. It counts as if it were not there.
-  WHAT IS MADE    is a lot by itself, with the number of its work order. Nobody types it.
+  WAITS FOR A TEST    a lot of goods that have to pass a test first (cascade_quality.py) does not leave either, and nor does one with an open fault.
+  WHAT IS MADE    is a lot by itself, with the number of its work order. Nobody types it. So are goods that come in and have to pass a test.
   COMES BACK    what a customer sends back goes into the lot it left from (cascade_returns.py).
   THE TRAIL       every movement into or out of a place is a row of Stock_Trail, with the paper it was for. So a lot can be followed to the
                   work order it went into, to the lot that was made of it, and on to the customers who have it: went().
@@ -44,7 +45,7 @@ def whole(text):
 
 class Places:
     """What every module needs of bins and lots. It needs self.ask."""
-    T = [f"CASCADE_{t}" for t in ("Bins", "Lots", "Stock_Places", "Stock_Trail", "Returns", "Vendor_Returns")]
+    T = [f"CASCADE_{t}" for t in ("Bins", "Lots", "Stock_Places", "Stock_Trail", "Returns", "Vendor_Returns", "Quality_Tests", "Quality_Results", "Faults", "Fault_Kinds")]
 
     def places_of(self, where=""):
         """Every place that has goods in it, or had them once."""
@@ -52,13 +53,21 @@ class Places:
         names = ("id", "item", "wh", "bin", "lot", "qty", "bin_code", "lot_no", "state", "expires")
         rows = self.ask("SELECT p.Place_ID, p.Item_ID, p.Warehouse_ID, p.Bin_ID, p.Lot_ID, p.Qty_Here, COALESCE(b.Bin_Code, '') AS Bin, COALESCE(l.Lot_Number, '') AS Lot, COALESCE(l.Status, '') AS State, COALESCE(l.Expiry_Date, '') AS Expires FROM CASCADE_Stock_Places p "
                         f"LEFT JOIN CASCADE_Bins b ON b.Bin_ID = p.Bin_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = p.Lot_ID {where} ORDER BY Place_ID")
-        return [dict(zip(names, (whole(r[0]), whole(r[1]), whole(r[2]), whole(r[3]) or None, whole(r[4]) or None, num(r[5]), *(x or "" for x in r[6:])))) for r in rows]
+        out = [dict(zip(names, (whole(r[0]), whole(r[1]), whole(r[2]), whole(r[3]) or None, whole(r[4]) or None, num(r[5]), *(x or "" for x in r[6:])))) for r in rows]
+        faults = self.open_faults() if any(p["lot"] for p in out) else {}
+        return [dict(p, fault=faults.get(p["lot"], "")) for p in out]
+
+    def open_faults(self):
+        """{lot: the number of a fault of all of it that nobody decided yet}"""
+        return {whole(lot): no for lot, no in self.ask("SELECT Lot_ID, Fault_Number FROM CASCADE_Faults WHERE Status = 'OPEN' AND Lot_ID > 0 AND Warehouse_ID = 0 ORDER BY Fault_ID DESC")}
 
     @staticmethod
     def blocked(place, day=None):
         """Why nothing may leave from a place, or nothing."""
-        if place["state"] == "HOLD":
-            return f"lot {place['lot_no']} is on hold"
+        if place["fault"]:
+            return f"lot {place['lot_no']} has a fault, {place['fault']}, and nobody has decided yet"
+        if why := {"HOLD": "is on hold", "TEST": "still has to pass a test", "BACK": "is to go back to the vendor", "SCRAPPED": "was scrapped"}.get(place["state"]):
+            return f"lot {place['lot_no']} {why}"
         if day and place["expires"] and place["expires"] < str(day):
             return f"lot {place['lot_no']} expired on {place['expires']}"
         return ""
@@ -114,6 +123,56 @@ class Places:
                         here = sum(p["qty"] for p in self.places_of(f"WHERE p.Lot_ID = {n}"))
                         out += [f"{deep}  which made lot {no} of {sku}: {here:g} are here", *self.went(n, deep + "    ", (*seen, lot))]
         return out
+
+    # ---- goods that have to pass a test, and faults. What is done about both is in cascade_quality.py
+    def must_pass(self, item, when):
+        """[(test, its name)] that each lot of an item has to pass: INCOMING when it was bought, FINAL when we made it"""
+        return [(whole(n), name) for n, name in self.ask(f"SELECT Test_ID, Test_Name FROM CASCADE_Quality_Tests WHERE Item_ID = {item} AND Test_Type = '{when}' AND Must_Pass = 1 ORDER BY Test_ID")]
+
+    def in_a_lot(self, step, post, item, there, qty, cost, day, no, when, what, paper, ref):
+        """Goods go into a lot with a number that nobody types, and post() saves the step. The lot's key is given when it is saved. So it is saved first, as DRAFT, and gets its
+        Status in the same commit as the goods. Refused after that, the DRAFT is taken away again. Returns (what post() said, the lot's number, the tests it waits for)."""
+        tests, new, row = self.must_pass(item, when), 0, dict(Item_ID=item, Made_Date=str(day), Status="DRAFT")
+        found = [(whole(n), name, state) for n, name, state in self.ask(f"SELECT Lot_ID, Lot_Number, Status FROM CASCADE_Lots WHERE Item_ID = {item} AND (Lot_Number = '{no}' OR Lot_Number LIKE '{no}-%') AND Status <> 'DRAFT' ORDER BY Lot_ID")]
+        if found:                           # more of a lot that somebody tested already is a lot of its own
+            n, _name, state = found[-1]
+            if state not in (("TEST",) if tests else ("GOOD", "HOLD")) or tests and (n in self.open_faults() or self.ask(f"SELECT Result_ID FROM CASCADE_Quality_Results WHERE Lot_ID = {n}")):
+                found, no = [], f"{no}-{len(found) + 1}"
+        row["Lot_Number"] = no
+        if found:
+            lot, no, _state = found[-1]
+        elif self.data.only_try:
+            self.data._transaction(self.rows("Lots", [row]), "ROLLBACK")
+            lot = 1                         # the rehearsal, with any key
+        else:
+            self.data.write(self.rows("Lots", [row]))
+            lot = new = whole(self.ask(f"SELECT MAX(Lot_ID) FROM CASCADE_Lots WHERE Lot_Number = '{no}' AND Status = 'DRAFT'")[0][0])
+            step.change("Lots", "Lot_ID", lot, Status=("DRAFT", "TEST" if tests else "GOOD"))
+        at = dict(item=item, wh=there, bin=None, lot=lot)
+        if old := [p for p in self.places_of(f"WHERE p.Lot_ID = {lot} AND p.Warehouse_ID = {there}") if p["bin"] is None]:
+            step.change("Stock_Places", "Place_ID", old[0]["id"], Qty_Here=(old[0]["qty"], round(old[0]["qty"] + qty, 6)))
+        else:
+            step.add("Stock_Places", Item_ID=item, Warehouse_ID=there, Lot_ID=lot, Qty_Here=qty)
+        step.add("Stock_Trail", **self.track(at, qty, cost, day, what, paper, ref))
+        try:
+            return post(), no, [name for _n, name in tests]
+        except Refused:
+            if new:
+                self.data.write([(f"DELETE FROM CASCADE_Lots WHERE Lot_ID = {new} AND Status = 'DRAFT'", 1)])
+                self.data.wrote = False
+            raise
+
+    def waits_for(self, lot, tests):
+        """A line about a lot that may not leave yet, or none"""
+        return [f"Nothing of lot {lot} leaves until it has passed: " + ", ".join(tests)] if tests else []
+
+    def new_fault(self, step, kind, item, qty, what, day, who, lot=None, warehouse=None, test=0):
+        """A fault, in the same commit as the step that found it. With a lot and no warehouse it is of all of the lot, and nothing of it leaves. With a warehouse, a quality
+        hold, it is of those that are there. Returns its number."""
+        no = self.number("Faults", "Fault_Number", "FT", day)
+        step.add("Faults", Fault_Number=no, Item_ID=item, Lot_ID=lot or 0, Warehouse_ID=warehouse or 0, Qty_Affected=qty, Fault_Kind_ID=whole(self.ask(f"SELECT Fault_Kind_ID FROM CASCADE_Fault_Kinds WHERE Kind_Code = '{kind}'")[0][0]),
+                 Test_ID=test, Description=what[:60], Found_Date=str(day), Employee_ID=who, Status="OPEN", By_Employee_ID=0, Qty_Scrapped=0, Books_Value=0)
+        return no
 
     @staticmethod
     def track(p, qty, cost, day, what, paper=None, ref=None, why=None, who=None):

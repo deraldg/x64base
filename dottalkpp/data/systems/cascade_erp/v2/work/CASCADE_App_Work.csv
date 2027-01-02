@@ -1,4 +1,42 @@
 Form_ID,Ordinal,Field,Caption,Kind,Choices,Take,Preset,Needed,Help
+TESTPLAN,0,,Say what is tested,,,,Save it,,"What is measured, and the least and the most that is good. When each lot has to pass it, goods that come in or are made wait for it."
+TESTPLAN,10,TEST,Change this test,choice,C_Tests,Test_ID,,,Leave it empty for a new one
+TESTPLAN,20,ITEM,Or a new one of,choice,C_Goods,,,,
+TESTPLAN,30,NAME,Its name,text,,,,,
+TESTPLAN,40,WHEN,When,choice,C_Test_Types,,,,
+TESTPLAN,50,LEAST,Least,number,,,,,For yes or no: from 1 to 1
+TESTPLAN,60,MOST,Most,number,,,,,
+TESTPLAN,70,UNIT,Measured in,text,,,,,"MM, or leave it empty"
+TESTPLAN,80,MUST,Each lot has to pass it,check,,,,,Nothing of a lot leaves before
+TESTED,0,,Enter a test result,,,,Save it,,"Write down what you measured. The limits say whether it passed. A lot that passed all it has to can leave, and one that failed gets a fault."
+TESTED,10,TEST,Test,choice,C_Tests,Test_ID,,Y,
+TESTED,20,LOT,Of lot,choice,C_Lots,Lot_ID,,,Leave it empty for a look now and then
+TESTED,30,VALUE,Measured,number,,,,Y,"The worst, if you measured several"
+TESTED,40,WHO,Who tested,choice,C_People,,,,Leave it empty if it was you
+TESTED,50,NOTE,Note,text,,,,,
+TESTED,60,DAY,Day,date,,,,Y,
+FAULT,0,,Something is wrong with goods,,,,Hold them,,"Anybody can do this. Nothing of the lot leaves until somebody else decides, and you see where the rest of it went."
+FAULT,10,LOT,Lot,choice,C_Lots,Lot_ID,,,All of it is held
+FAULT,20,ITEM,Or goods without a lot,choice,C_Goods,Item_ID,,,
+FAULT,30,HELD,Only those in the quality hold,check,,,,,
+FAULT,40,QTY,How many,number,,,,,Leave it empty for all
+FAULT,50,KIND,Kind,choice,C_Fault_Kinds,,,Y,
+FAULT,60,WHAT,What is wrong,text,,,,Y,
+FAULT,70,DAY,Day,date,,,,Y,
+DECIDE,0,,Decide about a fault,,,,Decide,,"Not by who found it. Good ones can leave, and scrap is posted at standard cost. Goods that were in the quality hold go to the main warehouse when they are good."
+DECIDE,10,FAULT,Fault,choice,C_Open_Faults,Fault_ID,,Y,
+DECIDE,20,WHAT,What happens,choice,C_Decisions,,,Y,
+DECIDE,30,QTY,Scrap how many,number,,,,,Leave it empty for all. The others are good then
+DECIDE,40,DAY,Day,date,,,,Y,
+FOLLOW,0,,So that it does not happen again,,,,Save it,,"What somebody does, and by when. It waits for them in ""What waits for me""."
+FOLLOW,10,FAULT,After fault,choice,C_Faults,Fault_ID,,Y,
+FOLLOW,20,WHAT,What is done,text,,,,Y,
+FOLLOW,30,WHO,By whom,choice,C_People,,,Y,
+FOLLOW,40,DUE,Done by,date,,,,Y,
+FOLLOW,50,DAY,Today,date,,,,Y,
+FOLLOWED,0,,A follow-up is done,,,,It is done,,"If the same fault comes again after this day, the list says that it did not help."
+FOLLOWED,10,FOLLOWUP,What,choice,C_Follow_Ups,Follow_Up_ID,,Y,
+FOLLOWED,20,DAY,Day,date,,,,Y,
 QUOTE,0,,Write a quote,,,,Write it,,"An offer at the customer's best price, or at yours, and a page to print. It says what is left for us, and posts nothing."
 QUOTE,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,,Leave it empty when this takes the place of another quote
 QUOTE,20,PART1,What,choice,C_Sold,,,,
@@ -482,6 +520,6 @@ ROLE,20,NAME,Name,text,,,,Y,Such as: Buys office supplies
 LIMIT,0,,Change what a role may do,,,,Change it,,"Gives a role a right or takes it away, and says up to how much. Everybody with the role has it at once."
 LIMIT,10,ROLE,Role,choice,C_Roles,Role_ID,,Y,
 LIMIT,20,RIGHT,May,choice,C_Rights,Right_ID,,Y,
-LIMIT,30,AMOUNT,Up to,number,,,,,"At once, in the first company's money. Only for the six with a limit"
+LIMIT,30,AMOUNT,Up to,number,,,,,"At once, in the first company's money. Only for the seven with a limit"
 LIMIT,40,FREE,Without a limit,check,,,,,
 LIMIT,50,AWAY,Not any more,check,,,,,

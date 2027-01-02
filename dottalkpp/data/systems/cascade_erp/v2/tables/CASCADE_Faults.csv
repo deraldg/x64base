@@ -1,0 +1,3 @@
+Fault_ID,Fault_Number,Item_ID,Lot_ID,Warehouse_ID,Qty_Affected,Fault_Kind_ID,Test_ID,Description,Found_Date,Employee_ID,Status,Decision,Decided_Date,By_Employee_ID,Qty_Scrapped,Books_Value
+1,FT-260001,4,0,0,2,1,1,Incoming Bearing OD: 52.08 MM,2026-03-13,10,DONE,NONE,2026-03-16,5,0,0
+2,FT-260002,16,0,0,1,1,3,Valve Leak Test: 0.6 CCM,2026-03-19,11,OPEN,,,0,0,0

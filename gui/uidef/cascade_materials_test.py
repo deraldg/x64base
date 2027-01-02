@@ -145,6 +145,8 @@ else:
         ask(change=[("UPDATE CASCADE_GL_Periods SET Status = 'OPEN' WHERE Period = '2026-05'", 1)])
         does("all three", "MADE", "on the shelf of Shipping Staging, lot WO-", ORDER=wo, PLACE=SHIP, DAY="2026-05-04")
         check(places(14)["3", "", "WO-260007"] == 3, "what a run made is a lot with its number", places(14))
+        refuses("nobody tested it", "SEND", "lot WO-260007 still has to pass a test", FROM=SHIP, TO=MAIN, PART1=14, QTY1=6, DAY="2026-05-04")
+        does("the lot of drive units", "TESTED", "has passed all it has to, and can leave", LOT=ask("SELECT Lot_ID FROM CASCADE_Lots WHERE Lot_Number = 'WO-260007'")[0][0][0], TEST=4, VALUE=7.5, DAY="2026-05-04")
         does("six to a customer", "SELL", CUSTOMER=3, PART1=14, QTY1=6, DAY="2026-05-04", ANYWAY=1)
         does("they leave", "SHIP", ORDER=ask("SELECT MAX(SO_ID) FROM CASCADE_Sales_Orders")[0][0][0], DAY="2026-05-04")
         first, rest = form("HOLD", LOT=2)

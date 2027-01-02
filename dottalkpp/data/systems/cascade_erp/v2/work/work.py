@@ -10,7 +10,7 @@
 # entry: python -I work.py <request> <answer>
 """The app runs this when a button on an input form is pressed (gui/uidef/uidef_work.hpp says how).
 
-No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_returns.py, cascade_tax.py, cascade_payments.py, cascade_bank.py, cascade_quotes.py, cascade_papers.py or cascade_rights.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
+No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_quality.py, cascade_returns.py, cascade_tax.py, cascade_payments.py, cascade_bank.py, cascade_quotes.py, cascade_papers.py or cascade_rights.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import csv
 import os
@@ -30,7 +30,7 @@ from company_kit.steps import Refused  # noqa: E402
 
 class Desk(app_desk.Desk):
     firm, motto, small = "Cascade", "A made-up company, for learning", ""
-    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO", "PERMIT", "OFTEN", "NOTE", "THEIRNO")
+    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO", "PERMIT", "OFTEN", "NOTE", "THEIRNO", "WHAT", "UNIT")
 
     def __init__(self, office, asked, papers):
         super().__init__(office, asked, papers)
@@ -244,6 +244,12 @@ class Desk(app_desk.Desk):
             "ADJUST": lambda: do.adjust(self.need("ITEM", "item"), self.key("PLACE"), self.key("SPOT"), self.amount("CHANGE"), self.need("WHY", "reason"), do.me, self.day_of("DAY")),
             "PUTAWAY": lambda: do.put_away(self.need("ITEM", "item"), self.key("PLACE"), self.number("QTY"), self.key("BIN"), self.key("LOT"), self["NUMBER"], self.date("MADE"), self.date("EXPIRES"), self.day_of("DAY")),
             "MOVE": lambda: do.move(self.need("SPOT", "goods"), self.need("BIN", "bin"), self.number("QTY"), self.day_of("DAY")),
+            "TESTPLAN": lambda: do.plan_test(self.key("TEST"), self.key("ITEM"), self["NAME"], self["WHEN"], self.number("LEAST"), self.number("MOST"), self["UNIT"], bool(self["MUST"])),
+            "TESTED": lambda: do.tested(self.key("LOT"), self.need("TEST", "test"), self.amount("VALUE"), self.key("WHO", do.me), self["NOTE"], self.day_of("DAY")),
+            "FAULT": lambda: do.fault(self.key("ITEM"), self.key("LOT"), bool(self["HELD"]), self.number("QTY"), self.need("KIND", "kind"), self["WHAT"], self.day_of("DAY"), do.me),
+            "DECIDE": lambda: do.decide(self.need("FAULT", "fault"), self["WHAT"], self.number("QTY"), self.day_of("DAY"), do.me),
+            "FOLLOW": lambda: do.follow(self.need("FAULT", "fault"), self["WHAT"], self.need("WHO", "person does it"), self.day_of("DUE"), self.day_of("DAY")),
+            "FOLLOWED": lambda: do.followed(self.need("FOLLOWUP", "follow-up"), self.day_of("DAY"), do.me),
             "HOLD": lambda: do.hold(self.need("LOT", "lot"), bool(self["RELEASE"])),
             "HIRE": lambda: do.hire(self["FIRST"], self["LAST"], self.need("DEPT", "department"), self["JOB"], self["KIND"], self.amount("RATE"), self["FILING"], self.number("ALLOW", 0.0), self.key("BOSS"), do.me, self.day_of("DAY")),
             "CHANGE": lambda: do.change(self.need("WHO", "person"), self.day_of("DAY"), self["JOB"], self.key("DEPT"), self.key("BOSS"), self.number("RATE"), self["KIND"], self["FILING"], self.number("ALLOW"), self["WHY"], do.me),

@@ -78,6 +78,14 @@
     "caption": "Here",
     "domain": "QTY"
    }
+  },
+  {
+   "name": "Fault_Number",
+   "type": "C",
+   "length": 20,
+   "display": {
+    "caption": "Open fault"
+   }
   }
  ]
 }
