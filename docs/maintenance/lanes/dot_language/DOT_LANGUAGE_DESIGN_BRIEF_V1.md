@@ -247,10 +247,10 @@ CLASS Part FOR TABLE PARTS
     ENDMETHOD
 ENDCLASS
 
-LOCAL bike = Part.Find("BIKE")
-? bike.TotalCost()
+LOCAL pc = Part.Find("PC")
+? pc.TotalCost()
 
-WALK p FROM bike
+WALK p FROM pc
     ? SPACE(p.Depth * 2) + p.NAME
 ENDWALK
 ```
@@ -271,13 +271,13 @@ A part used in two places has no single parent or path. So `WALK` returns a visi
 ### Four rules
 
 1. **Recursive methods work like any other call.** Calls sit on the engine's own stack, as in DotScript 1.0, so deep recursion gives a named error and not a crash. The limits are the build settings DotScript already has: 1,000 calls, 16 nested files and 64 nested DEFCMD runs. Calls in both languages count together.
-2. **A loop in the data is an error, unless the program says otherwise.** `WALK p FROM bike NOCYCLE` skips a row that is its own ancestor and marks it. The words come from Oracle.
+2. **A loop in the data is an error, unless the program says otherwise.** `WALK p FROM pc NOCYCLE` skips a row that is its own ancestor and marks it. The words come from Oracle.
 3. **A limit is always announced.** If a walk stops early, the program is told. This is already the house rule for relations.
 4. **Order is chosen, not guessed.** `DEPTH FIRST` is the default, `BREADTH FIRST` is the other choice, and `ORDER BY` sorts the children of each parent.
 
 ### What the engine does today
 
-I built the engine from development commit `ffd3a77` in a Linux cloud copy on December 30 and tried each piece with a six-part bicycle.
+I built the engine from development commit `ffd3a77` in a Linux cloud copy on December 30 and tried each piece with a six-part computer.
 
 | Piece | Result |
 | --- | --- |
@@ -409,7 +409,7 @@ Each step ends with a test that must pass before the next one starts. No step is
 2. **Write the language reference and the test programs.** Grammar, value rules and error codes come first, as they did for DotScript 1.0.
 3. **First working slice.** Functions, private locals, temporary workspaces, basic TRY and CATCH, `QUERY`, `FOR EACH`, `USING WORKSPACE`, and the check of the whole file before it runs. Test: join `STUDENTS` and `ENROLL` in a child workspace, close it, and still print the rows, including a student with no matching ENROLL row.
 4. **Files as modules, then classes.** Row classes, workspace classes, methods, one parent, recursion. Test: a class over a flat table, with no tree, adds up correctly.
-5. **Hierarchies.** `WALK`, the `Nested` interface, trees on an indexed path key, and `WITH RECURSIVE` in SQL. Tests: the six-part bicycle costs 60, a part used twice counts twice with its quantities, a loop in the data gives an error, and a tree deeper than the limit says so.
+5. **Hierarchies.** `WALK`, the `Nested` interface, trees on an indexed path key, and `WITH RECURSIVE` in SQL. Tests: the six-part computer costs 60, a part used twice counts twice with its quantities, a loop in the data gives an error, and a tree deeper than the limit says so.
 6. **Transactions and errors.** `TRANSACTION`, `TRY` and `CATCH` across two tables.
 7. **The rest of the objects.** Minidbs, agents, and screen handlers that call Dot methods.
 

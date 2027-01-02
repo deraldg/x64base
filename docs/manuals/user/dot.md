@@ -46,9 +46,9 @@ SQLSEL INSERT INTO PUPILS (NAME, GPA, BORN) VALUES ('Cara Lind', 3.5, '2006-07-1
 CREATE X64 MARKS (ID N(6,0), PUPIL_ID N(6,0), COURSE C(8), GRADE C(1) NULL)
 SET UNIQUE FIELD ID PRIMARY
 SQLSEL INSERT INTO MARKS (PUPIL_ID, COURSE, GRADE) VALUES (1, 'CS101', 'A'), (1, 'MA201', 'B'), (2, 'CS101', NULL)
-CREATE X64 BIKEPARTS (ID N(6,0), PARENT_ID N(6,0) NULL, NAME C(20), COST N(8,2))
+CREATE X64 PCPARTS (ID N(6,0), PARENT_ID N(6,0) NULL, NAME C(20), COST N(8,2))
 SET UNIQUE FIELD ID PRIMARY
-SQLSEL INSERT INTO BIKEPARTS (PARENT_ID, NAME, COST) VALUES (NULL, 'Bicycle', 10), (1, 'Frame', 25), (1, 'Wheel', 12), (2, 'Bell', 3)
+SQLSEL INSERT INTO PCPARTS (PARENT_ID, NAME, COST) VALUES (NULL, 'Computer', 10), (1, 'Board', 25), (1, 'Case', 12), (2, 'Chip', 3)
 CLOSE ALL
 ```
 
@@ -59,7 +59,7 @@ DO learn_dot
 ```
 
 You can do that again whenever you
-want the tables as they were: it makes `PUPILS`, `MARKS` and `BIKEPARTS` new and
+want the tables as they were: it makes `PUPILS`, `MARKS` and `PCPARTS` new and
 throws away what was in them. It also closes the tables you have open.
 
 The line `SET UNIQUE FIELD ID PRIMARY` gives each table a primary key. The table
@@ -642,11 +642,11 @@ The course is full.
 
 ## 12. Trees
 
-In `BIKEPARTS` each part names the part it belongs to. One line, `TREE`, tells
+In `PCPARTS` each part names the part it belongs to. One line, `TREE`, tells
 the class so. `WALK` then visits a part and everything below it.
 
 ```dot
-CLASS Part FOR TABLE BIKEPARTS
+CLASS Part FOR TABLE PCPARTS
     TREE KEY ID PARENT PARENT_ID
 
     METHOD Total()
@@ -658,18 +658,18 @@ CLASS Part FOR TABLE BIKEPARTS
     ENDMETHOD
 ENDCLASS
 
-LOCAL bike = Part.Find(1)
-WALK p FROM bike ORDER BY NAME
+LOCAL pc = Part.Find(1)
+WALK p FROM pc ORDER BY NAME
     ? SPACE(p.Depth * 2) + p.NAME, p.COST
 ENDWALK
-? "All together:", bike.Total()
+? "All together:", pc.Total()
 ```
 
 ```text
-Bicycle 10
-  Frame 25
-    Bell 3
-  Wheel 12
+Computer 10
+  Board 25
+    Chip 3
+  Case 12
 All together: 50
 ```
 

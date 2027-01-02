@@ -98,7 +98,7 @@ def main():
             head, *rest = (SUITE / "tables" / (table + ".csv")).read_text(encoding="utf-8").split()if table == "LOOPS" else \
                 (SUITE / "tables" / (table + ".csv")).read_text(encoding="utf-8").strip().split("\n")
             lines.append(create(table, head, key, [r.replace(".NULL.", "") for r in rest]))
-        chain = ["BIKE"] + [f"P{i}" for i in range(1, depth + 3)]
+        chain = ["PC"] + [f"P{i}" for i in range(1, depth + 3)]
         lines += [create("DEEP", "PART_ID:C,PARENT_ID:C,NAME:C,COST:N", ["PART_ID"], [f"{p},{up},x,1" for p, up in zip(chain, ["", *chain])]),
                   create("NODES", "ID:I,UP:I,DEPTH:C,RANK:N", ["ID"], ["1,0,top,1", "2,1,two,2", "3,1,three,", "4,1,four,2", "5,3,five,1", "6,,other,1", "7,0,last,1"]),
                   create("CASES", "K:C,UP:C,N:I", ["K"], ["a,,1", "A,a,2", "b,A,3", "01,a,4", "1,b,5", "c,01,6", "d,B,7"]),
@@ -676,18 +676,18 @@ ENDCLASS
         use = "CLASS Use FOR TABLE NODES\nTREE KEY ID LINK USES PARENT UP CHILD DOWN QUANTITY N\nMETHOD Count()\nLOCAL n = 1\nFOR EACH p IN THIS.Children()\nn = n + p.Count()\nENDFOR\nRETURN n\nENDMETHOD\nENDCLASS\n"
         case = "CLASS Case FOR TABLE CASES\nTREE KEY K PARENT UP\nENDCLASS\n"
         walk = lambda of, body, rest="": f"WALK p FROM {of}{rest}\n{body}\nENDWALK\n"
-        gives("leaving a WALK, and one inside the other", ["Bicycle", "Frame", "Wheel", "Spokes", "BIKE/WHEEL", "0 WHEEL 1 SPOKE 1 TIRE", "0 Bicycle 1 Frame 2 Bell", "e DOT_THROWN"],
-              walk('Part.Find("BIKE")', 'IF p.NAME = "Bell"\nCONTINUE\nENDIF\nIF p.NAME = "Tire"\nEXIT\nENDIF\n? p.NAME')
-              + "? f()\nFUNCTION f()\n" + walk('Part.Find("BIKE")', 'TRY\nIF p.NAME = "Wheel"\nRETURN p.Path\nENDIF\nCATCH e\nENDTRY') + "ENDFUNC\n"
-              + "LOCAL t\n" + walk('Part.Find("BIKE")', 't = ""\nIF p.NAME = "Wheel"\nWALK q FROM p\nt = t + " " + LTRIM(STR(q.Depth, 1)) + " " + q.Path\nENDWALK\n? SUBSTR(STRTRAN(t, "WHEEL/", ""), 2, 40)\nENDIF')
-              + 't = ""\n' + walk('Part.Find("BIKE")', 't = t + " " + LTRIM(STR(p.Depth, 1)) + " " + p.NAME\nIF p.NAME = "Bell"\nEXIT\nENDIF') + "? LTRIM(t)\n"
-              + "TRY\n" + walk('Part.Find("BIKE")', 'THROW "x"') + 'CATCH e\n? "e", e.Code\nENDTRY\n' + part)
-        gives("the members of a visit", ["Bell BELL .F. 1 1 2", "Frame Bicycle .T.", "Bell 1 6", "1 1", "{Part} .T. FRAME", "0", "BIKE/WHEEL/TIRE"],
+        gives("leaving a WALK, and one inside the other", ["Computer", "Board", "Case", "Fans", "PC/CASE", "0 CASE 1 FAN 1 LIGHT", "0 Computer 1 Board 2 Chip", "e DOT_THROWN"],
+              walk('Part.Find("PC")', 'IF p.NAME = "Chip"\nCONTINUE\nENDIF\nIF p.NAME = "Light"\nEXIT\nENDIF\n? p.NAME')
+              + "? f()\nFUNCTION f()\n" + walk('Part.Find("PC")', 'TRY\nIF p.NAME = "Case"\nRETURN p.Path\nENDIF\nCATCH e\nENDTRY') + "ENDFUNC\n"
+              + "LOCAL t\n" + walk('Part.Find("PC")', 't = ""\nIF p.NAME = "Case"\nWALK q FROM p\nt = t + " " + LTRIM(STR(q.Depth, 1)) + " " + q.Path\nENDWALK\n? SUBSTR(STRTRAN(t, "CASE/", ""), 2, 40)\nENDIF')
+              + 't = ""\n' + walk('Part.Find("PC")', 't = t + " " + LTRIM(STR(p.Depth, 1)) + " " + p.NAME\nIF p.NAME = "Chip"\nEXIT\nENDIF') + "? LTRIM(t)\n"
+              + "TRY\n" + walk('Part.Find("PC")', 'THROW "x"') + 'CATCH e\n? "e", e.Code\nENDTRY\n' + part)
+        gives("the members of a visit", ["Chip CHIP .F. 1 1 2", "Board Computer .T.", "Chip 1 6", "1 1", "{Part} .T. BOARD", "0", "PC/CASE/LIGHT"],
               """LOCAL kept
 LOCAL looks = 0
-WALK p FROM Part.Find("BIKE")
+WALK p FROM Part.Find("PC")
 looks = looks + LEN(p.Look())
-IF p.NAME = "Bell"
+IF p.NAME = "Chip"
 kept = p
 ENDIF
 ENDWALK
@@ -697,16 +697,16 @@ ENDWALK
 ? kept.Parent().Row.Seen, kept.Parent().Children().Count
 ? kept, kept.Row.Children() IS NOT NULL, kept.Parent().PART_ID
 ? kept.Children().Count
-LOCAL kids = Part.Find("BIKE").Children()[2].Children()
+LOCAL kids = Part.Find("PC").Children()[2].Children()
 ? kids[2].Root().Path + "/" + kids[2].Parent().PART_ID + "/" + kids[2].PART_ID
 """ + part)
         gives("what a visit refuses", ["DOT_READ_ONLY", "DOT_READ_ONLY", "DOT_READ_ONLY", "DOT_MEMBER", "DOT_MEMBER", "FUNC_PARAM_COUNT", "FUNC_PARAM_COUNT"],
-              'LOCAL v = Part.Find("FRAME").Children()[1]\n' + "".join(caught(x) for x in ("v.Depth = 1", "v.Row = 1", "v.Seen = 1", "? v.Nope", "? v.Nope()", "? v.Parent(1)", "? v.Row.Children(1)")) + part)
-        gives("where a WALK starts", ["DOT_NULL_OBJECT", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_MEMBER", "DOT_MEMBER", "0 SPOKE"],
+              'LOCAL v = Part.Find("BOARD").Children()[1]\n' + "".join(caught(x) for x in ("v.Depth = 1", "v.Row = 1", "v.Seen = 1", "? v.Nope", "? v.Nope()", "? v.Parent(1)", "? v.Row.Children(1)")) + part)
+        gives("where a WALK starts", ["DOT_NULL_OBJECT", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_MEMBER", "DOT_MEMBER", "0 FAN"],
               "".join(caught(walk(x, "? 1")) for x in ('Part.Find("NONE")', "5", "{1}", "Other()", "Plain.Find(1)")) + caught("? Plain.Find(1).Children()")
-              + walk('Part.Find("WHEEL").Children()[1]', "? p.Depth, p.Path") + "CLASS Other\nENDCLASS\nCLASS Plain FOR TABLE NODES\nENDCLASS\n" + part)
+              + walk('Part.Find("CASE").Children()[1]', "? p.Depth, p.Path") + "CLASS Other\nENDCLASS\nCLASS Plain FOR TABLE NODES\nENDCLASS\n" + part)
         gives("wrong columns of a TREE", ["DOT_MEMBER PARTS has no member named NO.", "DOT_MEMBER PARTS has no member named NO.", "DOT_MEMBER PARTS has no member named PRICE.", "DOT_TYPE", "DOT_TABLE_MISSING"],
-              "LOCAL x\n" + "".join(f'TRY\nx = {c}.Find("BIKE")\n' + walk("x", "? 1", r) + "CATCH e\n? " + ("e.Code, e.Message" if c in "ABQ" else "e.Code") + "\nENDTRY\n"
+              "LOCAL x\n" + "".join(f'TRY\nx = {c}.Find("PC")\n' + walk("x", "? 1", r) + "CATCH e\n? " + ("e.Code, e.Message" if c in "ABQ" else "e.Code") + "\nENDTRY\n"
                                    for c, r in (("A", ""), ("B", ""), ("Q", " ORDER BY PRICE"), ("C", ""), ("D", "")))
               + "".join(f"CLASS {c} FOR TABLE PARTS\nTREE KEY {t}\nENDCLASS\n" for c, t in (("A", "NO PARENT PARENT_ID"), ("B", "PART_ID PARENT NO"), ("Q", "PART_ID PARENT PARENT_ID"),
                                                                                          ("C", "PART_ID PARENT COST"), ("D", "PART_ID LINK NOWHERE PARENT A CHILD B"))))
@@ -720,12 +720,12 @@ LOCAL kids = Part.Find("BIKE").Children()[2].Children()
               ["TREE_LOOP The tree contains a loop: 1/3/5/3.", "1 1 1 .F.", "1/2 2 2 .F.", "1/2/4 .NULL. .NULL. .F.", "1/3 3 3 .F.", "1/3/4 5 15 .F.", "1/3/5 2 6 .T.", "FUNC_DEPTH", "2"],
               "TRY\n" + walk("Use.Find(1)", "") + "CATCH e\n? e.Code, e.Message\nENDTRY\n" + walk("Use.Find(1)", "? p.Path, p.Quantity, p.PathQuantity, p.LoopSkipped", " NOCYCLE")
               + caught("? Use.Find(1).Count()") + "? Use.Find(2).Count()\n" + use)
-        gives("changes during a WALK", ["Bicycle 11", "Frame 26", "Bell 4", "Wheel 13", "Spokes 7", "DOT_ROW_CHANGED BIKE/WHEEL/TIRE", "65 BIKE/FRAME/BELL/TIRE", "7"],
-              "LOCAL n\n" + walk('Part.Find("BIKE")', 'TRY\np.COST = p.COST + 1\np.Save()\n? p.NAME, p.COST\nCATCH e\n? e.Code, p.Path\nENDTRY\nIF p.Depth = 0\nn = Part.Find("TIRE")\nn.PARENT_ID = "BELL"\nn.Save()\nENDIF')
-              + "LOCAL s = 0\n" + walk('Part.Find("BIKE")', "s = s + p.COST\nIF p.COST = 4 AND p.NAME = \"Tire\"\nt = p.Path\nENDIF").replace("WALK p", "LOCAL t\nWALK p") + "? s, t\nn.PARENT_ID = \"WHEEL\"\nn.Save()\nLOCAL b = Use.Find(1)\ns = 0\n" + walk("b", "IF p.ID = 4\np.RANK = p.RANK + 2.5\np.Save()\ns = p.RANK\nENDIF", " NOCYCLE") + "? s\n" + part + use)
+        gives("changes during a WALK", ["Computer 11", "Board 26", "Chip 4", "Case 13", "Fans 7", "DOT_ROW_CHANGED PC/CASE/LIGHT", "65 PC/BOARD/CHIP/LIGHT", "7"],
+              "LOCAL n\n" + walk('Part.Find("PC")', 'TRY\np.COST = p.COST + 1\np.Save()\n? p.NAME, p.COST\nCATCH e\n? e.Code, p.Path\nENDTRY\nIF p.Depth = 0\nn = Part.Find("LIGHT")\nn.PARENT_ID = "CHIP"\nn.Save()\nENDIF')
+              + "LOCAL s = 0\n" + walk('Part.Find("PC")', "s = s + p.COST\nIF p.COST = 4 AND p.NAME = \"Light\"\nt = p.Path\nENDIF").replace("WALK p", "LOCAL t\nWALK p") + "? s, t\nn.PARENT_ID = \"CASE\"\nn.Save()\nLOCAL b = Use.Find(1)\ns = 0\n" + walk("b", "IF p.ID = 4\np.RANK = p.RANK + 2.5\np.Save()\ns = p.RANK\nENDIF", " NOCYCLE") + "? s\n" + part + use)
         gives("visits that point at each other are freed", ["3000"], """LOCAL n = 0
 FOR i = 1 TO 500
-WALK p FROM Ring.Find("BIKE")
+WALK p FROM Ring.Find("PC")
 p.Keep(p)
 n = n + 1
 ENDWALK
@@ -739,8 +739,8 @@ THIS.Mine = v
 ENDMETHOD
 ENDCLASS
 """)
-        left("a WALK in a workspace, and its visit afterwards", ["Tire BIKE/WHEEL/TIRE 4", "Tire BIKE/WHEEL/TIRE 4 Wheel", "0"],
-             "LOCAL last\nUSING WORKSPACE w\nOPEN TABLES PARTS\n" + walk('Part.Find("BIKE")', "last = p") + "? last.NAME, last.Path, last.COST\nENDUSING\n? last.NAME, last.Path, last.COST, last.Parent().Look()\n? last.Children().Count\n" + part)
+        left("a WALK in a workspace, and its visit afterwards", ["Light PC/CASE/LIGHT 4", "Light PC/CASE/LIGHT 4 Case", "0"],
+             "LOCAL last\nUSING WORKSPACE w\nOPEN TABLES PARTS\n" + walk('Part.Find("PC")', "last = p") + "? last.NAME, last.Path, last.COST\nENDUSING\n? last.NAME, last.Path, last.COST, last.Parent().Look()\n? last.Children().Count\n" + part)
 
         # Two engines count up in one row at the same time: no step may get lost.
         file("counting.prg", """DOT 1.0

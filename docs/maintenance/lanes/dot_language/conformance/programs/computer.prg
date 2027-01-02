@@ -11,17 +11,17 @@ CLASS Part FOR TABLE PARTS
     ENDMETHOD
 ENDCLASS
 
-LOCAL bike = Part.Find("BIKE")
-? bike.TotalCost()
+LOCAL pc = Part.Find("PC")
+? pc.TotalCost()
 LOCAL total = 0
-WALK p FROM bike
+WALK p FROM pc
     ? SPACE(p.Depth * 2) + p.NAME, p.Path
     total = total + p.COST
 ENDWALK
 ? total
-WALK p FROM bike BREADTH FIRST ORDER BY COST DESC
+WALK p FROM pc BREADTH FIRST ORDER BY COST DESC
     ? p.NAME
 ENDWALK
-WALK p FROM Part.Find("SPOKE")
+WALK p FROM Part.Find("FAN")
     ? p.Depth, p.Parent() IS NULL, p.Root().NAME
 ENDWALK

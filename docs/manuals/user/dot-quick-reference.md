@@ -498,7 +498,7 @@ A visit has the fields and methods of its row, and:
 | `p.Row` | The plain row, for a field that has one of these names |
 
 ```dot
-CLASS Part FOR TABLE BIKEPARTS
+CLASS Part FOR TABLE PCPARTS
     TREE KEY ID PARENT PARENT_ID
 ENDCLASS
 WALK p FROM Part.Find(1) BREADTH FIRST ORDER BY COST DESC
@@ -507,10 +507,10 @@ ENDWALK
 ```
 
 ```text
-0 Bicycle 1
-1 Frame 1/2
-1 Wheel 1/3
-2 Bell 1/2/4
+0 Computer 1
+1 Board 1/2
+1 Case 1/3
+2 Chip 1/2/4
 ```
 
 ## 15. Several files

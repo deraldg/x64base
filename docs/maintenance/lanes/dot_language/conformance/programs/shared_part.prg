@@ -12,10 +12,10 @@ CLASS Item FOR TABLE ITEMS
 ENDCLASS
 
 LOCAL total = 0
-WALK p FROM Item.Find("BIKE")
+WALK p FROM Item.Find("PC")
     IF p.ITEM_ID = "BOLT"
         ? p.Path, p.Parent().NAME, p.Quantity
     ENDIF
     total = total + p.PathQuantity * p.COST
 ENDWALK
-? total, Item.Find("BIKE").TotalCost()
+? total, Item.Find("PC").TotalCost()
