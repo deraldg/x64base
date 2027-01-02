@@ -1810,6 +1810,19 @@ proofs:
     integer field as 1234 and reported success. NOT covered: a real customer''s file, and TUPTALK PUSH
     ROW, which still uses the old widths. Windows, added the same day: Derald''s run on Grimwood at 312d85f66e
     passed, curated suite 45 of 45 (labtalk/proofs/runs/20261231_import_map_windows.txt).'
+- id: proof.lab.cs101_case
+  label: CASE in an SQL query prints what HELP /ED EX_CASE says
+  state: runtime_observed
+  source: labtalk/proofs/runs/20270102_cs101_case_cloud.txt
+  item_id: src/tests/test_cs101_examples_cli.py
+  return_code: 0
+  related:
+  - include/edref.hpp
+  - dottalkpp/data/scripts/cs101/sql_case.dts
+  - labtalk/CS101_TOPIC_MAP_v0.md
+  notes: 'Linux cloud container, 2027-01-02 UTC. The output equalled the "You should see" block, and SQLite
+    gave the same rows for the same three queries. One changed limit made the test fail. NOT covered:
+    Windows, and whether anyone learns from it.'
 - id: proof.lab.cs101_examples
   label: The seven CS101 examples in HELP /ED print what their pages say
   state: runtime_observed

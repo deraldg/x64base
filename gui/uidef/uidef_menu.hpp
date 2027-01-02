@@ -55,6 +55,8 @@ struct App {
 // What work.form does, for an app that has work forms (uidef_work.hpp); call it
 // before the menu is made. Without it, such a menu row is greyed and says why.
 void set_work(std::function<void(const std::string& form)> run, std::function<std::string(const std::string& form)> refuse);
+// The same for dot.run, a function of one of the app's Dot programs (uidef_dot.hpp).
+void set_dot(std::function<void(const std::string& target)> run, std::function<std::string(const std::string& target)> refuse);
 
 // Do what a menu row with this action and target would, for a button of a
 // designed screen. Nothing happens when the app's menu could not do it.

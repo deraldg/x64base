@@ -111,6 +111,14 @@ test('a menu leaves the browser its own keys, and says when there are no screens
   assert.equal(bar[0].under[0].shortcut, 'Ctrl+O');
 });
 
+test('a Dot program runs only in the desktop app, and the page says so', () => {
+  const at = { shortcut: '', message: '', ordinal: 1 };
+  const { bar, problems } = planMenu([{ ...at, id: 1, parent: 0, caption: '&College', action: '', target: '' },
+    { ...at, id: 2, parent: 1, caption: '&Honor roll', action: 'dot.run', target: 'students.honor_roll' }], []);
+  assert.match(bar[0].under[0].why, /only in the desktop app/);
+  assert.deepEqual(problems, []);
+});
+
 test("Cascade's own screens are all drawn", () => {
   const doc = cascade();
   assert.equal(doc.error, '');

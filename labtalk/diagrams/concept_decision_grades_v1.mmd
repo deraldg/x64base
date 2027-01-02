@@ -1,0 +1,17 @@
+%% The questions of dottalkpp/data/scripts/cs101/decisions.dts and sql_case.dts.
+flowchart LR
+  s(["score"])
+  a{"90 or more?"}
+  b{"80 or more?"}
+  c{"70 or more?"}
+  ga["A"]
+  gb["B"]
+  gc["C"]
+  gf["F"]
+  s --> a
+  a -->|"yes"| ga
+  a -->|"no"| b
+  b -->|"yes"| gb
+  b -->|"no"| c
+  c -->|"yes"| gc
+  c -->|"no"| gf

@@ -662,6 +662,24 @@ the container `MINIDB 1` that `WORKSPACE SAVE name MEMO MINIDB` writes.
   sees the globals of the program, but not the variables at the top of another
   file. Its errors carry its own name and line.
 
+### From a menu or a button
+
+- **DL126 [new]** An app of rows (a house app) runs a Dot function with the action
+  `dot.run`, in a row of its menu table or on a button of a designed screen. The target
+  is `<program>.<function>`, such as `students.honor_roll`. The program is
+  `dot/students.prg` in the app's own folder, always: a row cannot name a file somewhere
+  else. It holds functions and classes only, as for `REQUIRE` (DL99).
+- **DL127 [new]** A parameter is named like a field, and gets that field of the row that
+  is selected in the app, with the field's kind of value. An empty number or date is NULL.
+  With no row selected, or no such field in the list, the function is not called.
+- **DL128 [new]** The function runs in a DotTalk++ program of its own, over the app's data
+  copy. The app lets go of its tables meanwhile, and reads its lists again after it. What
+  the function prints, and a value it returns, are shown in a window. So is an error that
+  it does not catch: a text that it threw is shown as it is, any other error with its file,
+  line and id.
+- **DL129 [new]** It is refused where the app does not hold the tables itself: with
+  `-Server`, and on a web page. The app's `-Check` names a target that is not there.
+
 ## 15. For the owner
 
 ### Where this differs from the brief
@@ -707,7 +725,7 @@ a `.prg` is checked.
 | `TRANSACTION`, and `INSERT`, `UPDATE` and `DELETE` lines | Runs |
 | Memo objects, `r.Memo("NOTES")`, and `Agent("MERMAID").Run(...)` | Runs |
 | Minidb objects: `Seal`, `MiniDB("name")`, `USING WORKSPACE m = db`, `WriteBack` | Runs |
-| Menus and buttons that run a Dot function | Not built |
+| Menus and buttons of the house apps that run a Dot function: `dot.run` | Runs in the desktop apps |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`.
@@ -859,3 +877,4 @@ copied.
   reported an error for a row that was written, so a program that tried again wrote twice.
 - 2027-01-01 PT: added while building minidb objects (step 7): DL119 to DL125 and two
   error ids.
+- 2027-01-01 PT: added while building menu items and buttons (step 7): DL126 to DL129.

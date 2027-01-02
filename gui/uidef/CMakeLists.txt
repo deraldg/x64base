@@ -417,7 +417,7 @@ if(UIDEF_BUILD_WORKBENCH)
     target_sources(sap_app PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res/x64base.rc" "${CMAKE_CURRENT_SOURCE_DIR}/house_dpi_aware.manifest")
   endif()
 
-  add_executable(house_app_check uidef_app_check.cpp uidef_app.cpp uidef_prefs.cpp uidef_region.cpp uidef_document.cpp uidef_work_rules.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" "${_sap_screens}")
+  add_executable(house_app_check uidef_app_check.cpp uidef_app.cpp uidef_prefs.cpp uidef_region.cpp uidef_document.cpp uidef_dot_rules.cpp uidef_work_rules.cpp uidef_menu_rules.cpp uidef_rows.cpp "${_casc_screens}" "${_sap_screens}")
   target_include_directories(house_app_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(house_app_check PRIVATE uidef_session dottalk_cli_runtime)
   add_dependencies(cascade_app house_app_check)   # one build gives both
@@ -426,7 +426,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # Every app that is only rows (GUI app harness step 3): one program, and the
   # app is a row of dottalkpp/data/apps/HOUSE_Apps. Its designed screens, if it
   # has any, are read from their table when it starts (step 5).
-  add_executable(house_app WIN32 house_app.cpp uidef_work.cpp uidef_work_rules.cpp uidef_screen.cpp uidef_document.cpp wx_host.cpp uidef_grid.cpp uidef_paper.cpp uidef_data_local.cpp uidef_data_server.cpp
+  add_executable(house_app WIN32 house_app.cpp uidef_dot.cpp uidef_dot_rules.cpp uidef_work.cpp uidef_work_rules.cpp uidef_screen.cpp uidef_document.cpp wx_host.cpp uidef_grid.cpp uidef_paper.cpp uidef_data_local.cpp uidef_data_server.cpp
     ui_text_settings.cpp uidef_form.cpp uidef_record.cpp uidef_menu.cpp uidef_menu_rules.cpp uidef_app.cpp uidef_rows.cpp uidef_theme.cpp uidef_paint.cpp uidef_look.cpp uidef_prefs.cpp uidef_region.cpp)
   target_compile_definitions(house_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1 UIDEF_DEFAULT_FORM=1 UIDEF_MENU_TABLE=1 UIDEF_WORK_WINDOW=1)
   target_include_directories(house_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DOTTALK_ROOT}/src/gui/wx/res")
@@ -490,6 +490,8 @@ if(UIDEF_BUILD_WORKBENCH)
     REGION_CASES="${DOTTALK_ROOT}/gui/web/test/region_cases.txt")   # the web page's test reads the same cases
 
   # Work forms are rows too: the boat company's table of them is read.
+  add_executable(uidef_dot_test uidef_dot_test.cpp uidef_dot_rules.cpp)
+  target_include_directories(uidef_dot_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   add_executable(uidef_work_test uidef_work_test.cpp uidef_work_rules.cpp uidef_rows.cpp)
   target_include_directories(uidef_work_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_work_test PRIVATE uidef_session dottalk_cli_runtime)
@@ -571,7 +573,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # and build_workbench.py look (DQ-0157: the five newer tests landed in
   # uidef/<config> and verify_workbench.py stopped on uidef_metadata_test).
   foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test
-               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_form_test uidef_record_test uidef_menu_test uidef_app_test uidef_data_local_test uidef_same_rules_test uidef_document_test uidef_work_test)
+               uidef_metadata_test uidef_metadata_server_test uidef_two_client_test uidef_describe_test uidef_command_panel_test uidef_provider_test uidef_grid_test uidef_form_test uidef_record_test uidef_menu_test uidef_app_test uidef_data_local_test uidef_same_rules_test uidef_document_test uidef_work_test uidef_dot_test)
     set_target_properties(${_exe} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   endforeach()
   enable_testing()
@@ -610,6 +612,9 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_app_test COMMAND uidef_app_test)
   add_test(NAME uidef_document_test COMMAND uidef_document_test)
   add_test(NAME uidef_work_test COMMAND uidef_work_test)
+  if(TARGET dottalkpp)
+    add_test(NAME uidef_dot_test COMMAND uidef_dot_test "$<TARGET_FILE:dottalkpp>")
+  endif()
   foreach(_app cascade cascade2 sap students foxpro boats creamery chinook)
     add_test(NAME house_app_check_${_app} COMMAND house_app_check
       "${DOTTALK_ROOT}/dottalkpp/data/apps/HOUSE_Apps.dbf" ${_app} --data "${DOTTALK_ROOT}/dottalkpp/data")
