@@ -328,6 +328,43 @@ bool run_atomic_publication_race(const std::filesystem::path& executable,
     return ok;
 }
 
+// A lock file that the system gives no yes or no about: std::filesystem::exists()
+// fails for it. Windows: a file marked for deletion while a handle is open.
+// Elsewhere: a symbolic link to itself. end() takes it away.
+struct SilentLock {
+    explicit SilentLock(const std::filesystem::path& p) : path(p) {
+#ifdef _WIN32
+        handle = ::CreateFileW(p.c_str(), GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        FILE_DISPOSITION_INFO gone{TRUE};
+        if (handle != INVALID_HANDLE_VALUE) ::SetFileInformationByHandle(handle, FileDispositionInfo, &gone, sizeof gone);
+#else
+        std::error_code ec;
+        std::filesystem::create_symlink(p.filename(), p, ec);
+#endif
+        std::error_code ec2;
+        (void)std::filesystem::exists(p, ec2);
+        silent = static_cast<bool>(ec2);
+    }
+    ~SilentLock() { end(); }
+    SilentLock(const SilentLock&) = delete;
+    SilentLock& operator=(const SilentLock&) = delete;
+    void end() {
+#ifdef _WIN32
+        if (handle != INVALID_HANDLE_VALUE) ::CloseHandle(handle);
+        handle = INVALID_HANDLE_VALUE;
+#else
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+#endif
+    }
+    std::filesystem::path path;
+    bool silent = false;
+#ifdef _WIN32
+    HANDLE handle = INVALID_HANDLE_VALUE;
+#endif
+};
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -516,6 +553,44 @@ int main(int argc, char** argv) {
             fs::remove(table_lock, ec);
             fs::remove(record_lock, ec);
             fs::remove(aside, ec);
+        }
+
+        // G3e: a lock file that gives no yes or no (Windows, while it is being
+        // deleted). Nothing throws; while it stays, it counts as held and every
+        // lock is refused; once it is gone, the lock is granted.
+        try {
+            using namespace xbase::locks;
+            {
+                SilentLock lock(table_lock);
+                ok &= require(lock.silent, "G3e could not make a table lock that gives no answer");
+                ok &= require(is_table_locked(area), "G3e a table lock that gives no answer counted as free");
+                ok &= require(table_lock_holder(area, nullptr), "G3e its holder counted as nobody");
+                ok &= require(!try_lock_table(area, me, &error), "G3e a table lock was granted");
+                ok &= require(!try_lock_table_intent(area, me, &error), "G3e a write-intent lock was granted");
+                ok &= require(!try_lock_record(area, 1, me, &error), "G3e a record lock was granted");
+                ok &= require(!unlock_table(area, me, &error), "G3e somebody else's lock was released");
+            }
+            {
+                SilentLock lock(record_lock);
+                ok &= require(lock.silent, "G3e could not make a record lock that gives no answer");
+                ok &= require(is_record_locked(area, 1), "G3e a record lock that gives no answer counted as free");
+                ok &= require(!try_lock_record(area, 1, me, &error), "G3e a record lock was granted over another");
+                ok &= require(!try_lock_table(area, me, &error), "G3e a table lock was granted over a record lock");
+            }
+            ok &= require(!fs::exists(table_lock) && !fs::exists(record_lock), "G3e a refused lock left a file");
+            // It goes away during the wait. A slow machine can miss the 50 ms, so
+            // one of 20 tries has to get in.
+            bool in = false;
+            for (int i = 0; i < 20 && !in; ++i) {
+                SilentLock lock(table_lock);
+                std::thread owner([&] { std::this_thread::sleep_for(std::chrono::milliseconds(5)); lock.end(); });
+                in = try_lock_table(area, me, &error);
+                owner.join();
+            }
+            ok &= require(in, "G3e a table lock was refused although the other was gone: " + error);
+            if (in) ok &= require(unlock_table(area, me, &error), "G3e unlock failed: " + error);
+        } catch (const std::exception& e) {
+            ok &= require(false, std::string("G3e a lock file that gives no answer threw: ") + e.what());
         }
 
         // G4: the reverse order is protected too. A record writer cannot enter
