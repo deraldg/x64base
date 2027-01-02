@@ -827,7 +827,7 @@ VIEWS.update({
         ("Role_ID", "key", "Role ID"), ("Right_ID", "key", "Right ID"), ("Role_Name", "c40", "Role"), ("Right_Name", "c40", "May"), ("Up_To", "c20", "Up to"), ("Covers", "c72", "What that is")],
         "SELECT x.Role_ID, x.Right_ID, r.Role_Name, g.Right_Name, " + _UP_TO + " AS Up_To, g.Covers FROM CASCADE_Role_Rights x JOIN CASCADE_Roles r ON r.Role_ID = x.Role_ID JOIN CASCADE_Rights g ON g.Right_ID = x.Right_ID ORDER BY Role_ID, Right_ID"),
     "v_Person_Roles": ("Who has which role", [
-        ("Employee_ID", "key", "Employee ID"), ("Role_ID", "key", "Role ID"), ("Name", "c62", "Who"), ("Role_Name", "c40", "Role"), ("From_Date", "d", "From"), ("To_Date", "d", "Until"), ("In_Place_Of", "c62", "In the place of"), ("State", "c12", "State")],
+        ("Employee_ID", "key", "Employee ID"), ("Role_ID", "key", "Role ID"), ("Name", "c62", "Who"), ("Role_Name", "c40", "Role"), ("From_Date", "d", "From"), ("To_Date", "d", "Until"), ("In_Place_Of", "c62", "In the place of"), ("State", "c12", "Status")],
         "SELECT p.Employee_ID, p.Role_ID, e.First_Name || ' ' || e.Last_Name AS Name, r.Role_Name, p.From_Date, COALESCE(p.To_Date, '') AS To_Date, COALESCE(f.First_Name || ' ' || f.Last_Name, '') AS In_Place_Of, CASE WHEN p.Active = 0 THEN 'taken away' WHEN e.Status <> 'ACTIVE' THEN 'has left' ELSE '' END AS State "
         "FROM CASCADE_Person_Roles p JOIN CASCADE_Employees e ON e.Employee_ID = p.Employee_ID JOIN CASCADE_Roles r ON r.Role_ID = p.Role_ID LEFT JOIN CASCADE_Employees f ON f.Employee_ID = p.For_Employee_ID ORDER BY Name, Role_ID"),
     "v_Step_Log": ("Who did what, the newest first", [
@@ -1345,7 +1345,7 @@ def stub_display(table):
 
 
 # The list of modules is a table too, with its state counted from the map above.
-MODULE_FIELDS = [("Module_ID", "key", "ID"), ("Module_Name", "c24", "Module"), ("State", "c10", "State"), ("Tables_Ready", "n", "Tables in use"),
+MODULE_FIELDS = [("Module_ID", "key", "ID"), ("Module_Name", "c24", "Module"), ("State", "c10", "Status"), ("Tables_Ready", "n", "Tables in use"),
                  ("Tables_Stub", "n", "Stub tables"), ("What_It_Does", "c72", "What it does"), ("Screen_ID", "c12", "Screen")]
 
 
