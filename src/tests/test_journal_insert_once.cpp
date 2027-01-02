@@ -650,6 +650,24 @@ int main() {
         expect("the same after a change and another USE", t, {"seed", "b", "c"});
     }
 
+    {   // Only a second writer's log: refused, the lock given back, and USE finishes it.
+        Table t = three();
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        const fs::path log2 = t.dbf.string() + ".tbj2";
+        spew(log2, changes(t));
+        ++g_cases;
+        if (xbase::locks::try_lock_record(a, 1) || xbase::locks::try_lock_table(a) ||
+            fs::exists(t.dbf.string() + ".lock.1") || fs::exists(t.dbf.string() + ".lock")) {
+            ++g_failures; std::cout << "FAIL  a second writer's log alone\n";
+        }
+        t.recover();
+        ++g_cases;
+        if (fs::exists(log2) || !xbase::locks::try_lock_record(a, 1)) { ++g_failures; std::cout << "FAIL  the same after USE\n"; }
+        xbase::locks::unlock_record(a, 1);
+        expect("and its changes are written", t, {"X", "Y", "Z"});
+        a.close();
+    }
     {   // What cannot be read has not said that it decided nothing: the log stays, and refuses.
         Table t = three();
         xbase::DbArea a;
@@ -698,6 +716,6 @@ int main() {
     std::error_code ec;
     fs::remove_all(dir, ec);
     std::cout << g_cases << " cases, " << g_failures << " failed\n";
-    if (g_cases != 144) { std::cout << "FAIL: 144 cases were expected\n"; return 1; }
+    if (g_cases != 147) { std::cout << "FAIL: 147 cases were expected\n"; return 1; }
     return g_failures == 0 ? 0 : 1;
 }

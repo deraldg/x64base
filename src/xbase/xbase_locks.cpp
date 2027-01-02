@@ -1211,12 +1211,13 @@ enum class SidecarSkip { None, ForReaders, ForFence };
 
 // The logs of COMMITs that a directory scan saw beside a table.
 struct RedoLogs {
-    bool usual = false;     // <table>.tbj
-    bool further = false;   // <table>.tbj<n>, of a second writer
+    bool usual = false;                 // <table>.tbj
+    std::vector<std::string> further;   // the <n> of each <table>.tbj<n>, of a second writer
     void look(const std::string& name, const std::string& log_prefix) {
         if (name.rfind(log_prefix, 0) != 0) return;
         if (name.size() == log_prefix.size()) usual = true;
-        else if (name.find_first_not_of("0123456789", log_prefix.size()) == std::string::npos) further = true;
+        else if (name.find_first_not_of("0123456789", log_prefix.size()) == std::string::npos)
+            further.push_back(name.substr(log_prefix.size()));
     }
 };
 
@@ -1282,8 +1283,8 @@ void set_interrupted_commit_probe(InterruptedCommitProbe probe) { interrupted_co
 
 // `redo_log`: what a directory scan just made saw. Asked AFTER the lock
 // is taken: whoever wrote the log held the lock until the log was gone.
-static bool interrupted_commit_refuses(const DbArea& a, RedoLogs redo_log, std::string* err) {
-    if (!redo_log.usual && !redo_log.further) return false;
+static bool interrupted_commit_refuses(const DbArea& a, const RedoLogs& redo_log, std::string* err) {
+    if (!redo_log.usual && redo_log.further.empty()) return false;
     const auto probe = interrupted_commit_probe().load();
     std::string why;
     if (!probe || !probe(a.filename(), redo_log.further, why)) return false;
@@ -1298,7 +1299,7 @@ bool interrupted_commit_waits(const DbArea& a, std::string* err) {
     RedoLogs seen;
     std::error_code ec;
     fs::directory_iterator it(db.has_parent_path() ? db.parent_path() : fs::current_path(), ec), end;
-    for (; !ec && !seen.further && it != end; it.increment(ec)) seen.look(it->path().filename().string(), log_prefix);
+    for (; !ec && it != end; it.increment(ec)) seen.look(it->path().filename().string(), log_prefix);
     if (ec) {
         if (err) *err = "cannot inspect lock directory";
         return true;
@@ -1688,7 +1689,7 @@ StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Own
         std::error_code ec;
         std::string why;
         if (scan ? interrupted_commit_waits(a, &why)
-                 : interrupted_commit_refuses(a, {fs::exists(a.filename() + ".tbj", ec), false}, &why)) {
+                 : interrupted_commit_refuses(a, {fs::exists(a.filename() + ".tbj", ec) || ec, {}}, &why)) {
             if (err) *err = why;
             t = refusal_is_busy(why) ? StageLockResult::Busy : StageLockResult::Refused;
         }

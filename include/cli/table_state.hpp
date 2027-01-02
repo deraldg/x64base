@@ -363,7 +363,9 @@ bool journal_note_buffer_on(int area0, const std::string& table_name = std::stri
 inline constexpr int kMaxJournalSlots = 64;
 std::string journal_slot_path(const std::string& dbf_path, int slot);
 // The "<dbf>.tbj<n>" (n >= 2) files that exist now, in slot order.
-std::vector<std::string> journal_extra_slots(const std::string& dbf_path);
+// `listed` is false when the folder could not be listed to its end: one may be
+// missing then, and that is not the same as none.
+std::vector<std::string> journal_extra_slots(const std::string& dbf_path, bool* listed = nullptr);
 bool journal_note_change(int area0, const ChangeEntry& entry);
 
 // WM-4b (AIF-177) statement savepoint on the redo log. journal_mark records

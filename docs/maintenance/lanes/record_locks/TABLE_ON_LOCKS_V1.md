@@ -172,6 +172,12 @@ last two, which are from reading the code:
 - **A record that could be written only in part** is cut off the log again, or the log takes no more records.
 - **A finished log that cannot be deleted for a moment** is tried again, and emptied if it stays.
 
+Codex's fourth look (#3724): the lock check listed the folder, saw a second writer's log (`.tbj2`), and then listed the
+folder again to find its name. If that second listing failed, the log was not asked and the write went through
+(reproduced with a folder listing that fails once). The names from the first listing are used now; if that one fails, the
+write is refused and the new lock given back. `USE` also took a folder it could not list for one without further logs. It
+says so now, keeps what it does not know, and writes stay refused until a later `USE` can list the folder.
+
 Cost, cloud Linux, a table of 1,003 records, medians of eleven, e071d6cc5 against this change: 500 single `REPLACE`
 217.0 -> 215.7 ms; 500 `APPEND` 176.6 -> 174.6 ms; 200 `DELETE` and `RECALL` pairs 96.5 -> 98.4 ms; `REPLACE ALL`
 211.1 -> 212.5 ms; 500 `REPLACE` under TABLE ON 121.0 -> 119.8 ms; 50 `REPLACE` and `COMMIT` 33.4 -> 33.6 ms; 50 SQL

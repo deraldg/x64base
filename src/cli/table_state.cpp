@@ -904,7 +904,14 @@ std::string journal_slot_path(const std::string& dbf_path, int slot) {
     return slot <= 1 ? dbf_path + ".tbj" : dbf_path + ".tbj" + std::to_string(slot);
 }
 
-std::vector<std::string> journal_extra_slots(const std::string& dbf_path) {
+// "2" .. "64", or 0.
+static int journal_slot_number(const std::string& tail) {
+    if (tail.empty() || tail.size() > 3 || tail.find_first_not_of("0123456789") != std::string::npos) return 0;
+    const int n = std::atoi(tail.c_str());
+    return n < 2 || n > kMaxJournalSlots ? 0 : n;
+}
+
+std::vector<std::string> journal_extra_slots(const std::string& dbf_path, bool* listed) {
     namespace fs = std::filesystem;
     std::vector<std::pair<int, std::string>> found;
     const fs::path db(dbf_path);
@@ -914,12 +921,10 @@ std::vector<std::string> journal_extra_slots(const std::string& dbf_path) {
     for (; !ec && it != end; it.increment(ec)) {
         const std::string name = it->path().filename().string();
         if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0) continue;
-        const std::string tail = name.substr(prefix.size());
-        if (tail.size() > 3 || tail.find_first_not_of("0123456789") != std::string::npos) continue;
-        const int n = std::atoi(tail.c_str());
-        if (n < 2 || n > kMaxJournalSlots) continue;
-        found.emplace_back(n, journal_slot_path(dbf_path, n));
+        if (const int n = journal_slot_number(name.substr(prefix.size())); n != 0)
+            found.emplace_back(n, journal_slot_path(dbf_path, n));
     }
+    if (listed) *listed = !ec || ec == std::errc::no_such_file_or_directory;   // no folder, no logs
     std::sort(found.begin(), found.end());
     std::vector<std::string> out;
     for (auto& f : found) out.push_back(std::move(f.second));
@@ -1541,7 +1546,10 @@ JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path) {
     if (is_engine_state_file(dbf_path)) return JournalOnOpen::None;
     // Every slot; the worst answer wins (NeedsRecovery > InProgress > None).
     JournalOnOpen worst = inspect_journal_at(dbf_path, dbf_path + ".tbj");
-    for (const auto& slot : journal_extra_slots(dbf_path)) {
+    bool listed = true;
+    const auto further = journal_extra_slots(dbf_path, &listed);
+    if (!listed) return JournalOnOpen::NeedsRecovery;   // nobody can say that there is none
+    for (const auto& slot : further) {
         if (worst == JournalOnOpen::NeedsRecovery) break;
         const JournalOnOpen one = inspect_journal_at(dbf_path, slot);
         if (one == JournalOnOpen::NeedsRecovery ||
@@ -1553,7 +1561,9 @@ JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path) {
 bool other_journal_needs_recovery(const std::string& dbf_path, const std::string& except_log) {
     if (is_engine_state_file(dbf_path)) return false;
     std::vector<std::string> logs{dbf_path + ".tbj"};
-    for (auto& s : journal_extra_slots(dbf_path)) logs.push_back(std::move(s));
+    bool listed = true;
+    for (auto& s : journal_extra_slots(dbf_path, &listed)) logs.push_back(std::move(s));
+    if (!listed) return true;
     for (const auto& log : logs) {
         if (!except_log.empty() && same_file_path(log, except_log)) continue;
         if (inspect_journal_at(dbf_path, log) == JournalOnOpen::NeedsRecovery) return true;
@@ -1566,7 +1576,7 @@ static JournalOnOpen read_journal_verdict(const std::string& dbf_path, const std
 static JournalOnOpen inspect_journal_at(const std::string& dbf_path, const std::string& path) {
     {
         std::error_code ec;
-        if (!std::filesystem::exists(path, ec)) return JournalOnOpen::None;
+        if (!std::filesystem::exists(path, ec) && !ec) return JournalOnOpen::None;
     }
     if (area_writing_log(path, -1) >= 0) return JournalOnOpen::InProgress;
     const std::string lock = path + ".lock";
@@ -1647,9 +1657,10 @@ constexpr const char* kRecoveringMember = "journal.recover";
 
 // The first question about each log is whether this program writes it itself: a
 // SQL UPDATE asks that several times, and each look at a file costs on Windows.
-bool refused_by_a_log(const std::string& dbf_path, bool further, std::string& why) {
+bool refused_by_a_log(const std::string& dbf_path, const std::vector<std::string>& further, std::string& why) {
     std::vector<std::string> logs{dbf_path + ".tbj"};
-    if (further) for (auto& s : journal_extra_slots(dbf_path)) logs.push_back(std::move(s));
+    for (const auto& tail : further)
+        if (const int n = journal_slot_number(tail); n != 0) logs.push_back(journal_slot_path(dbf_path, n));
     for (const auto& log : logs) {
         if (const int writer = area_writing_log(log, -1); writer >= 0) {
             if (!state_store()[writer].journal.unfinished || t_committing.count(writer)) continue;
@@ -1692,7 +1703,7 @@ bool refused_by_a_log(const std::string& dbf_path, bool further, std::string& wh
     return false;
 }
 
-bool interrupted_commit_probe(const std::string& dbf_path, bool further, std::string& why) {
+bool interrupted_commit_probe(const std::string& dbf_path, const std::vector<std::string>& further, std::string& why) {
     return !t_recovering && refused_by_a_log(dbf_path, further, why) && !is_engine_state_file(dbf_path);
 }
 
@@ -1727,7 +1738,14 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     const RecoveringScope recovering;
     std::vector<std::pair<std::string, bool>> logs{{area.filename() + ".tbj", false}};   // path, judged
     bool any = recover_journal_at(area, logs.front().first, stats, logs.front().second);
-    for (const auto& slot : journal_extra_slots(area.filename())) {
+    bool listed = true;
+    const auto further = journal_extra_slots(area.filename(), &listed);
+    if (!listed) {
+        std::cout << "RECOVER: the folder of " << area.filename() << " cannot be listed, so a log of a second"
+                     " writer may be left there. USE the table again.\n";
+        stats.log_kept = true;
+    }
+    for (const auto& slot : further) {
         logs.emplace_back(slot, false);
         RecoverStats one;
         if (recover_journal_at(area, slot, one, logs.back().second)) any = true;
@@ -2133,7 +2151,7 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
     judged = false;
     {
         std::error_code ec;
-        if (!std::filesystem::exists(path, ec)) return false;   // the common case
+        if (!std::filesystem::exists(path, ec) && !ec) return false;   // the common case
     }
 
     // ---- AIF-178 M1: IS THIS LOG SOMEBODY'S LIVE TRANSACTION? -------------
