@@ -199,23 +199,42 @@ with tempfile.TemporaryDirectory() as tmp:
     def without(name):
         return lambda parts, inside: (parts.pop(name), inside["files"].pop(name))
 
+    def version(stamp, *lost):
+        def change(parts, inside):
+            inside["stamp"] = stamp
+            parts["tables.stamp"] = stamp.encode()
+            inside["files"]["tables.stamp"] = hashlib.sha256(stamp.encode()).hexdigest()
+            for n in lost:
+                del parts[n], inside["files"][n]
+        return change
+
+    def no_stamp(*lost):
+        def change(parts, inside):
+            for n in ("tables.stamp", *lost):
+                del parts[n], inside["files"][n]
+        return change
+
     def without_list(parts, inside):
         for n in [n for n in parts if n.startswith("members/")]:
             del parts[n], inside["files"][n]
 
     for change, what, words in ((out_of_it, "a file that would land elsewhere is refused", "leads out"), (without_list, "a backup without the list of its tables is refused", "do not belong"),
                                 (lambda _p, i: i.update(app="other"), "another app's backup is refused", "of the app other"), (lambda p, _i: p.pop("dbf/CASCADE_Items.dbf"), "one that lacks a table is refused", "does not hold"), (without("dbf/CASCADE_Items.dbf"), "one that never had that table is refused", "CASCADE_Items"),
-                                (without("members/metadata/identity/SYSROLEPERM.dbf"), "one with half a member list is refused", "SYSROLEPERM"), (lambda _p, i: i.update(stamp=""), "one that does not say its version is refused", "another version"),
-                                (lambda _p, i: i.update(stamp="other"), "one from another version is refused", "another version")):
+                                (without("members/metadata/identity/SYSROLEPERM.dbf"), "one with half a member list is refused", "SYSROLEPERM"), (no_stamp("dbf/CASCADE_Items.dbf"), "one that lacks a table and the file with its version is refused", "tables.stamp"), (no_stamp(), "so is one that lacks only that file", "tables.stamp"),
+                                (lambda _p, i: i.update(stamp="other"), "and one that says two versions", "tables.stamp"), (version(""), "one that does not say its version is refused", "another version"),
+                                (version("other"), "one from another version is refused", "another version")):
         made_of(change)
         no(lambda: backup.put_back(bad, data, "cascade"), what, words)
+        if words == "tables.stamp":
+            no(lambda: backup.put_back(bad, data, "cascade", anyway=True), "and --anyway does not change that", words)
         if "version" not in words:
             code, said = tool("check", bad)
             check(code == 1 and words in said, "and checking it says so", said)
     code, said = tool("check", bad)
     check(code == 0 and "another version" in said, "checking one from another version says that", said)
     check(backup.put_back(bad, data, "cascade", anyway=True)[1] is not None, "another version's goes back with --anyway")
-    check(everything() == now and not (home / "escaped.txt").exists() and not [*home.glob("data.new*")], "none of them changed anything")
+    check({**everything(), "tables.stamp": now["tables.stamp"]} == now and not (home / "escaped.txt").exists() and not [*home.glob("data.new*")], "none of them changed anything else")
+    backup.put_back(good, data, "cascade")
     no(lambda: backup.put_back(home / "nothing.zip", data, "cascade"), "a file that is not there is refused", "There is no file")
 
     # ---- a new version of the app is installed, and its launcher has not run yet
@@ -227,16 +246,19 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # ---- two at once
     class Meanwhile:
-        """Runs something right before a folder gets another name, or a file its name."""
-        def __init__(self, does):
-            self.does, self.rename, self.once = does, Path.rename, True
+        """Runs something right before a folder gets another name, or after it."""
+        def __init__(self, does, after=False):
+            self.does, self.rename, self.once, self.after = does, Path.rename, True, after
 
         def __enter__(self):
             def rename(path, to):
-                if self.once:
-                    self.once = False
+                first, self.once = self.once, False
+                if first and not self.after:
                     self.does()
-                return self.rename(path, to)
+                done = self.rename(path, to)
+                if first and self.after:
+                    self.does()
+                return done
             Path.rename = rename
 
         def __exit__(self, *_):
@@ -264,17 +286,48 @@ with tempfile.TemporaryDirectory() as tmp:
         time.sleep(1)
         got["waited"] = "step" not in got and "second" not in got
 
-    (data / "notes.txt").write_text("from before")
-    olds = set(home.glob("data.old-*"))
-    with Meanwhile(everybody):
-        _c, first_old = backup.put_back(good, data, "cascade")
-    for t in threads:
-        t.join(60)
-    check(got.get("waited") is True, "a step and a second restore wait until the swap is over", got)
-    check(got.get("step") is True and got.get("step saw") is True, "then the step finds the restored data", got)
-    new_olds = set(home.glob("data.old-*")) - olds
-    check(isinstance(got.get("second"), tuple) and len(new_olds) == 2 and (first_old / "notes.txt").is_file() and everything() == before, "the second restore is done after it, and both copies from before are kept", got)
-    check(not [*home.glob("data.new*")] and not (data / "work/busy").exists() and not [o for o in new_olds if (o / "work/busy").exists()], "nothing half done is left")
+    for after, when in ((False, "before the data is moved aside"), (True, "after it is moved aside, when there is no data")):
+        got.clear()
+        threads.clear()
+        (data / "notes.txt").write_text("from before")
+        olds = set(home.glob("data.old-*"))
+        with Meanwhile(everybody, after):
+            _c, first_old = backup.put_back(good, data, "cascade")
+        for t in threads:
+            t.join(60)
+        check(got.get("waited") is True, f"{when}, a step and a second restore wait until the swap is over", got)
+        check(got.get("step") is True and got.get("step saw") is True, "then the step finds the restored data", got)
+        new_olds = set(home.glob("data.old-*")) - olds
+        check(isinstance(got.get("second"), tuple) and len(new_olds) == 2 and (first_old / "notes.txt").is_file() and everything() == before, "the second restore is done after it, and both copies from before are kept", got)
+        check(not [*home.glob("data.new*")] and not (data / "work/busy").exists() and not [o for o in new_olds if (o / "work/busy").exists()], "nothing half done is left")
+    gone = home / "gone"
+    for n in range(2):                                      # nothing is there yet, and two restores start
+        os.rename(data, gone)
+        got.clear()
+        threads.clear()
+        with Meanwhile(lambda: (aside_run("second", lambda: backup.put_back(good, data, "cascade")), time.sleep(1), got.update(waited="second" not in got)), n == 1):
+            said = backup.put_back(good, data, "cascade")
+        threads[0].join(60)
+        second = got.get("second")
+        check(got["waited"] and said[1] is None and isinstance(second, tuple) and second[1] and everything() == before, "without data too, the second restore waits for the first and moves its data aside", got)
+        shutil.rmtree(gone)
+    with backup.OneRestore(data):
+        wait, backup.WAIT = backup.WAIT, 0.2
+        try:
+            no(lambda: backup.put_back(good, data, "cascade"), "a restore does not wait for ever", "Another backup is being put back")
+        finally:
+            backup.WAIT = wait
+    holder = subprocess.Popen([sys.executable, "-c", f"import sys, time; sys.path.insert(0, {str(ERP.parent)!r}); from company_kit.backup import OneRestore; held = OneRestore({str(data)!r}); held.__enter__(); print('held', flush=True); time.sleep(60)"], stdout=subprocess.PIPE, text=True)
+    held = holder.stdout.readline().strip()
+    got.clear()
+    threads.clear()
+    aside_run("second", lambda: backup.put_back(good, data, "cascade"))
+    time.sleep(1)
+    waited = "second" not in got
+    holder.kill()
+    holder.wait()
+    threads[0].join(60)
+    check(held == "held" and waited and isinstance(got.get("second"), tuple) and everything() == before, "a restore in another program is waited for, and one that was cut off holds nobody up", (held, waited, str(got.get("second"))[:200]))
     os.rename(data, home / "gone")
     threads.clear()
     with Meanwhile(lambda: os.rename(home / "gone", data)):
@@ -291,6 +344,17 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         Path.rename = really
     check(everything() == before and not (data / "work/busy").exists() and not [*home.glob("data.new*")], "and it is as it was")
+
+    # ---- the name of the unfinished file is taken
+    mine, token = home / "taken", backup.secrets.token_hex
+    mine.mkdir()
+    (mine / "cascade-same.part").write_text("somebody else's")
+    backup.secrets.token_hex = lambda _n: "same"
+    try:
+        no(lambda: backup.take(data, mine, "cascade"), "a backup whose unfinished file exists already is refused", "could not be written")
+    finally:
+        backup.secrets.token_hex = token
+    check([p.name for p in mine.iterdir()] == ["cascade-same.part"] and (mine / "cascade-same.part").read_text() == "somebody else's", "and that file is left alone", list(mine.iterdir()))
 
     # ---- two backups in one second, in one folder
     same, clock = home / "same", backup.dt.datetime

@@ -15,7 +15,7 @@
                every file is read again. If one is not what was copied, the copy is made again.
   BEFORE IT COUNTS  the file is read back and compared, and each protected table is matched with the member list. A backup that could not be used is refused when it is made.
                So is one without all tables of the app, or with half a member list.
-  PUTTING BACK it is unpacked and checked beside the data, and only then takes its place. No step runs until that is over. What was there is moved aside as data.old-<time>, never deleted.
+  PUTTING BACK it is unpacked and checked beside the data, and only then takes its place. No step and no other restore (OneRestore) runs until that is over. What was there is moved aside as data.old-<time>, never deleted.
 
 The file holds all that the tables hold, and the hashes of the passwords. Keep it where only those may look who may see all of it.
 """
@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import errno
 import hashlib
 import json
 import os
@@ -50,6 +51,39 @@ NAMES = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+")     # of permissions: th
 
 def size(n):
     return f"{n / 1e6:,.1f} MB"
+
+
+class OneRestore:
+    """The data folder itself changes places, so a sign in it is not enough: this one is beside it. The system lets go of it when the program ends, however it ends. The empty file stays."""
+
+    def __init__(self, data):
+        self.path = Path(data).with_name(f"{Path(data).name}.restoring")
+
+    def __enter__(self):
+        self.file = open(self.path, "ab")
+        until = time.monotonic() + 2 * WAIT
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    self.file.seek(0)
+                    msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except OSError as no:
+                if time.monotonic() > until or no.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    self.file.close()
+                    raise Refused(f"Another backup is being put back, or {self.path} cannot be locked ({no.strerror}). Try again in a moment") from None
+            time.sleep(0.2)
+
+    def __exit__(self, *_):
+        if os.name == "nt":
+            import msvcrt
+            self.file.seek(0)
+            msvcrt.locking(self.file.fileno(), msvcrt.LK_UNLCK, 1)
+        self.file.close()
 
 
 # ------------------------------------------------------------------ what belongs in it
@@ -171,7 +205,11 @@ def take(data, folder, app, wait=WAIT):
         now = dt.datetime.now()
         part = folder / f"{app}-{secrets.token_hex(6)}.part"     # only this run knows it, and clears it away
         try:
-            contents = copy(data, part, app, now, wait)
+            raw = open(os.open(part, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "w+b")
+        except OSError as no:                                    # not made, so nothing of ours to clear away
+            raise Refused(f"The backup could not be written to {folder}: {no.strerror or no}") from None
+        try:
+            contents = copy(data, part, raw, app, now, wait)
             if contents is None:
                 continue
             return publish(part, folder / f"{app}-{now:%Y-%m-%d-%H%M%S}.zip"), contents
@@ -200,12 +238,12 @@ def publish(part, path):
     return name
 
 
-def copy(data, part, app, now, wait):
-    """One try. None when something changed meanwhile."""
-    files = quiet(data, wait)
-    must_be_whole(data, data.parent, files, "A backup of this would be no use")
-    protected = must_match(data, "A backup of this would be no use")
-    with open(os.open(part, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "w+b") as raw:
+def copy(data, part, raw, app, now, wait):
+    """One try, written to raw, the open file part. None when something changed meanwhile."""
+    with raw:
+        files = quiet(data, wait)
+        must_be_whole(data, data.parent, files, "A backup of this would be no use")
+        protected = must_match(data, "A backup of this would be no use")
         sums, total = {}, 0
         with zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
             try:
@@ -288,9 +326,11 @@ def examine(path, into, app, app_folder, anyway=False):
     contents = look(path, into)
     if contents.get("app") != app:
         raise Refused(f"This is a backup of the app {contents.get('app')}, not of {app}")
+    if contents.get("stamp") != stamp_in(into):
+        raise Refused(f"{Path(path).name} is damaged: it says that it is from another version of the app than its tables.stamp does")
     must_be_whole(into, app_folder, contents["files"], "This backup is no use")
     must_match(into, "This backup is no use")
-    fits = not stamps(app_folder) or contents.get("stamp") in stamps(app_folder)
+    fits = not stamps(app_folder) or stamp_in(into) in stamps(app_folder)
     other = "" if fits else "This backup has the tables of another version of the app than the one that is installed, or was made on another kind of computer. The app's launcher would move them aside at the next start and make new, empty ones"
     if other and not anyway:
         raise Refused(other + ". Get the version of x64base from that day first, or say --anyway")
@@ -304,21 +344,22 @@ def put_back(path, data, app, anyway=False, wait=WAIT):
     new.mkdir(mode=0o700)
     try:
         contents, _other = examine(path, new, app, data.parent, anyway)
-        if data.exists():
-            (data / "work").mkdir(exist_ok=True)
-            with OneAtATime(data / "work"):                 # held until the swap is over: the new data comes with the same sign, and leaving takes that one away
-                quiet(data, wait)
-                (new / "work/busy").mkdir(parents=True)
-                while (old := data.with_name(f"{data.name}.old-{dt.datetime.now():%Y%m%d-%H%M%S}")).exists():
-                    time.sleep(0.2)
-                try:
-                    data.rename(old)
-                except OSError as no:
-                    raise Refused(f"The tables there now could not be moved aside ({no.strerror}). Close the app, and every program that has them open") from None
-                take_its_place(new, data, old)
-                (old / "work/busy").rmdir()
-        else:
-            take_its_place(new, data, None)
+        with OneRestore(data):                              # before looking whether there is data: in the middle of a restore there is none
+            if data.exists():
+                (data / "work").mkdir(exist_ok=True)
+                with OneAtATime(data / "work"):                 # held until the swap is over: the new data comes with the same sign, and leaving takes that one away
+                    quiet(data, wait)
+                    (new / "work/busy").mkdir(parents=True)
+                    while (old := data.with_name(f"{data.name}.old-{dt.datetime.now():%Y%m%d-%H%M%S}")).exists():
+                        time.sleep(0.2)
+                    try:
+                        data.rename(old)
+                    except OSError as no:
+                        raise Refused(f"The tables there now could not be moved aside ({no.strerror}). Close the app, and every program that has them open") from None
+                    take_its_place(new, data, old)
+                    (old / "work/busy").rmdir()
+            else:
+                take_its_place(new, data, None)
         return contents, old
     finally:
         if new.exists():
@@ -354,11 +395,15 @@ def main(app, data, folder) -> int:
     a = p.parse_args()
     try:
         if a.what == "make":
-            if not a.data.is_dir():
-                raise Refused(f"There is no data at {a.data}")
-            (a.data / "work").mkdir(exist_ok=True)
-            with OneAtATime(a.data / "work"):
-                path, contents = take(a.data, a.folder or folder, app)
+            here = a.data.resolve()
+            if not here.parent.is_dir():
+                raise Refused(f"There is no data at {here}")
+            with OneRestore(here):
+                if not here.is_dir():
+                    raise Refused(f"There is no data at {here}")
+                (here / "work").mkdir(exist_ok=True)
+                with OneAtATime(here / "work"):
+                    path, contents = take(here, a.folder or folder, app)
             print(f"Saved in {path}\n{in_words(contents)}")
         elif a.what == "check":
             with tempfile.TemporaryDirectory() as folder:       # only for who runs this
