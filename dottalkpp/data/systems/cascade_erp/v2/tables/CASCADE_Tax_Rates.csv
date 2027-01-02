@@ -9,3 +9,5 @@ Tax_Rate_ID,Tax_Area_ID,Tax_Office_ID,Tax_Name,Rate,Resale_Free,From_Date,Source
 8,4,1,Spokane local sales tax,2.6,1,2026-01-01,https://dor.wa.gov/taxes-rates/sales-use-tax-rates
 9,5,2,GST,5.0,0,2026-01-01,https://www.canada.ca/en/revenue-agency GST/HST guide RC4027
 10,5,3,BC PST,7.0,1,2026-01-01,https://www2.gov.bc.ca Small Business Guide to PST
+11,2,1,Seattle local sales tax,4.16,1,2027-01-01,"dor.wa.gov Q127_LSU-flyer-by-county.pdf, January 1 to March 31, 2027"
+12,4,1,Spokane local sales tax,2.8,1,2027-01-01,"dor.wa.gov Q127_LSU-flyer-by-county.pdf, January 1 to March 31, 2027"

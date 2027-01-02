@@ -219,11 +219,13 @@ else:
         does("an exempt one", "TAXED", "no sales tax", CUSTOMER=5, EXEMPT="Y")
         tries("an exempt one has no tax", "SELL", "$125.00", CUSTOMER=5, PART1=18, QTY1=1, DAY="2026-05-04")
         does("not any more", "TAXED", "Spokane", CUSTOMER=5)
-        refuses("nobody looked up the rates of 2027", "SELL", "looked up until 2026-12-31", CUSTOMER=1, PART1=14, QTY1=1, DAY="2027-01-05")
+        tries("Seattle's rate of 2026 on the year's last day, 10.55 %", "SELL", "$989.42", CUSTOMER=1, PART1=14, QTY1=1, DAY="2026-12-31")
+        tries("Seattle's rate of 2027, 10.66 %", "SELL", "$990.41", CUSTOMER=1, PART1=14, QTY1=1, DAY="2027-01-05")
+        refuses("nobody looked up the rates after March 2027", "SELL", "looked up until 2027-03-31", CUSTOMER=1, PART1=14, QTY1=1, DAY="2027-04-05")
         refuses("a tax that is not there", "TAXRATE", "no tax called", AREA=2, TAX="GST", RATE=5, DAY="2027-01-01")
         refuses("before the rate that is there", "TAXRATE", "later day", AREA=2, TAX="Seattle local sales tax", RATE=4.1, DAY="2026-01-01")
-        does("a made-up rate for 2027", "TAXRATE", "4.15 %", AREA=2, TAX="Seattle local sales tax", RATE=4.15, DAY="2027-01-01", UNTIL="2027-03-31")
-        tries("2027 at 10.65 %", "SELL", "$990.32", CUSTOMER=1, PART1=14, QTY1=1, DAY="2027-01-05")
+        does("a made-up rate for April 2027", "TAXRATE", "4.3 %", AREA=2, TAX="Seattle local sales tax", RATE=4.3, DAY="2027-04-01", UNTIL="2027-06-30")
+        tries("April 2027 at 10.8 %", "SELL", "$991.66", CUSTOMER=1, PART1=14, QTY1=1, DAY="2027-04-05")
 
         # what comes back takes its tax back: 85 % of it, and then the rest
         does("it comes back", "AGREE", "", PART1=one(f"SELECT SOLine_ID FROM CASCADE_SO_Lines WHERE SO_ID = {alpha}"), QTY1=1, WHY=4, DAY="2026-05-10")

@@ -37,7 +37,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from cascade_books import Step
-from cascade_pay_rules import PAY, TAX_YEAR, added, cents, owed, shares, slip, terms_on, totals
+from cascade_pay_rules import PAY, TAX_YEARS, added, cents, not_of, owed, shares, slip, terms_on, totals
 from cascade_people import People
 from cascade_places import num, whole
 from cascade_purchasing import usd
@@ -72,11 +72,13 @@ class Paymaster(People):
 
     def figure(self, p, skip=False):
         """{person: the lines of their slip}, worked out from the cards and the rates of now."""
-        if p["payday"].year != TAX_YEAR:
-            raise Refused(f"The tax rates here are of {TAX_YEAR}, and this payday is in {p['payday'].year}. Add that year's first (cascade_pay_rules.py)")
+        if (year := p["payday"].year) not in TAX_YEARS:
+            raise Refused(f"The tax rates here are of {' and '.join(map(str, TAX_YEARS))}, and this payday is in {year}. Add that year's first (cascade_pay_rules.py)")
         if waiting := self.ask(f"SELECT Period_Name FROM CASCADE_Pay_Periods WHERE Period_Start < '{p['first']}' AND Status <> 'PAID' ORDER BY Period_Start"):
             raise Refused(f"Period {waiting[0][0]} comes first, and is not paid yet")
         rules, terms, names = self.rules(p["payday"]), self.terms(), self.names()
+        if missing := not_of(rules, year):
+            raise Refused(f"The pay rules have no rate of {year} for {', '.join(missing)}. This copy is from before they were added: make its tables again, or add them to Pay rules")
         paid, new, old, loose = self.paid_cards(), defaultdict(list), defaultdict(list), []
         for n, e, day, normal, extra, order, done in self.ask(f"SELECT TimeCard_ID, Employee_ID, Work_Date, Hours_Regular, Hours_OT, WO_ID, Approved FROM CASCADE_Time_Cards WHERE Work_Date <= '{p['last']}' ORDER BY TimeCard_ID"):
             c = dict(id=whole(n), who=whole(e), day=as_day(day), hours=round(num(normal) + num(extra), 6), job=whole(order) or None)

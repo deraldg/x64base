@@ -202,8 +202,9 @@ What other payroll programs make people do, this works out:
   differently, so they have lines of their own. Let an accountant confirm how they are reported.
 - **A service is checked.** What its figures have more or less than ours is a line on the slip. More than a dollar for a person, and somebody must say "Pay it anyway".
 
-The steps are in `scripts/cascade_people.py` and `scripts/cascade_payroll.py`, and the rules of one slip, each with its source, in `scripts/cascade_pay_rules.py`. The rates are those of 2026, and a payday
-of another year is refused until its rates are added. What it does not do: send money, file a return, connect to ADP (files only, and the file of results has our own columns: **neither
+The steps are in `scripts/cascade_people.py` and `scripts/cascade_payroll.py`, and the rules of one slip, each with its source, in `scripts/cascade_pay_rules.py`. The rates are those of 2026 and 2027 (looked up on 2027-01-02),
+and the year of the payday says which are used: December's second half is paid on January 1, with the rates of 2027. A payday of another year is refused until its rates are added, and so is one of 2027 in a copy whose Pay rules are from before they were.
+Oregon's lowest pay for an hour changes each July 1, and the one of July 2027 is not published yet, so add that row when it is. What it does not do: send money, file a return, connect to ADP (files only, and the file of results has our own columns: **neither
 was tried with ADP**), print a W-2, pay vacation that is left or a last check on the spot when somebody leaves, take deductions before tax, put days that
 are worked and not paid yet in the month's books, know when somebody really came and went (a shift is only a plan), or hide pay from somebody who can open the app.
 
@@ -335,7 +336,7 @@ The sample `v2/samples/april-2026.ofx` has five lines, and is used when no file 
 
 The rules are in `scripts/cascade_tax.py`, `cascade_payments.py`, `cascade_statement.py` (the files) and `cascade_bank.py`. What they do not do: tax some goods otherwise than others, or freight; look an address up; know a county's or a city's limits apart;
 work out the tax on what we buy, or take the GST we paid off the GST we owe; file a return; take off a discount for paying early; send money or talk to a bank; keep a bank account in other money than its company's books; or match one entry with several
-bank lines. The rates of Washington and British Columbia are real ones of 2026, looked up on 2027-01-01, each with its source in its row; **have an accountant confirm the rates, the limits and who must collect before real use**. The two
+bank lines. The rates of Washington and British Columbia are real ones of 2026 and of January to March 2027, looked up on 2027-01-01 and 2027-01-02, each with its source in its row. Washington publishes its rates a quarter at a time, so look again before April 1, 2027; **have an accountant confirm the rates, the limits and who must collect before real use**. The two
 banks, their balances and the sample statement are made up, and so is that everything before April 1, 2026 is settled at the bank.
 
     python gui/uidef/cascade_money_test.py <dottalkpp>     every form on a copy, refusals too, and the files that banks send (about 90 seconds)

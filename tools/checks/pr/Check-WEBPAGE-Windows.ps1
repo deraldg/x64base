@@ -30,6 +30,7 @@
 # And after both Cascades in seven languages (2027-01-01): a text without a translation is a note, not a fault.
 # And after the student app's own words (2027-01-01): prefs.test.js asks for its menu and captions in German.
 # And after the time zones (2027-01-01): test\zone_cases.txt, and prefs.test.js asks for a list in three zones.
+# And once more: the time zone test was skipped, because it needs dottalkpp.exe to make its table. The check builds it now.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:
@@ -55,10 +56,11 @@ try {
     . $(if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'CheckWait.ps1'))) { Join-Path $PSScriptRoot 'CheckWait.ps1' } else { 'D:\code\ccode\tools\checks\pr\CheckWait.ps1' })
 
     Write-Host 'Building the SQL server and the scratch-server helper (output in the runs log)...'
-    Invoke-CheckBuild -BuildArgs @('--build', 'build', '--config', 'Release', '--target', 'sqld_test_host', 'x64base_sqld') -RunLog $runLog -Verdicts $verdicts
+    Invoke-CheckBuild -BuildArgs @('--build', 'build', '--config', 'Release', '--target', 'sqld_test_host', 'x64base_sqld', 'dottalkpp') -RunLog $runLog -Verdicts $verdicts
     $env:SQLD_TEST_HOST = Join-Path (Get-Location) 'build\Release\sqld_test_host.exe'
     $env:X64BASE_SQLD   = Join-Path (Get-Location) 'build\Release\x64base_sqld.exe'
-    foreach ($exe in $env:SQLD_TEST_HOST, $env:X64BASE_SQLD) { if (-not (Test-Path $exe)) { throw "$exe is missing. Run .\build.ps1, then this script again." } }
+    $env:DOTTALKPP      = Join-Path (Get-Location) 'build\src\Release\dottalkpp.exe'   # makes the tests' own tables
+    foreach ($exe in $env:SQLD_TEST_HOST, $env:X64BASE_SQLD, $env:DOTTALKPP) { if (-not (Test-Path $exe)) { throw "$exe is missing. Run .\build.ps1, then this script again." } }
     $env:PATH = (Join-Path (Get-Location) 'build\Release') + ';' + (Join-Path (Get-Location) 'build\vcpkg_installed\x64-windows\bin') + ';' + (Join-Path (Get-Location) 'dottalkpp\bin') + ';' + $env:PATH
     $env:NEXT_TELEMETRY_DISABLED = '1'
 
@@ -83,7 +85,7 @@ try {
         Pop-Location
         $out | Out-File -Append -FilePath $runLog
         $skipped = $s.Name -like '*server' -and -not ($out -match 'skipped 0')
-        $verdicts[$s.Name] = if ($rc -ne 0) { "FAIL (exit $rc; $($out | Where-Object { $_ -match 'not ok|error' } | Select-Object -First 1))" } elseif ($skipped) { 'FAIL (the live test was skipped)' } else { 'PASS' }
+        $verdicts[$s.Name] = if ($rc -ne 0) { "FAIL (exit $rc; $($out | Where-Object { $_ -match 'not ok|error' } | Select-Object -First 1))" } elseif ($skipped) { "FAIL (skipped: $($out | Where-Object { $_ -match ' # ' } | Select-Object -First 1))" } else { 'PASS' }
         if ($rc -ne 0) { break }
     }
     # Cascade's own copy, which the house SQL server reads. Looked at, not changed.

@@ -939,7 +939,7 @@ ENDFUNC
         holds("one that was begun at the prompt", ["1= 1.0 2= 5.0 ", "DOT_TXN_NESTED", "3"],
               "show()\n" + caught(part.format("? 1")) + "LOCAL n = Till.New()\nn.N = 3\nn.Save()\nn.N = 4\nn.Save()\n? Till.All().Count\n", *at_prompt)
 
-        # Another engine works on the same tables meanwhile. SQL_HY000: see "counting" above.
+        # Another engine works on the same tables meanwhile. Only a conflict (40001) may be tried again.
         shutil.rmtree(data)
         shutil.copytree(Path(tmp) / "tills", data)
         file("slow.prg", """DOT 1.0
@@ -960,7 +960,7 @@ IF q.Count > 0
 i = 100001
 ENDIF
 CATCH e
-IF e.Code <> "SQL_40001" AND e.Code <> "SQL_HY000"
+IF e.Code <> "SQL_40001"
 THROW e
 ENDIF
 ENDTRY
@@ -986,7 +986,7 @@ UPDATE TILLS SET C = 'other' WHERE ID = 2
 ENDTRANSACTION
 done = TRUE
 CATCH e
-IF e.Code <> "SQL_40001" AND e.Code <> "SQL_HY000"
+IF e.Code <> "SQL_40001"
 THROW e
 ENDIF
 ENDTRY
