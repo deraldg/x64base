@@ -1,0 +1,164 @@
+---
+title: "Loops: doing it again"
+description: "How a program repeats work. Be the loop for four students, let a query do 200, then count from 1 to 10 in DotTalk++."
+---
+
+**Level:** first-year college. You don't need to know how to program. Work at your own pace, and stop
+after any section. In a hurry? Go straight to [See it run](#see-it-run).
+
+A **loop** does the same steps again and again until it is time to stop. Every loop has three parts: how it
+starts, what it does each turn, and what makes it stop.
+
+Here is the one idea to take away: **many loop mistakes are at the ends.** One turn too many, one too few, or
+a step done a moment too early. The loop still finishes, and nothing warns you.
+
+## See it run
+
+First, be the loop yourself. This query shows four students, and
+**[you can open it in your browser and press Run](https://try.x64base.ai/students/sql#ask=SELECT%20SID%2C%20LNAME%2C%20GPA%0AFROM%20STUDENTS%0AORDER%20BY%20SID%0ALIMIT%204)**. There is nothing to install. It runs on x64base,
+on a sample college with 200 made-up students.
+
+Start with a total of 0 and a count of 0. For each row, add the grade average (GPA) to the total and add 1 to the count.
+
+| Turn | Student | GPA | Total so far | Count so far |
+| ---: | --- | ---: | ---: | ---: |
+| start | | | 0 | 0 |
+| 1 | Taylor | 2.97 | 2.97 | 1 |
+| 2 | Martin | 3.59 | 6.56 | 2 |
+| 3 | Ramirez | 2.58 | 9.14 | 3 |
+| 4 | Davis | 3.81 | 12.95 | 4 |
+
+You stopped because you ran out of rows. Now 12.95 divided by 4 is about 3.24, their average.
+
+You would not want to do that for all 200. Ask for the answer, and the database goes through the rows for you:
+
+```sql
+SELECT COUNT(*) AS STUDENTS, SUM(GPA) AS TOTAL, AVG(GPA) AS AVERAGE
+FROM STUDENTS
+```
+
+**[Run it for all 200 students](https://try.x64base.ai/students/sql#ask=SELECT%20COUNT%28*%29%20AS%20STUDENTS%2C%20SUM%28GPA%29%20AS%20TOTAL%2C%20AVG%28GPA%29%20AS%20AVERAGE%0AFROM%20STUDENTS).** You should see 200 students, a total of 588.74 and an average of 2.94.
+There is no loop in what you typed, but the work is the same: go through the rows, add each one, count it.
+
+A loop can also ask a question on every turn. **[Add up only the honors students](https://try.x64base.ai/students/sql#ask=SELECT%20COUNT%28*%29%20AS%20STUDENTS%2C%20SUM%28GPA%29%20AS%20TOTAL%0AFROM%20STUDENTS%0AWHERE%20GPA%20%3E%3D%203.5)**, the ones with 3.5 or
+more: 45 students, with a total of 167.96.
+
+## Write the loop yourself
+
+With no table to go through, you do the counting. This DotTalk++ script adds the numbers from 1 to 10. `i` is the
+number to add next, and `sum` is the total so far.
+
+```text
+VAR i = 1
+VAR sum = 0
+LOOP 10
+    VAR sum = $sum + $i
+    VAR i = $i + 1
+ENDLOOP
+```
+
+![Start with i at 1 and sum at 0. While there are turns left of the 10, add i to sum, then add 1 to i, and ask again. When no turns are left, sum is 55 and i is 11](/images/concepts/loop-sum-v1.svg)
+
+The diamond is a question, as in [Decisions](/docs/labtalk/concepts/decisions). What makes it a loop is the
+arrow that goes back.
+
+## Watch the ends
+
+Guess first: what is `i` when the loop is over? And what happens if you swap the two lines inside it?
+
+| | `sum` | `i` at the end |
+| --- | ---: | ---: |
+| As written | 55 | 11 |
+| The two lines swapped | 65 | 11 |
+
+- **`i` ends at 11, not 10.** After adding 10, the last turn still raises `i` once more.
+- **Swapped, the sum is 65.** Now `i` goes up before it is added, so the loop adds 2 to 11 instead of 1 to 10.
+  It misses the first number and takes one too many at the end.
+
+Both versions run ten times, and neither shows an error. To catch this, follow the first turn and the last turn
+on paper, as you did with the students.
+
+## A loop inside a loop
+
+Seats in a small theater: 3 rows, with 4 seats in each. The inner loop runs completely for every turn of the outer one.
+
+```text
+VAR seats = 0
+LOOP 3
+    LOOP 4
+        VAR seats = $seats + 1
+    ENDLOOP
+ENDLOOP
+```
+
+It counts 12 seats, which is 3 times 4. That is also why loops inside loops get slow: with 1,000 rows of 1,000
+seats, it would be a million turns.
+
+## Which loop in DotTalk++
+
+| You want to | Use |
+| --- | --- |
+| Repeat a fixed number of times | `LOOP 10` ... `ENDLOOP` |
+| Do something for every row of a table | `SCAN` ... `ENDSCAN` |
+| Move through a table while something is true | `WHILE` ... `ENDWHILE` |
+
+**If you know another language, watch out for `WHILE`.** Here it moves to the next row of a table on each turn.
+With no table open there is no next row, so it runs once and stops. To count, use `LOOP`.
+
+Here is a running total again, this time with `SCAN`. It needs an open table with a
+number in a field called `SCORE`:
+
+```text
+VAR total = 0
+SCAN
+    VAR total = $total + SCORE
+ENDSCAN
+```
+
+On a table with the scores 95, 87, 70 and 12, `total` ends at 264.
+
+## Run it in DotTalk++
+
+Start DotTalk++ and type these. The first two explain the ideas. The last is the example from this page. It
+says what to expect and how to run its script.
+
+```text
+HELP /ED LOOPS
+HELP /ED SCAN
+HELP /ED EX_LOOPS
+```
+
+The pages that start with `EX_` are newer than the current download. Until the next one, you need a copy
+[built from the source](/docs/getting-started/installation). The browser queries above work today.
+
+## Make your own
+
+1. Pick something you repeat by hand: adding up a receipt, counting votes, laps in a race.
+2. Write its three parts: how it starts, what happens each turn, what makes it stop.
+3. Make a table like the one for the four students, and fill in three turns.
+4. Check the ends. What if the list is empty? What if it has only one thing in it?
+5. Draw it. The text behind the drawing above is
+   [in our diagram folder](https://github.com/deraldg/x64base/blob/development/labtalk/diagrams/concept_loop_sum_v1.mmd).
+   Paste it into the free [Mermaid live editor](https://mermaid.live) and change it.
+
+If you have DotTalk++, add up only the even numbers from 2 to 20. What does `i` start at, how much does it go up by,
+and how many turns do you need? The answer should be 110. If you get 132, you took one turn too many.
+
+## In other languages
+
+The idea is the same everywhere. The ends are where languages differ. In Python, `range(10)` gives ten numbers,
+0 to 9. [Its tutorial](https://docs.python.org/3/tutorial/controlflow.html) says that the end point "is never part
+of the generated sequence". So to add 1 to 10 in Python, you write `range(1, 11)`.
+
+## What backs this page
+
+- The browser queries were run on January 2, 2027. We added up the 200 grade averages again with a separate program
+  and got the same numbers.
+- The 1 to 10 sum, the theater seats and the `WHILE` warning are in `EX_LOOPS`.
+  [A test](https://github.com/deraldg/x64base/blob/development/src/tests/test_cs101_examples_cli.py) runs its
+  script and compares it with its HELP page.
+- We ran the swapped lines, the even numbers and the `SCAN` example once each, by hand. No test repeats them.
+- No student has tried this page yet. If you do, [tell us what was unclear](/docs/labtalk/suggest-a-lesson).
+
+**Next:** [Data flow diagrams](/docs/labtalk/concepts/data-flow-diagrams), which leave the loops out on purpose.
+**Back to:** [Decisions: IF and CASE](/docs/labtalk/concepts/decisions).

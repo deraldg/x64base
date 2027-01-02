@@ -1,0 +1,12 @@
+%% The counting loop of dottalkpp/data/scripts/cs101/loops.dts (HELP /ED EX_LOOPS).
+flowchart LR
+  s(["i = 1, sum = 0"])
+  q{"turns left<br/>of the 10?"}
+  a["add i to sum"]
+  n["add 1 to i"]
+  e(["sum is 55<br/>i is 11"])
+  s --> q
+  q -->|"yes"| a
+  a --> n
+  n -->|"again"| q
+  q -->|"no"| e

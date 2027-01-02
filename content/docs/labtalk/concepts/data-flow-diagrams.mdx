@@ -1,0 +1,145 @@
+---
+title: "Data Flow Diagrams"
+description: "What a DFD is, in four shapes. Read one of a query you can run, one of a small script, and one of our own system, then draw your own with a free tool."
+---
+
+**Level:** first-year college. You don't need to know how to program. Work at your own pace, and stop
+after any section. In a hurry? Go straight to [the four shapes](#four-shapes).
+
+A **data flow diagram**, or DFD, shows where data comes from, what is done to it, where it is kept and who gets
+it. It does not show the order of the steps, and it has no questions in it. For those, use a
+[flowchart](/docs/labtalk/concepts/decisions#the-same-choice-with-if).
+
+## Four shapes
+
+![A person asks a question, process 1 runs the query, reads the STUDENTS table, and sends rows back to the person](/images/concepts/dfd-first-query-v1.svg)
+
+| Shape | Called | Ask yourself | Here |
+| --- | --- | --- | --- |
+| Box | Outsider (external entity) | Who gives or gets data, but is not part of the system? | You |
+| Circle | Process | What is done to the data? Start its name with a verb. | 1 Run the query |
+| Double-sided box | Data store | Where does data wait until it is needed? | D1 STUDENTS |
+| Arrow | Data flow | What is moving? Name the **data**, not the action. | question, rows |
+
+This drawing is of something real. **[Open the query and press Run](https://try.x64base.ai/students/sql#ask=SELECT%20LNAME%2C%20MAJOR%2C%20GPA%0AFROM%20STUDENTS%0AWHERE%20GPA%20%3E%3D%203.5)**, and you have sent
+"question" along the first arrow. The rows on your screen are the last one. Books draw the shapes a little
+differently, so a store may also be two lines or an open box.
+
+## Read one of a script you can run
+
+Our example `EX_STACKS` keeps three plates in a small table. It takes one from the bottom, one from the top, and
+counts what is left.
+
+Start from far away. One circle stands for the whole system. This is the **context diagram**:
+
+![Context diagram: plate colors go in to process 0, the plates example, and three plates and one count come out](/images/concepts/dfd-plates-context-v1.svg)
+
+Now open the circle. This is **level 1**:
+
+![Level 1: process 1 puts a plate on by writing a record to the table D1. Processes 2 and 3 each read a record and write a delete mark back. Process 4 counts the records not marked.](/images/concepts/dfd-plates-v1.svg)
+
+The outside did not change. Plate colors still go in, and three plates and a count still come out. When you open
+a circle, what goes in and comes out must stay the same.
+
+Now run it and watch for each arrow. In DotTalk++:
+
+```text
+HELP /ED EX_STACKS
+DOTSCRIPT scripts/cs101/stacks.dts
+```
+
+| Process | In the script | What it printed |
+| --- | --- | --- |
+| 1 Put a plate on | `APPEND`, then `REPLACE ITEM WITH "red"` | `Appended blank record 1` |
+| 2 Take from the bottom | `GO BOTTOM`, then `DELETE` | `stack gives: blue` |
+| 3 Take from the top | `GO TOP`, then `DELETE` | `queue gives: red` |
+| 4 Count what is left | `GO TOP`, then `COUNT` | `still waiting: green` and `1` |
+
+Did you notice the arrows going **back** to the table? `DELETE` does not remove a record. It writes a mark on it.
+The drawing shows that, and the word "delete" hides it.
+
+The script closes your open tables, so its page asks you to start DotTalk++ again afterwards. This example is
+newer than the current download. Until the next one, you need a copy
+[built from the source](/docs/getting-started/installation).
+
+## Three rules that catch most mistakes
+
+1. **Every arrow touches a circle.** Data never moves by itself from a person to a store, or from one store to
+   another. Something has to do it.
+2. **Every circle has data going in and data coming out.** With nothing coming out, why is it there? With
+   nothing going in, where did its data come from?
+3. **Every arrow carries a name, and the name is a thing.** "New loan" is data. "Saves" is an action, so it
+   belongs in a circle.
+
+## Find the mistakes in ours
+
+We use DFDs for our own work. This is the context diagram of the system that makes DotTalk++'s HELP and manuals:
+
+![Context data-flow diagram for the DotTalk++ HELP, message, metadata, SelfDoc, MDO, manual, and publication system](/images/redrawn/help-message-selfdoc-context-dfd.svg)
+
+Our system drawings use a box for a process too, and number it with a P. Here it is P0, near the bottom.
+
+This one keeps all three rules. Its [level 1](/docs/dev/help-message-selfdoc-dfd#level-1-complete-system-flow) does not.
+Open it and look for:
+
+- an arrow from a store straight to a person, with no process between them;
+- arrows with no name;
+- a diamond, which is a shape from flowcharts.
+
+<details>
+<summary>Check your answers</summary>
+
+- D12, the published pages, goes straight to E4, the reader. No process hands the pages over.
+- 42 of its 61 arrows have no name.
+- It has five diamonds, G1 to G5. We added them to show where a check or a person's approval is needed. That is
+  useful to us, but a teacher would mark it: in a strict DFD each one is a process.
+
+</details>
+
+## Make your own
+
+You can draw with the tool we use. [Mermaid](https://github.com/mermaid-js/mermaid) is free and open source, and
+it turns plain text into a drawing. A library desk is a good start:
+
+```text
+flowchart TB
+  reader["Reader"]
+  p1(("1 Lend a book"))
+  p2(("2 Take a book back"))
+  d1[["D1 Loans"]]
+  reader -->|"card number, book number"| p1
+  p1 -->|"new loan"| d1
+  p1 -->|"due date"| reader
+  reader -->|"returned book number"| p2
+  d1 -->|"open loan"| p2
+  p2 -->|"return date"| d1
+```
+
+1. Copy the text above.
+2. Paste it into the [Mermaid Live Editor](https://mermaid.live/), over what is there. The drawing appears beside it.
+3. Add a third circle: **3 List late books**. What does it read? Who gets the list?
+4. Check your drawing against the three rules.
+5. Now draw something of your own: a club's money, a lunch order, a game's high scores.
+
+The marks are the four shapes: `["Box"]`, `(("Circle"))`, `[["Store"]]` and `-->|"name"|`. GitHub draws Mermaid
+too. Put the text in a Markdown file, between a line with ` ```mermaid ` and a line with ` ``` `.
+
+Every drawing on this page has its text in
+[our diagram folder](https://github.com/deraldg/x64base/tree/development/labtalk/diagrams). Take one and change it.
+
+## Where DFDs come from
+
+They grew out of structured analysis in the 1970s. Larry Constantine, Edward Yourdon, Tom DeMarco, Chris Gane and
+Trish Sarson made them widely used ([Wikipedia: Data-flow diagram](https://en.wikipedia.org/wiki/Data-flow_diagram)).
+They last because they ask a plain question that still matters: where does the data go?
+
+## What backs this page
+
+- `EX_STACKS` was run on January 1, 2027. The table above shows what it printed, and
+  [a test](https://github.com/deraldg/x64base/blob/development/src/tests/test_cs101_examples_cli.py) compares that
+  with its HELP page.
+- We drew the plates diagrams by reading the script. No tool checks that the two still match.
+- The library text was drawn with Mermaid before it was put here.
+- No student has tried this page yet. If you do, [tell us what was unclear](/docs/labtalk/suggest-a-lesson).
+
+**Back to:** [Loops](/docs/labtalk/concepts/loops) or [Decisions: IF and CASE](/docs/labtalk/concepts/decisions).

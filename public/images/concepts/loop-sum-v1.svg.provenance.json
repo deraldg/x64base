@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "concept-loop-sum-v1",
+  "path": "public/images/concepts/loop-sum-v1.svg",
+  "derived_from": [
+    "diagrams/sources/concept_loop_sum_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/concept_loop_sum_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "9b7d7b8a9820e3b6c6cd613a9ae0d6e938092c5919737354cb0b353b5858bdee",
+  "output_sha256": "7ee452db7c21e93db5ea3a3e061ac1bd690f4e9b401c965233208b52ec051492",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}

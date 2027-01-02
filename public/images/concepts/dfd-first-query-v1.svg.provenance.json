@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "concept-dfd-first-query-v1",
+  "path": "public/images/concepts/dfd-first-query-v1.svg",
+  "derived_from": [
+    "diagrams/sources/concept_dfd_first_query_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/concept_dfd_first_query_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "7cd7591b31b8699a90137046aabf3ce4c6ff6710581790d4347f20aa1199d16a",
+  "output_sha256": "560ad8cadb80806641df2d59dac2eb76c6887f2cd1ad68488cdf6e91226cb691",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}

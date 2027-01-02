@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "concept-dfd-plates-v1",
+  "path": "public/images/concepts/dfd-plates-v1.svg",
+  "derived_from": [
+    "diagrams/sources/concept_dfd_plates_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/concept_dfd_plates_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "66105a2d9ea6561c332c1e7a5bdad38032a87fb2d27c854eecab62c6f05d9185",
+  "output_sha256": "9699e32011e2d3d8d2af3320432922faf18fa364a6a71927a520a69bb35cbc12",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}
