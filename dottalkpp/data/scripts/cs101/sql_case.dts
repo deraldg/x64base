@@ -1,0 +1,32 @@
+* sql_case.dts -- CS101 example: CASE, asked of every row of a table.
+* HELP /ED EX_CASE explains it. It grades the same four scores as decisions.dts.
+* It closes your open tables, makes the small table CS101SCR in the SANDBOX,
+* and erases it at the end. Start DotTalk++ again before you go on with other work.
+* Run: DOTSCRIPT scripts/cs101/sql_case.dts
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+CLOSE ALL
+ERASE TABLE CS101SCR CONFIRM
+CREATE X64 CS101SCR (SCORE N(3,0))
+APPEND
+REPLACE SCORE WITH 95
+APPEND
+REPLACE SCORE WITH 87
+APPEND
+REPLACE SCORE WITH 70
+APPEND
+REPLACE SCORE WITH 12
+
+* ---- CASE: the questions are asked in order. The first yes wins. ----
+SQLSEL SELECT SCORE, CASE WHEN SCORE >= 90 THEN 'A' WHEN SCORE >= 80 THEN 'B' WHEN SCORE >= 70 THEN 'C' ELSE 'F' END AS GRADE FROM CS101SCR
+
+* ---- the same questions in the wrong order ----
+SQLSEL SELECT SCORE, CASE WHEN SCORE >= 70 THEN 'C' WHEN SCORE >= 90 THEN 'A' ELSE 'F' END AS WRONG FROM CS101SCR
+
+* ---- no ELSE: a score that gets no yes gets no answer ----
+SQLSEL SELECT SCORE, CASE WHEN SCORE >= 90 THEN 'A' END AS TOP FROM CS101SCR
+
+CLOSE ALL
+ERASE TABLE CS101SCR CONFIRM
