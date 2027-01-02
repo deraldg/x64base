@@ -131,10 +131,13 @@ class PublicBuild(unittest.TestCase):
                             ignore=shutil.ignore_patterns("__pycache__"))
         (cls.root / "tools" / "manualgen").mkdir()  # public_redact.py borrows its path rules
         shutil.copy2(REPO / "tools/manualgen/assemble_manual.py", cls.root / "tools/manualgen")
+        (cls.root / "tools" / "bbs").mkdir()  # bbs_public.py joins split posts with this
+        shutil.copy2(REPO / "tools/bbs/bbs_parts.py", cls.root / "tools/bbs")
         for doc in REPO.glob("*.md"):
             shutil.copy2(doc, cls.root / doc.name)
         # Every column the builder names, so a new one does not need an edit here.
-        names = set(re.findall(r"\['([A-Z0-9_]+)'\]", (TOOLS / "build_reports.py").read_text(encoding="utf-8")))
+        source = "".join((TOOLS / f).read_text(encoding="utf-8") for f in ("build_reports.py", "bbs_public.py"))
+        names = set(re.findall(r"""\[['"]([A-Z0-9_]+)['"]\]""", source))
         row = {n: "1" for n in sorted(names) if not n.startswith("SYS") and len(n) <= 10}
         for table in ("bbs/SYSBOARD", "bbs/SYSTHREAD", "bbs/SYSPOST", "identity/SYSMEMBER",
                       "identity/SYSROLE", "identity/SYSPERM", "identity/SYSMEMROLE",
