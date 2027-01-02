@@ -212,6 +212,13 @@ struct BufferJournalInfo {
     // recovery exactly as a decided P does. Plain COMMIT never reads it.
     bool                  commit_marked {false};
     bool                  unfinished {false};   // journal_note_unfinished
+    // A record was written in part and could not be cut off again: nothing may
+    // be added, or the next record would run into it.
+    bool                  torn {false};
+    // A lock that could neither be given back nor say that its log is not
+    // finished: other programs take it for a COMMIT that holds its rows, so this
+    // one goes on holding them (journal_rows_uncovered).
+    std::string           mute_lock {};
     // CHUNKED COMMIT (phase 1, owner rulings 2026-12-17 PT). How many
     // `K <chunk> <last-recno>` chunk-done records this log carries. Each one is
     // durable before the table lock is released for the next chunk, and
@@ -397,6 +404,10 @@ bool journal_note_waiting(int area0);
 // until this program ends and USE replays the log, the log would write rows whose
 // locks are gone: `unfinished` refuses every other writer on the table.
 void journal_note_unfinished(int area0, bool unfinished);
+
+// True while the rows' locks must stay, because nothing else keeps other programs
+// off rows that a log left behind would write again. Tries once more to say so.
+bool journal_rows_uncovered(int area0);
 
 // COMMIT is done, but its log has to be replayed (the table was not synced).
 void journal_leave_to_recovery(int area0);

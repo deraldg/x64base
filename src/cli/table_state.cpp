@@ -65,6 +65,81 @@ static bool wal_durable_sync(std::FILE* fp) {
 #endif
 }
 
+static long long wal_offset(std::FILE* fp) {
+#ifdef _WIN32
+    return _ftelli64(fp);
+#else
+    return static_cast<long long>(ftello(fp));
+#endif
+}
+
+static bool wal_cut(std::FILE* fp, long long offset) {
+#ifdef _WIN32
+    return _chsize_s(_fileno(fp), offset) == 0 && _fseeki64(fp, offset, SEEK_SET) == 0;
+#else
+    return ftruncate(fileno(fp), static_cast<off_t>(offset)) == 0 && fseeko(fp, static_cast<off_t>(offset), SEEK_SET) == 0;
+#endif
+}
+
+// Adds records to the log, all of them or nothing: a part of one that stays
+// would make the next one unreadable.
+static bool wal_append(BufferJournalInfo& j, const std::string& recs, bool durable) {
+    if (!j.fp || j.torn) return false;
+    const long long at = std::fflush(j.fp) == 0 ? wal_offset(j.fp) : -1;
+    if (at < 0) { j.torn = true; return false; }
+    if (std::fwrite(recs.data(), 1, recs.size(), j.fp) == recs.size() &&
+        (durable ? wal_durable_sync(j.fp) : std::fflush(j.fp) == 0)) return true;
+    (void)std::fflush(j.fp);
+    j.torn = !wal_cut(j.fp, at);
+    return false;
+}
+
+// Takes a log away that has nothing more to say. On Windows a program reading it
+// stops that for a moment, so it is tried again; a log that stays is emptied.
+static void remove_log(const std::string& path) {
+    std::error_code ec;
+    for (int i = 0; i < 50; ++i) {
+        std::filesystem::remove(path, ec);
+        if (!ec) return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    std::filesystem::resize_file(path, 0, ec);
+}
+
+// One whole number, greater than zero, and nothing else. A stream reads "2x" as
+// 2, "-3" as a very large number, and one that is too large as the largest.
+static bool whole_number(std::string_view text, std::uint64_t& out) {
+    const auto [stop, bad] = std::from_chars(text.data(), text.data() + text.size(), out);
+    return bad == std::errc{} && stop == text.data() + text.size() && out != 0;
+}
+
+// The numbers after a record's tag, or false when one of them is not one.
+static bool whole_numbers(const std::string& line, std::vector<std::uint64_t>& out) {
+    std::istringstream is(line);
+    std::string text;
+    is >> text;   // the tag
+    std::uint64_t n = 0;
+    for (out.clear(); is >> text; out.push_back(n)) if (!whole_number(text, n)) return false;
+    return true;
+}
+
+// The lines of a log. False when it cannot be read to its end: what is missing
+// may be its marker, so it must not be taken for a log that decided nothing.
+static bool read_log(const std::string& path, std::vector<std::string>& lines, std::string& unfinished) {
+    std::FILE* fp = std::fopen(path.c_str(), "rb");
+    if (!fp) return false;
+    std::string cur;
+    int ch;
+    while ((ch = std::fgetc(fp)) != EOF) {
+        if (ch == '\n') { lines.push_back(cur); cur.clear(); }
+        else if (ch != '\r') cur.push_back(static_cast<char>(ch));
+    }
+    const bool good = std::ferror(fp) == 0;
+    std::fclose(fp);
+    unfinished = std::move(cur);
+    return good;
+}
+
 // Hex-encode arbitrary stored bytes so they survive the line-based .tbj format.
 static void wal_append_hex(std::string& out, const std::string& raw) {
     static const char* const H = "0123456789ABCDEF";
@@ -346,19 +421,22 @@ void set_journal_path(int area0, const std::string& path) {
     state_store()[area0].journal.path = path;
 }
 
+static constexpr const char* kUnfinishedMember = "journal.unfinished";   // journal_note_unfinished
+
 // AIF-178 M1. Give back the journal's owner lock, if this area holds it.
 // Called where the transaction ENDS -- the log was removed, or it is being
 // abandoned to recovery -- never while the log is still this area's to write.
 static void release_journal_lock(BufferJournalInfo& j) {
     if (j.owns_log && !j.lock_path.empty()) {
         std::string ignored;
-        (void)xbase::locks::unlock_path(j.lock_path, store_lock_owner(), &ignored);
+        if (!xbase::locks::unlock_path(j.lock_path, store_lock_owner(), &ignored) && j.decided &&
+            !xbase::locks::set_path_lock_member(j.lock_path, store_lock_owner(), kUnfinishedMember))
+            j.mute_lock = j.lock_path;
     }
     j.owns_log = false;
     j.lock_path.clear();
 }
 
-static constexpr const char* kUnfinishedMember = "journal.unfinished";   // journal_note_unfinished
 static thread_local std::set<int> t_committing;   // work areas whose COMMIT runs now
 
 static AreaFileResolver g_area_file_resolver = nullptr;   // AIF-178 M1
@@ -380,6 +458,7 @@ void clear_journal_state(int area0) {
     j.decided = false;
     j.commit_marked = false;
     j.unfinished = false;
+    j.torn = false;
     j.chunks_done = 0;
 
     // Deliberately do not force mode back to RamOnly. Mode is a user/session
@@ -765,23 +844,20 @@ static int area_writing_log(const std::string& log_path, int except_area0) {
 
 // Does the log on disk carry a C or P record -- that is, is it a committed (or
 // prepared) transaction that must be recovered rather than overwritten?
-static bool log_carries_marker(const std::string& log_path) {
-    std::FILE* fp = std::fopen(log_path.c_str(), "rb");
-    if (!fp) return false;
-    bool found = false;
-    std::string cur;
-    int ch;
-    auto check = [&](const std::string& ln) {
-        const std::string tag = journal_record_tag(ln);
-        if (tag == "C" || tag == "P") found = true;
-    };
-    while (!found && (ch = std::fgetc(fp)) != EOF) {
-        if (ch == '\n') { check(cur); cur.clear(); }
-        else if (ch != '\r') cur.push_back(static_cast<char>(ch));
+static bool log_carries_marker(const std::string& log_path, bool* unreadable = nullptr) {
+    std::error_code ec;
+    if (!std::filesystem::exists(log_path, ec) && !ec) return false;
+    std::vector<std::string> lines;
+    std::string rest;
+    if (!read_log(log_path, lines, rest)) {
+        if (unreadable) *unreadable = true;
+        return true;   // it may
     }
-    if (!found && !cur.empty()) check(cur);
-    std::fclose(fp);
-    return found;
+    lines.push_back(std::move(rest));
+    return std::any_of(lines.begin(), lines.end(), [](const std::string& ln) {
+        const std::string tag = journal_record_tag(ln);
+        return tag == "C" || tag == "P";
+    });
 }
 
 static std::string describe_lock_holder(const std::string& lock_path) {
@@ -936,12 +1012,15 @@ static bool journal_open_impl(int area0, const std::string& table_name,
     // failed was truncated by the next transaction's "wb". Flush our own
     // handle first so the check reads what this area wrote.
     if (j.fp) std::fflush(j.fp);
-    if (log_carries_marker(want)) {
+    if (bool unreadable = false; log_carries_marker(want, &unreadable)) {
         const bool keep_lock = held_here;
         if (!keep_lock) {
             std::string ignored;
             (void)xbase::locks::unlock_path(lock, store_lock_owner(), &ignored);
         }
+        if (unreadable)
+            return journal_refuse_open(j, want, "  It is there and cannot be read, so it may hold a COMMITTED transaction.\n",
+                JournalOpenCause::Io, refusal);
         return journal_refuse_open(j, want,
             "  It holds a COMMITTED transaction that has not been recovered yet (a\n"
             "  commit or prepare marker is on disk). Starting a new transaction would\n"
@@ -991,6 +1070,7 @@ static bool journal_open_impl(int area0, const std::string& table_name,
     j.decided  = false;
     j.commit_marked = false;
     j.unfinished = false;
+    j.torn = false;
     j.chunks_done = 0;
     j.landed.clear();
     j.open = true;
@@ -1048,7 +1128,8 @@ bool journal_note_change(int area0, const ChangeEntry& entry) {
         // no fsync can ever make a NULL token durable under a TBJ1/2 header.
         if (carries_null && !journal_promote_header(j, kJournalVersionNull)) return false;
     }
-    if (std::fwrite(line.data(), 1, line.size(), j.fp) != line.size()) return false;
+    if (j.torn) return false;
+    if (std::fwrite(line.data(), 1, line.size(), j.fp) != line.size()) { j.torn = true; return false; }
     ++j.change_count;
     // Durability is deferred to journal_begin_commit's single fsync.
     return true;
@@ -1082,14 +1163,9 @@ bool journal_truncate_to(int area0, const JournalMark& mark) {
     auto& j = state_store()[area0].journal;
     if (!j.fp || j.prepared || j.decided || j.commit_marked) return false;
     if (j.log_id != mark.log_id) return false;   // the offset is in another log
-    if (std::fflush(j.fp) != 0) return false;
-#ifdef _WIN32
-    if (_chsize_s(_fileno(j.fp), mark.offset) != 0) return false;
-    if (_fseeki64(j.fp, mark.offset, SEEK_SET) != 0) return false;
-#else
-    if (ftruncate(fileno(j.fp), static_cast<off_t>(mark.offset)) != 0) return false;
-    if (fseeko(j.fp, static_cast<off_t>(mark.offset), SEEK_SET) != 0) return false;
-#endif
+    (void)std::fflush(j.fp);   // what cannot be written is cut off here
+    if (!wal_cut(j.fp, mark.offset)) return false;
+    j.torn = false;
     j.change_count = mark.change_count;
     return true;
 }
@@ -1105,7 +1181,7 @@ bool journal_note_insert_base(int area0, std::uint64_t base_rows) {
     for (const auto& [key, recno] : j.landed)
         recs += "L " + std::to_string(key) + " " + std::to_string(recno) + "\n";
     recs += "B " + std::to_string(base_rows) + "\n";
-    return std::fwrite(recs.data(), 1, recs.size(), j.fp) == recs.size();
+    return wal_append(j, recs, false);
 }
 
 // The pieces a write of this row can be cut into, as [from, to) in the record:
@@ -1155,7 +1231,7 @@ bool journal_note_rows_before(xbase::DbArea& area, int area0, std::uint64_t* unr
     }
     if (recs.empty()) return true;
     if (!journal_promote_header(j, kJournalVersionRowCheck)) return false;
-    return std::fwrite(recs.data(), 1, recs.size(), j.fp) == recs.size();
+    return wal_append(j, recs, false);
 }
 
 bool journal_note_waiting(int area0) {
@@ -1168,7 +1244,7 @@ bool journal_note_waiting(int area0) {
     for (auto it = tb.changes.begin(); it != tb.changes.end(); it = tb.changes.upper_bound(it->first))
         rec += " " + std::to_string(it->first);
     rec += "\n";
-    return std::fwrite(rec.data(), 1, rec.size(), j.fp) == rec.size() && wal_durable_sync(j.fp);
+    return wal_append(j, rec, true);
 }
 
 // A COMMIT that stopped after its decision, with its log still open here.
@@ -1177,21 +1253,28 @@ bool journal_note_waiting(int area0) {
 // but the log would still write them again. So the log's owner lock says so, and
 // the lock layer then gives other programs no new lock on the table, and other
 // work areas here neither, until this COMMIT is finished or the program ends.
-// If the lock cannot be taken again, the log has no live owner, which refuses too.
-// Call it while the rows' locks are still held.
+// If the lock's file cannot say it, the rows' locks stay (journal_rows_uncovered).
+// Call it while they are still held.
 void journal_note_unfinished(int area0, bool unfinished) {
     if (!in_range(area0)) return;
     auto& j = state_store()[area0].journal;
     if (!j.fp || !j.owns_log || (!j.commit_marked && !j.prepared) || j.unfinished == unfinished) return;
     j.unfinished = unfinished;
-    xbase::locks::Owner me = store_lock_owner();
-    std::string ignored;
-    (void)xbase::locks::unlock_path(j.lock_path, me, &ignored);
-    if (unfinished) me.member = kUnfinishedMember;
-    // Another program's USE may look at the log in between. It can settle nothing
-    // that this COMMIT still holds locked, and it is done in a moment.
-    for (int i = 0; i < 200 && !xbase::locks::try_lock_path(j.lock_path, me, &ignored); ++i)
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    const bool said = xbase::locks::set_path_lock_member(j.lock_path, store_lock_owner(),
+                                                         unfinished ? kUnfinishedMember : "journal");
+    if (unfinished && !said) j.mute_lock = j.lock_path;
+    else if (!unfinished) j.mute_lock.clear();
+}
+
+bool journal_rows_uncovered(int area0) {
+    if (!in_range(area0)) return false;
+    auto& lock = state_store()[area0].journal.mute_lock;
+    if (lock.empty()) return false;
+    xbase::locks::LockHolder holder;
+    const auto me = store_lock_owner();
+    if (!xbase::locks::path_lock_holder(lock, &holder) || (!holder.owner_id.empty() && holder.owner_id != me.id) ||
+        xbase::locks::set_path_lock_member(lock, me, kUnfinishedMember)) lock.clear();
+    return !lock.empty();
 }
 
 // The COMMIT is done with its log and nothing of it waits here, but the log must
@@ -1240,8 +1323,7 @@ bool journal_begin_commit(int area0) {
     // including for the caller nobody has written yet.
     if (j.prepared) return false;
     const std::string marker = "C " + std::to_string(j.change_count) + "\n";
-    if (std::fwrite(marker.data(), 1, marker.size(), j.fp) != marker.size()) return false;
-    if (!wal_durable_sync(j.fp)) return false;
+    if (!wal_append(j, marker, true)) return false;
     // SET LAST, AFTER THE FSYNC, for the reason `prepared` is.
     j.commit_marked = true;
     return true;
@@ -1317,8 +1399,7 @@ bool journal_begin_prepare(int area0, const std::string& group_key, int members)
 
     const std::string marker =
         "P " + group_key + " " + std::to_string(members) + "\n";
-    if (std::fwrite(marker.data(), 1, marker.size(), j.fp) != marker.size()) return false;
-    if (!wal_durable_sync(j.fp)) return false;
+    if (!wal_append(j, marker, true)) return false;
 
     // SET LAST, AFTER THE FSYNC. `prepared` means a P record is on the platter,
     // not that one was attempted: a failure above leaves the bit clear so the
@@ -1366,8 +1447,7 @@ bool journal_note_chunk_done(int area0, std::uint64_t last_recno) {
     if (!journal_promote_header(j, kJournalVersionChunked)) return false;
     const std::string rec = "K " + std::to_string(j.chunks_done + 1) + " "
                           + std::to_string(last_recno) + "\n";
-    if (std::fwrite(rec.data(), 1, rec.size(), j.fp) != rec.size()) return false;
-    if (!wal_durable_sync(j.fp)) return false;
+    if (!wal_append(j, rec, true)) return false;
     ++j.chunks_done;   // after the fsync, as `prepared` and `commit_marked`
     return true;
 }
@@ -1387,7 +1467,7 @@ bool journal_note_commit(int area0) {
     if (j.fp) { std::fclose(j.fp); j.fp = nullptr; }
     // AIF-178 M1: only the area that OWNS the log deletes it. A refused open
     // leaves j.path naming another session's live log.
-    if (j.owns_log && !j.path.empty()) std::remove(j.path.c_str());
+    if (j.owns_log && !j.path.empty()) remove_log(j.path);
     clear_journal_state(area0);
     return true;
 }
@@ -1447,7 +1527,7 @@ bool journal_note_rollback(int area0) {
     // AIF-178 M1: as journal_note_commit -- never remove a log this area does
     // not own. A refused open leaves j.path naming another session's log, and
     // every teardown path in the tree reaches this function.
-    if (j.owns_log && !j.path.empty()) std::remove(j.path.c_str());
+    if (j.owns_log && !j.path.empty()) remove_log(j.path);
     clear_journal_state(area0);
     return true;
 }
@@ -1500,19 +1580,13 @@ static JournalOnOpen inspect_journal_at(const std::string& dbf_path, const std::
 
 // The caller knows that no live program is writing it.
 static JournalOnOpen read_journal_verdict(const std::string& dbf_path, const std::string& path) {
-    std::FILE* fp = std::fopen(path.c_str(), "rb");
-    if (!fp) return JournalOnOpen::None;
     std::vector<std::string> lines;
-    {
-        std::string cur;
-        int ch;
-        while ((ch = std::fgetc(fp)) != EOF) {
-            if (ch == '\n') { lines.push_back(cur); cur.clear(); }
-            else if (ch != '\r') cur.push_back(static_cast<char>(ch));
-        }
-        if (!cur.empty()) lines.push_back(cur);
+    std::string rest;
+    if (!read_log(path, lines, rest)) {
+        std::error_code ec;
+        return std::filesystem::exists(path, ec) || ec ? JournalOnOpen::NeedsRecovery : JournalOnOpen::None;
     }
-    std::fclose(fp);
+    if (!rest.empty()) lines.push_back(std::move(rest));
     if (lines.empty()) return JournalOnOpen::None;
 
     bool has_commit = false;
@@ -1530,7 +1604,8 @@ static JournalOnOpen read_journal_verdict(const std::string& dbf_path, const std
         std::string tag, key;
         is >> tag >> key;
         // Presumed abort, as recovery reads it: no decision row, nothing applied.
-        if (is && !key.empty() && !dottalk::group::is_committed(key, dbf_path)) return JournalOnOpen::None;
+        if (is && !key.empty() && dottalk::group::decision_of(key, dbf_path) == dottalk::group::Decision::NotFound)
+            return JournalOnOpen::None;
     }
     // Committed (C, or a decided P) -- or a shape recovery refuses (both
     // markers, several P, a malformed P): either way the DBF cannot be trusted.
@@ -1547,10 +1622,9 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
 // refuses every new lock for a write, and asks here whether that is the case.
 namespace {
 
-// A log USE has judged and no later USE can do more about (a newer build's, or
-// one naming a row the table does not have): known to this program, by size and
-// time, it refuses nobody here any more. The table is open and usable, as USE
-// says. A log USE did not judge, because its writer was alive, or could not
+// A log USE has judged and this build can never replay (a newer build's, or a
+// damaged one): known to this program, by size and time, it refuses nobody here
+// any more. The table is open and usable, as USE says. A log USE did not judge, because its writer was alive, or could not
 // finish, because a row was held or a write failed, is never one of them.
 struct LogStamp {
     std::uintmax_t size = 0;
@@ -1576,7 +1650,12 @@ bool interrupted_commit_probe(const std::string& dbf_path, std::string& why) {
     for (auto& s : journal_extra_slots(dbf_path)) logs.push_back(std::move(s));
     for (const auto& log : logs) {
         LogStamp now;
-        if (!stamp_of(log, now)) continue;
+        if (!stamp_of(log, now)) {
+            std::error_code ec;
+            if (!std::filesystem::exists(log, ec) && !ec) continue;
+            why = "table locked (a COMMIT's log cannot be read)";
+            return true;
+        }
         if (const int writer = area_writing_log(log, -1); writer >= 0) {
             if (!state_store()[writer].journal.unfinished || t_committing.count(writer)) continue;
             why = "the COMMIT in work area " + std::to_string(writer) + " is unfinished: finish it there with COMMIT or ROLLBACK";
@@ -1593,6 +1672,10 @@ bool interrupted_commit_probe(const std::string& dbf_path, std::string& why) {
             if (holder.member == kUnfinishedMember) {
                 why = "another program has an unfinished COMMIT on this table: finish it there with COMMIT or ROLLBACK, "
                       "or close that program and open the table again with USE";
+                return true;
+            }
+            if (holder.owner_id.empty()) {   // it can be read in a moment, or nobody can tell whose it is
+                why = "table locked (the owner of a COMMIT's log cannot be read)";
                 return true;
             }
             if (holder.member != kRecoveringMember) continue;   // its writer is alive and holds its rows
@@ -2012,13 +2095,13 @@ static void drop_settled_records(std::vector<std::string>& lines, RecoverStats& 
             if (i > marker) lines[i].clear();
             else if (tag != "I" && is >> n && !new_keys.count(n)) open[n].push_back(i);
         } else if (tag == "K") {
-            std::uint64_t last = 0;
-            is >> n >> last;
-            for (auto at = open.begin(); at != open.end() && at->first <= last;) at = settle(at);
+            std::vector<std::uint64_t> mark;   // <chunk> <last-recno>, looked at before
+            if (!whole_numbers(lines[i], mark) || mark.size() != 2) continue;
+            for (auto at = open.begin(); at != open.end() && at->first <= mark[1];) at = settle(at);
         } else {
-            std::unordered_set<std::uint64_t> waiting;
-            while (is >> n) waiting.insert(n);
-            if (!is.eof()) continue;   // damaged: it may have named more
+            std::vector<std::uint64_t> named;
+            if (!whole_numbers(lines[i], named) || named.empty()) continue;   // damaged: it may have named others
+            const std::unordered_set<std::uint64_t> waiting(named.begin(), named.end());
             for (auto at = open.begin(); at != open.end();)
                 at = waiting.count(at->first) ? std::next(at) : settle(at);
         }
@@ -2090,37 +2173,33 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
         }
     } lock_return{lock};
 
-    std::FILE* fp = std::fopen(path.c_str(), "rb");
-    if (!fp) return false;                       // no log -> nothing to recover
-
-    // Read the whole log into lines (stripping CR/LF).
     std::vector<std::string> lines;
-    {
-        std::string cur;
-        int ch;
-        while ((ch = std::fgetc(fp)) != EOF) {
-            if (ch == '\n') { lines.push_back(cur); cur.clear(); }
-            else if (ch != '\r') cur.push_back(static_cast<char>(ch));
-        }
-        // An L or B written by an earlier recovery that died there: half a number
-        // is a wrong number, and nothing was placed by it yet. Half a W leaves
-        // out rows that still wait, and would call them settled.
-        const bool half_place = !cur.empty() && (cur[0] == 'L' || cur[0] == 'B' || cur[0] == 'W');
-        if (half_place) {
+    std::string rest;
+    if (!read_log(path, lines, rest)) {
+        std::cout << "RECOVER: " << path << " cannot be read; not replayed, not removed.\n";
+        stats.log_kept = true;
+        return false;
+    }
+    if (!rest.empty()) {
+        // THE LAST RECORD HAS NO END: its writer died there. Half a K, L or B
+        // has a wrong number, and half a W leaves out rows that still wait. Every
+        // record is used only after it was made durable whole, so this one may
+        // go. The header and the markers C and P are looked at below as ever.
+        const std::string tag = journal_record_tag(rest);
+        if (lines.empty() || tag == "C" || tag == "P") lines.push_back(std::move(rest));
+        else {
             // Cut off, so that a record added later does not complete it.
             std::error_code ec;
             const auto size = std::filesystem::file_size(path, ec);
-            if (!ec) std::filesystem::resize_file(path, size - cur.size(), ec);
+            if (!ec) std::filesystem::resize_file(path, size - rest.size(), ec);
             if (ec) {
                 std::cout << "RECOVER: " << path << " ends in half a record that cannot be cut off ("
                           << ec.message() << "); not replayed, not removed.\n";
-                std::fclose(fp);
                 stats.log_kept = true;
                 return false;
             }
-        } else if (!cur.empty()) lines.push_back(cur);
+        }
     }
-    std::fclose(fp);
 
     // AN EMPTY LOG IS NOT A VERSION PROBLEM. fopen(path, "wb") creates the file
     // and the header is written immediately after, so a zero-byte .tbj is a
@@ -2129,7 +2208,7 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
     // below would leave an empty file warning on every USE forever, which is a
     // regression this gate would otherwise introduce and this branch removes.
     if (lines.empty()) {
-        std::remove(path.c_str());
+        remove_log(path);
         return false;
     }
 
@@ -2189,7 +2268,7 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
     // log carrying neither was never synced and may end mid-record, which is
     // why no record below is inspected until we are past this line.
     if (!has_commit && prepare_count == 0) {
-        std::remove(path.c_str());               // uncommitted -> discard; DBF untouched
+        remove_log(path);               // uncommitted -> discard; DBF untouched
         return false;
     }
 
@@ -2273,9 +2352,10 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
 
         std::istringstream is(prepare_line);
         std::string tag;
-        long long   members = 0;
+        std::string members;
+        std::uint64_t n = 0;
         is >> tag >> prepare_key >> members;
-        if (!is || prepare_key.empty() || members < 1) {
+        if (!is || prepare_key.empty() || !whole_number(members, n)) {
             judged = true;
             journal_refuse(path,
                 "  its P prepare marker is malformed. The record is"
@@ -2307,12 +2387,39 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
     // guard, and it holds even if the first ever stops being true.
     bool committed = has_commit;
     if (!committed) {
-        committed = dottalk::group::is_committed(prepare_key, area.filename());
+        const auto decision = dottalk::group::decision_of(prepare_key, area.filename());
+        if (decision == dottalk::group::Decision::Unknown) {
+            std::cout << "RECOVER: " << path << " belongs to a group COMMIT, and the list of decided groups"
+                         " (GROUPS.dbf) cannot be read; not replayed, not removed.\n";
+            stats.log_kept = true;
+            return false;
+        }
+        committed = decision == dottalk::group::Decision::Committed;
     }
 
     if (!committed) {
-        std::remove(path.c_str());               // presumed abort -> discard
+        remove_log(path);               // presumed abort -> discard
         return false;
+    }
+
+    // Which row is a record for? Everything up to the last marker was made durable
+    // whole, so a number that is none is damage, and no row is a safe guess.
+    {
+        std::size_t marker = 0;
+        for (std::size_t i = 1; i < lines.size(); ++i)
+            if (const std::string tag = journal_record_tag(lines[i]); tag == "C" || tag == "P") marker = i;
+        for (std::size_t i = 1; i < marker; ++i) {
+            const std::string tag = journal_record_tag(lines[i]);
+            if (tag != "I" && tag != "U" && tag != "D") continue;
+            std::istringstream is(lines[i]);
+            std::string t, recno;
+            std::uint64_t n = 0;
+            is >> t >> recno;
+            if (whole_number(recno, n)) continue;
+            judged = true;
+            journal_refuse(path, "  its " + tag + " record number " + std::to_string(i) + " names no row.\n");
+            return false;
+        }
     }
 
     // Replay I/U/D redo records in append order. Append order == priority order, so
@@ -2342,18 +2449,15 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
             const std::string tag = journal_record_tag(lines[i]);
             if (tag == "I") has_insert_rec = true;
             if (tag != "K") continue;
-            std::istringstream is(lines[i]);
-            std::string t;
-            std::uint64_t chunk = 0, last = 0;
-            is >> t >> chunk >> last;
-            if (!is || chunk == 0 || last == 0) {
+            std::vector<std::uint64_t> mark;
+            if (!whole_numbers(lines[i], mark) || mark.size() != 2) {
                 judged = true;
                 journal_refuse(path, "  its K chunk-done record is malformed. The record is"
                                      " 'K <chunk> <last-recno>'.\n");
                 return false;
             }
             ++k_count;
-            if (last > chunk_done_recno) chunk_done_recno = last;
+            if (mark[1] > chunk_done_recno) chunk_done_recno = mark[1];
         }
         if (k_count > 0 && (!has_commit || prepare_count > 0 || has_insert_rec)) {
             judged = true;
@@ -2383,20 +2487,18 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
         for (std::size_t i = 1; i < lines.size(); ++i) {
             const std::string tag = journal_record_tag(lines[i]);
             if (tag != "B" && tag != "L") continue;
-            std::istringstream is(lines[i]);
-            std::string t;
-            std::uint64_t a = 0, b = 0;
-            is >> t >> a;
-            if (tag == "L") is >> b;
-            if (!is || (tag == "L" && (a == 0 || b == 0))) {
+            std::vector<std::uint64_t> n;
+            const bool empty_table = lines[i] == "B 0";
+            if (empty_table) n = {0};
+            if (!empty_table && (!whole_numbers(lines[i], n) || n.size() != (tag == "L" ? 2u : 1u))) {
                 judged = true;
                 journal_refuse(path, "  its " + tag + " record is malformed. The records are 'B <base-rows>' and"
                                      " 'L <key> <recno>'.\n");
                 return false;
             }
-            if (tag == "L") { noted[a] = b; continue; }
+            if (tag == "L") { noted[n[0]] = n[1]; continue; }
             has_base = true;
-            base = a;
+            base = n[0];
             placed = noted;
         }
         if (has_base) {
@@ -2428,7 +2530,7 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
         std::uint64_t recno = 0;
         std::string hash;
         std::vector<std::string> before;
-        is >> recno;
+        if (!(is >> hash) || !whole_number(hash, recno)) recno = 0;
         while (is >> hash) before.push_back(hash);
         if (recno == 0 || before.empty()) {
             judged = true;
@@ -2642,7 +2744,7 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
     // OI-044: A SKIPPED RECORD IS A COMMITTED ROW THAT DID NOT LAND, AND THE
     // LOG IS THE ONLY EVIDENCE IT EVER EXISTED.
     //
-    // What stood here was `std::remove(path.c_str()); return true;` with no
+    // What stood here was `remove_log(path); return true;` with no
     // count of anything. A replay that skipped every record it carried deleted
     // its log and reported success, indistinguishably from one that applied
     // every record -- measured 2026-09-19, one committed row gone in silence.
@@ -2652,8 +2754,12 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
     // to the larger one. The note over the remove -- "idempotent replay is the
     // property that makes recovery safe" -- is true only while the table has
     // not changed, which is exactly the case a skip reports.
-    const bool nothing_to_wait_for = stats.skipped == 0;
-    if (!nothing_to_wait_for) {
+    //
+    // KEPT WHILE ANOTHER USE CAN STILL PLACE IT (stats.again). A record for a row
+    // this table does not have never will be: replaying that log at every USE
+    // only wrote its other records again, over what anybody changed since
+    // (Codex, board.worklog #3656). Such a log is set aside instead, below.
+    if (stats.again > 0) {
         // What did land, or never will, must not be written again at the next
         // USE over what anybody changes from now on: only these rows wait.
         if (!waiting.empty() && skipped_unchecked == 0) {
@@ -2672,18 +2778,20 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
             }
             if (!noted) ++stats.again;   // what landed would be written again
         }
-        judged = stats.again == 0;
         std::cout << "RECOVER: " << stats.applied << " redo record(s) applied, "
                   << stats.skipped << " NOT PLACED -- " << path << "\n"
                      "  A skipped record is a COMMITTED row that did not land.\n"
                      "  THE LOG IS KEPT so the rows are not lost with it. A replay\n"
-                     "  cannot place a record whose table has changed underneath it;\n"
-                     "  inspect the table and the log rather than re-running USE.\n";
+                     "  could not read or write a row, or somebody holds it. Until a later\n"
+                     "  USE has placed it, nobody can write to this table.\n";
         stats.log_kept = true;
         return true;
     }
 
-    if (stats.conflicts > 0 || stats.unusable > 0) {
+    if (stats.skipped > 0)
+        std::cout << "RECOVER: " << stats.applied << " redo record(s) applied, " << stats.skipped
+                  << " NOT PLACED: this table has no such row.\n";
+    if (stats.conflicts > 0 || stats.unusable > 0 || stats.skipped > 0) {
         stats.set_aside = set_log_aside(path);
         if (stats.set_aside.empty()) {
             std::cout << "  The log could not be renamed and is kept: " << path << "\n";
@@ -2694,7 +2802,7 @@ static bool recover_journal_at(xbase::DbArea& area, const std::string& path, Rec
         return true;
     }
 
-    std::remove(path.c_str());
+    remove_log(path);
     return true;
 }
 

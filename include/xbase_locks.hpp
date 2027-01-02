@@ -149,6 +149,11 @@ enum class PathLockFailure { None, Contended, Io };
 bool try_lock_path(const std::string& lock_path, const Owner& owner,
                    std::string* err = nullptr, PathLockFailure* failure = nullptr);
 bool unlock_path  (const std::string& lock_path, const Owner& owner, std::string* err = nullptr);
+// Says something new of a lock that `owner` holds: its file gets one more
+// member line, and the last one counts. The lock is never away meanwhile, and a
+// reader that stops a release on Windows does not stop this. True only when the
+// file, read back, says it.
+bool set_path_lock_member(const std::string& lock_path, const Owner& owner, const std::string& member);
 // True when the sidecar exists; `out` receives what the file records.
 bool path_lock_holder(const std::string& lock_path, LockHolder* out);
 

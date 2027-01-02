@@ -1293,6 +1293,10 @@ bool interrupted_commit_waits(const DbArea& a, std::string* err) {
         seen = name.rfind(log_prefix, 0) == 0 &&
                name.find_first_not_of("0123456789", log_prefix.size()) == std::string::npos;
     }
+    if (ec) {
+        if (err) *err = "cannot inspect lock directory";
+        return true;
+    }
     return interrupted_commit_refuses(a, seen, err);
 }
 static bool table_has_foreign_record_lock(DbArea& a, const Owner& me, std::string* err, bool* redo_log = nullptr) {
@@ -1952,6 +1956,19 @@ bool unlock_path(const std::string& lock_path, const Owner& me, std::string* err
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (lock_path.empty()) return true;
     return remove_if_owned(lock_path, me, err);
+}
+
+bool set_path_lock_member(const std::string& lock_path, const Owner& me, const std::string& member) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    LockMeta meta;
+    if (lock_path.empty() || member.empty() || !read_lock_meta(lock_path, meta) || !lock_is_mine(meta, me)) return false;
+    {
+        std::ofstream out(lock_path, std::ios::binary | std::ios::app);
+        out << "\nmember=" << member << "\n";
+        out.close();
+        if (!out) return false;
+    }
+    return read_lock_meta(lock_path, meta) && lock_is_mine(meta, me) && meta.member == member;
 }
 
 // WM-12: the stale rule for callers outside this file (INIT's sweep).

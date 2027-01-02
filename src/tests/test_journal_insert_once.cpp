@@ -584,6 +584,14 @@ int main() {
         check("this program in COMMIT", false);
         tt::journal_note_unfinished(3, true);
         check("its unfinished COMMIT", true);
+        {   // Its lock says so to other programs, and was not away for that.
+            xbase::locks::LockHolder said;
+            ++g_cases;
+            if (!xbase::locks::path_lock_holder(lock, &said) || said.member != "journal.unfinished" ||
+                xbase::locks::set_path_lock_member(lock, xbase::locks::new_owner("x"), "x")) {
+                ++g_failures; std::cout << "FAIL  the lock of an unfinished COMMIT: " << said.member << "\n";
+            }
+        }
         {
             const tt::CommittingScope again({3});
             check("the same COMMIT again", false);
@@ -610,6 +618,62 @@ int main() {
         expect("a whole W", t, {"seed", "Y", "Z"});
     }
 
+    // Codex, board.worklog #3656. A list that is no list of numbers settles nothing.
+    for (const std::string& w : std::vector<std::string>{"W 2 18446744073709551616", "W 2 -3", "W 2 +3", "W 2x", "W"}) {
+        Table t = three();
+        t.log(changes(t) + w + "\n");
+        t.recover();
+        expect("a log with " + w, t, {"X", "Y", "Z"});
+    }
+    // Nor does a mark that was cut off: the rows are written again.
+    for (const std::string& k : std::vector<std::string>{"K", "K 1", "K 1 ", "K 1 3", "B 1", "U 3 1 S 1:", "V 1 12"}) {
+        Table t = three();
+        t.log(changes(t) + k);
+        t.recover();
+        expect("a log cut off at " + k, t, {"X", "Y", "Z"});
+    }
+    // A record number that is none: nothing of that log is written, and it is kept.
+    for (const std::string& u : std::vector<std::string>{"U 2x 1 S 1:59", "D -1 1", "U 18446744073709551616 1 S 1:59", "U 0 1 S 1:59", "D"}) {
+        Table t = three();
+        t.log("TBJ6 T\n" + change(1, "X") + u + "\n" + before(t, 1) + "C 2\n");
+        t.recover();
+        expect("a log with " + u, t, {"seed", "b", "c"}, true);
+    }
+    // USE, a change, USE again: a log that names a row the table lacks is done after the first.
+    for (const bool checked : {false, true}) {
+        Table t = three();
+        t.log((checked ? "TBJ6 T\n" : "TBJ4 T\n") + change(1, "X") + change(9, "Y") + (checked ? before(t, 1) + "V 9 0000000000000000\n" : "") + "C 2\n");
+        t.recover();
+        expect_aside("a row the table does not have" + std::string(checked ? "" : ", an older log"), t, {"X", "b", "c"}, true);
+        put(t, 1, "seed");
+        t.recover();
+        expect("the same after a change and another USE", t, {"seed", "b", "c"});
+    }
+
+    {   // What cannot be read has not said that it decided nothing: the log stays, and refuses.
+        Table t = three();
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        const auto refused = [&](const std::string& what) {
+            t.recover();
+            ++g_cases;
+            if (!xbase::locks::try_lock_record(a, 1) && t.has_log()) return;
+            ++g_failures; std::cout << "FAIL  " << what << "\n";
+            xbase::locks::unlock_record(a, 1);
+        };
+        const fs::path log = t.dbf.string() + ".tbj", groups = dir / "sys" / "GROUPS.dbf";
+        fs::create_directory(log);
+        refused("a log that cannot be read");
+        fs::remove(log);
+        spew(groups, "no table");
+        t.log("TBJ2 T\n" + change(1, "X") + "P some:1:1#1 2\n");
+        refused("a group COMMIT whose list of decisions cannot be read");
+        fs::remove(groups);
+        t.recover();
+        expect("the same with no list: never decided", t, {"seed", "b", "c"});
+        a.close();
+    }
+
     // Controls.
     {
         Table t = table();
@@ -634,6 +698,6 @@ int main() {
     std::error_code ec;
     fs::remove_all(dir, ec);
     std::cout << g_cases << " cases, " << g_failures << " failed\n";
-    if (g_cases != 117) { std::cout << "FAIL: 117 cases were expected\n"; return 1; }
+    if (g_cases != 144) { std::cout << "FAIL: 144 cases were expected\n"; return 1; }
     return g_failures == 0 ? 0 : 1;
 }

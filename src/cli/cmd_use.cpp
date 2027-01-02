@@ -1225,12 +1225,14 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
                 cli::cmdout::print_line(
                     "USE: table-buffer journal PARTIALLY replayed (.tbj) -- "
                     + std::to_string(rec.applied) + " applied, "
-                    + std::to_string(rec.skipped) + " not placed; the log was kept.");
+                    + std::to_string(rec.skipped) + " not placed; the log was "
+                    + (rec.log_kept ? "kept." : "set aside."));
             } else if (rec.skipped > 0) {
                 cli::cmdout::print_line(
                     "USE: a committed table-buffer journal (.tbj) was found and NOTHING "
                     "was applied -- " + std::to_string(rec.skipped)
-                    + " redo record(s) could not be placed; the log was kept.");
+                    + " redo record(s) could not be placed; the log was "
+                    + (rec.log_kept ? "kept." : "set aside."));
             }
             // applied == 0 && skipped == 0: a log existed but carried no redo
             // records to place. Nothing was recovered and nothing was lost, so

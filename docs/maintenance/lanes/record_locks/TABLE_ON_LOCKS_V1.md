@@ -129,8 +129,8 @@ itself in a second work area: `SELECT 2`, `USE <table> AGAIN`, `SELECT 1`, `COMM
 Codex's second look (thread 1564, #3576) found four places where that did not hold yet. All four were reproduced on Linux:
 
 - **`USE` while the other program was still in COMMIT** counted as having opened the table, so if that program then died,
-  this one could write beside its log. Only a log that `USE` read to its end and can never finish (a newer build's, or one
-  that names a record the table does not have) stops refusing now. A record somebody holds while `USE` recovers, or a
+  this one could write beside its log. Only a log that this build can never replay (a newer build's, or a damaged one)
+  stops refusing now. A record somebody holds while `USE` recovers, or a
   write that fails, keeps the table closed to writers until a later `USE` finishes it.
 - **A COMMIT that stops halfway in a program that lives on** (the disk refuses a sync or a chunk's mark) gave the locks of
   the written records back, while its log would still write them again. The log's owner file now says `journal.unfinished`:
@@ -155,8 +155,22 @@ Grok's review (#3620) asked two more things:
   be written, because COMMIT looks for all of them, but the refusal came late. Each record looks for all of them now, up
   to 100 waiting records (the usual SET LOCKESCALATE limit). Past that, with the limit raised or off, COMMIT still does.
 
-Not changed: a log of an older build (before TBJ6) that names a record the table does not have is kept, and every later
-`USE` writes its other records again.
+Codex's third look (#3656), and a pass over the rest of that code for the same kinds of fault. All reproduced but the
+last two, which are from reading the code:
+
+- **A log that names a record the table does not have** was kept, and every later `USE` wrote its other records again, over
+  what anybody had changed since. It is set aside as `.tbj.conflict` after the first `USE` now, with a message.
+- **Numbers are read whole.** `-3`, `2x` or a number that is too large no longer counts in any record. A `W` with one settles
+  nothing. A change whose record number is none: nothing of that log is written, and it is kept.
+- **Any last record that was cut off** is ignored, not only `L`, `B` and `W`. Half a `K 1 1000` could make `USE` refuse the
+  whole log, or skip records.
+- **The mark `journal.unfinished`** is added to the owner file instead of replacing it, and read back. So the lock is never
+  away, and a file that Windows will not delete for a moment does not matter. If it cannot be added either, the program
+  keeps the locks of the records it wrote. An owner file that cannot be read refuses, as an unreadable lock always did.
+- **A log, or the list of decided group COMMITs, that cannot be read** was taken for one that decided nothing, and the log was
+  deleted. It is kept now, and writes are refused until it can be read.
+- **A record that could be written only in part** is cut off the log again, or the log takes no more records.
+- **A finished log that cannot be deleted for a moment** is tried again, and emptied if it stays.
 
 Cost, cloud Linux, a table of 1,003 records, medians of eleven, e071d6cc5 against this change: 500 single `REPLACE`
 217.0 -> 215.7 ms; 500 `APPEND` 176.6 -> 174.6 ms; 200 `DELETE` and `RECALL` pairs 96.5 -> 98.4 ms; `REPLACE ALL`
