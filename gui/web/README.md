@@ -69,6 +69,14 @@ browser -> this Next.js server -> `bindings/js` (XWP) -> `x64base_sqld`
 - **Edit, Preferences**, in an app whose menu asks for it, has these choices and the text size in one
   window. Its lines are the rows of `HOUSE_Prefs` (`UIDEF_WEB_PREFS` for a single app; `lib/prefs.js`;
   `dottalkpp/data/apps/README.md`, "Preferences").
+- An app with a region (`UIDEF_WEB_REGION`, `UIDEF_WEB_REGIONS=HOUSE_Regions` for a single app) writes
+  dates, numbers and counts of rows as that region does; `auto` is the first language the browser asks
+  for. The reader's **Region** and **Date format** are the cookies `x64base-web.region` and
+  `x64base-web.date-format` (`lib/region.js`; `dottalkpp/data/apps/README.md`, "Region").
+- An app with a language (`UIDEF_WEB_LANGUAGE` for a single app) says the page's own words in it;
+  `auto` is the first language the browser asks for that there are words in. The reader's **Language** is the
+  cookie `x64base-web.language` (`lib/words.js`; `dottalkpp/data/apps/README.md`, "Language"). Its title, menu,
+  captions and help come from the table that its row names in `Words` (`UIDEF_WEB_WORDS` for a single app).
 - The colors are a theme: the row of `HOUSE_Themes` that the app's row names in `Theme`
   (`dottalkpp/data/apps/README.md`, "Themes"). Help, About this menu names it, and any color
   to fix. With no such table the page has the colors in `app/page.css`.

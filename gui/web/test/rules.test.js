@@ -10,12 +10,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { caption, menuRows, planMenu } from '../lib/menu.js';
+import { LANGUAGES, WORDS } from '../lib/generated_words.js';
 import { applyForType } from '../lib/picture.js';
 import { findScreen, listOf, readScreens, screenRows, sheetOf } from '../lib/screens.js';
 import { readPrefs } from '../lib/prefs.js';
+import { browserCode, countLike, readRegions, styleOf } from '../lib/region.js';
 import { shownText } from '../lib/shown.js';
 import { asWord, askedBy, literal, rowsOf } from '../lib/sql.js';
 import { readTheme } from '../lib/theme.js';
+import { chosenLanguage, speaker } from '../lib/words.js';
+import { wrongWith } from '../lib/rules.js';
 
 const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean);
 
@@ -39,6 +43,28 @@ test('pictures answer as include/cli/picture.hpp does', () => {
     const [value, type, picture, want] = line.split('\t');
     assert.equal(`${applyForType(value, type, picture)}|`, want, line);
   }
+});
+
+test('dates and numbers are written as in the desktop apps, by the cases both answer', () => {
+  const { rows, problems } = readRegions(csv('../../../apps/HOUSE_Regions.csv')), cases = file('./region_cases.txt').filter((line) => !line.startsWith('#'));
+  assert.deepEqual(problems, []);
+  assert.ok(rows.length >= 60 && cases.length >= 50);
+  for (const line of cases) {
+    const [app, computer, person, format, type, picture, value, want] = line.split('\t'), date = type === 'D';
+    const is = shownText(date ? value.replace(/(....)(..)(..)/, '$1-$2-$3') : value, type, picture, date, styleOf(rows, { app, computer, person, format }));
+    assert.equal(`${is}|`.replaceAll('\u00a0', '~'), want, line);
+  }
+});
+
+test('a wrong region is left out, and a browser says its own', () => {
+  const columns = ['Region_ID', 'Ordinal', 'Title', 'Date_Order', 'Date_Mark', 'Decimal_Mark', 'Thousands_Mark'].map((name) => ({ name }));
+  const row = (id, order, mark, decimal, thousands) => [id, 1, '', order, mark, decimal, thousands];
+  const { rows, problems } = readRegions({ columns, rows: [row('de-DE', 'DMY', '.', ',', '.'), row('DE-de', 'DMY', '.', ',', '.'), row('de', 'DMY', '.', ',', '.'),
+    row('de-AT', 'DYM', '.', ',', '.'), row('de-AT', 'DMY', '*', ',', '.'), row('de-AT', 'DMY', '.', ';', '.'), row('de-AT', 'DMY', '.', ',', ',')] });
+  assert.deepEqual([rows.map((r) => r.title), problems.length], [['de-DE'], 6]);
+  assert.match(readRegions({ columns: columns.slice(1), rows: [] }).problems[0], /no column region_id/);
+  assert.deepEqual(['de-AT,de;q=0.9,en;q=0.8', 'fr', '*', '', null].map(browserCode), ['de-AT', 'fr', '', '', '']);
+  assert.deepEqual([5, 999, 1000, 1234567].map((n) => countLike(n, { thousands: '.' })), ['5', '999', '1.000', '1.234.567']);
 });
 
 test('a picture the engine refuses shows the value', () => {
@@ -252,10 +278,34 @@ test('a preference that is wrong is left out, and the reason says what is right'
   assert.match(problems.join(' '), /ROW_SELECTOR: Choices must be value=words.*the values are both, left, none, right; not "left"/);
   const zone = { columns, rows: [row('THEME', ''), row('LIGHT', 'dark=Dark', 'Time_Zone')] };
   assert.deepEqual([readPrefs(zone), readPrefs(zone, ['Time_Zone'])].map((t) => [t.rows.length, t.problems.length]), [[1, 0], [2, 0]]);
+  const both = readPrefs(csv('../../../apps/HOUSE_Prefs.csv'), ['Region']);
+  assert.deepEqual([both.rows.slice(-2).map((r) => [r.id, r.choices.length]), both.problems], [[['REGION', 0], ['DATE_FORMAT', 7]], []]);
   assert.match(readPrefs({ columns: columns.slice(1), rows: [] }).problems[0], /no column pref_id/);
 });
 
 test('a query that a link brings', () => {
   assert.equal(askedBy(`#ask=${encodeURIComponent('SELECT 100%\nFROM a')}`), 'SELECT 100%\nFROM a');
   for (const none of ['', '#', '#rows', '#ask=', '#ask=%E0%A4%A']) assert.equal(askedBy(none), '');
+});
+
+test('the page speaks the language of the reader, the app or the browser, in this order', () => {
+  const codes = Object.keys(LANGUAGES), now = (given) => chosenLanguage(codes, given).now;
+  assert.deepEqual(codes, ['en-US', 'es', 'fr', 'de', 'it', 'pt-BR', 'nl']);
+  assert.equal(now({ app: 'auto', browser: 'sv-SE,de-AT;q=0.9,en;q=0.8' }), 'de');   // the first one there are words in
+  assert.equal(now({ app: 'auto', browser: 'pt-PT' }), 'pt-BR');
+  assert.equal(now({ app: 'auto' }), 'en-US');
+  assert.equal(now({ app: 'fr', browser: 'de' }), 'fr');
+  assert.deepEqual(chosenLanguage(codes, { app: 'fr', person: 'nl' }), { own: 'fr', person: 'nl', now: 'nl' });
+  assert.equal(now({ app: 'fr', person: 'xx' }), 'fr');
+});
+
+test('a text is looked up by its English, and its values stand where the names were', () => {
+  const at = Object.keys(LANGUAGES).indexOf('de'), t = speaker(Object.fromEntries(WORDS.map((row) => [row[0], row[at]])), 'de');
+  assert.equal(t('Cancel'), 'Abbrechen');
+  assert.equal(t('{n} rows', { n: 3 }), '3 Zeilen');
+  assert.equal(t('constructor'), 'constructor');   // a text without a row stays English
+  assert.equal(t("'{value}' is not a number.", { value: '{n}' }), "'{n}' ist keine Zahl.");   // a value is not looked at again
+  const link = { a: 1 };
+  assert.ok(t.parts('The lines of Edit, Preferences are the table {table}.', { table: link }).includes(link));
+  assert.equal(wrongWith({ type: 'N', length: 8, required: true }, '', t), 'Ein Wert ist nötig.');
 });

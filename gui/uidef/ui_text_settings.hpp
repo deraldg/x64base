@@ -35,6 +35,7 @@
 class wxWindow;
 class wxFrame;
 class wxListBox;
+class wxMenuBar;
 
 namespace uidef_text {
 
@@ -42,6 +43,10 @@ namespace uidef_text {
 // every window in it, and add the View menu and its keys (menu = false: the
 // app's own menu calls step() instead, uidef_menu.cpp).
 void install(wxFrame* frame, bool menu = true);
+
+// The place of the View menu, or wxNOT_FOUND: an app's menu table names it in
+// English, and the menu made here has it in the person's language.
+int view_menu(const wxMenuBar* bar);
 
 // What those menu items do: +1 larger, -1 smaller, 0 the system default.
 void step(wxFrame* frame, int by);
@@ -70,7 +75,10 @@ void fit_list(wxListBox* list);
 // light  "light" or "dark"; empty = what the system has
 // lines  lines around every row and column of a list
 // selector  "left", "right", "both" or "none": the row selector of every list; empty = as its screen says
-struct Look { std::string theme, light; bool lines = false; std::string selector; };
+// region  a Region_ID of HOUSE_Regions; empty = the app's own. Only an app with a region reads it
+// date_format  a name of SET DATE, such as GERMAN; empty = as the region
+// language  a code such as de or pt-BR; empty = the app's own. Only an app with a language reads it, when it starts
+struct Look { std::string theme, light; bool lines = false; std::string selector, region, date_format, language; };
 Look read_look();
 void keep_look(const Look& look);
 

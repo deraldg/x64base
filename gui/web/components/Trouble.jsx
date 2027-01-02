@@ -7,13 +7,16 @@
 // owner: member.derald
 // status: experimental
 'use client';
+import { useShell } from './context.js';
 
+/** `what` and `why` come in English. */
 export function Trouble({ what, why }) {
+  const { t } = useShell();
   return (
     <section className="trouble" role="alert">
-      <h1>{what}</h1>
-      <p>{why}</p>
-      <button type="button" onClick={() => location.reload()}>Try again</button>
+      <h1>{t(what)}</h1>
+      <p>{t(why)}</p>
+      <button type="button" onClick={() => location.reload()}>{t('Try again')}</button>
     </section>
   );
 }

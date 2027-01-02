@@ -11,6 +11,7 @@
 // columns: one table, two renderers. No Next.js and no React here.
 
 import { findScreen } from './screens.js';
+import { plain, word } from './words.js';
 
 const ACTIONS = new Set([
   'file.open_table', 'file.exit', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.select_all', 'edit.preferences',
@@ -18,17 +19,17 @@ const ACTIONS = new Set([
   'view.text_larger', 'view.text_smaller', 'view.text_normal',
   'open.screen', 'open.table', 'help.about', 'help.menu', 'dot.run',
 ]);
-const READ_ONLY = 'This web page shows data and does not change it.';
-const NO_SCREENS = 'The database has no table of designed screens, so this one is only in the desktop app.';
-const NO_PREFS = 'The database has no table of preferences that this page can use.';
-const BROWSER = "Use the browser's own Edit menu.";
-const TRY_IT = 'Press Try editing first. You then get a copy of the data that is only yours.';
-const AT_ONCE = 'On this page a change is saved at once, so nothing waits here.';
+const READ_ONLY = word('This web page shows data and does not change it.');
+const NO_SCREENS = word('The database has no table of designed screens, so this one is only in the desktop app.');
+const NO_PREFS = word('The database has no table of preferences that this page can use.');
+const BROWSER = word("Use the browser's own Edit menu.");
+const TRY_IT = word('Press Try editing first. You then get a copy of the data that is only yours.');
+const AT_ONCE = word('On this page a change is saved at once, so nothing waits here.');
 const NOT_HERE = {
   'row.edit': READ_ONLY, 'row.add': READ_ONLY, 'row.delete': READ_ONLY, 'row.commit': READ_ONLY, 'row.rollback': READ_ONLY,
   'edit.cut': BROWSER, 'edit.paste': BROWSER, 'edit.select_all': BROWSER,
-  'file.exit': 'Close the browser tab to leave.',
-  'dot.run': 'This runs a program on your own computer, so it is only in the desktop app.',
+  'file.exit': word('Close the browser tab to leave.'),
+  'dot.run': word('This runs a program on your own computer, so it is only in the desktop app.'),
 };
 
 /** Why an action is gray. `practice` is '' on a page that has no practice copies, 'on' for a visitor who has one. */
@@ -78,8 +79,9 @@ export function menuRows({ columns, rows }) {
  * @param {{ id: string, path: string }[]} screens  the designed screens a target may name
  * @param {string} practice  whether rows can be changed; notHere() has the values
  * @param {boolean} prefs  whether there are lines for the Preferences window (lib/prefs.js)
+ * @param {(english: string, values?: object) => string} t  the reader's words (lib/words.js), for why an item is gray
  */
-export function planMenu(rows, tables, screens = [], practice = '', prefs = false) {
+export function planMenu(rows, tables, screens = [], practice = '', prefs = false, t = plain) {
   const problems = [], byId = new Map(), under = new Map(), placed = new Set();
   const say = (r, what) => problems.push(`${named(r)}: ${what}`);
   for (const r of rows) {
@@ -94,19 +96,19 @@ export function planMenu(rows, tables, screens = [], practice = '', prefs = fals
   const item = (r) => {
     if (r.caption === '-') return { id: r.id, separator: true };
     const it = { id: r.id, ...caption(r.caption), message: r.message, shortcut: BROWSER_KEY.test(r.shortcut) ? '' : r.shortcut, action: r.action, target: r.target };
-    if (!r.action) it.why = 'It has no action, and no row is under it.';
-    else if (!ACTIONS.has(r.action)) it.why = `This app has no action named ${r.action}.`;
+    if (!r.action) it.why = t('It has no action, and no row is under it.');
+    else if (!ACTIONS.has(r.action)) it.why = t('This app has no action named {action}.', { action: r.action });
     else if (r.action === 'open.table') {
       it.target = known.get(r.target.toLowerCase());
-      if (!it.target) it.why = `The database has no table ${r.target}.`;
+      if (!it.target) it.why = t('The database has no table {table}.', { table: r.target });
     } else if (r.action === 'open.screen' && screens.length) {
       it.target = findScreen(screens, r.target)?.id;
-      if (!it.target) it.why = `There is no screen ${r.target}.`;
+      if (!it.target) it.why = t('There is no screen {screen}.', { screen: r.target });
     }
-    else if (r.action === 'edit.preferences' && !prefs) it.why = NO_PREFS;
+    else if (r.action === 'edit.preferences' && !prefs) it.why = t(NO_PREFS);
     if (it.why) say(r, it.why);
-    else if (r.action === 'open.screen' && !screens.length) it.why = NO_SCREENS;
-    else if (notHere(r.action, practice)) it.why = notHere(r.action, practice);   // right in the table, not possible here
+    else if (r.action === 'open.screen' && !screens.length) it.why = t(NO_SCREENS);
+    else if (notHere(r.action, practice)) it.why = t(notHere(r.action, practice));   // right in the table, not possible here
     return it;
   };
   const menu = (r) => {

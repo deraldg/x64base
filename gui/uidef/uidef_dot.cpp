@@ -20,6 +20,7 @@
 
 #include "uidef_data.hpp"
 #include "uidef_grid.hpp"
+#include "uidef_words_wx.hpp"
 #include "uidef_work.hpp"
 
 extern "C" void uidef_host_dress(wxWindow* top);
@@ -28,6 +29,8 @@ namespace uidef::dot {
 namespace {
 
 namespace fs = std::filesystem;
+using uidef::words::tr;
+using uidef::words::trw;
 
 std::string from_env(const char* name) {
     const char* v = std::getenv(name);
@@ -46,7 +49,7 @@ public:
         text->SetName("dot.said");
         text->SetFont(wxFont(wxFontInfo(GetFont().GetPointSize()).Family(wxFONTFAMILY_TELETYPE)));
         all->Add(text, 1, wxEXPAND | wxALL, 10);
-        auto* close = new wxButton(this, wxID_CANCEL, "Close");
+        auto* close = new wxButton(this, wxID_CANCEL, trw("Close"));
         all->Add(close, 0, wxALIGN_RIGHT | wxLEFT | wxRIGHT | wxBOTTOM, 10);
         SetSizerAndFit(all);
         uidef_host_dress(this);
@@ -63,12 +66,12 @@ std::string ask(wxFrame* frame, uidef::data::Provider& data, const Function& f, 
         std::string value;
         char type = 'C';
         if (!uidef::grid::selected_field(frame, name, value, &type))
-            return "Select a row first, in a list that has the field " + name + ".";
+            return tr("Select a row first, in a list that has the field {field}.", {{"field", name}});
         values.push_back(literal(type, value));
-        if (values.back().empty()) return "The field " + name + " of this row cannot be given to the program: " + value;
+        if (values.back().empty()) return tr("The field {field} of this row cannot be given to the program: {value}", {{"field", name}, {"value", value}});
     }
     const std::string engine = from_env("UIDEF_ENGINE"), dbf = from_env("UIDEF_DBF_ROOT"), lmdb = from_env("UIDEF_LMDB_ROOT");
-    if (std::error_code ec; engine.empty() || !fs::is_regular_file(engine, ec)) return "The program that runs Dot is not at " + (engine.empty() ? "(UIDEF_ENGINE is empty)" : engine) + ". Start the app with its launcher.";
+    if (std::error_code ec; engine.empty() || !fs::is_regular_file(engine, ec)) return tr("The program that runs Dot was not found ({file}). Start the app with its launcher.", {{"file", engine.empty() ? "UIDEF_ENGINE" : engine}});
     const fs::path room = fs::absolute(fs::path(lmdb.empty() ? "." : lmdb) / "work");
     std::error_code ec;
     fs::create_directories(room, ec);
@@ -77,7 +80,7 @@ std::string ask(wxFrame* frame, uidef::data::Provider& data, const Function& f, 
     std::ofstream(program, std::ios::binary) << call(f, values);
     std::ofstream to(script, std::ios::binary);
     to << "SET PATH DBF " << dbf << "\nSET PATH INDEXES " << dbf << "\nSET PATH LMDB " << lmdb << "\nDO \"" << program << "\" OUT \"" << out << "\"\n";
-    if (!to.flush()) return "The program could not be written to " + room.string() + ".";
+    if (!to.flush()) return tr("The program could not be written to {file}.", {{"file", room.string()}});
     to.close();
     const auto ran = uidef::work::run_aside(data, {engine, "--script", script});
     if (!ran.why.empty()) return ran.why;
@@ -88,7 +91,7 @@ std::string ask(wxFrame* frame, uidef::data::Provider& data, const Function& f, 
     ok = a.ok;
     std::cout << "uidef_dot: " << f.name << (a.ok ? " done" : " stopped") << ", ended " << ran.code << " after " << ran.ms << " ms" << std::endl;
     uidef::grid::read_all_again();
-    return (a.text.empty() ? "Done.\n" : a.text) + (ran.back.empty() ? "" : "\n" + ran.back);
+    return (!a.text.empty() ? a.text : tr("Done.") + "\n") + (ran.back.empty() ? "" : "\n" + ran.back);
 }
 
 } // namespace
@@ -96,7 +99,7 @@ std::string ask(wxFrame* frame, uidef::data::Provider& data, const Function& f, 
 void run(wxFrame* frame, uidef::data::Provider& data, const std::string& title, const std::string& folder, const std::string& target) {
     const Function f = find(folder, target);
     bool ok = false;
-    const std::string said = f.error.empty() ? ask(frame, data, f, ok) : "Not available: " + f.error;
+    const std::string said = f.error.empty() ? ask(frame, data, f, ok) : tr("Not available: {why}", {{"why", f.error}});
     Said(frame, title, said).ShowModal();
 }
 

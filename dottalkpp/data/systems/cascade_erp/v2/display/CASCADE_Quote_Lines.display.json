@@ -67,6 +67,46 @@
     "caption": "Unit price",
     "domain": "MONEY"
    }
+  },
+  {
+   "name": "List_Price",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "List price",
+    "domain": "MONEY"
+   }
+  },
+  {
+   "name": "Line_Total",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Line total",
+    "domain": "MONEY"
+   }
+  },
+  {
+   "name": "Ready_Days",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Ready days",
+    "domain": "COUNT"
+   }
+  },
+  {
+   "name": "Qty_Taken",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Qty taken",
+    "domain": "QTY"
+   }
   }
  ]
 }

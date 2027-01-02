@@ -40,6 +40,7 @@
 
 #include <wx/colour.h>
 
+#include "cli/picture.hpp"
 #include "uidef_data.hpp"
 
 class wxBookCtrlBase;
@@ -221,9 +222,13 @@ struct ShownField { std::string field, text; };
 std::vector<ShownField> record_text(wxListCtrl* grid, long row);
 
 // A value as a grid cell shows it: trimmed, in the field's stored format; a
-// date without one as YYYY-MM-DD (uidef_date_text.hpp).
+// date without one as set_style() says.
 // d: the field's description, or null for the value as it is.
 std::string shown_text(const cli::fielddisp::FieldDescription* d, const std::string& raw);
+// How dates and numbers are written in every list and form (an app with a region,
+// uidef_region.hpp); YYYY-MM-DD and 1,234.56 until this is called. Reads the lists
+// on screen again. What is stored, and what a person types, does not change.
+void set_style(const cli::picture::Style& style);
 // How many characters that takes at most.
 int shown_width(const cli::fielddisp::FieldDescription& d);
 

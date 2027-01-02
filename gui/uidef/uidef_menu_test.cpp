@@ -16,6 +16,7 @@
 #include "uidef_look.hpp"
 #include "uidef_paint.hpp"
 #include "uidef_paper.hpp"
+#include "uidef_words_wx.hpp"
 #include "ui_text_settings.hpp"
 #include "xbase.hpp"
 
@@ -432,6 +433,64 @@ int main(int argc, char** argv) {
         check(file() == by_key, "the window and the keys keep the same size in the same place");
         prefer("TEXT_SIZE", "Normal");
         check(file() == normal && uidef_text::size() == 0, "and Normal is the keys' normal size");
+
+        // An app with a region: two lines more, and every list writes dates and numbers that way.
+        {
+            cli::fielddisp::FieldDescription day, gpa;
+            day.name = "DOB"; day.type = 'D';
+            gpa.name = "GPA"; gpa.type = 'N';
+            const auto seen = [&] { return uidef::grid::shown_text(&day, "20260405") + " " + uidef::grid::shown_text(&gpa, "3.75"); };
+            check(seen() == "2026-04-05 3.75", "no region: as always: " + seen());
+            uidef::look::regions_from(HOUSE_REGIONS_DBF, "en-GB");
+            uidef::look::preferences_from(HOUSE_PREFS_DBF, {"Region"});
+            check(seen() == "05/04/2026 3.75", "the app's own region: " + seen());
+            check(prefer("REGION") == "Same as the app: United Kingdom (English)" && prefer("DATE_FORMAT") == "Same as the region: 31/12/2026", "nothing picked: both lines say what that is");
+            const std::string none = file();
+            prefer("REGION", "Germany (German): 31.12.2026, 1.234,56");
+            check(seen() == "05.04.2026 3,75" && uidef_text::read_look().region == "de-DE", "the person's region shows at once, and is kept: " + seen());
+            check(prefer("DATE_FORMAT") == "Same as the region: 31.12.2026", "and the date format follows it");
+            prefer("DATE_FORMAT", "American: 12/31/2026");
+            check(seen() == "04/05/2026 3,75" && uidef_text::read_look().date_format == "AMERICAN", "a date format goes before the region: " + seen());
+            uidef::look::regions_from(HOUSE_REGIONS_DBF, "fr-FR");   // the next app
+            check(seen() == "04/05/2026 3,75", "and the next app starts with both: " + seen());
+            uidef::look::regions_from(HOUSE_REGIONS_DBF, "en-GB");
+            prefer("DATE_FORMAT", "Same as the region: 31.12.2026");
+            // One window: another region changes what "Same as the region" says in the line below.
+            wxDialog* window = uidef::look::preferences_window(frame);
+            auto* region = dynamic_cast<wxChoice*>(wxWindow::FindWindowByName("REGION", window));
+            auto* format = dynamic_cast<wxChoice*>(wxWindow::FindWindowByName("DATE_FORMAT", window));
+            region->SetSelection(0);
+            wxCommandEvent e(wxEVT_CHOICE, region->GetId());
+            e.SetEventObject(region);
+            e.SetInt(0);
+            region->GetEventHandler()->ProcessEvent(e);
+            check(format->GetStringSelection() == "Same as the region: 31/12/2026", "the open window says the new date: " + std::string(format->GetStringSelection().utf8_str()));
+            delete window;
+            check(seen() == "05/04/2026 3.75" && file() == none, "and both can be put back: " + seen());
+        }
+
+        // An app with a language: one line more, and the shared words in it from the next start.
+        {
+            uidef::look::preferences_from(HOUSE_PREFS_DBF, {"Language"});
+            uidef::look::language_from("fr");
+            const auto line = [](const char* unset, const char* name) { return uidef::words::trw(unset) + ": " + wxString::FromUTF8(name); };
+            check(uidef::words::tr("Cancel") == "Annuler" && uidef::words::tr("no row for this") == "no row for this", "the app's own language; a text without a row stays English");
+            check(uidef::words::tr("{n} rows", {{"n", "3"}}) == "3 lignes", "a value stands where its name was");
+            check(prefer("LANGUAGE") == line("Same as the app", "Fran\303\247ais") && prefer("LIGHT") == uidef::words::trw("System default"), "the window is in that language");
+            wxDialog* window = uidef::look::preferences_window(frame);
+            auto* close = window ? wxWindow::FindWindowById(wxID_CLOSE, window) : nullptr;
+            check(window && window->GetTitle() == uidef::words::trw("Preferences") && close && close->GetLabel() == "Fermer", "its title and its button too");
+            delete window;
+            const std::string none = file();
+            prefer("LANGUAGE", "Deutsch");
+            check(uidef_text::read_look().language == "de" && uidef::words::tr("Cancel") == "Annuler", "the pick is kept, and shows at the next start");
+            uidef::look::language_from("fr");
+            check(uidef::words::tr("Cancel") == "Abbrechen", "the next app speaks it");
+            prefer("LANGUAGE", line("Same as the app", "Fran\303\247ais"));
+            check(file() == none, "and it can be put back");
+            uidef::look::language_from("xx");
+            check(uidef::words::tr("Cancel") == "Cancel", "a language without words is English");
+        }
         frame->Destroy();
         other->Destroy();
     }

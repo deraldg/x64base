@@ -1,0 +1,7 @@
+* Builds HOUSE_Regions.dbf, how each region writes dates and numbers, one row each, from
+* the two files beside it: the schema and the rows. house_regions.mjs writes the rows
+* from Unicode's locale data.
+* Run from the data root after changing either one:
+*   DOTSCRIPT apps/house_regions.dts
+* What the columns mean: README.md, "Language, region and time zone".
+DDL CREATE DBF X64 ../apps/HOUSE_Regions.dbf FROM ../apps/HOUSE_Regions.schema.json OVERWRITE SEED CSV ../apps/HOUSE_Regions.csv

@@ -1,0 +1,751 @@
+English,Language,Translation,Source
+My Community College,es,Mi universidad local,machine
+My Community College,fr,Mon université locale,machine
+My Community College,de,Mein Community College,machine
+My Community College,it,La mia università locale,machine
+My Community College,pt-BR,Minha faculdade comunitária,machine
+My Community College,nl,Mijn hogeschool,machine
+"A small student database: people, courses and enrollments. This app is rows in tables; it has no program of its own.",es,"Una pequeña base de datos de estudiantes: personas, asignaturas e inscripciones. Esta aplicación son filas en tablas; no tiene un programa propio.",machine
+"A small student database: people, courses and enrollments. This app is rows in tables; it has no program of its own.",fr,"Une petite base de données d'étudiants: personnes, cours et inscriptions. Cette application est faite de lignes dans des tables; elle n'a pas de programme à elle.",machine
+"A small student database: people, courses and enrollments. This app is rows in tables; it has no program of its own.",de,"Eine kleine Datenbank für Studierende: Personen, Kurse und Einschreibungen. Diese App besteht aus Zeilen in Tabellen; sie hat kein eigenes Programm.",machine
+"A small student database: people, courses and enrollments. This app is rows in tables; it has no program of its own.",it,"Un piccolo database di studenti: persone, corsi e iscrizioni. Questa app è fatta di righe in tabelle; non ha un programma suo.",machine
+"A small student database: people, courses and enrollments. This app is rows in tables; it has no program of its own.",pt-BR,"Um pequeno banco de dados de alunos: pessoas, disciplinas e matrículas. Este aplicativo são linhas em tabelas; não tem um programa próprio.",machine
+"A small student database: people, courses and enrollments. This app is rows in tables; it has no program of its own.",nl,"Een kleine database van studenten: personen, vakken en inschrijvingen. Deze app bestaat uit rijen in tabellen en heeft geen eigen programma.",machine
+&File,es,&Archivo,machine
+&File,fr,&Fichier,machine
+&File,de,&Datei,machine
+&File,it,&File,machine
+&File,pt-BR,&Arquivo,machine
+&File,nl,&Bestand,machine
+&Edit,es,&Edición,machine
+&Edit,fr,É&dition,machine
+&Edit,de,&Bearbeiten,machine
+&Edit,it,&Modifica,machine
+&Edit,pt-BR,&Editar,machine
+&Edit,nl,Be&werken,machine
+&View,es,&Ver,machine
+&View,fr,&Affichage,machine
+&View,de,&Ansicht,machine
+&View,it,&Visualizza,machine
+&View,pt-BR,E&xibir,machine
+&View,nl,Bee&ld,machine
+&Help,es,A&yuda,machine
+&Help,fr,A&ide,machine
+&Help,de,&Hilfe,machine
+&Help,it,&Aiuto,machine
+&Help,pt-BR,Aj&uda,machine
+&Help,nl,&Help,machine
+&College,es,&Universidad,machine
+&College,fr,&Université,machine
+&College,de,&College,machine
+&College,it,&Università,machine
+&College,pt-BR,&Faculdade,machine
+&College,nl,Hoge&school,machine
+&Open table...,es,&Abrir tabla...,machine
+&Open table...,fr,&Ouvrir une table...,machine
+&Open table...,de,Tabelle ö&ffnen...,machine
+&Open table...,it,&Apri tabella...,machine
+&Open table...,pt-BR,&Abrir tabela...,machine
+&Open table...,nl,Tabel &openen...,machine
+Open any table in the database,es,Abrir cualquier tabla de la base de datos,machine
+Open any table in the database,fr,Ouvrir n'importe quelle table de la base de données,machine
+Open any table in the database,de,Eine beliebige Tabelle der Datenbank öffnen,machine
+Open any table in the database,it,Apre una tabella qualsiasi del database,machine
+Open any table in the database,pt-BR,Abrir qualquer tabela do banco de dados,machine
+Open any table in the database,nl,Een willekeurige tabel van de database openen,machine
+&Commit edits,es,&Confirmar cambios,machine
+&Commit edits,fr,&Valider les modifications,machine
+&Commit edits,de,Änderungen übe&rnehmen,machine
+&Commit edits,it,&Conferma modifiche,machine
+&Commit edits,pt-BR,&Confirmar alterações,machine
+&Commit edits,nl,Wijzigingen &vastleggen,machine
+Write the changes you made in this list,es,Escribir los cambios que hizo en esta lista,machine
+Write the changes you made in this list,fr,Écrire les modifications que vous avez faites dans cette liste,machine
+Write the changes you made in this list,de,"Die Änderungen schreiben, die Sie in dieser Liste gemacht haben",machine
+Write the changes you made in this list,it,Scrive le modifiche che hai fatto in questo elenco,machine
+Write the changes you made in this list,pt-BR,Gravar as alterações que você fez nesta lista,machine
+Write the changes you made in this list,nl,De wijzigingen wegschrijven die u in deze lijst hebt gemaakt,machine
+&Roll back edits,es,&Revertir cambios,machine
+&Roll back edits,fr,&Annuler les modifications,machine
+&Roll back edits,de,Änderungen &zurücknehmen,machine
+&Roll back edits,it,A&nnulla modifiche,machine
+&Roll back edits,pt-BR,&Reverter alterações,machine
+&Roll back edits,nl,Wijzigingen &terugdraaien,machine
+Drop the changes you made in this list,es,Descartar los cambios que hizo en esta lista,machine
+Drop the changes you made in this list,fr,Abandonner les modifications que vous avez faites dans cette liste,machine
+Drop the changes you made in this list,de,"Die Änderungen verwerfen, die Sie in dieser Liste gemacht haben",machine
+Drop the changes you made in this list,it,Scarta le modifiche che hai fatto in questo elenco,machine
+Drop the changes you made in this list,pt-BR,Descartar as alterações que você fez nesta lista,machine
+Drop the changes you made in this list,nl,De wijzigingen laten vervallen die u in deze lijst hebt gemaakt,machine
+E&xit,es,&Salir,machine
+E&xit,fr,&Quitter,machine
+E&xit,de,&Beenden,machine
+E&xit,it,&Esci,machine
+E&xit,pt-BR,&Sair,machine
+E&xit,nl,&Afsluiten,machine
+Close the app,es,Cerrar la aplicación,machine
+Close the app,fr,Fermer l'application,machine
+Close the app,de,Die App schließen,machine
+Close the app,it,Chiude l'app,machine
+Close the app,pt-BR,Fechar o aplicativo,machine
+Close the app,nl,De app sluiten,machine
+&Copy row,es,&Copiar fila,machine
+&Copy row,fr,&Copier la ligne,machine
+&Copy row,de,Zeile &kopieren,machine
+&Copy row,it,&Copia riga,machine
+&Copy row,pt-BR,&Copiar linha,machine
+&Copy row,nl,Rij &kopiëren,machine
+Copy the selected row to the clipboard,es,Copiar la fila seleccionada al portapapeles,machine
+Copy the selected row to the clipboard,fr,Copier la ligne sélectionnée dans le presse-papiers,machine
+Copy the selected row to the clipboard,de,Die ausgewählte Zeile in die Zwischenablage kopieren,machine
+Copy the selected row to the clipboard,it,Copia la riga selezionata negli appunti,machine
+Copy the selected row to the clipboard,pt-BR,Copiar a linha selecionada para a área de transferência,machine
+Copy the selected row to the clipboard,nl,De gekozen rij naar het klembord kopiëren,machine
+&Edit value...,es,&Modificar valor...,machine
+&Edit value...,fr,&Modifier la valeur...,machine
+&Edit value...,de,Wert &bearbeiten...,machine
+&Edit value...,it,&Modifica valore...,machine
+&Edit value...,pt-BR,&Editar valor...,machine
+&Edit value...,nl,&Waarde bewerken...,machine
+Change one value in the selected row (F2),es,Cambiar un valor de la fila seleccionada (F2),machine
+Change one value in the selected row (F2),fr,Modifier une valeur de la ligne sélectionnée (F2),machine
+Change one value in the selected row (F2),de,Einen Wert der ausgewählten Zeile ändern (F2),machine
+Change one value in the selected row (F2),it,Cambia un valore della riga selezionata (F2),machine
+Change one value in the selected row (F2),pt-BR,Alterar um valor da linha selecionada (F2),machine
+Change one value in the selected row (F2),nl,Eén waarde in de gekozen rij wijzigen (F2),machine
+&Add row...,es,&Añadir fila...,machine
+&Add row...,fr,&Ajouter une ligne...,machine
+&Add row...,de,Zeile &hinzufügen...,machine
+&Add row...,it,&Aggiungi riga...,machine
+&Add row...,pt-BR,&Adicionar linha...,machine
+&Add row...,nl,Rij &toevoegen...,machine
+Add a row to this list,es,Añadir una fila a esta lista,machine
+Add a row to this list,fr,Ajouter une ligne à cette liste,machine
+Add a row to this list,de,Dieser Liste eine Zeile hinzufügen,machine
+Add a row to this list,it,Aggiunge una riga a questo elenco,machine
+Add a row to this list,pt-BR,Adicionar uma linha a esta lista,machine
+Add a row to this list,nl,Een rij aan deze lijst toevoegen,machine
+&Delete row...,es,&Eliminar fila...,machine
+&Delete row...,fr,&Supprimer la ligne...,machine
+&Delete row...,de,Zeile &löschen...,machine
+&Delete row...,it,&Elimina riga...,machine
+&Delete row...,pt-BR,E&xcluir linha...,machine
+&Delete row...,nl,Rij &verwijderen...,machine
+Delete the selected row (Delete),es,Eliminar la fila seleccionada (Supr),machine
+Delete the selected row (Delete),fr,Supprimer la ligne sélectionnée (Suppr),machine
+Delete the selected row (Delete),de,Die ausgewählte Zeile löschen (Entf),machine
+Delete the selected row (Delete),it,Elimina la riga selezionata (Canc),machine
+Delete the selected row (Delete),pt-BR,Excluir a linha selecionada (Delete),machine
+Delete the selected row (Delete),nl,De gekozen rij verwijderen (Delete),machine
+&Preferences...,es,&Preferencias...,machine
+&Preferences...,fr,&Préférences...,machine
+&Preferences...,de,&Einstellungen...,machine
+&Preferences...,it,&Preferenze...,machine
+&Preferences...,pt-BR,&Preferências...,machine
+&Preferences...,nl,V&oorkeuren...,machine
+Text size and colors: how this app looks to you,es,Tamaño del texto y colores: cómo ve usted esta aplicación,machine
+Text size and colors: how this app looks to you,fr,Taille du texte et couleurs: l'aspect de cette application pour vous,machine
+Text size and colors: how this app looks to you,de,Textgröße und Farben: wie diese App für Sie aussieht,machine
+Text size and colors: how this app looks to you,it,Dimensione del testo e colori: come vedi questa app,machine
+Text size and colors: how this app looks to you,pt-BR,Tamanho do texto e cores: como você vê este aplicativo,machine
+Text size and colors: how this app looks to you,nl,Tekstgrootte en kleuren: hoe deze app er voor u uitziet,machine
+&Larger text,es,Texto más &grande,machine
+&Larger text,fr,Texte plus &grand,machine
+&Larger text,de,&Größere Schrift,machine
+&Larger text,it,Testo più &grande,machine
+&Larger text,pt-BR,Texto &maior,machine
+&Larger text,nl,&Grotere tekst,machine
+Make the letters larger,es,Agrandar las letras,machine
+Make the letters larger,fr,Agrandir les lettres,machine
+Make the letters larger,de,Die Schrift vergrößern,machine
+Make the letters larger,it,Ingrandisce le lettere,machine
+Make the letters larger,pt-BR,Aumentar as letras,machine
+Make the letters larger,nl,De letters groter maken,machine
+&Smaller text,es,Texto más &pequeño,machine
+&Smaller text,fr,Texte plus &petit,machine
+&Smaller text,de,&Kleinere Schrift,machine
+&Smaller text,it,Testo più &piccolo,machine
+&Smaller text,pt-BR,Texto m&enor,machine
+&Smaller text,nl,Kle&inere tekst,machine
+Make the letters smaller,es,Reducir las letras,machine
+Make the letters smaller,fr,Réduire les lettres,machine
+Make the letters smaller,de,Die Schrift verkleinern,machine
+Make the letters smaller,it,Rimpicciolisce le lettere,machine
+Make the letters smaller,pt-BR,Diminuir as letras,machine
+Make the letters smaller,nl,De letters kleiner maken,machine
+&Normal text size,es,Tamaño de texto &normal,machine
+&Normal text size,fr,Taille de texte &normale,machine
+&Normal text size,de,&Normale Schriftgröße,machine
+&Normal text size,it,Dimensione &normale del testo,machine
+&Normal text size,pt-BR,Tamanho de texto &normal,machine
+&Normal text size,nl,&Normale tekstgrootte,machine
+Back to the computer's own size,es,Volver al tamaño propio del equipo,machine
+Back to the computer's own size,fr,Revenir à la taille de l'ordinateur,machine
+Back to the computer's own size,de,Zurück zur Größe dieses Computers,machine
+Back to the computer's own size,it,Torna alla dimensione del computer,machine
+Back to the computer's own size,pt-BR,Voltar ao tamanho do próprio computador,machine
+Back to the computer's own size,nl,Terug naar de grootte van de computer zelf,machine
+About this &menu,es,Acerca de este &menú,machine
+About this &menu,fr,À propos de ce &menu,machine
+About this &menu,de,Über dieses &Menü,machine
+About this &menu,it,Informazioni su questo &menu,machine
+About this &menu,pt-BR,Sobre este &menu,machine
+About this &menu,nl,Over dit &menu,machine
+Where this menu is kept and how to change it,es,Dónde se guarda este menú y cómo cambiarlo,machine
+Where this menu is kept and how to change it,fr,Où ce menu est conservé et comment le modifier,machine
+Where this menu is kept and how to change it,de,Wo dieses Menü gespeichert ist und wie man es ändert,machine
+Where this menu is kept and how to change it,it,Dove si trova questo menu e come cambiarlo,machine
+Where this menu is kept and how to change it,pt-BR,Onde este menu fica guardado e como alterá-lo,machine
+Where this menu is kept and how to change it,nl,Waar dit menu wordt bewaard en hoe u het wijzigt,machine
+&About this app,es,&Acerca de esta aplicación,machine
+&About this app,fr,À propos de cette &application,machine
+&About this app,de,Über diese &App,machine
+&About this app,it,Informazioni su questa &app,machine
+&About this app,pt-BR,&Sobre este aplicativo,machine
+&About this app,nl,&Over deze app,machine
+What this app is and the version of the engine,es,Qué es esta aplicación y la versión del motor,machine
+What this app is and the version of the engine,fr,Ce qu'est cette application et la version du moteur,machine
+What this app is and the version of the engine,de,Was diese App ist und die Version der Engine,machine
+What this app is and the version of the engine,it,Che cos'è questa app e la versione del motore,machine
+What this app is and the version of the engine,pt-BR,O que é este aplicativo e a versão do mecanismo,machine
+What this app is and the version of the engine,nl,Wat deze app is en de versie van de engine,machine
+&Students,es,&Estudiantes,machine
+&Students,fr,É&tudiants,machine
+&Students,de,&Studierende,machine
+&Students,it,&Studenti,machine
+&Students,pt-BR,&Alunos,machine
+&Students,nl,&Studenten,machine
+Everyone who studies here,es,Todas las personas que estudian aquí,machine
+Everyone who studies here,fr,Toutes les personnes qui étudient ici,machine
+Everyone who studies here,de,"Alle, die hier studieren",machine
+Everyone who studies here,it,Tutti quelli che studiano qui,machine
+Everyone who studies here,pt-BR,Todos os que estudam aqui,machine
+Everyone who studies here,nl,Iedereen die hier studeert,machine
+&Teachers,es,&Profesores,machine
+&Teachers,fr,&Enseignants,machine
+&Teachers,de,&Lehrkräfte,machine
+&Teachers,it,&Docenti,machine
+&Teachers,pt-BR,&Professores,machine
+&Teachers,nl,&Docenten,machine
+Everyone who teaches here,es,Todas las personas que enseñan aquí,machine
+Everyone who teaches here,fr,Toutes les personnes qui enseignent ici,machine
+Everyone who teaches here,de,"Alle, die hier unterrichten",machine
+Everyone who teaches here,it,Tutti quelli che insegnano qui,machine
+Everyone who teaches here,pt-BR,Todos os que ensinam aqui,machine
+Everyone who teaches here,nl,Iedereen die hier lesgeeft,machine
+&Courses,es,&Asignaturas,machine
+&Courses,fr,&Cours,machine
+&Courses,de,&Kurse,machine
+&Courses,it,&Corsi,machine
+&Courses,pt-BR,&Disciplinas,machine
+&Courses,nl,&Vakken,machine
+What is taught,es,Lo que se enseña,machine
+What is taught,fr,Ce qui est enseigné,machine
+What is taught,de,Was unterrichtet wird,machine
+What is taught,it,Che cosa si insegna,machine
+What is taught,pt-BR,O que é ensinado,machine
+What is taught,nl,Wat er wordt onderwezen,machine
+C&lasses,es,&Clases,machine
+C&lasses,fr,C&lasses,machine
+C&lasses,de,Kl&assen,machine
+C&lasses,it,C&lassi,machine
+C&lasses,pt-BR,&Turmas,machine
+C&lasses,nl,&Klassen,machine
+"A course in one term, with its room and teacher",es,"Una asignatura en un periodo, con su aula y su profesor",machine
+"A course in one term, with its room and teacher",fr,"Un cours sur une période, avec sa salle et son enseignant",machine
+"A course in one term, with its room and teacher",de,"Ein Kurs in einem Semester, mit Raum und Lehrkraft",machine
+"A course in one term, with its room and teacher",it,"Un corso in un periodo, con la sua aula e il suo docente",machine
+"A course in one term, with its room and teacher",pt-BR,"Uma disciplina em um período, com sua sala e seu professor",machine
+"A course in one term, with its room and teacher",nl,"Een vak in één periode, met lokaal en docent",machine
+&Enrollments,es,&Inscripciones,machine
+&Enrollments,fr,&Inscriptions,machine
+&Enrollments,de,&Einschreibungen,machine
+&Enrollments,it,&Iscrizioni,machine
+&Enrollments,pt-BR,&Matrículas,machine
+&Enrollments,nl,&Inschrijvingen,machine
+"Who is in which class, with the grade",es,"Quién está en cada clase, con la nota",machine
+"Who is in which class, with the grade",fr,"Qui est dans quelle classe, avec la note",machine
+"Who is in which class, with the grade",de,"Wer in welcher Klasse ist, mit der Note",machine
+"Who is in which class, with the grade",it,"Chi è in quale classe, con il voto",machine
+"Who is in which class, with the grade",pt-BR,"Quem está em cada turma, com a nota",machine
+"Who is in which class, with the grade",nl,"Wie in welke klas zit, met het cijfer",machine
+&More lists,es,&Más listas,machine
+&More lists,fr,&Autres listes,machine
+&More lists,de,&Weitere Listen,machine
+&More lists,it,&Altri elenchi,machine
+&More lists,pt-BR,Mais &listas,machine
+&More lists,nl,&Meer lijsten,machine
+Terms and majors and departments and rooms,es,"Periodos, especialidades, departamentos y aulas",machine
+Terms and majors and departments and rooms,fr,"Périodes, spécialités, départements et salles",machine
+Terms and majors and departments and rooms,de,"Semester, Hauptfächer, Abteilungen und Räume",machine
+Terms and majors and departments and rooms,it,"Periodi, indirizzi di studio, dipartimenti e aule",machine
+Terms and majors and departments and rooms,pt-BR,"Períodos, especializações, departamentos e salas",machine
+Terms and majors and departments and rooms,nl,"Perioden, hoofdvakken, afdelingen en lokalen",machine
+&Terms,es,&Periodos,machine
+&Terms,fr,&Périodes,machine
+&Terms,de,&Semester,machine
+&Terms,it,&Periodi,machine
+&Terms,pt-BR,&Períodos,machine
+&Terms,nl,&Perioden,machine
+When each term starts and ends,es,Cuándo empieza y termina cada periodo,machine
+When each term starts and ends,fr,Quand chaque période commence et se termine,machine
+When each term starts and ends,de,Wann jedes Semester beginnt und endet,machine
+When each term starts and ends,it,Quando inizia e finisce ogni periodo,machine
+When each term starts and ends,pt-BR,Quando cada período começa e termina,machine
+When each term starts and ends,nl,Wanneer elke periode begint en eindigt,machine
+&Majors,es,&Especialidades,machine
+&Majors,fr,&Spécialités,machine
+&Majors,de,&Hauptfächer,machine
+&Majors,it,&Indirizzi di studio,machine
+&Majors,pt-BR,&Especializações,machine
+&Majors,nl,&Hoofdvakken,machine
+What a student can major in,es,Las especialidades que puede elegir un estudiante,machine
+What a student can major in,fr,Les spécialités qu'un étudiant peut choisir,machine
+What a student can major in,de,Welche Hauptfächer man studieren kann,machine
+What a student can major in,it,Gli indirizzi che uno studente può scegliere,machine
+What a student can major in,pt-BR,As especializações que um aluno pode escolher,machine
+What a student can major in,nl,Welke hoofdvakken een student kan kiezen,machine
+&Declared majors,es,Especialidades &declaradas,machine
+&Declared majors,fr,Spécialités &déclarées,machine
+&Declared majors,de,&Gewählte Hauptfächer,machine
+&Declared majors,it,Indirizzi &dichiarati,machine
+&Declared majors,pt-BR,Especializações &declaradas,machine
+&Declared majors,nl,&Gekozen hoofdvakken,machine
+Which student declared which major,es,Qué estudiante declaró qué especialidad,machine
+Which student declared which major,fr,Quel étudiant a déclaré quelle spécialité,machine
+Which student declared which major,de,Wer welches Hauptfach gewählt hat,machine
+Which student declared which major,it,Quale studente ha dichiarato quale indirizzo,machine
+Which student declared which major,pt-BR,Qual aluno declarou qual especialização,machine
+Which student declared which major,nl,Welke student welk hoofdvak heeft gekozen,machine
+De&partments,es,Depar&tamentos,machine
+De&partments,fr,Dépar&tements,machine
+De&partments,de,&Abteilungen,machine
+De&partments,it,Dipar&timenti,machine
+De&partments,pt-BR,Depar&tamentos,machine
+De&partments,nl,&Afdelingen,machine
+The departments,es,Los departamentos,machine
+The departments,fr,Les départements,machine
+The departments,de,Die Abteilungen,machine
+The departments,it,I dipartimenti,machine
+The departments,pt-BR,Os departamentos,machine
+The departments,nl,De afdelingen,machine
+&Buildings,es,Ed&ificios,machine
+&Buildings,fr,&Bâtiments,machine
+&Buildings,de,Ge&bäude,machine
+&Buildings,it,&Edifici,machine
+&Buildings,pt-BR,P&rédios,machine
+&Buildings,nl,Ge&bouwen,machine
+The buildings,es,Los edificios,machine
+The buildings,fr,Les bâtiments,machine
+The buildings,de,Die Gebäude,machine
+The buildings,it,Gli edifici,machine
+The buildings,pt-BR,Os prédios,machine
+The buildings,nl,De gebouwen,machine
+&Rooms,es,&Aulas,machine
+&Rooms,fr,Sa&lles,machine
+&Rooms,de,&Räume,machine
+&Rooms,it,&Aule,machine
+&Rooms,pt-BR,&Salas,machine
+&Rooms,nl,&Lokalen,machine
+The rooms and how many people fit,es,Las aulas y cuántas personas caben,machine
+The rooms and how many people fit,fr,Les salles et le nombre de places,machine
+The rooms and how many people fit,de,Die Räume und wie viele Personen hineinpassen,machine
+The rooms and how many people fit,it,Le aule e quante persone ci stanno,machine
+The rooms and how many people fit,pt-BR,As salas e quantas pessoas cabem,machine
+The rooms and how many people fit,nl,De lokalen en hoeveel mensen erin passen,machine
+Teaching &assignments,es,Asi&gnaciones docentes,machine
+Teaching &assignments,fr,&Affectations des enseignants,machine
+Teaching &assignments,de,&Lehraufträge,machine
+Teaching &assignments,it,I&ncarichi di insegnamento,machine
+Teaching &assignments,pt-BR,&Atribuições de aulas,machine
+Teaching &assignments,nl,L&estoewijzingen,machine
+Which teacher has which class,es,Qué profesor tiene qué clase,machine
+Which teacher has which class,fr,Quel enseignant a quelle classe,machine
+Which teacher has which class,de,Welche Lehrkraft welche Klasse hat,machine
+Which teacher has which class,it,Quale docente ha quale classe,machine
+Which teacher has which class,pt-BR,Qual professor tem qual turma,machine
+Which teacher has which class,nl,Welke docent welke klas heeft,machine
+Building number,es,Número de edificio,machine
+Building number,fr,Numéro du bâtiment,machine
+Building number,de,Gebäudenummer,machine
+Building number,it,Numero dell'edificio,machine
+Building number,pt-BR,Número do prédio,machine
+Building number,nl,Gebouwnummer,machine
+Made when the row is saved,es,Se crea al guardar la fila,machine
+Made when the row is saved,fr,Créé quand la ligne est enregistrée,machine
+Made when the row is saved,de,Wird beim Speichern der Zeile erzeugt,machine
+Made when the row is saved,it,Creato quando la riga viene salvata,machine
+Made when the row is saved,pt-BR,Criado quando a linha é salva,machine
+Made when the row is saved,nl,Wordt gemaakt als de rij wordt opgeslagen,machine
+Building code,es,Código de edificio,machine
+Building code,fr,Code du bâtiment,machine
+Building code,de,Gebäudekürzel,machine
+Building code,it,Codice dell'edificio,machine
+Building code,pt-BR,Código do prédio,machine
+Building code,nl,Gebouwcode,machine
+Building,es,Edificio,machine
+Building,fr,Bâtiment,machine
+Building,de,Gebäude,machine
+Building,it,Edificio,machine
+Building,pt-BR,Prédio,machine
+Building,nl,Gebouw,machine
+Class number,es,Número de clase,machine
+Class number,fr,Numéro de la classe,machine
+Class number,de,Klassennummer,machine
+Class number,it,Numero della classe,machine
+Class number,pt-BR,Número da turma,machine
+Class number,nl,Klasnummer,machine
+Class ID,es,ID de clase,machine
+Class ID,fr,ID de la classe,machine
+Class ID,de,Klassen-ID,machine
+Class ID,it,ID della classe,machine
+Class ID,pt-BR,ID da turma,machine
+Class ID,nl,Klas-ID,machine
+"The term, the course and the section",es,"El periodo, la asignatura y el grupo",machine
+"The term, the course and the section",fr,"La période, le cours et le groupe",machine
+"The term, the course and the section",de,"Das Semester, der Kurs und die Gruppe",machine
+"The term, the course and the section",it,"Il periodo, il corso e la sezione",machine
+"The term, the course and the section",pt-BR,"O período, a disciplina e a seção",machine
+"The term, the course and the section",nl,"De periode, het vak en de groep",machine
+Term,es,Periodo,machine
+Term,fr,Période,machine
+Term,de,Semester,machine
+Term,it,Periodo,machine
+Term,pt-BR,Período,machine
+Term,nl,Periode,machine
+Course ID,es,ID de asignatura,machine
+Course ID,fr,ID du cours,machine
+Course ID,de,Kurs-ID,machine
+Course ID,it,ID del corso,machine
+Course ID,pt-BR,ID da disciplina,machine
+Course ID,nl,Vak-ID,machine
+Section,es,Grupo,machine
+Section,fr,Groupe,machine
+Section,de,Gruppe,machine
+Section,it,Sezione,machine
+Section,pt-BR,Seção,machine
+Section,nl,Groep,machine
+Room,es,Aula,machine
+Room,fr,Salle,machine
+Room,de,Raum,machine
+Room,it,Aula,machine
+Room,pt-BR,Sala,machine
+Room,nl,Lokaal,machine
+Days,es,Días,machine
+Days,fr,Jours,machine
+Days,de,Tage,machine
+Days,it,Giorni,machine
+Days,pt-BR,Dias,machine
+Days,nl,Dagen,machine
+M T W R F: R is Thursday,es,"M T W R F, de lunes a viernes: R es jueves",machine
+M T W R F: R is Thursday,fr,"M T W R F, du lundi au vendredi: R est jeudi",machine
+M T W R F: R is Thursday,de,"M T W R F, Montag bis Freitag: R ist Donnerstag",machine
+M T W R F: R is Thursday,it,"M T W R F, da lunedì a venerdì: R è giovedì",machine
+M T W R F: R is Thursday,pt-BR,"M T W R F, de segunda a sexta: R é quinta-feira",machine
+M T W R F: R is Thursday,nl,"M T W R F, maandag tot en met vrijdag: R is donderdag",machine
+Time,es,Hora,machine
+Time,fr,Heure,machine
+Time,de,Uhrzeit,machine
+Time,it,Ora,machine
+Time,pt-BR,Horário,machine
+Time,nl,Tijd,machine
+Teacher ID,es,ID de profesor,machine
+Teacher ID,fr,ID de l'enseignant,machine
+Teacher ID,de,Lehrkraft-ID,machine
+Teacher ID,it,ID del docente,machine
+Teacher ID,pt-BR,ID do professor,machine
+Teacher ID,nl,Docent-ID,machine
+Seats,es,Plazas,machine
+Seats,fr,Places,machine
+Seats,de,Plätze,machine
+Seats,it,Posti,machine
+Seats,pt-BR,Vagas,machine
+Seats,nl,Plaatsen,machine
+How many students fit,es,Cuántos estudiantes caben,machine
+How many students fit,fr,Combien d'étudiants peuvent y être,machine
+How many students fit,de,Wie viele Studierende hineinpassen,machine
+How many students fit,it,Quanti studenti ci stanno,machine
+How many students fit,pt-BR,Quantos alunos cabem,machine
+How many students fit,nl,Hoeveel studenten erin passen,machine
+Course number,es,Número de asignatura,machine
+Course number,fr,Numéro du cours,machine
+Course number,de,Kursnummer,machine
+Course number,it,Numero del corso,machine
+Course number,pt-BR,Número da disciplina,machine
+Course number,nl,Vaknummer,machine
+Title,es,Título,machine
+Title,fr,Intitulé,machine
+Title,de,Titel,machine
+Title,it,Titolo,machine
+Title,pt-BR,Título,machine
+Title,nl,Titel,machine
+Department,es,Departamento,machine
+Department,fr,Département,machine
+Department,de,Abteilung,machine
+Department,it,Dipartimento,machine
+Department,pt-BR,Departamento,machine
+Department,nl,Afdeling,machine
+A code from the list of departments,es,Un código de la lista de departamentos,machine
+A code from the list of departments,fr,Un code de la liste des départements,machine
+A code from the list of departments,de,Ein Kürzel aus der Liste der Abteilungen,machine
+A code from the list of departments,it,Un codice dell'elenco dei dipartimenti,machine
+A code from the list of departments,pt-BR,Um código da lista de departamentos,machine
+A code from the list of departments,nl,Een code uit de lijst van afdelingen,machine
+Credits,es,Créditos,machine
+Credits,fr,Crédits,machine
+Credits,de,Leistungspunkte,machine
+Credits,it,Crediti,machine
+Credits,pt-BR,Créditos,machine
+Credits,nl,Studiepunten,machine
+Department number,es,Número de departamento,machine
+Department number,fr,Numéro du département,machine
+Department number,de,Abteilungsnummer,machine
+Department number,it,Numero del dipartimento,machine
+Department number,pt-BR,Número do departamento,machine
+Department number,nl,Afdelingsnummer,machine
+Department code,es,Código de departamento,machine
+Department code,fr,Code du département,machine
+Department code,de,Abteilungskürzel,machine
+Department code,it,Codice del dipartimento,machine
+Department code,pt-BR,Código do departamento,machine
+Department code,nl,Afdelingscode,machine
+Enrollment ID,es,ID de inscripción,machine
+Enrollment ID,fr,ID de l'inscription,machine
+Enrollment ID,de,Einschreibungs-ID,machine
+Enrollment ID,it,ID dell'iscrizione,machine
+Enrollment ID,pt-BR,ID da matrícula,machine
+Enrollment ID,nl,Inschrijvings-ID,machine
+Student ID,es,ID de estudiante,machine
+Student ID,fr,ID de l'étudiant,machine
+Student ID,de,Studierenden-ID,machine
+Student ID,it,ID dello studente,machine
+Student ID,pt-BR,ID do aluno,machine
+Student ID,nl,Student-ID,machine
+Grade,es,Nota,machine
+Grade,fr,Note,machine
+Grade,de,Note,machine
+Grade,it,Voto,machine
+Grade,pt-BR,Nota,machine
+Grade,nl,Cijfer,machine
+Status,es,Estado,machine
+Status,fr,Statut,machine
+Status,de,Status,machine
+Status,it,Stato,machine
+Status,pt-BR,Situação,machine
+Status,nl,Status,machine
+Enrolled on,es,Fecha de inscripción,machine
+Enrolled on,fr,Inscrit le,machine
+Enrolled on,de,Eingeschrieben am,machine
+Enrolled on,it,Data di iscrizione,machine
+Enrolled on,pt-BR,Data da matrícula,machine
+Enrolled on,nl,Ingeschreven op,machine
+Major number,es,Número de especialidad,machine
+Major number,fr,Numéro de la spécialité,machine
+Major number,de,Hauptfachnummer,machine
+Major number,it,Numero dell'indirizzo,machine
+Major number,pt-BR,Número da especialização,machine
+Major number,nl,Hoofdvaknummer,machine
+Major code,es,Código de especialidad,machine
+Major code,fr,Code de la spécialité,machine
+Major code,de,Hauptfachkürzel,machine
+Major code,it,Codice dell'indirizzo,machine
+Major code,pt-BR,Código da especialização,machine
+Major code,nl,Hoofdvakcode,machine
+Major,es,Especialidad,machine
+Major,fr,Spécialité,machine
+Major,de,Hauptfach,machine
+Major,it,Indirizzo di studio,machine
+Major,pt-BR,Especialização,machine
+Major,nl,Hoofdvak,machine
+Room number,es,Número de aula,machine
+Room number,fr,Numéro de la salle,machine
+Room number,de,Raumnummer,machine
+Room number,it,Numero dell'aula,machine
+Room number,pt-BR,Número da sala,machine
+Room number,nl,Lokaalnummer,machine
+How many people fit,es,Cuántas personas caben,machine
+How many people fit,fr,Combien de personnes peuvent y être,machine
+How many people fit,de,Wie viele Personen hineinpassen,machine
+How many people fit,it,Quante persone ci stanno,machine
+How many people fit,pt-BR,Quantas pessoas cabem,machine
+How many people fit,nl,Hoeveel mensen erin passen,machine
+Last name,es,Apellido,machine
+Last name,fr,Nom,machine
+Last name,de,Nachname,machine
+Last name,it,Cognome,machine
+Last name,pt-BR,Sobrenome,machine
+Last name,nl,Achternaam,machine
+First name,es,Nombre,machine
+First name,fr,Prénom,machine
+First name,de,Vorname,machine
+First name,it,Nome,machine
+First name,pt-BR,Nome,machine
+First name,nl,Voornaam,machine
+Date of birth,es,Fecha de nacimiento,machine
+Date of birth,fr,Date de naissance,machine
+Date of birth,de,Geburtsdatum,machine
+Date of birth,it,Data di nascita,machine
+Date of birth,pt-BR,Data de nascimento,machine
+Date of birth,nl,Geboortedatum,machine
+Gender,es,Sexo,machine
+Gender,fr,Sexe,machine
+Gender,de,Geschlecht,machine
+Gender,it,Sesso,machine
+Gender,pt-BR,Sexo,machine
+Gender,nl,Geslacht,machine
+A code from the list of majors,es,Un código de la lista de especialidades,machine
+A code from the list of majors,fr,Un code de la liste des spécialités,machine
+A code from the list of majors,de,Ein Kürzel aus der Liste der Hauptfächer,machine
+A code from the list of majors,it,Un codice dell'elenco degli indirizzi,machine
+A code from the list of majors,pt-BR,Um código da lista de especializações,machine
+A code from the list of majors,nl,Een code uit de lijst van hoofdvakken,machine
+Grade average,es,Nota media,machine
+Grade average,fr,Moyenne,machine
+Grade average,de,Notendurchschnitt,machine
+Grade average,it,Media dei voti,machine
+Grade average,pt-BR,Média das notas,machine
+Grade average,nl,Gemiddeld cijfer,machine
+From 0.00 to 4.00,es,De 0.00 a 4.00,machine
+From 0.00 to 4.00,fr,De 0.00 à 4.00,machine
+From 0.00 to 4.00,de,Von 0.00 bis 4.00,machine
+From 0.00 to 4.00,it,Da 0.00 a 4.00,machine
+From 0.00 to 4.00,pt-BR,De 0.00 a 4.00,machine
+From 0.00 to 4.00,nl,Van 0.00 tot 4.00,machine
+Email,es,Correo electrónico,machine
+Email,fr,E-mail,machine
+Email,de,E-Mail,machine
+Email,it,Email,machine
+Email,pt-BR,E-mail,machine
+Email,nl,E-mail,machine
+Notes,es,Notas,machine
+Notes,fr,Remarques,machine
+Notes,de,Notizen,machine
+Notes,it,Note,machine
+Notes,pt-BR,Observações,machine
+Notes,nl,Notities,machine
+Declaration number,es,Número de declaración,machine
+Declaration number,fr,Numéro de la déclaration,machine
+Declaration number,de,Nummer der Wahl,machine
+Declaration number,it,Numero della dichiarazione,machine
+Declaration number,pt-BR,Número da declaração,machine
+Declaration number,nl,Nummer van de keuze,machine
+Declared on,es,Fecha de declaración,machine
+Declared on,fr,Déclarée le,machine
+Declared on,de,Gewählt am,machine
+Declared on,it,Data della dichiarazione,machine
+Declared on,pt-BR,Declarada em,machine
+Declared on,nl,Gekozen op,machine
+Assignment number,es,Número de asignación,machine
+Assignment number,fr,Numéro de l'affectation,machine
+Assignment number,de,Nummer des Lehrauftrags,machine
+Assignment number,it,Numero dell'incarico,machine
+Assignment number,pt-BR,Número da atribuição,machine
+Assignment number,nl,Nummer van de toewijzing,machine
+Assigned on,es,Fecha de asignación,machine
+Assigned on,fr,Affecté le,machine
+Assigned on,de,Erteilt am,machine
+Assigned on,it,Data dell'incarico,machine
+Assigned on,pt-BR,Atribuída em,machine
+Assigned on,nl,Toegewezen op,machine
+Hired on,es,Fecha de contratación,machine
+Hired on,fr,Embauché le,machine
+Hired on,de,Eingestellt am,machine
+Hired on,it,Data di assunzione,machine
+Hired on,pt-BR,Contratado em,machine
+Hired on,nl,In dienst sinds,machine
+Tenured,es,Plaza fija,machine
+Tenured,fr,Titulaire,machine
+Tenured,de,Auf Lebenszeit,machine
+Tenured,it,Di ruolo,machine
+Tenured,pt-BR,Efetivo,machine
+Tenured,nl,Vaste aanstelling,machine
+Term number,es,Número de periodo,machine
+Term number,fr,Numéro de la période,machine
+Term number,de,Semesternummer,machine
+Term number,it,Numero del periodo,machine
+Term number,pt-BR,Número do período,machine
+Term number,nl,Periodenummer,machine
+Starts,es,Empieza,machine
+Starts,fr,Début,machine
+Starts,de,Beginn,machine
+Starts,it,Inizio,machine
+Starts,pt-BR,Início,machine
+Starts,nl,Begin,machine
+Ends,es,Termina,machine
+Ends,fr,Fin,machine
+Ends,de,Ende,machine
+Ends,it,Fine,machine
+Ends,pt-BR,Fim,machine
+Ends,nl,Einde,machine
+Students (FoxPro form),es,Estudiantes (formulario de FoxPro),machine
+Students (FoxPro form),fr,Étudiants (formulaire FoxPro),machine
+Students (FoxPro form),de,Studierende (FoxPro-Formular),machine
+Students (FoxPro form),it,Studenti (maschera FoxPro),machine
+Students (FoxPro form),pt-BR,Alunos (formulário do FoxPro),machine
+Students (FoxPro form),nl,Studenten (FoxPro-formulier),machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",es,"El formulario de FoxPro STUDENTS.SCX, como filas de una tabla, dibujado al iniciar la aplicación. Muestra la copia propia de los registros de la aplicación de estudiantes.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",fr,"Le formulaire FoxPro STUDENTS.SCX, sous forme de lignes d'une table, dessiné au démarrage de l'application. Il montre la copie des enregistrements de l'application des étudiants.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",de,"Das FoxPro-Formular STUDENTS.SCX als Zeilen einer Tabelle, gezeichnet beim Start der App. Es zeigt die eigene Kopie der Datensätze der Studierenden-App.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",it,"La maschera FoxPro STUDENTS.SCX, come righe di una tabella, disegnata all'avvio dell'app. Mostra la copia dei record dell'app degli studenti.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",pt-BR,"O formulário do FoxPro STUDENTS.SCX, como linhas de uma tabela, desenhado quando o aplicativo inicia. Mostra a cópia dos registros do aplicativo de alunos.",machine
+"The FoxPro form STUDENTS.SCX, as rows in a table, drawn when the app starts. It shows the student app's own copy of the records.",nl,"Het FoxPro-formulier STUDENTS.SCX, als rijen in een tabel, getekend als de app start. Het toont de eigen kopie van de records van de studentenapp.",machine
+STUDENTS,es,ESTUDIANTES,machine
+STUDENTS,fr,ÉTUDIANTS,machine
+STUDENTS,de,STUDIERENDE,machine
+STUDENTS,it,STUDENTI,machine
+STUDENTS,pt-BR,ALUNOS,machine
+STUDENTS,nl,STUDENTEN,machine
+Sid:,es,N.º:,machine
+Sid:,fr,N° :,machine
+Sid:,de,Nr.:,machine
+Sid:,it,N.:,machine
+Sid:,pt-BR,N.º:,machine
+Sid:,nl,Nr.:,machine
+Lname:,es,Apellido:,machine
+Lname:,fr,Nom :,machine
+Lname:,de,Nachname:,machine
+Lname:,it,Cognome:,machine
+Lname:,pt-BR,Sobrenome:,machine
+Lname:,nl,Achternaam:,machine
+Fname:,es,Nombre:,machine
+Fname:,fr,Prénom :,machine
+Fname:,de,Vorname:,machine
+Fname:,it,Nome:,machine
+Fname:,pt-BR,Nome:,machine
+Fname:,nl,Voornaam:,machine
+Dob:,es,Nacim.:,machine
+Dob:,fr,Né(e) le :,machine
+Dob:,de,Geboren:,machine
+Dob:,it,Nascita:,machine
+Dob:,pt-BR,Nasc.:,machine
+Dob:,nl,Geboren:,machine
+Gender:,es,Sexo:,machine
+Gender:,fr,Sexe :,machine
+Gender:,de,Geschl.:,machine
+Gender:,it,Sesso:,machine
+Gender:,pt-BR,Sexo:,machine
+Gender:,nl,Geslacht:,machine
+Major:,es,Especial.:,machine
+Major:,fr,Spécialité :,machine
+Major:,de,Hauptfach:,machine
+Major:,it,Indirizzo:,machine
+Major:,pt-BR,Especializ.:,machine
+Major:,nl,Hoofdvak:,machine
+Enroll_d:,es,Matrícula:,machine
+Enroll_d:,fr,Inscrit le :,machine
+Enroll_d:,de,Einschr.:,machine
+Enroll_d:,it,Iscrizione:,machine
+Enroll_d:,pt-BR,Matrícula:,machine
+Enroll_d:,nl,Inschr.:,machine
+Gpa:,es,Promedio:,machine
+Gpa:,fr,Moyenne :,machine
+Gpa:,de,Schnitt:,machine
+Gpa:,it,Media:,machine
+Gpa:,pt-BR,Média:,machine
+Gpa:,nl,Gemidd.:,machine
+Email:,es,Correo:,machine
+Email:,fr,E-mail :,machine
+Email:,de,E-Mail:,machine
+Email:,it,E-mail:,machine
+Email:,pt-BR,E-mail:,machine
+Email:,nl,E-mail:,machine

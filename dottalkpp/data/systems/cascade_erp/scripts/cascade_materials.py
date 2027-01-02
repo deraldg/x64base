@@ -150,6 +150,7 @@ class Keeper(Shop):
         if (line is None) == (item is None):
             raise Refused("Say which line you counted, or what you found that is not on the list, and not both")
         day, name = self.dated(day or began), self.person(who, "Whoever counted")
+        self.note(no)
         if day < began:
             raise Refused(f"It cannot be counted on {day}, before the count began on {began}")
         if not 0 <= qty < 1e9:
@@ -201,6 +202,9 @@ class Keeper(Shop):
             raise Refused(f"{name} counted one of the differences, so somebody else must approve them")
         shelf = self.on_shelf(warehouse)[0]
         worth = self.shift(step, day, warehouse, [(x, d, x["why"], x["who"]) for x, d in wrong], "CT", count)
+        if wrong:
+            self.two_people(["COUNTED"], no, "wrote down lines of this count", "DIFFERENCE", day)
+        self.allowed("DIFFERENCE", day, [("", sum(abs(d) * self.thing(x["item"])[1] for x, d in wrong), self.firm()["money"])], no)
         rest = {x["item"] for x in lines if not x["day"]}
         for i in {x["item"] for x in done} - rest:      # V1's column for it
             if i in shelf and shelf[i][2] < str(day):
@@ -222,7 +226,7 @@ class Keeper(Shop):
 
     # ---- one item, outside a count
     def adjust(self, item, warehouse, place, change, why, who, day):
-        (sku, _cost), name, reason = self.thing(item), self.person(who, "Whoever says so"), self.why(why)
+        (sku, cost), name, reason = self.thing(item), self.person(who, "Whoever says so"), self.why(why)
         where = self.places(warehouse)
         self.dated(day)
         if warehouse is None and place is not None:      # the bin or the lot says where
@@ -244,6 +248,7 @@ class Keeper(Shop):
             if change < 0 and loose[item] + change < -SMALL and some:
                 raise Refused(f"{max(0.0, loose[item]):g} of {sku} are not put away. Say which bin or lot the others are gone from: " + "; ".join(f"{self.spot(p)} has {p['qty']:g}" for p in some))
         step = Step()
+        self.allowed("DIFFERENCE", day, [(f"I{item}", abs(change) * cost, self.firm()["money"])], sku)
         worth = self.shift(step, day, warehouse, [(at, change, why, who)], "AJ")
         books = self.post_all(step, day, "MATERIALS", "SD", f"Adjusted {sku}", [("STOCK", worth), ("DIFFERENCE", -worth)])
         return [f"{abs(change):g} {'more' if change > 0 else 'fewer'} of {sku} in {where[warehouse][1]}, {self.spot(at)}", f"{reason}, says {name}", *books]

@@ -1,0 +1,4 @@
+Quote_Line_ID,Quote_ID,Line_Number,Item_ID,Qty_Quoted,Unit_Price,List_Price,Line_Total,Ready_Days,Qty_Taken
+1,1,1,14,4,890,890,3560,10,0
+2,1,2,18,2,125,125,250,0,0
+3,2,1,16,10,420,410,4200,8,0

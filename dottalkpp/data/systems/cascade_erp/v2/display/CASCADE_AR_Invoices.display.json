@@ -139,6 +139,26 @@
     "caption": "Books paid",
     "domain": "MONEY"
    }
+  },
+  {
+   "name": "Tax_Amount",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Tax amount",
+    "domain": "MONEY"
+   }
+  },
+  {
+   "name": "Books_Tax",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Books tax",
+    "domain": "MONEY"
+   }
   }
  ]
 }

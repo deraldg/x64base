@@ -47,6 +47,12 @@
    "length": 20,
    "decimals": 6,
    "required": false
+  },
+  {
+   "name": "Entry_Ref",
+   "type": "C",
+   "length": 12,
+   "required": false
   }
  ],
  "indexes": [],

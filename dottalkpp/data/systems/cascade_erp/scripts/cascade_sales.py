@@ -12,17 +12,19 @@
 
   SELL        an order of an active customer, at the best price the price lists have for that customer, quantity and day, else the item's list
               price, in the customer's currency at the rate of the order's day. Not for more than the customer's credit limit (it is in our money), unless the box for that is ticked. What counts against the limit is every
-              invoice that is not paid, and what open orders have not been invoiced for. No sales tax is worked out.
+              invoice that is not paid, and what open orders have not been invoiced for. Its sales tax is an estimate.
+              A number that the customer gave another order already is refused, as it may be the same order sent twice, unless that box is ticked.
   SHIP        what is left of an order, or a part of one line. From the warehouse that is named, or else from the shipping dock first and the main
               warehouse next, never from the quality hold. What is not on a shelf stays on the order. An order with a shipment that is packed
               already sends that one first, as it was packed. Services have no shelf: they go with the last of the goods.
   INVOICE     what was shipped, did not come back and was not invoiced yet, at the order's prices. Due after the customer's own terms (NET30 is 30 days). Some of V1's
               orders were invoiced before anything was shipped, and those have nothing more to invoice until more goes out.
+              Sales tax comes on top, by the rules of cascade_tax.py. What it asks for is kept line by line, so that it can be printed again and says the same.
   PAID        a customer pays all of what is left, or a part. An order that is shipped, invoiced and paid is closed.
 
   THE BOOKS   three steps write in the ledger, each in the same commit as its papers, through GLPOST (cascade_erp_gl.dts):
                 ship        Cost of Goods Sold / Inventory          what left, at the items' standard cost
-                invoice     Accounts Receivable / Sales Revenue     what we ask
+                invoice     Accounts Receivable / Sales Revenue     what we ask, and the tax in it to Sales Tax Owed
                 paid        Cash / Accounts Receivable              what came in
               They are the books of the order's company, in its money, each at the rate of its own day. What a rate did between the invoice and a payment
               goes to Exchange Differences (see cascade_money.py).
@@ -37,6 +39,7 @@ from cascade_books import Step, typed
 from cascade_money import OURS, rounded
 from cascade_purchasing import Office
 from cascade_supply import HOLD, SALE_DONE, SMALL, as_day, literal, num, whole
+from cascade_tax import Taxes
 from company_kit.steps import Refused
 
 NOT_OPEN = (*SALE_DONE, "DRAFT")
@@ -44,9 +47,10 @@ SHELVES = ("SHIP", "MAIN")                  # where goods are taken from when no
 METHODS = ("ACH", "CHECK", "CREDIT_CARD", "WIRE")
 
 
-class Seller(Office):
+class Seller(Taxes, Office):
     """Sales' steps, beside the others'."""
-    T = [*Office.T, *(f"CASCADE_{t}" for t in ("Customers", "Price_Lists", "Shipments", "Shipment_Lines", "AR_Invoices", "AR_Payments"))]
+    to_print = None                         # (what paper, its number) that a step just wrote, so the form can show it (cascade_papers.py)
+    T = [*Office.T, *Taxes.T, *(f"CASCADE_{t}" for t in ("Customers", "Price_Lists", "Shipments", "Shipment_Lines", "AR_Invoices", "AR_Payments", "Receipts", "Invoice_Lines"))]
 
     # ---- what an order is worth
     def sale(self, order):
@@ -64,9 +68,13 @@ class Seller(Office):
                     f"FROM CASCADE_SO_Lines l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID WHERE l.SO_ID = {order} ORDER BY l.Line_Number")]
 
     def asked(self, order):
-        """(what an order was invoiced for, what of that is paid)"""
+        """(what an order was invoiced for, what of that is paid), with its sales tax"""
         rows = self.ask(f"SELECT Total_Amount, Amount_Paid FROM CASCADE_AR_Invoices WHERE SO_ID = {order}")
         return round(sum(num(t) for t, _p in rows), 2), round(sum(num(p) for _t, p in rows), 2)
+
+    def sold(self, order):
+        """What an order was invoiced for without sales tax. Goods are compared with this."""
+        return round(sum(num(t) - num(x) for t, x in self.ask(f"SELECT Total_Amount, Tax_Amount FROM CASCADE_AR_Invoices WHERE SO_ID = {order}")), 2)
 
     def credited(self, order):
         """What we gave back of an order's invoices for goods: before what we kept of it."""
@@ -75,7 +83,7 @@ class Seller(Office):
     def done(self, order, kept, paid_more=0.0, credited_more=0.0):
         """True when an order is paid, and nothing of what the customer kept is still to be invoiced."""
         asked, paid = self.asked(order)
-        return 0 < asked == round(paid + paid_more, 2) and kept <= round(asked - self.credited(order) - credited_more, 2)
+        return 0 < asked == round(paid + paid_more, 2) and kept <= round(self.sold(order) - self.credited(order) - credited_more, 2)
 
     @staticmethod
     def value(lines, which):
@@ -93,19 +101,21 @@ class Seller(Office):
         """What counts against a customer's credit limit, in our own money at the rates of a day. All our companies count together."""
         ours, left = self.firm(), lambda v, money: self.worth(v, whole(money), self.rate(whole(money), self.firm(), day), ours) if v else 0.0
         unpaid = sum(left(num(t) - num(p), m) for t, p, m in self.ask(f"SELECT Total_Amount, Amount_Paid, Currency_ID FROM CASCADE_AR_Invoices WHERE Customer_ID = {customer}"))
-        for order, state, money in self.ask(f"SELECT SO_ID, Status, Currency_ID FROM CASCADE_Sales_Orders WHERE Customer_ID = {customer}"):
+        for order, state, money, goods, tax in self.ask(f"SELECT SO_ID, Status, Currency_ID, Subtotal, Tax_Amount FROM CASCADE_Sales_Orders WHERE Customer_ID = {customer}"):
             if state not in ("DRAFT", "CANCELLED", "CLOSED"):
                 lines = self.lines(whole(order))
-                unpaid += left(max(0.0, self.value(lines, "ordered") - self.value(lines, "returned") - self.asked(whole(order))[0] + self.credited(whole(order))), money)
+                unpaid += left(max(0.0, self.value(lines, "ordered") - self.value(lines, "returned") - self.sold(whole(order)) + self.credited(whole(order))) * (1 + num(tax) / num(goods) if num(goods) else 1), money)
         unpaid -= sum(left(num(t) - num(u), m) for t, u, m in self.ask(f"SELECT Total_Amount, Amount_Used, Currency_ID FROM CASCADE_Customer_Credits WHERE Customer_ID = {customer} AND Status = 'OPEN'"))
+        unpaid -= sum(left(num(t) - num(u), m) for t, u, m in self.ask(f"SELECT Amount, Amount_Used, Currency_ID FROM CASCADE_Receipts WHERE Customer_ID = {customer} AND Status = 'OPEN'"))
         return round(unpaid, 2)
 
-    def sell(self, customer, goods, day, wanted=None, rep=None, anyway=False, company=None):
+    def sell(self, customer, goods, day, wanted=None, rep=None, anyway=False, company=None, theirs="", quote=None):
+        """theirs: the number the customer gave the order. quote: an offer they said yes to (cascade_quotes.py): its number, currency, {item: price}, and what is written with the order."""
         found = self.ask(f"SELECT Customer_Name, Status, Credit_Limit, Currency_ID FROM CASCADE_Customers WHERE Customer_ID = {customer}")
         if not found or found[0][1] != "ACTIVE":
             raise Refused("Choose a customer we sell to now")
         name, _state, limit, money = found[0]
-        firm, coin, ours = self.firm(company), self.coin(whole(money)), self.firm()["money"]
+        firm, coin, ours = self.firm(company), self.coin(quote["money"] if quote else whole(money)), self.firm()["money"]
         if rep is not None:
             self.person(rep, "The sales person")
         if not goods:
@@ -113,6 +123,11 @@ class Seller(Office):
         self.dated(day)
         if wanted and wanted < day:
             raise Refused(f"It cannot be wanted on {wanted}, before it is ordered on {day}")
+        if len(theirs := typed(theirs.strip(), "Their order number")) > 20:
+            raise Refused("Their order number can be 20 letters long")
+        twice = self.ask(f"SELECT SO_Number, Order_Date FROM CASCADE_Sales_Orders WHERE Customer_ID = {customer} AND Their_Number = {literal(theirs)} AND Status NOT IN ('DRAFT', 'CANCELLED')") if theirs else []
+        if twice and not anyway:
+            raise Refused(f"{name} gave the number {theirs} to order {twice[0][0]} of {twice[0][1]} already, so this may be the same order. Tick \"Take it anyway\" if it is another one")
         rate = self.rate(coin["id"], firm, day)
         listing = self.listed(coin["id"], day) / coin["per"]          # the price lists are in our own money
         lines, said = [], []
@@ -123,22 +138,27 @@ class Seller(Office):
             sku, listed = item[0]
             if not 0 < qty < 1e9:
                 raise Refused(f"How many of {sku}? It must be more than 0")
-            price = self.price(i, customer, qty, day, listed)
+            price = quote["prices"][i] if quote else self.price(i, customer, qty, day, listed)
             if price <= 0:
                 raise Refused(f"{sku} has no price, so we do not sell it")
-            if coin["id"] != ours:
+            if coin["id"] != ours and not quote:
                 price = rounded(price / listing, coin["decimals"])
             lines.append(dict(Item_ID=i, Line_Number=k, Qty_Ordered=qty, Qty_Shipped=0, Qty_Backordered=0, Qty_Returned=0, Unit_Price=price, Discount_Pct=0, Line_Total=rounded(qty * price, coin["decimals"])))
             said.append(f"  {qty:g} of {sku} at {self.show(price, coin['id'])}")
-        total, owes, limit = round(sum(x["Line_Total"] for x in lines), 2), self.owes(customer, day), num(limit)
+        goods, owes, limit = round(sum(x["Line_Total"] for x in lines), 2), self.owes(customer, day), num(limit)
+        area, taxes = self.taxes_of(customer, firm, day)
+        tax, _in_books, taxed = self.tax_rows(taxes, goods, coin["id"], rate, firm, day)
+        total = round(goods + tax, 2)
         usd, more = lambda v: self.show(v, ours), total if coin["id"] == ours else rounded(total * listing)
         if owes + more > limit + .004 and not anyway:
             raise Refused(f"With this order {name} would owe us {usd(owes + more)}, and the credit limit is {usd(limit)}. Tick \"Take it anyway\" if that is right")
         no = self.number("Sales_Orders", "SO_Number", "SO", day)
-        self.write(("Sales_Orders", "SO_ID", dict(Company_ID=firm["id"], Currency_ID=coin["id"], Exchange_Rate=rate, SO_Number=no, Customer_ID=customer, Order_Date=str(day), Required_Date=str(wanted or day), Status="CONFIRMED", Subtotal=total, Tax_Amount=0, Total_Amount=total,
-                                                  Sales_Rep_ID=rep), "SO_Number", lambda n: self.rows("SO_Lines", [dict(SO_ID=n, **x) for x in lines])))
-        return [f"Order {no} of {name}: {self.show(total, coin['id'])}, wanted on {wanted or day}" + ("" if firm["id"] == OURS else f", sold by {firm['name']}"), *said,
-                *([] if coin["id"] == ours else [f"Our prices, at {listing * coin['per']:g} {self.coin()['code']} for {coin['per']} {coin['code']}"]), f"With it, {name} owes us or has on order {usd(owes + more)} of {usd(limit)}"]
+        if owes + more > limit + .004:
+            self.allowed("OVER", day, [(f"C{customer}", total, coin["id"])], no)
+        self.write(("Sales_Orders", "SO_ID", dict(Company_ID=firm["id"], Currency_ID=coin["id"], Exchange_Rate=rate, SO_Number=no, Customer_ID=customer, Order_Date=str(day), Required_Date=str(wanted or day), Status="CONFIRMED", Subtotal=goods, Tax_Amount=tax, Total_Amount=total,
+                                                  Sales_Rep_ID=rep, Their_Number=theirs, Quote_ID=quote["id"] if quote else 0), "SO_Number", lambda n: [*self.rows("SO_Lines", [dict(SO_ID=n, **x) for x in lines]), *(quote["also"] if quote else [])]))
+        return [f"Order {no} of {name}: {self.show(total, coin['id'])}, wanted on {wanted or day}" + ("" if firm["id"] == OURS else f", sold by {firm['name']}"), *said, *(self.tax_said(area, taxed, coin["id"]) if tax else []),
+                *([f"At the prices of quote {quote['no']}"] if quote else [] if coin["id"] == ours else [f"Our prices, at {listing * coin['per']:g} {self.coin()['code']} for {coin['per']} {coin['code']}"]), f"With it, {name} owes us or has on order {usd(owes + more)} of {usd(limit)}"]
 
     # ---- goods going out
     def ship(self, order, line=None, qty=None, warehouse=None, carrier=None, tracking="", day=None):
@@ -239,6 +259,7 @@ class Seller(Office):
         else:
             box, books = self.boxed(step, post, dict(SO_ID=order, Ship_Date=str(day), Carrier=carrier, Tracking_No=tracking or None, Warehouse_ID=use[0], Status="DRAFT"), {n: q for n, q in sent.items() if q > SMALL})
         rest = [f"  {x['still']:g} of {x['sku']}" for x in lines if x["still"] > SMALL]
+        self.to_print = ("shipment", box)
         return [f"{no}: {'shipment ' + str(box) if box else 'a shipment'} has left for {o['name']}", *said, *(["Still to go:", *rest] if rest else ["All of the order has gone"]), *books]
 
     def boxed(self, step, post, row, sent):
@@ -262,11 +283,27 @@ class Seller(Office):
             raise
 
     # ---- our invoice, and what the customer pays
+    def invoiced(self, order):
+        """{line of an order: [how many were invoiced and not credited, for how much]}. 0 is what belongs to no line."""
+        out = {}
+        for paper in ("JOIN CASCADE_AR_Invoices p ON p.AR_Invoice_ID = l.AR_Invoice_ID", "JOIN CASCADE_Customer_Credits p ON p.Credit_ID = l.Credit_ID"):
+            for line, qty, amount in self.ask(f"SELECT l.SOLine_ID, l.Qty_Invoiced, l.Line_Amount FROM CASCADE_Invoice_Lines l {paper} WHERE p.SO_ID = {order} AND p.Status <> 'DRAFT'"):
+                at = out.setdefault(whole(line) or 0, [0.0, 0.0])
+                at[0], at[1] = round(at[0] + num(qty), 6), round(at[1] + num(amount), 2)
+        return out
+
+    def invoice_rows(self, lines, parts, amount):
+        """The rows of a paper's lines. lines: the order's. parts: {line: (how many, for how much)}. They come to amount: a cent that rounding makes has a row of its own."""
+        rows = [dict(SOLine_ID=x["id"], Item_ID=x["item"], Qty_Invoiced=parts[x["id"]][0], Unit_Price=round(x["price"], 6), Line_Amount=parts[x["id"]][1]) for x in lines if x["id"] in parts and any(abs(v) > SMALL for v in parts[x["id"]])]
+        if rest := round(amount - sum(r["Line_Amount"] for r in rows), 2):
+            rows.append(dict(SOLine_ID=0, Item_ID=0, Qty_Invoiced=0, Unit_Price=0, Line_Amount=rest))
+        return [dict(Line_Number=k, **r) for k, r in enumerate(rows, 1)]
+
     def bill(self, order, day=None):
         o = self.sale(order)
         firm, money = o["firm"], o["money"]
         usd = lambda v: self.show(v, money)  # noqa: E731
-        sent, asked = self.value(self.lines(order), "kept"), round(self.asked(order)[0] - self.credited(order), 2)
+        sent, asked = self.value(self.lines(order), "kept"), round(self.sold(order) - self.credited(order), 2)
         amount = rounded(sent - asked, self.coin(money)["decimals"])
         if amount <= 0:
             raise Refused(f"There is nothing to invoice for {o['no']}: {usd(sent)} was shipped and kept, and {usd(asked)} is invoiced")
@@ -276,11 +313,29 @@ class Seller(Office):
             raise Refused(f"It cannot be of {day}, before the goods left on {left}")
         net, no = re.fullmatch(r"NET(\d{1,3})", o["terms"] or ""), self.number("AR_Invoices", "Invoice_Number", "AR", day)
         due = day + dt.timedelta(int(net[1]) if net else 30)
-        step, rate = Step(), self.rate(money, firm, day)
-        booked, step.company = self.worth(amount, money, rate, firm), firm["id"]
-        step.add("AR_Invoices", Company_ID=firm["id"], Currency_ID=money, Exchange_Rate=rate, Books_Total=booked, Books_Paid=0, Customer_ID=whole(o["customer"]), Invoice_Number=no, Invoice_Date=str(day), Due_Date=str(due), Total_Amount=amount, Amount_Paid=0, Status="OPEN", SO_ID=order)
-        books = self.post(step, day, "SALES", "SI", f"Invoice {no}", booked, "RECEIVABLE", "SALES")
-        return [f"Invoice {no} to {o['name']} for {o['no']}: {usd(amount)}, due {due}", *self.said_rate(money, firm, rate), *books]
+        rate = self.rate(money, firm, day)
+        area, taxes = self.taxes_of(whole(o["customer"]), firm, day)
+        tax, tax_booked, rows = self.tax_rows(taxes, amount, money, rate, firm, day)
+        total = round(amount + tax, 2)
+        booked = self.worth(total, money, rate, firm)
+        lines, before = self.lines(order), self.invoiced(order)
+        parts = {x["id"]: (round(x["kept"] - had[0], 6), round(round(x["kept"] * x["price"], 2) - had[1], 2)) for x in lines for had in [before.get(x["id"], (0.0, 0.0))]}
+        goods = self.invoice_rows(lines, parts, amount)
+
+        def rest(n):
+            step = Step()
+            step.company, self.to_print = firm["id"], ("invoice", n)
+            for row in goods:
+                step.add("Invoice_Lines", AR_Invoice_ID=n or 1, **row)
+            if n:                           # until here it asked for nothing, so one that is left behind counts for nothing
+                step.change("AR_Invoices", "AR_Invoice_ID", n, Total_Amount=(0, total), Tax_Amount=(0, tax), Books_Total=(0, booked), Books_Tax=(0, tax_booked), Status=("DRAFT", "OPEN"))
+            for row in rows:
+                step.add("Tax_Lines", AR_Invoice_ID=n or 1, **row)
+            return self.post_all(step, day, "SALES", "SI", f"Invoice {no}", [("RECEIVABLE", booked), ("SALES", round(tax_booked - booked, 2)), ("SALES_TAX", -tax_booked)])
+        books = self.under("AR_Invoices", "AR_Invoice_ID", dict(Company_ID=firm["id"], Currency_ID=money, Exchange_Rate=rate, Books_Total=0, Books_Paid=0, Books_Tax=0, Customer_ID=whole(o["customer"]), Invoice_Number=no, Invoice_Date=str(day), Due_Date=str(due),
+                                                                Total_Amount=0, Tax_Amount=0, Amount_Paid=0, SO_ID=order), "Invoice_Number", rest)
+        return [f"Invoice {no} to {o['name']} for {o['no']}: {usd(total)}, due {due}", *([f"  Goods: {usd(amount)}"] if tax else []), *self.tax_said(area, rows, money), *self.limit_said(rows, firm, day, 0.0 if not self.data.only_try else self.worth(amount, money, rate, firm)),
+                *self.said_rate(money, firm, rate), *books]
 
     def paid(self, invoice, amount=None, method="", reference="", day=None):
         found = self.ask("SELECT i.Invoice_Number, i.Invoice_Date, i.Due_Date, i.Total_Amount, i.Amount_Paid, i.SO_ID, c.Customer_Name, i.Status, i.Company_ID, i.Currency_ID, i.Exchange_Rate, i.Books_Total, i.Books_Paid FROM CASCADE_AR_Invoices i "
@@ -308,7 +363,7 @@ class Seller(Office):
         state, step, now = "PAID" if amount == left else "PARTIAL", Step(), self.rate(money, firm, day)
         cash, off = self.settle(amount, left, money, firm, now, num(rate), num(booked), num(cleared))
         step.company = firm["id"]
-        step.add("AR_Payments", Books_Amount=cash, AR_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Reference=reference)
+        step.add("AR_Payments", Books_Amount=cash, AR_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Reference=reference, Entry_Ref="")
         step.change("AR_Invoices", "AR_Invoice_ID", invoice, Amount_Paid=(num(before), round(num(before) + amount, 2)), Books_Paid=(num(cleared), round(num(cleared) + off, 2)), Status=(was, state))
         said = [f"{name} paid {usd(amount)} of invoice {no} by {method}, {reference}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left", *self.said_rate(money, firm, now)]
         if order and (o := self.sale(order))["state"] == "SHIPPED":

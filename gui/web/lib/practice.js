@@ -21,6 +21,7 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { cp, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { plain } from './words.js';
 
 /** The visitor's word. The browser can't read it, only send it back. */
 export const PRACTICE_COOKIE = 'x64base-web.practice';
@@ -66,14 +67,14 @@ export class Copies {
   }
 
   /** A copy for the visitor at `who`, with its first data: { word } or { full }, a sentence. */
-  async begin(who) {
+  async begin(who, t = plain) {
     if (this.#slots.filter((s) => s.who === who && !this.#free(s)).length >= this.#limits.each)
-      return { full: 'Your address already has several practice copies open. Try again when one of them has been left alone for a while.' };
+      return { full: t('Your address already has several practice copies open. Try again when one of them has been left alone for a while.') };
     const slot = this.#slots.find((s) => this.#free(s))
       ?? this.#slots.filter((s) => !s.changes && this.#quiet(s) >= this.#limits.idleMinutes * MINUTE).sort((a, b) => a.at - b.at)[0];
     if (!slot) {
       const left = Math.min(...this.#slots.map((s) => QUIET_MINUTES * MINUTE - this.#quiet(s)));
-      return { full: `All ${this.#slots.length} practice copies are in use. One is free in ${Math.max(1, Math.ceil(left / MINUTE))} minutes at the latest, if its visitor has left. You can look around meanwhile.` };
+      return { full: t('All {n} practice copies are in use. One is free in {minutes} minutes at the latest, if its visitor has left. You can look around meanwhile.', { n: this.#slots.length, minutes: Math.max(1, Math.ceil(left / MINUTE)) }) };
     }
     const word = randomBytes(24).toString('base64url');
     Object.assign(slot, { word, who, at: this.#now() });   // before anything is awaited, so nobody else gets it
@@ -114,9 +115,9 @@ export class Copies {
   }
 
   /** Counts one change, or says why there can be no more. */
-  spend(slot, adding) {
+  spend(slot, adding, t = plain) {
     if (slot.changes >= this.#limits.changes || (adding && slot.added >= this.#limits.added))
-      return 'That is as much as one practice copy takes. Press Refresh data to start again with the first data.';
+      return t('That is as much as one practice copy takes. Press Refresh data to start again with the first data.');
     ++slot.changes;
     if (adding) ++slot.added;
     return '';

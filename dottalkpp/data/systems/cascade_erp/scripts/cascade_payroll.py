@@ -149,6 +149,7 @@ class Paymaster(People):
     def work_out(self, n, skip=False):
         p = self.period(n, "OPEN", "WORKED", "SENT", "BACK")
         self.dated(p["payday"])
+        self.note(p["name"])
         slips, loose = self.figure(p, skip)
         names = self.names()
         # what was worked out before goes away, in the same commit as the new slips. Until the period says WORKED, nothing counts them
@@ -199,6 +200,8 @@ class Paymaster(People):
         if far and not anyway:
             raise Refused("The payroll service's figures are not ours for " + ", ".join(f"{who} ({usd(d)})" for who, d in far.items()) + ". Look at their slips, and tick \"Pay it anyway\" if the service is right")
         jobs, other, top, held = shares(slips)
+        self.two_people(["PAYWORK", "RESULTS"], p["name"], "worked out this pay", "PAYDAY", p["payday"])
+        self.allowed("PAYDAY", p["payday"], [("", cents(jobs + other), self.firm()["money"])], p["name"])
         net, step = cents(jobs + other - held), Step()
         step.change("Pay_Periods", "Pay_Period_ID", n, Status=(p["state"], "PAID"), Employee_ID=(0, by))
         due = [] if service else owed(slips, p["payday"])
@@ -220,6 +223,7 @@ class Paymaster(People):
         day = self.dated(day or as_day(due))
         if str(day) < payday:
             raise Refused(f"It is owed from the payday on, {payday}")
+        self.allowed("PAY", day, [("", num(amount), self.firm()["money"])], name)
         step = Step()
         step.change("Payroll_Taxes", "Payroll_Tax_ID", n, Paid_Date=("", str(day)))
         books = self.post(step, day, "PAYROLL", "TX", f"Taxes of {name}", num(amount), "TAX_OWED", "CASH")

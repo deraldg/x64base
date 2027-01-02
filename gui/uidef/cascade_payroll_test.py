@@ -30,6 +30,8 @@ import generate_modules as g  # noqa: E402
 import cascade_pay_rules as pay  # noqa: E402
 from cascade_payroll import Paymaster  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
+from cascade_rights import Keyholder  # noqa: E402
+from cascade_signed_in import EVERYBODY, signed_in  # noqa: E402
 
 failures = 0
 
@@ -85,7 +87,7 @@ else:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Paymaster.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))
@@ -93,8 +95,11 @@ else:
             finally:
                 data.close()
 
+        ask(change=EVERYBODY)
+
         def form(name, only_try=0, **fields):
             known = {b[0]: "" for b in g.FORMS[name][5]}
+            fields = signed_in(home, name, fields)
             assert set(fields) <= set(known), (name, fields)
             request, answer = home / "request.txt", home / "answer.txt"
             request.write_text("".join(f"{k}={v}\n" for k, v in {"form": name, "try": only_try, "dbf": dbf.as_posix(), "lmdb": (home / "data").as_posix(), **known, **fields}.items()), encoding="utf-8")
@@ -125,7 +130,7 @@ else:
         def agrees(when):
             """The books, and what the papers add up to, of every account."""
             got = [r for r in flat(ask(g.VIEWS["v_Books_Match"][2])[0]) if abs(r[5]) > .004]
-            check(not got and len(ask(g.VIEWS["v_Books_Match"][2])[0]) == 12, f"books and papers agree {when}", got)
+            check(not got and len(ask(g.VIEWS["v_Books_Match"][2])[0]) == 13, f"books and papers agree {when}", got)
 
         slip = lambda who, start="2026-03-16": ask(f"SELECT Payroll_ID, Hours_Regular, Hours_OT, Gross_Pay, Net_Pay FROM CASCADE_Payroll_Runs WHERE Employee_ID = {who} AND Period_Start = '{start}'")[0]  # noqa: E731
         agrees("at the start")
@@ -134,7 +139,7 @@ else:
         hire = dict(FIRST="Christopher", LAST="O'Brien", DEPT=3, JOB="Assembler", KIND="HOURLY", RATE=26, FILING="SINGLE", ALLOW=1, BY=3, DAY="2026-03-23")
         refuses("less than Oregon's lowest pay", "HIRE", "lowest pay in Oregon is $15.05", **{**hire, "RATE": 12})
         refuses("in a period that is paid", "HIRE", "is paid already", **{**hire, "DAY": "2026-03-10"})
-        refuses("nobody hires them", "HIRE", "Say which person", **{**hire, "BY": ""})
+        refuses("nobody said who they are", "HIRE", "does not know who you are", **{**hire, "BY": ""})
         does("a new assembler", "HIRE", "E502, starts on 2026-03-23 as Assembler in Operations", **hire)
         refuses("they work here already", "HIRE", "works here already", **hire)
         [[new, state, boss]], rates, past = ask("SELECT Employee_ID, Status, Reports_To FROM CASCADE_Employees WHERE Employee_Code = 'E502'", "SELECT Employee_ID, Pay_Rate, Overtime_Rule, From_Date FROM CASCADE_Pay_Rates WHERE Pay_Rate_ID > 16",
@@ -268,7 +273,7 @@ else:
         (home / "check.dts").write_text("\n".join([f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [
             f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"]) + "\n", encoding="utf-8")
         said = subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
-        check("OK: 17 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
+        check("OK: 18 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
 
         ask(change=[("UPDATE CASCADE_Pay_Lines SET Amount = Amount + 1 WHERE Pay_Line_ID = 1", 1)])
         names = sorted({b[3] for f in (*dict(g.MENUS)["H&uman resources"], *dict(g.MENUS)["Pa&yroll"]) for b in g.FORMS[f][5] if b[3]})

@@ -6,6 +6,7 @@
 // lane: AIF-215
 // owner: member.derald
 // status: experimental
+import { speech } from '../../lib/app.js';
 import { askedOf, refused } from '../../lib/asked.js';
 import { changeRow, formOf } from '../../lib/edit.js';
 import { LIMITS, Pace } from '../../lib/public.js';
@@ -20,9 +21,9 @@ export async function GET(request) {
 
 /** POST /rows: what changeRow() of lib/edit.js takes. */
 export async function POST(request) {
-  const { no, asked } = await askedOf(request, { what: 'a change', most: LIMITS.changeBytes, pace });
+  const { no, asked } = await askedOf(request, { most: LIMITS.changeBytes, pace });
   if (no) return no;
   const { todo, table, id = '', values = {}, was = {} } = asked, plain = (o) => o && typeof o === 'object';
-  if (!['save', 'add', 'delete'].includes(todo) || typeof table !== 'string' || typeof id !== 'string' || !plain(values) || !plain(was)) return refused(400, 'This is not a change.');
+  if (!['save', 'add', 'delete'].includes(todo) || typeof table !== 'string' || typeof id !== 'string' || !plain(values) || !plain(was)) return refused(400, (await speech())('This is not a request this page sends.'));
   return Response.json(await changeRow({ todo, table, id, values, was }));
 }

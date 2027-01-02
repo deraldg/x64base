@@ -21,23 +21,30 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 42,4,20,&About Cascade V2,,help.about,,The version of the app and the engine
 5,0,45,&Modules,,,,
 600,0,32,Sa&les,,,,
-601,600,10,Take a customer's order...,,work.form,SELL,Writes an order at the customer's best price
-602,600,20,Send a customer's goods...,,work.form,SHIP,Takes the goods off the shelf and posts what they cost
-603,600,30,Invoice a customer...,,work.form,BILL,"Asks for what was shipped and not invoiced yet, and posts it"
-604,600,40,A customer has paid...,,work.form,PAID,Writes down what came in and posts it
-605,600,50,Agree to take goods back...,,work.form,AGREE,Writes down what a customer may send back
-606,600,60,Returned goods are here...,,work.form,BACK,Puts good ones on the shelf and takes their cost back
-607,600,70,Give a customer credit...,,work.form,CREDIT,"For goods that came back, or for something that was not right"
-608,600,80,"Use a credit, or pay it back...",,work.form,USECREDIT,"Takes a credit off another invoice of the customer, or writes down that it was paid back"
+601,600,10,Write a quote...,,work.form,QUOTE,"An offer at the customer's best price, or at yours, and a page to print"
+602,600,20,The customer said yes...,,work.form,QUOTEYES,"Makes the order from a quote, at the quote's prices"
+603,600,30,The customer said no...,,work.form,QUOTENO,"Closes a quote and keeps why, so that you can see what you lose quotes by"
+604,600,40,Take a customer's order...,,work.form,SELL,Writes an order at the customer's best price
+605,600,50,Send a customer's goods...,,work.form,SHIP,Takes the goods off the shelf and posts what they cost
+606,600,60,Invoice a customer...,,work.form,BILL,"Asks for what was shipped and not invoiced yet, and posts it"
+607,600,70,"Print quotes, invoices, packing slips...",,work.form,PRINT,"Opens it as a page, to print or to save as a PDF"
+608,600,80,A customer has paid...,,work.form,PAID,Writes down what came in and posts it
+609,600,90,One payment for several invoices...,,work.form,PAIDMANY,A customer paid several invoices at once
+610,600,100,Use money we keep for a customer...,,work.form,KEPT,"Takes it off an invoice of theirs, or writes down that it was paid back"
+611,600,110,Agree to take goods back...,,work.form,AGREE,Writes down what a customer may send back
+612,600,120,Returned goods are here...,,work.form,BACK,Puts good ones on the shelf and takes their cost back
+613,600,130,Give a customer credit...,,work.form,CREDIT,"For goods that came back, or for something that was not right"
+614,600,140,"Use a credit, or pay it back...",,work.form,USECREDIT,"Takes a credit off another invoice of the customer, or writes down that it was paid back"
 700,0,33,&Purchasing,,,,
 701,700,10,Ask for something to be bought...,,work.form,REQUEST,Writes a purchase request
 702,700,20,Approve a request and order it...,,work.form,APPROVE,"Makes a purchase order for each vendor, from the vendor we prefer for each item"
 703,700,30,Goods have come in...,,work.form,RECEIVE,Checks goods in against a line of an order
 704,700,40,Enter a vendor's invoice...,,work.form,INVOICE,"Writes down what a vendor asks for an order, compares it with the goods we accepted, and posts it"
 705,700,50,Pay a vendor...,,work.form,PAY,Writes down a payment and posts it
-706,700,60,Send goods back to a vendor...,,work.form,SENDBACK,Takes goods off our stock and off what we owe for them
-707,700,70,Enter a vendor's credit...,,work.form,VCREDIT,"Compares it with what they should give, posts it, and takes it off their open invoices for that order"
-708,700,80,Use a vendor's credit...,,work.form,VUSE,"Takes a credit off another invoice of the vendor, or writes down that they paid it back"
+706,700,60,Pay a vendor several invoices at once...,,work.form,PAYMANY,"One check or transfer, and one entry in the books"
+707,700,70,Send goods back to a vendor...,,work.form,SENDBACK,Takes goods off our stock and off what we owe for them
+708,700,80,Enter a vendor's credit...,,work.form,VCREDIT,"Compares it with what they should give, posts it, and takes it off their open invoices for that order"
+709,700,90,Use a vendor's credit...,,work.form,VUSE,"Takes a credit off another invoice of the vendor, or writes down that they paid it back"
 800,0,34,&Supply chain,,,,
 801,800,10,Make a supply plan...,,work.form,PLAN,"Works out what to make and buy from the stock, the open orders and a forecast"
 802,800,20,Turn a planned order into a real one...,,work.form,ORDER,What we buy becomes a purchase order to the vendor we prefer
@@ -85,8 +92,27 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 1404,1400,40,Write down an exchange rate...,,work.form,RATE,What a currency is worth on a day
 1405,1400,50,Bring in exchange rates...,,work.form,RATES,"Reads the European Central Bank's free list, one day or many, for all our currencies at once"
 1406,1400,60,Choose a customer or vendor currency...,,work.form,MONEY,New orders and invoices are in it
+1500,0,41,Ba&nk and sales tax,,,,
+1501,1500,10,Bring in a bank statement...,,work.form,STATEMENT,"Reads a file you downloaded from the bank, and matches what it can with the books"
+1502,1500,20,Match a bank account by itself...,,work.form,MATCHALL,"Looks again at the lines that are not matched, after something was posted"
+1503,1500,30,Say what a bank line is...,,work.form,BANKLINE,For what the books do not have yet
+1504,1500,40,Match a bank line by hand...,,work.form,BYHAND,A line of the bank with one to three entries of the books
+1505,1500,50,Undo a match...,,work.form,UNMATCH,The line is open again
+1506,1500,60,Finish a bank statement...,,work.form,BANKDONE,Only when the bank and the books explain each other to the cent
+1507,1500,70,Say how a customer is taxed...,,work.form,TAXED,"Where a customer is, and whether they buy to sell again"
+1508,1500,80,Start to collect sales tax...,,work.form,COLLECT,A company of ours is registered with a tax office
+1509,1500,90,Write down a sales tax rate...,,work.form,TAXRATE,"A new rate of an area, or only that somebody looked and nothing changed"
+1510,1500,100,Pay sales tax over...,,work.form,TAXOVER,"Adds up what we collected for a tax office until a day, by area and rate, and posts the payment"
+1600,0,42,R&oles,,,,
+1601,1600,10,Say who you are...,,work.form,WHOAMI,"Every step after this is yours, and the app says what you may do"
+1602,1600,20,What waits for me...,,work.form,WAITS,"All that waits for a yes, in every module: yours first, and for the rest who can"
+1603,1600,30,Let somebody stand in...,,work.form,STANDIN,Somebody has another person's roles for some days
+1604,1600,40,Give somebody a role...,,work.form,GIVEROLE,"From a day on, for good or until a day"
+1605,1600,50,Take a role away...,,work.form,TAKEROLE,"At once, for every day"
+1606,1600,60,Change what a role may do...,,work.form,LIMIT,"Gives a role a right or takes it away, and says up to how much"
+1607,1600,70,Add a role...,,work.form,ROLE,A name first
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
-52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices, returns and credits (partly a stub)"
+52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices, returns and credits"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, orders, what we owe, returns and credits"
 54,5,40,Material management,Ctrl+3,open.screen,MATERIALS,"Items, warehouses, bins, lots and stock counts (partly a stub)"
 55,5,50,Supply chain,Ctrl+4,open.screen,SUPPLY,"Forecasts, supply plans, transfers between warehouses and freight"
@@ -94,10 +120,12 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 57,5,70,Quality,Ctrl+6,open.screen,QUALITY,"Tests, results, and what is done when something is wrong (partly a stub)"
 58,5,80,Maintenance,Ctrl+7,open.screen,MAINTENANCE,"Machines, the service they need and repairs (stub)"
 59,5,90,Human resources (HR),Ctrl+8,open.screen,HR,"Departments, people, shifts, hours, time off and training (partly a stub)"
-60,5,100,Finance,Ctrl+9,open.screen,FINANCE,"Accounts, the journal, budgets, banks and fixed assets (partly a stub)"
+60,5,100,Finance,Ctrl+9,open.screen,FINANCE,"Accounts, the journal, budgets and fixed assets (partly a stub)"
 61,5,110,Payroll,,open.screen,PAYROLL,"Paydays, pay slips, rates, rules, payroll services and taxes"
 62,5,120,Scheduling,,open.screen,SCHEDULE,People's shifts and the shop's jobs on one calendar
 63,5,130,Projects,,open.screen,PROJECTS,Projects and their tasks (stub)
 64,5,140,Customer service,,open.screen,SERVICE,Customers' questions and service contracts (stub)
 65,5,150,Company setup,,open.screen,COMPANY,"Companies, sites, currencies and exchange rates"
-66,5,160,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"
+66,5,160,Bank and sales tax,,open.screen,BANK,"Bank statements beside the books, and sales tax by place"
+67,5,170,Roles and approvals,,open.screen,ROLES,"Who may order, approve and pay, up to how much, and who did what"
+68,5,180,Reports,,open.screen,REPORTS,"Aging, stock, matching and other reports"

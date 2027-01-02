@@ -35,6 +35,17 @@ void menu(wxFrame* frame);
 // action edit.preferences opens it, so an app has it when its menu table asks.
 // path: the table; pieces: the optional pieces the app has.
 void preferences_from(const std::string& path, std::vector<std::string> pieces);
+
+// The app has a region (the column Region of its row): its lists and forms write
+// dates and numbers as that region, or the person's own choice, says. path: the
+// table of regions; own: the row's value. Before a list is filled.
+void regions_from(const std::string& path, const std::string& own);
+
+// The app has a language (the column Language of its row): its windows speak the
+// person's choice, or what the row says, "auto" being this computer's language.
+// Before any window is made.
+void language_from(const std::string& own);
+
 std::string no_preferences();           // why there is no window; empty = there is
 void preferences(wxFrame* frame);       // shows it until it is closed
 wxDialog* preferences_window(wxFrame* frame);   // the window itself, each list named by its Pref_ID

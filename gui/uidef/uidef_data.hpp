@@ -37,6 +37,8 @@
 #include <utility>
 #include <vector>
 
+#include "uidef_words.hpp"
+
 #include "tuple_stream.hpp"          // dottalk::TupleRow / TupleColumn (src/cli)
 #include "cli/field_display.hpp"     // cli::fielddisp::FieldDescription
 
@@ -124,8 +126,8 @@ struct EditField {
 // (owner 2026-12-25 PT): an app's staged changes are one transaction.
 struct Staged { int here = 0, elsewhere = 0; };
 // What edit_finish() says when nothing is staged; it then does nothing.
-inline const char* nothing_to(bool commit) {
-    return commit ? "There is nothing to commit." : "There is nothing to roll back.";
+inline std::string nothing_to(bool commit) {
+    return words::tr(commit ? "There is nothing to commit." : "There is nothing to roll back.");
 }
 
 // A new row's form (DQ-0047): the fields the user fills, in grid order, and the
@@ -170,7 +172,7 @@ public:
     virtual std::vector<std::string> tables() { return {}; }
     virtual OpenTable open_table(const std::string& name) {
         OpenTable t;
-        t.error = "This app cannot open " + name + ": its data source has no table list.";
+        t.error = words::tr("This app cannot open {table}: its data source has no table list.", {{"table", name}});
         return t;
     }
     virtual void close_table(int slot) { (void)slot; }
@@ -204,7 +206,7 @@ public:
     // between. Over a server there is nothing of the app's own to close, and
     // the tables are not where the app's program would look.
     virtual std::string step_aside() {
-        return "This step works on the app's own copy of the tables, and this app reads them from a server.";
+        return words::tr("This step works on the app's own copy of the tables, and this app reads them from a server.");
     }
     virtual std::string come_back() { return {}; }
 

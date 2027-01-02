@@ -77,6 +77,12 @@
    "type": "C",
    "length": 13,
    "required": false
+  },
+  {
+   "name": "Entry_Ref",
+   "type": "C",
+   "length": 12,
+   "required": false
   }
  ],
  "relations": [

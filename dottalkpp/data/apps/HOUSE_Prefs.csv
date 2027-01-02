@@ -4,3 +4,6 @@ THEME,20,Colors,Same as the app,HOUSE_Themes,,The theme that the windows and lis
 LIGHT,30,Light or dark,System default,light=Light; dark=Dark,,Which of the theme's two sets of colors to use
 GRID_LINES,40,Grid lines,Off,on=On,,Lines around every row and column of a list
 ROW_SELECTOR,50,Row selector,As the screen says,left=Left; right=Right; both=Both; none=None,,The holes beside a list that you click to select a row
+LANGUAGE,55,Language,Same as the app,,Language,"The language of the app's menus, screens and messages; its data stays as it is"
+REGION,60,Region,Same as the app,,Region,How dates and numbers look; what is stored and what you type stay the same
+DATE_FORMAT,70,Date format,Same as the region,"AMERICAN=American; USA=USA; BRITISH=British, French; GERMAN=German; ITALIAN=Italian; ANSI=ANSI; JAPAN=Japan, Taiwan",Region,The order of day month and year and the mark between them

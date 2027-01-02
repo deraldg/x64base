@@ -11,6 +11,7 @@
 #include "uidef_record.hpp"
 #include "uidef_date_text.hpp"
 #include "uidef_grid.hpp"
+#include "uidef_words_wx.hpp"
 
 #include <wx/wx.h>
 #include <wx/display.h>
@@ -25,6 +26,7 @@
 #include <set>
 
 namespace uidef::record {
+using uidef::words::trw;
 namespace {
 
 using cli::fielddisp::FieldDescription;
@@ -112,7 +114,7 @@ char Boxes::type_of(const std::string& field) const {
 
 void Boxes::say(const std::string& what) {
     const Busy busy(*this);   // the message box moves the focus; that is not the user moving on
-    wxMessageBox(text(what), text(title_), wxOK | wxICON_INFORMATION, window_);
+    uidef::words::tell(window_, text(what), text(title_));
 }
 
 void Boxes::enter(Box& b) {
@@ -176,12 +178,11 @@ bool Boxes::may_close() {
     if (!n.here) return true;
     window_->Raise();
     const Busy busy(*this);
-    wxString ask = wxString::Format("%s has %d change(s) that are not written yet.", text(title_), n.here);
+    wxString ask = trw("{table} has {n} change(s) that are not written yet.", {{"table", title_}, {"n", std::to_string(n.here)}});
     if (n.elsewhere)
-        ask += wxString::Format("\n\n%d more, made in other windows, are in the same transaction and go with them.",
-                                n.elsewhere);
-    wxMessageDialog dlg(window_, ask, "Close " + text(title_), wxYES_NO | wxCANCEL | wxICON_QUESTION);
-    dlg.SetYesNoCancelLabels("Commit edits", "Roll back", "Keep open");
+        ask += "\n\n" + trw("{n} more, made in other windows, are in the same transaction and go with them.", {{"n", std::to_string(n.elsewhere)}});
+    wxMessageDialog dlg(window_, ask, trw("Close {table}", {{"table", title_}}), wxYES_NO | wxCANCEL | wxICON_QUESTION);
+    dlg.SetYesNoCancelLabels(trw("Commit edits"), trw("Roll back"), trw("Keep open"));
     const int said = dlg.ShowModal();
     if (said != wxID_YES && said != wxID_NO) return false;
     say(data_.edit_finish(slot_, said == wxID_YES));
@@ -212,8 +213,7 @@ void Boxes::mark_editable() {
     const auto n = data_.staged(slot_);
     wxString line = owner_.where();
     if (n.here || n.elsewhere)
-        line += wxString::Format("  %d change(s) not written yet: Commit edits writes them, Roll back drops them",
-                                 n.here + n.elsewhere);
+        line += "  " + trw("{n} change(s) not written yet: Commit edits writes them, Roll back drops them", {{"n", std::to_string(n.here + n.elsewhere)}});
     else if (record && !open && !boxes_.empty()) line += "  " + text(why);
     if (auto* frame = dynamic_cast<wxFrame*>(window_)) frame->SetStatusText(line);
 }
@@ -253,10 +253,10 @@ void Boxes::begin_new(const uidef::data::NewRow& row) {
         else {
             b->text->ChangeValue(wxEmptyString);
             // The words of the Add row window (uidef_grid.cpp row_add).
-            b->text->SetHint(same(b->field, row.key) ? wxString("made when saved")
-                             : !dflt.empty() ? text(dflt + " if left blank")
-                             : must ? wxString("needs a value")
-                             : can && row.types[i] == 'D' ? wxString("YYYY-MM-DD") : wxString());
+            b->text->SetHint(same(b->field, row.key) ? trw("made when saved")
+                             : !dflt.empty() ? trw("{value} if left blank", {{"value", dflt}})
+                             : must ? trw("needs a value")
+                             : can && row.types[i] == 'D' ? trw("YYYY-MM-DD") : wxString());
         }
         allow(*b, can);
     }
@@ -307,7 +307,7 @@ public:
         const auto* d = described(fields_, field);
         if (!d && !fields_.empty()) {
             std::cout << "uidef_record: " << table_ << " has no field " << field << "; its box stays empty" << std::endl;
-            control->SetToolTip(text(table_ + " has no field " + field + "."));
+            control->SetToolTip(trw("{table} has no field {field}.", {{"table", table_}, {"field", field}}));
             locked = true;
         } else if (d && !d->help.empty()) control->SetToolTip(text(d->help));
         if (d && d->type == 'D') dates_.insert(control);
@@ -318,21 +318,21 @@ public:
     void buttons_in(wxPanel* panel) {
         bar_ = panel;
         auto* rows = new wxGridSizer(4, 2, 2);
-        const auto button = [&](const char* label, auto does) {
+        const auto button = [&](const wxString& label, auto does) {
             auto* b = new wxButton(panel, wxID_ANY, label);
             rows->Add(b, 0, wxEXPAND);
             b->Bind(wxEVT_BUTTON, [does](wxCommandEvent&) { does(); });
             return b;
         };
-        first_ = button("First", [this] { go(0); });
-        previous_ = button("Previous", [this] { if (at_) go(at_ - 1); });
-        next_ = button("Next", [this] { go(at_ + 1); });
-        last_ = button("Last", [this] { last(); });
+        first_ = button(trw("First"), [this] { go(0); });
+        previous_ = button(trw("Previous"), [this] { if (at_) go(at_ - 1); });
+        next_ = button(trw("Next"), [this] { go(at_ + 1); });
+        last_ = button(trw("Last"), [this] { last(); });
         if (edit_) {
-            add_ = button("Add row", [this] { act(uidef::grid::Do::Add); });
-            delete_ = button("Delete row", [this] { act(uidef::grid::Do::Delete); });
-            commit_ = button("Commit edits", [this] { act(uidef::grid::Do::Commit); });
-            rollback_ = button("Roll back", [this] { act(uidef::grid::Do::RollBack); });
+            add_ = button(trw("Add row"), [this] { act(uidef::grid::Do::Add); });
+            delete_ = button(trw("Delete row"), [this] { act(uidef::grid::Do::Delete); });
+            commit_ = button(trw("Commit edits"), [this] { act(uidef::grid::Do::Commit); });
+            rollback_ = button(trw("Roll back"), [this] { act(uidef::grid::Do::RollBack); });
             commit_->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) { e.Enable(!adding_ && can_act(uidef::grid::Do::Commit)); });
             rollback_->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& e) { e.Enable(can_act(uidef::grid::Do::RollBack)); });
         }
@@ -380,6 +380,7 @@ public:
         const auto n = data_.staged(slot_);
         return n.here || n.elsewhere || boxes_.typed();
     }
+    void reread() { if (started_ && cursor_ && !adding_ && boxes_.settle()) read(at_); }
     void drop() { cursor_.reset(); }
     wxFrame* frame() const { return frame_; }
 
@@ -393,11 +394,11 @@ private:
         wxString line = text(table_);
         if (!row()) {
             const std::string why = cursor_->status(0);   // no connection, a refused read
-            return line + "  No records." + (why.empty() ? wxString() : "  " + text(why));
+            return line + "  " + trw("No records.") + (why.empty() ? wxString() : "  " + text(why));
         }
-        line += wxString::Format("  Record %zu", at_ + 1);
-        if (ended()) line += wxString::Format(" of %zu", skip_ + rows_.size());
-        if (cursor_->states({record()}).front() == uidef::data::Cursor::RowState::DeletePending) line += "  (to be deleted)";
+        line += "  " + (ended() ? trw("Record {n} of {all}", {{"n", std::to_string(at_ + 1)}, {"all", std::to_string(skip_ + rows_.size())}})
+                                : trw("Record {n}", {{"n", std::to_string(at_ + 1)}}));
+        if (cursor_->states({record()}).front() == uidef::data::Cursor::RowState::DeletePending) line += "  " + trw("(to be deleted)");
         return line;
     }
 
@@ -490,8 +491,8 @@ private:
         next_->Enable(more);
         last_->Enable(more);
         if (!edit_) return;
-        add_->SetLabel("Add row");
-        rollback_->SetLabel("Roll back");
+        add_->SetLabel(trw("Add row"));
+        rollback_->SetLabel(trw("Roll back"));
         add_->Enable();
         delete_->Enable(row() != nullptr);
     }
@@ -501,11 +502,11 @@ private:
         const auto fresh = data_.row_add_begin(slot_);
         if (!fresh.error.empty() || !fresh.reason.empty()) { boxes_.say(fresh.error.empty() ? fresh.reason : fresh.error); return; }
         adding_ = true;
-        add_->SetLabel("Save row");
-        rollback_->SetLabel("Cancel");
+        add_->SetLabel(trw("Save row"));
+        rollback_->SetLabel(trw("Cancel"));
         for (wxButton* b : {first_, previous_, next_, last_, delete_}) b->Disable();
         boxes_.begin_new(fresh);
-        frame_->SetStatusText(text(table_) + "  New row: Save row writes it, Cancel drops it");
+        frame_->SetStatusText(text(table_) + "  " + trw("New row: Save row writes it, Cancel drops it"));
     }
 
     bool save_new() {
@@ -527,8 +528,9 @@ private:
         if (!r.error.empty() || !r.editable) { boxes_.say(r.error.empty() ? r.reason : r.error); return; }
         {
             const Boxes::Busy busy(boxes_);
-            wxMessageDialog sure(frame_, text("Delete " + r.text + "?\n\nIt is staged: Commit edits removes the row, Roll back keeps it."),
-                                 "Delete row", wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION);
+            wxMessageDialog sure(frame_, trw("Delete {row}?", {{"row", r.text}}) + "\n\n" + trw("It is staged: Commit edits removes the row, Roll back keeps it."),
+                                 trw("Delete row"), wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION);
+            uidef::words::name_buttons(sure);
             if (sure.ShowModal() != wxID_YES) return;
         }
         const std::string refused = data_.row_delete(slot_, r);
@@ -540,8 +542,8 @@ private:
         if (!cursor_) return true;
         if (adding_) {
             const Boxes::Busy busy(boxes_);
-            wxMessageDialog dlg(frame_, "The new row is not saved.", "Close " + text(table_), wxYES_NO | wxCANCEL | wxICON_QUESTION);
-            dlg.SetYesNoCancelLabels("Save row", "Drop it", "Keep open");
+            wxMessageDialog dlg(frame_, trw("The new row is not saved."), trw("Close {table}", {{"table", table_}}), wxYES_NO | wxCANCEL | wxICON_QUESTION);
+            dlg.SetYesNoCancelLabels(trw("Save row"), trw("Drop it"), trw("Keep open"));
             const int said = dlg.ShowModal();
             if (said == wxID_YES) { if (!save_new()) return false; }
             else if (said == wxID_NO) { adding_ = false; read(at_); }
@@ -687,6 +689,8 @@ void start(Form& f, wxWindow* body) { f.start(body); }
 bool can_act(wxWindow* top) { const Form* f = of(top); return f && f->can_act(); }
 bool can_act(wxWindow* top, uidef::grid::Do what) { const Form* f = of(top); return f && f->can_act(what); }
 void act(wxWindow* top, uidef::grid::Do what) { if (Form* f = of(top)) f->act(what); }
+
+void read_all_again() { for (const auto& f : g_forms) f->reread(); }
 
 void clear() { for (const auto& f : g_forms) f->drop(); }
 

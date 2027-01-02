@@ -106,6 +106,19 @@
    "length": 20,
    "decimals": 6,
    "required": false
+  },
+  {
+   "name": "Their_Number",
+   "type": "C",
+   "length": 20,
+   "required": false
+  },
+  {
+   "name": "Quote_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "required": false
   }
  ],
  "indexes": [
@@ -194,6 +207,24 @@
     {
      "parent": "Currency_ID",
      "child": "Currency_ID"
+    }
+   ]
+  },
+  {
+   "name": "fk_Sales_Orders_2",
+   "parent_table": "Quotes",
+   "child_table": "Sales_Orders",
+   "cardinality": "N:1",
+   "enforce": "SOFT",
+   "nullable_fk": "ALLOW",
+   "cascade": {
+    "delete": "NONE",
+    "update": "NONE"
+   },
+   "on": [
+    {
+     "parent": "Quote_ID",
+     "child": "Quote_ID"
     }
    ]
   }

@@ -17,3 +17,6 @@ Rule_ID,Rule_Code,Used_For,Account_ID
 16,OWED_BY,Goods we sent to another company of ours,18
 17,OWED_TO,Goods that came from another company of ours,19
 18,CREDITED,What we gave customers back of our invoices,20
+19,SALES_TAX,"Sales tax we collected, until it is paid over",21
+20,BANK_FEE,What the bank takes for itself,22
+21,INTEREST,Interest that the bank pays us,23

@@ -1,0 +1,3 @@
+Quote_ID,Quote_Number,Customer_ID,Quote_Date,Valid_Until,Status,Total_Amount,Subtotal,Tax_Amount,Company_ID,Currency_ID,Exchange_Rate,Employee_ID,Old_Quote,Note,Closed_Date,Quote_Reason_ID
+1,QT-260001,4,2026-03-27,2026-04-26,OPEN,3810,3810,0,1,1,1,12,,For the two boats on the slip,,0
+2,QT-260002,5,2026-03-18,2026-04-17,DECLINED,4200,4200,0,1,1,1,13,,,2026-03-24,2

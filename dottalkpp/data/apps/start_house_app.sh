@@ -52,6 +52,8 @@ SHIPPED="$APP/menu/${row[Menu]}.dbf"
 MENU="$DBF/${row[Menu]}.dbf"
 THEMES="$DBF/HOUSE_Themes.dbf"
 PREFS="$DBF/HOUSE_Prefs.dbf"
+REGIONS="$DBF/HOUSE_Regions.dbf"
+WORDS_SHIPPED=""; WORDS=""; if [[ -n "${row[Words]:-}" ]]; then WORDS_SHIPPED="$APP/words/${row[Words]}.dbf"; WORDS="$DBF/${row[Words]}.dbf"; fi   # the app's own words in other languages
 EXE="$BUILD/uidef/${row[Program]}"
 
 check() {
@@ -71,10 +73,12 @@ start_client() {
   [[ -f "$menu" ]] || menu="$SHIPPED"
   [[ -f "$THEMES" ]] || THEMES="$HERE/HOUSE_Themes.dbf"
   [[ -f "$PREFS" ]] || PREFS="$HERE/HOUSE_Prefs.dbf"
+  [[ -f "$REGIONS" ]] || REGIONS="$HERE/HOUSE_Regions.dbf"
+  [[ -f "$WORDS" ]] || WORDS="$WORDS_SHIPPED"
   mkdir -p "$logs"; cd "$APP/client"
   echo "Client mode: server $SERVER as $MEMBER (no local tables opened)"
   unset UIDEF_DBF_ROOT UIDEF_LMDB_ROOT
-  UIDEF_DATA_ROOT="$ROOT" UIDEF_MENU="$menu" UIDEF_THEMES="$THEMES" UIDEF_PREFS="$PREFS" UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" \
+  UIDEF_DATA_ROOT="$ROOT" UIDEF_MENU="$menu" UIDEF_THEMES="$THEMES" UIDEF_PREFS="$PREFS" UIDEF_REGIONS="$REGIONS" UIDEF_WORDS="$WORDS" UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" \
     UIDEF_SERVER="$SERVER" UIDEF_SERVER_MEMBER="$MEMBER" UIDEF_SERVER_TOKEN_FILE="$token" \
     exec "$EXE" > "$logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1
 }
@@ -142,6 +146,18 @@ fi
 [[ -f "$THEMES" ]] || cp "$HERE/HOUSE_Themes.dbf" "$THEMES"
 # The lines of the Preferences window, for an app whose menu has it.
 if [[ ! -f "$PREFS" ]] && grep -qai 'edit\.preferences' "$MENU"; then cp "$HERE/HOUSE_Prefs.dbf" "$PREFS"; fi
+if [[ -n "${row[Region]:-}" && ! -f "$REGIONS" ]]; then cp "$HERE/HOUSE_Regions.dbf" "$REGIONS"; fi
+# Its words in other languages: a newer table with more of them takes the older one's place, which is kept beside dbf/.
+if [[ -n "$WORDS" ]] && [[ ! -f "$WORDS" || "$WORDS_SHIPPED" -nt "$WORDS" ]]; then
+  if [[ -f "$WORDS" ]] && ! cmp -s "$WORDS_SHIPPED" "$WORDS"; then cp "$WORDS" "$DATA/${row[Words]}.before.dbf"; echo "The app's data copy has the new table of the app's own words."; fi
+  cp "$WORDS_SHIPPED" "$WORDS"
+fi
+# An app with a region or a language needs a table of preferences with a line for it, which
+# an older data copy does not have.
+if [[ -f "$PREFS" ]] && { { [[ -n "${row[Region]:-}" ]] && ! grep -qa 'DATE_FORMAT' "$PREFS"; } || { [[ -n "${row[Language]:-}" ]] && ! grep -qa 'LANGUAGE' "$PREFS"; }; }; then
+  cp "$HERE/HOUSE_Prefs.dbf" "$PREFS"; echo "The app's data copy has the new table of preferences."
+fi
+[[ -f "$REGIONS" ]] || REGIONS="$HERE/HOUSE_Regions.dbf"
 [[ -f "$PREFS" ]] || PREFS="$HERE/HOUSE_Prefs.dbf"
 said="$(check)" || echo "$said"
 if [[ "$WHAT" == "--copy" ]]; then
@@ -177,5 +193,5 @@ cd "$DATA"
 unset UIDEF_SERVER UIDEF_SERVER_MEMBER UIDEF_SERVER_TOKEN_FILE
 # For an app with input forms (Work): what runs work/work.py, and what writes its tables.
 export UIDEF_PYTHON="${UIDEF_PYTHON:-python3}" UIDEF_ENGINE="$CLI"
-UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" UIDEF_THEMES="$THEMES" UIDEF_PREFS="$PREFS" \
+UIDEF_DATA_ROOT="$ROOT" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" UIDEF_MENU="$MENU" UIDEF_THEMES="$THEMES" UIDEF_PREFS="$PREFS" UIDEF_REGIONS="$REGIONS" UIDEF_WORDS="$WORDS" \
   UIDEF_APPS="$APPS" UIDEF_APP="${row[App_ID]}" exec "$EXE" > "$DATA/logs/${row[Program]}-$(date +%Y%m%d-%H%M%S).log" 2>&1

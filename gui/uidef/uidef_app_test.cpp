@@ -12,9 +12,11 @@
 // and menu; this checks what is said about a row that is wrong.
 #include "uidef_app.hpp"
 #include "uidef_prefs.hpp"
+#include "uidef_region.hpp"
 #include "uidef_theme.hpp"
 
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <tuple>
 
@@ -39,7 +41,7 @@ int main() {
     check(!uidef::app::find(apps, "nobody"), "an app that is not there is not found");
     if (!cascade || !students) return 1;
     const auto columns = uidef::app::columns(*students);
-    check(columns.size() == 19 && columns[0].second == "students" && columns[15].first == "Theme" && columns[18].first == "Time_Zone",
+    check(columns.size() == 20 && columns[0].second == "students" && columns[15].first == "Theme" && columns[18].first == "Time_Zone" && columns[19].second == "STUDENT_App_Words",
           "a launcher gets every column by name");
 
     const App* foxpro = uidef::app::find(apps, "foxpro");
@@ -83,7 +85,7 @@ int main() {
     check(said([](App& a) { a.screens = "screens/A"; }).find("Screens is a table's name") != std::string::npos, "a table of screens that is a path");
     check(uidef::app::screens_path(*students, "d").empty() && foxpro && uidef::app::screens_path(*foxpro, "d") == "d/systems/student_app/screens/STUDENTS_Form.dbf", "where the table of screens is");
     check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
-    for (const App& a : apps.all) check(a.language.empty() && a.region.empty() && a.time_zone.empty(), a.id + " has no language, region or time zone yet");
+    for (const App& a : apps.all) check((a.words.empty() ? a.language.empty() && a.region.empty() : a.language == "auto" && a.region == "auto") && a.time_zone.empty(), a.id + ": an app with words of its own takes its language and region from the computer");
     for (const auto& [l, r, z] : {std::tuple("auto", "auto", "auto"), std::tuple("it", "de-DE", "America/Los_Angeles"), std::tuple("pt-BR", "zh-Hant-TW", "UTC")})
         check(said([&](App& a) { a.language = l; a.region = r; a.time_zone = z; }).empty(), std::string("right pieces: ") + l + " " + r + " " + z);
     check(said([](App& a) { a.language = "xx"; }).find("no language \"xx\". It can be auto, de, en-US, es") != std::string::npos, "a language that is not there");
@@ -93,6 +95,16 @@ int main() {
         check(said([&](App& a) { a.region = wrong; }).find("Region must be") != std::string::npos, std::string("a wrong region: ") + wrong);
     for (const char* wrong : {"Pacific", "America/Los Angeles", "/UTC", "+8"})
         check(said([&](App& a) { a.time_zone = wrong; }).find("Time_Zone must be") != std::string::npos, std::string("a wrong time zone: ") + wrong);
+    check(students->words == "STUDENT_App_Words" && uidef::app::words_path(*students, "d") == "d/systems/student_app/words/STUDENT_App_Words.dbf" && foxpro->words == students->words && uidef::app::words_path(*cascade, "d").empty(), "where the app's own words are");
+    check(said([](App& a) { a.words = "words/A"; }).find("Words is a table's name") != std::string::npos, "a table of words that is a path");
+    check(said([](App& a) { a.language.clear(); }).find("Words: only an app with a Language") != std::string::npos, "words without a language");
+    {
+        const auto w = uidef::app::plan_words({{"Room", "de", "Raum"}, {"Room", "de", "Zimmer"}, {"Room", "xx", "?"}, {"Room", "de-AT", "Raum"}, {"Room", "fr", ""}, {"Gone", "es", "Ido"}});
+        check(w.all.size() == 2 && w.problems.size() == 4 && w.problems[0].find("another row has the same") != std::string::npos, "wrong rows of words are named and left out");
+        const auto missing = uidef::app::words_missing(w, {"Room", "", "Room"}), unused = uidef::app::words_unused(w, {"Room"});
+        check(missing.size() == 1 && missing[0] == "Words: \"Room\" is not translated to es, fr, it, nl, pt-BR.", "a text without a translation is named: " + (missing.empty() ? std::string() : missing[0]));
+        check(unused.size() == 1 && unused[0].find("\"Gone\"") != std::string::npos, "a translation that nothing says is named");
+    }
     check(said([](App& a) { a.title.clear(); }).find("Title is empty") != std::string::npos, "no title");
 
     const std::string themes = std::string(HOUSE_APPS_DBF).replace(std::string(HOUSE_APPS_DBF).rfind("HOUSE_Apps"), 10, "HOUSE_Themes");
@@ -118,9 +130,41 @@ int main() {
     std::string ids;
     for (const auto& p : prefs.rows) ids += p.id + " ";
     check(prefs.error.empty() && prefs.problems.empty() && ids == "TEXT_SIZE THEME LIGHT GRID_LINES ROW_SELECTOR ", "the preferences that ship: " + ids);
+    const auto with = uidef::prefs::read(prefs_at, {"Region"});
+    check(with.problems.empty() && with.rows.size() == 7 && with.rows[5].id == "REGION" && with.rows[6].id == "DATE_FORMAT" && with.rows[6].choices.size() == 7,
+          "an app with a region has two lines more");
+    const auto spoken = uidef::prefs::read(prefs_at, {"Language"});
+    check(spoken.problems.empty() && spoken.rows.size() == 6 && spoken.rows[5].id == "LANGUAGE", "an app with a language has one line more");
     check(prefs.rows.size() == 5 && prefs.rows[2].choices == decltype(prefs.rows[2].choices){{"light", "Light"}, {"dark", "Dark"}} && prefs.rows[2].unset == "System default",
           "a row says its choices, and the words for none");
     check(uidef::prefs::read("NOPE.dbf").error.find("There is no table of preferences") == 0, "no table of preferences");
+    // How dates and numbers are written (HOUSE_Regions): the cases the web page answers too.
+    const auto regions = uidef::region::read(std::string(HOUSE_APPS_DBF).replace(std::string(HOUSE_APPS_DBF).rfind("HOUSE_Apps"), 10, "HOUSE_Regions"));
+    check(regions.error.empty() && regions.problems.empty() && regions.rows.size() >= 60, "the regions that ship");
+    check(students->region == "auto", "the student app takes its region from the computer");
+    std::ifstream cases(REGION_CASES);
+    std::string line;
+    int ran = 0;
+    while (std::getline(cases, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        std::vector<std::string> c(1);
+        for (const char ch : line) { if (ch == '\t') c.emplace_back(); else c.back() += ch; }
+        if (c.size() != 8) { check(false, "a case has eight columns: " + line); continue; }
+        const std::string picture = c[5].empty() && c[4] == "D" ? "@D" : c[5];
+        std::string is = cli::picture::apply_for_type(c[6], c[4][0], picture, uidef::region::style(regions, {c[0], c[1], c[2], c[3]})) + "|";
+        for (std::size_t at; (at = is.find("\xC2\xA0")) != std::string::npos;) is.replace(at, 2, "~");
+        ++ran;
+        if (is != c[7]) check(false, line + " but it is " + is);
+    }
+    check(ran >= 50, "the cases both the desktop and the web page answer: " + std::to_string(ran));
+    const auto region = [](const char* id, const char* order, const char* mark, const char* decimal, const char* thousands) {
+        return uidef::rows::Row{{"region_id", id}, {"ordinal", "1"}, {"title", ""}, {"date_order", order}, {"date_mark", mark}, {"decimal_mark", decimal}, {"thousands_mark", thousands}};
+    };
+    const auto wrong_regions = uidef::region::plan({region("de-DE", "DMY", ".", ",", "."), region("DE-de", "DMY", ".", ",", "."), region("de", "DMY", ".", ",", "."),
+        region("de-AT", "DYM", ".", ",", "."), region("de-AT", "DMY", "*", ",", "."), region("de-AT", "DMY", ".", ";", "."), region("de-AT", "DMY", ".", ",", ",")});
+    check(wrong_regions.rows.size() == 1 && wrong_regions.rows[0].title == "de-DE" && wrong_regions.problems.size() == 6, "a wrong region is left out, each with a reason");
+    check(!uidef::region::read("NOPE.dbf").error.empty() && uidef::region::day_like(uidef::region::style({}, {"auto", "de-DE", "", ""})) == "2026-12-31", "no table of regions: as without one");
     const auto row = [](const char* id, const char* choices, const char* piece = "", const char* caption = "A line") {
         return uidef::rows::Row{{"pref_id", id}, {"ordinal", "1"}, {"caption", caption}, {"unset", "None"}, {"choices", choices}, {"piece", piece}, {"message", ""}};
     };

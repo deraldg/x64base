@@ -12,6 +12,7 @@
 // gray item can be reached, and the status bar says why it is gray.
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { useShell } from './context.js';
 
 const starts = (whole, part) => part.every((v, i) => whole[i] === v);
 
@@ -22,7 +23,7 @@ function Caption({ item: { text, at } }) {
 export function MenuBar({ bar, run, setHint }) {
   const [open, setOpen] = useState([]);   // the open menu, as positions from the bar down; [] = none
   const [home, setHome] = useState(0);    // the bar's one tab stop
-  const root = useRef(null);
+  const root = useRef(null), { t } = useShell();
   const focusNext = useRef(null);         // a path to focus once the menu it is in is drawn
 
   useEffect(() => {
@@ -109,7 +110,7 @@ export function MenuBar({ bar, run, setHint }) {
   });
 
   return (
-    <ul className="menubar" role="menubar" aria-label="Menu" ref={root} onKeyDown={onKeyDown}
+    <ul className="menubar" role="menubar" aria-label={t('Menu')} ref={root} onKeyDown={onKeyDown}
         onBlur={(e) => { if (!root.current.contains(e.relatedTarget)) setHint(''); }}>
       {draw(bar, [])}
     </ul>

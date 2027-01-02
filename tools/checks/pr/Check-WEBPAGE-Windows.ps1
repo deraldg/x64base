@@ -22,6 +22,10 @@
 # And after PRs 1192 to 1199 (2026-12-29): several apps on one page, lower lists of a view
 # follow the picked row, and slow answers are kept on a public page.
 # And after the Preferences window (2027-01-01): test\prefs.test.js.
+# And after the region and the date format (2027-01-01): test\region_cases.txt, and prefs.test.js again.
+# And after the shared words in seven languages (2027-01-01): prefs.test.js asks for the page in German.
+# And after designed screens in seven languages (2027-01-01): the FoxPro form and Chinook.
+# And after the student app's own words (2027-01-01): prefs.test.js asks for its menu and captions in German.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:

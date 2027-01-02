@@ -27,11 +27,13 @@
 #include "uidef_data.hpp"
 #include "uidef_grid.hpp"
 #include "uidef_record.hpp"
+#include "uidef_words_wx.hpp"
 
 // The app's text size (wx_host.cpp; every generated app links it).
 extern "C" void uidef_host_dress(wxWindow* top);
 
 namespace uidef::form {
+using uidef::words::trw;
 namespace {
 
 using cli::fielddisp::FieldDescription;
@@ -79,17 +81,17 @@ public:
         column->Add(split, 1, wxEXPAND);
 
         auto* bar = new wxWrapSizer(wxHORIZONTAL, 0);   // large letters: a second line, not cut-off buttons
-        previous_ = new wxButton(all, wxID_ANY, "Previous rows");
-        next_ = new wxButton(all, wxID_ANY, "Next rows");
-        auto* refresh = new wxButton(all, wxID_ANY, "Refresh");
+        previous_ = new wxButton(all, wxID_ANY, trw("Previous rows"));
+        next_ = new wxButton(all, wxID_ANY, trw("Next rows"));
+        auto* refresh = new wxButton(all, wxID_ANY, trw("Refresh"));
         count_ = new wxStaticText(all, wxID_ANY, wxEmptyString);
         for (wxButton* b : {previous_, next_, refresh}) bar->Add(b, 0, wxALL, 3);
         bar->Add(count_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 8);
         // The designed screens' four, with their names (uidef_wx.py, EDIT).
-        add_ = new wxButton(all, wxID_ANY, "Add row...");
-        delete_ = new wxButton(all, wxID_ANY, "Delete row");
-        commit_ = new wxButton(all, wxID_ANY, "Commit edits");
-        rollback_ = new wxButton(all, wxID_ANY, "Roll back");
+        add_ = new wxButton(all, wxID_ANY, trw("Add row..."));
+        delete_ = new wxButton(all, wxID_ANY, trw("Delete row"));
+        commit_ = new wxButton(all, wxID_ANY, trw("Commit edits"));
+        rollback_ = new wxButton(all, wxID_ANY, trw("Roll back"));
         for (wxButton* b : {add_, delete_, commit_, rollback_}) bar->Add(b, 0, wxALL, 3);
         column->Add(bar, 0, wxEXPAND);
         all->SetSizer(column);
@@ -287,13 +289,13 @@ private:
         if (shown == 0) {
             head_empty_grid();
             show_record(-1);
-            count_->SetLabel("No rows to show.");
+            count_->SetLabel(trw("No rows to show."));
             // Why there are none (no connection, a refused read), if the source says.
             SetStatusText(text(cursor_->status(0)));
             return;
         }
-        count_->SetLabel(wxString::Format("Rows %zu to %zu", skip_ + 1, skip_ + static_cast<std::size_t>(shown)) +
-                         (at_reach ? wxString::Format(". The server sends this window at most %zu rows.", reach)
+        count_->SetLabel(trw("Rows {from} to {to}", {{"from", std::to_string(skip_ + 1)}, {"to", std::to_string(skip_ + static_cast<std::size_t>(shown))}}) +
+                         (at_reach ? ". " + trw("The server sends this window at most {n} rows.", {{"n", std::to_string(reach)}})
                                    : wxString()));
         count_->GetParent()->Layout();   // the words above are longer or shorter now
         select(std::clamp(row, 0L, shown - 1));
@@ -352,17 +354,17 @@ void pick(wxWindow* parent, uidef::data::Provider& data) {
     wxArrayString names;
     for (const auto& n : data.tables()) names.Add(text(n));
     if (names.empty()) {
-        wxMessageBox("No tables were found. If the app uses a server, its status bar says why it is not connected.",
-                     "Open a table", wxOK | wxICON_INFORMATION, parent);
+        uidef::words::tell(parent, trw("No tables were found. If the app uses a server, its status bar says why it is not connected."), trw("Open a table"));
         return;
     }
-    wxSingleChoiceDialog ask(parent, "Which table? Its form is made from the table's own description.",
-                             "Open a table", names);
+    wxSingleChoiceDialog ask(parent, trw("Which table? Its form is made from the table's own description."),
+                             trw("Open a table"), names);
+    uidef::words::name_buttons(&ask);
     uidef_host_dress(&ask);
     if (ask.ShowModal() != wxID_OK) return;
     std::string error;
     if (!open(parent, data, std::string(ask.GetStringSelection().utf8_str()), error))
-        wxMessageBox(text(error), "Open a table", wxOK | wxICON_INFORMATION, parent);
+        uidef::words::tell(parent, text(error), trw("Open a table"));
 }
 
 void guard_close(wxFrame* frame) {
@@ -379,8 +381,8 @@ void install_menu(wxFrame* frame, uidef::data::Provider& data) {
     if (!bar) { bar = new wxMenuBar; frame->SetMenuBar(bar); }
     auto* menu = new wxMenu;
     const int id = wxWindow::NewControlId();
-    menu->Append(id, "&Open a table...\tCtrl+T");
-    bar->Insert(0, menu, "&Tables");
+    menu->Append(id, trw("&Open a table...") + "\tCtrl+T");
+    bar->Insert(0, menu, trw("&Tables"));
     guard_close(frame);
     frame->Bind(wxEVT_MENU, [frame, &data](wxCommandEvent&) { pick(frame, data); }, id);
 }

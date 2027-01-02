@@ -17,6 +17,7 @@
 #include <utility>
 
 #include "uidef_rows.hpp"
+#include "uidef_words.hpp"
 
 namespace uidef::menu {
 namespace {
@@ -105,8 +106,8 @@ struct Planner {
         it.row = r;
         if (r.caption == "-") { it.separator = true; return it; }
         const auto a = known.find(lower(r.action));
-        if (r.action.empty()) it.why = "it has no action, and no row is under it.";
-        else if (a == known.end()) it.why = "this app has no action named " + r.action + ".";
+        if (r.action.empty()) it.why = words::tr("it has no action, and no row is under it.");
+        else if (a == known.end()) it.why = words::tr("this app has no action named {action}.", {{"action", r.action}});
         else if (a->second) it.why = a->second(r.target);
         if (it.why.empty()) it.key = key_of(r);
         else say(r, it.why);

@@ -16,6 +16,7 @@
 #include <set>
 
 #include "uidef_rows.hpp"
+#include "uidef_words.hpp"
 
 namespace uidef::work {
 namespace {
@@ -43,7 +44,7 @@ Forms read(const std::string& path, const std::function<bool(const std::string&)
             if (id.empty()) { out.problems.push_back("A row has no Form_ID, so it is left out."); continue; }
             Form f{id, r.at("caption"), r.at("help"), r.at("preset"), {}};
             if (f.title.empty()) f.title = id;
-            if (f.button.empty()) f.button = "Do it";
+            if (f.button.empty()) f.button = uidef::words::tr("Do it");
             if (!out.all.emplace(id, std::move(f)).second) out.problems.push_back("There are two forms " + id + "; the second is left out.");
         }
     static const std::set<std::string> kKinds = {"choice", "text", "number", "date", "check"};
@@ -65,6 +66,16 @@ Forms read(const std::string& path, const std::function<bool(const std::string&)
         form->second.fields.push_back(std::move(f));
     }
     return out;
+}
+
+void Forms::say(const std::function<std::string(const std::string&)>& say) {
+    const auto one = [&](std::string& s) { if (!s.empty()) s = say(s); };
+    for (auto& [id, f] : all) {
+        if (f.title != id) one(f.title);
+        if (f.button != uidef::words::tr("Do it")) one(f.button);
+        one(f.about);
+        for (Field& b : f.fields) { if (b.caption != b.name) one(b.caption); one(b.help); }
+    }
 }
 
 std::string refuse(const Forms& forms, const std::string& target) {

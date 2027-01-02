@@ -17,6 +17,8 @@
 #include <regex>
 #include <sstream>
 
+#include "uidef_words.hpp"
+
 namespace uidef::dot {
 namespace {
 
@@ -119,7 +121,7 @@ Answer answer(const std::string& printed) {
             why += std::string(m[4]) + (m[3] == "DOT_THROWN" ? "" : "\n(" + std::string(m[1]) + ", line " + std::string(m[2]) + ", " + std::string(m[3]) + ")") + "\n";
         else if (inside) a.text += line + "\n";
     }
-    if (!a.ok) a.text = (why.empty() ? "The program did not answer.\n" : why) + (a.text.empty() ? "" : "\n" + a.text);
+    if (!a.ok) a.text = (why.empty() ? uidef::words::tr("The program did not answer.") + "\n" : why) + (a.text.empty() ? "" : "\n" + a.text);
     return a;
 }
 

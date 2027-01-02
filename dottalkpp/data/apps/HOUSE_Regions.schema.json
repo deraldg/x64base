@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "name": "HOUSE_Regions",
+  "table": "HOUSE_Regions",
+  "encoding": "UTF-8",
+  "null_policy": "EMPTY_AS_NULL",
+  "primary_key": ["Region_ID"],
+  "fields": [
+    { "name": "Region_ID",      "type": "C", "length": 16, "required": true },
+    { "name": "Ordinal",        "type": "N", "length": 4,  "decimals": 0, "required": true },
+    { "name": "Title",          "type": "C", "length": 40, "required": true },
+    { "name": "Date_Order",     "type": "C", "length": 3,  "required": true },
+    { "name": "Date_Mark",      "type": "C", "length": 1,  "required": true },
+    { "name": "Decimal_Mark",   "type": "C", "length": 1,  "required": true },
+    { "name": "Thousands_Mark", "type": "C", "length": 5,  "required": true }
+  ]
+}

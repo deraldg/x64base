@@ -24,6 +24,7 @@
 // only the second can be changed with DotTalk++.
 #pragma once
 
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -67,6 +68,9 @@ struct Document {
     int slot(const std::string& alias) const;   // -1: it is not one of aliases
     // Every tab, in document order, as a menu row can name it.
     std::vector<uidef::menu::Screen> screens() const;
+    // What the screen says to a person: each part's Caption and Message. say(text)
+    // gives what to show in its place; the checker uses it to collect them.
+    void say(const std::function<std::string(const std::string&)>& say);
 };
 
 Document read(const std::string& path);

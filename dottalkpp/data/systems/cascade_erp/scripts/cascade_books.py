@@ -98,6 +98,8 @@ class Step:
 
 def write_step(data, step, day):
     """data: the form's AppEngine. When the form is only tried, the step is put in the buffers and dropped again. Returns what GLPOST said."""
+    for row in getattr(data, "log_rows", lambda _words: [])(" ".join(str(v) for _t, row in step.new for v in row.values())):       # who did it (cascade_rights.py)
+        step.add("Step_Log", **row)
     put, fields, save, free = script(step, day.isoformat(), {}, {})
     same = lambda row: " AND ".join(f"{f} = {literal(v)}" for f, v in row.items())  # noqa: E731
     rows = {f"SELECT COUNT(*) FROM CASCADE_{t} WHERE {same(row)}": sum(r == (t, row) for r in step.new) for t, row in step.new}

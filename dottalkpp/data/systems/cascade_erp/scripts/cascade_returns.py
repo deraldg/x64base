@@ -26,7 +26,7 @@ lot are known, and nobody types them. The rules:
 
   THE BOOKS   each in the same commit as its papers, through GLPOST (cascade_erp_gl.dts):
                 back            Inventory, and Materials Expense for scrap / Cost of Goods Sold
-                credit          Returns and Credits / Accounts Receivable
+                credit          Returns and Credits, and the tax of it from Sales Tax Owed / Accounts Receivable
                 send back       Goods Not Yet Invoiced / Inventory          at the order's prices. Nothing for what was rejected: it never was in the books
                 their credit    Accounts Payable / Goods Not Yet Invoiced
                 paid back       Accounts Receivable / Cash, or Cash / Accounts Payable
@@ -59,24 +59,6 @@ class Returner(Group):
         if not found:
             raise Refused("There is no such reason")
         return dict(code=found[0][0], name=found[0][1], fee=num(found[0][2]))
-
-    def under(self, table, key, row, number, rest):
-        """A new paper whose number other rows carry. It is saved first, as DRAFT, and rest(its key) writes all that goes with it, its Status too, in one
-        commit. Refused after that, the DRAFT is taken away again. When the form is only tried, rest gets 0."""
-        data, n = self.data, 0
-        row = {**row, "Status": "DRAFT"}
-        if data.only_try:
-            data._transaction(self.rows(table, [row]), "ROLLBACK")
-        else:
-            data.write(self.rows(table, [row]))
-            n = whole(self.ask(f"SELECT MAX({key}) FROM CASCADE_{table} WHERE {number} = {literal(row[number])} AND Status = 'DRAFT'")[0][0])
-        try:
-            return rest(n)
-        except Refused:
-            if n:
-                data.write([(f"DELETE FROM CASCADE_{table} WHERE {key} = {n} AND Status = 'DRAFT'", 1)])
-                data.wrote = False
-            raise
 
     def onto(self, step, item, warehouse, qty, cost, lot, day, ref, who):
         """Goods come back onto a shelf, in the lot they left from. They are in no bin until they are put away."""
@@ -165,7 +147,21 @@ class Returner(Group):
             if x["id"] == mine:
                 x["kept"] -= more
         had = sum(num(g) for g, in self.ask(f"SELECT Goods_Amount FROM CASCADE_Customer_Credits WHERE Return_ID = {back} AND Status <> 'DRAFT'"))
-        return round(max(0.0, min(goods - had, self.asked(order)[0] - self.credited(order) - self.value(lines, "kept"))), 2)
+        return round(max(0.0, min(goods - had, self.sold(order) - self.credited(order) - self.value(lines, "kept"))), 2)
+
+    def credit_rows(self, back, order, goods):
+        """The lines of a credit for a return, below zero, as they take away lines of invoices: what came back of each, and was invoiced and not kept."""
+        lines, had, came = self.lines(order), self.invoiced(order), {}
+        for line, qty in self.ask(f"SELECT SOLine_ID, Qty_Back FROM CASCADE_Return_Lines WHERE Return_ID = {back} AND What_Next = 'CREDIT'"):
+            came[whole(line)] = round(came.get(whole(line), 0.0) + num(qty), 6)
+        for line, qty in self.ask(f"SELECT l.SOLine_ID, l.Qty_Invoiced FROM CASCADE_Invoice_Lines l JOIN CASCADE_Customer_Credits k ON k.Credit_ID = l.Credit_ID WHERE k.Return_ID = {back} AND k.Status <> 'DRAFT'"):
+            came[whole(line)] = round(came.get(whole(line), 0.0) + num(qty), 6)
+        parts = {}
+        for x in lines:
+            qty, (asked, _amount) = came.get(x["id"], 0.0), had.get(x["id"], (0.0, 0.0))
+            if (take := round(min(qty, asked - x["kept"]), 6)) > SMALL:
+                parts[x["id"]] = (-take, -round(take * x["price"], 2))
+        return self.invoice_rows(lines, parts, -goods)
 
     def came_back(self, line, qty, good, scrap, who, warehouse=None, lot=None, day=None, last=False):
         found = self.ask("SELECT l.Return_ID, l.SOLine_ID, l.Item_ID, l.Qty_Agreed, l.Qty_Back, l.Qty_Good, l.Qty_Scrapped, l.What_Next, l.No_More, r.Return_Number, r.SO_ID, r.Return_Date, r.Status, r.Return_Reason_ID, i.SKU, l.Last_Date, l.Employee_ID "
@@ -178,6 +174,7 @@ class Returner(Group):
             raise Refused(f"Nothing of {sku} is still to come back on {no}")
         o, name = self.sale(order), self.person(who, "Whoever looked at them")
         firm, day = o["firm"], self.dated(day or as_day(since))
+        self.note(no)
         qty = left if qty is None else qty
         if day < as_day(since):
             raise Refused(f"It cannot be back on {day}, before it was agreed on {since}")
@@ -294,7 +291,7 @@ class Returner(Group):
 
     def open_bills(self, side, where):
         s = SIDES[side]
-        return self.ask(f"SELECT {s['invoice']}, Invoice_Number, Total_Amount, Amount_Paid, Status, Exchange_Rate, Books_Total, Books_Paid, {s['order']} FROM CASCADE_{s['invoices']} WHERE {where} AND Status <> 'PAID' ORDER BY {s['invoice']}")
+        return self.ask(f"SELECT {s['invoice']}, Invoice_Number, Total_Amount, Amount_Paid, Status, Exchange_Rate, Books_Total, Books_Paid, {s['order']} FROM CASCADE_{s['invoices']} WHERE {where} AND Status NOT IN ('PAID', 'DRAFT') ORDER BY {s['invoice']}")
 
     def close_orders(self, step, orders, order=None, credited=0.0):
         """Customers' orders that are done now. orders: {order: how much of its invoices this step took away}; credited: what this step credits of one."""
@@ -324,6 +321,7 @@ class Returner(Group):
             looked = self.ask(f"SELECT Employee_ID, Last_Date FROM CASCADE_Return_Lines WHERE Return_ID = {back} AND Qty_Back > 0")
             if who in [whole(n) for n, _d in looked]:
                 raise Refused(f"{name} looked at the goods, so somebody else must approve the credit")
+            self.two_people(["BACK"], no, "wrote down that these goods came back", "CREDIT", day or as_day(max(d for _n, d in looked)))
             came = as_day(max(d for _n, d in looked))
             day, why = day or came, why or reason["name"]
             if day < came:
@@ -334,7 +332,7 @@ class Returner(Group):
             raise Refused("We keep something only of goods that come back. Write how much they get")
         o = self.sale(order)
         firm, money = o["firm"], o["money"]
-        asked, given = self.asked(order)[0], round(sum(num(t) for t, in self.ask(f"SELECT Total_Amount FROM CASCADE_Customer_Credits WHERE SO_ID = {order} AND Status <> 'DRAFT'")), 2)
+        asked, given = self.sold(order), round(sum(num(t) - num(x) for t, x in self.ask(f"SELECT Total_Amount, Tax_Amount FROM CASCADE_Customer_Credits WHERE SO_ID = {order} AND Status <> 'DRAFT'")), 2)
         if back is not None:
             goods = self.owed(back, order)
             if not goods:
@@ -359,11 +357,17 @@ class Returner(Group):
             raise Refused(f"All of {o['no']} is given back already")
         self.dated(day)
         rate = self.newest_rate("customer", order, money, firm, day)
-        booked, number = self.worth(total, money, rate, firm), self.number("Customer_Credits", "Credit_Number", "CN", day)
+        goods_back = self.credit_rows(back, order, goods) if goods else []
+        net, number = total, self.number("Customer_Credits", "Credit_Number", "CN", day)
+        tax, tax_booked, taxed = self.tax_back(order, net, round(asked - given, 2), money, rate, firm, day) if net else (0.0, 0.0, [])
+        total = round(net + tax, 2)
+        booked = self.worth(total, money, rate, firm)
+        self.allowed("CREDIT", day, [(f"C{whole(o['customer'])}", total, money)], number)
         said = [f"Credit {number} to {o['name']} for {o['no']}: {self.show(total, money)}, approved by {name}"]
         if keep:
             said.append(f"The goods are {self.show(goods, money)}, and we keep {self.show(keep, money)}")
-
+        if tax:
+            said.append(f"The sales tax of {self.show(net, money)} goes back too: {self.show(tax, money)}")
         if less:
             said.append(f"{self.show(less, money)} of it was given back already, by another credit for {o['no']}")
 
@@ -376,12 +380,16 @@ class Returner(Group):
                 step.change("Customer_Credits", "Credit_ID", n, Status=("DRAFT", "USED"))
             if back is not None and state == "HERE":
                 step.change("Returns", "Return_ID", back, Status=("HERE", "DONE"))
+            for row in goods_back:
+                step.add("Invoice_Lines", Credit_ID=n or 1, **row)
+            for row in taxed:
+                step.add("Tax_Lines", Credit_ID=n or 1, **row)
             done = self.close_orders(step, orders, order, goods)
-            books = self.post_all(step, day, "SALES", "SC", f"Credit {number}", [("CREDITED", booked), ("RECEIVABLE", round(off - bills - booked, 2)), ("EXCHANGE", round(bills - off, 2))])
+            books = self.post_all(step, day, "SALES", "SC", f"Credit {number}", [("CREDITED", round(booked - tax_booked, 2)), ("SALES_TAX", tax_booked), ("RECEIVABLE", round(off - bills - booked, 2)), ("EXCHANGE", round(bills - off, 2))])
             left = round(total - took, 2)
             return [*lines, *([f"{self.show(left, money)} is left for another invoice, or to be paid back"] if left else []), *self.said_rate(money, firm, rate), *done, *books]
-        return said + self.under("Customer_Credits", "Credit_ID", dict(Credit_Number=number, Customer_ID=whole(o["customer"]), SO_ID=order, Return_ID=back, Credit_Date=str(day), Goods_Amount=goods, Fee=keep, Total_Amount=total, Amount_Used=0, Why=why,
-                                                                       Employee_ID=who, Company_ID=firm["id"], Currency_ID=money, Exchange_Rate=rate, Books_Total=booked, Books_Used=0), "Credit_Number", rest)
+        return said + self.under("Customer_Credits", "Credit_ID", dict(Credit_Number=number, Customer_ID=whole(o["customer"]), SO_ID=order, Return_ID=back, Credit_Date=str(day), Goods_Amount=goods, Fee=keep, Total_Amount=total, Tax_Amount=tax, Amount_Used=0, Why=why,
+                                                                       Employee_ID=who, Company_ID=firm["id"], Currency_ID=money, Exchange_Rate=rate, Books_Total=booked, Books_Tax=tax_booked, Books_Used=0), "Credit_Number", rest)
 
     def reason_of(self, n):
         """A reason, also one that is not used any more."""
@@ -428,6 +436,8 @@ class Returner(Group):
         else:
             took = left if amount is None else amount
             self.amount_in(took, money)
+            if side == "customer":
+                self.allowed("PAY", day, [(f"C{whole(who)}", took, money)], no)
             if (method := method.strip().upper() or "ACH") not in METHODS:
                 raise Refused("It is paid back by " + ", ".join(METHODS[:-1]) + " or " + METHODS[-1])
             reference = typed(reference.strip(), "The reference") or self.number("Credit_Uses", "Reference", "RF", day)
@@ -437,7 +447,7 @@ class Returner(Group):
                 raise Refused(f"{reference} is here already")
             now = self.rate(money, firm, day)
             cash, off = self.settle(took, left, money, firm, now, rate, booked, cleared)
-            step.add("Credit_Uses", **{s["key"]: credit}, Use_Date=str(day), Amount=took, Books_Amount=off, Method=method, Reference=reference)
+            step.add("Credit_Uses", **{s["key"]: credit}, Use_Date=str(day), Amount=took, Books_Amount=off, Method=method, Reference=reference, Entry_Ref="")
             step.change(s["credits"], s["key"], credit, Amount_Used=(used, round(used + took, 2)), Books_Used=(cleared, round(cleared + off, 2)), Status=(state, "USED" if took == left else "OPEN"))
             who_paid = f"We paid {self.show(took, money)} of credit {no} back" if side == "customer" else f"They paid {self.show(took, money)} of credit {no} back"
             said = [f"{who_paid} by {method}, {reference}", *self.said_rate(money, firm, now)]

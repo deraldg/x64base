@@ -39,7 +39,7 @@
   {
    "name": "Description",
    "type": "C",
-   "length": 40,
+   "length": 60,
    "display": {
     "caption": "Description"
    }
@@ -62,6 +62,32 @@
    "display": {
     "caption": "Matched",
     "domain": "FLAG"
+   }
+  },
+  {
+   "name": "Statement_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Statement ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "Reference",
+   "type": "C",
+   "length": 20,
+   "display": {
+    "caption": "Reference"
+   }
+  },
+  {
+   "name": "Bank_Ref",
+   "type": "C",
+   "length": 40,
+   "display": {
+    "caption": "Bank ref"
    }
   }
  ]

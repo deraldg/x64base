@@ -153,6 +153,24 @@
     "caption": "Exchange rate",
     "domain": "MEASURE"
    }
+  },
+  {
+   "name": "Their_Number",
+   "type": "C",
+   "length": 20,
+   "display": {
+    "caption": "Their number"
+   }
+  },
+  {
+   "name": "Quote_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Quote ID",
+    "domain": "KEY"
+   }
   }
  ]
 }

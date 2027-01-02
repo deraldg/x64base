@@ -21,12 +21,12 @@ export function nativeText(v) {
   return String(v);   // text, DECIMAL text, BigInt
 }
 
-/** `type` is the x64 field type, `format` the picture stored with the field, or ''. */
-export function shownText(v, type, format, jdbcDate = false) {
+/** `type` is the x64 field type, `format` the picture stored with the field, or '', and `style` how the
+ *  reader's region writes dates and numbers (region.js); without one a date is YYYY-MM-DD. */
+export function shownText(v, type, format, jdbcDate = false, style = undefined) {
   const raw = nativeText(v), text = raw.trim();
   if (!text) return '';
-  // DATE arrives as YYYY-MM-DD, which is how a date with no format is shown. A picture
-  // is written for the stored form, YYYYMMDD.
-  if (jdbcDate) return format ? applyForType(raw.replaceAll('-', ''), type, format) : text;
-  return format ? applyForType(raw, type, format) : text;
+  // DATE arrives as YYYY-MM-DD. A picture is written for the stored form, YYYYMMDD.
+  if (jdbcDate) return applyForType(raw.replaceAll('-', ''), type, format || '@D', style);
+  return format ? applyForType(raw, type, format, style) : applyForType(text, type, '', style);
 }

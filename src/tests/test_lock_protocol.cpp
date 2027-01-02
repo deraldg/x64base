@@ -27,10 +27,22 @@
 //       refused by an intent, table or record lock or a reader lease; survives
 //       DbArea::close(); removes only a lock it created
 
+//
+// Process numbers are used again (owner ruling 2027-01-01):
+//   G14 a real child process holds the table lock. Its lock is respected as
+//       written, with no start time (an older build), with a damaged one, and
+//       with another host's id. With another start time its number belongs to a
+//       different process, and the lock is reclaimed. The same for a record
+//       lock, a path lock, and a leftover that carries this process's number.
+//       A cut-off or damaged start time proves nothing. On Linux neither does a
+//       number that names nobody HERE when the lock comes from another PID
+//       namespace (a container), or from one that could not be read.
+
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase_locks.hpp"
 
+#include <atomic>
 #include <cstdlib>
 #include <chrono>
 #include <filesystem>
@@ -388,6 +400,45 @@ int main(int argc, char** argv) {
         ok &= require(fs::exists(record_lock) && !fs::exists(table_lock),
                       "fail-closed path removed evidence or leaked table lock");
         fs::remove(record_lock, ec);
+
+        // G3b: an owner that releases its lock between the two looks of a check
+        // (the file is there, then it is read) leaves nothing to read. That is
+        // no lock, or the next one; never an unreadable owner.
+        {
+            const fs::path aside = dir / "churn.tmp";   // no lock name, so no scan reads it half written
+            std::atomic<bool> stop{false};
+            std::thread owner([&] {
+                for (int n = 0; !stop; ++n) {
+                    std::error_code e2;
+                    write_live_foreign_lock(aside);
+                    fs::rename(aside, record_lock, e2);
+                    // Mostly without pause, for the race; now and then long enough
+                    // that a check meets the lock, and that it meets none.
+                    if (n % 8 == 3) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                    fs::remove(record_lock, e2);
+                    if (n % 8 == 7) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                }
+            });
+            int unreadable = 0, granted = 0, refused = 0;
+            const auto start = std::chrono::steady_clock::now();
+            const auto past = [&](int seconds) { return std::chrono::steady_clock::now() - start > std::chrono::seconds(seconds); };
+            while (!unreadable && !past(20) && !(past(2) && granted > 0 && refused > 0)) {
+                error.clear();
+                if (xbase::locks::try_lock_table(area, me, &error)) {
+                    ++granted;
+                    std::string ignored;
+                    xbase::locks::unlock_table(area, me, &ignored);
+                } else if (error.find("unreadable") != std::string::npos) ++unreadable;
+                else ++refused;
+            }
+            stop = true;
+            owner.join();
+            ok &= require(unreadable == 0, "G3b a released lock was reported as unreadable: " + error);
+            ok &= require(granted > 0 && refused > 0, "G3b the race did not happen (" + std::to_string(granted) +
+                                                     " granted, " + std::to_string(refused) + " refused)");
+            fs::remove(record_lock, ec);
+            fs::remove(aside, ec);
+        }
 
         // G4: the reverse order is protected too. A record writer cannot enter
         // beneath a live foreign table fence and must leave no record sidecar.
@@ -953,6 +1004,127 @@ int main(int argc, char** argv) {
         write_text(stale,"owner=" + here + ":0:1\npid=0\n");
         ok &= require(try_lock_table(writer,w,&error) && !fs::exists(stale), "dead reader reclaimed by writer");
         unlock_table(writer,w,&error);
+        // G14: see the head of this file.
+        {
+            const fs::path ready = dir/"g14.ready", go = dir/"g14.go", release = dir/"g14.release", result = dir/"g14.result";
+            ChildProcess child;
+            ok &= require(launch_race_child(fs::absolute(argv[0]), dbf, ready, go, release, result, "g14-child", child), "G14 launch");
+            ok &= require(wait_for_file(ready, std::chrono::seconds(10)) && write_text(go, "GO") &&
+                          wait_for_file(result, std::chrono::seconds(10)) && read_text(result).rfind("WIN ",0)==0, "G14 child holds the table lock");
+            const std::string live = read_text(table_lock);
+            // Replaces the value of one line; an empty value drops the line.
+            const auto with = [](std::string body, const std::string& key, const std::string& value) {
+                const auto at = body.find("\n" + key + "=");
+                if (at == std::string::npos) return std::string();
+                const auto end = body.find('\n', at + 1);
+                return body.replace(at, end - at, value.empty() ? std::string() : "\n" + key + "=" + value);
+            };
+            const auto at = live.find("\npstart=");
+#ifdef __linux__
+            // Here the kernel's boot id is hidden (some containers): no start
+            // time is written, and only the older rule can be checked.
+            const bool no_boot = live.find("\npidspace=nix-?.") != std::string::npos;
+            if (no_boot) std::cout << "G14 skipped: the kernel's boot id cannot be read here\n";
+#else
+            const bool no_boot = false;
+#endif
+            ok &= require(no_boot || (at != std::string::npos && at < live.find("\npid=")), "G14 a lock records the start time, before the process number: " + live);
+            if (at != std::string::npos) {
+                const std::string token = live.substr(at + 8, live.find('\n', at + 1) - at - 8);
+                std::string other = token;
+                other.back() = other.back() == '1' ? '2' : '1';
+                const auto refused = [&](const std::string& body, const char* what) {
+                    ok &= require(!body.empty() && write_text(table_lock, body), std::string("G14 plant ") + what);
+                    ok &= require(!try_lock_table(writer,w,&error) && read_text(table_lock)==body, std::string("G14 respected: ") + what);
+                };
+                refused(live, "the lock as written");
+                refused(with(live,"pstart",""), "no start time (older build)");
+                refused(with(live,"pstart",token.substr(0,4)+"1,234"), "damaged start time");
+                refused(with(live,"pstart","xyz-1"), "start time read by another method");
+                refused(with(live,"pstart",token.substr(0,4)), "start time with no value");
+                refused(with(live,"pstart",token.substr(0,4)+"1."), "start time with an empty part");
+                refused(with(live,"pstart",token.substr(0,token.size()-1)), "start time cut by one digit");
+                refused(with(live,"pstart",token+"0"), "start time with a digit too many");
+                refused(with(live,"pstart",token.substr(0,token.size()-1)+"x"), "start time with a letter");
+                if (const auto dot = token.rfind('.'); dot != std::string::npos)
+                    refused(with(live,"pstart",token.substr(0,dot+1)), "start time with its last part empty");
+#ifdef __linux__
+                // nix-<pid ns>.<time ns>.<boot>.<ticks>: in another namespace
+                // the same live process may show other ticks.
+                const auto p1 = token.find('.'), p2 = token.find('.', p1 + 1), p3 = token.find('.', p2 + 1);
+                ok &= require(p3 != std::string::npos, "G14 Linux token has four parts: " + token);
+                if (p3 != std::string::npos) {
+                    refused(with(live,"pstart",token.substr(0,p1+1)+"1"+token.substr(p2,p3-p2)+"."+std::string(19,'0')+"1"), "another time namespace");
+                    refused(with(live,"pstart","nix-1"+token.substr(p1,p3-p1)+"."+std::string(19,'0')+"1"), "another PID namespace");
+                    refused(with(live,"pstart",token.substr(0,p3)), "shortened start time");
+                    refused(with(live,"pstart",token.substr(0,p2+1)+token.substr(p3)), "start time with no boot");
+                }
+                // pidspace=nix-<boot>.<pid ns>. "gone" names no process here:
+                // the live owner is in a container that we cannot see into.
+                const auto sp = live.find("\npidspace=");
+                ok &= require(sp != std::string::npos && sp < live.find("\npid="), "G14 a lock records its process space: " + live);
+                if (sp != std::string::npos) {
+                    const std::string space = live.substr(sp + 10, live.find('\n', sp + 1) - sp - 10);
+                    const std::string boot = space.substr(0, space.find('.'));
+                    const std::string gone = with(live,"pid","2147483646");
+                    refused(with(gone,"pidspace",boot+".1"), "unseen owner in another PID namespace");
+                    refused(with(with(gone,"pidspace",boot+".1"),"pstart",""), "unseen owner there, no start time");
+                    refused(with(gone,"pidspace",boot+".?"), "unseen owner, PID namespace not readable");
+                    refused(with(gone,"pidspace",boot+"."), "unseen owner, PID namespace missing");
+                    refused(with(gone,"pidspace",boot.substr(0,boot.size()-1)+space.substr(boot.size())), "unseen owner, boot cut short");
+                    refused(with(gone,"pidspace","?"), "unseen owner, damaged process space");
+                    refused(with(gone,"pidspace","nix-?.1"), "unseen owner, boot id not the kernel's");
+                    refused(with(gone,"pidspace","nix-?"+space.substr(boot.size())), "same PID namespace, boot id not the kernel's");
+                    refused(with(live,"pid","4294967295"), "process number out of range");
+                }
+#endif
+                refused(with(with(live,"pstart",other),"hostid","win-0"), "another host");
+                refused(with(with(live,"pstart",other),"pid","1,234"), "unreadable process number");
+                const std::string reused = with(live,"pstart",other);
+                const auto reclaimed = [&](const fs::path& path, const std::string& body, const char* what, auto take, auto give) {
+                    write_text(path, body); error.clear();
+                    ok &= require(take(), std::string("G14 not reclaimed: ") + what + ": " + error);
+                    give();
+                    ok &= require(!fs::exists(path), std::string("G14 left behind: ") + what);
+                };
+                const auto take_table = [&]{ return try_lock_table(writer,w,&error); };
+                const auto give_table = [&]{ unlock_table(writer,w,&error); };
+                reclaimed(table_lock, reused, "table lock", take_table, give_table);
+#ifdef __linux__
+                if (p3 != std::string::npos)
+                    reclaimed(table_lock, with(live,"pstart",token.substr(0,p2+1)+std::string(16,'0')+token.substr(p3)), "same ticks, earlier boot", take_table, give_table);
+                reclaimed(table_lock, with(live,"pid","2147483646"), "ended process of this PID namespace", take_table, give_table);
+                reclaimed(table_lock, with(live,"pidspace","nix-"+std::string(16,'0')+".1"), "another PID namespace, earlier boot", take_table, give_table);
+                reclaimed(table_lock, with(with(with(live,"pid","2147483646"),"pidspace",""),"pstart",""), "ended process, older build", take_table, give_table);
+#endif
+                reclaimed(record_lock, reused, "record lock under a table lock", take_table, give_table);
+                reclaimed(record_lock, reused, "record lock", [&]{ return try_lock_record(writer,1,w,&error); }, [&]{ unlock_record(writer,1,w,&error); });
+                const fs::path journal(dbf.string()+".tbj.lock");
+                reclaimed(journal, reused, "path lock", [&]{ return try_lock_path(journal.string(),w,&error); }, [&]{ unlock_path(journal.string(),w,&error); });
+                // A leftover that carries OUR number, from an earlier process.
+                ok &= require(try_lock_table(writer,w,&error), "G14 own table lock");
+                const std::string own = read_text(table_lock);
+                unlock_table(writer,w,&error);
+                const fs::path probe = dir/"g14.ours.lock";
+                const auto ours = [&](const std::string& body) { return write_text(probe, body) && sidecar_from_this_process(probe.string()); };
+                ok &= require(ours(own) && !ours(live), "G14 tells its own lock from the child's");
+                ok &= require(!ours(with(own,"pstart",other)), "G14 our number in an earlier process is not us");
+#ifdef __linux__
+                ok &= require(!ours(with(own,"pidspace","nix-"+std::string(16,'0')+".1")), "G14 our number in another container is not us");
+#endif
+                fs::remove(probe);
+                const auto own_at = own.find("\npstart=");
+                std::string earlier = own_at == std::string::npos ? std::string() : own.substr(own_at + 8, own.find('\n', own_at + 1) - own_at - 8);
+                ok &= require(!earlier.empty() && earlier != token, "G14 two processes carry different start times");
+                if (!earlier.empty()) {
+                    earlier.back() = earlier.back() == '1' ? '2' : '1';
+                    reclaimed(table_lock, with(with(own,"owner","earlier"),"pstart",earlier), "earlier process with our number", take_table, give_table);
+                }
+            }
+            write_text(table_lock, live);   // give the child its lock back: it removes it
+            ok &= require(write_text(release, "RELEASE") && wait_child(child), "G14 child ended badly");
+            ok &= require(!fs::exists(table_lock), "G14 child left its lock");
+        }
         const auto started = std::chrono::steady_clock::now();
         for (int i=0;i<200;++i) {
             ok &= require(try_lock_record(writer,1,w,&error), "record hot-path acquire");

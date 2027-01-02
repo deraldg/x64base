@@ -41,7 +41,7 @@ import re
 from cascade_books import Step, typed, write_step
 from cascade_money import OURS, rounded
 from cascade_supply import HOLD, PO_DONE, SMALL, Supply, as_day, days, num, whole  # noqa: F401
-from company_kit.steps import Refused
+from company_kit.steps import Refused, literal
 
 
 def usd(v):
@@ -61,6 +61,26 @@ class Office(Supply):
         return f"{found[0][0]} {found[0][1]}"
 
     # ---- the books
+    also = None                             # what goes in the same commit as the next entry, when its number is known
+
+    def under(self, table, key, row, number, rest):
+        """A new paper whose number other rows carry. It is saved first, as DRAFT, and rest(its key) writes all that goes with it, its Status too, in one
+        commit. Refused after that, the DRAFT is taken away again. When the form is only tried, rest gets 0."""
+        data, n = self.data, 0
+        row = {**row, "Status": "DRAFT"}
+        if data.only_try:
+            data._transaction(self.rows(table, [row]), "ROLLBACK")
+        else:
+            data.write(self.rows(table, [row]))
+            n = whole(self.ask(f"SELECT MAX({key}) FROM CASCADE_{table} WHERE {number} = {literal(row[number])} AND Status = 'DRAFT'")[0][0])
+        try:
+            return rest(n)
+        except Refused:
+            if n:
+                data.write([(f"DELETE FROM CASCADE_{table} WHERE {key} = {n} AND Status = 'DRAFT'", 1)])
+                data.wrote = False
+            raise
+
     def post(self, step, day, module, letters, about, dollars, debit, credit):
         """Writes a step with its entry: dollars from one kind of account to another. Returns its lines, to be read."""
         return self.post_all(step, day, module, letters, about, [(debit, dollars), (credit, -dollars)])
@@ -89,6 +109,11 @@ class Office(Supply):
                 said.append(f"  {'debit ' if cents > 0 else 'credit'} {account[0][1]} {account[0][2]}: {self.show(abs(cents) / 100, firm['money'])}")
             ref = self.number("GL_Entries", "Source_Ref", letters, day)
             step.entry = (module, ref, about, sides)
+            for _table, row in step.new:    # a payment says which entry it is in
+                if "Entry_Ref" in row:
+                    row["Entry_Ref"] = ref
+            if self.also:                   # a line of a bank statement that this entry is for (cascade_bank.py)
+                self.also(step, module, ref, sum(cents for rule, cents in amounts if rule == "CASH") / 100)
             said.insert(0, f"In the books, {ref}:" if firm["id"] == OURS else f"In the books of {firm['name']}, {ref}:")
         if not step.placed:                 # which bins and lots the goods come out of (cascade_places.py)
             places, trail = self.taken([(r["Item_ID"], r["Warehouse_ID"], -r["Qty"], r["Unit_Cost"], r["Reference_Type"], r["Reference_ID"]) for t, r in step.new if t == "Inventory_Movements" and r["Qty"] < 0], day)
@@ -122,6 +147,7 @@ class Office(Supply):
             if not 0 < qty < 1e9:
                 raise Refused(f"How many of {items[i]['sku']}? It must be more than 0")
         no = self.number("Purchase_Requests", "Request_Number", "PQ", day)
+        self.note(no)
         self.write(("Purchase_Requests", "Request_ID", dict(Request_Number=no, Company_ID=firm["id"], Employee_ID=who, Request_Date=str(day), Needed_By=str(needed) if needed else None, Status="OPEN"), "Request_Number",
                     lambda n: self.rows("Request_Lines", [dict(Request_ID=n, Line_Number=k, Item_ID=i, Qty_Requested=q) for k, (i, q) in enumerate(goods, 1)])))
         return [f"Request {no}, by {name}" + ("" if firm["id"] == OURS else f", for {firm['name']}"), *(f"  {q:g} of {items[i]['sku']}" for i, q in goods), "Somebody else can order it now"]
@@ -137,6 +163,7 @@ class Office(Supply):
         name = self.person(who, "Whoever approves it")
         if who == whole(asker):
             raise Refused(f"{name} asked for it, so somebody else must approve it")
+        self.two_people(["REQUEST"], no, "wrote this request down", "ORDER", day or as_day(asked))
         day, items, by_vendor, told = self.dated(day or as_day(asked)), self.items(), {}, []
         if day < as_day(asked):
             raise Refused(f"It cannot be ordered on {day}, before it was asked for on {asked}")
@@ -151,12 +178,13 @@ class Office(Supply):
             raise Refused(f"Request {no} has no lines")
         firm = self.firm(whole(company))
         vendors = {whole(v): n for v, n in self.ask("SELECT Vendor_ID, Vendor_Name FROM CASCADE_Vendors")}
-        new, said = [], [f"Request {no}, approved by {name}"]
+        new, asks, said = [], [], [f"Request {no}, approved by {name}"]
         for k, (v, lines) in enumerate(by_vendor.items()):
             po, ready = self.number("Purchase_Orders", "PO_Number", "PO", day, k), day + dt.timedelta(max(it["lead"] for *_, it in lines))
             coin = self.coin(lines[0][3]["money"])
             rate, each = self.rate(coin["id"], firm, day), [rounded(q * it["price"], coin["decimals"]) for _l, _i, q, it in lines]
             total = round(sum(each), 2)
+            asks.append((f"V{v}", total, coin["id"]))
 
             def rest(n, lines=lines, each=each):
                 return [*self.rows("PO_Lines", [dict(PO_ID=n, Item_ID=i, Line_Number=at, Qty_Ordered=q, Qty_Received=0, Unit_Price=it["price"], Line_Total=each[at - 1])
@@ -168,6 +196,7 @@ class Office(Supply):
             said += [f"  {x}" for x in self.said_rate(coin["id"], firm, rate)]
             if needed and ready > as_day(needed):
                 said.append(f"  That is {days((ready - as_day(needed)).days)} later than it is needed")
+        self.allowed("ORDER", day, asks, no, (whole(asker),))
         first = new[0][4]       # the request is done in the same transaction as the orders
         new[0] = (*new[0][:4], lambda n: [*first(n), (f"UPDATE CASCADE_Purchase_Requests SET Status = 'ORDERED' WHERE Request_ID = {request} AND Status = 'OPEN'", 1)])
         self.write(*new)
@@ -269,6 +298,7 @@ class Office(Supply):
         goods, owe = self.worth(amount, money, num(rate), firm), self.worth(amount, money, now, firm)
         step.company = firm["id"]
         step.add("AP_Invoices", Company_ID=firm["id"], Currency_ID=money, Exchange_Rate=now, Books_Goods=goods, Books_Total=owe, Books_Paid=0, Vendor_ID=whole(vendor), Invoice_Number=number, Invoice_Date=str(day), Due_Date=str(due), Total_Amount=amount, Amount_Paid=0, Status="OPEN", PO_ID=po)
+        self.note(number, f"V{whole(vendor)}")
         books = self.post_all(step, day, "PROCUREMENT", "VI", f"Invoice {number}", [("TO_INVOICE", goods), ("PAYABLE", -owe), ("EXCHANGE", owe - goods)])
         usd = lambda v: self.show(v, money)  # noqa: E731
         worth, asks = self.accepted(po), round(before + amount - self.credits_for(po), 2)
@@ -276,6 +306,32 @@ class Office(Supply):
         if asks == worth:
             return [*said, "It asks for what we accepted", *self.unused(whole(vendor)), *books]
         return [*said, f"Look at it before you pay: for this order we are asked {usd(asks)} in all, and the goods we accepted and kept are worth {usd(worth)}", *self.unused(whole(vendor)), *books]
+
+    def check_number(self, method, number, day):
+        """How a vendor is paid, and the number of that check or transfer: the next one when nobody says."""
+        method, used = method.strip().upper() or "CHECK", [n or "" for n, in self.ask("SELECT Check_Number FROM CASCADE_AP_Payments")]
+        if method not in ("CHECK", "ACH"):
+            raise Refused("It is paid by CHECK or ACH")
+        if not (number := number.strip()):
+            start = "" if method == "CHECK" else f"ACH-{day:%y}"
+            last = max([int(u[len(start):]) for u in used if u.startswith(start) and u[len(start):].isdigit()], default=10000 if method == "CHECK" else 0)
+            number = f"{last + 1}" if method == "CHECK" else f"{start}{last + 1:04d}"
+        if len(number.encode()) > 10:
+            raise Refused("The number of a check or a transfer can be 10 letters long")
+        typed(number, "The number of a check or a transfer")
+        if number in used:
+            raise Refused(f"{number} is used already")
+        return method, number
+
+    def too_much(self, po, more):
+        """Why an order's invoices may not be paid by more, or nothing: for goods that did not come, were rejected or went back."""
+        worth = self.accepted(po)
+        out = round(sum(num(a) for a, in self.ask(f"SELECT Amount_Paid FROM CASCADE_AP_Invoices WHERE PO_ID = {po}")) + more - self.credits_for(po), 2)
+        if out <= worth:
+            return ""
+        money = self.ask(f"SELECT Currency_ID FROM CASCADE_Purchase_Orders WHERE PO_ID = {po}")[0][0]
+        usd = lambda v: self.show(v, whole(money))  # noqa: E731
+        return f"We would have paid {usd(out)} for goods worth {usd(worth)}: the rest did not come, was rejected or went back"
 
     def pay(self, invoice, amount=None, method="CHECK", number="", day=None, anyway=False):
         found = self.ask(f"SELECT i.Invoice_Number, i.Invoice_Date, i.Due_Date, i.Total_Amount, i.Amount_Paid, i.PO_ID, v.Vendor_Name, i.Status, i.Company_ID, i.Currency_ID, i.Exchange_Rate, i.Books_Total, i.Books_Paid, i.Vendor_ID FROM CASCADE_AP_Invoices i JOIN CASCADE_Vendors v ON v.Vendor_ID = i.Vendor_ID WHERE i.AP_Invoice_ID = {invoice}")
@@ -292,28 +348,16 @@ class Office(Supply):
             raise Refused(f"{usd(left)} is left to pay on {no}, not {amount:,g}")
         if day < as_day(dated):
             raise Refused(f"It cannot be paid on {day}, before the invoice of {dated}")
-        if po and not anyway:
-            worth = self.accepted(po)
-            out = round(sum(num(a) for a, in self.ask(f"SELECT Amount_Paid FROM CASCADE_AP_Invoices WHERE PO_ID = {po}")) + amount - self.credits_for(po), 2)
-            if out > worth:
-                raise Refused(f"We would have paid {usd(out)} for goods worth {usd(worth)}: the rest did not come, was rejected or went back. Tick \"Pay it anyway\" if that is right")
-        method, used = method.strip().upper() or "CHECK", [n or "" for n, in self.ask("SELECT Check_Number FROM CASCADE_AP_Payments")]
-        if method not in ("CHECK", "ACH"):
-            raise Refused("It is paid by CHECK or ACH")
-        if not (number := number.strip()):
-            start = "" if method == "CHECK" else f"ACH-{day:%y}"
-            last = max([int(u[len(start):]) for u in used if u.startswith(start) and u[len(start):].isdigit()], default=10000 if method == "CHECK" else 0)
-            number = f"{last + 1}" if method == "CHECK" else f"{start}{last + 1:04d}"
-        if len(number.encode()) > 10:
-            raise Refused("The number of a check or a transfer can be 10 letters long")
-        typed(number, "The number of a check or a transfer")
-        if number in used:
-            raise Refused(f"{number} is used already")
+        if po and not anyway and (why := self.too_much(po, amount)):
+            raise Refused(why + ". Tick \"Pay it anyway\" if that is right")
+        self.two_people(["INVOICE"], no, f"entered invoice {no}", "PAY", day, f"V{whole(vendor)}")
+        self.allowed("PAY", day, [(f"V{whole(vendor)}", amount, money)], no)
+        method, number = self.check_number(method, number, day)
         state = "PAID" if amount == left else "PARTIAL"
         step, now = Step(), self.rate(money, firm, day)
         cash, off = self.settle(amount, left, money, firm, now, num(rate), num(booked), num(cleared))
         step.company = firm["id"]
-        step.add("AP_Payments", Books_Amount=cash, AP_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Check_Number=number)
+        step.add("AP_Payments", Books_Amount=cash, AP_Invoice_ID=invoice, Payment_Date=str(day), Amount=amount, Method=method, Check_Number=number, Entry_Ref="")
         step.change("AP_Invoices", "AP_Invoice_ID", invoice, Amount_Paid=(num(paid), round(num(paid) + amount, 2)), Books_Paid=(num(cleared), round(num(cleared) + off, 2)), Status=(was, state))
         books = self.post_all(step, day, "FINANCE", "VP", f"Paid {no}", [("PAYABLE", off), ("CASH", -cash), ("EXCHANGE", cash - off)])
         return [f"{name}'s invoice {no}: {usd(amount)} paid by {method} {number}", "It is paid in full" if state == "PAID" else f"{usd(round(left - amount, 2))} is left", *self.unused(whole(vendor)), *self.said_rate(money, firm, now), *books]

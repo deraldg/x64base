@@ -96,6 +96,13 @@ Authoring Practices Guide** (W3C). Lane: AIF-201.
 header byte list follows Microsoft's Visual FoxPro documentation, and the `.cpg` file beside a table
 is the **ESRI** shapefile convention as **GDAL** (MIT) reads it. No code was copied.
 
+**How regions write dates and numbers** (AIF-120). The rows of `dottalkpp/data/apps/HOUSE_Regions.csv`
+are taken from the **Unicode Common Locale Data Repository** (CLDR 48, `cldr.unicode.org`), as Node.js
+carries it: Copyright (c) 2004-2025 Unicode, Inc., under the **Unicode License v3**. Its notice goes with
+the data: `dottalkpp/data/apps/HOUSE_Regions-LICENSE.txt`. The regions' names in the other languages, in
+`dottalkpp/data/messaging/app_messages.csv`, are from the same place. The names of the date formats and the picture code `@D` are
+Visual FoxPro's.
+
 **ODBC** -- the Open Database Connectivity API (Microsoft, after the SQL Access Group's Call Level
 Interface, later ISO/IEC 9075-3 SQL/CLI). The `ODBC` command reads other databases through a driver
 manager: the **Microsoft ODBC Driver Manager** (`odbc32`, part of Windows) on Windows and **unixODBC**
@@ -193,14 +200,15 @@ profusely". Lane: AIF-105.
 **Apache OFBiz, by the Apache Software Foundation and its contributors** (Apache License 2.0, `ofbiz.apache.org`) -- ideas
 in the purchasing, the material management and the returns of **Cascade**, x64base's ERP system.
 
-OFBiz is a complete open source ERP whose data model is published for anyone to read and learn from. Cascade learned four ideas from it:
+OFBiz is a complete open source ERP whose data model is published for anyone to read and learn from. Cascade learned five ideas from it:
 
 - a table says which account a kind of posting uses, so no step has an account number of its own;
 - goods that came in wait in an account of their own until the vendor's invoice comes, so what we owe is only what was invoiced;
 - a movement of stock names its lot and its place, and every difference in stock has a reason;
-- a return names the line of the order it was sold on, so its price is known.
+- a return names the line of the order it was sold on, so its price is known;
+- a payment is one thing and what it pays is another, so one payment can go to several invoices, and some of it can wait.
 
-No OFBiz code or data is copied. Cascade's rules are written new (`cascade_purchasing.py`, `cascade_places.py`, `cascade_materials.py` and `cascade_returns.py` in `dottalkpp/data/systems/cascade_erp/scripts`).
+No OFBiz code or data is copied. Cascade's rules are written new (`cascade_purchasing.py`, `cascade_places.py`, `cascade_materials.py`, `cascade_returns.py` and `cascade_payments.py` in `dottalkpp/data/systems/cascade_erp/scripts`).
 Apache OFBiz is a trademark of the Apache Software Foundation; x64base is not affiliated with it. Lane: AIF-105.
 
 ---

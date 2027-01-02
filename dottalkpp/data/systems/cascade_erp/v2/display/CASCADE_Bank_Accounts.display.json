@@ -53,6 +53,42 @@
     "caption": "Active",
     "domain": "FLAG"
    }
+  },
+  {
+   "name": "Company_ID",
+   "type": "N",
+   "length": 20,
+   "decimals": 0,
+   "display": {
+    "caption": "Company ID",
+    "domain": "KEY"
+   }
+  },
+  {
+   "name": "First_Day",
+   "type": "C",
+   "length": 10,
+   "display": {
+    "caption": "First day"
+   }
+  },
+  {
+   "name": "Start_Balance",
+   "type": "N",
+   "length": 20,
+   "decimals": 6,
+   "display": {
+    "caption": "Start balance",
+    "domain": "MONEY"
+   }
+  },
+  {
+   "name": "Last_Digits",
+   "type": "C",
+   "length": 4,
+   "display": {
+    "caption": "Last digits"
+   }
   }
  ]
 }
