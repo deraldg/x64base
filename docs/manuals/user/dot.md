@@ -601,6 +601,45 @@ C Passed CS101
 The second half shows that `INSERT`, `UPDATE` and `DELETE` are statements of Dot
 too. Outside a transaction each one counts at once.
 
+A new row gets its number only when the transaction ends, so rows that need that
+number cannot be saved in the same one. Save the first row before the
+transaction, and take it back if the rest fails:
+
+```dot
+CLASS Pupil FOR TABLE PUPILS
+ENDCLASS
+CLASS Mark FOR TABLE MARKS
+ENDCLASS
+
+LOCAL eve = Pupil.New()
+eve.NAME = "Eve Stone"
+eve.GPA = 3.3
+eve.Save()
+TRY
+    TRANSACTION
+        FOR EACH course IN {"CS101", "MA201"}
+            LOCAL m = Mark.New()
+            m.PUPIL_ID = eve.ID
+            m.COURSE = course
+            m.Save()
+            ? "inside:", m.ID
+        ENDFOR
+        THROW "The course is full."
+    ENDTRANSACTION
+CATCH err
+    eve.Delete()
+    ? err.Message
+ENDTRY
+? Pupil.All().Count, Mark.All().Count
+```
+
+```text
+inside: .NULL.
+inside: .NULL.
+The course is full.
+3 3
+```
+
 ## 12. Trees
 
 In `BIKEPARTS` each part names the part it belongs to. One line, `TREE`, tells

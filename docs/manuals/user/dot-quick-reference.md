@@ -372,7 +372,8 @@ Outside a transaction each line counts at once. An error, `RETURN`, `EXIT` or
 `CONTINUE` that leaves a transaction undoes all of it, `Save()` and `Delete()`
 included. Not allowed inside: another transaction, a `.dts` started with `DO`,
 `Seal`, `WriteBack`, and an agent's `Run`. Close no workspace inside whose tables
-you changed there: put `USING` around the transaction.
+you changed there: put `USING` around the transaction. A new row has no number
+before the transaction ends: its key is `NULL` after `Save()`.
 
 ```dot
 USING WORKSPACE Term
