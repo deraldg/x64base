@@ -11,6 +11,8 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 2,0,20,&Edit,,,,
 201,2,10,&Copy row,Ctrl+C,edit.copy,,Copy the selected row to the clipboard
 202,2,20,&Edit value...,,row.edit,,Change one value in the selected row (F2)
+203,2,30,-,,,,
+204,2,40,&Preferences...,,edit.preferences,,Text size and colors: how this app looks to you
 3,0,30,&Sell,,,,
 301,3,10,New order...,Ctrl+N,work.form,NEWORDER,Writes the order at today's prices. Nothing is promised to the shop until the deposit is in.
 302,3,20,New customer...,,work.form,NEWCUSTOMER,"Someone who buys direct. Wholesale customers need a credit check, which this app does not do."

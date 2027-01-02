@@ -42,6 +42,7 @@ public:
     std::string title() const override { return "Workspace"; }
     Value get(const std::string& name) const override;
     Value call(const std::string& name, const std::vector<Value>& args) override;
+    static bool has(const std::string& member) { return member == "NAME" || member == "TABLES" || member == "SEAL" || member == "WRITEBACK"; }
     void close();
     void need_open() const;
     // For a method of a workspace class (DL74): goes there, unless it is the current

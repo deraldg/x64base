@@ -116,7 +116,12 @@ jobs:
         run: |
           $name = "x64base-$env:GITHUB_REF_NAME-windows-x64"
           cmake --install build --config Release --prefix "stage/$name"
+          if ($LASTEXITCODE) { throw 'cmake --install failed' }
           Copy-Item LICENSE,README.md,CHANGELOG.md,RELEASE_NOTES.md "stage/$name"
+          # Our license, every outside license unchanged, and no DLL without one.
+          python tools/packaging/package_licenses.py check --root . --vcpkg build/vcpkg_installed `
+            --triplet x64-windows --package "stage/$name" --duckdb-header
+          if ($LASTEXITCODE) { throw 'license check failed' }
           Compress-Archive -Path "stage/$name" -DestinationPath "stage/$name.zip"
           (Get-FileHash "stage/$name.zip" -Algorithm SHA256).Hash.ToLower() + "  $name.zip" |
             Set-Content "stage/$name.zip.sha256"

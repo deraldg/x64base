@@ -100,6 +100,10 @@ std::filesystem::path home();
 // and appends one SYSAGENTRUN row either way.
 Result run(const std::string& id, const char* cls, xbase::DbArea& current, const Args& args);
 
+// The same for a program: in the current work area, nothing is printed, and `text`
+// holds the arguments as typed after the agent name. Refused inside an agent.
+Result run_quiet(const std::string& id, const char* cls, const std::string& text);
+
 // Rebuild TMP/agents/SYSAGENT from the registry. Returns false with `err` set
 // when the table cannot be written.
 bool write_catalog_table(std::filesystem::path& out, std::string& err);

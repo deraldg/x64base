@@ -1,0 +1,22 @@
+PIECE,PACKAGED,NAME,NOTE
+duckdb,header,DuckDB C header,Only the header is built in; the library is a separate download with its own notice.
+egl-registry,no,,Headers wxWidgets needs to build its OpenGL part; that part is not packaged.
+expat,yes,Expat,
+libjpeg-turbo,yes,libjpeg-turbo,This software is based in part on the work of the Independent JPEG Group.
+liblzma,yes,liblzma (XZ Utils),
+libpng,yes,libpng,
+libsodium,yes,libsodium,
+libwebp,yes,libwebp,
+lmdb,yes,LMDB,
+nanosvg,yes,NanoSVG,
+nlohmann-json,yes,JSON for Modern C++,
+opengl,no,,A stand-in for the OpenGL of the Windows SDK; holds no library.
+opengl-registry,no,,Headers wxWidgets needs to build its OpenGL part; that part is not packaged.
+pcre2,yes,PCRE2,
+pkgconf,no,,A build tool.
+pybind11,yes,pybind11,
+sqlite3,yes,SQLite,Public domain; no notice is required.
+tiff,yes,LibTIFF,
+tvision,yes,Turbo Vision,
+wxwidgets,yes,wxWidgets,
+zlib,yes,zlib,

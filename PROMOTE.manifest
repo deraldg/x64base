@@ -140,6 +140,8 @@ tests/test_where_cache_only.cpp
 
 # --- product edition manifests ---------------------------------------------
 config/package/lean.manifest
+config/package/outside_pieces.csv
+config/package/licenses/*
 config/package/professional.manifest
 config/package/educational.manifest
 # development.manifest was held back ("development edition stays in dev"),

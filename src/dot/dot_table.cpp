@@ -13,11 +13,15 @@
 #include "cli/row_key_plan.hpp"
 #include "cli/sqlsel_statement.hpp"
 #include "cli/temporary_workspace.hpp"
+#include "dot/dot_memo.hpp"
+#include "dot/dot_minidb.hpp"
 #include "dot/dot_query.hpp"
 #include "xbase.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <exception>
+#include <thread>
 
 namespace dottalk::dot {
 namespace {
@@ -58,7 +62,10 @@ LayoutRef layout_of(const std::string& table)
     const xbase::DbArea& area = area_of(table);
     auto out = std::make_shared<TableLayout>();
     out->table = table;
-    for (const auto& field : area.fields()) out->columns.push_back(upper(field.name));
+    for (const auto& field : area.fields()) {
+        out->columns.push_back(upper(field.name));
+        out->types += field.type;
+    }
     for (const int field1 : area.primaryKeyFields()) out->keys.push_back(static_cast<std::size_t>(field1 - 1));
     if (out->keys.empty()) raise(Message::DotTableNoKey, {{"table", table}});
     return out;
@@ -104,6 +111,13 @@ Value* TableRow::field(const std::string& name)
 {
     const auto found = std::find(layout_->columns.begin(), layout_->columns.end(), name);
     return found == layout_->columns.end() ? nullptr : &fields_[static_cast<std::size_t>(found - layout_->columns.begin())];
+}
+
+Value TableRow::memo(const std::string& name)
+{
+    const Value* value = field(name);
+    if (!value) raise(Message::DotMember, {{"kind", layout_->table}, {"name", name}});
+    return memo_object(name, layout_->types[static_cast<std::size_t>(value - fields_.data())], *value);
 }
 
 void TableRow::set(const std::string& name, Value v)
@@ -171,11 +185,23 @@ void TableRow::join_if_new()
     workspace_ = tw::current();
 }
 
+// Shows what is stored now, after a write. The write is done, so this is never an
+// error: a program that tries a failed Save() again would write twice. Another
+// program's commit can refuse the read for a moment.
 void TableRow::read_again()
 {
-    sqlsel::QueryResult now = select_rows("SELECT * FROM " + layout_->table + " WHERE RECNO() = " + std::to_string(record_));
-    // A record of another program can have this number meanwhile. The new rows come last.
-    if (now.rows.size() == 1 || (adding_ && !now.rows.empty())) take(now.columns, std::move(now.rows.back()));
+    state_ = State::Gone;   // unless it can be read: the next Save() refuses, and writes nothing
+    const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    do {
+        try {
+            sqlsel::QueryResult now = select_rows("SELECT * FROM " + layout_->table + " WHERE RECNO() = " + std::to_string(record_));
+            // A record of another program can have this number meanwhile. The new rows come last.
+            if (now.rows.size() == 1 || (adding_ && !now.rows.empty())) take(now.columns, std::move(now.rows.back()));
+            return;
+        } catch (const Error&) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    } while (std::chrono::steady_clock::now() < give_up);
 }
 
 // Now the row has its number in the table and its key.
@@ -209,6 +235,23 @@ void TableRow::rolled_back() noexcept
     before_.reset();
 }
 
+// A field as SQL. The bytes of a BLOB are written as X'0A1B', and a minidb fits there.
+std::string TableRow::stored(std::size_t i) const
+{
+    const Value& value = fields_[i];
+    if (layout_->types[i] != 'W' || is_null(value)) return literal(value, "Save( )");
+    const auto* text = std::get_if<std::string>(&value);
+    const auto* object = std::get_if<ObjectRef>(&value);
+    const auto* db = object ? dynamic_cast<const MiniDb*>(object->get()) : nullptr;
+    if (!text && !db) wrong_kind("Save( )", value);
+    std::string out = "X'";
+    for (const unsigned char c : text ? *text : db->payload()) {
+        out += "0123456789ABCDEF"[c >> 4];
+        out += "0123456789ABCDEF"[c & 15];
+    }
+    return out + "'";
+}
+
 void TableRow::save()
 {
     if (state_ == State::New) return insert();
@@ -216,7 +259,7 @@ void TableRow::save()
     std::string set;
     for (std::size_t i = 0; i < fields_.size(); ++i)
         if (!same(fields_[i], cell(columns_[i], read_, i)))
-            set += (set.empty() ? "" : ", ") + layout_->columns[i] + " = " + literal(fields_[i]);
+            set += (set.empty() ? "" : ", ") + layout_->columns[i] + " = " + stored(i);
     if (set.empty()) {
         if (!unchanged()) raise(Message::DotRowChanged, {{"table", layout_->table}});
         return;
@@ -232,7 +275,7 @@ void TableRow::insert()
     for (std::size_t i = 0; i < fields_.size(); ++i) {
         if (!given_[i]) continue;
         names += (names.empty() ? "" : ", ") + layout_->columns[i];
-        values += (values.empty() ? "" : ", ") + literal(fields_[i]);
+        values += (values.empty() ? "" : ", ") + stored(i);
     }
     if (names.empty()) { names = layout_->columns[0]; values = "DEFAULT"; }
 

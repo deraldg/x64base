@@ -16,6 +16,7 @@
 #include <wx/listctrl.h>
 #include <wx/notebook.h>
 #include <wx/scrolwin.h>
+#include <wx/wrapsizer.h>
 
 #include <algorithm>
 #include <cctype>
@@ -136,7 +137,13 @@ private:
         const bool flows = o.flow == "row" || o.flow == "column";
         bool placed = kids == doc_.children.end();
         if (!placed) for (const auto& c : kids->second) placed = placed || !doc_.objects.at(c).origin.empty();
-        wxSizer* sizer = flows || !placed ? new wxBoxSizer(o.flow == "row" ? wxHORIZONTAL : wxVERTICAL) : nullptr;
+        // A row of buttons goes on to a second line when the window or a longer
+        // language leaves too little room. 0: the last button keeps its size.
+        bool buttons = o.flow == "row" && kids != doc_.children.end();
+        if (buttons) for (const auto& c : kids->second) buttons = buttons && doc_.objects.at(c).kind == "button";
+        wxSizer* sizer = !flows && placed ? nullptr
+                         : buttons        ? static_cast<wxSizer*>(new wxWrapSizer(wxHORIZONTAL, 0))
+                                          : new wxBoxSizer(o.flow == "row" ? wxHORIZONTAL : wxVERTICAL);
         if (kids != doc_.children.end())
             for (const auto& c : kids->second) part(doc_.objects.at(c), owner, sizer, o.flow == "free");
         return sizer;
@@ -214,7 +221,8 @@ private:
         }
         if (o.kind == "label" || o.kind == "check" || o.kind == "text" || o.kind == "button") made->SetName(text(o.id));
         dress(o, made);
-        if (sizer) add(sizer, made, std::max(0, o.number("weight")), o.on("fill"));
+        const bool wraps = dynamic_cast<wxWrapSizer*>(made->GetSizer()) != nullptr;   // it needs the whole width to know its lines
+        if (sizer) add(sizer, made, std::max(0, o.number("weight")), wraps || o.on("fill"));
         if (edit_row_) {
             if (sizer) sizer->Add(edit_row_, 0, wxALL | wxEXPAND, 6);
             edit_row_ = nullptr;

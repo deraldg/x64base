@@ -9,6 +9,9 @@
 
 #include "dot/dot_query.hpp"
 
+#include "dot/dot_memo.hpp"
+#include "dot/dot_minidb.hpp"
+
 #include "dot/dot_transaction.hpp"
 
 #include "cli/sqlsel_statement.hpp"
@@ -190,18 +193,16 @@ public:
     std::string title() const override { return "Row"; }
     Value get(const std::string& name) const override
     {
-        std::size_t found = npos;
-        const bool qualified = name.find('.') != std::string::npos;
-        for (std::size_t i = 0; i < answer_->columns.size(); ++i) {
-            if ((qualified ? answer_->columns[i].qualified : answer_->columns[i].name) != name) continue;
-            if (found != npos) raise(Message::DotMemberAmbiguous, {{"name", name}});
-            found = i;
-        }
-        if (found == npos) return Object::get(name);
-        return cell(answer_->rows.columns[found], answer_->rows.rows[index_], found);
+        const std::size_t at = find(name);
+        return at == npos ? Object::get(name) : value(at);
     }
     Value call(const std::string& name, const std::vector<Value>& args) override
     {
+        if (name == "MEMO") {
+            const std::string field = memo_field(args);
+            const std::size_t at = find(field);
+            return at == npos ? Object::get(field) : memo_object(field, answer_->rows.columns[at].ftype, value(at));
+        }
         if (name != "VALUE" || args.size() != 1) return Object::call(name, args);
         auto* column = std::get_if<std::string>(&args[0]);
         if (!column) wrong_kind("VALUE", args[0]);
@@ -211,6 +212,19 @@ private:
     static constexpr std::size_t npos = static_cast<std::size_t>(-1);
     std::shared_ptr<const Answer> answer_;
     std::size_t index_;
+
+    Value value(std::size_t at) const { return cell(answer_->rows.columns[at], answer_->rows.rows[index_], at); }
+    std::size_t find(const std::string& name) const
+    {
+        std::size_t found = npos;
+        const bool qualified = name.find('.') != std::string::npos;
+        for (std::size_t i = 0; i < answer_->columns.size(); ++i) {
+            if ((qualified ? answer_->columns[i].qualified : answer_->columns[i].name) != name) continue;
+            if (found != npos) raise(Message::DotMemberAmbiguous, {{"name", name}});
+            found = i;
+        }
+        return found;
+    }
 };
 
 class Result final : public Object {
@@ -327,6 +341,14 @@ Value WorkspaceObject::get(const std::string& name) const
 Value WorkspaceObject::call(const std::string& name, const std::vector<Value>& args)
 {
     need_open();
+    if (name == "SEAL" || name == "WRITEBACK") {
+        cli::temporary_workspace::Entered back;
+        struct Return {   // however it ends
+            const cli::temporary_workspace::Entered* from;
+            ~Return() { if (from) cli::temporary_workspace::go_back(*from); }
+        } const way{visit(back) ? &back : nullptr};
+        return name == "SEAL" ? seal(args) : write_back(args);
+    }
     if (name != "TABLES") return Object::call(name, args);
     if (args.size() != 1) raise(Message::FuncParamCount, {{"name", name}, {"expected", "1"}, {"actual", std::to_string(args.size())}});
     const auto* table = std::get_if<std::string>(&args[0]);

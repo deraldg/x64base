@@ -36,3 +36,5 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 67,6,70,Open &receivables,,open.screen,OPEN_AR,Customer invoices not paid yet
 68,6,80,Open &payables,,open.screen,OPEN_AP,Supplier invoices not paid yet
 69,6,90,Trial &balance,Ctrl+9,open.screen,TRIAL_BAL,"Debits, credits and balance for each G/L account"
+26,2,60,-,,,,
+27,2,70,&Preferences...,,edit.preferences,,Text size and colors: how this app looks to you
