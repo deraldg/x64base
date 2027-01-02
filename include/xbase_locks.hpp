@@ -328,10 +328,11 @@ std::uint32_t write_wait_ms();
 //
 // The probe answers for a table with a log beside it: true, and why, when the
 // writer must be refused. table_state.cpp installs it; without one (a tool that
-// links no journal) nothing is refused. interrupted_commit_waits() scans the
+// links no journal) nothing is refused. `further`: a <table>.tbj<n> was seen too.
+// interrupted_commit_waits() scans the
 // table's directory; try_lock_record and try_lock_table use the scan they make
 // anyway.
-using InterruptedCommitProbe = bool (*)(const std::string& dbf_path, std::string& why);
+using InterruptedCommitProbe = bool (*)(const std::string& dbf_path, bool further, std::string& why);
 void set_interrupted_commit_probe(InterruptedCommitProbe probe);
 bool interrupted_commit_waits(const DbArea& a, std::string* err = nullptr);
 

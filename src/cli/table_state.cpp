@@ -815,6 +815,7 @@ static std::string journal_tag_for_display(const std::string& tag) {
 static bool same_file_path(const std::string& a, const std::string& b) {
     namespace fs = std::filesystem;
     if (a.empty() || b.empty()) return false;
+    if (a == b) return true;
     auto norm = [](const std::string& s) {
         std::error_code ec;
         fs::path p = fs::weakly_canonical(fs::path(s), ec);
@@ -1644,21 +1645,22 @@ bool stamp_of(const std::string& path, LogStamp& out) {
 thread_local bool t_recovering = false;   // recovery takes write locks of its own
 constexpr const char* kRecoveringMember = "journal.recover";
 
-bool interrupted_commit_probe(const std::string& dbf_path, std::string& why) {
-    if (t_recovering || is_engine_state_file(dbf_path)) return false;
+// The first question about each log is whether this program writes it itself: a
+// SQL UPDATE asks that several times, and each look at a file costs on Windows.
+bool refused_by_a_log(const std::string& dbf_path, bool further, std::string& why) {
     std::vector<std::string> logs{dbf_path + ".tbj"};
-    for (auto& s : journal_extra_slots(dbf_path)) logs.push_back(std::move(s));
+    if (further) for (auto& s : journal_extra_slots(dbf_path)) logs.push_back(std::move(s));
     for (const auto& log : logs) {
+        if (const int writer = area_writing_log(log, -1); writer >= 0) {
+            if (!state_store()[writer].journal.unfinished || t_committing.count(writer)) continue;
+            why = "the COMMIT in work area " + std::to_string(writer) + " is unfinished: finish it there with COMMIT or ROLLBACK";
+            return true;
+        }
         LogStamp now;
         if (!stamp_of(log, now)) {
             std::error_code ec;
             if (!std::filesystem::exists(log, ec) && !ec) continue;
             why = "table locked (a COMMIT's log cannot be read)";
-            return true;
-        }
-        if (const int writer = area_writing_log(log, -1); writer >= 0) {
-            if (!state_store()[writer].journal.unfinished || t_committing.count(writer)) continue;
-            why = "the COMMIT in work area " + std::to_string(writer) + " is unfinished: finish it there with COMMIT or ROLLBACK";
             return true;
         }
         {
@@ -1688,6 +1690,10 @@ bool interrupted_commit_probe(const std::string& dbf_path, std::string& why) {
         return true;
     }
     return false;
+}
+
+bool interrupted_commit_probe(const std::string& dbf_path, bool further, std::string& why) {
+    return !t_recovering && refused_by_a_log(dbf_path, further, why) && !is_engine_state_file(dbf_path);
 }
 
 const bool g_probe_installed = [] {

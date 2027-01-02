@@ -1209,10 +1209,21 @@ static bool foreign_sidecar(const std::string& path, const Owner& me,
 //                  this commit's rows); a short REPLACE lock still counts.
 enum class SidecarSkip { None, ForReaders, ForFence };
 
+// The logs of COMMITs that a directory scan saw beside a table.
+struct RedoLogs {
+    bool usual = false;     // <table>.tbj
+    bool further = false;   // <table>.tbj<n>, of a second writer
+    void look(const std::string& name, const std::string& log_prefix) {
+        if (name.rfind(log_prefix, 0) != 0) return;
+        if (name.size() == log_prefix.size()) usual = true;
+        else if (name.find_first_not_of("0123456789", log_prefix.size()) == std::string::npos) further = true;
+    }
+};
+
 static bool foreign_sidecars(DbArea& a, const Owner& me, bool readers_only,
                              bool writers_only, std::string* err,
                              ReadLockFailure* failure = nullptr,
-                             SidecarSkip skip = SidecarSkip::None, bool* redo_log = nullptr) {
+                             SidecarSkip skip = SidecarSkip::None, RedoLogs* redo_log = nullptr) {
     if (xbase::ramfs::is_virtual(a.filename())) return false;
     fs::path db(a.filename());
     const std::string prefix = db.filename().string() + ".lock.";
@@ -1221,8 +1232,7 @@ static bool foreign_sidecars(DbArea& a, const Owner& me, bool readers_only,
     fs::directory_iterator it(db.has_parent_path() ? db.parent_path() : fs::current_path(), ec), end;
     for (; !ec && it != end; it.increment(ec)) {
         const std::string name = it->path().filename().string();
-        if (redo_log && name.rfind(log_prefix, 0) == 0 &&
-            name.find_first_not_of("0123456789", log_prefix.size()) == std::string::npos) *redo_log = true;
+        if (redo_log) redo_log->look(name, log_prefix);
         if (name.rfind(prefix, 0) != 0) continue;
         const bool reader = name.size() > prefix.size() && name[prefix.size()] == 'r';
         if ((readers_only && !reader) || (writers_only && reader)) continue;
@@ -1259,7 +1269,7 @@ static bool foreign_sidecars(DbArea& a, const Owner& me, bool readers_only,
     }
     return false;
 }
-static bool table_lock_allows_owner(DbArea& a, const Owner& me, std::string* err, bool* redo_log = nullptr) {
+static bool table_lock_allows_owner(DbArea& a, const Owner& me, std::string* err, RedoLogs* redo_log = nullptr) {
     return !foreign_sidecar(table_lock_path(a), me, err, nullptr) &&
            !foreign_sidecars(a, me, true, false, err, nullptr, SidecarSkip::None, redo_log);
 }
@@ -1270,13 +1280,13 @@ static std::atomic<InterruptedCommitProbe>& interrupted_commit_probe() {
 }
 void set_interrupted_commit_probe(InterruptedCommitProbe probe) { interrupted_commit_probe().store(probe); }
 
-// `redo_log`: a directory scan just made saw a <table>.tbj. Asked AFTER the lock
+// `redo_log`: what a directory scan just made saw. Asked AFTER the lock
 // is taken: whoever wrote the log held the lock until the log was gone.
-static bool interrupted_commit_refuses(const DbArea& a, bool redo_log, std::string* err) {
-    if (!redo_log) return false;
+static bool interrupted_commit_refuses(const DbArea& a, RedoLogs redo_log, std::string* err) {
+    if (!redo_log.usual && !redo_log.further) return false;
     const auto probe = interrupted_commit_probe().load();
     std::string why;
-    if (!probe || !probe(a.filename(), why)) return false;
+    if (!probe || !probe(a.filename(), redo_log.further, why)) return false;
     if (err) *err = why;
     return true;
 }
@@ -1285,21 +1295,17 @@ bool interrupted_commit_waits(const DbArea& a, std::string* err) {
     if (xbase::ramfs::is_virtual(a.filename())) return false;
     const fs::path db(a.filename());
     const std::string log_prefix = db.filename().string() + ".tbj";
-    bool seen = false;
+    RedoLogs seen;
     std::error_code ec;
     fs::directory_iterator it(db.has_parent_path() ? db.parent_path() : fs::current_path(), ec), end;
-    for (; !ec && !seen && it != end; it.increment(ec)) {
-        const std::string name = it->path().filename().string();
-        seen = name.rfind(log_prefix, 0) == 0 &&
-               name.find_first_not_of("0123456789", log_prefix.size()) == std::string::npos;
-    }
+    for (; !ec && !seen.further && it != end; it.increment(ec)) seen.look(it->path().filename().string(), log_prefix);
     if (ec) {
         if (err) *err = "cannot inspect lock directory";
         return true;
     }
     return interrupted_commit_refuses(a, seen, err);
 }
-static bool table_has_foreign_record_lock(DbArea& a, const Owner& me, std::string* err, bool* redo_log = nullptr) {
+static bool table_has_foreign_record_lock(DbArea& a, const Owner& me, std::string* err, RedoLogs* redo_log = nullptr) {
     return foreign_sidecars(a, me, false, false, err, nullptr, SidecarSkip::None, redo_log);
 }
 bool try_lock_read(DbArea& a, const Owner& me, std::string* err, ReadLockFailure* failure) {
@@ -1393,7 +1399,7 @@ bool try_lock_table(DbArea& a, const Owner& me, std::string* err) {
         under_own_fence = read_lock_meta(lp, prior) && prior.kind == "fence";
     }
     std::string record_error;
-    bool redo_log = false;
+    RedoLogs redo_log;
     if ((under_own_fence
             ? foreign_sidecars(a, me, false, true, &record_error, nullptr, SidecarSkip::ForFence)
             : table_has_foreign_record_lock(a, me, &record_error, &redo_log)) ||
@@ -1682,7 +1688,7 @@ StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Own
         std::error_code ec;
         std::string why;
         if (scan ? interrupted_commit_waits(a, &why)
-                 : interrupted_commit_refuses(a, fs::exists(a.filename() + ".tbj", ec), &why)) {
+                 : interrupted_commit_refuses(a, {fs::exists(a.filename() + ".tbj", ec), false}, &why)) {
             if (err) *err = why;
             t = refusal_is_busy(why) ? StageLockResult::Busy : StageLockResult::Refused;
         }
@@ -1837,7 +1843,7 @@ bool try_lock_record(DbArea& a, std::uint64_t recno, const Owner& me, std::strin
     // that appeared after our first check wins; a newly created record lock is
     // rolled back before this function can authorize a write.
     std::string table_error;
-    bool redo_log = false;
+    RedoLogs redo_log;
     if (!table_lock_allows_owner(a, me, &table_error, &redo_log) ||
         (!already_owned && interrupted_commit_refuses(a, redo_log, &table_error))) {
         if (!already_owned) {
