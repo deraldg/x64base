@@ -1,0 +1,33 @@
+COUNTRY,DOC_KIND,YEARS,STARTS,LAW,SOURCE_URL,CHECKED,ACTIVE,VER_AT,BY_MEMBER
+US,BOOKS,3,FILED,"Income tax, the usual case",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,BOOKS,6,FILED,"Income tax, when over 25% of gross income was left out",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,BOOKS,7,FILED,"Income tax, a claim for bad debts or worthless securities",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,BOOKS,0,FILED,"Income tax, when no return or a fraudulent one was filed",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,INVOICE,3,FILED,"Income tax, the usual case",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,INVOICE,6,FILED,"Income tax, when over 25% of gross income was left out",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,INVOICE,7,FILED,"Income tax, a claim for bad debts or worthless securities",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,INVOICE,0,FILED,"Income tax, when no return or a fraudulent one was filed",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,PAYMENT,3,FILED,"Income tax, the usual case",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,PAYMENT,6,FILED,"Income tax, when over 25% of gross income was left out",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,PAYMENT,7,FILED,"Income tax, a claim for bad debts or worthless securities",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,PAYMENT,0,FILED,"Income tax, when no return or a fraudulent one was filed",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,ORDER,2,MADE,"Federal wage rules (29 CFR 516): order, shipping and billing records",https://www.ecfr.gov/current/title-29/subtitle-B/chapter-V/subchapter-A/part-516,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,PAYROLL,3,LAST_ENTRY,Federal wage rules (FLSA): payroll records,https://www.dol.gov/agencies/whd/fact-sheets/21-flsa-recordkeeping,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,PAYROLL,4,TAX_DUE,"Employment tax: after it is due or paid, the later one",https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+US,TIME_CARD,2,LAST_ENTRY,Federal wage rules (FLSA): what wages were worked out from,https://www.dol.gov/agencies/whd/fact-sheets/21-flsa-recordkeeping,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+DE,BOOKS,10,CALENDAR_END,"AO section 147: books, records and year-end accounts",https://www.gesetze-im-internet.de/ao_1977/__147.html,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+DE,INVOICE,8,CALENDAR_END,AO section 147: accounting vouchers,https://www.gesetze-im-internet.de/ao_1977/__147.html,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+DE,PAYMENT,8,CALENDAR_END,AO section 147: accounting vouchers,https://www.gesetze-im-internet.de/ao_1977/__147.html,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+DE,ORDER,6,CALENDAR_END,AO section 147: business letters received and sent,https://www.gesetze-im-internet.de/ao_1977/__147.html,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+DE,PAYROLL,6,CALENDAR_END,"EStG section 41: the wage account, after the year of the last pay entered",https://www.gesetze-im-internet.de/estg/__41.html,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+DE,TIME_CARD,2,MADE,MiLoG section 17: hours of marginal jobs and of some trades,https://www.gesetze-im-internet.de/milog/__17.html,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+DE,TIME_CARD,2,MADE,ArbZG section 16: hours beyond the daily limit,https://www.gesetze-im-internet.de/arbzg/BJNR117100994.html,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+GB,BOOKS,6,FINANCE_END,Company and accounting records; longer in some cases,https://www.gov.uk/running-a-limited-company/company-and-accounting-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+GB,INVOICE,6,FINANCE_END,Company and accounting records; longer in some cases,https://www.gov.uk/running-a-limited-company/company-and-accounting-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+GB,INVOICE,6,MADE,VAT records,https://www.gov.uk/charge-reclaim-record-vat/keeping-vat-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+GB,INVOICE,10,MADE,VAT records under the One Stop Shop,https://www.gov.uk/charge-reclaim-record-vat/keeping-vat-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+GB,PAYMENT,6,FINANCE_END,Company and accounting records; longer in some cases,https://www.gov.uk/running-a-limited-company/company-and-accounting-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+GB,ORDER,6,FINANCE_END,"Company and accounting records, where an order is one",https://www.gov.uk/running-a-limited-company/company-and-accounting-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+GB,PAYROLL,3,TAXYEAR_END,PAYE records,https://www.gov.uk/paye-for-employers/keeping-records,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+GB,PAYROLL,6,PAY_PERIOD,"Minimum wage records, since 1 April 2021",https://www.gov.uk/hmrc-internal-manuals/national-minimum-wage-manual/nmwm12040,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
+GB,TIME_CARD,6,PAY_PERIOD,"Minimum wage records, since 1 April 2021",https://www.gov.uk/hmrc-internal-manuals/national-minimum-wage-manual/nmwm12040,2027-01-01,F,2027-01-02T05:05:00Z,member.ai.claude.cowork
