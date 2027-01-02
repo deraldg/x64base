@@ -409,9 +409,9 @@ whoever may set up companies, and the step log says who did. The same without th
 
 - **In the file** are all tables, the captions, the member list, and the papers and payroll files. Indexes are not: the launcher makes them again at the next start.
 - **It is all of one moment.** No step of the app runs meanwhile. When another program is changing a table, it waits, then refuses and names the table. Every file is read a second time, and if one changed, the copy is made again.
-- **A backup that could not be used is refused when it is made**, such as one whose protected tables do not belong to its member list.
-- **Putting one back** checks all of it first. What was there is moved to `v2/data.old-<time>`, not deleted. Passwords, roles and limits are then those of that day too: a role that was taken away since is there again.
-- **A backup is for the version of the app that made it**, on the same kind of computer (Windows, or Linux). Another one is refused, because the launcher would move it aside and start with new tables. `--anyway` puts it back all the same.
+- **A backup that could not be used is refused when it is made**, such as one whose protected tables do not belong to its member list, one that lacks a table of the app, or one with half a member list. `check` asks the same of a file.
+- **Putting one back** checks all of it first. No step runs until it is over, and a step that waited meanwhile is not done. What was there is moved to `v2/data.old-<time>`, not deleted. Passwords, roles and limits are then those of that day too: a role that was taken away since is there again.
+- **A backup is for the version of the app that made it**, so that version has to be installed, on the same kind of computer (Windows, or Linux). Another one is refused, because the launcher would move it aside and start with new tables. `--anyway` puts it back all the same.
 - **Keep the file where nobody else can look, and on another disk.** It holds everybody's pay and the hashes of the passwords, and it is not encrypted. Nothing deletes old backups, and nothing makes one by itself.
 
 The rules are in `../company_kit/backup.py`, for any app that is made this way.

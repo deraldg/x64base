@@ -87,9 +87,12 @@ class OneAtATime:
             try:
                 self.path.mkdir()
                 return self
-            except FileExistsError:
-                if time.time() - self.path.stat().st_mtime > 600:       # left behind by a step that was cut off
-                    return self
+            except (FileExistsError, FileNotFoundError):                # not found: a backup is taking the place of the data this moment (backup.py)
+                try:
+                    if time.time() - self.path.stat().st_mtime > 600:   # left behind by a step that was cut off
+                        return self
+                except FileNotFoundError:
+                    pass
                 time.sleep(0.2)
         raise Refused("Another window of this app is busy with a step. Try again in a moment.")
 
@@ -210,6 +213,8 @@ def main(desk, office, data_root) -> int:
         raise SystemExit("a key has no quote in it")
     try:
         with OneAtATime(request.parent):
+            if not request.exists():
+                raise Refused("A backup was put back while this step waited. Look at the lists first, then do it again")
             data = AppEngine(office.T, data_root, os.environ.get("UIDEF_ENGINE", ""), asked.pop("dbf"), lmdb, only_try,
                              (room, desk.who, desk.secrets.get("UIDEF_SECRET", "")) if (room := desk.member_list(lmdb)) and desk.who and re.fullmatch(r"[a-z0-9_./]+", desk.who) else None)
             at_work = office(data)
