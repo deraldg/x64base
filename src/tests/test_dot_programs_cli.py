@@ -1007,6 +1007,38 @@ ENDWHILE
             ("gif", "'GIF89a' + CHR(0) + CHR(1)"), ("pdf", "'%PDF-1.7'"), ("zip", "'PK' + CHR(3) + CHR(4)"),
             ("wav", "'RIFF' + CHR(0) + '234WAVEfmt'"), ("video", "CHR(0) + CHR(0) + CHR(0) + CHR(24) + 'ftypisom'"), ("other", "'a' + CHR(0) + 'b'"), ("letter", "'GIF89a ID3'"))])
         check("the table of memos", [] if made.count("INSERT affected 1 row(s)") == 13 else ["13 rows expected"], made)
+        # A memo cell holds the number of an object; SQL has to use its text (DQ-0466).
+        # The transaction is undone, so the cases below find the table as it was.
+        gives("UPDATE and DELETE use a memo's text", ["13", "[1, 2 more [1, 2", "13", "12", "DOT_THROWN", "[1, 2 almost"], """TRY
+TRANSACTION
+DELETE FROM PAGES WHERE BODY = '4'
+? count()
+UPDATE PAGES SET BODY = BODY + ' more', NAME = BODY WHERE BODY = '[1, 2'
+show()
+? count()
+DELETE FROM PAGES WHERE BODY = '[1, 2 more'
+? count()
+THROW "undo"
+ENDTRANSACTION
+CATCH e
+? e.Code
+ENDTRY
+show()
+FUNCTION count()
+FOR EACH r IN QUERY
+SELECT COUNT(*) AS N FROM PAGES
+ENDQUERY
+RETURN r.N
+ENDFOR
+ENDFUNC
+FUNCTION show()
+FOR EACH r IN QUERY
+SELECT BODY, NAME FROM PAGES WHERE ID = 4
+ENDQUERY
+? r.BODY, r.NAME
+ENDFOR
+ENDFUNC
+""", "USE PAGES")
         gives("kinds of memos", ["text TextMemo text/plain 18", "empty TextMemo text/plain 0", "json StructuredTextMemo application/json 7", "almost TextMemo text/plain 5",
                                  "page TextMemo text/html 18", "xml StructuredTextMemo application/xml 18", "gif ImageMemo image/gif 8", "pdf DocumentMemo application/pdf 8",
                                  "zip CompressedMemo application/zip 4", "wav AudioMemo audio/wav 15", "video VideoMemo video/mp4 12",

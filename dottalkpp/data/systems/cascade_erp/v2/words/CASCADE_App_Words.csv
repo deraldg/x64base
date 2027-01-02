@@ -1151,18 +1151,30 @@ R&oles,de,&Rollen,machine
 R&oles,it,Ruo&li,machine
 R&oles,pt-BR,&Funções,machine
 R&oles,nl,R&ollen,machine
-Say who you are...,es,Decir quién es usted...,machine
-Say who you are...,fr,Dire qui vous êtes...,machine
-Say who you are...,de,"Sagen, wer Sie sind...",machine
-Say who you are...,it,Indichi chi è lei...,machine
-Say who you are...,pt-BR,Dizer quem você é...,machine
-Say who you are...,nl,Zeggen wie u bent...,machine
-"Every step after this is yours, and the app says what you may do",es,"Desde aquí cada paso es suyo, y la aplicación dice qué puede hacer",machine
-"Every step after this is yours, and the app says what you may do",fr,"Chaque étape suivante est à vous, et l'application dit ce que vous pouvez faire",machine
-"Every step after this is yours, and the app says what you may do",de,"Jeder Schritt danach ist Ihrer, und die App sagt, was Sie dürfen",machine
-"Every step after this is yours, and the app says what you may do",it,"Ogni passo dopo questo è suo, e l'app dice cosa può fare",machine
-"Every step after this is yours, and the app says what you may do",pt-BR,"Cada passo depois deste é seu, e o aplicativo diz o que você pode fazer",machine
-"Every step after this is yours, and the app says what you may do",nl,"Elke stap hierna is van u, en de app zegt wat u mag",machine
+Sign in...,es,Iniciar sesión...,machine
+Sign in...,fr,Se connecter...,machine
+Sign in...,de,Anmelden...,machine
+Sign in...,it,Accedi...,machine
+Sign in...,pt-BR,Entrar...,machine
+Sign in...,nl,Aanmelden...,machine
+"Every step after this is yours, until you sign out or close the app",es,"Cada paso siguiente será suyo, hasta que cierre la sesión o la aplicación",machine
+"Every step after this is yours, until you sign out or close the app",fr,"Chaque étape suivante est la vôtre, jusqu'à la déconnexion ou la fermeture de l'application",machine
+"Every step after this is yours, until you sign out or close the app",de,"Jeder weitere Schritt gilt als Ihrer, bis Sie sich abmelden oder die App schließen",machine
+"Every step after this is yours, until you sign out or close the app",it,"Ogni passo successivo è suo, finché non esce o chiude l'app",machine
+"Every step after this is yours, until you sign out or close the app",pt-BR,"Cada passo seguinte será seu, até você sair ou fechar o aplicativo",machine
+"Every step after this is yours, until you sign out or close the app",nl,"Elke volgende stap is van u, tot u zich afmeldt of de app sluit",machine
+Sign out...,es,Cerrar sesión...,machine
+Sign out...,fr,Se déconnecter...,machine
+Sign out...,de,Abmelden...,machine
+Sign out...,it,Esci dall'accesso...,machine
+Sign out...,pt-BR,Sair da sessão...,machine
+Sign out...,nl,Afmelden...,machine
+Nobody is signed in then,es,Después no hay nadie con sesión iniciada,machine
+Nobody is signed in then,fr,"Ensuite, personne n'est connecté",machine
+Nobody is signed in then,de,Danach ist niemand angemeldet,machine
+Nobody is signed in then,it,"Dopo, nessuno è connesso",machine
+Nobody is signed in then,pt-BR,"Depois disso, ninguém está conectado",machine
+Nobody is signed in then,nl,Daarna is niemand aangemeld,machine
 What waits for me...,es,Lo que me espera...,machine
 What waits for me...,fr,Ce qui m'attend...,machine
 What waits for me...,de,Was auf mich wartet...,machine
@@ -1235,6 +1247,30 @@ A name first,de,Zuerst ein Name,machine
 A name first,it,Prima un nome,machine
 A name first,pt-BR,Primeiro um nome,machine
 A name first,nl,Eerst een naam,machine
+Give somebody a sign-in...,es,Dar acceso a alguien...,machine
+Give somebody a sign-in...,fr,Donner un accès à quelqu'un...,machine
+Give somebody a sign-in...,de,Jemandem einen Zugang geben...,machine
+Give somebody a sign-in...,it,Dai un accesso a qualcuno...,machine
+Give somebody a sign-in...,pt-BR,Dar um acesso a alguém...,machine
+Give somebody a sign-in...,nl,Iemand toegang geven...,machine
+"A setup code, for somebody new or who forgot their password",es,"Un código de alta, para alguien nuevo o que olvidó su contraseña",machine
+"A setup code, for somebody new or who forgot their password",fr,"Un code d'activation, pour une nouvelle personne ou un mot de passe oublié",machine
+"A setup code, for somebody new or who forgot their password",de,"Ein Einrichtungscode, für neue Personen oder bei vergessenem Kennwort",machine
+"A setup code, for somebody new or who forgot their password",it,"Un codice di attivazione, per chi è nuovo o ha dimenticato la password",machine
+"A setup code, for somebody new or who forgot their password",pt-BR,"Um código de ativação, para alguém novo ou que esqueceu a senha",machine
+"A setup code, for somebody new or who forgot their password",nl,"Een instelcode, voor iemand die nieuw is of het wachtwoord vergeten is",machine
+Set up sign-in...,es,Configurar el acceso...,machine
+Set up sign-in...,fr,Configurer la connexion...,machine
+Set up sign-in...,de,Anmeldung einrichten...,machine
+Set up sign-in...,it,Configura l'accesso...,machine
+Set up sign-in...,pt-BR,Configurar o acesso...,machine
+Set up sign-in...,nl,Aanmelding instellen...,machine
+Once,es,Una sola vez,machine
+Once,fr,Une seule fois,machine
+Once,de,Nur einmal,machine
+Once,it,Una sola volta,machine
+Once,pt-BR,Uma só vez,machine
+Once,nl,Eenmalig,machine
 Modules,es,Módulos,machine
 Modules,fr,Modules,machine
 Modules,de,Module,machine
@@ -2987,18 +3023,54 @@ Roles,de,Rollen,machine
 Roles,it,Ruoli,machine
 Roles,pt-BR,Funções,machine
 Roles,nl,Rollen,machine
-Say who you are,es,Decir quién es usted,machine
-Say who you are,fr,Dire qui vous êtes,machine
-Say who you are,de,"Sagen, wer Sie sind",machine
-Say who you are,it,Indichi chi è lei,machine
-Say who you are,pt-BR,Dizer quem você é,machine
-Say who you are,nl,Zeggen wie u bent,machine
-"Every step after this is yours, and the app says what you may do. It asks for no password.",es,"Desde aquí cada paso es suyo, y la aplicación dice qué puede hacer. No pide contraseña.",machine
-"Every step after this is yours, and the app says what you may do. It asks for no password.",fr,"Chaque étape suivante est à vous, et l'application dit ce que vous pouvez faire. Aucun mot de passe n'est demandé.",machine
-"Every step after this is yours, and the app says what you may do. It asks for no password.",de,"Jeder Schritt danach ist Ihrer, und die App sagt, was Sie dürfen. Es wird kein Passwort verlangt.",machine
-"Every step after this is yours, and the app says what you may do. It asks for no password.",it,"Ogni passo dopo questo è suo, e l'app dice cosa può fare. Non chiede la password.",machine
-"Every step after this is yours, and the app says what you may do. It asks for no password.",pt-BR,"Cada passo depois deste é seu, e o aplicativo diz o que você pode fazer. Não pede senha.",machine
-"Every step after this is yours, and the app says what you may do. It asks for no password.",nl,"Elke stap hierna is van u, en de app zegt wat u mag. Er wordt geen wachtwoord gevraagd.",machine
+Set up sign-in,es,Configurar el acceso,machine
+Set up sign-in,fr,Configurer la connexion,machine
+Set up sign-in,de,Anmeldung einrichten,machine
+Set up sign-in,it,Configura l'accesso,machine
+Set up sign-in,pt-BR,Configurar o acesso,machine
+Set up sign-in,nl,Aanmelding instellen,machine
+"Once. x64base keeps who can sign in to this app, and what each role may do.",es,Una sola vez. x64base guarda quién puede iniciar sesión en esta aplicación y qué puede hacer cada rol.,machine
+"Once. x64base keeps who can sign in to this app, and what each role may do.",fr,Une seule fois. x64base garde qui peut se connecter à cette application et ce que chaque rôle peut faire.,machine
+"Once. x64base keeps who can sign in to this app, and what each role may do.",de,"Nur einmal. x64base speichert, wer sich bei dieser App anmelden kann und was jede Rolle darf.",machine
+"Once. x64base keeps who can sign in to this app, and what each role may do.",it,Una sola volta. x64base conserva chi può accedere a questa app e cosa può fare ogni ruolo.,machine
+"Once. x64base keeps who can sign in to this app, and what each role may do.",pt-BR,Uma só vez. O x64base guarda quem pode entrar neste aplicativo e o que cada função pode fazer.,machine
+"Once. x64base keeps who can sign in to this app, and what each role may do.",nl,Eenmalig. x64base bewaart wie zich bij deze app kan aanmelden en wat elke rol mag.,machine
+Sign in,es,Iniciar sesión,machine
+Sign in,fr,Se connecter,machine
+Sign in,de,Anmelden,machine
+Sign in,it,Accedi,machine
+Sign in,pt-BR,Entrar,machine
+Sign in,nl,Aanmelden,machine
+"Every step after this is yours, until you sign out or close the app. It says what you may do.",es,"Cada paso siguiente será suyo, hasta que cierre la sesión o la aplicación. Le dice qué puede hacer.",machine
+"Every step after this is yours, until you sign out or close the app. It says what you may do.",fr,"Chaque étape suivante est la vôtre, jusqu'à la déconnexion ou la fermeture de l'application. L'application dit ce que vous pouvez faire.",machine
+"Every step after this is yours, until you sign out or close the app. It says what you may do.",de,"Jeder weitere Schritt gilt als Ihrer, bis Sie sich abmelden oder die App schließen. Sie sagt, was Sie dürfen.",machine
+"Every step after this is yours, until you sign out or close the app. It says what you may do.",it,"Ogni passo successivo è suo, finché non esce o chiude l'app. L'app dice cosa può fare.",machine
+"Every step after this is yours, until you sign out or close the app. It says what you may do.",pt-BR,"Cada passo seguinte será seu, até você sair ou fechar o aplicativo. Ele diz o que você pode fazer.",machine
+"Every step after this is yours, until you sign out or close the app. It says what you may do.",nl,"Elke volgende stap is van u, tot u zich afmeldt of de app sluit. De app zegt wat u mag doen.",machine
+Sign out,es,Cerrar sesión,machine
+Sign out,fr,Se déconnecter,machine
+Sign out,de,Abmelden,machine
+Sign out,it,Esci dall'accesso,machine
+Sign out,pt-BR,Sair da sessão,machine
+Sign out,nl,Afmelden,machine
+Nobody is signed in then. Closing the app does the same.,es,Después no hay nadie con sesión iniciada. Cerrar la aplicación hace lo mismo.,machine
+Nobody is signed in then. Closing the app does the same.,fr,"Ensuite, personne n'est connecté. Fermer l'application fait de même.",machine
+Nobody is signed in then. Closing the app does the same.,de,Danach ist niemand angemeldet. Das Schließen der App bewirkt dasselbe.,machine
+Nobody is signed in then. Closing the app does the same.,it,"Dopo, nessuno è connesso. Chiudere l'app ha lo stesso effetto.",machine
+Nobody is signed in then. Closing the app does the same.,pt-BR,"Depois disso, ninguém está conectado. Fechar o aplicativo faz o mesmo.",machine
+Nobody is signed in then. Closing the app does the same.,nl,Daarna is niemand aangemeld. De app sluiten doet hetzelfde.,machine
+Give a sign-in,es,Dar acceso,machine
+Give a sign-in,fr,Donner un accès,machine
+Give a sign-in,de,Zugang geben,machine
+Give a sign-in,it,Dai un accesso,machine
+Give a sign-in,pt-BR,Dar um acesso,machine
+Give a sign-in,nl,Toegang geven,machine
+"A setup code, for somebody new or who forgot their password. They choose their own password with it.",es,"Un código de alta, para alguien nuevo o que olvidó su contraseña. Con él elige su propia contraseña.",machine
+"A setup code, for somebody new or who forgot their password. They choose their own password with it.",fr,"Un code d'activation, pour une nouvelle personne ou un mot de passe oublié. Il permet de choisir son propre mot de passe.",machine
+"A setup code, for somebody new or who forgot their password. They choose their own password with it.",de,"Ein Einrichtungscode, für neue Personen oder bei vergessenem Kennwort. Damit wählt die Person ihr eigenes Kennwort.",machine
+"A setup code, for somebody new or who forgot their password. They choose their own password with it.",it,"Un codice di attivazione, per chi è nuovo o ha dimenticato la password. Con il codice la persona sceglie la propria password.",machine
+"A setup code, for somebody new or who forgot their password. They choose their own password with it.",pt-BR,"Um código de ativação, para alguém novo ou que esqueceu a senha. Com ele a pessoa escolhe a própria senha.",machine
+"A setup code, for somebody new or who forgot their password. They choose their own password with it.",nl,"Een instelcode, voor iemand die nieuw is of het wachtwoord vergeten is. Daarmee kiest die persoon een eigen wachtwoord.",machine
 What waits for me,es,Lo que me espera,machine
 What waits for me,fr,Ce qui m'attend,machine
 What waits for me,de,Was auf mich wartet,machine
@@ -5873,18 +5945,90 @@ Currency,de,Währung,machine
 Currency,it,Divisa,machine
 Currency,pt-BR,Moeda,machine
 Currency,nl,Valuta,machine
-That is me,es,Soy yo,machine
-That is me,fr,C'est moi,machine
-That is me,de,Das bin ich,machine
-That is me,it,Sono io,machine
-That is me,pt-BR,Sou eu,machine
-That is me,nl,Dat ben ik,machine
+Set it up,es,Configurar,machine
+Set it up,fr,Configurer,machine
+Set it up,de,Einrichten,machine
+Set it up,it,Configura,machine
+Set it up,pt-BR,Configurar,machine
+Set it up,nl,Instellen,machine
 You are,es,Usted es,machine
 You are,fr,Vous êtes,machine
 You are,de,Sie sind,machine
 You are,it,Lei è,machine
 You are,pt-BR,Você é,machine
 You are,nl,U bent,machine
+Somebody who gives roles,es,Alguien que da roles,machine
+Somebody who gives roles,fr,Une personne qui donne des rôles,machine
+Somebody who gives roles,de,"Eine Person, die Rollen vergibt",machine
+Somebody who gives roles,it,Una persona che assegna i ruoli,machine
+Somebody who gives roles,pt-BR,Alguém que dá funções,machine
+Somebody who gives roles,nl,Iemand die rollen geeft,machine
+Your password,es,Su contraseña,machine
+Your password,fr,Votre mot de passe,machine
+Your password,de,Ihr Kennwort,machine
+Your password,it,La sua password,machine
+Your password,pt-BR,Sua senha,machine
+Your password,nl,Uw wachtwoord,machine
+"At least 8 letters, figures or signs, and no blank",es,"Al menos 8 letras, cifras o signos, sin espacios",machine
+"At least 8 letters, figures or signs, and no blank",fr,"Au moins 8 lettres, chiffres ou signes, sans espace",machine
+"At least 8 letters, figures or signs, and no blank",de,"Mindestens 8 Buchstaben, Ziffern oder Zeichen, ohne Leerzeichen",machine
+"At least 8 letters, figures or signs, and no blank",it,"Almeno 8 lettere, cifre o segni, senza spazi",machine
+"At least 8 letters, figures or signs, and no blank",pt-BR,"Pelo menos 8 letras, números ou sinais, sem espaços",machine
+"At least 8 letters, figures or signs, and no blank",nl,"Minstens 8 letters, cijfers of tekens, zonder spatie",machine
+The same again,es,La misma otra vez,machine
+The same again,fr,Le même encore une fois,machine
+The same again,de,Noch einmal dasselbe,machine
+The same again,it,Di nuovo la stessa,machine
+The same again,pt-BR,A mesma de novo,machine
+The same again,nl,Nog een keer hetzelfde,machine
+The owner's password,es,La contraseña del propietario,machine
+The owner's password,fr,Le mot de passe du propriétaire,machine
+The owner's password,de,Das Kennwort des Eigentümers,machine
+The owner's password,it,La password del proprietario,machine
+The owner's password,pt-BR,A senha do proprietário,machine
+The owner's password,nl,Het wachtwoord van de eigenaar,machine
+Another one. Keep it safe: it is the way in when nobody can give roles,es,Otra distinta. Guárdela bien: es la entrada cuando nadie puede dar roles,machine
+Another one. Keep it safe: it is the way in when nobody can give roles,fr,Un autre. Gardez-le bien : c'est l'accès quand personne ne peut donner de rôles,machine
+Another one. Keep it safe: it is the way in when nobody can give roles,de,"Ein anderes. Bewahren Sie es sicher auf: Es ist der Zugang, wenn niemand Rollen vergeben kann",machine
+Another one. Keep it safe: it is the way in when nobody can give roles,it,Un'altra. La conservi bene: è l'accesso quando nessuno può assegnare ruoli,machine
+Another one. Keep it safe: it is the way in when nobody can give roles,pt-BR,Outra. Guarde-a bem: é a entrada quando ninguém pode dar funções,machine
+Another one. Keep it safe: it is the way in when nobody can give roles,nl,Een ander. Bewaar het goed: het is de toegang als niemand rollen kan geven,machine
+Password,es,Contraseña,machine
+Password,fr,Mot de passe,machine
+Password,de,Kennwort,machine
+Password,it,Password,machine
+Password,pt-BR,Senha,machine
+Password,nl,Wachtwoord,machine
+Or the setup code that somebody gave you,es,O el código de alta que alguien le dio,machine
+Or the setup code that somebody gave you,fr,Ou le code d'activation que quelqu'un vous a donné,machine
+Or the setup code that somebody gave you,de,"Oder der Einrichtungscode, den Sie erhalten haben",machine
+Or the setup code that somebody gave you,it,O il codice di attivazione che ha ricevuto,machine
+Or the setup code that somebody gave you,pt-BR,Ou o código de ativação que alguém lhe deu,machine
+Or the setup code that somebody gave you,nl,Of de instelcode die iemand u gaf,machine
+New password,es,Contraseña nueva,machine
+New password,fr,Nouveau mot de passe,machine
+New password,de,Neues Kennwort,machine
+New password,it,Nuova password,machine
+New password,pt-BR,Nova senha,machine
+New password,nl,Nieuw wachtwoord,machine
+"With a setup code, or to change yours. At least 8 letters",es,"Con un código de alta, o para cambiar la suya. Al menos 8 letras",machine
+"With a setup code, or to change yours. At least 8 letters",fr,"Avec un code d'activation, ou pour changer le vôtre. Au moins 8 lettres",machine
+"With a setup code, or to change yours. At least 8 letters",de,Mit einem Einrichtungscode oder um Ihres zu ändern. Mindestens 8 Buchstaben,machine
+"With a setup code, or to change yours. At least 8 letters",it,"Con un codice di attivazione, o per cambiare la sua. Almeno 8 lettere",machine
+"With a setup code, or to change yours. At least 8 letters",pt-BR,"Com um código de ativação, ou para mudar a sua. Pelo menos 8 letras",machine
+"With a setup code, or to change yours. At least 8 letters",nl,"Met een instelcode, of om het uwe te wijzigen. Minstens 8 letters",machine
+It is the owner's password,es,Es la contraseña del propietario,machine
+It is the owner's password,fr,C'est le mot de passe du propriétaire,machine
+It is the owner's password,de,Es ist das Kennwort des Eigentümers,machine
+It is the owner's password,it,È la password del proprietario,machine
+It is the owner's password,pt-BR,É a senha do proprietário,machine
+It is the owner's password,nl,Het is het wachtwoord van de eigenaar,machine
+"x64base's owner can act as anybody, and the step log says so",es,"El propietario de x64base puede actuar como cualquiera, y el registro de pasos lo indica",machine
+"x64base's owner can act as anybody, and the step log says so",fr,"Le propriétaire de x64base peut agir comme n'importe qui, et le journal des étapes le dit",machine
+"x64base's owner can act as anybody, and the step log says so",de,"Der Eigentümer von x64base kann als jede Person handeln, und das Schrittprotokoll hält es fest",machine
+"x64base's owner can act as anybody, and the step log says so",it,"Il proprietario di x64base può agire come chiunque, e il registro dei passi lo indica",machine
+"x64base's owner can act as anybody, and the step log says so",pt-BR,"O proprietário do x64base pode agir como qualquer pessoa, e o registro de passos indica isso",machine
+"x64base's owner can act as anybody, and the step log says so",nl,"De eigenaar van x64base kan als iedereen handelen, en het stappenlogboek vermeldt dat",machine
 What may I do on,es,Qué puedo hacer el,machine
 What may I do on,fr,Ce que je peux faire le,machine
 What may I do on,de,Was darf ich am,machine
@@ -5897,6 +6041,18 @@ Leave it empty for the last day in the books,de,Leer: der letzte Tag in den Büc
 Leave it empty for the last day in the books,it,Vuoto: l'ultimo giorno nei libri,machine
 Leave it empty for the last day in the books,pt-BR,Vazio: o último dia dos livros,machine
 Leave it empty for the last day in the books,nl,Leeg: de laatste dag in de boeken,machine
+Give somebody a sign-in,es,Dar acceso a alguien,machine
+Give somebody a sign-in,fr,Donner un accès à quelqu'un,machine
+Give somebody a sign-in,de,Jemandem einen Zugang geben,machine
+Give somebody a sign-in,it,Dai un accesso a qualcuno,machine
+Give somebody a sign-in,pt-BR,Dar um acesso a alguém,machine
+Give somebody a sign-in,nl,Iemand toegang geven,machine
+An old password of theirs ends,es,Su contraseña anterior deja de valer,machine
+An old password of theirs ends,fr,Son ancien mot de passe ne vaut plus,machine
+An old password of theirs ends,de,Ein altes Kennwort dieser Person wird ungültig,machine
+An old password of theirs ends,it,La sua vecchia password non vale più,machine
+An old password of theirs ends,pt-BR,A senha antiga da pessoa deixa de valer,machine
+An old password of theirs ends,nl,Het oude wachtwoord van die persoon vervalt,machine
 On,es,El,machine
 On,fr,Le,machine
 On,de,Am,machine
