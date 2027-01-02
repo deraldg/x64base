@@ -33,7 +33,7 @@ CPP = ROOT / "gui/uidef"
 WEB = ROOT / "gui/web"
 
 # What the house app is built from; a file here that does not exist is a mistake too.
-CPP_FILES = """ui_text_settings.cpp ui_text_settings.hpp uidef_data.hpp uidef_data_local.cpp uidef_data_server.cpp
+CPP_FILES = """ui_text_settings.cpp ui_text_settings.hpp uidef_data.hpp uidef_data_local.cpp uidef_data_server.cpp uidef_dot.cpp uidef_dot_rules.cpp
 uidef_form.cpp uidef_grid.cpp uidef_look.cpp uidef_words_wx.hpp uidef_menu.cpp uidef_menu_rules.cpp uidef_paper.cpp uidef_record.cpp
 uidef_rules.hpp uidef_sql_literal.hpp uidef_work.cpp uidef_work_rules.cpp wx_host.cpp""".split()
 
@@ -42,6 +42,7 @@ uidef_rules.hpp uidef_sql_literal.hpp uidef_work.cpp uidef_work_rules.cpp wx_hos
 MAKERS = {
     "uidef_menu_rules.cpp": "rows of the menu table to fix",
     "uidef_work_rules.cpp": "rows of the table of work forms to fix",
+    "uidef_dot_rules.cpp": "rows that name a Dot program to fix",
     "uidef_data_server.cpp": "how the program was started, and its log",
     "api.js": "the address for programs", "route.js": "the address for programs (the page's own routes use t)",
     "apps.js": "how the web page was started", "connection.js": "how the web page was started; visitors of the public page do not see it",

@@ -269,36 +269,16 @@ private:
         const fs::path request = room / "request.txt", answer = room / "answer.txt";
         fs::remove(answer, ec);
         if (std::ofstream out(request, std::ios::binary); !(out << ask.str())) { say(tr("The request could not be written to {file}.", {{"file", request.string()}})); return; }
-        if (const std::string why = data_.step_aside(); !why.empty()) { say(why); return; }
-        uidef::grid::hold(true);       // no list is read while the tables are closed
         do_->Disable();
         try_->Disable();
         say(tr("Working..."));
         Update();
-        const wxLongLong began = wxGetUTCTimeMillis();
-        wxString err;
-        long code = -1;
-        {
-            const wxBusyCursor busy;
-            const wxString words[] = {text(python), "-I", text(setup_.program), request.wstring(), answer.wstring()};
-#ifdef __WXMSW__
-            std::vector<const wchar_t*> argv;
-            for (const auto& w : words) argv.push_back(w.wc_str());
-#else
-            std::vector<wxCharBuffer> kept;
-            for (const auto& w : words) kept.push_back(w.utf8_str());
-            std::vector<const char*> argv;
-            for (const auto& k : kept) argv.push_back(k.data());
-#endif
-            argv.push_back(nullptr);
-            code = wxExecute(argv.data(), wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE);
-        }
-        const std::string back = data_.come_back();
-        uidef::grid::hold(false);
+        const Ran ran = run_aside(data_, {python, "-I", setup_.program, request.string(), answer.string()});
         do_->Enable();
         try_->Enable();
-        std::cout << "uidef_work: " << form_.id << (only_try ? " (try)" : "") << " ended " << code << " after "
-                  << (wxGetUTCTimeMillis() - began).ToString().utf8_str() << " ms" << std::endl;
+        if (!ran.why.empty()) { say(ran.why); return; }
+        const std::string& back = ran.back;
+        std::cout << "uidef_work: " << form_.id << (only_try ? " (try)" : "") << " ended " << ran.code << " after " << ran.ms << " ms" << std::endl;
         std::string first_line, rest, page;
         if (std::ifstream in(answer, std::ios::binary); in) {
             std::getline(in, first_line);
@@ -310,7 +290,7 @@ private:
         }
         if (first_line.empty()) {
             say(tr("The step did not answer, so look at the lists before you do it again.") + "\n\n" + tr("It ran: {program}", {{"program", python + "\n" + setup_.program}}) +
-                "\n" + tr("(ended with {code})", {{"code", std::to_string(code)}}) + (back.empty() ? "" : "\n\n" + back));
+                "\n" + tr("(ended with {code})", {{"code", std::to_string(ran.code)}}) + (back.empty() ? "" : "\n\n" + back));
             uidef::grid::read_all_again();
             return;
         }
@@ -341,6 +321,37 @@ private:
 };
 
 } // namespace
+
+Ran run_aside(uidef::data::Provider& data, const std::vector<std::string>& words) {
+    Ran ran;
+    ran.why = data.step_aside();
+    if (!ran.why.empty()) return ran;
+    uidef::grid::hold(true);       // no list is read while the tables are closed
+    const wxLongLong began = wxGetUTCTimeMillis();
+    {
+        const wxBusyCursor busy;
+        std::vector<wxString> line;
+        for (const auto& w : words) line.push_back(text(w));
+#ifdef __WXMSW__
+        std::vector<const wchar_t*> argv;
+        for (const auto& w : line) argv.push_back(w.wc_str());
+#else
+        std::vector<wxCharBuffer> kept;
+        for (const auto& w : line) kept.push_back(w.utf8_str());
+        std::vector<const char*> argv;
+        for (const auto& k : kept) argv.push_back(k.data());
+#endif
+        argv.push_back(nullptr);
+        wxExecuteEnv env;
+        wxGetEnvMap(&env.env);
+        env.env["DOTTALK_INDEX_TRACE"] = "0";   // lines for a programmer, not for an answer
+        ran.code = wxExecute(argv.data(), wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE, nullptr, &env);
+    }
+    ran.back = data.come_back();
+    uidef::grid::hold(false);
+    ran.ms = (wxGetUTCTimeMillis() - began).GetValue();
+    return ran;
+}
 
 void open(wxFrame* frame, uidef::data::Provider& data, const Setup& setup, const std::string& form) {
     std::string id = form;
