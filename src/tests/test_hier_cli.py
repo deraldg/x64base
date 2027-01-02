@@ -31,7 +31,7 @@ TREE = [ROOT, "HIER ADD CHILD R A NAME Alpha SORT 10",
 
 class HierTest(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows can hold the engine's copy open a moment longer
         self.addCleanup(tmp.cleanup)
         self.data = Path(tmp.name) / "data"
         for sub in ("dbf", "indexes", "lmdb", "tmp", "scripts", "workspaces", "metadata"):
