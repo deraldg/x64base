@@ -335,8 +335,10 @@ if len(sys.argv) > 1:
         check(not [r for r in shown["v_Who_May"] if leah in r], "who left is not in the list of who may do what")
         for n in ("C_Roles", "C_Rights", "C_Held"):
             check(len(ask(g.CHOICES[n])[0]) > 3, f"the choice {n} has its rows")
-        [[steps, signed]] = ask("SELECT COUNT(*), COUNT(Employee_ID) FROM CASCADE_Step_Log WHERE Written_At > ''")[0]
+        [[steps, signed]] = ask("SELECT COUNT(*), COUNT(Employee_ID) FROM CASCADE_Step_Log WHERE Written_At IS NOT NULL")[0]
         check(steps == signed == ask("SELECT COUNT(*) FROM CASCADE_Step_Log")[0][0][0], "every step has a name and a time", (steps, signed))
+        [[first, last]], utc = ask("SELECT MIN(Written_At), MAX(Written_At) FROM CASCADE_Step_Log")[0], dt.datetime.now(dt.timezone.utc)
+        check(f"{utc - dt.timedelta(hours=1):%Y%m%d%H%M%S}" < first <= last <= f"{utc + dt.timedelta(seconds=5):%Y%m%d%H%M%S}", "and the time is x64base's own UTC", (first, last))
 
 print("FAILED" if failures else "ALL PASS")
 raise SystemExit(1 if failures else 0)

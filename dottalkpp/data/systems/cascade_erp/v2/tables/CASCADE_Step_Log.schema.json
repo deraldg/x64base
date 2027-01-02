@@ -83,8 +83,8 @@
   },
   {
    "name": "Written_At",
-   "type": "C",
-   "length": 19,
+   "type": "T",
+   "length": 8,
    "required": false
   }
  ],

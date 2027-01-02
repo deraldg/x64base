@@ -300,6 +300,7 @@ static void use_theme() {
     if (!row->region.empty())
         uidef::look::regions_from(regions && *regions ? std::string(regions)
             : (std::filesystem::path(std::getenv("UIDEF_APPS")).parent_path() / "HOUSE_Regions.dbf").string(), row->region);
+    if (!row->time_zone.empty()) uidef::look::zone_from(row->time_zone);
 }
 #endif
 

@@ -16,6 +16,7 @@ import { RowForm } from './RowForm.jsx';
 import { Context } from './context.js';
 import { TableList } from './TableList.jsx';
 import { DATE_COOKIE, FORMATS, REGION_COOKIE, countLike, dayLike, numberLike, styleOf } from '../lib/region.js';
+import { CLOCK_COOKIE, ZONE_COOKIE, zoneNames, zoneTitle } from '../lib/zone.js';
 import { THEME_COOKIE } from '../lib/theme.js';
 import { ENGLISH, LANGUAGE_COOKIE, speaker } from '../lib/words.js';
 
@@ -107,6 +108,12 @@ export function Shell({ app, children }) {
   const pickRegion = (cookie, to) => { keep(cookie, to); setVersion((n) => n + 1); };
   const { rows: regions = [], own, person = '', format = '' } = app.region ?? {};
   const dated = (name) => dayLike(styleOf(regions, { app: own?.id ?? '', person, format: name }));
+  // The server can't see a browser's time zone, so the page says it once, and the lists are read again.
+  const { auto: askZone, computer: toldZone, person: zone = '', own: ownZone = 'UTC' } = app.zone ?? {};
+  useEffect(() => {
+    const mine = askZone && Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (mine && mine !== toldZone && navigator.cookieEnabled) pickRegion(CLOCK_COOKIE, mine);
+  }, [askZone, toldZone]);   // eslint-disable-line react-hooks/exhaustive-deps
   // The lines of the Preferences window: each uses what the header and the View menu use.
   const settings = {
     TEXT_SIZE: { now: size === 100 ? '' : String(size), pick: (to) => resize(Number(to) || 100), choices: SIZES.filter((n) => n !== 100).map((n) => ({ value: String(n), text: `${n}%` })) },
@@ -125,6 +132,10 @@ export function Shell({ app, children }) {
     REGION: {
       now: regions.find((r) => r.id === person)?.id ?? '', pick: (to) => pickRegion(REGION_COOKIE, to), unset: own && `: ${t(own.title)}`,
       choices: regions.map((r) => ({ value: r.id, text: `${t(r.title)}: ${dayLike(r.style)}, ${numberLike(r.style)}` })).sort((a, b) => a.text.localeCompare(b.text, t.code)),
+    },
+    TIME_ZONE: {
+      now: zone, pick: (to) => pickRegion(ZONE_COOKIE, to), unset: `: ${zoneTitle(ownZone)}`,
+      choices: dialog === 'prefs' ? zoneNames(zone).map((value) => ({ value, text: zoneTitle(value) })) : [],
     },
     DATE_FORMAT: { now: Object.hasOwn(FORMATS, format) ? format : '', pick: (to) => pickRegion(DATE_COOKIE, to), unset: `: ${dated('')}`, example: dated },
   };

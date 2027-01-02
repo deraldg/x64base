@@ -48,8 +48,8 @@
 //   Language, Region, Time_Zone  three optional pieces (owner 2027-01-01 PT): the value
 //                 is where the app starts, and empty = the app has not got the piece.
 //                 auto = from the person's computer or browser; else one such as it,
-//                 de-DE and America/Los_Angeles. They are checked here. No program
-//                 reads Time_Zone yet. A table made before them is still read
+//                 de-DE and America/Los_Angeles. They are checked here
+//                 (uidef_region.hpp, uidef_zone.hpp). A table made before them is still read
 //   Words         the table of the app's own words in other languages, in words/ of its
 //                 Folder: its title, menu, captions and help, a row for each text and
 //                 language. Empty = they stay English. For an app with a Language only

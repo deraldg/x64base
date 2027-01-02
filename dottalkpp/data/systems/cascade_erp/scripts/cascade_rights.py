@@ -40,7 +40,7 @@ from cascade_places import SMALL, num, whole
 from cascade_quotes import Quoter
 from cascade_supply import as_day
 from company_kit.members import hours as hours_until, slug
-from company_kit.steps import Refused
+from company_kit.steps import NOW, Refused
 
 # code: (name, has it a limit, what it covers)
 RIGHTS = {
@@ -114,7 +114,7 @@ class Keyholder(Quoter):
         rows = self.noted or [dict()]
         return [dict(Step_Date=str(self.entry.day if getattr(self, "entry", None) else self.newest_day()), Employee_ID=self.me, For_Employee_ID=self.stands or 0, Form_ID=self.form, What=self.title[:40],
                      Paper=(r.get("paper") or (found[0] if found else ""))[:24], Right_Code=r.get("right") or STEPS[self.form] or "", Party=r.get("party", ""), Amount=r.get("amount", 0.0), Note=(("x64base's owner did this. " if self.by_owner else "") + r.get("note", ""))[:90],
-                     Written_At=f"{dt.datetime.now():%Y-%m-%d %H:%M:%S}") for r in rows]
+                     Written_At=NOW) for r in rows]
 
     def with_log(self, statements):
         """A paper that is only a DRAFT yet, or is taken away again, is not a step."""
@@ -334,7 +334,7 @@ class Keyholder(Quoter):
             begin([(r, r == "ROLES") for r in RIGHTS], roles, [whole(e) for e, in self.ask("SELECT Employee_ID FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Employee_ID")],
                   [(e, code, hours_until(day, as_day(until)) if until else 0, f) for e, code, until, f in rows])
         self.data.write(self.rows("Step_Log", [dict(Step_Date=str(day), Employee_ID=who, For_Employee_ID=0, Form_ID="MEMBERS", What=self.title[:40], Paper="", Right_Code="", Party="", Amount=0.0, Note="x64base's member list for this app",
-                                                    Written_At=f"{dt.datetime.now():%Y-%m-%d %H:%M:%S}")]))
+                                                    Written_At=NOW)]))
         return [f"x64base keeps who can sign in to this app now, {len(rows)} roles that they have, and what each role may do", f"You are {name}. For everybody else, choose \"Give somebody a sign-in\"",
                 "Keep the owner's password somewhere safe. It is the only way in when nobody can give roles any more"]
 

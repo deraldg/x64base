@@ -549,12 +549,17 @@ bool on_current_page(wxWindow* grid, wxWindow* page) {
     return true;
 }
 
-namespace { cli::picture::Style g_style; }
+namespace { cli::picture::Style g_style; Moment g_moment; }
 
 void set_style(const cli::picture::Style& style) {
     const auto& s = g_style;
     if (s.date_order == style.date_order && s.date_mark == style.date_mark && s.decimal == style.decimal && s.thousands == style.thousands) return;
     g_style = style;
+    read_all_again();
+}
+
+void set_moment(Moment moment) {
+    g_moment = std::move(moment);
     read_all_again();
 }
 
@@ -568,11 +573,13 @@ std::string shown_text(const cli::fielddisp::FieldDescription* d, const std::str
     // A blank value stays blank: a picture over "" prints its
     // punctuation (" ,  , .") and blank N/F is SQL NULL over ODBC.
     if (v.empty()) return v;
+    if (std::string moment; d->type == 'T' && g_moment && g_moment(v, d->format, g_style, moment)) return moment;
     if (d->format.empty()) return cli::picture::apply_for_type(v, d->type, d->type == 'D' ? "@D" : "", g_style);
     return cli::picture::apply_for_type(raw, d->type, d->format, g_style);
 }
 
 int shown_width(const cli::fielddisp::FieldDescription& d) {
+    if (d.type == 'T' && g_moment) return std::max(d.display_width, 28);   // 12/31/2026 13:45:05 UTC+5:30
     return d.type == 'D' && d.format.empty() ? std::max(d.display_width, 10) : d.display_width;
 }
 

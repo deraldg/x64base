@@ -295,6 +295,7 @@ function Start-Web {
         $env:UIDEF_WEB_LANGUAGE = if ($row.ContainsKey('Language')) { $row.Language } else { '' }
         $env:UIDEF_WEB_WORDS = $words
         $env:UIDEF_WEB_REGION = if ($row.ContainsKey('Region')) { $row.Region } else { '' }
+        $env:UIDEF_WEB_TIME_ZONE = if ($row.ContainsKey('Time_Zone')) { $row.Time_Zone } else { '' }
         # A checker built before the column Theme does not say it: then the house's usual one.
         $env:UIDEF_WEB_THEME = if ($row.ContainsKey('Theme')) { $row.Theme } else { 'GREENBAR' }
         $env:UIDEF_WEB_FIRST = if ($row.First_Action -eq 'open.screen') { $row.First_Target } else { '' }

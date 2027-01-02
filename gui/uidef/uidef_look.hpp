@@ -41,6 +41,11 @@ void preferences_from(const std::string& path, std::vector<std::string> pieces);
 // table of regions; own: the row's value. Before a list is filled.
 void regions_from(const std::string& path, const std::string& own);
 
+// The app has a time zone (the column Time_Zone of its row): a T field that holds a
+// moment reads in the zone the person picked, or the row's, "auto" being this
+// computer's (uidef_zone.hpp). Before a list is filled.
+void zone_from(const std::string& own);
+
 // The app has a language (the column Language of its row): its windows speak the
 // person's choice, or what the row says, "auto" being this computer's language.
 // Before any window is made.

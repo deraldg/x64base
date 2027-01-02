@@ -76,9 +76,10 @@ void fit_list(wxListBox* list);
 // lines  lines around every row and column of a list
 // selector  "left", "right", "both" or "none": the row selector of every list; empty = as its screen says
 // region  a Region_ID of HOUSE_Regions; empty = the app's own. Only an app with a region reads it
+// time_zone  a zone's IANA name; empty = the app's own. Only an app with a time zone reads it
 // date_format  a name of SET DATE, such as GERMAN; empty = as the region
 // language  a code such as de or pt-BR; empty = the app's own. Only an app with a language reads it, when it starts
-struct Look { std::string theme, light; bool lines = false; std::string selector, region, date_format, language; };
+struct Look { std::string theme, light; bool lines = false; std::string selector, region, date_format, language, time_zone; };
 Look read_look();
 void keep_look(const Look& look);
 

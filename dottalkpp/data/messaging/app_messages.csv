@@ -461,3 +461,5 @@ First,Primero,Premier,Erster,Primo,Primeiro,Eerste,machine
 Previous,Anterior,Précédent,Voriger,Precedente,Anterior,Vorige,machine
 Next,Siguiente,Suivant,Nächster,Successivo,Próximo,Volgende,machine
 Last,Último,Dernier,Letzter,Ultimo,Último,Laatste,machine
+The zone that a date with a time is shown in; what is stored stays in UTC,La zona en que se muestra una fecha con hora; lo guardado sigue en UTC,Le fuseau dans lequel une date avec une heure est affichée ; ce qui est enregistré reste en UTC,"Die Zone, in der ein Datum mit Uhrzeit angezeigt wird; gespeichert bleibt es in UTC",Il fuso in cui viene mostrata una data con l'ora; ciò che è salvato resta in UTC,O fuso em que uma data com hora é mostrada; o que está gravado continua em UTC,De zone waarin een datum met een tijd wordt getoond; wat is opgeslagen blijft in UTC,machine
+Time zone,Zona horaria,Fuseau horaire,Zeitzone,Fuso orario,Fuso horário,Tijdzone,machine

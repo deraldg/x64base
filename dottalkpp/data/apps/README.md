@@ -207,8 +207,8 @@ over the one in its `dbf` folder, or start the app once with `-Reset`; the launc
 
 Three optional pieces an app can have, each on its own (owner "agree and accept al" 2027-01-01 PT).
 The app's row names the ones it has, as it names a theme. Empty means that the app has not got the
-piece, and looks as it always did. **Language and Region are read**, and the student app has both. The
-column `Time_Zone` and its check are here first: no app reads it yet.
+piece, and looks as it always did. The student app has a language and a region.
+Cascade V2 has all three, because its step log says when each step was written.
 
 | Column | What it can be |
 | --- | --- |
@@ -277,6 +277,28 @@ Table names, such as STUDENTS, and the data are not translated, and neither is w
 answers when it has done its work. A date keeps the look of its field's `format` or its text, whatever the
 region: Chinook's are written 2009-01-01. In an app with a language, a menu row must name a designed screen by its id, not by
 its captions; `-Check` says so.
+
+### Time zone: a date with a time
+
+x64base keeps a date with a time in a field of type T, and a T field holds UTC (owner 2026-12-04 PT). An
+app with a `Time_Zone` shows it as the clocks of a place showed it, and says how far that is from UTC:
+`12/31/2026 13:45:05 UTC-8`. The date is written as the region says. Its Preferences window has one line
+more, **Time zone**. The first of these that says something counts: the person's pick, the zone of the
+app's row (`auto` is the computer's or the browser's own), UTC.
+
+- **Only what is shown changes.** What is stored, what a query or a program gets, and what you type in a
+  form stay in UTC.
+- **A day never moves.** A field of type D is a day. So is a T field whose `format` has room for no more than a day,
+  such as Chinook's `InvoiceDate` with `9999-99-99`.
+- **When the clocks go back**, the same hour comes twice. The difference tells the two apart: 01:30:00 UTC-7
+  is an hour before 01:30:00 UTC-8.
+- **To write a moment, ask x64base for it**: `UNOW()`, or `CURRENT_TIMESTAMP` in SQL. `TIME()` and a
+  program's own clock are local time.
+
+The zones and their clock changes are the system's own list (IANA): Windows 10 1903 and later, Linux, and
+every present browser have it. On a system with no list, times read as UTC and the program says so when it starts.
+The rules are in `gui/uidef/uidef_zone.cpp` and `gui/web/lib/zone.js`, and
+`gui/web/test/zone_cases.txt` is run against both.
 
 ### Region: how dates and numbers look
 

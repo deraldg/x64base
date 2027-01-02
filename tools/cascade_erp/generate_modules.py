@@ -175,7 +175,7 @@ STUBS = [
     ("Role_Rights", "RRT", "what a role may do, and up to how much at once, in the first company's money", "Role_Right_ID key, Role_ID >Roles, Right_ID >Rights, No_Limit flag, Limit_Amount money"),
     ("Person_Roles", "PRO", "a role somebody has, for good or for some days in the place of somebody else", "Person_Role_ID key, Employee_ID >Employees, Role_ID >Roles, From_Date d, To_Date d, For_Employee_ID >Employees, By_Employee_ID >Employees, Active flag"),
     ("Kept_Apart", "KPA", "two rights that one person should not have together, and why", "Kept_Apart_ID key, Right_ID >Rights, Other_Right_ID >Rights, Why c72"),
-    ("Step_Log", "SLG", "a step that somebody did with a form", "Step_Log_ID key, Step_Date d, Employee_ID >Employees, For_Employee_ID >Employees, Form_ID c12, What c40, Paper c24, Right_Code c12, Party c12, Amount money, Note c90, Written_At c19"),
+    ("Step_Log", "SLG", "a step that somebody did with a form", "Step_Log_ID key, Step_Date d, Employee_ID >Employees, For_Employee_ID >Employees, Form_ID c12, What c40, Paper c24, Right_Code c12, Party c12, Amount money, Note c90, Written_At t"),
 ]
 
 # The tables of STUBS that something uses by now. Their rows here are samples, made up for this app.
@@ -831,7 +831,7 @@ VIEWS.update({
         "SELECT p.Employee_ID, p.Role_ID, e.First_Name || ' ' || e.Last_Name AS Name, r.Role_Name, p.From_Date, COALESCE(p.To_Date, '') AS To_Date, COALESCE(f.First_Name || ' ' || f.Last_Name, '') AS In_Place_Of, CASE WHEN p.Active = 0 THEN 'taken away' WHEN e.Status <> 'ACTIVE' THEN 'has left' ELSE '' END AS State "
         "FROM CASCADE_Person_Roles p JOIN CASCADE_Employees e ON e.Employee_ID = p.Employee_ID JOIN CASCADE_Roles r ON r.Role_ID = p.Role_ID LEFT JOIN CASCADE_Employees f ON f.Employee_ID = p.For_Employee_ID ORDER BY Name, Role_ID"),
     "v_Step_Log": ("Who did what, the newest first", [
-        ("Step_Log_ID", "key", "Number"), ("Step_Date", "d", "Day"), ("Name", "c62", "Who"), ("In_Place_Of", "c62", "In the place of"), ("What", "c40", "Did"), ("Paper", "c24", "Paper"), ("Amount", "money", "How much, in our money"), ("Note", "c90", "Note"), ("Written_At", "c19", "Written at")],
+        ("Step_Log_ID", "key", "Number"), ("Step_Date", "d", "Day"), ("Name", "c62", "Who"), ("In_Place_Of", "c62", "In the place of"), ("What", "c40", "Did"), ("Paper", "c24", "Paper"), ("Amount", "money", "How much, in our money"), ("Note", "c90", "Note"), ("Written_At", "t", "Written at")],
         "SELECT s.Step_Log_ID, s.Step_Date, e.First_Name || ' ' || e.Last_Name AS Name, COALESCE(f.First_Name || ' ' || f.Last_Name, '') AS In_Place_Of, s.What, s.Paper, s.Amount, s.Note, s.Written_At FROM CASCADE_Step_Log s "
         "JOIN CASCADE_Employees e ON e.Employee_ID = s.Employee_ID LEFT JOIN CASCADE_Employees f ON f.Employee_ID = s.For_Employee_ID ORDER BY Step_Log_ID DESC"),
     "v_Kept_Apart": ("Two things that one person should not do alone", [
@@ -1253,7 +1253,7 @@ HOME = ("MODULES", "Modules", "Every module: what it does and how far it is")
 STUB = {t: (code, what, fields) for t, code, what, fields in STUBS}     # every table of V2's own, built or not
 EMPTY = [t for t in STUB if t not in ROWS]
 V1_TABLES = [t for t in v1.TABLES if t not in v1.REPORTS]
-KINDS = {"d": ("C", 10), "qty": ("N", 20, 6), "money": ("N", 20, 6), "pct": ("N", 20, 6), "meas": ("N", 20, 6),
+KINDS = {"d": ("C", 10), "t": ("T", 8), "qty": ("N", 20, 6), "money": ("N", 20, 6), "pct": ("N", 20, 6), "meas": ("N", 20, 6),
          "n": ("N", 20, 0), "flag": ("N", 20, 0), "key": ("N", 20, 0)}
 DOMAIN = {"qty": "QTY", "money": "MONEY", "pct": "PCT", "meas": "MEASURE", "n": "COUNT", "flag": "FLAG", "key": "KEY"}
 STUB_NOTE = "Stub: the table is here and can hold rows, but no form, rule or posting uses it yet."

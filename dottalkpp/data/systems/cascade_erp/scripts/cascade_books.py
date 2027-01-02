@@ -22,11 +22,13 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from company_kit.steps import Refused, literal  # noqa: E402
+from company_kit.steps import NOW, Refused, literal  # noqa: E402
 
 
 def text(v):
     """A value as DotScript writes it. What somebody typed goes through typed() first."""
+    if v is NOW:
+        return str(v)
     if isinstance(v, str):
         if '"' in v or "\n" in v or "$" in v:
             raise Refused(f"{v}: this text cannot be stored")
@@ -36,6 +38,8 @@ def text(v):
 
 def holds(field, v):
     """True in DotScript when the field of the row it stands on has this value. An empty number counts as 0."""
+    if v is NOW:
+        return f"NOT EMPTY({field})"
     if not isinstance(v, str) and not v:
         return f"({field} = 0 OR EMPTY({field}))"
     return f"ALLTRIM({field}) = {text(v or '')}" if isinstance(v, str) else f"{field} = {text(v)}"
@@ -101,7 +105,7 @@ def write_step(data, step, day):
     for row in getattr(data, "log_rows", lambda _words: [])(" ".join(str(v) for _t, row in step.new for v in row.values())):       # who did it (cascade_rights.py)
         step.add("Step_Log", **row)
     put, fields, save, free = script(step, day.isoformat(), {}, {})
-    same = lambda row: " AND ".join(f"{f} = {literal(v)}" for f, v in row.items())  # noqa: E731
+    same = lambda row: " AND ".join(f"{f} = {literal(v)}" for f, v in row.items() if v is not NOW)  # noqa: E731
     rows = {f"SELECT COUNT(*) FROM CASCADE_{t} WHERE {same(row)}": sum(r == (t, row) for r in step.new) for t, row in step.new}
     had = {q: int(data.ask(q)[0][0]) for q in rows}
 

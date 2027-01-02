@@ -1,0 +1,36 @@
+# How a date with a time is shown in a time zone, for the desktop apps and the web page alike:
+# gui/uidef/uidef_app_test.cpp and test/rules.test.js both run every line. Written by hand.
+# The app's Time_Zone, the computer's or browser's zone, the person's zone, their date format,
+# the field's picture, the value as stored (UTC), and what is shown, ended by |.
+# A tab between two columns. The clocks changed in Los Angeles on 2026-03-08 and 2026-11-01,
+# and in Rome on 2026-03-29 and 2026-10-25.
+auto	America/Los_Angeles				20261231214505	2026-12-31 13:45:05 UTC-8|
+auto	America/Los_Angeles		AMERICAN		20261231214505	12/31/2026 13:45:05 UTC-8|
+auto	America/Los_Angeles		GERMAN		20260701000000	30.06.2026 17:00:00 UTC-7|
+auto	America/Los_Angeles				20260308095959	2026-03-08 01:59:59 UTC-8|
+auto	America/Los_Angeles				20260308100000	2026-03-08 03:00:00 UTC-7|
+auto	America/Los_Angeles				20261101083000	2026-11-01 01:30:00 UTC-7|
+auto	America/Los_Angeles				20261101093000	2026-11-01 01:30:00 UTC-8|
+auto	Europe/Rome				20260329005959	2026-03-29 01:59:59 UTC+1|
+auto	Europe/Rome				20260329010000	2026-03-29 03:00:00 UTC+2|
+auto	Europe/Rome				20261025003000	2026-10-25 02:30:00 UTC+2|
+auto	Europe/Rome				20261025013000	2026-10-25 02:30:00 UTC+1|
+auto	Europe/Rome				20261231233000	2027-01-01 00:30:00 UTC+1|
+auto	Asia/Kolkata				20261231214505	2027-01-01 03:15:05 UTC+5:30|
+auto	Asia/Calcutta				20261231214505	2027-01-01 03:15:05 UTC+5:30|
+auto	America/St_Johns				20260101020000	2025-12-31 22:30:00 UTC-3:30|
+auto	Asia/Kathmandu				20240229181500	2024-03-01 00:00:00 UTC+5:45|
+auto	America/Phoenix				20260701000000	2026-06-30 17:00:00 UTC-7|
+auto	Europe/London				20260115120000	2026-01-15 12:00:00 UTC|
+auto	Europe/London				20260715120000	2026-07-15 13:00:00 UTC+1|
+auto	Europe/Rome	America/Los_Angeles			20261231214505	2026-12-31 13:45:05 UTC-8|
+auto	Europe/Rome	UTC			20261231214505	2026-12-31 21:45:05 UTC|
+auto	Europe/Rome	Nowhere/Land			20261231214505	2026-12-31 22:45:05 UTC+1|
+auto					20261231214505	2026-12-31 21:45:05 UTC|
+auto	Nowhere/Land				20261231214505	2026-12-31 21:45:05 UTC|
+America/New_York	Europe/Rome				20261231214505	2026-12-31 16:45:05 UTC-5|
+UTC	Europe/Rome				20261231214505	2026-12-31 21:45:05 UTC|
+auto	America/Los_Angeles				20261231214505.250	2026-12-31 13:45:05 UTC-8|
+auto	America/Los_Angeles				20261231	2026-12-30 16:00:00 UTC-8|
+auto	America/Los_Angeles			@R 9999-99-99 99:99	20261231214505	2026-12-31 13:45 UTC-8|
+auto	America/Los_Angeles			@R 9999-99-99	20090101000000	2009-01-01|

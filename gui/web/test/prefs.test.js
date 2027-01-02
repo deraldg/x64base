@@ -55,6 +55,30 @@ test('an app with a region writes dates and numbers as the browser, or the reade
   for (const word of ['Date format', 'Germany (German)', 'British, French']) assert.ok(body.includes(word), word);
 });
 
+// The stamps are on both sides of the hour that Los Angeles skips (2026-03-08) and the one it repeats (2026-11-01).
+test('an app with a time zone shows a moment as the browser, or the reader, says', { timeout: 120_000, skip: startPage.skip || (!process.env.DOTTALKPP && 'DOTTALKPP, the built CLI, makes the table') }, async (t) => {
+  const { port } = await startPage(t, async (_port, scratch) => {
+    await cp(path.join(data, 'systems/student_app/menu/STUDENT_App_Menu.dbf'), path.join(scratch, 'dbf/STUDENT_App_Menu.dbf'));
+    await cp(path.join(data, 'apps/HOUSE_Prefs.dbf'), path.join(scratch, 'dbf/HOUSE_Prefs.dbf'));
+    await writeFile(path.join(scratch, 'moments.dts'), [`SET PATH DBF ${path.join(scratch, 'dbf')}`, 'CREATE X64 MOMENTS (ID N(4), STAMP T)', 'SET MODE SQL',
+      `INSERT INTO MOMENTS (ID, STAMP) VALUES ${['20260308095959', '20260308100000', '20261101085959', '20261101090000'].map((at, i) => `(${i + 1}, '${at}')`).join(', ')}`, ''].join('\n'));
+    spawnSync(process.env.DOTTALKPP, ['--script', path.join(scratch, 'moments.dts')], { cwd: scratch });
+    return { UIDEF_WEB_MENU: 'STUDENT_App_Menu', UIDEF_WEB_PREFS: 'HOUSE_Prefs', UIDEF_WEB_TIME_ZONE: 'auto' };
+  });
+  await until('The web page', () => get(port, '/tables'));
+  const stamps = async (cookie) => {
+    const { status, body } = await get(port, '/tables/MOMENTS', cookie ? { cookie } : {});
+    assert.equal(status, 200);
+    return [...body.matchAll(/<td[^>]*role="gridcell"[^>]*>([^<]*UTC[^<]*)</g)].map((m) => m[1]);
+  };
+  const west = 'x64base-web.browser-zone=America%2FLos_Angeles';
+  assert.deepEqual(await stamps(), ['2026-03-08 09:59:59 UTC', '2026-03-08 10:00:00 UTC', '2026-11-01 08:59:59 UTC', '2026-11-01 09:00:00 UTC']);   // before the browser has said it
+  assert.deepEqual(await stamps(west), ['2026-03-08 01:59:59 UTC-8', '2026-03-08 03:00:00 UTC-7', '2026-11-01 01:59:59 UTC-7', '2026-11-01 01:00:00 UTC-8']);
+  assert.equal((await stamps(`${west}; x64base-web.time-zone=Asia%2FKolkata`))[0], '2026-03-08 15:29:59 UTC+5:30');
+  assert.equal((await stamps(`${west}; x64base-web.time-zone=Nowhere`))[0], '2026-03-08 01:59:59 UTC-8');
+  assert.ok((await get(port, '/tables', { cookie: west })).body.includes('Time zone'));
+});
+
 test('an app with a language speaks the browser\'s, or the reader\'s', { timeout: 120_000, skip: startPage.skip }, async (t) => {
   const { port } = await startPage(t, async (_port, scratch) => {
     await cp(path.join(data, 'systems/student_app/menu/STUDENT_App_Menu.dbf'), path.join(scratch, 'dbf/STUDENT_App_Menu.dbf'));
