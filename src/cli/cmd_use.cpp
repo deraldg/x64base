@@ -125,6 +125,7 @@
 #include "xbase/x64_memo_slot.hpp"   // DQ-0084: type_uses_object_store
 #include "workarea_util.hpp"
 #include "xbase.hpp"
+#include "xbase_locks.hpp"
 #include "xbase/workspace_membership.hpp"   // IN FREE is workspace-scoped (AIF-121)
 #include "xbase_64.hpp"
 #include "xbase_dbase2.hpp"
@@ -989,7 +990,21 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
     // the (pid,workspace) owner).
     const int cur_slot = area_slot_of(a);
     const int dup_slot = find_open_area_for_path(dbf_path);
-    if (dup_slot >= 0) {
+    // A killed COMMIT waits for this table, and "open it again with USE" is what
+    // every refused write just said. So USE does open it again here, unless that
+    // would throw away changes that wait in this area (the prompt's USE asks
+    // about those before it gets here; another caller may not).
+    bool reopen = false;
+    if (dup_slot >= 0 && dup_slot == cur_slot && xbase::locks::interrupted_commit_waits(a)) {
+        if (!dottalk::table::get_tb(cur_slot).empty()) {
+            cli::cmdout::print_line(
+                "USE: a COMMIT on this table was interrupted, and this area has changes of its own waiting. "
+                "Open the table in another work area (USE ... AGAIN) or in another program, then COMMIT here.");
+            return;
+        }
+        reopen = true;
+    }
+    if (dup_slot >= 0 && !reopen) {
         if (dup_slot == cur_slot) {
             // AGAIN into the area that already holds the file is meaningless;
             // same message either way.
@@ -1055,7 +1070,7 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
     // Everything below can still refuse, and a refusal must leave the target
     // area exactly as it found it (the lesson the memo guard taught this
     // afternoon by getting it wrong).
-    std::string alias_final = alias_requested;
+    std::string alias_final = alias_requested.empty() && reopen ? a.logicalName() : alias_requested;
     {
         // THE WORKSPACE THIS AREA IS ABOUT TO JOIN. An area joins whichever
         // workspace is CURRENT when it is opened -- switch-then-open, never
@@ -1210,12 +1225,14 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
                 cli::cmdout::print_line(
                     "USE: table-buffer journal PARTIALLY replayed (.tbj) -- "
                     + std::to_string(rec.applied) + " applied, "
-                    + std::to_string(rec.skipped) + " not placed; the log was kept.");
+                    + std::to_string(rec.skipped) + " not placed; the log was "
+                    + (rec.log_kept ? "kept." : "set aside."));
             } else if (rec.skipped > 0) {
                 cli::cmdout::print_line(
                     "USE: a committed table-buffer journal (.tbj) was found and NOTHING "
                     "was applied -- " + std::to_string(rec.skipped)
-                    + " redo record(s) could not be placed; the log was kept.");
+                    + " redo record(s) could not be placed; the log was "
+                    + (rec.log_kept ? "kept." : "set aside."));
             }
             // applied == 0 && skipped == 0: a log existed but carried no redo
             // records to place. Nothing was recovered and nothing was lost, so

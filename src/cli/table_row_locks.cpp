@@ -172,7 +172,7 @@ void release_row_if_unchanged(int area0, std::uint64_t recno) {
 
 void settle_row_locks(int area0) {
     RowLocks* s = live_locks(area0);
-    if (!s) return;
+    if (!s || journal_rows_uncovered(area0)) return;
     const auto& changes = get_tb_const(area0).changes;
     for (auto it = s->rows.begin(); it != s->rows.end();) {
         if (changes.count(it->first)) { ++it; continue; }

@@ -275,13 +275,13 @@ bool decide_committed(const std::string& key, int members, std::string* err) {
 }
 
 namespace {
-bool catalog_holds(const std::string& p, const std::string& want);
+Decision catalog_holds(const std::string& p, const std::string& want);
 }
 
 bool is_committed(const std::string& key) {
     const std::string want = trim(key);
     if (want.empty()) return false;
-    return catalog_holds(catalog_path(), want);
+    return catalog_holds(catalog_path(), want) == Decision::Committed;
 }
 
 // WM-9 (AIF-177, measured 2026-12-05). A table outside the CLI's data root,
@@ -292,10 +292,15 @@ bool is_committed(const std::string& key) {
 // Reading a second catalog cannot invent a commit -- a key is minted from the
 // writer's owner id and a counter, so a row with that key is that decision.
 bool is_committed(const std::string& key, const std::string& dbf_path) {
+    return decision_of(key, dbf_path) == Decision::Committed;
+}
+
+Decision decision_of(const std::string& key, const std::string& dbf_path) {
     const std::string want = trim(key);
-    if (want.empty()) return false;
+    if (want.empty()) return Decision::NotFound;
     const std::string slot = catalog_path();
-    if (catalog_holds(slot, want)) return true;
+    const Decision here = catalog_holds(slot, want);
+    if (here == Decision::Committed) return here;
     std::error_code ec;
     fs::path at = fs::absolute(fs::path(dbf_path), ec).parent_path();
     for (; !at.empty(); at = at.parent_path()) {
@@ -303,25 +308,27 @@ bool is_committed(const std::string& key, const std::string& dbf_path) {
         std::error_code e1;
         if (fs::exists(cat, e1)) {
             std::error_code e2;
-            if (!slot.empty() && fs::equivalent(cat, fs::path(slot), e2)) return false;
-            return catalog_holds(cat.string(), want);
+            if (!slot.empty() && fs::equivalent(cat, fs::path(slot), e2)) return here;
+            const Decision there = catalog_holds(cat.string(), want);
+            return there == Decision::NotFound ? here : there;
         }
         if (at == at.parent_path()) break;
     }
-    return false;
+    return here;
 }
 
 namespace {
-bool catalog_holds(const std::string& p, const std::string& want) {
+Decision catalog_holds(const std::string& p, const std::string& want) {
     // NO CATALOG MEANS NO DECISION EVER LANDED, which is presumed abort and the
     // correct answer. ensure_catalog is deliberately NOT called from the read
     // path: a lookup must never CREATE the authority it is asking.
     std::error_code ec;
-    if (p.empty() || !fs::exists(p, ec)) return false;
+    if (p.empty()) return Decision::NotFound;
+    if (!fs::exists(p, ec)) return ec ? Decision::Unknown : Decision::NotFound;
 
     xbase::DbArea a;
-    try { a.open(p); } catch (...) { return false; }
-    if (!a.isOpen()) return false;
+    try { a.open(p); } catch (...) { return Decision::Unknown; }
+    if (!a.isOpen()) return Decision::Unknown;
 
     // A LINEAR SCAN, AND IT IS NOT ON THE PATH THIS COMMENT USED TO CLAIM.
     //
@@ -341,14 +348,14 @@ bool catalog_holds(const std::string& p, const std::string& want) {
     // machine that has already failed. The index is DEFERRED rather than owed.
     // If a measurement ever asks for one, the catalog is a DBF and cdx ships;
     // nothing here blocks it. Corrected 2026-09-11, owner accepted.
-    bool found = false;
+    bool found = false, whole = true;
     const std::uint64_t total = a.recCount64();
     for (std::uint64_t rn = 1; rn <= total && !found; ++rn) {
-        if (!a.gotoRec64(rn) || !a.readCurrent()) continue;
+        if (!a.gotoRec64(rn) || !a.readCurrent()) { whole = false; continue; }
         if (trim(a.get(F_GRP_KEY)) == want) found = true;
     }
     a.close();
-    return found;
+    return found ? Decision::Committed : whole ? Decision::NotFound : Decision::Unknown;
 }
 } // namespace
 

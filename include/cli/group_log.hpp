@@ -78,6 +78,11 @@ bool is_committed(const std::string& key);
 // presumed abort.
 bool is_committed(const std::string& key, const std::string& dbf_path);
 
+// The same, but a catalog that is there and cannot be read to its end is no
+// answer: Unknown. Recovery must not throw a log away for that.
+enum class Decision { Committed, NotFound, Unknown };
+Decision decision_of(const std::string& key, const std::string& dbf_path);
+
 // How many decision rows the catalog holds. For arms and for an operator; no
 // part of recovery reads it.
 long long decision_count();

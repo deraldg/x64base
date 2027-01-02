@@ -37,7 +37,7 @@ class Program:
     def __init__(self, engine, folder, table="LU", **more):
         self.process = subprocess.Popen([engine], cwd=DATA, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **more)
-        self.count = 0
+        self.count, self.folder = 0, Path(folder)
         slots = [f"SET PATH {slot} {Path(folder).as_posix()}/{sub}"
                  for slot, sub in (("DBF", "dbf"), ("INDEXES", "indexes"), ("LMDB", "lmdb"))]
         self.say(*slots, "SELECT 1", *([f"USE {table}", "GO 1"] if table else []))
@@ -283,9 +283,9 @@ def lock_case(engine, steps, want):
     return got == want and not missing, "; ".join([f"{got}", *missing]), said
 
 
-def killed_case(engine):
-    """A big COMMIT is killed halfway; the second program changes its last record before anyone opens the table again."""
-    last, said = 1103, ""   # more than one chunk of records
+def killed_case(engine, script):
+    """A big COMMIT (records 4 to 1103, 10 -> 20) is killed halfway; `script(two, open_again)` then returns what is wrong."""
+    said = ""
     for _ in range(10):
         with tempfile.TemporaryDirectory() as folder:
             fixture(engine, folder)
@@ -293,8 +293,8 @@ def killed_case(engine):
             one.say("TABLE ON")
             for _ in range(22):
                 one.say(*["APPEND", "REPLACE A WITH 10"] * 50)
-            one.say("COMMIT", "SET COMMIT CHUNK 1000", "REPLACE ALL A WITH 20")
-            two.say("USE LU")
+            one.say("COMMIT", "SET LOCKESCALATE TO OFF", "SET COMMIT CHUNK 1000", "REPLACE ALL A WITH 20 FOR RECNO() > 3")
+            two.say("USE LU", "GO 1", "TABLE ON", "REPLACE B WITH 101")
             log = Path(folder) / "dbf" / "LU.dbf.tbj"
             one.process.stdin.write("COMMIT\n")
             one.process.stdin.flush()
@@ -304,23 +304,84 @@ def killed_case(engine):
             one.process.kill()
             one.process.communicate()
             caught = log.exists()
-            said = two.say(f"GO {last}", "REPLACE A WITH A + 500")
-            kept = re.findall(r"ROW +(\d+)", two.say('? "ROW " + STR(A,6)'))
-            two.quit()
-            three = Program(engine, folder)
-            said += three.say("CLOSE", "USE LU")
-            got = re.findall(r"ROW +(\d+)", three.say(f"GO {last}", '? "ROW " + STR(A,6)', "GO 1", '? "ROW " + STR(A,6)', "GO 1001", '? "ROW " + STR(A,6)'))
-            three.quit()
+            opened = []
+
+            def open_again():
+                opened.append(Program(engine, folder))
+
+            wrong = script(two, open_again) if caught else ""
+            for program in (two, *opened):
+                program.quit()
+            last = Program(engine, folder)
+            got = re.findall(r"ROW +(\d+)", last.say(*(x for n in (4, 1001, 1102) for x in (f"GO {n}", '? "ROW " + STR(A,6)'))))
+            last.quit()
             if caught:
-                return got == [*kept, "20", "20"], f"{got}, the second program left {kept}", said
+                return not wrong and got == ["20"] * 3, f"{wrong} {got}", said
     return False, "the COMMIT was never caught halfway", said
+
+
+WAITS = "was interrupted and has to be finished first"
+
+
+def refused_until_use(two, open_again):
+    """Record 1103 stays free of changes of its own until somebody has opened the table again."""
+    two.say("ROLLBACK", "TABLE OFF")
+    for lines in (["GO 1103", "REPLACE A WITH A + 500"], ["GO 1103", "DELETE"], ["APPEND"], ["LOCK TABLE"], ["GO 2", "LOCK"],
+                  ["TABLE ON", "GO 1103", "REPLACE A WITH 7"], ["TABLE OFF", "REPLACE ALL A WITH 7"]):
+        if WAITS not in (said := two.say(*lines)):
+            return f"{lines}: {said}"
+    open_again()
+    said = two.say("GO 1103", "REPLACE A WITH A + 500", '? "ROW " + STR(A,6)')
+    return "" if "ROW    520" in said else said
+
+
+def waiting_changes(two, open_again):
+    """A change from before the crash is kept, and its COMMIT goes through once the table was opened again, here too."""
+    said = two.say("COMMIT")
+    if WAITS not in said:
+        return said
+    said = two.say("SELECT 2", "USE LU AGAIN", "SELECT 1", "COMMIT", "TABLE OFF", "GO 1", '? "ROW " + STR(B,6)')
+    return "" if "ROW    101" in said else said
+
+
+def own_use(two, open_again):
+    """USE in the work area that already has the table does open it again, but never over changes that wait there."""
+    if "USE canceled" not in (said := two.say("USE LU")):
+        return said
+    said = two.say("ROLLBACK", "TABLE OFF", "USE LU", "GO 1103", "REPLACE A WITH A + 500", '? "ROW " + STR(A,6)')
+    return "" if "ROW    520" in said else said
+
+
+def other_machine(two, open_again):
+    """Nobody here can tell that a program of another machine or container is dead: all its locks stay, and protect its
+    records, until a person who knows deletes them. The next USE finishes its COMMIT then."""
+    folder = two.folder / "dbf"
+    two.say("ROLLBACK", "TABLE OFF")
+    mine = [p for p in folder.glob("LU.dbf*.lock*")]
+    for p in mine:
+        p.write_text(re.sub(r"(?m)^hostid=.*", "hostid=elsewhere", p.read_text()))
+    open_again()
+    for lines in (["GO 4", "REPLACE A WITH 7"], ["GO 1103", "DELETE"], ["APPEND"], ["TABLE ON", "GO 1102", "REPLACE A WITH 7"]):
+        if not re.search("locked|0 deleted", said := two.say(*lines)):
+            return f"{lines}: {said}"
+    two.say("ROLLBACK", "TABLE OFF")
+    for p in mine:
+        p.unlink(missing_ok=True)
+    if WAITS not in (said := two.say("GO 1103", "REPLACE A WITH 7")):
+        return said
+    open_again()
+    said = two.say("GO 1103", "REPLACE A WITH A + 500", '? "ROW " + STR(A,6)')
+    return "" if "ROW    520" in said else said
 
 
 def main():
     engine = str(Path(sys.argv[1]).resolve())
     cases = [(name, row_case, args) for name, *args in ROWS]
     cases += [("TABLE ON: " + name, lock_case, args) for name, *args in LOCKS]
-    cases += [("a COMMIT killed halfway leaves the other program's change", killed_case, [])]
+    cases += [("a COMMIT killed halfway: " + name, killed_case, [script]) for name, script in
+              (("no writes until USE", refused_until_use), ("waiting changes are kept", waiting_changes),
+               ("USE where the table is open already", own_use),
+               ("a program of another machine", other_machine))]
     if "--rows-only" not in sys.argv:
         cases += [("CNX: " + name, index_case, args) for name, *args in INDEX]
     failed = 0

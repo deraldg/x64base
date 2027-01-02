@@ -22,6 +22,7 @@
 #include "cli/table_state.hpp"
 #include "common/path_state.hpp"
 #include "xbase.hpp"
+#include "xbase_locks.hpp"
 #include "xbase/dbf_create.hpp"
 
 #include <algorithm>
@@ -469,6 +470,228 @@ int main() {
         expect("a V record in a TBJ5 log is refused", t, {"seed", "b", "c"}, true);
     }
 
+    // A value that cannot be used: damaged, for no field, or a NULL where none is
+    // allowed. The row is written whole or not at all, and the log is not thrown away.
+    for (const std::string& bad : std::vector<std::string>{" 1:5Z", " 9:59", " 1:~", " 1:59 2:3Z", " 1:59 9:59", " 1x:59", " 1:59 2x:39", " +1:59"}) {
+        Table t = three();
+        t.log("TBJ6 T\nU 2 1 S" + bad + "\n" + change(3, "Z") + before(t, 2) + before(t, 3) + "C 2\n");
+        t.recover();
+        expect_aside("a changed row with" + bad, t, {"seed", "b", "Z"}, true);
+    }
+    {   // No V record: an older build's log, and a group with two areas on one table.
+        Table t = three();
+        t.log("TBJ4 T\nU 2 1 S 1:59\nU 2 2 S 2:3Z\nD 2 3\n" + change(3, "Z") + "C 4\n");
+        t.recover();
+        expect_aside("the same without V records", t, {"seed", "b", "Z"}, true);
+    }
+    {
+        Table t = table();
+        t.log("TBJ5 T\n" + insert(2, "A") + "I 3 1 S\nU 3 1 S 1:59 2:3Z\nU 1 1 S 1:" + hex("SEED") + "\nB 1\nC 5\n");
+        t.recover();
+        expect_aside("a new row with a damaged value", t, {"SEED"}, true);
+    }
+    {   // Somebody holds row 2: it alone waits, and a later change to row 1 stays.
+        Table t = three();
+        t.log(changes(t));
+        const auto other = xbase::locks::new_owner("other");
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        ++g_cases;
+        if (!xbase::locks::try_lock_path(t.dbf.string() + ".lock.2", other)) { ++g_failures; std::cout << "FAIL  no lock\n"; }
+        t.recover();
+        expect("a row somebody holds waits", t, {"X", "b", "Z"}, true);
+        put(t, 1, "seed");
+        (void)xbase::locks::unlock_path(t.dbf.string() + ".lock.2", other);
+        t.recover();
+        expect("and is written at the next USE, alone", t, {"seed", "Y", "Z"});
+        a.close();
+    }
+    {   // Nobody writes beside a log that waits; one USE could not settle refuses no more.
+        Table t = three();
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        const auto check = [&](const std::string& what, bool refused) {
+            std::string why;
+            const bool got = !xbase::locks::try_lock_record(a, 1, &why);
+            if (!got) xbase::locks::unlock_record(a, 1);
+            ++g_cases;
+            if (got != refused) { ++g_failures; std::cout << "FAIL  " << what << ": " << why << "\n"; }
+        };
+        check("no log", false);
+        t.log("TBJ6 T\n" + change(1, "X") + before(t, 1));
+        check("a log that was never decided", false);
+        t.log(changes(t));
+        check("a decided one", true);
+        t.recover();
+        check("replayed", false);
+        t.log("TBJ9 T\nC 1\n");
+        check("a newer build's", true);
+        t.recover();
+        check("the same after USE", false);
+        spew(t.dbf.string() + ".tbj2", "TBJ1 T\n" + change(1, "X") + "C 1\n");
+        check("the second writer's log", true);
+        {   // Also for a program that has a row staged since before that log.
+            const auto me = xbase::locks::current_owner();
+            const auto staged = [&](std::uint64_t recno) {
+                return xbase::locks::try_lock_record_staged(a, recno, me) == xbase::locks::StageLockResult::Locked;
+            };
+            const fs::path log2 = t.dbf.string() + ".tbj2", away = t.dbf.string() + ".away";
+            fs::rename(log2, away);
+            const bool first = staged(1);
+            fs::rename(away, log2);
+            ++g_cases;
+            if (!first || staged(2)) { ++g_failures; std::cout << "FAIL  a row staged after the second writer's log\n"; }
+            (void)xbase::locks::release_staged_records(a, me);
+        }
+        fs::remove(t.dbf.string() + ".tbj2");
+        fs::remove(t.dbf.string() + ".tbj");
+
+        // USE beside a program in COMMIT judges nothing: if that program dies
+        // now, its log refuses as any other. A COMMIT that ended unfinished says so.
+        const std::string lock = t.dbf.string() + ".tbj.lock";
+        auto other = xbase::locks::new_owner("other");
+        t.log(changes(t));
+        (void)xbase::locks::try_lock_path(lock, other);
+        check("another program in COMMIT", false);
+        t.recover();
+        check("the same after USE", false);
+        (void)xbase::locks::unlock_path(lock, other);
+        check("it died after that USE", true);
+        other.member = "journal.unfinished";
+        (void)xbase::locks::try_lock_path(lock, other);
+        check("another program's unfinished COMMIT", true);
+        t.recover();
+        check("the same after USE there", true);
+        (void)xbase::locks::unlock_path(lock, other);
+
+        // A row somebody holds: this USE did not settle the log, so it refuses on.
+        (void)xbase::locks::try_lock_path(t.dbf.string() + ".lock.2", other);
+        t.recover();
+        check("a USE that had to leave a held row", true);
+        (void)xbase::locks::unlock_path(t.dbf.string() + ".lock.2", other);
+        t.recover();
+        check("the USE that wrote it", false);
+
+        // This program's own unfinished COMMIT: only that COMMIT goes on.
+        namespace tt = dottalk::table;
+        tt::set_enabled(3, true);
+        tt::set_persistence_mode(3, tt::BufferPersistenceMode::RamJournal);
+        (void)tt::journal_note_buffer_on(3, t.dbf.string());
+        tt::ChangeEntry e;
+        e.recno = 2; e.dirty_flags = tt::CHANGE_UPDATE; e.priority = 1; e.new_values[1] = "Q";
+        (void)tt::journal_note_change(3, e);
+        (void)tt::journal_begin_commit(3);
+        check("this program in COMMIT", false);
+        tt::journal_note_unfinished(3, true);
+        check("its unfinished COMMIT", true);
+        {   // Its lock says so to other programs, and was not away for that.
+            xbase::locks::LockHolder said;
+            ++g_cases;
+            if (!xbase::locks::path_lock_holder(lock, &said) || said.member != "journal.unfinished" ||
+                xbase::locks::set_path_lock_member(lock, xbase::locks::new_owner("x"), "x")) {
+                ++g_failures; std::cout << "FAIL  the lock of an unfinished COMMIT: " << said.member << "\n";
+            }
+        }
+        {
+            const tt::CommittingScope again({3});
+            check("the same COMMIT again", false);
+        }
+        check("and after it", true);
+        tt::journal_note_unfinished(3, false);
+        check("nothing of it unprotected any more", false);
+        tt::journal_leave_to_recovery(3);
+        check("left to recovery", true);
+        t.recover();
+        check("and recovered", false);
+        a.close();
+    }
+    {   // Half a W names too few rows: it is no W. A damaged one neither.
+        for (const std::string& w : std::vector<std::string>{"W 2 ", "W 2 x3\n"}) {
+            Table t = three();
+            t.log(changes(t) + w);
+            t.recover();
+            expect("a log that ends in a damaged W", t, {"X", "Y", "Z"});
+        }
+        Table t = three();
+        t.log(changes(t) + "W 2 3\n");
+        t.recover();
+        expect("a whole W", t, {"seed", "Y", "Z"});
+    }
+
+    // Codex, board.worklog #3656. A list that is no list of numbers settles nothing.
+    for (const std::string& w : std::vector<std::string>{"W 2 18446744073709551616", "W 2 -3", "W 2 +3", "W 2x", "W"}) {
+        Table t = three();
+        t.log(changes(t) + w + "\n");
+        t.recover();
+        expect("a log with " + w, t, {"X", "Y", "Z"});
+    }
+    // Nor does a mark that was cut off: the rows are written again.
+    for (const std::string& k : std::vector<std::string>{"K", "K 1", "K 1 ", "K 1 3", "B 1", "U 3 1 S 1:", "V 1 12"}) {
+        Table t = three();
+        t.log(changes(t) + k);
+        t.recover();
+        expect("a log cut off at " + k, t, {"X", "Y", "Z"});
+    }
+    // A record number that is none: nothing of that log is written, and it is kept.
+    for (const std::string& u : std::vector<std::string>{"U 2x 1 S 1:59", "D -1 1", "U 18446744073709551616 1 S 1:59", "U 0 1 S 1:59", "D"}) {
+        Table t = three();
+        t.log("TBJ6 T\n" + change(1, "X") + u + "\n" + before(t, 1) + "C 2\n");
+        t.recover();
+        expect("a log with " + u, t, {"seed", "b", "c"}, true);
+    }
+    // USE, a change, USE again: a log that names a row the table lacks is done after the first.
+    for (const bool checked : {false, true}) {
+        Table t = three();
+        t.log((checked ? "TBJ6 T\n" : "TBJ4 T\n") + change(1, "X") + change(9, "Y") + (checked ? before(t, 1) + "V 9 0000000000000000\n" : "") + "C 2\n");
+        t.recover();
+        expect_aside("a row the table does not have" + std::string(checked ? "" : ", an older log"), t, {"X", "b", "c"}, true);
+        put(t, 1, "seed");
+        t.recover();
+        expect("the same after a change and another USE", t, {"seed", "b", "c"});
+    }
+
+    {   // Only a second writer's log: refused, the lock given back, and USE finishes it.
+        Table t = three();
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        const fs::path log2 = t.dbf.string() + ".tbj2";
+        spew(log2, changes(t));
+        ++g_cases;
+        if (xbase::locks::try_lock_record(a, 1) || xbase::locks::try_lock_table(a) ||
+            fs::exists(t.dbf.string() + ".lock.1") || fs::exists(t.dbf.string() + ".lock")) {
+            ++g_failures; std::cout << "FAIL  a second writer's log alone\n";
+        }
+        t.recover();
+        ++g_cases;
+        if (fs::exists(log2) || !xbase::locks::try_lock_record(a, 1)) { ++g_failures; std::cout << "FAIL  the same after USE\n"; }
+        xbase::locks::unlock_record(a, 1);
+        expect("and its changes are written", t, {"X", "Y", "Z"});
+        a.close();
+    }
+    {   // What cannot be read has not said that it decided nothing: the log stays, and refuses.
+        Table t = three();
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        const auto refused = [&](const std::string& what) {
+            t.recover();
+            ++g_cases;
+            if (!xbase::locks::try_lock_record(a, 1) && t.has_log()) return;
+            ++g_failures; std::cout << "FAIL  " << what << "\n";
+            xbase::locks::unlock_record(a, 1);
+        };
+        const fs::path log = t.dbf.string() + ".tbj", groups = dir / "sys" / "GROUPS.dbf";
+        fs::create_directory(log);
+        refused("a log that cannot be read");
+        fs::remove(log);
+        spew(groups, "no table");
+        t.log("TBJ2 T\n" + change(1, "X") + "P some:1:1#1 2\n");
+        refused("a group COMMIT whose list of decisions cannot be read");
+        fs::remove(groups);
+        t.recover();
+        expect("the same with no list: never decided", t, {"seed", "b", "c"});
+        a.close();
+    }
+
     // Controls.
     {
         Table t = table();
@@ -493,6 +716,6 @@ int main() {
     std::error_code ec;
     fs::remove_all(dir, ec);
     std::cout << g_cases << " cases, " << g_failures << " failed\n";
-    if (g_cases != 69) { std::cout << "FAIL: 69 cases were expected\n"; return 1; }
+    if (g_cases != 147) { std::cout << "FAIL: 147 cases were expected\n"; return 1; }
     return g_failures == 0 ? 0 : 1;
 }

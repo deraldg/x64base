@@ -211,6 +211,14 @@ struct BufferJournalInfo {
     // group committed one-phase (owner ruling 2026-12-15) can hand its log to
     // recovery exactly as a decided P does. Plain COMMIT never reads it.
     bool                  commit_marked {false};
+    bool                  unfinished {false};   // journal_note_unfinished
+    // A record was written in part and could not be cut off again: nothing may
+    // be added, or the next record would run into it.
+    bool                  torn {false};
+    // A lock that could neither be given back nor say that its log is not
+    // finished: other programs take it for a COMMIT that holds its rows, so this
+    // one goes on holding them (journal_rows_uncovered).
+    std::string           mute_lock {};
     // CHUNKED COMMIT (phase 1, owner rulings 2026-12-17 PT). How many
     // `K <chunk> <last-recno>` chunk-done records this log carries. Each one is
     // durable before the table lock is released for the next chunk, and
@@ -355,7 +363,9 @@ bool journal_note_buffer_on(int area0, const std::string& table_name = std::stri
 inline constexpr int kMaxJournalSlots = 64;
 std::string journal_slot_path(const std::string& dbf_path, int slot);
 // The "<dbf>.tbj<n>" (n >= 2) files that exist now, in slot order.
-std::vector<std::string> journal_extra_slots(const std::string& dbf_path);
+// `listed` is false when the folder could not be listed to its end: one may be
+// missing then, and that is not the same as none.
+std::vector<std::string> journal_extra_slots(const std::string& dbf_path, bool* listed = nullptr);
 bool journal_note_change(int area0, const ChangeEntry& entry);
 
 // WM-4b (AIF-177) statement savepoint on the redo log. journal_mark records
@@ -386,10 +396,34 @@ bool journal_note_insert_base(int area0, std::uint64_t base_rows);
 // something else changed after the crash keeps that change. Call it with the rows
 // locked and checked, just before the C or P marker. Moves the cursor. No-op
 // (true) unless RamJournal is active.
-bool journal_note_rows_before(xbase::DbArea& area, int area0);
+// False too when a row cannot be read (`unread` names it): the COMMIT must stop.
+bool journal_note_rows_before(xbase::DbArea& area, int area0, std::uint64_t* unread = nullptr);
 // COMMIT stopped short: of everything logged so far, only the rows still in the
 // buffer wait (a W record, synced). The caller has synced the table first.
 bool journal_note_waiting(int area0);
+
+// COMMIT stopped after its decision and may be given again here. Until then, or
+// until this program ends and USE replays the log, the log would write rows whose
+// locks are gone: `unfinished` refuses every other writer on the table.
+void journal_note_unfinished(int area0, bool unfinished);
+
+// True while the rows' locks must stay, because nothing else keeps other programs
+// off rows that a log left behind would write again. Tries once more to say so.
+bool journal_rows_uncovered(int area0);
+
+// COMMIT is done, but its log has to be replayed (the table was not synced).
+void journal_leave_to_recovery(int area0);
+
+// The work areas a COMMIT runs for: their own unfinished log does not refuse it.
+class CommittingScope {
+public:
+    explicit CommittingScope(const std::vector<int>& slots);
+    ~CommittingScope();
+    CommittingScope(const CommittingScope&) = delete;
+    CommittingScope& operator=(const CommittingScope&) = delete;
+private:
+    std::vector<int> added_;
+};
 // A new row of this transaction is in the table at `recno`. In memory only; the
 // next journal_note_insert_base writes it, so a retried COMMIT's B record does
 // not count it among the rows still to come.
@@ -505,9 +539,11 @@ struct RecoverStats {
     int  skipped = 0;   // redo records the replay could not place
     int  chunk_skipped = 0;   // redo records a K or W record covers: already in the table
     int  conflicts = 0;   // rows something else has changed since: left as they are
+    int  unusable = 0;   // rows with a value this table cannot take: nothing of them was written
     std::string set_aside;   // where a log with such rows went
     std::uint64_t chunk_done_recno = 0;   // highest last-recno of a K record
     bool log_kept = false;
+    int  again = 0;      // what a later USE may still do: a row was held, or a write failed
 };
 
 bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out = nullptr);

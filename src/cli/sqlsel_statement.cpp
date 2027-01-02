@@ -13487,8 +13487,10 @@ void release_sql_transaction(bool restore_buffer_policy) noexcept {
             // write intent; it goes first for the same reason.
             const auto& owner = current_dml_context().owner();
             std::string ignored;
-            if (m.fence_here || m.escalated) (void)xbase::locks::unlock_table(*m.area, owner, &ignored);
-            (void)xbase::locks::release_staged_records(*m.area, owner);
+            if (!dottalk::table::journal_rows_uncovered(m.area0)) {
+                if (m.fence_here || m.escalated) (void)xbase::locks::unlock_table(*m.area, owner, &ignored);
+                (void)xbase::locks::release_staged_records(*m.area, owner);
+            }
             (void)xbase::locks::unlock_table_writer(*m.area, owner, &ignored);
         } else if (m.lock_acquired_here) {
             std::string ignored;

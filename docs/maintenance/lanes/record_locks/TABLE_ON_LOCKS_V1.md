@@ -102,12 +102,92 @@ affected; chunked COMMITs, `SQLSEL` and the ODBC driver keep one.
 - `LOCK TABLE` taken before a big job stays the user's: the job no longer turns it into a lock that ends with COMMIT.
 
 A group that commits two work areas on the same table keeps no `V` records, because both may change one record; its log is
-replayed as before.
+replayed without that comparison. Since the repair below, a program that asks for locks cannot change such a table first.
+
+### Three rarer faults (repaired 2027-01-01 PT)
+
+Codex's review of that repair (board.worklog thread 1564, #3447 to #3453) named three more, all reproduced on Linux at
+e071d6cc5 and all silent. Derald: "repair all".
+
+- **A record COMMIT could not read** got no `V` record, so recovery could write over it unchecked. COMMIT now refuses
+  before anything is written: "record N could not be read". The changes stay waiting.
+- **A record is recovered whole or not at all.** A value that was damaged in the log, or that the table no longer takes,
+  used to be skipped, the rest of the record written and the log deleted. Now nothing of that record is written, `USE`
+  says how many were NOT WRITTEN, and the log stays as `<table>.dbf.tbj.conflict`. One bad new record leaves all the new
+  records of that log out, because their numbers depend on each other.
+- **No writes until `USE`.** A record that another program changed and changed back (`DELETE` then `RECALL`, or a field
+  set to its old value) looks untouched, so no comparison can protect it. After such a crash every new lock on the
+  table is refused: "a COMMIT on this table was interrupted and has to be finished first: open the table again with USE".
+  Any program's `USE` finishes the COMMIT, and then writes work again everywhere. Reading is never refused.
+  `xbase::locks::interrupted_commit_waits` asks after the lock is taken, and gives the lock back when it refuses. A
+  program in COMMIT holds the locks of all its records until its log is gone, so locks held since before the crash stay good.
+
+`USE` of a table that this work area already has open was a no-op; after such a crash it opens the table again, but not
+while the area has waiting changes. A program with waiting changes keeps them when its COMMIT is refused. If no other program opens the table, it can do so
+itself in a second work area: `SELECT 2`, `USE <table> AGAIN`, `SELECT 1`, `COMMIT`.
+
+Codex's second look (thread 1564, #3576) found four places where that did not hold yet. All four were reproduced on Linux:
+
+- **`USE` while the other program was still in COMMIT** counted as having opened the table, so if that program then died,
+  this one could write beside its log. Only a log that this build can never replay (a newer build's, or a damaged one)
+  stops refusing now. A record somebody holds while `USE` recovers, or a
+  write that fails, keeps the table closed to writers until a later `USE` finishes it.
+- **A COMMIT that stops halfway in a program that lives on** (the disk refuses a sync or a chunk's mark) gave the locks of
+  the written records back, while its log would still write them again. The log's owner file now says `journal.unfinished`:
+  "another program has an unfinished COMMIT on this table: finish it there with COMMIT or ROLLBACK, or close that program
+  and open the table again with USE". Other work areas of that program are refused too. If only the last sync of the table
+  failed, COMMIT is done and nothing waits, so the log goes to recovery at once and any `USE` finishes it. Where every
+  changed record is still locked, or the log already leaves the written ones out, nobody is refused.
+- **A list of waiting records (`W`) that was cut off** was read as a shorter list, and the log deleted with a record not
+  written. It is cut off and ignored now. If recovery itself cannot write that list, the table stays closed to writers.
+- **A field number such as `1x`** was read as 1. It now counts as damaged.
+
+Grok's review (#3620) asked two more things:
+
+- **A program of another container or machine that dies in COMMIT.** Nobody here can tell that it is dead, so `USE` takes
+  its log for a live program's. Its record and table locks cannot be told dead either, so they stay and go on protecting
+  every record its log names: writing is refused ("held by", "held from host"), reading works. Tried with a program killed
+  in its own Linux PID namespace. To clear it: open the table with `USE` where the program ran, or, when it is certain
+  that it is gone, delete ALL its lock files together, `<table>.dbf.lock*` and `<table>.dbf.tbj*.lock`, never the
+  `.tbj`, and open the table with `USE`. Deleting only the record locks would take the protection away. A lock of a Linux
+  container is also cleared by itself after that machine has started again.
+- **A later record under TABLE ON** looked only for the usual log, not for a second writer's (`.tbj2`). Nothing wrong could
+  be written, because COMMIT looks for all of them, but the refusal came late. Each record looks for all of them now, up
+  to 100 waiting records (the usual SET LOCKESCALATE limit). Past that, with the limit raised or off, COMMIT still does.
+
+Codex's third look (#3656), and a pass over the rest of that code for the same kinds of fault. All reproduced but the
+last two, which are from reading the code:
+
+- **A log that names a record the table does not have** was kept, and every later `USE` wrote its other records again, over
+  what anybody had changed since. It is set aside as `.tbj.conflict` after the first `USE` now, with a message.
+- **Numbers are read whole.** `-3`, `2x` or a number that is too large no longer counts in any record. A `W` with one settles
+  nothing. A change whose record number is none: nothing of that log is written, and it is kept.
+- **Any last record that was cut off** is ignored, not only `L`, `B` and `W`. Half a `K 1 1000` could make `USE` refuse the
+  whole log, or skip records.
+- **The mark `journal.unfinished`** is added to the owner file instead of replacing it, and read back. So the lock is never
+  away, and a file that Windows will not delete for a moment does not matter. If it cannot be added either, the program
+  keeps the locks of the records it wrote. An owner file that cannot be read refuses, as an unreadable lock always did.
+- **A log, or the list of decided group COMMITs, that cannot be read** was taken for one that decided nothing, and the log was
+  deleted. It is kept now, and writes are refused until it can be read.
+- **A record that could be written only in part** is cut off the log again, or the log takes no more records.
+- **A finished log that cannot be deleted for a moment** is tried again, and emptied if it stays.
+
+Codex's fourth look (#3724): the lock check listed the folder, saw a second writer's log (`.tbj2`), and then listed the
+folder again to find its name. If that second listing failed, the log was not asked and the write went through
+(reproduced with a folder listing that fails once). The names from the first listing are used now; if that one fails, the
+write is refused and the new lock given back. `USE` also took a folder it could not list for one without further logs. It
+says so now, keeps what it does not know, and writes stay refused until a later `USE` can list the folder.
+
+Cost, cloud Linux, a table of 1,003 records, medians of eleven, e071d6cc5 against this change: 500 single `REPLACE`
+217.0 -> 215.7 ms; 500 `APPEND` 176.6 -> 174.6 ms; 200 `DELETE` and `RECALL` pairs 96.5 -> 98.4 ms; `REPLACE ALL`
+211.1 -> 212.5 ms; 500 `REPLACE` under TABLE ON 121.0 -> 119.8 ms; 50 `REPLACE` and `COMMIT` 33.4 -> 33.6 ms; 50 SQL
+`UPDATE` 423.9 -> 431.1 ms. All within 2%. Not timed on Windows, where looking for a file costs more.
 
 ## What stays open
 
 - Editors that `set()` a field and call `writeCurrent()` themselves do not wait for these locks. The check at COMMIT
   catches a change they made.
+- After a crash, an older program, or an editor that writes without a lock, can still change the table before `USE`.
 - An older program takes no lock under TABLE ON. Beside it, the check at COMMIT protects only the newer one.
 - A program that stands still with waiting changes keeps its records locked. The refusal names it; nothing times out.
 
@@ -152,4 +232,6 @@ TABLE ON. All hold; the program before this change fails 10. Since 2026-12-31 PT
 work areas and lost lock files, and the program before that repair fails all 10. The 8 after them
 (51 cases) are for lost locks at COMMIT and borrowed table locks; the program before them fails 7, and the eighth
 checks that a borrow does not keep the table locked. Since 2026-12-31 PT 54 cases: `LOCK TABLE` before a big job, and a
-COMMIT killed halfway. `src/tests/test_journal_insert_once.cpp` has 35 new checks of the replay itself.
+COMMIT killed halfway. `src/tests/test_journal_insert_once.cpp` has 35 new checks of the replay itself. Since 2027-01-01 PT 56 cases and 93 checks: no writes until `USE`, waiting changes
+kept, `USE` where the table is open already, unreadable and damaged values. The program before that repair fails the
+three new cases.
