@@ -138,8 +138,17 @@ places that ask) and `src/identity/table_protection.cpp` (who may set it).
 | `USER TABLE OPEN <table>` | take the protection off |
 
 An owner may use any permission. A holder of `<app>.roles` may use that application's own. Whoever
-changes or removes a protection needs the same right over the permission that is there now. It is
-refused while an owner has no password, because anybody at the console could log in as that owner.
+changes or removes a protection needs the same right over **both** permissions that are there now,
+so an administrator of one application cannot drop what another one asks for. It is refused while
+an owner has no password, because anybody at the console could log in as that owner.
+
+Whoever may change a table may also read it, because nobody can change rows they cannot see:
+
+| You hold | `CHANGE` only set | `CHANGE` and `READ` set |
+| --- | --- | --- |
+| the `CHANGE` permission | read and change | read and change |
+| the `READ` permission only | read | read |
+| neither | read | nothing |
 
 **What asks.** Every write goes through `DbArea`, its locks or a whole-file rewrite, and those ask:
 APPEND, REPLACE, DELETE, RECALL, COMMIT, SQL, PACK, ZAP, field changes, and CREATE, ERASE or a

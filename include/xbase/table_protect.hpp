@@ -31,7 +31,7 @@ namespace xbase::protect {
 struct Rule {
     bool          on = false;
     std::uint64_t change = 0;      // the permission that changing takes
-    std::uint64_t read = 0;        // the permission that reading takes; 0 = anybody reads
+    std::uint64_t read = 0;        // the permission that reading takes, or change's; 0 = anybody reads
 };
 // In `read`: a table of the member list itself. Anybody reads it, and only the identity layer writes it.
 inline constexpr std::uint64_t kMemberList = ~std::uint64_t{0};

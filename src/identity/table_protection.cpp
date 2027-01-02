@@ -70,13 +70,17 @@ AdminResult may_use(const std::string& key) {
     return app::require_admin(app::of_permission(key));
 }
 
-// May whoever is signed in change the protection the table has now?
+// May whoever is signed in change the protection the table has now? It takes the right over both
+// of its permissions: else who gives one app's roles could drop what another app asks for.
 AdminResult may_reset(const std::string& dbf, const xbase::protect::Rule& r) {
     if (!r.on) return AdminResult::good("");
     if (r.read == xbase::protect::kMemberList) return AdminResult::fail("that table is part of the member list; its protection stays");
     const Permission* p = behind(r.change);
     if (!p) return AdminResult::fail(dbf + " was protected with another member list, or this one has lost the permission");
-    return may_use(p->key);
+    if (auto may = may_use(p->key); !may.ok || r.read == 0) return may;
+    const Permission* read = behind(r.read);
+    if (read) return may_use(read->key);
+    return is_owner_member(principal_key()) ? AdminResult::good("") : AdminResult::fail("this member list has lost the permission that reading " + dbf + " takes; only the owner changes its protection");
 }
 
 AdminResult put(const std::string& dbf, const xbase::protect::Rule& rule, const std::string& done) {
@@ -122,7 +126,7 @@ AdminResult protect(const std::string& dbf, const std::string& change_key, const
     rule.on = true;
     rule.change = number_of(identity_list_number(), change_key);
     rule.read = read_key.empty() ? 0 : number_of(identity_list_number(), read_key);
-    return put(dbf, rule, "protected: changing it takes " + change_key + (read_key.empty() ? "; anybody may read it" : ", reading it " + read_key));
+    return put(dbf, rule, "protected: changing it takes " + change_key + (read_key.empty() ? "; anybody may read it" : "; reading it takes " + read_key + ", or " + change_key));
 }
 
 AdminResult open(const std::string& dbf) {
@@ -139,7 +143,7 @@ std::string show(const std::string& dbf) {
     const Permission* change = behind(rule.change);
     const Permission* read = behind(rule.read);
     std::string out = change ? "change " + change->key : "unknown: protected with another member list";
-    if (change && rule.read) out += " read " + (read ? read->key : std::string("unknown"));
+    if (change && rule.read) out += " read " + (read ? read->key : std::string("unknown")) + ", or whoever may change it";
     return out + "; you may " + (xbase::protect::may_change(rule) ? "change it" : xbase::protect::may_read(rule) ? "read it" : "do nothing with it");
 }
 

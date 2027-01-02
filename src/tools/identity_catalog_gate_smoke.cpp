@@ -411,6 +411,36 @@ int main() {
             check(!save_catalog().ok && !reload_identity_store(err) && slurp(fs::path(dir) / "SYSUSER.dbf") == kept, "G13 the owner of one list wrote or took another");
             dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
         }
+        {   // who reads and who changes, and whose the protection is when it names two apps
+            using xbase::protect::of_file;
+            const auto may = [&] { return std::string(reads(table) ? "r" : "-") + (add(table) ? "w" : "-"); };
+            const auto stays = [&](const std::string& what) {
+                const auto was = of_file(table);
+                check(!tp::open(table).ok && !tp::protect(table, "shop.sell", "").ok && !tp::protect(table, "shop.roles", "shop.roles").ok, "G13 the chief changed a protection: " + what);
+                const auto is = of_file(table);
+                check(is.on && is.change == was.change && is.read == was.read, "G13 a refusal changed the protection: " + what);
+            };
+            check(sign_in(owner, "owner-pw-1") && tp::protect(table, "shop.sell", "").ok, "G13 change only");
+            check(may() == "rw", "G13 the owner, change only");
+            check(sign_in(ann, "ann-pw-123") && may() == "rw", "G13 ann has change, change only");
+            check(sign_in(chief, "chief-pw-1") && may() == "r-", "G13 the chief has neither, change only");
+            const auto set = tp::protect(table, "shop.sell", "shop.roles");
+            check(set.ok && set.message.find("reading it takes shop.roles, or shop.sell") != std::string::npos, "G13 what protecting says: " + set.message);
+            check(tp::show(table) == "change shop.sell read shop.roles, or whoever may change it; you may read it", "G13 what showing says: " + tp::show(table));
+            check(may() == "r-", "G13 the chief has read");
+            check(sign_in(ann, "ann-pw-123") && may() == "rw", "G13 ann has change, and so reads");
+            check(sign_in(owner, "owner-pw-1") && may() == "rw", "G13 the owner has both");
+            check(tp::protect(table, "shop.roles", "shop.roles").ok && sign_in(ann, "ann-pw-123") && may() == "--", "G13 ann has neither");
+
+            check(sign_in(owner, "owner-pw-1") && app::add_permission("bay.roles", RiskClass::High).ok && app::add_permission("bay.look", RiskClass::Low).ok, "G13 a second app");
+            check(tp::protect(table, "shop.sell", "bay.look").ok && sign_in(chief, "chief-pw-1"), "G13 reading is the other app's");
+            stays("reading is the other app's");
+            check(sign_in(owner, "owner-pw-1") && tp::protect(table, "bay.look", "shop.sell").ok && sign_in(chief, "chief-pw-1"), "G13 changing is the other app's");
+            stays("changing is the other app's");
+            check(sign_in(owner, "owner-pw-1") && tp::protect(table, "shop.sell", "shop.roles").ok && sign_in(chief, "chief-pw-1")
+                  && tp::protect(table, "shop.sell", "").ok && tp::open(table).ok, "G13 both are the chief's app");
+            check(sign_in(owner, "owner-pw-1") && tp::protect(table, "shop.sell", "bay.look").ok, "G13 the owner again");
+        }
         check(tp::open(table).ok && tp::show(table) == "open", "G13 taking the protection off");
         logout();
         check(add(table), "G13 it stayed protected");

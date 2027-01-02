@@ -18,7 +18,8 @@
 // protects, in the headers of its own tables (SYS*), which from then on only USER commands change.
 //
 // The owner may protect a table with any permission. Who gives an app's roles (<app>.roles) may
-// with that app's permissions.
+// with that app's permissions. Changing or taking off a protection needs that right over both the
+// permissions it has now. Whoever may change a table may read it too.
 
 #include "identity/identity_admin.hpp"
 
@@ -29,7 +30,7 @@ namespace dottalk::identity::tables {
 // read_key "" = anybody may read it.
 AdminResult protect(const std::string& dbf, const std::string& change_key, const std::string& read_key);
 AdminResult open(const std::string& dbf);                 // take the protection off
-// One line for a program: open | change <permission> [read <permission>] | list | unknown, and for
+// One line for a program: open | change <permission> [read <permission>, or whoever may change it] | list | unknown, and for
 // a protected table "you may change|read|nothing" at the end.
 std::string show(const std::string& dbf);
 
