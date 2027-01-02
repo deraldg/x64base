@@ -1670,13 +1670,15 @@ StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Own
     }
     t = table_state(err);
     if (t == StageLockResult::Locked && !already_owned) {
-        // One look for the usual log for each row; for the logs of further
-        // writers (.tbj2 ...) a directory scan, with the first row only.
-        const bool first = book()[&a].staged.empty();
+        // A directory scan, which also finds a further writer's log (.tbj2 ...)
+        // left since the first row. It reads this area's own lock files too, so
+        // past the usual escalation limit (SET LOCKESCALATE raised or off) only
+        // the usual log is looked for, and COMMIT's own scan finds the others.
+        const bool scan = book()[&a].staged.size() < kDefaultRowLockEscalation;
         std::error_code ec;
         std::string why;
-        if (first ? interrupted_commit_waits(a, &why)
-                  : interrupted_commit_refuses(a, fs::exists(a.filename() + ".tbj", ec), &why)) {
+        if (scan ? interrupted_commit_waits(a, &why)
+                 : interrupted_commit_refuses(a, fs::exists(a.filename() + ".tbj", ec), &why)) {
             if (err) *err = why;
             t = refusal_is_busy(why) ? StageLockResult::Busy : StageLockResult::Refused;
         }

@@ -530,6 +530,19 @@ int main() {
         check("the same after USE", false);
         spew(t.dbf.string() + ".tbj2", "TBJ1 T\n" + change(1, "X") + "C 1\n");
         check("the second writer's log", true);
+        {   // Also for a program that has a row staged since before that log.
+            const auto me = xbase::locks::current_owner();
+            const auto staged = [&](std::uint64_t recno) {
+                return xbase::locks::try_lock_record_staged(a, recno, me) == xbase::locks::StageLockResult::Locked;
+            };
+            const fs::path log2 = t.dbf.string() + ".tbj2", away = t.dbf.string() + ".away";
+            fs::rename(log2, away);
+            const bool first = staged(1);
+            fs::rename(away, log2);
+            ++g_cases;
+            if (!first || staged(2)) { ++g_failures; std::cout << "FAIL  a row staged after the second writer's log\n"; }
+            (void)xbase::locks::release_staged_records(a, me);
+        }
         fs::remove(t.dbf.string() + ".tbj2");
         fs::remove(t.dbf.string() + ".tbj");
 
@@ -621,6 +634,6 @@ int main() {
     std::error_code ec;
     fs::remove_all(dir, ec);
     std::cout << g_cases << " cases, " << g_failures << " failed\n";
-    if (g_cases != 116) { std::cout << "FAIL: 116 cases were expected\n"; return 1; }
+    if (g_cases != 117) { std::cout << "FAIL: 117 cases were expected\n"; return 1; }
     return g_failures == 0 ? 0 : 1;
 }

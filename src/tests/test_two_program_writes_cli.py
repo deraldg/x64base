@@ -37,7 +37,7 @@ class Program:
     def __init__(self, engine, folder, table="LU", **more):
         self.process = subprocess.Popen([engine], cwd=DATA, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **more)
-        self.count = 0
+        self.count, self.folder = 0, Path(folder)
         slots = [f"SET PATH {slot} {Path(folder).as_posix()}/{sub}"
                  for slot, sub in (("DBF", "dbf"), ("INDEXES", "indexes"), ("LMDB", "lmdb"))]
         self.say(*slots, "SELECT 1", *([f"USE {table}", "GO 1"] if table else []))
@@ -352,13 +352,36 @@ def own_use(two, open_again):
     return "" if "ROW    520" in said else said
 
 
+def other_machine(two, open_again):
+    """Nobody here can tell that a program of another machine or container is dead: all its locks stay, and protect its
+    records, until a person who knows deletes them. The next USE finishes its COMMIT then."""
+    folder = two.folder / "dbf"
+    two.say("ROLLBACK", "TABLE OFF")
+    mine = [p for p in folder.glob("LU.dbf*.lock*")]
+    for p in mine:
+        p.write_text(re.sub(r"(?m)^hostid=.*", "hostid=elsewhere", p.read_text()))
+    open_again()
+    for lines in (["GO 4", "REPLACE A WITH 7"], ["GO 1103", "DELETE"], ["APPEND"], ["TABLE ON", "GO 1102", "REPLACE A WITH 7"]):
+        if not re.search("locked|0 deleted", said := two.say(*lines)):
+            return f"{lines}: {said}"
+    two.say("ROLLBACK", "TABLE OFF")
+    for p in mine:
+        p.unlink(missing_ok=True)
+    if WAITS not in (said := two.say("GO 1103", "REPLACE A WITH 7")):
+        return said
+    open_again()
+    said = two.say("GO 1103", "REPLACE A WITH A + 500", '? "ROW " + STR(A,6)')
+    return "" if "ROW    520" in said else said
+
+
 def main():
     engine = str(Path(sys.argv[1]).resolve())
     cases = [(name, row_case, args) for name, *args in ROWS]
     cases += [("TABLE ON: " + name, lock_case, args) for name, *args in LOCKS]
     cases += [("a COMMIT killed halfway: " + name, killed_case, [script]) for name, script in
               (("no writes until USE", refused_until_use), ("waiting changes are kept", waiting_changes),
-               ("USE where the table is open already", own_use))]
+               ("USE where the table is open already", own_use),
+               ("a program of another machine", other_machine))]
     if "--rows-only" not in sys.argv:
         cases += [("CNX: " + name, index_case, args) for name, *args in INDEX]
     failed = 0

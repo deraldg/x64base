@@ -142,6 +142,19 @@ Codex's second look (thread 1564, #3576) found four places where that did not ho
   written. It is cut off and ignored now. If recovery itself cannot write that list, the table stays closed to writers.
 - **A field number such as `1x`** was read as 1. It now counts as damaged.
 
+Grok's review (#3620) asked two more things:
+
+- **A program of another container or machine that dies in COMMIT.** Nobody here can tell that it is dead, so `USE` takes
+  its log for a live program's. Its record and table locks cannot be told dead either, so they stay and go on protecting
+  every record its log names: writing is refused ("held by", "held from host"), reading works. Tried with a program killed
+  in its own Linux PID namespace. To clear it: open the table with `USE` where the program ran, or, when it is certain
+  that it is gone, delete ALL its lock files together, `<table>.dbf.lock*` and `<table>.dbf.tbj*.lock`, never the
+  `.tbj`, and open the table with `USE`. Deleting only the record locks would take the protection away. A lock of a Linux
+  container is also cleared by itself after that machine has started again.
+- **A later record under TABLE ON** looked only for the usual log, not for a second writer's (`.tbj2`). Nothing wrong could
+  be written, because COMMIT looks for all of them, but the refusal came late. Each record looks for all of them now, up
+  to 100 waiting records (the usual SET LOCKESCALATE limit). Past that, with the limit raised or off, COMMIT still does.
+
 Not changed: a log of an older build (before TBJ6) that names a record the table does not have is kept, and every later
 `USE` writes its other records again.
 
