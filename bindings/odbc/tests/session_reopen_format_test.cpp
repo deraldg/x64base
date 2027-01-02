@@ -43,14 +43,29 @@ static void make_x64(const fs::path& root) {
             {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0, "", true}},
             xbase::dbf_create::Flavor::X64, error)) throw std::runtime_error(error);
 }
-// Replace every file of the table vfpmemo in `root` with the VFP table of `src`.
+// Write `data` over the file at `p` in place. The session keeps the table it
+// wrote open, and on Windows an open file cannot be deleted, so the file is
+// rewritten, not removed and copied.
+static void overwrite(const fs::path& p, const std::string& data) {
+    std::ofstream out(p, std::ios::binary | std::ios::trunc);
+    if (!out) throw std::runtime_error("cannot rewrite " + p.string());
+    out.write(data.data(), static_cast<std::streamsize>(data.size()));
+    if (!out) throw std::runtime_error("cannot write " + p.string());
+}
+// Replace the table vfpmemo in `root` by the VFP table of `src`: the .dbf is
+// rewritten in place, the VFP .fpt is written, and the x64 memo file is left
+// as it is.
 static void swap_to_vfp(const fs::path& root, const fs::path& src) {
-    for (auto& p : fs::directory_iterator(root)) {
-        const auto n = p.path().filename().string();
-        if (n.rfind("vfpmemo", 0) == 0) fs::remove(p.path());
-    }
-    fs::copy_file(src / "vfpmemo.dbf", root / "vfpmemo.dbf");
-    fs::copy_file(src / "vfpmemo.fpt", root / "vfpmemo.fpt");
+    overwrite(root / "vfpmemo.dbf", sql_bytes(src / "vfpmemo.dbf"));
+    overwrite(root / "vfpmemo.fpt", sql_bytes(src / "vfpmemo.fpt"));
+}
+// Put an x64 table vfpmemo with one row (ID 1) in place of the VFP table.
+static void swap_to_x64(const fs::path& root) {
+    fs::remove(root / "vfpmemo.fpt");
+    make_x64(root);
+    xbase::DbArea a; a.open((root / "vfpmemo.dbf").string());
+    if (!(a.appendBlank() && a.set(1, "1") && a.writeCurrent())) throw std::runtime_error("x64 row");
+    a.close();
 }
 static bool unchanged(const fs::path& root, const std::string& dbf, const std::string& fpt) {
     return dbf == sql_bytes(root / "vfpmemo.dbf") && fpt == sql_bytes(root / "vfpmemo.fpt");
@@ -95,16 +110,7 @@ int main() {
             check(mode + ": cached table replaced by VFP: files unchanged", unchanged(dir, dbf, fpt));
 
             // Put the x64 table back: the same session writes it again.
-            for (auto& p : fs::directory_iterator(dir)) {
-                const auto n = p.path().filename().string();
-                if (n.rfind("vfpmemo", 0) == 0) fs::remove(p.path());
-            }
-            make_x64(dir);
-            {
-                xbase::DbArea a; a.open((dir / "vfpmemo.dbf").string());
-                if (!(a.appendBlank() && a.set(1, "1") && a.writeCurrent())) throw std::runtime_error("x64 row");
-                a.close();
-            }
+            swap_to_x64(dir);
             check(mode + ": x64 table put back: DELETE works again", run(s, "DELETE FROM vfpmemo WHERE ID = 1").rfind("1", 0) == 0);
             if (manual) s.end_transaction(true);
         }
