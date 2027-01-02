@@ -28,6 +28,7 @@ namespace dottalk::dot {
 struct TableLayout {
     std::string table;
     std::vector<std::string> columns;   // upper case
+    std::string types;                  // the letter of each column
     std::vector<std::size_t> keys;      // places in `columns`, in key order
 };
 using LayoutRef = std::shared_ptr<const TableLayout>;
@@ -43,6 +44,7 @@ public:
     void join_if_new();   // a row that the open transaction will add
     Value* field(const std::string& name);   // null: no such field
     void set(const std::string& name, Value v);
+    Value memo(const std::string& name);
     void save();
     void remove();
     void committed(const std::vector<dottalk::rowkeys::MintedRow>& added) override;
@@ -68,6 +70,7 @@ private:
 
     void take(const TupleColumns& columns, TupleRow row);
     void insert();
+    std::string stored(std::size_t i) const;
     void join();
     void read_again();
     std::string where() const;

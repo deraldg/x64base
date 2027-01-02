@@ -54,6 +54,24 @@ bool visit(std::uint64_t handle, Entered& out);
 // Ends a visit: back to the workspace, folders and work area of before.
 void go_back(const Entered& entered);
 
+// ---- minidbs (DL119 to DL124) ---------------------------------------------------
+// A payload is a MINIDB container: the tables, indexes, memos and rules of a
+// workspace. Each of these gives the reason in `why` when it returns false.
+
+// Packs the tables of the current workspace. With a name, the payload is also saved in
+// the workspace catalog, as WORKSPACE SAVE <name> MEMO MINIDB does.
+bool seal(const std::string* name, std::string& payload, std::string& why);
+bool fetch_minidb(const std::string& name, std::string& payload, std::string& why);   // from the catalog
+
+// Opens it in the current workspace, which enter() has just made. It lives in memory
+// of its own until leave(), and its folders are the folders of the workspace.
+bool open_minidb(const std::string& payload, std::string& why);
+
+// Writes the tables, memos and rules of the current workspace to a folder on disk. One
+// file that is there already refuses it all. `detail`: the folder, that file, or why.
+enum class Written { Yes, Exists, Failed };
+Written write_back(const std::string& folder, std::string& detail);
+
 // Closes its tables, forgets it, and goes back to the workspace, folders and work
 // area of before.
 void leave(const Entered& entered);

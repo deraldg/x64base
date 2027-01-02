@@ -1,0 +1,8 @@
+* Builds ORF_App_Words.dbf, the Oregon Rain Forest app's own words in each language, from
+* the two files beside it: the schema and the rows.
+* Run from the data root after changing either one:
+*   DOTSCRIPT systems/oregon_rain_forest/app/words/orf_app_words.dts
+* The app reads its own copy (data/dbf), so start it once with -Reset, or copy
+* the table there, to see changed words. What the columns mean:
+* dottalkpp/data/apps/README.md, "Language: the app's own words".
+DDL CREATE DBF X64 ../systems/oregon_rain_forest/app/words/ORF_App_Words.dbf FROM ../systems/oregon_rain_forest/app/words/ORF_App_Words.schema.json OVERWRITE SEED CSV ../systems/oregon_rain_forest/app/words/ORF_App_Words.csv

@@ -1,0 +1,8 @@
+* Builds CASCADE_App_Words.dbf, the Cascade app's own words in each language, from
+* the two files beside it: the schema and the rows.
+* Run from the data root after changing either one:
+*   DOTSCRIPT systems/cascade_erp/app/words/cascade_app_words.dts
+* The app reads its own copy (data/dbf), so start it once with -Reset, or copy
+* the table there, to see changed words. What the columns mean:
+* dottalkpp/data/apps/README.md, "Language: the app's own words".
+DDL CREATE DBF X64 ../systems/cascade_erp/app/words/CASCADE_App_Words.dbf FROM ../systems/cascade_erp/app/words/CASCADE_App_Words.schema.json OVERWRITE SEED CSV ../systems/cascade_erp/app/words/CASCADE_App_Words.csv
