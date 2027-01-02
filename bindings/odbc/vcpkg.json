@@ -1,6 +1,6 @@
 {
   "name": "x64base-odbc",
-  "version-string": "0.3.16",
+  "version-string": "0.3.17",
   "description": "x64base ODBC driver. Only the lmdb flavor asks for anything: a static LMDB.",
   "$comment": "The baseline and the LMDB version are those of the root vcpkg.json; keep them the same. LMDB 1.0 uses another data format and cannot open the indexes DotTalk++ makes.",
   "builtin-baseline": "5cca5127f1c040e2e55a7d53ad0efa68cb6e461c",
