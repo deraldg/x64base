@@ -1,0 +1,13 @@
+id: proof.lab.cs101_case
+label: CASE in an SQL query prints what HELP /ED EX_CASE says
+state: runtime_observed
+source: labtalk/proofs/runs/20270102_cs101_case_cloud.txt
+item_id: src/tests/test_cs101_examples_cli.py
+return_code: 0
+related:
+- include/edref.hpp
+- dottalkpp/data/scripts/cs101/sql_case.dts
+- labtalk/CS101_TOPIC_MAP_v0.md
+notes: 'Linux cloud container, 2027-01-02 UTC. The output equalled the "You should see" block, and SQLite gave
+  the same rows for the same three queries. One changed limit made the test fail. NOT covered: Windows, and
+  whether anyone learns from it.'
