@@ -17,7 +17,7 @@ row_changed,4,run,,,DL63,Save refuses a row that someone else changed after it w
 field_clash,4,run,,,DL61,A member may not hide a field of the table
 inherit,4,run,,,DL54 DL55 DL56 DL58,"One parent, a replaced method, SUPER, INIT and DATA"
 campus,4,run,,,DL71 DL72 DL73 DL74,"A workspace class, and what happens to it after ENDUSING"
-bicycle,5,run,,,DL77 DL79 DL82,"The six-part bicycle costs 60, by recursion and by WALK"
+computer,5,run,,,DL77 DL79 DL82,"The six-part computer costs 60, by recursion and by WALK"
 shared_part,5,run,,,DL78 DL80 DL84,A bolt used in two places is visited twice: (2 + 3) bolts at 4 is 20
 tree_loop,5,run,,,DL81,"A loop in the data is an error, and NOCYCLE marks where it was cut"
 tree_depth,5,run,,1,DL83,"A walk deeper than the limit says so; the model runs it with a limit of 1, the engine with its own limit and a deeper table"

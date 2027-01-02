@@ -1,0 +1,15 @@
+60
+Computer PC
+  Board PC/BOARD
+    Chip PC/BOARD/CHIP
+  Case PC/CASE
+    Fans PC/CASE/FAN
+    Light PC/CASE/LIGHT
+60
+Computer
+Board
+Case
+Chip
+Fans
+Light
+0 .T. Fans

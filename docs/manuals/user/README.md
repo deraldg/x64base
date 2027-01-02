@@ -22,6 +22,13 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
 - [Data dictionary and metadata recipe book](../../datadict/DDICT_METADATA_RECIPE_BOOK_V1.md) -- builds, native long-name regression, catalog reports, candidate generation and reviewed updates.
 - [SQLsel: typed SQL over x64base work areas](sqlsel.md) -- queries, joins,
   sets, aggregates, subqueries, DML, transactions, and safety boundaries.
+- [Learn Dot](dot.md) -- the programming language of x64base from the first line:
+  variables, functions, errors, queries, rows as objects, classes, transactions,
+  trees and workspaces.
+- [The Dot Language Guide](dot-language-guide.md) -- every part of Dot explained in
+  full for people who write real programs, with an example and the errors of each.
+- [Dot quick reference](dot-quick-reference.md) -- all of Dot on one page: every
+  statement, operator, built-in function, limit and error.
 - [ODBC write mode](odbc.md) -- reading and writing x64base tables from Excel,
   .NET or any ODBC client: connecting, values, transactions, other users,
   indexes, crash recovery, and what is refused (experimental, 2026-12).
@@ -86,5 +93,6 @@ Proof scripts and their console captures are in [proofs/](proofs/README.md).
 | Reading your courses from Moodle and Canvas | M4 | proven on Linux with fake data; CANVAS also on Windows (WinHTTP, DPAPI, 2026-12-19); in the manual build (manifest part user-lms-connectors, 2026-12-18); owed: a MOODLE Windows run |
 | Reading your Microsoft calendar, mail and files (M365) | M3 | every command proven on Linux against a pretend server; owed: Windows runs of the browser sign-in and of `LIST ... INTO` |
 | Putting an app's dates on your Google Calendar (GOOGLE) | M2 | every command run on Linux against a stand-in server; owed: one run against Google, on Windows |
+| Learn Dot, The Dot Language Guide, Dot quick reference | M4 | every example run on Linux, and again by ctest `dottalkpp_dot_manual_cli_test` on each build with Dot; owed: a reader's first try on Windows |
 | BBS (boards and posts) | M4 | owner run landed 2026-12-07; REPLY not proven; remove OI-052/OI-055 notes when fixed; teach CLOSE after OI-056 |
 | TALK on an Android phone | M3 | runtime-proven on one phone 2026-12-22 (proof capture in proofs/); owed: a scripted proof run and a second device |

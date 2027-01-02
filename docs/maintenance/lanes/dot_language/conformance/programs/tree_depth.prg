@@ -13,7 +13,7 @@ ENDCLASS
 
 LOCAL seen = 0
 TRY
-    WALK p FROM Part.Find("BIKE")
+    WALK p FROM Part.Find("PC")
         seen = seen + 1
     ENDWALK
 CATCH err

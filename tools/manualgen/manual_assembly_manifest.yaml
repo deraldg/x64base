@@ -286,6 +286,48 @@ parts:
     proof_label: runtime-evidenced
     status: exists
 
+  - id: user-dot
+    order: 50.1   # between its neighbours; the parts below keep their numbers
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Learn Dot"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/dot.md
+    source_file: docs/manuals/user/dot.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-dot-language-guide
+    order: 50.15   # between its neighbours; the parts below keep their numbers
+    kind: article
+    class: maintained
+    direction: authored
+    title: "The Dot Language Guide"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/dot-language-guide.md
+    source_file: docs/manuals/user/dot-language-guide.md
+    proof_label: runtime-evidenced
+    status: exists
+
+  - id: user-dot-quick-reference
+    order: 50.2   # between its neighbours; the parts below keep their numbers
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Dot Quick Reference"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/dot-quick-reference.md
+    source_file: docs/manuals/user/dot-quick-reference.md
+    proof_label: runtime-evidenced
+    status: exists
+
   - id: user-odbc
     order: 51
     kind: article
