@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 import pathlib
 import queue
 import threading
@@ -82,45 +84,64 @@ def _quote_command_path(path: pathlib.Path) -> str:
     return text
 
 
-SHELL_SHORTCUTS = {
-    "H": "HELP",
-    "FH": "FOXHELP",
-    "CH": "CMDHELP",
-    "COMMANDSHELP": "CMDHELP",
-    "CHK": "CMDHELPCHK",
-    "PS": "PSHELL",
-    "BT": "BROWSETUI",
-    "BTV": "TVISION",
-    "LU": "LMDB_UTIL",
-    "REPEAT": "ECHO",
-    "!": "BANG",
-    "?": "FORMULA",
-    "UNDELETE": "RECALL",
-    "EXACT": "SETCASE",
-    "SET_RELATION": "SET RELATION",
-    "TUP": "TUPLE",
-    "TABLES": "TABLE_BUFFER",
-    "TABLE": "TABLE_BUFFER",
-    "DO": "DOTSCRIPT",
-    "RUN": "DOTSCRIPT",
-    "TESTRUN": "TEST",
-    "TR": "TEST",
-    "SL": "SMARTLIST",
-    "EL": "ENDLOOP",
-    "LL": "LIST_LMDB",
-    "WH": "SQL",
-    "SM": "SMARTBROWSE",
-    "SMART": "SMARTBROWSE",
-    "SB": "SIMPLEBROWSE",
-    "WS": "SIMPLEBROWSE",
-    "SMARTLISTFOR": "SMARTLIST",
-    "SLFOR": "SMARTLIST",
-    "SEL": "SELECT",
-    "BOOL": "BOOLEAN",
-    "EVAL": "EVALUATE",
-    "S": "SELECT",
-    "DESC": "DESCEND",
-}
+# The engine's ShortcutResolver is the only source of command shortcuts (AIF-222).
+ENGINE_SHORTCUTS_SOURCE = gui_repo_root() / "src" / "cli" / "shortcut_resolver.hpp"
+
+
+def _load_shell_shortcuts(path: pathlib.Path = ENGINE_SHORTCUTS_SOURCE) -> dict[str, str]:
+    source = path.read_text(encoding="utf-8")
+    # Keep quoted strings intact while removing C++ comments.
+    token = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/|[{},=;:]|[A-Za-z_]\w*|\s+|.', re.S)
+    tokens = [
+        m.group(0) for m in token.finditer(source)
+        if not m.group(0).isspace()
+        and not m.group(0).startswith("//")
+        and not m.group(0).startswith("/*")
+    ]
+    marker = None
+    for i in range(len(tokens) - 2):
+        if tokens[i] == "ShortcutResolver" and tokens[i + 1] == ":" and tokens[i + 2] == ":":
+            if i + 3 < len(tokens) and tokens[i + 3] == "get_map":
+                marker = i
+                break
+    if marker is None:
+        raise ValueError(f"{path}: could not find ShortcutResolver::get_map")
+    start = None
+    for i in range(marker, len(tokens) - 2):
+        if tokens[i:i + 3] == ["map", "=", "{"]:
+            start = i + 3
+            break
+    if start is None:
+        raise ValueError(f"{path}: could not find the shortcut map")
+
+    shortcuts: dict[str, str] = {}
+    i = start
+    while i < len(tokens) and tokens[i] != "}":
+        entry = tokens[i:i + 5]
+        if (len(entry) != 5 or entry[0] != "{" or entry[2] != ","
+                or entry[4] != "}" or not entry[1].startswith('"')
+                or not entry[3].startswith('"')):
+            raise ValueError(f"{path}: unexpected shortcut entry: {' '.join(entry)}")
+        try:
+            key, value = json.loads(entry[1]), json.loads(entry[3])
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path}: unsupported shortcut string") from exc
+        if not key or not value:
+            raise ValueError(f"{path}: empty shortcut or target")
+        if key in shortcuts:
+            raise ValueError(f"{path}: duplicate shortcut {key}")
+        shortcuts[key] = value
+        i += 5
+        if i < len(tokens) and tokens[i] == ",":
+            i += 1
+        elif i >= len(tokens) or tokens[i] != "}":
+            raise ValueError(f"{path}: expected a comma between shortcut entries")
+    if i >= len(tokens) or not shortcuts:
+        raise ValueError(f"{path}: shortcut map is missing or empty")
+    return shortcuts
+
+
+SHELL_SHORTCUTS = _load_shell_shortcuts()
 
 
 def _resolve_shell_shortcut(command: str) -> str:
