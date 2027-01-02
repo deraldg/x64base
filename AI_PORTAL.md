@@ -893,11 +893,11 @@ In order:
 3. **Production:** only when the owner says the site is good and is satisfied with it.
    The dev -> prod rule below governs that publish and every later one.
 
-Not decided yet, so ask the owner and do not guess: when the move happens, and
-how (one reviewed pull request from the sandbox into the site branch, or a swap
-of folder and branch). `Publish-Site.ps1` and the site's own publish check
-accept only the site branch in `D:\dev\x64base-site`; a swap would have to
-change both.
+**How the move is made (owner, 2027-01-01 PT: "that is fine", to this
+recommendation):** one reviewed pull request from `sandbox/site-streamline` into
+the site branch, then a pull in `D:\dev\x64base-site`. No folder or branch is
+renamed, so `Publish-Site.ps1` and the site's own publish check keep working.
+The move happens when the owner merges that pull request.
 
 **Website dev -> prod (owner rule 2026-12-14: "dev->prod not the other way
 around").** The dev folder is `D:\dev\x64base-site` on its site branch (see

@@ -32,10 +32,6 @@ publication_check:
 private:
   - portal/overview
   - portal/schemas
-  # Sandbox-only routes of the site redesign (AIF-214, branch
-  # sandbox/site-streamline). They are removed at cutover and are never published.
-  # The comparison page and the kept old cover were removed 2026-12-29 (owner).
-  - sandbox/cover
 # Pages written as CODE (app/**/page.tsx with no [dynamic] segment), not as MDX.
 # Added 2026-12-10 on owner approval: the inventory used to walk content/**/*.mdx
 # only, so these routes had no class and no matrix row, and /news went three
@@ -72,6 +68,13 @@ generated_routes:
     source: "labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv)"
     stale_trigger: "a re-measure changes schema_catalog_v1.json (re-derive the site artifact)"
     params: {artifact: public/artifacts/schema-catalog-v1.json, list: families, key: slug}
+  # The door pages of the redesigned site (AIF-214): one per door of the list.
+  - template: "explore/[door]"
+    class: generated
+    generator: "site:app/explore/[door]/page.tsx; site:lib/site-map.ts"
+    source: "site:config/site-map.json (the one list of doors, shelves and pages)"
+    stale_trigger: "a door, a shelf or a page's place changes in config/site-map.json"
+    params: {artifact: config/site-map.json, list: doors, key: id}
 # Generated HTML staged into the site's public/ tree (not MDX, not page.tsx), so
 # neither inventory above sees them. Added 2026-12-10 on owner request: the /AI/
 # portal report went from 2026-08-13 to 2026-12-10 unrefreshed while 77 lanes

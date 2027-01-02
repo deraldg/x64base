@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1676 (269 pages, 1407 sections).
+Rows: 1722 (281 pages, 1441 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 696 | 508 | 370 |
+| dynamic | 729 | 516 | 375 |
 
 ## Pages
 
@@ -69,7 +69,7 @@ Rows: 1676 (269 pages, 1407 sections).
 | [docs/dottalk/communications](https://x64base.com/docs/dottalk/communications/) | derived | dynamic | ai | 7 | contract: docs/manuals/developer/dev/dev-53-communications.md, labtalk/ai_portal/AI_HOSTED_BOOTSTRAP_V1.md, tools/bbs/relay_outside_ai.py, tools/bbs/copilot_inbox_bridge.py |
 | [docs/dottalk/curriculum](https://x64base.com/docs/dottalk/curriculum/) | maintained | dynamic | manual | 9 | labtalk/lessons/README.md; labtalk/registries/lessons.yaml |
 | [docs/dottalk/data-mutators](https://x64base.com/docs/dottalk/data-mutators/) | derived | dynamic | ai | 7 | REPLACE/CALC/COMMIT/buffer source |
-| [docs/dottalk/dotscript-language-guide](https://x64base.com/docs/dottalk/dotscript-language-guide/) | derived | dynamic | ai | 15 | DotScript command/HELP source |
+| [docs/dottalk/dotscript-language-guide](https://x64base.com/docs/dottalk/dotscript-language-guide/) | derived | dynamic | ai | 19 | DotScript command/HELP source |
 | [docs/dottalk/examples](https://x64base.com/docs/dottalk/examples/) | maintained | dynamic | manual | 5 | docs/manuals/user/core-commands.md |
 | [docs/dottalk/function-catalog](https://x64base.com/docs/dottalk/function-catalog/) | generated | dynamic | automatic | 2 | generator: tools/fullstack_docs/command_catalog_sync.py; function_catalog.cpp + fn_student_text_autoreg.cpp |
 | [docs/dottalk/language-guide](https://x64base.com/docs/dottalk/language-guide/) | maintained | dynamic | manual | 3 | src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md |
@@ -124,7 +124,7 @@ Rows: 1676 (269 pages, 1407 sections).
 | [docs/getting-started/user-manual](https://x64base.com/docs/getting-started/user-manual/) | derived | dynamic | ai | 2 | contract: docs/manuals/user |
 | [docs/getting-started/where-it-runs](https://x64base.com/docs/getting-started/where-it-runs/) | maintained | dynamic | manual | 6 | docs/maintenance/X64BASE_BUILD_MATRIX_V1.md; docs/manuals/user/install.md; docs/manuals/user/talk-on-android.md |
 | [docs/labtalk/academic-positioning](https://x64base.com/docs/labtalk/academic-positioning/) | maintained | dynamic | manual | 15 | docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md |
-| [docs/labtalk/academic-start](https://x64base.com/docs/labtalk/academic-start/) | maintained | dynamic | manual | 6 | docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md |
+| [docs/labtalk/academic-start](https://x64base.com/docs/labtalk/academic-start/) | maintained | dynamic | manual | 7 | docs/maintenance/SESSION_CLOSEOUT_WEBSITE_ACADEMIC_CREDIBILITY_2026-08-03.md |
 | [docs/labtalk/agent-sync](https://x64base.com/docs/labtalk/agent-sync/) | maintained_current | dynamic | manual | 10 | site:public/artifacts/documentation-progress-v1.json |
 | [docs/labtalk/ai-portal-schemas](https://x64base.com/docs/labtalk/ai-portal-schemas/) | maintained | dynamic | manual | 6 | site:public/artifacts/documentation-progress-v1.json |
 | [docs/labtalk/ai-portal](https://x64base.com/docs/labtalk/ai-portal/) | maintained | dynamic | manual | 19 | site:public/artifacts/documentation-progress-v1.json |
@@ -137,6 +137,9 @@ Rows: 1676 (269 pages, 1407 sections).
 | [docs/labtalk/cases-storyboard/the-rules-move-in](https://x64base.com/docs/labtalk/cases-storyboard/the-rules-move-in/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-cases-storyboard.mjs; labtalk/lessons/student/the_rules_move_in_v0.md |
 | [docs/labtalk/cases-storyboard/two-clerks-one-soldier](https://x64base.com/docs/labtalk/cases-storyboard/two-clerks-one-soldier/) | derived | dynamic | automatic | 14 | generator: site:scripts/sync-cases-storyboard.mjs; labtalk/lessons/student/two_clerks_one_soldier_v0.md |
 | [docs/labtalk/cases-storyboard](https://x64base.com/docs/labtalk/cases-storyboard/) | maintained | dynamic | manual | 8 | LABTALK_SOURCE_TO_CASE_INVENTORY_V1.md; LABTALK_CASE_REVIEW_V2.md |
+| [docs/labtalk/concepts/data-flow-diagrams](https://x64base.com/docs/labtalk/concepts/data-flow-diagrams/) | maintained | dynamic | manual | 7 | dottalkpp/data/scripts/cs101/stacks.dts; labtalk/diagrams/concept_dfd_first_query_v1.mmd; labtalk/diagrams/concept_dfd_plates_context_v1.mmd; labtalk/diagrams/concept_dfd_plates_v1.mmd; labtalk/diagrams/help_message_selfdoc_level1_dfd_v1.mmd |
+| [docs/labtalk/concepts/decisions](https://x64base.com/docs/labtalk/concepts/decisions/) | maintained | dynamic | manual | 8 | include/edref.hpp; dottalkpp/data/scripts/cs101/decisions.dts; dottalkpp/data/scripts/cs101/sql_case.dts; src/tests/test_cs101_examples_cli.py; labtalk/diagrams/concept_decision_grades_v1.mmd |
+| [docs/labtalk/concepts/loops](https://x64base.com/docs/labtalk/concepts/loops/) | maintained | dynamic | manual | 9 | include/edref.hpp; dottalkpp/data/scripts/cs101/loops.dts; src/tests/test_cs101_examples_cli.py; labtalk/diagrams/concept_loop_sum_v1.mmd |
 | [docs/labtalk/current-work](https://x64base.com/docs/labtalk/current-work/) | maintained_current | dynamic | automatic | 7 | generator: site:scripts/derive-dev-queue-authority.mjs; coordination/DEV_QUEUE.csv + labtalk/registries/projects.yaml; site:public/artifacts/documentation-progress-v1.json |
 | [docs/labtalk/database-evolution](https://x64base.com/docs/labtalk/database-evolution/) | maintained | dynamic | manual | 7 | labtalk/diagrams/laboratory_campus_evolution_spine_v3.mmd; labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md |
 | [docs/labtalk/education-features](https://x64base.com/docs/labtalk/education-features/) | maintained | dynamic | manual | 7 | docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md; src/cli/cmd_idx.cpp; src/cli/cmd_reindex.cpp; src/cli/cmd_scx.cpp; src/cli/cmd_sort.cpp; src/cli/pre_poll.cpp; src/cli/shell_commands.cpp; src/edu/edu_ascii_table.cpp; src/edu/edu_six.cpp; src/edu/edu_snx.cpp; src/ext/cmd/cmd_student_hello.cpp; src/ext/fn/fn_student_text_autoreg.cpp |
@@ -212,8 +215,9 @@ Rows: 1676 (269 pages, 1407 sections).
 | [news/press-releases/manual-publication-refresh](https://x64base.com/news/press-releases/manual-publication-refresh/) | static | static | manual | 0 |  |
 | [news/press-releases/open-architecture-doctrine-published](https://x64base.com/news/press-releases/open-architecture-doctrine-published/) | static | static | manual | 0 |  |
 | [news/press-releases/version-0-1](https://x64base.com/news/press-releases/version-0-1/) | static | static | manual | 0 |  |
+| [products/application-map](https://x64base.com/products/application-map/) | maintained | dynamic | manual | 4 | site:config/application-map.json; docs/manuals/developer/dev/dev-04-architecture-overview.md |
 | [products/arctictalk](https://x64base.com/products/arctictalk/) | derived | dynamic | ai | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
-| [products/dotscript](https://x64base.com/products/dotscript/) | derived | dynamic | ai | 4 | docs/manuals/developer/dev/dev-06-dotscript.md |
+| [products/dotscript](https://x64base.com/products/dotscript/) | derived | dynamic | ai | 5 | docs/manuals/developer/dev/dev-06-dotscript.md |
 | [products/dottalk](https://x64base.com/products/dottalk/) | derived | dynamic | ai | 5 | src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md |
 | [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 13 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [products/memotalk](https://x64base.com/products/memotalk/) | derived | dynamic | ai | 6 | src/memo; include/dottalk/minidb.hpp; src/memo/memo_zoo.cpp |
@@ -284,6 +288,14 @@ Rows: 1676 (269 pages, 1407 sections).
 | [schemas/catalog-local-ai](https://x64base.com/schemas/catalog-local-ai/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/catalog-per-database](https://x64base.com/schemas/catalog-per-database/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/catalog-workspace-catalog](https://x64base.com/schemas/catalog-workspace-catalog/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
+| [explore/start](https://x64base.com/explore/start/) | generated | dynamic | automatic | 0 | generator: site:app/explore/[door]/page.tsx; site:lib/site-map.ts; site:config/site-map.json (the one list of doors, shelves and pages) |
+| [explore/engine](https://x64base.com/explore/engine/) | generated | dynamic | automatic | 0 | generator: site:app/explore/[door]/page.tsx; site:lib/site-map.ts; site:config/site-map.json (the one list of doors, shelves and pages) |
+| [explore/dottalk](https://x64base.com/explore/dottalk/) | generated | dynamic | automatic | 0 | generator: site:app/explore/[door]/page.tsx; site:lib/site-map.ts; site:config/site-map.json (the one list of doors, shelves and pages) |
+| [explore/suite](https://x64base.com/explore/suite/) | generated | dynamic | automatic | 0 | generator: site:app/explore/[door]/page.tsx; site:lib/site-map.ts; site:config/site-map.json (the one list of doors, shelves and pages) |
+| [explore/proof](https://x64base.com/explore/proof/) | generated | dynamic | automatic | 0 | generator: site:app/explore/[door]/page.tsx; site:lib/site-map.ts; site:config/site-map.json (the one list of doors, shelves and pages) |
+| [explore/campus](https://x64base.com/explore/campus/) | generated | dynamic | automatic | 0 | generator: site:app/explore/[door]/page.tsx; site:lib/site-map.ts; site:config/site-map.json (the one list of doors, shelves and pages) |
+| [explore/build](https://x64base.com/explore/build/) | generated | dynamic | automatic | 0 | generator: site:app/explore/[door]/page.tsx; site:lib/site-map.ts; site:config/site-map.json (the one list of doors, shelves and pages) |
+| [explore/reference](https://x64base.com/explore/reference/) | generated | dynamic | automatic | 0 | generator: site:app/explore/[door]/page.tsx; site:lib/site-map.ts; site:config/site-map.json (the one list of doors, shelves and pages) |
 | [AI/AI_PORTAL_REPORT.html](https://x64base.com/AI/AI_PORTAL_REPORT.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md; labtalk/registries/{ai_runs,proofs}.yaml; dottalkpp/data/metadata/bbs |
 | [AI/BBS_BOARDS_REPORT.html](https://x64base.com/AI/BBS_BOARDS_REPORT.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; dottalkpp/data/metadata/bbs |
 | [AI/PROCESS_DIAGRAMS.html](https://x64base.com/AI/PROCESS_DIAGRAMS.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; tools/reports/build_reports.py |
@@ -637,6 +649,10 @@ inherited value is not repeated here.
 | [docs/dottalk/dotscript-language-guide -- Script shape](https://x64base.com/docs/dottalk/dotscript-language-guide/#script-shape) |  |  |  |  |
 | [docs/dottalk/dotscript-language-guide -- Variables](https://x64base.com/docs/dottalk/dotscript-language-guide/#variables) |  |  |  |  |
 | [docs/dottalk/dotscript-language-guide -- DOTSCRIPT nesting](https://x64base.com/docs/dottalk/dotscript-language-guide/#dotscript-nesting) |  |  |  |  |
+| [docs/dottalk/dotscript-language-guide -- Functions and procedures](https://x64base.com/docs/dottalk/dotscript-language-guide/#functions-and-procedures) |  |  |  |  |
+| [docs/dottalk/dotscript-language-guide -- Indexed assignment](https://x64base.com/docs/dottalk/dotscript-language-guide/#indexed-assignment) |  |  |  |  |
+| [docs/dottalk/dotscript-language-guide -- DEFFN and DEFCMD](https://x64base.com/docs/dottalk/dotscript-language-guide/#deffn-and-defcmd) |  |  |  |  |
+| [docs/dottalk/dotscript-language-guide -- Error probe and unclosed blocks](https://x64base.com/docs/dottalk/dotscript-language-guide/#error-probe-and-unclosed-blocks) |  |  |  |  |
 | [docs/dottalk/dotscript-language-guide -- Comments](https://x64base.com/docs/dottalk/dotscript-language-guide/#comments) |  |  |  |  |
 | [docs/dottalk/dotscript-language-guide -- Line continuation](https://x64base.com/docs/dottalk/dotscript-language-guide/#line-continuation) |  |  |  |  |
 | [docs/dottalk/dotscript-language-guide -- IF / ELSE / ENDIF](https://x64base.com/docs/dottalk/dotscript-language-guide/#if--else--endif) |  |  |  |  |
@@ -1080,8 +1096,9 @@ inherited value is not repeated here.
 | [docs/labtalk/academic-positioning -- Prior-Work Requirement](https://x64base.com/docs/labtalk/academic-positioning/#prior-work-requirement) |  |  |  |  |
 | [docs/labtalk/academic-positioning -- Conclusion](https://x64base.com/docs/labtalk/academic-positioning/#conclusion) |  |  |  |  |
 | [docs/labtalk/academic-start -- Status Map](https://x64base.com/docs/labtalk/academic-start/#status-map) |  |  |  |  |
-| [docs/labtalk/academic-start -- A 30-Minute Evaluation Path](https://x64base.com/docs/labtalk/academic-start/#a-30-minute-evaluation-path) |  |  |  |  |
 | [docs/labtalk/academic-start -- Central Academic Question](https://x64base.com/docs/labtalk/academic-start/#central-academic-question) |  |  |  |  |
+| [docs/labtalk/academic-start -- An Evaluation Path](https://x64base.com/docs/labtalk/academic-start/#an-evaluation-path) |  |  |  |  |
+| [docs/labtalk/academic-start -- What We Would Ask You](https://x64base.com/docs/labtalk/academic-start/#what-we-would-ask-you) |  |  |  |  |
 | [docs/labtalk/academic-start -- What Can Be Evaluated Now](https://x64base.com/docs/labtalk/academic-start/#what-can-be-evaluated-now) |  |  |  |  |
 | [docs/labtalk/academic-start -- What Still Needs Academic Work](https://x64base.com/docs/labtalk/academic-start/#what-still-needs-academic-work) |  |  |  |  |
 | [docs/labtalk/academic-start -- Collaboration Paths](https://x64base.com/docs/labtalk/academic-start/#collaboration-paths) |  |  |  |  |
@@ -1232,6 +1249,30 @@ inherited value is not repeated here.
 | [docs/labtalk/cases-storyboard -- Proof-Aware Case Pattern](https://x64base.com/docs/labtalk/cases-storyboard/#proof-aware-case-pattern) |  |  |  |  |
 | [docs/labtalk/cases-storyboard -- Where To Go Next](https://x64base.com/docs/labtalk/cases-storyboard/#where-to-go-next) |  |  |  |  |
 | [docs/labtalk/cases-storyboard -- Current Status](https://x64base.com/docs/labtalk/cases-storyboard/#current-status) |  |  |  |  |
+| [docs/labtalk/concepts/data-flow-diagrams -- Four shapes](https://x64base.com/docs/labtalk/concepts/data-flow-diagrams/#four-shapes) |  |  |  |  |
+| [docs/labtalk/concepts/data-flow-diagrams -- Read one of a script you can run](https://x64base.com/docs/labtalk/concepts/data-flow-diagrams/#read-one-of-a-script-you-can-run) |  |  |  |  |
+| [docs/labtalk/concepts/data-flow-diagrams -- Three rules that catch most mistakes](https://x64base.com/docs/labtalk/concepts/data-flow-diagrams/#three-rules-that-catch-most-mistakes) |  |  |  |  |
+| [docs/labtalk/concepts/data-flow-diagrams -- Find the mistakes in ours](https://x64base.com/docs/labtalk/concepts/data-flow-diagrams/#find-the-mistakes-in-ours) |  |  |  |  |
+| [docs/labtalk/concepts/data-flow-diagrams -- Make your own](https://x64base.com/docs/labtalk/concepts/data-flow-diagrams/#make-your-own) |  |  |  |  |
+| [docs/labtalk/concepts/data-flow-diagrams -- Where DFDs come from](https://x64base.com/docs/labtalk/concepts/data-flow-diagrams/#where-dfds-come-from) |  |  |  |  |
+| [docs/labtalk/concepts/data-flow-diagrams -- What backs this page](https://x64base.com/docs/labtalk/concepts/data-flow-diagrams/#what-backs-this-page) |  |  |  |  |
+| [docs/labtalk/concepts/decisions -- See it run](https://x64base.com/docs/labtalk/concepts/decisions/#see-it-run) |  |  |  |  |
+| [docs/labtalk/concepts/decisions -- Put the questions in the wrong order](https://x64base.com/docs/labtalk/concepts/decisions/#put-the-questions-in-the-wrong-order) |  |  |  |  |
+| [docs/labtalk/concepts/decisions -- The same choice with IF](https://x64base.com/docs/labtalk/concepts/decisions/#the-same-choice-with-if) |  |  |  |  |
+| [docs/labtalk/concepts/decisions -- Where DotTalk++ has CASE, and where it doesn't](https://x64base.com/docs/labtalk/concepts/decisions/#where-dottalk-has-case-and-where-it-doesnt) |  |  |  |  |
+| [docs/labtalk/concepts/decisions -- Run it in DotTalk++](https://x64base.com/docs/labtalk/concepts/decisions/#run-it-in-dottalk) |  |  |  |  |
+| [docs/labtalk/concepts/decisions -- Make your own](https://x64base.com/docs/labtalk/concepts/decisions/#make-your-own) |  |  |  |  |
+| [docs/labtalk/concepts/decisions -- In other languages](https://x64base.com/docs/labtalk/concepts/decisions/#in-other-languages) |  |  |  |  |
+| [docs/labtalk/concepts/decisions -- What backs this page](https://x64base.com/docs/labtalk/concepts/decisions/#what-backs-this-page) |  |  |  |  |
+| [docs/labtalk/concepts/loops -- See it run](https://x64base.com/docs/labtalk/concepts/loops/#see-it-run) |  |  |  |  |
+| [docs/labtalk/concepts/loops -- Write the loop yourself](https://x64base.com/docs/labtalk/concepts/loops/#write-the-loop-yourself) |  |  |  |  |
+| [docs/labtalk/concepts/loops -- Watch the ends](https://x64base.com/docs/labtalk/concepts/loops/#watch-the-ends) |  |  |  |  |
+| [docs/labtalk/concepts/loops -- A loop inside a loop](https://x64base.com/docs/labtalk/concepts/loops/#a-loop-inside-a-loop) |  |  |  |  |
+| [docs/labtalk/concepts/loops -- Which loop in DotTalk++](https://x64base.com/docs/labtalk/concepts/loops/#which-loop-in-dottalk) |  |  |  |  |
+| [docs/labtalk/concepts/loops -- Run it in DotTalk++](https://x64base.com/docs/labtalk/concepts/loops/#run-it-in-dottalk) |  |  |  |  |
+| [docs/labtalk/concepts/loops -- Make your own](https://x64base.com/docs/labtalk/concepts/loops/#make-your-own) |  |  |  |  |
+| [docs/labtalk/concepts/loops -- In other languages](https://x64base.com/docs/labtalk/concepts/loops/#in-other-languages) |  |  |  |  |
+| [docs/labtalk/concepts/loops -- What backs this page](https://x64base.com/docs/labtalk/concepts/loops/#what-backs-this-page) |  |  |  |  |
 | [docs/labtalk/current-work -- What this page is](https://x64base.com/docs/labtalk/current-work/#what-this-page-is) |  |  |  |  |
 | [docs/labtalk/current-work -- Documentation flush at a glance](https://x64base.com/docs/labtalk/current-work/#documentation-flush-at-a-glance) |  |  | current-work-freshness-disclosure |  |
 | [docs/labtalk/current-work -- Manualgen command-reference lane](https://x64base.com/docs/labtalk/current-work/#manualgen-command-reference-lane) |  |  |  |  |
@@ -1611,10 +1652,15 @@ inherited value is not repeated here.
 | [news/announcements/workspaces-in-memos-and-the-zoo -- The engine put a database posture inside itself](https://x64base.com/news/announcements/workspaces-in-memos-and-the-zoo/#the-engine-put-a-database-posture-inside-itself) |  |  |  |  |
 | [news/announcements/workspaces-in-memos-and-the-zoo -- Then a rival AI's stress test tried to break the floor it stands on](https://x64base.com/news/announcements/workspaces-in-memos-and-the-zoo/#then-a-rival-ais-stress-test-tried-to-break-the-floor-it-stands-on) |  |  |  |  |
 | [news/announcements/workspaces-in-memos-and-the-zoo -- What is still not claimed](https://x64base.com/news/announcements/workspaces-in-memos-and-the-zoo/#what-is-still-not-claimed) |  |  |  |  |
+| [products/application-map -- Can Power BI work over the web server?](https://x64base.com/products/application-map/#can-power-bi-work-over-the-web-server) |  |  |  |  |
+| [products/application-map -- What the marks mean](https://x64base.com/products/application-map/#what-the-marks-mean) |  |  |  |  |
+| [products/application-map -- In the manual](https://x64base.com/products/application-map/#in-the-manual) |  |  |  |  |
+| [products/application-map -- Credits](https://x64base.com/products/application-map/#credits) |  |  |  |  |
 | [products/arctictalk -- Overview](https://x64base.com/products/arctictalk/#overview) |  |  |  |  |
 | [products/dotscript -- Overview](https://x64base.com/products/dotscript/#overview) |  |  |  |  |
 | [products/dotscript -- Product role](https://x64base.com/products/dotscript/#product-role) |  |  |  |  |
 | [products/dotscript -- Language guide](https://x64base.com/products/dotscript/#language-guide) |  |  |  |  |
+| [products/dotscript -- DotScript 1.0](https://x64base.com/products/dotscript/#dotscript-10) |  |  |  |  |
 | [products/dotscript -- Status](https://x64base.com/products/dotscript/#status) |  |  |  |  |
 | [products/dottalk -- Overview](https://x64base.com/products/dottalk/#overview) |  |  |  |  |
 | [products/dottalk -- DotScript relationship](https://x64base.com/products/dottalk/#dotscript-relationship) |  |  |  |  |
