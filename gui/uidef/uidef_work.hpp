@@ -67,6 +67,9 @@ struct Forms {
     std::map<std::string, Form> all;       // by id in upper case
     std::vector<std::string> problems;     // a sentence each; such a row is left out
     std::string error;                     // why the table cannot be used; empty = it can
+    // What the forms say to a person, as Document::say() (uidef_document.hpp). A
+    // caption or button the table left empty is not the table's text, so it is not asked about.
+    void say(const std::function<std::string(const std::string&)>& say);
 };
 // has_view: is there such a View? For the checker and the app alike.
 Forms read(const std::string& path, const std::function<bool(const std::string&)>& has_view);

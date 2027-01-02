@@ -140,7 +140,7 @@ Tree::Tree(const std::string& table, const TreeShape& shape, const TreeOrder& or
     if (top->row->record()) by_record[top->row->record()] = top;
     const auto node_of = [&](const sqlsel::QueryResult& rows, std::size_t i) {
         // A row that is used twice is one object, so a change of it is seen at both places.
-        auto row = std::make_shared<TableRow>(layout, rows.columns, rows.rows[i]);
+        auto row = stored_row(layout, rows.columns, rows.rows[i]);
         TreeNodeRef& node = by_record[row->record()];
         if (!node) nodes_.push_back(node = tree_node(shape, std::move(row)));
         return node;

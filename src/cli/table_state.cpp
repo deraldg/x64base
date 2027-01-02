@@ -2491,12 +2491,14 @@ const TableBuffer& get_tb_const(int area0) {
 std::uint64_t next_insert_key(int area0, std::uint64_t rec_count) {
     std::uint64_t key = rec_count + 1;
     if (!in_range(area0)) return key;
-    for (const auto& entry : state_store()[area0].tb.changes) {
-        if (entry.second.dirty_flags & CHANGE_INSERT) {
-            // entry.first + 1, NOT ++key: the keys already staged need not be
+    const auto& changes = state_store()[area0].tb.changes;
+    for (auto it = changes.rbegin(); it != changes.rend(); ++it) {
+        if (it->second.dirty_flags & CHANGE_INSERT) {
+            // first + 1, NOT ++key: the keys already staged need not be
             // contiguous with each other or with the file, and stepping by one
-            // per entry would collide the moment they are not.
-            key = std::max(key, entry.first + 1);
+            // per entry would collide the moment they are not. The map is in
+            // key order, so the last one is the highest.
+            return std::max(key, it->first + 1);
         }
     }
     return key;

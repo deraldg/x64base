@@ -1,0 +1,613 @@
+English,Language,Translation,Source
+Chinook Music Store,es,Tienda de música Chinook,machine
+Chinook Music Store,fr,Magasin de musique Chinook,machine
+Chinook Music Store,de,Musikgeschäft Chinook,machine
+Chinook Music Store,it,Negozio di musica Chinook,machine
+Chinook Music Store,pt-BR,Loja de música Chinook,machine
+Chinook Music Store,nl,Muziekwinkel Chinook,machine
+"A sample music store: artists, tracks, customers and invoices. Data (c) 2008-2024 Luis Rocha, MIT license, github.com/lerocha/chinook-database",es,"Una tienda de música de ejemplo: artistas, pistas, clientes y facturas. Datos (c) 2008-2024 Luis Rocha, licencia MIT, github.com/lerocha/chinook-database",machine
+"A sample music store: artists, tracks, customers and invoices. Data (c) 2008-2024 Luis Rocha, MIT license, github.com/lerocha/chinook-database",fr,"Un magasin de musique d'exemple : artistes, pistes, clients et factures. Données (c) 2008-2024 Luis Rocha, licence MIT, github.com/lerocha/chinook-database",machine
+"A sample music store: artists, tracks, customers and invoices. Data (c) 2008-2024 Luis Rocha, MIT license, github.com/lerocha/chinook-database",de,"Ein Musikgeschäft als Beispiel: Interpreten, Titel, Kunden und Rechnungen. Daten (c) 2008-2024 Luis Rocha, MIT-Lizenz, github.com/lerocha/chinook-database",machine
+"A sample music store: artists, tracks, customers and invoices. Data (c) 2008-2024 Luis Rocha, MIT license, github.com/lerocha/chinook-database",it,"Un negozio di musica di esempio: artisti, brani, clienti e fatture. Dati (c) 2008-2024 Luis Rocha, licenza MIT, github.com/lerocha/chinook-database",machine
+"A sample music store: artists, tracks, customers and invoices. Data (c) 2008-2024 Luis Rocha, MIT license, github.com/lerocha/chinook-database",pt-BR,"Uma loja de música de exemplo: artistas, faixas, clientes e faturas. Dados (c) 2008-2024 Luis Rocha, licença MIT, github.com/lerocha/chinook-database",machine
+"A sample music store: artists, tracks, customers and invoices. Data (c) 2008-2024 Luis Rocha, MIT license, github.com/lerocha/chinook-database",nl,"Een voorbeeldmuziekwinkel: artiesten, nummers, klanten en facturen. Gegevens (c) 2008-2024 Luis Rocha, MIT-licentie, github.com/lerocha/chinook-database",machine
+&File,es,&Archivo,machine
+&File,fr,&Fichier,machine
+&File,de,&Datei,machine
+&File,it,&File,machine
+&File,pt-BR,&Arquivo,machine
+&File,nl,&Bestand,machine
+&Edit,es,&Edición,machine
+&Edit,fr,É&dition,machine
+&Edit,de,&Bearbeiten,machine
+&Edit,it,&Modifica,machine
+&Edit,pt-BR,&Editar,machine
+&Edit,nl,Be&werken,machine
+&View,es,&Ver,machine
+&View,fr,&Affichage,machine
+&View,de,&Ansicht,machine
+&View,it,&Visualizza,machine
+&View,pt-BR,E&xibir,machine
+&View,nl,Bee&ld,machine
+&Help,es,A&yuda,machine
+&Help,fr,A&ide,machine
+&Help,de,&Hilfe,machine
+&Help,it,&Aiuto,machine
+&Help,pt-BR,Aj&uda,machine
+&Help,nl,&Help,machine
+&Open table...,es,&Abrir tabla...,machine
+&Open table...,fr,&Ouvrir une table...,machine
+&Open table...,de,Tabelle ö&ffnen...,machine
+&Open table...,it,&Apri tabella...,machine
+&Open table...,pt-BR,&Abrir tabela...,machine
+&Open table...,nl,Tabel &openen...,machine
+Open any table in the database,es,Abrir cualquier tabla de la base de datos,machine
+Open any table in the database,fr,Ouvrir n'importe quelle table de la base de données,machine
+Open any table in the database,de,Eine beliebige Tabelle der Datenbank öffnen,machine
+Open any table in the database,it,Apre una tabella qualsiasi del database,machine
+Open any table in the database,pt-BR,Abrir qualquer tabela do banco de dados,machine
+Open any table in the database,nl,Een willekeurige tabel van de database openen,machine
+&Commit edits,es,&Confirmar cambios,machine
+&Commit edits,fr,&Valider les modifications,machine
+&Commit edits,de,Änderungen übe&rnehmen,machine
+&Commit edits,it,&Conferma modifiche,machine
+&Commit edits,pt-BR,&Confirmar alterações,machine
+&Commit edits,nl,Wijzigingen &vastleggen,machine
+Write the changes you made in this list,es,Escribir los cambios que hizo en esta lista,machine
+Write the changes you made in this list,fr,Écrire les modifications que vous avez faites dans cette liste,machine
+Write the changes you made in this list,de,"Die Änderungen schreiben, die Sie in dieser Liste gemacht haben",machine
+Write the changes you made in this list,it,Scrive le modifiche che hai fatto in questo elenco,machine
+Write the changes you made in this list,pt-BR,Gravar as alterações que você fez nesta lista,machine
+Write the changes you made in this list,nl,De wijzigingen wegschrijven die u in deze lijst hebt gemaakt,machine
+&Roll back edits,es,&Revertir cambios,machine
+&Roll back edits,fr,&Annuler les modifications,machine
+&Roll back edits,de,Änderungen &zurücknehmen,machine
+&Roll back edits,it,A&nnulla modifiche,machine
+&Roll back edits,pt-BR,&Reverter alterações,machine
+&Roll back edits,nl,Wijzigingen &terugdraaien,machine
+Drop the changes you made in this list,es,Descartar los cambios que hizo en esta lista,machine
+Drop the changes you made in this list,fr,Abandonner les modifications que vous avez faites dans cette liste,machine
+Drop the changes you made in this list,de,"Die Änderungen verwerfen, die Sie in dieser Liste gemacht haben",machine
+Drop the changes you made in this list,it,Scarta le modifiche che hai fatto in questo elenco,machine
+Drop the changes you made in this list,pt-BR,Descartar as alterações que você fez nesta lista,machine
+Drop the changes you made in this list,nl,De wijzigingen laten vervallen die u in deze lijst hebt gemaakt,machine
+E&xit,es,&Salir,machine
+E&xit,fr,&Quitter,machine
+E&xit,de,&Beenden,machine
+E&xit,it,&Esci,machine
+E&xit,pt-BR,&Sair,machine
+E&xit,nl,&Afsluiten,machine
+Close the app,es,Cerrar la aplicación,machine
+Close the app,fr,Fermer l'application,machine
+Close the app,de,Die App schließen,machine
+Close the app,it,Chiude l'app,machine
+Close the app,pt-BR,Fechar o aplicativo,machine
+Close the app,nl,De app sluiten,machine
+&Copy row,es,&Copiar fila,machine
+&Copy row,fr,&Copier la ligne,machine
+&Copy row,de,Zeile &kopieren,machine
+&Copy row,it,&Copia riga,machine
+&Copy row,pt-BR,&Copiar linha,machine
+&Copy row,nl,Rij &kopiëren,machine
+Copy the selected row to the clipboard,es,Copiar la fila seleccionada al portapapeles,machine
+Copy the selected row to the clipboard,fr,Copier la ligne sélectionnée dans le presse-papiers,machine
+Copy the selected row to the clipboard,de,Die ausgewählte Zeile in die Zwischenablage kopieren,machine
+Copy the selected row to the clipboard,it,Copia la riga selezionata negli appunti,machine
+Copy the selected row to the clipboard,pt-BR,Copiar a linha selecionada para a área de transferência,machine
+Copy the selected row to the clipboard,nl,De gekozen rij naar het klembord kopiëren,machine
+&Edit value...,es,&Modificar valor...,machine
+&Edit value...,fr,&Modifier la valeur...,machine
+&Edit value...,de,Wert &bearbeiten...,machine
+&Edit value...,it,&Modifica valore...,machine
+&Edit value...,pt-BR,&Editar valor...,machine
+&Edit value...,nl,&Waarde bewerken...,machine
+Change one value in the selected row (F2),es,Cambiar un valor de la fila seleccionada (F2),machine
+Change one value in the selected row (F2),fr,Modifier une valeur de la ligne sélectionnée (F2),machine
+Change one value in the selected row (F2),de,Einen Wert der ausgewählten Zeile ändern (F2),machine
+Change one value in the selected row (F2),it,Cambia un valore della riga selezionata (F2),machine
+Change one value in the selected row (F2),pt-BR,Alterar um valor da linha selecionada (F2),machine
+Change one value in the selected row (F2),nl,Eén waarde in de gekozen rij wijzigen (F2),machine
+&Add row...,es,&Añadir fila...,machine
+&Add row...,fr,&Ajouter une ligne...,machine
+&Add row...,de,Zeile &hinzufügen...,machine
+&Add row...,it,&Aggiungi riga...,machine
+&Add row...,pt-BR,&Adicionar linha...,machine
+&Add row...,nl,Rij &toevoegen...,machine
+Add a row to this list,es,Añadir una fila a esta lista,machine
+Add a row to this list,fr,Ajouter une ligne à cette liste,machine
+Add a row to this list,de,Dieser Liste eine Zeile hinzufügen,machine
+Add a row to this list,it,Aggiunge una riga a questo elenco,machine
+Add a row to this list,pt-BR,Adicionar uma linha a esta lista,machine
+Add a row to this list,nl,Een rij aan deze lijst toevoegen,machine
+&Delete row...,es,&Eliminar fila...,machine
+&Delete row...,fr,&Supprimer la ligne...,machine
+&Delete row...,de,Zeile &löschen...,machine
+&Delete row...,it,&Elimina riga...,machine
+&Delete row...,pt-BR,E&xcluir linha...,machine
+&Delete row...,nl,Rij &verwijderen...,machine
+Delete the selected row (Delete),es,Eliminar la fila seleccionada (Supr),machine
+Delete the selected row (Delete),fr,Supprimer la ligne sélectionnée (Suppr),machine
+Delete the selected row (Delete),de,Die ausgewählte Zeile löschen (Entf),machine
+Delete the selected row (Delete),it,Elimina la riga selezionata (Canc),machine
+Delete the selected row (Delete),pt-BR,Excluir a linha selecionada (Delete),machine
+Delete the selected row (Delete),nl,De gekozen rij verwijderen (Delete),machine
+&Preferences...,es,&Preferencias...,machine
+&Preferences...,fr,&Préférences...,machine
+&Preferences...,de,&Einstellungen...,machine
+&Preferences...,it,&Preferenze...,machine
+&Preferences...,pt-BR,&Preferências...,machine
+&Preferences...,nl,V&oorkeuren...,machine
+Text size and colors: how this app looks to you,es,Tamaño del texto y colores: cómo ve usted esta aplicación,machine
+Text size and colors: how this app looks to you,fr,Taille du texte et couleurs: l'aspect de cette application pour vous,machine
+Text size and colors: how this app looks to you,de,Textgröße und Farben: wie diese App für Sie aussieht,machine
+Text size and colors: how this app looks to you,it,Dimensione del testo e colori: come vedi questa app,machine
+Text size and colors: how this app looks to you,pt-BR,Tamanho do texto e cores: como você vê este aplicativo,machine
+Text size and colors: how this app looks to you,nl,Tekstgrootte en kleuren: hoe deze app er voor u uitziet,machine
+&Larger text,es,Texto más &grande,machine
+&Larger text,fr,Texte plus &grand,machine
+&Larger text,de,&Größere Schrift,machine
+&Larger text,it,Testo più &grande,machine
+&Larger text,pt-BR,Texto &maior,machine
+&Larger text,nl,&Grotere tekst,machine
+Make the letters larger,es,Agrandar las letras,machine
+Make the letters larger,fr,Agrandir les lettres,machine
+Make the letters larger,de,Die Schrift vergrößern,machine
+Make the letters larger,it,Ingrandisce le lettere,machine
+Make the letters larger,pt-BR,Aumentar as letras,machine
+Make the letters larger,nl,De letters groter maken,machine
+&Smaller text,es,Texto más &pequeño,machine
+&Smaller text,fr,Texte plus &petit,machine
+&Smaller text,de,&Kleinere Schrift,machine
+&Smaller text,it,Testo più &piccolo,machine
+&Smaller text,pt-BR,Texto m&enor,machine
+&Smaller text,nl,Kle&inere tekst,machine
+Make the letters smaller,es,Reducir las letras,machine
+Make the letters smaller,fr,Réduire les lettres,machine
+Make the letters smaller,de,Die Schrift verkleinern,machine
+Make the letters smaller,it,Rimpicciolisce le lettere,machine
+Make the letters smaller,pt-BR,Diminuir as letras,machine
+Make the letters smaller,nl,De letters kleiner maken,machine
+&Normal text size,es,Tamaño de texto &normal,machine
+&Normal text size,fr,Taille de texte &normale,machine
+&Normal text size,de,&Normale Schriftgröße,machine
+&Normal text size,it,Dimensione &normale del testo,machine
+&Normal text size,pt-BR,Tamanho de texto &normal,machine
+&Normal text size,nl,&Normale tekstgrootte,machine
+Back to the computer's own size,es,Volver al tamaño propio del equipo,machine
+Back to the computer's own size,fr,Revenir à la taille de l'ordinateur,machine
+Back to the computer's own size,de,Zurück zur Größe dieses Computers,machine
+Back to the computer's own size,it,Torna alla dimensione del computer,machine
+Back to the computer's own size,pt-BR,Voltar ao tamanho do próprio computador,machine
+Back to the computer's own size,nl,Terug naar de grootte van de computer zelf,machine
+About this &menu,es,Acerca de este &menú,machine
+About this &menu,fr,À propos de ce &menu,machine
+About this &menu,de,Über dieses &Menü,machine
+About this &menu,it,Informazioni su questo &menu,machine
+About this &menu,pt-BR,Sobre este &menu,machine
+About this &menu,nl,Over dit &menu,machine
+Where this menu is kept and how to change it,es,Dónde se guarda este menú y cómo cambiarlo,machine
+Where this menu is kept and how to change it,fr,Où ce menu est conservé et comment le modifier,machine
+Where this menu is kept and how to change it,de,Wo dieses Menü gespeichert ist und wie man es ändert,machine
+Where this menu is kept and how to change it,it,Dove si trova questo menu e come cambiarlo,machine
+Where this menu is kept and how to change it,pt-BR,Onde este menu fica guardado e como alterá-lo,machine
+Where this menu is kept and how to change it,nl,Waar dit menu wordt bewaard en hoe u het wijzigt,machine
+&About this app,es,&Acerca de esta aplicación,machine
+&About this app,fr,À propos de cette &application,machine
+&About this app,de,Über diese &App,machine
+&About this app,it,Informazioni su questa &app,machine
+&About this app,pt-BR,&Sobre este aplicativo,machine
+&About this app,nl,&Over deze app,machine
+What this app is and the version of the engine,es,Qué es esta aplicación y la versión del motor,machine
+What this app is and the version of the engine,fr,Ce qu'est cette application et la version du moteur,machine
+What this app is and the version of the engine,de,Was diese App ist und die Version der Engine,machine
+What this app is and the version of the engine,it,Che cos'è questa app e la versione del motore,machine
+What this app is and the version of the engine,pt-BR,O que é este aplicativo e a versão do mecanismo,machine
+What this app is and the version of the engine,nl,Wat deze app is en de versie van de engine,machine
+&Store,es,&Tienda,machine
+&Store,fr,&Magasin,machine
+&Store,de,&Geschäft,machine
+&Store,it,&Negozio,machine
+&Store,pt-BR,&Loja,machine
+&Store,nl,Win&kel,machine
+&Music,es,&Música,machine
+&Music,fr,&Musique,machine
+&Music,de,&Musik,machine
+&Music,it,&Musica,machine
+&Music,pt-BR,&Música,machine
+&Music,nl,&Muziek,machine
+"Artists, their albums and the tracks",es,"Los artistas, sus álbumes y las pistas",machine
+"Artists, their albums and the tracks",fr,"Les artistes, leurs albums et les pistes",machine
+"Artists, their albums and the tracks",de,"Interpreten, ihre Alben und die Titel",machine
+"Artists, their albums and the tracks",it,"Gli artisti, i loro album e i brani",machine
+"Artists, their albums and the tracks",pt-BR,"Os artistas, seus álbuns e as faixas",machine
+"Artists, their albums and the tracks",nl,"Artiesten, hun albums en de nummers",machine
+&Customers,es,&Clientes,machine
+&Customers,fr,&Clients,machine
+&Customers,de,&Kunden,machine
+&Customers,it,&Clienti,machine
+&Customers,pt-BR,&Clientes,machine
+&Customers,nl,&Klanten,machine
+"Customers, their invoices and what was on them",es,"Los clientes, sus facturas y lo que había en ellas",machine
+"Customers, their invoices and what was on them",fr,"Les clients, leurs factures et ce qu'elles contenaient",machine
+"Customers, their invoices and what was on them",de,"Kunden, ihre Rechnungen und was darauf stand",machine
+"Customers, their invoices and what was on them",it,"I clienti, le loro fatture e ciò che contenevano",machine
+"Customers, their invoices and what was on them",pt-BR,"Os clientes, suas faturas e o que havia nelas",machine
+"Customers, their invoices and what was on them",nl,"Klanten, hun facturen en wat erop stond",machine
+&Playlists,es,&Listas de reproducción,machine
+&Playlists,fr,&Listes de lecture,machine
+&Playlists,de,&Wiedergabelisten,machine
+&Playlists,it,&Playlist,machine
+&Playlists,pt-BR,&Playlists,machine
+&Playlists,nl,Afs&peellijsten,machine
+Playlists and what is on them,es,Las listas de reproducción y lo que contienen,machine
+Playlists and what is on them,fr,Les listes de lecture et leur contenu,machine
+Playlists and what is on them,de,Wiedergabelisten und was darauf ist,machine
+Playlists and what is on them,it,Le playlist e ciò che contengono,machine
+Playlists and what is on them,pt-BR,As playlists e o que há nelas,machine
+Playlists and what is on them,nl,Afspeellijsten en wat erop staat,machine
+&Employees,es,&Empleados,machine
+&Employees,fr,&Employés,machine
+&Employees,de,Mita&rbeiter,machine
+&Employees,it,&Dipendenti,machine
+&Employees,pt-BR,&Funcionários,machine
+&Employees,nl,M&edewerkers,machine
+Who works here,es,Quién trabaja aquí,machine
+Who works here,fr,Qui travaille ici,machine
+Who works here,de,Wer hier arbeitet,machine
+Who works here,it,Chi lavora qui,machine
+Who works here,pt-BR,Quem trabalha aqui,machine
+Who works here,nl,Wie hier werkt,machine
+&All tables,es,&Todas las tablas,machine
+&All tables,fr,&Toutes les tables,machine
+&All tables,de,&Alle Tabellen,machine
+&All tables,it,&Tutte le tabelle,machine
+&All tables,pt-BR,&Todas as tabelas,machine
+&All tables,nl,A&lle tabellen,machine
+&Albums,es,&Álbumes,machine
+&Albums,fr,&Albums,machine
+&Albums,de,&Alben,machine
+&Albums,it,&Album,machine
+&Albums,pt-BR,&Álbuns,machine
+&Albums,nl,&Albums,machine
+The whole table,es,La tabla entera,machine
+The whole table,fr,La table entière,machine
+The whole table,de,Die ganze Tabelle,machine
+The whole table,it,La tabella intera,machine
+The whole table,pt-BR,A tabela inteira,machine
+The whole table,nl,De hele tabel,machine
+A&rtists,es,A&rtistas,machine
+A&rtists,fr,A&rtistes,machine
+A&rtists,de,&Interpreten,machine
+A&rtists,it,A&rtisti,machine
+A&rtists,pt-BR,A&rtistas,machine
+A&rtists,nl,A&rtiesten,machine
+&Genres,es,&Géneros,machine
+&Genres,fr,&Genres,machine
+&Genres,de,&Genres,machine
+&Genres,it,&Generi,machine
+&Genres,pt-BR,&Gêneros,machine
+&Genres,nl,&Genres,machine
+&Invoices,es,&Facturas,machine
+&Invoices,fr,&Factures,machine
+&Invoices,de,Re&chnungen,machine
+&Invoices,it,&Fatture,machine
+&Invoices,pt-BR,Fa&turas,machine
+&Invoices,nl,&Facturen,machine
+Invoice &lines,es,Líneas de fact&ura,machine
+Invoice &lines,fr,Lignes de fact&ure,machine
+Invoice &lines,de,Rechnungs&positionen,machine
+Invoice &lines,it,Rig&he delle fatture,machine
+Invoice &lines,pt-BR,&Itens de fatura,machine
+Invoice &lines,nl,Fac&tuurregels,machine
+Me&dia types,es,Tipos de me&dios,machine
+Me&dia types,fr,Types de me&dia,machine
+Me&dia types,de,Me&dientypen,machine
+Me&dia types,it,Tipi di s&upporto,machine
+Me&dia types,pt-BR,Tipos de mí&dia,machine
+Me&dia types,nl,Me&diatypen,machine
+Playlist trac&ks,es,Pistas de las li&stas,machine
+Playlist trac&ks,fr,Pistes des li&stes,machine
+Playlist trac&ks,de,Ti&tel der Wiedergabelisten,machine
+Playlist trac&ks,it,Brani delle play&list,machine
+Playlist trac&ks,pt-BR,Fai&xas das playlists,machine
+Playlist trac&ks,nl,Nummers op afspeelli&jsten,machine
+&Tracks,es,&Pistas,machine
+&Tracks,fr,&Pistes,machine
+&Tracks,de,Tite&l,machine
+&Tracks,it,&Brani,machine
+&Tracks,pt-BR,Faixa&s,machine
+&Tracks,nl,&Nummers,machine
+Music,es,Música,machine
+Music,fr,Musique,machine
+Music,de,Musik,machine
+Music,it,Musica,machine
+Music,pt-BR,Música,machine
+Music,nl,Muziek,machine
+Artists,es,Artistas,machine
+Artists,fr,Artistes,machine
+Artists,de,Interpreten,machine
+Artists,it,Artisti,machine
+Artists,pt-BR,Artistas,machine
+Artists,nl,Artiesten,machine
+Albums,es,Álbumes,machine
+Albums,fr,Albums,machine
+Albums,de,Alben,machine
+Albums,it,Album,machine
+Albums,pt-BR,Álbuns,machine
+Albums,nl,Albums,machine
+Tracks,es,Pistas,machine
+Tracks,fr,Pistes,machine
+Tracks,de,Titel,machine
+Tracks,it,Brani,machine
+Tracks,pt-BR,Faixas,machine
+Tracks,nl,Nummers,machine
+Customers,es,Clientes,machine
+Customers,fr,Clients,machine
+Customers,de,Kunden,machine
+Customers,it,Clienti,machine
+Customers,pt-BR,Clientes,machine
+Customers,nl,Klanten,machine
+Invoices,es,Facturas,machine
+Invoices,fr,Factures,machine
+Invoices,de,Rechnungen,machine
+Invoices,it,Fatture,machine
+Invoices,pt-BR,Faturas,machine
+Invoices,nl,Facturen,machine
+Invoice lines,es,Líneas de factura,machine
+Invoice lines,fr,Lignes de facture,machine
+Invoice lines,de,Rechnungspositionen,machine
+Invoice lines,it,Righe delle fatture,machine
+Invoice lines,pt-BR,Itens de fatura,machine
+Invoice lines,nl,Factuurregels,machine
+Playlists,es,Listas de reproducción,machine
+Playlists,fr,Listes de lecture,machine
+Playlists,de,Wiedergabelisten,machine
+Playlists,it,Playlist,machine
+Playlists,pt-BR,Playlists,machine
+Playlists,nl,Afspeellijsten,machine
+Playlist tracks,es,Pistas de la lista,machine
+Playlist tracks,fr,Pistes de la liste,machine
+Playlist tracks,de,Titel der Wiedergabeliste,machine
+Playlist tracks,it,Brani della playlist,machine
+Playlist tracks,pt-BR,Faixas da playlist,machine
+Playlist tracks,nl,Nummers op de afspeellijst,machine
+Employees,es,Empleados,machine
+Employees,fr,Employés,machine
+Employees,de,Mitarbeiter,machine
+Employees,it,Dipendenti,machine
+Employees,pt-BR,Funcionários,machine
+Employees,nl,Medewerkers,machine
+Album ID,es,ID de álbum,machine
+Album ID,fr,ID d'album,machine
+Album ID,de,Album-ID,machine
+Album ID,it,ID album,machine
+Album ID,pt-BR,ID do álbum,machine
+Album ID,nl,Album-ID,machine
+Title,es,Título,machine
+Title,fr,Intitulé,machine
+Title,de,Titel,machine
+Title,it,Titolo,machine
+Title,pt-BR,Título,machine
+Title,nl,Titel,machine
+Artist ID,es,ID de artista,machine
+Artist ID,fr,ID d'artiste,machine
+Artist ID,de,Interpreten-ID,machine
+Artist ID,it,ID artista,machine
+Artist ID,pt-BR,ID do artista,machine
+Artist ID,nl,Artiest-ID,machine
+Name,es,Nombre,machine
+Name,fr,Nom,machine
+Name,de,Name,machine
+Name,it,Nome,machine
+Name,pt-BR,Nome,machine
+Name,nl,Naam,machine
+Customer ID,es,ID de cliente,machine
+Customer ID,fr,ID client,machine
+Customer ID,de,Kunden-ID,machine
+Customer ID,it,ID cliente,machine
+Customer ID,pt-BR,ID do cliente,machine
+Customer ID,nl,Klant-ID,machine
+First name,es,Nombre,machine
+First name,fr,Prénom,machine
+First name,de,Vorname,machine
+First name,it,Nome,machine
+First name,pt-BR,Nome,machine
+First name,nl,Voornaam,machine
+Last name,es,Apellido,machine
+Last name,fr,Nom,machine
+Last name,de,Nachname,machine
+Last name,it,Cognome,machine
+Last name,pt-BR,Sobrenome,machine
+Last name,nl,Achternaam,machine
+Company,es,Empresa,machine
+Company,fr,Société,machine
+Company,de,Firma,machine
+Company,it,Azienda,machine
+Company,pt-BR,Empresa,machine
+Company,nl,Bedrijf,machine
+Address,es,Dirección,machine
+Address,fr,Adresse,machine
+Address,de,Adresse,machine
+Address,it,Indirizzo,machine
+Address,pt-BR,Endereço,machine
+Address,nl,Adres,machine
+City,es,Ciudad,machine
+City,fr,Ville,machine
+City,de,Ort,machine
+City,it,Città,machine
+City,pt-BR,Cidade,machine
+City,nl,Plaats,machine
+State,es,Estado,machine
+State,fr,État,machine
+State,de,Bundesland,machine
+State,it,Stato,machine
+State,pt-BR,Estado,machine
+State,nl,Staat,machine
+Country,es,País,machine
+Country,fr,Pays,machine
+Country,de,Land,machine
+Country,it,Paese,machine
+Country,pt-BR,País,machine
+Country,nl,Land,machine
+Postal code,es,Código postal,machine
+Postal code,fr,Code postal,machine
+Postal code,de,Postleitzahl,machine
+Postal code,it,CAP,machine
+Postal code,pt-BR,CEP,machine
+Postal code,nl,Postcode,machine
+Phone,es,Teléfono,machine
+Phone,fr,Téléphone,machine
+Phone,de,Telefon,machine
+Phone,it,Telefono,machine
+Phone,pt-BR,Telefone,machine
+Phone,nl,Telefoon,machine
+Fax,es,Fax,machine
+Fax,fr,Fax,machine
+Fax,de,Fax,machine
+Fax,it,Fax,machine
+Fax,pt-BR,Fax,machine
+Fax,nl,Fax,machine
+Email,es,Correo electrónico,machine
+Email,fr,E-mail,machine
+Email,de,E-Mail,machine
+Email,it,Email,machine
+Email,pt-BR,E-mail,machine
+Email,nl,E-mail,machine
+Support rep,es,Agente de soporte,machine
+Support rep,fr,Agent d'assistance,machine
+Support rep,de,Kundenbetreuer,machine
+Support rep,it,Addetto all'assistenza,machine
+Support rep,pt-BR,Atendente de suporte,machine
+Support rep,nl,Supportmedewerker,machine
+Employee ID,es,ID de empleado,machine
+Employee ID,fr,ID d'employé,machine
+Employee ID,de,Mitarbeiter-ID,machine
+Employee ID,it,ID dipendente,machine
+Employee ID,pt-BR,ID do funcionário,machine
+Employee ID,nl,Medewerker-ID,machine
+Reports to,es,Depende de,machine
+Reports to,fr,Supérieur,machine
+Reports to,de,Vorgesetzt,machine
+Reports to,it,Riporta a,machine
+Reports to,pt-BR,Responde a,machine
+Reports to,nl,Rapporteert aan,machine
+Birth date,es,Fecha de nacimiento,machine
+Birth date,fr,Date de naissance,machine
+Birth date,de,Geburtsdatum,machine
+Birth date,it,Data di nascita,machine
+Birth date,pt-BR,Data de nascimento,machine
+Birth date,nl,Geboortedatum,machine
+Hire date,es,Fecha de contratación,machine
+Hire date,fr,Date d'embauche,machine
+Hire date,de,Einstellungsdatum,machine
+Hire date,it,Data di assunzione,machine
+Hire date,pt-BR,Data de contratação,machine
+Hire date,nl,Datum in dienst,machine
+Genre ID,es,ID de género,machine
+Genre ID,fr,ID de genre,machine
+Genre ID,de,Genre-ID,machine
+Genre ID,it,ID genere,machine
+Genre ID,pt-BR,ID do gênero,machine
+Genre ID,nl,Genre-ID,machine
+Invoice ID,es,ID de factura,machine
+Invoice ID,fr,ID de facture,machine
+Invoice ID,de,Rechnungs-ID,machine
+Invoice ID,it,ID fattura,machine
+Invoice ID,pt-BR,ID da fatura,machine
+Invoice ID,nl,Factuur-ID,machine
+Invoice date,es,Fecha de factura,machine
+Invoice date,fr,Date de facture,machine
+Invoice date,de,Rechnungsdatum,machine
+Invoice date,it,Data fattura,machine
+Invoice date,pt-BR,Data da fatura,machine
+Invoice date,nl,Factuurdatum,machine
+Billing address,es,Dirección de facturación,machine
+Billing address,fr,Adresse de facturation,machine
+Billing address,de,Rechnungsadresse,machine
+Billing address,it,Indirizzo di fatturazione,machine
+Billing address,pt-BR,Endereço de cobrança,machine
+Billing address,nl,Factuuradres,machine
+Billing city,es,Ciudad de facturación,machine
+Billing city,fr,Ville de facturation,machine
+Billing city,de,Rechnungsort,machine
+Billing city,it,Città di fatturazione,machine
+Billing city,pt-BR,Cidade de cobrança,machine
+Billing city,nl,Factuurplaats,machine
+Billing state,es,Estado de facturación,machine
+Billing state,fr,État de facturation,machine
+Billing state,de,Rechnungsbundesland,machine
+Billing state,it,Stato di fatturazione,machine
+Billing state,pt-BR,Estado de cobrança,machine
+Billing state,nl,Factuurstaat,machine
+Billing country,es,País de facturación,machine
+Billing country,fr,Pays de facturation,machine
+Billing country,de,Rechnungsland,machine
+Billing country,it,Paese di fatturazione,machine
+Billing country,pt-BR,País de cobrança,machine
+Billing country,nl,Factuurland,machine
+Billing postal code,es,Código postal de facturación,machine
+Billing postal code,fr,Code postal de facturation,machine
+Billing postal code,de,Rechnungspostleitzahl,machine
+Billing postal code,it,CAP di fatturazione,machine
+Billing postal code,pt-BR,CEP de cobrança,machine
+Billing postal code,nl,Factuurpostcode,machine
+Total,es,Total,machine
+Total,fr,Total,machine
+Total,de,Gesamtbetrag,machine
+Total,it,Totale,machine
+Total,pt-BR,Total,machine
+Total,nl,Totaal,machine
+Invoice line ID,es,ID de línea de factura,machine
+Invoice line ID,fr,ID de ligne de facture,machine
+Invoice line ID,de,Rechnungspositions-ID,machine
+Invoice line ID,it,ID riga fattura,machine
+Invoice line ID,pt-BR,ID do item da fatura,machine
+Invoice line ID,nl,Factuurregel-ID,machine
+Track ID,es,ID de pista,machine
+Track ID,fr,ID de piste,machine
+Track ID,de,Titel-ID,machine
+Track ID,it,ID brano,machine
+Track ID,pt-BR,ID da faixa,machine
+Track ID,nl,Nummer-ID,machine
+Unit price,es,Precio unitario,machine
+Unit price,fr,Prix unitaire,machine
+Unit price,de,Einzelpreis,machine
+Unit price,it,Prezzo unitario,machine
+Unit price,pt-BR,Preço unitário,machine
+Unit price,nl,Prijs per stuk,machine
+Quantity,es,Cantidad,machine
+Quantity,fr,Quantité,machine
+Quantity,de,Menge,machine
+Quantity,it,Quantità,machine
+Quantity,pt-BR,Quantidade,machine
+Quantity,nl,Aantal,machine
+Media type ID,es,ID de tipo de medio,machine
+Media type ID,fr,ID de type de média,machine
+Media type ID,de,Medientyp-ID,machine
+Media type ID,it,ID tipo di supporto,machine
+Media type ID,pt-BR,ID do tipo de mídia,machine
+Media type ID,nl,Mediatype-ID,machine
+Playlist ID,es,ID de lista,machine
+Playlist ID,fr,ID de liste de lecture,machine
+Playlist ID,de,Wiedergabelisten-ID,machine
+Playlist ID,it,ID playlist,machine
+Playlist ID,pt-BR,ID da playlist,machine
+Playlist ID,nl,Afspeellijst-ID,machine
+Composer,es,Compositor,machine
+Composer,fr,Compositeur,machine
+Composer,de,Komponist,machine
+Composer,it,Compositore,machine
+Composer,pt-BR,Compositor,machine
+Composer,nl,Componist,machine
+Length (ms),es,Duración (ms),machine
+Length (ms),fr,Durée (ms),machine
+Length (ms),de,Länge (ms),machine
+Length (ms),it,Durata (ms),machine
+Length (ms),pt-BR,Duração (ms),machine
+Length (ms),nl,Lengte (ms),machine
+Bytes,es,Bytes,machine
+Bytes,fr,Octets,machine
+Bytes,de,Bytes,machine
+Bytes,it,Byte,machine
+Bytes,pt-BR,Bytes,machine
+Bytes,nl,Bytes,machine

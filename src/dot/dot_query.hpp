@@ -28,7 +28,8 @@ ObjectRef run_query(const std::vector<std::string>& pieces, const std::vector<Va
 
 // The parts of it that classes over a table use too (dot_table.cpp).
 std::string upper(std::string s);
-std::string literal(const Value& v);             // a value as SQL
+std::string literal(const Value& v, const char* word = "QUERY");   // a value as SQL; `word` is for the refusal
+std::string put_together(const std::vector<std::string>& pieces, const std::vector<Value>& values);   // SQL that was cut at each :name
 Value cell(const TupleColumn& column, const TupleRow& row, std::size_t i);
 sqlsel::QueryResult select_rows(const std::string& sql);
 [[noreturn]] void refuse(const std::vector<sqlsel::Diagnostic>& diagnostics, const std::string& sql);   // throws the first error
