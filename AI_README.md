@@ -544,7 +544,7 @@ branch `sandbox/site-streamline` (`D:\dev\x64base-site-sandbox`, preview
 the owner asks for it.
 
 The sandbox then takes the current site's place, and goes to production when the
-owner is satisfied. The steps, his words and what is still undecided:
+owner is satisfied. The steps and the owner's words:
 `AI_PORTAL.md`, "The sandbox takes the current site's place".
 
 **Website dev -> prod (owner rule 2026-12-14: "dev->prod not the other way
