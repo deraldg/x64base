@@ -128,7 +128,8 @@ if (fs.existsSync(app)) walkApp(app);
 // side: the manifest's generated_routes, DQ-0040 2026-12-16). Keep in step with
 // tools/fullstack_docs/website_content_manifest.yaml.
 const GENERATED = [
-  { template: "schemas/[family]", artifact: "public/artifacts/schema-catalog-v1.json", list: "families", key: "slug" }
+  { template: "schemas/[family]", artifact: "public/artifacts/schema-catalog-v1.json", list: "families", key: "slug" },
+  { template: "explore/[door]", artifact: "config/site-map.json", list: "doors", key: "id" }
 ];
 for (const g of GENERATED) {
   if (!fs.existsSync(path.join(app, ...g.template.split("/"), "page.tsx"))) continue;
