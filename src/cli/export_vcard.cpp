@@ -55,6 +55,7 @@
 #include "cli/workarea_cursor_restore.hpp"
 #include "filters/filter_registry.hpp"
 #include "xbase/code_page.hpp"
+#include "xbase/table_protect.hpp"
 
 namespace fs = std::filesystem;
 
@@ -371,6 +372,7 @@ bool export_area_to_vcard(xbase::DbArea& area,
 
     // 2. Write to a side file, card by card.
     const std::string final_dest = dest;
+    if (std::string why; !xbase::protect::may_overwrite(final_dest, why)) { say_refused(why + ". Nothing was exported."); return false; }
     const std::string work = dest + ".exporting";
     std::ofstream out(work, std::ios::binary);
     if (!out) {

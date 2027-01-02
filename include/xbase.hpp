@@ -32,6 +32,7 @@
 // AIF-091 M1. THE ONE PLACE that answers "which bit belongs to which field"
 // in the VFP `_NullFlags` column. Header-only, no dependency on this file.
 #include "xbase/vfp_null_bits.hpp"
+#include "xbase/table_protect.hpp"
 #include "memo/memo_context.hpp"
 #include "dottalk/build_vectors.hpp"   // AIF-044 generated build-vector authority
 
@@ -267,7 +268,12 @@ public:
     // AIF-177: disk-only read access; existing open() retains read/write behavior.
     enum class OpenMode { ReadWrite, ReadOnly };
     void open(const std::string& abs_filename, OpenMode mode);
-    bool isReadOnly() const noexcept { return _read_only; }
+    // Opened to read only, or protected from whoever is signed in here
+    // (xbase/table_protect.hpp). The second can change while the table is open.
+    bool isReadOnly() const noexcept { return _read_only || (_protect.on && !protect::may_change(_protect)); }
+    const char* readOnlyReason() const noexcept { return _read_only ? "table is read-only" : protect::refusal(_protect); }
+    void setProtectRule(const protect::Rule& r) noexcept { _protect = r; }
+    const protect::Rule& protectRule() const noexcept { return _protect; }
     void close();
 
     // ---- State ------------------------------------------------------------
@@ -1009,6 +1015,7 @@ private:
     // ===== Storage =========================================================
     std::fstream _fp;
     bool _read_only{false};
+    protect::Rule _protect;
     std::unique_ptr<std::iostream> _ram;  // AIF-043 in-memory tables: ramfs byte store (V2)
     bool _in_memory{false};               // when true, io() serves record bytes from *_ram
     HeaderRec    _hdr{};

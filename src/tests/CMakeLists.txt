@@ -3,6 +3,7 @@ add_executable(dottalkpp_regression_output_capture_test
   ${CMAKE_CURRENT_SOURCE_DIR}/test_regression_output_capture.cpp
   ${CMAKE_SOURCE_DIR}/src/cli/output_router.cpp
 )
+target_link_libraries(dottalkpp_regression_output_capture_test PRIVATE xbase)
 target_include_directories(dottalkpp_regression_output_capture_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_compile_definitions(dottalkpp_regression_output_capture_test PRIVATE NOMINMAX)
 target_compile_features(dottalkpp_regression_output_capture_test PRIVATE cxx_std_17)
@@ -15,7 +16,7 @@ add_executable(dottalkpp_arctictalk_output_order_test
   ${CMAKE_SOURCE_DIR}/src/tv/foxtalk_redirect.cpp
   ${CMAKE_SOURCE_DIR}/src/cli/output_router.cpp
 )
-target_link_libraries(dottalkpp_arctictalk_output_order_test PRIVATE Threads::Threads)
+target_link_libraries(dottalkpp_arctictalk_output_order_test PRIVATE xbase Threads::Threads)
 target_include_directories(dottalkpp_arctictalk_output_order_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_compile_definitions(dottalkpp_arctictalk_output_order_test PRIVATE NOMINMAX)
 target_compile_features(dottalkpp_arctictalk_output_order_test PRIVATE cxx_std_17)

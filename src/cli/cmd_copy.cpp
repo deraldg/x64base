@@ -160,6 +160,7 @@
 //   EXPORT
 //   PACK
 //
+#include "xbase/table_protect.hpp"
 #include "cli/bulk_rows.hpp"
 #include "cli/bulk_source.hpp"
 #include <filesystem>
@@ -233,6 +234,7 @@ static bool copy_file_binary(const std::filesystem::path& src,
         if (err) *err = "Destination exists (use OVERWRITE): " + dst.string();
         return false;
     }
+    if (std::string why; !xbase::protect::may_overwrite(dst, why)) { if (err) *err = why; return false; }
 
     if (dst.has_parent_path() && !dst.parent_path().empty()) {
         std::filesystem::create_directories(dst.parent_path(), ec);
@@ -646,6 +648,7 @@ static bool logical_copy_to_as(const DbArea& src,
         err = "Destination exists (use OVERWRITE): " + dstp.string();
         return false;
     }
+    if (!xbase::protect::may_overwrite(dstp, err)) return false;
 
     if (dstp.has_parent_path() && !dstp.parent_path().empty()) {
         std::filesystem::create_directories(dstp.parent_path(), ec);
@@ -1015,6 +1018,7 @@ static bool copy_bytes_any(const std::filesystem::path& src,
         if (err) *err = "Destination exists (use OVERWRITE): " + dst.string();
         return false;
     }
+    if (std::string why; !xbase::protect::may_overwrite(dst, why)) { if (err) *err = why; return false; }
 
     // ---- reader ----
     std::unique_ptr<std::iostream> rin;

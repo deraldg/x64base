@@ -132,6 +132,7 @@
 #include <string>
 #include <vector>
 
+#include "xbase/table_protect.hpp"
 #include "xbase.hpp"
 #include "cli/fixed_width_row.hpp"
 #include "cli/command_output.hpp"
@@ -731,6 +732,10 @@ static bool export_area_to_file(xbase::DbArea& area,
     // memo was read, so a refusal leaves no partial file (and leaves an existing
     // file at dest untouched). The default path writes dest directly, as before.
     const std::string final_dest = dest;
+    if (std::string why; !xbase::protect::may_overwrite(final_dest, why)) {
+        cli::cmdout::print_line("EXPORT: refused -- " + why);
+        return false;
+    }
     if (side_file) dest = final_dest + ".exporting";
 
     std::unique_ptr<dottalk::tupleaugment::WorkAreaCursorRestore> restore_guard;
@@ -1058,6 +1063,7 @@ static void export_by_map(xbase::DbArea& area, const std::string& mapfile, const
     }
     if (map.delim == 'J') made += rows.rows.empty() ? "]\n" : "\n]\n";
 
+    if (std::string why; !xbase::protect::may_overwrite(dest, why)) { refuse(why); return; }
     const std::string side = dest + ".exporting";
     std::error_code ec;
     {

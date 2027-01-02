@@ -16,6 +16,7 @@
 // - TRANSFORM(x) returns x; TRANSFORM(x, picture) formats through
 //   cli::picture (AIF-201 U2): a stated VFP-style subset, the rest refused.
 
+#include "xbase/table_protect.hpp"
 #include "cli/expr/fn_string.hpp"
 #include "cli/picture.hpp"
 #include "cli/path_resolver.hpp"
@@ -271,6 +272,7 @@ static std::string dt_blobtofile(const std::vector<std::string>& args) {
     std::error_code ec;
     if (std::filesystem::exists(path, ec) && !overwrite)
         throw std::runtime_error("BLOBTOFILE: " + args[1] + " exists; pass .T. as the third argument to overwrite it");
+    if (std::string why; !xbase::protect::may_overwrite(path, why)) throw std::runtime_error("BLOBTOFILE: " + why);
     const auto side = std::filesystem::path(path.string() + ".blobtofile.part");
     {
         std::ofstream out(side, std::ios::binary | std::ios::trunc);

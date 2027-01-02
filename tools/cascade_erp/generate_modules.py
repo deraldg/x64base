@@ -1178,6 +1178,8 @@ FORMS = {
     "MONEY": ("Choose a customer or vendor currency", "Use it", "Choose a currency", "New orders and invoices are in it. Those that are there keep theirs.", ["Customers", "Vendors"], [
         ("CUSTOMER", "Customer", "choice", "C_Customers", "Customer_ID", "", "", "One of these two"), ("VENDOR", "Or vendor", "choice", "C_Vendors", "Vendor_ID", "", "", "Their prices are put into it"),
         ("CURRENCY", "Currency", "choice", "C_Currencies", "", "", "Y", ""), ("DAY", "From", "date", "", "", "", "Y", "")]),
+    "BACKUP": ("Back up", "Back it up", "Back up", "Saves all tables and the list of who can sign in, together in one file.", ["Companies"], [
+        ("FOLDER", "Folder", "text", "", "", "", "", "On another disk, if you can. Leave it empty for the folder backups beside the app's data")]),
     "MEMBERS": ("Set up sign-in", "Set it up", "Set up sign-in", "Once. x64base keeps who can sign in to this app, and what each role may do.", ["Roles"], [
         ("WHO", "You are", "choice", "C_People", "", "", "Y", "Somebody who gives roles"), ("PASSWORD", "Your password", "secret", "", "", "", "Y", "At least 8 letters, figures or signs, and no blank"), ("PASSWORD2", "The same again", "secret", "", "", "", "Y", ""),
         ("OWNERS", "The owner's password", "secret", "", "", "", "Y", "Another one. Keep it safe: it is the way in when nobody can give roles"), ("OWNERS2", "The same again", "secret", "", "", "", "Y", "")]),
@@ -1205,7 +1207,7 @@ FORMS = {
 MENUS = [("Sa&les", ["QUOTE", "QUOTEYES", "QUOTENO", "SELL", "SHIP", "BILL", "PRINT", "PAID", "PAIDMANY", "KEPT", "AGREE", "BACK", "CREDIT", "USECREDIT"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY", "PAYMANY", "SENDBACK", "VCREDIT", "VUSE"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"]),
          ("Ma&terial management", ["COUNT", "COUNTED", "FINISH", "ADJUST", "PUTAWAY", "MOVE", "HOLD"]),
          ("H&uman resources", ["HIRE", "CHANGE", "TIMEOFF", "HOURS", "TIMEOK", "LEFT"]), ("Pa&yroll", ["PAYWORK", "HOURSOUT", "RESULTS", "PAYDAY", "PAYTAX", "SLIP"]), ("Schedul&ing", ["CALENDAR", "JOBS", "MOVEJOB", "SHIFTS", "OFFSHIFT", "COPYWEEK", "TRAINED"]),
-         ("&Company setup", ["COMPANY", "SITE", "STORE", "RATE", "RATES", "MONEY"]),
+         ("&Company setup", ["COMPANY", "SITE", "STORE", "RATE", "RATES", "MONEY", "BACKUP"]),
          ("Ba&nk and sales tax", ["STATEMENT", "MATCHALL", "BANKLINE", "BYHAND", "UNMATCH", "BANKDONE", "TAXED", "COLLECT", "TAXRATE", "TAXOVER"]),
          ("R&oles", ["WHOAMI", "SIGNOUT", "WAITS", "STANDIN", "GIVEROLE", "TAKEROLE", "LIMIT", "ROLE", "SIGNIN", "MEMBERS"])]
 

@@ -13,7 +13,8 @@
   WHO YOU ARE   x64base says it (company_kit/members.py): somebody signs in with their password, and every step after it is theirs. So no form asks who approves: it is
                 whoever presses the button. Each step asks x64base again.
   TWO LISTS     x64base's own security holds who has which role and what a role may do. The tables here hold it too, with what x64base cannot: the limits, the days of
-                the books, and who gave it. Only what both say counts. So a row that somebody writes into these tables by hand gives nobody a right.
+                the books, and who gave it. Only what both say counts. So a row that somebody writes into these tables by hand gives nobody a right. And x64base lets only
+                who gives roles change the limits, and only who is signed in write the others (PROTECTED).
   A ROLE        is a name for some rights. A right is a kind of step, such as "Pay". Six of them have a limit: no more than so much at once. A person has one
                 role or several, from a day on and maybe until one. Of several limits the highest counts. Who left has none.
   A LIMIT       is in the first company's money, whatever the paper is in. What the same person approved for the same vendor or customer in the 6 days before
@@ -76,10 +77,13 @@ STEPS = {
     "HIRE": "PEOPLE", "CHANGE": "PEOPLE", "TIMEOFF": "", "HOURS": "", "TIMEOK": "", "LEFT": "PEOPLE",
     "PAYWORK": "PAYROLL", "HOURSOUT": "PAYROLL", "RESULTS": "PAYROLL", "PAYDAY": "PAYDAY", "PAYTAX": "PAY", "SLIP": "",
     "CALENDAR": None, "JOBS": "PLAN", "MOVEJOB": "PLAN", "SHIFTS": "PLAN", "OFFSHIFT": "PLAN", "COPYWEEK": "PLAN", "TRAINED": "PEOPLE",
-    "COMPANY": "SETUP", "SITE": "SETUP", "STORE": "SETUP", "RATE": "SETUP", "RATES": "SETUP", "MONEY": "SETUP",
+    "COMPANY": "SETUP", "SITE": "SETUP", "STORE": "SETUP", "RATE": "SETUP", "RATES": "SETUP", "MONEY": "SETUP", "BACKUP": "SETUP",
     "STATEMENT": "BANK", "MATCHALL": "BANK", "BANKLINE": "BANK", "BYHAND": "BANK", "UNMATCH": "BANK", "BANKDONE": "BANK", "TAXED": "TAX", "COLLECT": "TAX", "TAXRATE": "TAX", "TAXOVER": "PAY",
     "MEMBERS": None, "WHOAMI": None, "SIGNOUT": None, "SIGNIN": "ROLES", "WAITS": "", "GIVEROLE": "ROLES", "TAKEROLE": "", "STANDIN": "", "ROLE": "ROLES", "LIMIT": "ROLES",
 }
+# The tables that x64base keeps (USER TABLE PROTECT): changing one takes this right, with any x64base command. Everybody who can sign in has SIGNED_IN
+SIGNED_IN = "SIGNED_IN"
+PROTECTED = {"Role_Rights": "ROLES", "Roles": "ROLES", "Rights": "ROLES", "Kept_Apart": "ROLES", "Person_Roles": SIGNED_IN, "Step_Log": SIGNED_IN}
 # Two rights that one person should not have together, and why. They are rows of Kept_Apart
 APART = [("INVOICES", "PAY", "Could enter an invoice that no vendor sent, and pay it"), ("ORDER", "INVOICES", "Could order from a friend, and enter the invoice"), ("ORDER", "RECEIVE", "Could say that goods came which never did"),
          ("ORDER", "PAY", "Could order something for themselves, and pay it"), ("PAYROLL", "PAYDAY", "Could change a slip, and pay it"), ("PEOPLE", "PAYDAY", "Could hire somebody who does not exist, and pay them"),

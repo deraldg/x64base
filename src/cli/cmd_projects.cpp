@@ -55,6 +55,7 @@
 //   WORKSPACE
 //
 
+#include "xbase/table_protect.hpp"
 #include "cli/cmd_projects.hpp"
 
 #include "cli/cmd_setpath.hpp"
@@ -498,6 +499,10 @@ static void delete_project(const std::string& name, bool confirm)
         return;
     }
 
+    if (std::string why; !xbase::protect::may_remove_folder(proj, why)) {
+        std::cout << "PROJECTS DELETE: refused -- " << why << ". Nothing was deleted.\n";
+        return;
+    }
     const std::uintmax_t removed = fs::remove_all(proj, ec);
     if (ec) {
         std::cout << "PROJECTS DELETE: failed removing '" << name << "': "

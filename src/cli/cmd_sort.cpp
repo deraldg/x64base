@@ -91,6 +91,7 @@
 //   EXPORT
 //
 
+#include "xbase/table_protect.hpp"
 #include "cli/bulk_rows.hpp"
 #include "cli/cmd_sort.hpp"
 #include "common/disk_case.hpp"
@@ -1100,6 +1101,10 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
     if (std::filesystem::exists(out_path)) {
         if (!overwrite) {
             ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortOutputExistsText, {{"path", out_path.string()}});
+            return;
+        }
+        if (std::string why; !xbase::protect::may_overwrite(out_path, why)) {
+            ::cli::cmdout::print_line("SORT: refused -- " + why);
             return;
         }
         std::error_code ec;

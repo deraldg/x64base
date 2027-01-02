@@ -122,7 +122,9 @@ struct LargeHeaderExtension {
                                // older exes leave it alone. A column copy
                                // (.xcol) built at generation G is stale once
                                // this differs from G.
-    uint64_t reserved[2];      // reserved, future use
+    uint64_t protect_change;   // DBF64_FLAG_PROTECTED: the permission that changing this table
+    uint64_t protect_read;     // takes, and the one that reading takes (0 = none). Were
+                               // reserved[2], always 0. See xbase/table_protect.hpp.
 };
 #pragma pack(pop)
 
@@ -260,6 +262,11 @@ constexpr uint32_t DBF64_FLAG_HAS_BLOB              = 0x00000020;
 // out a number already in use. Cleared when the PRIMARY designation moves.
 constexpr uint32_t DBF64_FLAG_AUTOQ_LIVE            = 0x00000040;
 
+// Set when protect_change and protect_read mean something: whoever changes, or also
+// reads, this table needs a permission (xbase/table_protect.hpp). A binary that predates
+// the flag would let anybody change the table, so it refuses the table ("unknown bits").
+constexpr uint32_t DBF64_FLAG_PROTECTED             = 0x00000080;
+
 // -----------------------------------------------------------------------------
 // X64 MEMO STORAGE CONTRACT -- TWO CONVENTIONS ON ONE FORMAT
 // -----------------------------------------------------------------------------
@@ -376,7 +383,8 @@ constexpr uint32_t DBF64_KNOWN_TABLE_FLAGS =
     DBF64_FLAG_HAS_META_BLOCK |
     DBF64_FLAG_HAS_NULL_BITMAP |
     DBF64_FLAG_HAS_BLOB |
-    DBF64_FLAG_AUTOQ_LIVE;
+    DBF64_FLAG_AUTOQ_LIVE |
+    DBF64_FLAG_PROTECTED;
 
 // -----------------------------------------------------------------------------
 // X64 NAMING / VECTOR CONTRACT
@@ -830,6 +838,7 @@ inline void readHeader(DbArea& area, std::istream& fp) {
     area.setRecordLength(ext.record_size_64);
     area.setAutoQNext64(ext.autoq_next);
     area.setTableFlags(ext.table_flags);
+    area.setProtectRule({(ext.table_flags & DBF64_FLAG_PROTECTED) != 0, ext.protect_change, ext.protect_read});
 }
 
 // AIF-169 P1. Called once the field vector is final (descriptors read, X64M
