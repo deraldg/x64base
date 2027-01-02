@@ -330,7 +330,8 @@ bool run_atomic_publication_race(const std::filesystem::path& executable,
 
 // A lock file that the system gives no yes or no about: std::filesystem::exists()
 // fails for it. Windows: a file marked for deletion while a handle is open.
-// Elsewhere: a symbolic link to itself. end() takes it away.
+// Elsewhere: a symbolic link to itself. end() takes it away, once: a lock made at
+// the same path afterwards is not its own.
 struct SilentLock {
     explicit SilentLock(const std::filesystem::path& p) : path(p) {
 #ifdef _WIN32
@@ -354,6 +355,8 @@ struct SilentLock {
         if (handle != INVALID_HANDLE_VALUE) ::CloseHandle(handle);
         handle = INVALID_HANDLE_VALUE;
 #else
+        if (ended) return;
+        ended = true;
         std::error_code ec;
         std::filesystem::remove(path, ec);
 #endif
@@ -362,6 +365,8 @@ struct SilentLock {
     bool silent = false;
 #ifdef _WIN32
     HANDLE handle = INVALID_HANDLE_VALUE;
+#else
+    bool ended = false;
 #endif
 };
 
@@ -588,7 +593,13 @@ int main(int argc, char** argv) {
                 owner.join();
             }
             ok &= require(in, "G3e a table lock was refused although the other was gone: " + error);
-            if (in) ok &= require(unlock_table(area, me, &error), "G3e unlock failed: " + error);
+            if (in) {
+                LockHolder mine;
+                ok &= require(fs::exists(table_lock) && table_lock_holder(area, &mine) && mine.owner_id == me.id,
+                              "G3e the granted table lock is not there, or not ours");
+                ok &= require(unlock_table(area, me, &error), "G3e unlock failed: " + error);
+                ok &= require(!fs::exists(table_lock), "G3e the released table lock is still there");
+            }
         } catch (const std::exception& e) {
             ok &= require(false, std::string("G3e a lock file that gives no answer threw: ") + e.what());
         }
