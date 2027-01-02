@@ -11,6 +11,10 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 
 ## Unreleased (version not bumped yet)
 
+- `UPDATE` and `DELETE` read a memo's text. They used its number in the memo file, so
+  `SET NOTES = NOTES + ' more'` stored "2 more", and `DELETE ... WHERE NOTES = '2'` deleted
+  the row whose memo had that number. A memo that cannot be read now refuses the statement
+  (DQ-0466).
 - Builds and runs on a Mac (AIF-181, 2026-12-29), memory limits included:
   `docs/getting-started/MACOS_QUICKSTART.md`.
 - A computer with a very long name (about 40 letters) could lose a finished save of

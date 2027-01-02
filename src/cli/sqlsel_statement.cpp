@@ -98,6 +98,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "sqlsel/mode.hpp"
 #include "cli/sqlsel_quoted_names.hpp"  // AIF-117: "X" on its own is the column X when there is one
 #include "memo/memo_auto.hpp"          // WM-10: the area's bound memo store
+#include "memo/memo_text_strict.hpp"   // DQ-0466: a memo slot nobody has written
 #include "memo/memostore.hpp"          // WM-10: payload kind of the current object
 #include "xbase/x64_memo_slot.hpp"     // WM-10: which memo slots SQL may write
 #include "xbase/x64_blob_limits.hpp"   // DQ-0084 B2: SET BLOBMAX
@@ -208,6 +209,10 @@ struct QueryExecution {
     // all_fields keeps every field (SELECT *, alias.*, or text not analysed).
     bool all_fields = true;
     std::unordered_set<std::string> referenced_fields;
+    // DQ-0466: an UPDATE or DELETE reads the memos its WHERE names (stored_cell_value).
+    bool writes = false;
+    bool all_memos = true;
+    std::unordered_set<std::string> where_memos;
     // TPC-H gaps round C (2026-12-11, owner card "Go C as planned"): derived
     // tables and WITH names, each materialized ONCE per statement and kept in
     // memory (no temporary file). Keyed by upper-cased name; a name here
@@ -287,19 +292,62 @@ QueryExecution cli_execution() {
 }
 #endif
 
-// DQ-0084 B2b: on the CLI a BLOB (x64 W) cell holds the BLOB's bytes, as it
-// does over ODBC (the driver's decode_field); display alone turns it into
-// "<blob N bytes>" (emit_query_result). An unreadable object leaves an empty
-// value, as an unreadable memo does.
-std::string cli_cell_value(const QueryExecution& execution, xbase::DbArea& area, int field1,
-                           std::string value) {
+// A field whose cell holds only the number of an object in the memo file.
+bool stored_in_memo_file(const xbase::DbArea& area, int field1) {
+    const char type = area.fields()[static_cast<std::size_t>(field1 - 1)].type;
+    return type == 'M' || type == 'W' || type == 'G' || type == 'P';
+}
+
+// DQ-0466: the content of a memo cell for an UPDATE or DELETE, on the CLI, over
+// ODBC and in the SQL server alike. It never falls back to the object number:
+// a memo that cannot be read throws, and the statement changes nothing.
+std::string memo_content_for_write(xbase::DbArea& area, int field1, const std::string& stored,
+                                   std::uint64_t recno) {
+    std::string content;
+    bool read = false;
+    if (area.versionByte() == xbase::DBF_VERSION_64) {
+        if (!xbase::is_x64_memo_field(area, field1) && !xbase::is_x64_blob_field(area, field1)) return stored;
+        const std::uint64_t id = xbase::parse_u64_or_zero(stored);
+        if (id == 0 || id == dottalk::memo::kSpaceFilledMemoSlot) return {};
+        auto* store = dynamic_cast<dottalk::memo::MemoStore*>(cli_memo::memo_store_for(area));
+        read = store && store->get_payload_id(id, content);
+    } else {
+#ifndef SQLSEL_CORE_ONLY
+        if (cli_memo::x64_blob_bytes(area, field1, stored, content, &read)) {
+            if (read) return content;
+        } else {
+            std::string reason;
+            const auto answer = cli_memo::read_memo_text_strict(area, field1, stored, content, reason);
+            if (answer == cli_memo::MemoTextAnswer::NotMemo) return stored;
+            read = answer == cli_memo::MemoTextAnswer::Text;
+        }
+#endif
+    }
+    if (!read)
+        throw std::runtime_error(area.fields()[static_cast<std::size_t>(field1 - 1)].name +
+                                 sql_message(MessageId::SqlselTheMemoOfRecordCouldNotBeRead, std::to_string(recno)));
+    return content;
+}
+
+// What a cell of a memo or BLOB field holds in a row read here: the memo's text,
+// as a single-table SELECT gives it (tuple_builder), or the BLOB's bytes, as over
+// ODBC (the driver's decode_field); display alone turns those into "<blob N
+// bytes>" (emit_query_result). Until DQ-0466 a memo kept its object number here,
+// so a join showed it and an UPDATE stored it. An UPDATE or DELETE reads the
+// memos its WHERE names; those of SET are read for the rows it keeps (read_set_memos).
+std::string stored_cell_value(const QueryExecution& execution, xbase::DbArea& area, int field1,
+                              std::string value) {
+    if (execution.writes) {
+        if (!execution.all_memos &&
+            execution.where_memos.count(textio::up(area.fields()[static_cast<std::size_t>(field1 - 1)].name)) == 0) return value;
+        return memo_content_for_write(area, field1, value, area.recno64());
+    }
 #ifndef SQLSEL_CORE_ONLY
     if (execution.cli) {
         std::string bytes;
         if (cli_memo::x64_blob_bytes(area, field1, value, bytes)) return bytes;
+        return cli_memo::resolve_display_value(area, field1, value);
     }
-#else
-    (void)execution; (void)area; (void)field1;
 #endif
     return value;
 }
@@ -1173,8 +1221,8 @@ bool read_area_row(QueryExecution& execution, xbase::DbArea& area, std::vector<s
             const bool is_null = area.fieldIsNullable(field1) && area.fieldIsNullFromBuffer(field1);
             if (nulls) (*nulls)[static_cast<std::size_t>(field1 - 1)] = is_null;
             values.push_back(is_null ? std::string() : xfg::getFieldAsString(area, fd.name));
-            if (!is_null && execution.cli && fd.type == 'W')
-                values.back() = cli_cell_value(execution, area, field1, values.back());
+            if (!is_null && execution.cli && stored_in_memo_file(area, field1))
+                values.back() = stored_cell_value(execution, area, field1, values.back());
             // An unreferenced field keeps its native text: no consumer reads it.
             if(!is_null && !execution.cli && execution.context.decode_field &&
                (execution.all_fields || execution.referenced_fields.count(up(fd.name))))
@@ -1310,14 +1358,15 @@ private:
                 if (nulls) (*nulls)[i] = is_null;
                 if (is_null || !needed_[i] || slot_[i] == 0) continue;
                 values[i] = xfg::rtrim_copy(area_.decodeFieldFromBuffer(slot_[i]));
-                if (execution_.cli && area_.fields()[i].type == 'W')
-                    values[i] = cli_cell_value(execution_, area_, field1, values[i]);
+                if ((execution_.cli || execution_.writes) && stored_in_memo_file(area_, field1))
+                    values[i] = stored_cell_value(execution_, area_, field1, values[i]);
                 if (decode_hook_)
                     values[i] = execution_.context.decode_field(area_, field1, values[i]);
             }
             return true;
         } catch (...) {
-            if (!execution_.cli) throw;
+            // A write does not pass over a row it cannot read (DQ-0466).
+            if (!execution_.cli || execution_.writes) throw;
             return false;
         }
     }
@@ -1803,6 +1852,7 @@ struct DmlRowFilter {
     std::unordered_set<std::uint64_t> decided;     // recnos whose WHERE was already TRUE
     dottalk::exprglue::TupleViewContext ctx;
     bool stopped = false;
+    std::string where_text, set_text;              // DQ-0466: which memos the statement reads
 
     bool keep(const dottalk::TupleRow& row, std::uint64_t recno) {
         if (std::binary_search(staged.begin(), staged.end(), recno)) return true;
@@ -12469,6 +12519,8 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                                 const int key_idx0 = xfg::resolve_field_index_std(*area, order_field);
                                 m.key = key_idx0 < 0 ? std::string()
                                                      : xfg::rtrim_copy(area->decodeFieldFromBuffer(key_idx0 + 1));
+                                if (execution.cli && key_idx0 >= 0 && stored_in_memo_file(*area, key_idx0 + 1))
+                                    m.key = stored_cell_value(execution, *area, key_idx0 + 1, m.key);   // DQ-0466
                                 if(!execution.cli && execution.context.decode_field) {
                                     const int f1=xfg::resolve_field_index_std(*area,order_field)+1;
                                     if(!area->fieldIsNullFromBuffer(f1))
@@ -13256,12 +13308,22 @@ detail::CliScopePtr dml_restore_cursors() {
     return context.cli ? context.cli->restore_cursors() : nullptr;
 }
 
-QueryExecution dml_execution() {
+// `where_text`: the statement's WHERE, for the memos it names.
+QueryExecution dml_execution(const std::string& where_text) {
     DmlContext& context = current_dml_context();
-#ifndef SQLSEL_CORE_ONLY
-    if (context.cli) return cli_execution();
-#endif
     QueryExecution result;
+    const auto reads_memos = [&] {
+        result.writes = true;
+        result.all_memos = !statement_field_references(where_text, result.where_memos);
+    };
+#ifndef SQLSEL_CORE_ONLY
+    if (context.cli) {
+        result = cli_execution();
+        reads_memos();
+        return result;
+    }
+#endif
+    reads_memos();
     result.context.resolve_table = context.resolve;
     result.context.lock_owner = context.owner();
     return result;
@@ -14473,13 +14535,34 @@ void refuse_staged_statement(const char* verb, bool implicit_scope, bool undone,
     }
 }
 
+// DQ-0466: the memos that SET reads and WHERE does not, for the rows the
+// statement keeps, so that one changed row does not read every memo of the table.
+void read_set_memos(const QueryExecution& execution, const TableRef& table, const std::string& set_text,
+                    std::vector<dottalk::TupleRow>& rows) {
+    if (set_text.empty() || execution.all_memos) return;
+    std::unordered_set<std::string> names;
+    const bool all = !statement_field_references(set_text, names);
+    const auto& fields = table.area->fields();
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const int field1 = static_cast<int>(i) + 1;
+        const std::string name = up(fields[i].name);
+        if (!stored_in_memo_file(*table.area, field1) || execution.where_memos.count(name) != 0 ||
+            (!all && names.count(name) == 0)) continue;
+        for (auto& row : rows) {
+            if (i >= row.values.size() || dottalk::is_null_cell(row.cell_kind(i))) continue;
+            row.values[i] = memo_content_for_write(*table.area, field1, row.values[i],
+                                                   row.fragments.empty() ? 0 : row.fragments.front().recno);
+        }
+    }
+}
+
 bool materialize_dml_source(const TableRef& table,
                             const dottalk::expr::Expr* where,
                             std::vector<dottalk::TupleRow>& rows,
                             std::string& error,
                             DmlRowFilter& filter) {
     const auto columns = join_source_columns(table);
-    auto execution = dml_execution();
+    auto execution = dml_execution(filter.where_text);
     // WM-5: materialize_join_source now folds this transaction's staged rows
     // in itself (overlay_staged_rows, below), for SELECT as well as for DML.
     // INDEX-DRIVEN WHERE (2026-12-11): a seekable WHERE reads only the tag's
@@ -14490,8 +14573,14 @@ bool materialize_dml_source(const TableRef& table,
     filter.staged = staged_recnos(table.area);
     std::sort(filter.staged.begin(), filter.staged.end());
     WhereSeek seek;
-    const bool ok = materialize_where_source(execution, table, columns, where, rows, error, seek,
-                                             &filter);
+    bool ok = false;
+    try {
+        ok = materialize_where_source(execution, table, columns, where, rows, error, seek, &filter);
+        read_set_memos(execution, table, filter.set_text, rows);
+    } catch (const std::exception& ex) {   // a row or memo that cannot be read (DQ-0466)
+        error = ex.what();
+        return false;
+    }
     report_where_seek(execution, seek);
     return ok;
 }
@@ -14504,14 +14593,16 @@ bool materialize_dml_source(const TableRef& table,
 // without the records deleted meanwhile, and the caller decides WHERE and the
 // values again. A record that matches only since then is not looked for: the
 // statement did not lock it. Under a table lock the first read still stands.
-bool reread_locked_rows(const TableRef& table, std::vector<dottalk::TupleRow>& rows) {
+// True with `error` set: a row or memo could not be read.
+bool reread_locked_rows(const TableRef& table, std::vector<dottalk::TupleRow>& rows, const DmlRowFilter& filter,
+                        std::string& error) try {
     const SqlEnlistment* enlisted = enlistment_for(table.area);
     if (!enlisted || !enlisted->shared || rows.empty()) return false;
     const auto recno_of = [](const dottalk::TupleRow& row) {
         return row.fragments.empty() ? std::uint64_t{0} : row.fragments.front().recno;
     };
     const auto columns = join_source_columns(table);
-    auto execution = dml_execution();
+    auto execution = dml_execution(filter.where_text);
     const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount64());
     std::unordered_set<std::uint64_t> wanted;
     std::vector<dottalk::TupleRow> now;
@@ -14537,6 +14628,7 @@ bool reread_locked_rows(const TableRef& table, std::vector<dottalk::TupleRow>& r
     now.erase(std::remove_if(now.begin(), now.end(),
                              [&](const dottalk::TupleRow& row) { return wanted.count(recno_of(row)) == 0; }),
               now.end());
+    read_set_memos(execution, table, filter.set_text, now);
     const bool same = now.size() == rows.size() &&
         std::equal(now.begin(), now.end(), rows.begin(),
                    [&](const dottalk::TupleRow& a, const dottalk::TupleRow& b) {
@@ -14544,6 +14636,9 @@ bool reread_locked_rows(const TableRef& table, std::vector<dottalk::TupleRow>& r
                    });
     if (same) return false;
     rows = std::move(now);
+    return true;
+} catch (const std::exception& ex) {
+    error = ex.what();
     return true;
 }
 
@@ -14598,7 +14693,8 @@ void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
     // (the driver) decodes it the same way, so a staged cell and a read cell
     // in one result look alike.
     const auto decoded = [&](int field1, const std::string& value) {
-        if (execution.cli) return cli_cell_value(execution, *table.area, field1, value);
+        if (execution.cli || execution.writes)
+            return stored_in_memo_file(*table.area, field1) ? stored_cell_value(execution, *table.area, field1, value) : value;
         if (!execution.context.decode_field) return value;
         return execution.context.decode_field(*table.area, field1, value);
     };
@@ -14975,6 +15071,8 @@ bool execute_update_statement(const std::string& statement) {
     const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
     DmlRowFilter filter;   // B1: rows the WHERE cannot match are never kept
+    filter.where_text = predicate_text;
+    for (const auto& plan : plans) filter.set_text += plan.expression + " , ";
     if (!materialize_dml_source(table, predicate.program.get(), rows, error, filter)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << sql_message(MessageId::SqlselUpdateRefused, error);
@@ -15030,10 +15128,10 @@ bool execute_update_statement(const std::string& statement) {
         refuse_locked_statement("UPDATE", implicit_scope, error);
         return true;
     }
-    if (reread_locked_rows(table, rows)) {   // OI-101
+    if (reread_locked_rows(table, rows, filter, error)) {   // OI-101
         changes.clear();
         filter.decided.clear();
-        plan_changes();
+        if (error.empty()) plan_changes();
         if (refuse_if_stopped("UPDATE", implicit_scope)) return true;
         if (!error.empty()) {
             if (implicit_scope) rollback_sql_transaction(error.c_str());
@@ -15098,6 +15196,7 @@ bool execute_delete_statement(const std::string& statement) {
     const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
     DmlRowFilter filter;   // B1: rows the WHERE cannot match are never kept
+    filter.where_text = predicate_text;
     if (!materialize_dml_source(table, predicate.program.get(), rows, error, filter)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << sql_message(MessageId::SqlselDeleteRefused, error);
@@ -15132,10 +15231,10 @@ bool execute_delete_statement(const std::string& statement) {
         refuse_locked_statement("DELETE", implicit_scope, error);
         return true;
     }
-    if (reread_locked_rows(table, rows)) {   // OI-101
+    if (reread_locked_rows(table, rows, filter, error)) {   // OI-101
         changes.clear();
         filter.decided.clear();
-        plan_changes();
+        if (error.empty()) plan_changes();
         if (refuse_if_stopped("DELETE", implicit_scope)) return true;
         if (!error.empty()) {
             if (implicit_scope) rollback_sql_transaction(error.c_str());

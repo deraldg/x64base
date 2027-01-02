@@ -2252,6 +2252,7 @@ enum class MessageId {
     SqlselDecimalPlaceS,
     SqlselTheTableSMemoStoreIsNot,
     SqlselRecordHoldsABinaryMemoObjectSql,
+    SqlselTheMemoOfRecordCouldNotBeRead,
     SqlselRecordHoldsAnEngineContainerMinidbOr,
     SqlselTheBlobValueIsBytesOverThe,
     SqlselTheBinaryParameterIsNotAvailable,
