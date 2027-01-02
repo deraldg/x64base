@@ -206,6 +206,7 @@ script:
 | The GUI executable when it is built | `:1123-1125` |
 | `LICENSE`, `start.ps1`, `start.cmd` at the package root | `:897-903` |
 | The product manifest and inventory, renamed `product.manifest` and `product-inventory.json` | `:905-909` |
+| The license of every outside piece, unchanged, in `licenses/`, and `THIRD_PARTY_NOTICES.txt` | `tools/packaging/package_licenses.py`; a new piece needs a row in `config/package/outside_pieces.csv`, or the install stops |
 | The tracked runtime data the product manifest selects | `:891` |
 
 **A product manifest is the third filter.** `.gitignore` never versions a

@@ -1112,6 +1112,30 @@ endforeach()
 endif()
 
 install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" DESTINATION ".")
+# The licenses of the outside pieces, as vcpkg installed them for THIS build. It
+# runs at install time and stops the install when a piece has no license text.
+set(_dottalk_duckdb_header "")
+if (DOTTALK_WITH_DUCKDB)
+    set(_dottalk_duckdb_header "--duckdb-header")
+endif()
+if (DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
+    install(CODE "
+        execute_process(
+            COMMAND \"${Python3_EXECUTABLE}\"
+                    \"${CMAKE_SOURCE_DIR}/tools/packaging/package_licenses.py\" collect
+                    --root \"${CMAKE_SOURCE_DIR}\"
+                    --vcpkg \"${VCPKG_INSTALLED_DIR}\"
+                    --triplet \"${VCPKG_TARGET_TRIPLET}\"
+                    --package \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\"
+                    ${_dottalk_duckdb_header}
+            RESULT_VARIABLE _license_result)
+        if (NOT _license_result EQUAL 0)
+            message(FATAL_ERROR \"Outside licenses are incomplete; do not publish this package.\")
+        endif()")
+else()
+    install(CODE "message(WARNING
+        \"Built without vcpkg: the outside licenses are not in this package; do not publish it.\")")
+endif()
 # Package-root launchers: the runtime must start from data\, which a reader of
 # an unzipped release had to know (owner, 2026-11-27).
 if (WIN32)
@@ -1127,6 +1151,9 @@ if (NOT DOTTALK_SKIP_PACKAGE_INVENTORY)
 endif()
 
 if (BUILD_TESTING)
+    add_test(NAME package_licenses_test
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_SOURCE_DIR}/tools/packaging/test_package_licenses.py")
     foreach(_dottalk_package_product IN ITEMS
         lean professional educational development)
         add_test(

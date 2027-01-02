@@ -98,6 +98,8 @@ jobs:
           python-version: "3.12"
       - name: Validate public-source policy
         run: python tools/ci/source_policy.py
+      - name: Package license tests
+        run: python tools/packaging/test_package_licenses.py
       # Benchmark recipe book (AIF-207 R4): the runner's unit tests (no engine, no DuckDB) and the
       # user manual's recipe cards still matching tools/recipes/recipes.csv. The cooks themselves run
       # on Grimwood (PASS.RECIPES.DAILY): this CI build has no CDX/LMDB index flavor and no oracle CLIs.
