@@ -834,6 +834,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dot_programs_cli.py"
                 "$<TARGET_FILE:dottalkpp>")
       set_tests_properties(dottalkpp_dot_programs_cli_test PROPERTIES TIMEOUT 300)
+      # The examples of the two Dot chapters of the user manual print what the page says.
+      add_test(NAME dottalkpp_dot_manual_cli_test
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dot_manual_cli.py"
+                "$<TARGET_FILE:dottalkpp>")
+      set_tests_properties(dottalkpp_dot_manual_cli_test PROPERTIES TIMEOUT 300)
     endif()
     # A unique key whose data.mdb was lost while its stamp.txt stayed still refuses repeats.
     if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE" AND NOT DOTTALK_INDEX_MODE STREQUAL "LEGACY")
