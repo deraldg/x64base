@@ -13,9 +13,10 @@
     tests   : conformance/ (programs, expected results, and the model that
               checks them)
     base    : development 4ce3b746
-    manual  : docs/manuals/user/dot.md (Learn Dot) and dot-quick-reference.md.
-              A change of the language changes those two with it; ctest
-              dottalkpp_dot_manual_cli_test runs their examples
+    manual  : docs/manuals/user/dot.md (Learn Dot), dot-language-guide.md and
+              dot-quick-reference.md. A change of the language changes them
+              with it; ctest dottalkpp_dot_manual_cli_test runs their examples
+              and fails when the guide does not name a rule of this file
 
 This is step 2 of the brief's build order: the grammar, the value rules, the
 error codes and the test programs, before any code. The brief says what Dot is

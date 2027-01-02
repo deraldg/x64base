@@ -8,7 +8,7 @@ status: DRAFT
 last_verified: 2027-01-01
 runtime_scope: Linux build of development, DEVELOPMENT product
 lane: AIF-224
-related_chapters: [USER-DOT-02, USER-SQLSEL-01, DEV-06]
+related_chapters: [USER-DOT-02, USER-DOT-03, USER-SQLSEL-01, DEV-06]
 ```
 
 Dot is the programming language of x64base. Its programs are `.prg` files. Dot
@@ -22,7 +22,9 @@ functions, objects, and mistakes that are found before anything runs.
 
 Every example here was run, and the grey box under it shows what it printed.
 When you want to look something up, use the
-[Dot quick reference](dot-quick-reference.md).
+[Dot quick reference](dot-quick-reference.md). When you write real programs and want
+to know exactly how a part behaves, read
+[The Dot Language Guide](dot-language-guide.md).
 
 ## 1. Before you start
 

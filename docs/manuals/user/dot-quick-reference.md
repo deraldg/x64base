@@ -12,7 +12,8 @@ related_chapters: [USER-DOT-01, USER-SQLSEL-01, DEV-06]
 ```
 
 All of Dot version 1 as the engine runs it today. To learn the language, start
-with [Learn Dot](dot.md). The exact rules, with their numbers, are in the
+with [Learn Dot](dot.md). [The Dot Language Guide](dot-language-guide.md) explains each
+part in full. The exact rules, with their numbers, are in the
 [language reference](../../maintenance/lanes/dot_language/DOT_LANGUAGE_REFERENCE_V1.md).
 
 The examples were run with the tables of `learn_dot.dts`
