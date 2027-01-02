@@ -42,7 +42,7 @@ def check(ok, what, wrong=""):
 work = (g.V2 / "work/work.py").read_text(encoding="utf-8")
 steps = {m[1]: set(re.findall(r'"([A-Z]+\d?)"', m[2])) for m in re.finditer(r'^ {12}"([A-Z]+)": lambda: (.*(?:\n {13,}.*)*)', work, re.M)}
 check(set(steps) == set(g.FORMS), "every form has a step", set(steps) ^ set(g.FORMS))
-unused = [(f, b[0]) for f, form in g.FORMS.items() for b in form[5] if b[0] not in steps.get(f, ()) and not re.fullmatch(r"(PART|QTY|PRICE|TAKE)\d", b[0])]
+unused = [(f, b[0]) for f, form in g.FORMS.items() for b in form[5] if b[2] != "secret" and b[0] not in steps.get(f, ()) and not re.fullmatch(r"(PART|QTY|PRICE|TAKE)\d", b[0])]
 check(not unused and not [(f, n) for f, names in steps.items() for n in names if n not in [b[0] for b in g.FORMS[f][5]]], "every box of a form is read, and no other", unused)
 
 if len(sys.argv) > 1:

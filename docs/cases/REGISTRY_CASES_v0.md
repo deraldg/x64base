@@ -18,3 +18,4 @@
 | ENG-040 | `CASE_ENG_040_METADATA_DATA_DICTIONARY.md` | Metadata and Data Dictionary | runtime_lab_candidate | needs_runtime_proof_attachment | hidden_until_reviewed |
 | ENG-050 | `CASE_ENG_050_FILE_ENGINE_SEPARATION.md` | File-Based DB to Engine-Based DB | runtime_lab_candidate | needs_runtime_proof_attachment | hidden_until_reviewed |
 | ENG-060 | `CASE_ENG_060_NATIVE_CDX_VS_LMDB_BACKEND.md` | Native CDX vs LMDB-Backed CDX | runtime_lab_candidate | runtime_proof_available | hidden_until_reviewed |
+| EDU-010 | `CASE_EDU_010_RAIN_OR_SUN.md` | Rain or Sun? | stub_registered | needs_source_review | hidden_until_reviewed |

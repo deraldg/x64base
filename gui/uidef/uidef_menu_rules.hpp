@@ -54,7 +54,8 @@ int find_screen(const std::vector<Screen>& screens, const std::string& target);
 
 // Every action a house app has, and what its Target must name.
 // Work: a form of the app's table of work forms (uidef_work.hpp).
-enum class Takes { Nothing, Screen, Table, Work };
+// Dot: a function of one of the app's Dot programs (uidef_dot.hpp).
+enum class Takes { Nothing, Screen, Table, Work, Dot };
 const std::map<std::string, Takes>& actions();
 
 // What is wrong with a target for an action the app has; empty = nothing.

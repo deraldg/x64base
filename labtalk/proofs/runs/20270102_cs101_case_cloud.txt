@@ -1,0 +1,16 @@
+CS101 example EX_CASE in HELP /ED, 2027-01-02 UTC, Linux cloud container, core preset, LMDB index mode
+source: development 7bea21be plus the AIF-226 change
+$ python3 src/tests/test_cs101_examples_cli.py build/core/src/dottalkpp
+ok   EX_VALUES
+ok   EX_DECISIONS
+ok   EX_LOOPS
+ok   EX_BITS
+ok   EX_FUNCTIONS
+ok   EX_SORTING
+ok   EX_STACKS
+ok   EX_CASE
+8 examples, 0 fault(s)
+return code: 0
+
+One limit changed in sql_case.dts on purpose (B from 80 to 88), to see the test fail, then put back:
+FAIL EX_CASE; 8 examples, 1 fault(s)

@@ -15,6 +15,7 @@
 """
 import datetime as dt
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,9 +26,8 @@ DATA, ERP = ROOT / "dottalkpp/data", ROOT / "dottalkpp/data/systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
 from cascade_rights import APART, RIGHTS, STEPS, Keyholder  # noqa: E402
-from cascade_signed_in import sign  # noqa: E402
+from cascade_signed_in import MINE, OWNERS, press, set_up, sign  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
-from work import user_here  # noqa: E402
 
 failures = 0
 
@@ -77,12 +77,7 @@ if len(sys.argv) > 1:
             assert set(fields) <= set(known), (name, fields)
             if who:
                 sign(home, who)
-            request, answer = home / "request.txt", home / "answer.txt"
-            request.write_text("".join(f"{k}={v}\n" for k, v in {"form": name, "try": only_try, "dbf": dbf.as_posix(), "lmdb": (home / "data").as_posix(), **known, **fields}.items()), encoding="utf-8")
-            answer.unlink(missing_ok=True)
-            subprocess.run([sys.executable, "-I", str(g.V2 / "work/work.py"), str(request), str(answer)], capture_output=True, timeout=120)
-            first, _nl, rest = answer.read_text(encoding="utf-8").partition("\n") if answer.is_file() else ("no answer", "", "")
-            return first, rest
+            return press(home, name, only_try, {**known, **fields})
 
         watched = [f"SELECT COUNT(*) FROM CASCADE_{t}" for t in ("Step_Log", "Person_Roles", "Roles", "Role_Rights", "Purchase_Orders", "AP_Payments", "GL_Entries", "GL_Journal", "Leave_Requests", "Sales_Orders", "Stock_Counts", "Inventory_Movements")]
 
@@ -107,15 +102,87 @@ if len(sys.argv) > 1:
 
         # ---- who somebody is
         shafts = dict(PART1=1, QTY1=50, DAY="2026-04-01")         # 48 dollars each, from vendor 1
-        refuses("nobody said who they are", "REQUEST", None, "does not know who you are", **shafts)
-        check(form("JOBS", None)[0] == "NO", "without a name nobody plans either")
-        check("does not know who" not in form("PRINT", None)[1], "printing a paper asks for no name")
-        refuses("nobody we know", "WHOAMI", None, "works here", WHO=99)
-        first, rest = form("WHOAMI", None, 1, WHO=5)
-        card = home / "data/signed_in" / f"{user_here()}.txt"
-        check(first == "OK" and "Only tried" in rest and not card.exists(), "who you are can be tried, and the app does not keep it", rest)
-        does("Nina", "WHOAMI", None, f"You are {nina}", "Approve and order, up to $2,500.00", "Looks after quality", WHO=5)
-        check(card.read_text().strip() == "5" and ask("SELECT COUNT(*) FROM CASCADE_Step_Log")[0] == [["0"]], "the app keeps who somebody is, and that is no step")
+        house = lambda: sorted((p.name, p.stat().st_mtime_ns) for p in (DATA / "metadata/identity").glob("*")) if (DATA / "metadata/identity").is_dir() else None  # noqa: E731
+        was, room = house(), home / "data/members"
+        os.environ.pop("UIDEF_WHO", None)
+        refuses("before sign-in is set up", "REQUEST", None, "Nobody can sign in yet", **shafts)
+        refuses("nor can anybody sign in", "WHOAMI", None, "Nobody can sign in yet", WHO=1)
+        check(set_up(home, 7)[0] == "NO" and not room.exists(), "whoever gives no roles cannot set it up")
+        check(press(home, "MEMBERS", fields=dict(WHO=1), PASSWORD=MINE, PASSWORD2=MINE, OWNERS=MINE, OWNERS2=MINE)[0] == "NO", "the owner's password has to be another one")
+        check(press(home, "MEMBERS", fields=dict(WHO=1), PASSWORD="short", PASSWORD2="short", OWNERS=OWNERS, OWNERS2=OWNERS)[0] == "NO" and not room.exists(), "a short password is refused")
+        first, rest = press(home, "MEMBERS", 1, dict(WHO=1), PASSWORD=MINE, PASSWORD2=MINE, OWNERS=OWNERS, OWNERS2=OWNERS)
+        check(first == "OK" and not room.exists(), "it can be tried, and nothing is made", rest)
+        first, rest = set_up(home)
+        check(first == "OK" and rest.rstrip().endswith("SIGNEDIN PASSWORD member.cascade.e1") and room.is_dir() and not room.with_name("members.new").exists(), "sign-in is set up", rest)
+        check(log()[0][1:5] == ["1", "0", "MEMBERS", None] or log()[0][1:5] == ["1", "0", "MEMBERS", ""], "and the list says who did it", log())
+        check("set up already" in set_up(home)[1], "only once")
+        shutil.move(room, home / "aside")
+        check("it is gone" in set_up(home)[1] and not room.exists(), "when the member list is gone, nobody starts a new one over it")
+        shutil.move(home / "aside", room)
+
+        def signs(who, password, try_it=0, new="", owner=""):
+            return press(home, "WHOAMI", try_it, dict(WHO=who, OWNER=owner, DAY=""), PASSWORD=password, NEW=new, NEW2=new)
+
+        def as_(who, secret):
+            os.environ.update(UIDEF_WHO=who, UIDEF_SECRET=secret)
+
+        refuses("nobody signed in", "REQUEST", None, "does not know who you are", **shafts)
+        check(form("JOBS", None)[0] == "NO", "without signing in nobody plans either")
+        check("does not know who" not in form("PRINT", None)[1], "printing a paper asks for no sign-in")
+        check(signs(1, "wrong-one")[0] == "NO" and signs(5, MINE)[0] == "NO" and signs(5, "")[0] == "NO" and signs(1, OWNERS)[0] == "NO", "a wrong password, somebody else's, none, and the owner's without saying so")
+        check("works here" in signs(99, OWNERS, owner="Y")[1] or signs(99, OWNERS, owner="Y")[0] == "NO", "nobody we know")
+        first, rest = signs(1, MINE, 1)
+        check(first == "OK" and "Only tried" in rest and "SIGNEDIN" not in rest, "signing in can be tried, and the app does not keep it", rest)
+        first, rest = signs(1, MINE)
+        check(first == "OK" and f"You are {mara}" in rest and "SIGNEDIN PASSWORD member.cascade.e1" in rest, "Mara signs in", rest)
+        check(form("SIGNOUT", None)[1].split("\n")[1] == "SIGNEDIN", "and out")
+
+        # a first password, by a setup code. Mara gives it, with their own password and not the owner's
+        as_("member.cascade.e1", MINE)
+        first, rest = form("SIGNIN", None, WHO=5)
+        code = next((w for w in rest.split() if len(w) == 11 and w[5] == "-"), "")
+        check(first == "OK" and code and log()[0][1:4] == ["1", "0", "SIGNIN"] and code not in str(log()), "Nina gets a setup code, and the list says so without it", rest)
+        check("setup code" in signs(5, code)[1] and signs(5, code)[0] == "NO", "the code alone is no password")
+        check(signs(5, code, new="short")[0] == "NO" and signs(5, "AAAAA-AAAAA", new="nina-pw-123")[0] == "NO", "nor is a short password taken, or another code")
+        check(signs(5, code, 1, new="nina-pw-123")[0] == "OK" and signs(5, code, new="nina && \"pw\"1")[0] == "NO", "trying it does not use the code")
+        nina_pw = "a&&b\"$;'x1"
+        first, rest = signs(5, code, new=nina_pw)
+        check(first == "OK" and f"You are {nina}" in rest and "Approve and order, up to $2,500.00" in rest and "Looks after quality" in rest and "SIGNEDIN NEW member.cascade.e5" in rest, "with it Nina chooses a password", rest)
+        check(signs(5, code, new="again-pw-123")[0] == "NO" and signs(5, nina_pw)[0] == "OK", "the code is good once, and the password from now on")
+        first, rest = signs(5, nina_pw, new="nina-pw-456")
+        check(first == "OK" and signs(5, nina_pw)[0] == "NO" and signs(5, "nina-pw-456")[0] == "OK", "a password can be changed", rest)
+        refuses("to oneself", "SIGNIN", None, "You have one", WHO=1)
+
+        # trying to get around it
+        as_("member.cascade.e5", "nina-pw-456")
+        refuses("Nina gives nobody a sign-in", "SIGNIN", None, "\"Give roles\"", WHO=7)
+        for what, who, secret in (("Mara's name with Nina's password", "member.cascade.e1", "nina-pw-456"), ("the owner's name with Nina's password", "member.derald/member.cascade.e1", "nina-pw-456"), ("Nina as Mara", "member.cascade.e5/member.cascade.e1", "nina-pw-456"),
+                                  ("a member of x64base without a password", "member.ai.regression/member.cascade.e1", ""), ("a name with a second command in it", "member.cascade.e5\nUSER AS member.cascade.e1", "nina-pw-456"), ("no password", "member.cascade.e1", "")):
+            as_(who, secret)
+            refuses(what, "ROLE", None, CODE="X", NAME="X")
+        as_("member.cascade.e5", "nina-pw-456")
+        ask(change=[("INSERT INTO CASCADE_Person_Roles (Employee_ID, Role_ID, From_Date, For_Employee_ID, By_Employee_ID, Active) VALUES (5, 1, '2026-01-01', 0, 1, 1)", 1)])
+        refuses("a role that somebody wrote into the table by hand", "ROLE", None, f"{nina} may not do this", CODE="X", NAME="X")
+        check("x64base does not have that, so it does not count" in signs(5, "nina-pw-456")[1], "and Nina can read that it does not count")
+        ask(change=[("UPDATE CASCADE_Person_Roles SET Active = 0 WHERE Employee_ID = 5 AND Role_ID = 1", 1), (f"INSERT INTO CASCADE_Role_Rights (Role_ID, Right_ID, No_Limit, Limit_Amount) VALUES ({role['QUALITY']}, {right['ROLES']}, 1, 0.0)", 1)])
+        refuses("a right that somebody wrote into the table by hand", "ROLE", None, f"{nina} may not do this", CODE="X", NAME="X")
+        ask(change=[(f"DELETE FROM CASCADE_Role_Rights WHERE Role_ID = {role['QUALITY']} AND Right_ID = {right['ROLES']}", 1)])
+        as_("member.cascade.e1", MINE)
+        refuses("a name with a second command in it", "ROLE", None, "A name can have", CODE="HELPER", NAME="Helps; USER LOGOUT")
+        does("Mara, with their own password, adds one", "ROLE", None, CODE="HELPER", NAME="Helps (plans), a' little")
+        does("gives it a right", "LIMIT", None, ROLE=newest("Roles", "Role_ID"), RIGHT=right["PLAN"])
+        does("and gives it to Nina", "GIVEROLE", None, WHO=5, ROLE=newest("Roles", "Role_ID"), DAY="2026-03-31")
+        check("  Plan:" in signs(5, "nina-pw-456")[1], "and Nina may plan")
+        does("and takes it away", "TAKEROLE", None, HELD=held(5, newest("Roles", "Role_ID")))
+        check("  Plan:" not in signs(5, "nina-pw-456")[1], "and Nina may not any more")
+        as_("member.cascade.e5", "nina-pw-456")
+        does("Nina lets Evan stand in, without the right to give roles", "STANDIN", None, OTHER=6, FROM="2026-03-30", TO="2026-03-31")
+        does("and ends it", "TAKEROLE", None, HELD=held(6, role["QUALITY"]))
+        first, rest = signs(3, OWNERS, owner="Y")
+        check(first == "OK" and "You are x64base's owner" in rest and "SIGNEDIN PASSWORD member.derald/member.cascade.e3" in rest, "the owner can act as Iris", rest)
+        words = [w.encode() for w in (MINE, OWNERS, nina_pw, "nina-pw-456")]
+        check(not [p for p in home.rglob("*") if p.is_file() and p.name not in ("request.txt", "answer.txt") and any(w in p.read_bytes() for w in words)], "no password is in any file")
+        check(house() == was, "the house's own member list was not touched")
 
         # ---- asking, and ordering up to a limit
         does("Evan, for himself: no box says who", "REQUEST", 6, f"Done by {evan}", **shafts)
@@ -151,7 +218,7 @@ if len(sys.argv) > 1:
         does("Evan for June, some days", "STANDIN", 9, f"{evan} stands in for {june} from 2026-04-20 to 2026-04-24", "Runs the warehouse", "two things now", OTHER=6, FROM="2026-04-20", TO="2026-04-24")
         refuses("twice", "STANDIN", 9, "already", OTHER=6, FROM="2026-04-22", TO="2026-04-26")
         does("what June wrote down, but not what Evan asked for: this one is Nina's", "APPROVE", 6, f"Done by {evan}, for {june}", REQUEST=hers)
-        check(log()[0][1:4] == ["6", "9", "APPROVE"], "the list says who, and for whom", log())
+        check(log()[0][1:4] == ["6", "9", "APPROVE"] and "x64base's owner did this" in log()[0][9], "the list says who, for whom, and that the owner acted as them", log())
         does("another one of Nina's", "REQUEST", 5, PART1=17, QTY1=1, DAY="2026-04-27")
         refuses("after the last day it has ended by itself", "APPROVE", 6, f"{evan} may not do this", REQUEST=newest("Purchase_Requests", "Request_ID"))
         does("June asks for something", "REQUEST", 9, PART1=9, QTY1=10, DAY="2026-04-22")
@@ -247,7 +314,7 @@ if len(sys.argv) > 1:
         does("Rosa gets it", "GIVEROLE", 1, WHO=15, ROLE=new, DAY="2026-05-12")
         does("and then it may 400", "LIMIT", 1, f"That is for {rosa}", "was: up to $300.00", ROLE=new, RIGHT=right["ORDER"], AMOUNT=400)
         refuses("it has that already", "LIMIT", 1, "has already", ROLE=new, RIGHT=right["ORDER"], AMOUNT=400)
-        check(log()[0][9] == "Buys office supplies, ORDER: up to $400.00, was up to $300.00", "the list says what a limit was", log())
+        check(log()[0][9].endswith("Buys office supplies, ORDER: up to $400.00, was up to $300.00"), "the list says what a limit was", log())
         refuses("more for a role one has", "LIMIT", 1, "nobody gives more to themselves", ROLE=(does("Mara's own, smaller", "LIMIT", 1, ROLE=role["OWNER"], RIGHT=right["CREDIT"], AMOUNT=5000), role["OWNER"])[1], RIGHT=right["CREDIT"], FREE="Y")
         does("not any more", "LIMIT", 1, "no, was: up to $400.00", ROLE=new, RIGHT=right["ORDER"], AWAY="Y")
         does("a role is taken away", "TAKEROLE", 1, f"{rosa} does not have the role", HELD=held(15, new))

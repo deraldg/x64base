@@ -553,8 +553,9 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
         std::cout << "Unknown BUILD subcommand: " << sub
                   << "\n    BUILD VECTORS | BUILD INFO\n";
     });
-    registry().add("USER",         [](DbArea& A, std::istringstream& S){ cmd_USER(A,S);         });
 #endif
+    // In every product: BBS and CONCH below need a login, and so does an app with people of its own.
+    registry().add("USER",         [](DbArea& A, std::istringstream& S){ cmd_USER(A,S);         });
     registry().add("BBS",          [](DbArea& A, std::istringstream& S){ cmd_BBS(A,S);          });
     registry().add("TALK",         [](DbArea& A, std::istringstream& S){ cmd_TALK(A,S);         });
     registry().add("CONCH",        [](DbArea& A, std::istringstream& S){ cmd_CONCH(A,S);        });
