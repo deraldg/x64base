@@ -29,6 +29,7 @@
 # And after pseudo-SAP in seven languages (2027-01-01): a compiled screen takes the words when it opens.
 # And after both Cascades in seven languages (2027-01-01): a text without a translation is a note, not a fault.
 # And after the student app's own words (2027-01-01): prefs.test.js asks for its menu and captions in German.
+# And after the time zones (2027-01-01): test\zone_cases.txt, and prefs.test.js asks for a list in three zones.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:

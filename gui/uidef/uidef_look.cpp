@@ -30,6 +30,7 @@
 #include "uidef_region.hpp"
 #include "uidef_theme.hpp"
 #include "uidef_words_wx.hpp"
+#include "uidef_zone.hpp"
 
 namespace uidef::look {
 using uidef::words::tr;
@@ -44,6 +45,7 @@ std::string g_prefs;
 std::vector<std::string> g_pieces;
 std::string g_region, g_computer;   // the app row's Region; empty = the app has no such piece
 uidef::region::Table g_regions;
+std::string g_zone, g_clock;         // the app row's Time_Zone, and this computer's zone
 std::string g_language;             // the app row's Language; empty = the app has no such piece
 
 wxString text(const std::string& s) { return wxString::FromUTF8(s.c_str()); }
@@ -82,6 +84,16 @@ void change_region(const std::function<void()>& pick) {
     uidef_text::keep_look(g_look);
     use_region();
     uidef::record::read_all_again();
+}
+
+void use_zone() {
+    if (g_zone.empty()) return uidef::grid::set_moment({});
+    const std::string zone = uidef::zone::chosen(g_zone, g_clock, g_look.time_zone);
+    uidef::grid::set_moment([zone](const std::string& stored, const std::string& picture, const cli::picture::Style& style, std::string& text) {
+        if (!uidef::zone::is_moment(picture)) return false;
+        text = uidef::zone::shown(stored, picture, zone, style);
+        return true;
+    });
 }
 
 // Every change of the look, from the menu or the Preferences window, is made here.
@@ -176,6 +188,17 @@ Line line(wxFrame* frame, const uidef::prefs::Pref& p) {
         if (const auto* r = uidef::region::own(g_regions, wishes())) unset += ": " + tr(r->title);
         out.now = [] { return g_look.region; };
         out.pick = [](const std::string& v) { change_region([v] { g_look.region = v; }); };
+    } else if (p.id == "TIME_ZONE") {
+        unset += ": " + uidef::zone::title(uidef::zone::chosen(g_zone, g_clock, {}));
+        for (const auto& name : uidef::zone::names()) out.choices.emplace_back(name, uidef::zone::title(name));
+        out.now = [] { return g_look.time_zone.empty() || !uidef::zone::known(g_look.time_zone) ? std::string() : uidef::zone::present_name(g_look.time_zone); };
+        out.pick = [](const std::string& v) {
+            g_look = uidef_text::read_look();
+            g_look.time_zone = v;
+            uidef_text::keep_look(g_look);
+            use_zone();
+            uidef::record::read_all_again();
+        };
     } else if (p.id == "LANGUAGE") {
         // Each language by its own name, whatever the app speaks now.
         unset += ": " + std::string(language_name(own_language()));
@@ -268,6 +291,16 @@ void regions_from(const std::string& path, const std::string& own) {
     std::cout << "uidef_look: the region is " << (r ? r->id : "not known") << " (the app says " << own << ", this computer "
               << (g_computer.empty() ? "nothing" : g_computer) << ")" << std::endl;
     use_region();
+}
+
+void zone_from(const std::string& own) {
+    g_zone = own;
+    g_clock = uidef::zone::computer();
+    g_look = uidef_text::read_look();
+    if (!own.empty())
+        std::cout << "uidef_look: the time zone is " << uidef::zone::chosen(g_zone, g_clock, g_look.time_zone) << " (the app says " << own << ", this computer "
+                  << (g_clock.empty() ? "nothing" : g_clock) << ")" << (uidef::zone::listed() ? "" : "; this system has no list of time zones, so times read as UTC") << std::endl;
+    use_zone();
 }
 
 void language_from(const std::string& own) {

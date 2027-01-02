@@ -229,6 +229,10 @@ std::string shown_text(const cli::fielddisp::FieldDescription* d, const std::str
 // uidef_region.hpp); YYYY-MM-DD and 1,234.56 until this is called. Reads the lists
 // on screen again. What is stored, and what a person types, does not change.
 void set_style(const cli::picture::Style& style);
+// How a T field that holds a moment reads (an app with a time zone, uidef_zone.hpp):
+// false = it is none, and the field reads as always. Reads the lists again.
+using Moment = std::function<bool(const std::string& stored, const std::string& picture, const cli::picture::Style& style, std::string& text)>;
+void set_moment(Moment moment);
 // How many characters that takes at most.
 int shown_width(const cli::fielddisp::FieldDescription& d);
 
