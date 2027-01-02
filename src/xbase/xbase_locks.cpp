@@ -319,15 +319,19 @@ static bool start_token_is_whole(const std::string& t) {
     return false;
 }
 
-// Two tokens that were both read whole, by the same method and in the same
-// namespaces, and differ. Anything else (one missing, another method, another
-// namespace, damaged text) proves nothing.
+// Two tokens that were both read whole, by the same method, in the same
+// namespaces and, on Linux, from the same boot, and differ. Anything else (one
+// missing, another method, another namespace, another boot, damaged text)
+// proves nothing. The boot part must match too (AIF-177, the note left by
+// member.ai.grok.xai on PR 1328): a real earlier boot is already reclaimed by
+// pidspace, so a pstart boot that differs while pidspace names this boot was
+// altered, and must not make a live owner look gone.
 static bool start_tokens_differ(const std::string& recorded, const std::string& running) {
     if (!start_token_is_whole(recorded) || !start_token_is_whole(running) ||
         recorded.compare(0, 4, running, 0, 4) != 0 || recorded == running) return false;
     if (running.compare(0, 4, "nix-") != 0) return true;
     const auto a = dotted_parts(recorded, 4), b = dotted_parts(running, 4);
-    return a[0] == b[0] && a[1] == b[1];
+    return a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
 }
 
 // ---------------- process/session owner --------------------------------------

@@ -1255,8 +1255,17 @@ int main(int argc, char** argv) {
                 const auto give_table = [&]{ unlock_table(writer,w,&error); };
                 reclaimed(table_lock, reused, "table lock", take_table, give_table);
 #ifdef __linux__
-                if (p3 != std::string::npos)
-                    reclaimed(table_lock, with(live,"pstart",token.substr(0,p2+1)+std::string(16,'0')+token.substr(p3)), "same ticks, earlier boot", take_table, give_table);
+                // Only the boot inside pstart differs; pidspace still names this
+                // boot, so the lock was not written before a restart. A live
+                // owner's lock stays (AIF-177). Before the boot part was
+                // compared, this lock was reclaimed.
+                if (p3 != std::string::npos) {
+                    refused(with(live,"pstart",token.substr(0,p2+1)+std::string(16,'0')+token.substr(p3)), "same ticks, another boot inside pstart only");
+                    std::string other_boot = other;
+                    const auto q2 = other_boot.find('.', other_boot.find('.') + 1), q3 = other_boot.find('.', q2 + 1);
+                    other_boot = other_boot.substr(0,q2+1)+std::string(16,'0')+other_boot.substr(q3);
+                    refused(with(live,"pstart",other_boot), "other ticks, another boot inside pstart only");
+                }
                 reclaimed(table_lock, with(live,"pid","2147483646"), "ended process of this PID namespace", take_table, give_table);
                 reclaimed(table_lock, with(live,"pidspace","nix-"+std::string(16,'0')+".1"), "another PID namespace, earlier boot", take_table, give_table);
                 reclaimed(table_lock, with(with(with(live,"pid","2147483646"),"pidspace",""),"pstart",""), "ended process, older build", take_table, give_table);

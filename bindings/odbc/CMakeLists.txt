@@ -146,6 +146,10 @@ add_test(NAME odbc_native_blob COMMAND odbc_blob_test)
 add_executable(odbc_memo_write_test tests/memo_write_test.cpp)
 target_link_libraries(odbc_memo_write_test PRIVATE x64base_session)
 add_test(NAME odbc_memo_write COMMAND odbc_memo_write_test)
+# DQ-0477: a cached write table replaced by a VFP table is refused on reopen.
+add_executable(odbc_session_reopen_format_test tests/session_reopen_format_test.cpp)
+target_link_libraries(odbc_session_reopen_format_test PRIVATE x64base_session)
+add_test(NAME odbc_session_reopen_format COMMAND odbc_session_reopen_format_test)
 # WM-3e-2b: the commit and rollback bodies, linked and run with no shell.
 add_executable(odbc_commit_core_test tests/commit_core_test.cpp)
 target_link_libraries(odbc_commit_core_test PRIVATE x64base_session)
