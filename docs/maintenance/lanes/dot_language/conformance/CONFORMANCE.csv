@@ -59,4 +59,6 @@ trees,5,engine,"Members of a visit, number and text keys, link tables, changes d
 objects_cross,4,engine,"An object runs the code of its own program; rings of objects do not use up memory",,DL97 DL111,"Cases in src/tests/test_dot_programs_cli.py"
 row_members,4,engine,"Find, All, New, Save and Delete; keys of several fields; what each one refuses",,DL61 DL62 DL63 DL64,"Cases in src/tests/test_dot_programs_cli.py"
 row_race,4,engine,"Two engines count up in one row at the same time and no step is lost",,DL63,"Cases in src/tests/test_dot_programs_cli.py"
+memos,7,engine,"The kind and type of a memo come from its first bytes; lines, Find, and what each kind refuses",,DL113 DL114 DL115,"Cases in src/tests/test_dot_programs_cli.py"
+agents,7,engine,"An agent runs without printing; a refusal is DOT_AGENT; none runs in a transaction",,DL116 DL117 DL118,"Cases in src/tests/test_dot_programs_cli.py"
 rows_in_transaction,6,engine,"New rows get their numbers with the commit, and a rollback leaves the objects ready to be saved again",,DL87 DL88 DL112,"Cases in src/tests/test_dot_programs_cli.py"

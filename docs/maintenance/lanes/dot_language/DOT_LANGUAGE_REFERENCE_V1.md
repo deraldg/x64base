@@ -409,8 +409,9 @@ DOT: <file>:<line>: error <id>: <message>
   with `DOT_ROW_CHANGED`. The row is locked first, then compared with what was read,
   then written, so no change by another program is lost in between, and a refused
   `Save()` has written nothing. After `Save()` the object shows what is stored, with
-  the number the table gave a new row. `Save()` writes the fields that changed and no
-  others. A row that another program is using at that moment is `SQL_HYT00` or
+  the number the table gave a new row. What was written is never reported as an error:
+  if it cannot be read back for two seconds, the object keeps its values and the next
+  `Save()` is `DOT_ROW_CHANGED`. `Save()` writes the fields that changed and no others. A row that another program is using at that moment is `SQL_HYT00` or
   `SQL_40001`: try again. `Delete()` before the first `Save()` is `DOT_CONTEXT`, and a
   deleted row can be neither saved nor deleted again (`DOT_ROW_CHANGED`). A `Save` or
   `Delete` method of the class calls the built-in one with `SUPER.Save()`.
@@ -436,6 +437,41 @@ DOT: <file>:<line>: error <id>: <message>
   and `Y` are exact, `B` is a double, a blank date is NULL, and text comes
   without the blanks that fill up its field (DL19). A worked-out number that the
   SQL engine calculated as a double stays a double unless it is whole.
+
+### Memos
+
+- **DL113 [brief]** A memo field gives its bytes as a text, so `r.NOTES + "!"` works
+  as before. `r.Memo("NOTES")` gives the same bytes as an object, on a row of a result
+  and on a row object. A field that is NULL gives NULL, and a field that is no memo is
+  `DOT_NOT_MEMO`. The object is a copy: a later change of the row does not change it.
+  A `Memo` method of the class takes the place of the built-in one.
+- **DL114 [new]** Every memo object has `Kind`, `Type` and `Size` (in bytes). `Type` is
+  a content type such as `image/png`. The store does not keep it, so it is read from the
+  first bytes: text, HTML, XML, JSON, PNG, JPEG, GIF, BMP, TIFF, WebP, PDF, ZIP, GZIP,
+  OGG, FLAC, MP3, WAV, AVI, MP4 and a minidb are known. All else is `text/plain`, or
+  `application/octet-stream` when a zero byte is inside. `Kind` is one of the nine kinds
+  of `include/memo/memo_object.hpp`: `TextMemo`, `StructuredTextMemo`, `DocumentMemo`,
+  `ImageMemo`, `AudioMemo`, `VideoMemo`, `CompressedMemo`, `EncryptedMemo` or
+  `BinaryMemo`. No type that is detected gives an `EncryptedMemo` today.
+- **DL115 [new]** `TextMemo` and `StructuredTextMemo` add `Text()`, `Lines()`, an array
+  of the lines without their ends, and `Find(text)`, the number of the first line that
+  contains the text, or 0. `Find` compares as `=` does, so upper and lower case differ.
+  The other kinds do not have these three (`DOT_MEMBER`).
+
+### Agents
+
+- **DL116 [brief]** `Agent("MERMAID")` gives the agent of that name from the registry of
+  the `AGENT` command, or `DOT_AGENT_MISSING`. It has `Name`, `Summary`, `Inputs`,
+  `Effect` (`PRODUCE` or `CHANGE`), `Engine` and `Status`. In DotScript `AGENT()` runs
+  the agent and gives a text; here it gives the object.
+- **DL117 [new]** `Run()` or `Run(text)` runs it in the current work area, with the
+  words of `text` as its arguments. It prints nothing, and it is written to the agents'
+  log as the command is. The answer has `Verdict` (`OK` or `DRYRUN`), `Items`, `Output`
+  (the path of what it made) and `Message`. An agent that refuses or fails is the error
+  `DOT_AGENT`, with its reason.
+- **DL118 [new]** An agent that changes things changes them only when the word `APPLY`
+  is in the text, as at the prompt. Inside a transaction `Run` is `DOT_CONTEXT`, because
+  a rollback could not undo what an agent did.
 
 ## 11. Workspaces
 
@@ -633,6 +669,8 @@ a `.prg` is checked.
 | Row classes: `FOR TABLE`, with `Find`, `All`, `New`, `Save` and `Delete` | Runs |
 | Trees: `TREE`, `WALK`, `Children()` | Runs |
 | `TRANSACTION`, and `INSERT`, `UPDATE` and `DELETE` lines | Runs |
+| Memo objects, `r.Memo("NOTES")`, and `Agent("MERMAID").Run(...)` | Runs |
+| Minidb objects, and menus and buttons that run a Dot function | Not built |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
 a Dot program with `DOT_NOT_AVAILABLE`.
@@ -696,6 +734,9 @@ that raises them is built:
 | `DOT_FILE_MISSING` | run | `There is no program or script {file}.` |
 | `DOT_FILE_RUNNING` | run | `{file} is running already and cannot start itself again.` |
 | `DOT_FILE_LIMIT` | run | `{file} cannot start: {limit} programs and scripts are running inside each other already.` |
+| `DOT_NOT_MEMO` | run | `{name} is not a memo field.` |
+| `DOT_AGENT_MISSING` | run | `There is no agent {name}.` |
+| `DOT_AGENT` | run | `Agent {name} did not run: {reason}` |
 | `DOT_TABLE_NOT_OPEN` | run | `{table} is not open in workspace {name}.` |
 | `DOT_TABLE_NO_KEY` | run | `{table} has no primary key, and a class over a table needs one.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
@@ -708,8 +749,8 @@ that raises them is built:
 `COMMAND`, user-written interfaces, Dot code in a minidb, code blocks (`{|` stays
 reserved), default or optional arguments, private methods, `FINALLY` (the blocks
 close themselves), date-time arithmetic, and writing through a query result.
-Minidb, memo and agent objects are step 7 of the build order. Their members are
-in the brief, and their exact rules are written before that step.
+Also opening a memo in another program, and saving a session. Minidb objects are
+the next part of step 7; their exact rules are written with it.
 
 ## 18. Tests
 
@@ -771,3 +812,8 @@ copied.
 - 2027-01-01 PT: added while building transactions: DL112 with `DOT_TXN_WORKSPACE`, and
   details in DL86, DL87 and DL88. DL90 now says what the engine does. Nothing is refused
   as not built any more, so `DOT_NOT_BUILT` is gone.
+- 2027-01-01 PT: added while building memo and agent objects (step 7): DL113 to DL118
+  and three error ids. The brief let `r.NOTES` itself be the object; it stays a text, so
+  that text works as in every other field.
+- 2027-01-01 PT: DL63 now says what `Save()` does when the row cannot be read back. It
+  reported an error for a row that was written, so a program that tried again wrote twice.

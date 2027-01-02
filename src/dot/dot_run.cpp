@@ -10,6 +10,7 @@
 #include "dot/dot_program.hpp"
 
 #include "dot/dot_builtin.hpp"
+#include "dot/dot_memo.hpp"
 #include "dot/dot_query.hpp"
 #include "dot/dot_table.hpp"
 #include "dot/dot_syntax.hpp"
@@ -674,6 +675,13 @@ public:
     bool too_deep = false;
 };
 
+// The programs that run now, one inside the other, and the objects of them all.
+// Not static members of Machine: MSVC warns (C5046) about those in an unnamed namespace.
+class Machine;
+thread_local std::vector<Machine*> running;
+thread_local std::vector<std::weak_ptr<Instance>> born;
+thread_local std::size_t look_at = 10000;   // so many call for drop_unreachable()
+
 class Machine {
 public:
     Machine(Program program, std::string file, std::vector<Value> values)
@@ -684,7 +692,7 @@ public:
             raise(Message::FuncParamCount, {{"name", file}, {"expected", std::to_string(expected)},
                                             {"actual", std::to_string(given_.size())}}, 1);
         std::copy(given_.begin(), given_.end(), module_->file.begin());
-        running_.push_back(this);
+        running.push_back(this);
     }
 
     ~Machine()
@@ -696,8 +704,8 @@ public:
         let_go(std::move(stack_));
         empty(*module_);
         for (auto at = opened_.rbegin(); at != opened_.rend(); ++at) transaction::close_table(at->first, at->second);
-        running_.erase(std::find(running_.begin(), running_.end(), this));
-        if (running_.empty()) drop_unreachable();
+        running.erase(std::find(running.begin(), running.end(), this));
+        if (running.empty()) drop_unreachable();
     }
 
     void run()
@@ -741,10 +749,6 @@ private:
     const std::vector<Value> given_;      // what the caller handed over, and may see afterwards
     std::vector<Value> stack_;
     std::vector<Frame> frames_;
-    // The programs that run now, one inside the other, and the objects of them all.
-    inline static thread_local std::vector<Machine*> running_;
-    inline static thread_local std::vector<std::weak_ptr<Instance>> born_;
-    inline static thread_local std::size_t look_at_ = 10000;   // so many call for drop_unreachable()
     std::vector<Block> blocks_;
     std::vector<std::pair<std::uint64_t, std::string>> opened_;   // tables that a class opened, and their workspaces
     int line_ = 0;
@@ -808,7 +812,7 @@ private:
         const auto visit = [&](const Visit* at) {
             for (; at && seen.insert(at).second; at = at->above.get()) { node(at->node); module(at->module); }
         };
-        for (const Machine* m : running_) {
+        for (const Machine* m : running) {
             module(m->module_);
             all(m->given_);
             all(m->stack_);
@@ -829,10 +833,10 @@ private:
         }
         std::vector<InstanceRef> lost;
         std::vector<std::weak_ptr<Instance>> kept;
-        for (const auto& weak : born_)
+        for (const auto& weak : born)
             if (InstanceRef o = weak.lock()) { if (seen.count(o.get())) kept.push_back(weak); else lost.push_back(std::move(o)); }
-        born_ = std::move(kept);
-        look_at_ = std::max<std::size_t>(10000, 2 * born_.size());
+        born = std::move(kept);
+        look_at = std::max<std::size_t>(10000, 2 * born.size());
         std::vector<Value> values;
         for (const auto& o : lost) {
             o->hand_over(values);
@@ -871,7 +875,7 @@ private:
     {
         auto o = std::make_shared<Instance>(frames_.back().module, c);
         o->workspace = std::move(workspace);
-        born_.push_back(o);
+        born.push_back(o);
         enter(o->module, c.maker, arguments, o);
     }
 
@@ -900,10 +904,10 @@ private:
     {
         for (const auto& column : row->layout().columns)
             if (c.members.count(column)) raise(Message::DotFieldClash, {{"name", column}, {"table", c.table}});
-        if (born_.size() >= look_at_) drop_unreachable();
+        if (born.size() >= look_at) drop_unreachable();
         auto o = std::make_shared<Instance>(module, c);
         o->row = std::move(row);
-        if (c.data != 0) born_.push_back(o);
+        if (c.data != 0) born.push_back(o);
         return o;
     }
 
@@ -1095,7 +1099,7 @@ private:
         case Op::This: push(ObjectRef(frame.self)); break;
         case Op::SetData: { Value v = pop(); frame.self->data[static_cast<std::size_t>(i.a)] = std::move(v); break; }
         case Op::New: {
-            if (born_.size() >= look_at_) drop_unreachable();
+            if (born.size() >= look_at) drop_unreachable();
             const Class& c = program().classes[static_cast<std::size_t>(i.a)];
             if (!c.table.empty()) raise(Message::DotContext, {{"word", c.title + "()"}, {"context", message(Message::DotForTableClass)}});
             if (c.workspace) raise(Message::DotContext, {{"word", c.title + "()"}, {"context", message(Message::DotOutsideUsingLine)}});
@@ -1163,6 +1167,11 @@ private:
                     no_arguments(name(i.a), i.b);
                     pop();
                     own_row(o, name(i.a), 0);
+                    break;
+                }
+                if (!m && o->row && name(i.a) == "MEMO") {
+                    const std::string field = memo_field(pop(i.b));
+                    stack_.back() = o->row->memo(field);
                     break;
                 }
                 if (!m && name(i.a) == "CHILDREN") {
