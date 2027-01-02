@@ -23,14 +23,14 @@ ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
 from cascade_rights import PROTECTED, SIGNED_IN, STEPS, Keyholder  # noqa: E402  (also puts the kit on the path)
 from cascade_pay_rules import week_of  # noqa: E402
-from company_kit import app_desk, members  # noqa: E402
+from company_kit import app_desk, backup, members  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
 
 
 class Desk(app_desk.Desk):
     firm, motto, small = "Cascade", "A made-up company, for learning", ""
-    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO", "PERMIT", "OFTEN", "NOTE", "THEIRNO")
+    free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO", "PERMIT", "OFTEN", "NOTE", "THEIRNO", "FOLDER")
 
     @staticmethod
     def member_list(data):
@@ -159,6 +159,19 @@ class Desk(app_desk.Desk):
             house.sign_in(members.OWNER)
             self.lock(house)
         return said if self.office.data.only_try else [*said, f"SIGNEDIN PASSWORD {self.house.member(f'e{who}')}"]
+
+    def back_up(self, to):
+        """The tables and the member list in one file (company_kit/backup.py). No other step of the app runs meanwhile."""
+        data = self.papers.parent
+        folder = Path(to) if to else data.parent / "backups"
+        if not folder.is_absolute():
+            raise Refused("Write the whole path of the folder, from the disk on")
+        if self.office.data.only_try:
+            return [f"It would save the tables and the member list in {folder}"]
+        path, made = backup.take(data, folder, "cascade")
+        self.office.note(paper=path.name[:24], note=f"{made['tables']} tables")
+        self.office.data.write(self.office.rows("Step_Log", self.office.log_rows("")))      # after it, so the log in the backup does not know it
+        return [f"Saved in {path}", backup.in_words(made), "It holds everybody's pay and the hashes of the passwords, so keep it where nobody else can look. Putting it back: the README, \"Backing up\""]
 
     def key(self, name, otherwise=None):
         """The number of a row a box holds."""
@@ -331,6 +344,7 @@ class Desk(app_desk.Desk):
             "GIVEROLE": lambda: do.give_role(self.need("WHO", "person gets it"), self.need("ROLE", "role"), self.day_of("DAY"), self.date("UNTIL")),
             "TAKEROLE": lambda: do.take_role(self.need("HELD", "role, and whose")),
             "STANDIN": lambda: do.stand_in(self.key("WHO"), self.need("OTHER", "person stands in"), self.day_of("FROM"), self.day_of("TO")),
+            "BACKUP": lambda: self.back_up(self["FOLDER"]),
             "ROLE": lambda: do.add_role(self["CODE"], self["NAME"]),
             "LIMIT": lambda: do.set_limit(self.need("ROLE", "role"), self.need("RIGHT", "right"), self.number("AMOUNT"), bool(self["FREE"]), bool(self["AWAY"])),
         }

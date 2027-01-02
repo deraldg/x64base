@@ -171,7 +171,8 @@ own tables. From then on only `USER` commands write them, and tables of two list
 - Rules, foreign keys and index files about a table are not part of its protection.
 - x64base programs from before this refuse a protected table and a member list that protects one.
   That covers the SQL server, the BBS daemon and the ODBC driver too, so update them together.
-- If the member list is lost, nobody can change its protected tables. Back the two up together.
+- If the member list is lost, nobody can change its protected tables. Back the two up together. Cascade V2 does it in
+  one file, and refuses a backup whose tables and list do not belong together (`dottalkpp/data/systems/company_kit/backup.py`).
 
 ## 4. SECURITY is a separate compatibility surface
 

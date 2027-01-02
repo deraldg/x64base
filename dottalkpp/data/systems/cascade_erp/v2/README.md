@@ -369,7 +369,7 @@ the days of the books, and who gave what. Each step signs in to x64base again an
 - **The people are apart from the house's members.** They are in a member list of their own, `data/members` beside this copy of the data. They cannot sign in to the BBS or the SQL server, and nobody here gets a right outside Cascade.
 - **Passwords** are in no file, command line or log. The app keeps the one you signed in with in memory, for as long as it runs, and x64base keeps its hash. Microsoft or anybody else is not needed.
 - **Whoever gives roles can give a new setup code to anybody who does not**, and could use it themselves. The step log has a row for each code. For somebody who gives roles too, only the owner can.
-- **When `data/members` is gone** the app does not start a new one over it: put it back from a copy, or start with a fresh copy of the data.
+- **When `data/members` is gone** the app does not start a new one over it: put a backup back (below), or start with a fresh copy of the data.
 
 **The limits are protected in x64base too.** Six tables ask for a permission whoever changes them, in the app or beside it with x64base's own commands: what each role may do and its limits, the roles, the rights and the pairs kept apart take `cascade.roles`; who has which role and the step log
 take a sign-in. The app's window only shows them. This starts when the owner sets up sign-in, or signs in the next time in a copy that had it before. `USER TABLE SHOW CASCADE_Role_Rights` says so.
@@ -382,6 +382,26 @@ The rules are in `scripts/cascade_rights.py`. The other modules call `allowed()`
 not the ones they entered.
 
     python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them, in the app and beside it (about 70 seconds)
+
+## Backing up
+
+Protected tables answer only to the member list they were protected with. So the tables and the list are saved together, in one file, and put back together. **Back up** in the Company setup menu does it, for
+whoever may set up companies, and the step log says who did. The same without the app, for a scheduled job too:
+
+    python v2/work/backup.py make [folder]       without a folder, in v2/backups
+    python v2/work/backup.py check <file>        reads all of it, and says whether it is good
+    python v2/work/backup.py restore <file>      close the app first
+
+- **In the file** are all tables, the captions, the member list, and the papers and payroll files. Indexes are not: the launcher makes them again at the next start.
+- **It is all of one moment.** No step of the app runs meanwhile. When another program is changing a table, it waits, then refuses and names the table. Every file is read a second time, and if one changed, the copy is made again.
+- **A backup that could not be used is refused when it is made**, such as one whose protected tables do not belong to its member list.
+- **Putting one back** checks all of it first. What was there is moved to `v2/data.old-<time>`, not deleted. Passwords, roles and limits are then those of that day too: a role that was taken away since is there again.
+- **A backup is for the version of the app that made it**, on the same kind of computer (Windows, or Linux). Another one is refused, because the launcher would move it aside and start with new tables. `--anyway` puts it back all the same.
+- **Keep the file where nobody else can look, and on another disk.** It holds everybody's pay and the hashes of the passwords, and it is not encrypted. Nothing deletes old backups, and nothing makes one by itself.
+
+The rules are in `../company_kit/backup.py`, for any app that is made this way.
+
+    python gui/uidef/cascade_backup_test.py <dottalkpp>     making one, putting it back, a lost member list, damaged files, and other programs that write meanwhile (about 15 seconds)
 
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about

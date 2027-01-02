@@ -446,6 +446,8 @@ MONEY,10,CUSTOMER,Customer,choice,C_Customers,Customer_ID,,,One of these two
 MONEY,20,VENDOR,Or vendor,choice,C_Vendors,Vendor_ID,,,Their prices are put into it
 MONEY,30,CURRENCY,Currency,choice,C_Currencies,,,Y,
 MONEY,40,DAY,From,date,,,,Y,
+BACKUP,0,,Back up,,,,Back it up,,"Saves all tables and the list of who can sign in, together in one file."
+BACKUP,10,FOLDER,Folder,text,,,,,"On another disk, if you can. Leave it empty for the folder backups beside the app's data"
 MEMBERS,0,,Set up sign-in,,,,Set it up,,"Once. x64base keeps who can sign in to this app, and what each role may do."
 MEMBERS,10,WHO,You are,choice,C_People,,,Y,Somebody who gives roles
 MEMBERS,20,PASSWORD,Your password,secret,,,,Y,"At least 8 letters, figures or signs, and no blank"

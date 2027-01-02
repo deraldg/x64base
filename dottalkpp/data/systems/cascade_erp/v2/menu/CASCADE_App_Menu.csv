@@ -94,6 +94,7 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 1404,1400,40,Write down an exchange rate...,,work.form,RATE,What a currency is worth on a day
 1405,1400,50,Bring in exchange rates...,,work.form,RATES,"Reads the European Central Bank's free list, one day or many, for all our currencies at once"
 1406,1400,60,Choose a customer or vendor currency...,,work.form,MONEY,New orders and invoices are in it
+1407,1400,70,Back up...,,work.form,BACKUP,"Saves all tables and the list of who can sign in, together in one file"
 1500,0,41,Ba&nk and sales tax,,,,
 1501,1500,10,Bring in a bank statement...,,work.form,STATEMENT,"Reads a file you downloaded from the bank, and matches what it can with the books"
 1502,1500,20,Match a bank account by itself...,,work.form,MATCHALL,"Looks again at the lines that are not matched, after something was posted"

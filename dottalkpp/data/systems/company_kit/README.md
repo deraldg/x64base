@@ -21,6 +21,7 @@ company starts with its own facts instead of a copy of the boats' code. Status: 
 | `small_company/` | The smallest company the kit can run, kept as a test: see below |
 | `workdays.py` | A calendar of workdays without holidays, and a year's orders spread over its months |
 | `steps.py` | Asks questions of a company's year and writes steps to it, all or nothing, in x64base or in a SQLite copy |
+| `backup.py` | Saves an app's data copy and its member list in one file, and puts one back |
 | `record.py` | Compares the rows just made with the recorded ones, or records them |
 | `table_drawing.py` | Draws tables as boxes and finds a clear path for the lines between them |
 | `pictures/shapes.py`, `pictures/render.py` | Solid shapes, and a small renderer that makes a picture of them. Needs numpy and Pillow |
