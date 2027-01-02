@@ -793,5 +793,6 @@ The quick reference lists them all.
 
 Dot was built for x64base in December 2026 and January 2027 on Derald's ideas and
 rulings, by Claude (Anthropic), with reviews by Grok (xAI) and Codex (OpenAI). It
-stands on DotScript 1.0, built by Grok. Its ancestors are the xBase languages:
-dBASE, Clipper, FoxPro and Harbour.
+stands on DotScript, which Derald wrote. Grok built what version 1.0 added to it:
+functions, arrays and error checks. Its ancestors are the xBase languages: dBASE,
+Clipper, FoxPro and Harbour.

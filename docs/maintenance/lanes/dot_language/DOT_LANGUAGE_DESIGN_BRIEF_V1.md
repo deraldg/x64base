@@ -377,7 +377,7 @@ Dot borrows ideas only. No outside code is copied.
 ### Inside x64base
 
 - **Derald** set the direction: a hybrid of procedural and object-oriented, "totally object orient language. or somewhere in between", with workspaces and nesting reflected in the language.
-- **Grok (xAI)** built DotScript 1.0: functions, arrays, nesting and error checks. Dot reuses its values, arrays and call frames.
+- **Derald** wrote DotScript. **Grok (xAI)** built what version 1.0 added to it: functions, arrays, nesting and error checks. Dot reuses its values, arrays and call frames.
 - **ChatGPT (OpenAI)** asked what happens to a result when its workspace closes. That question became the first test in the build order.
 - **Copilot (Microsoft)** asked for modules before classes.
 - **Gemini (Google)** was first to put the query result ahead of every other idea. Grok, Copilot and ChatGPT agreed.

@@ -843,7 +843,8 @@ The brief lists the sources of the ideas. New here: `DATA` for stored members
 comes from Harbour and Clipper's class systems; `{^2027-01-31}` and `THROW` from
 Visual FoxPro (Microsoft); the three-valued logic from SQL; and marking, not
 returning, the row that closes a loop from Oracle's `NOCYCLE`. The array and
-function rules are from DotScript 1.0, built by Grok (xAI). No outside code is
+function rules are from DotScript, written by Derald; Grok (xAI) built them for
+its version 1.0. No outside code is
 copied.
 
 ## Change log
