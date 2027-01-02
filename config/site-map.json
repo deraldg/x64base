@@ -1,6 +1,6 @@
 {
-  "schema": "x64base.site-map.sandbox.v1",
-  "note": "SANDBOX ONLY. The one list of where every page sits: door, shelf, order and menu label. The left column, the top menu and the door pages are all built from this file. In the real site these columns belong in the engine tree's website_content_manifest.yaml. A page has one place; \"also\": true marks a second link to a page whose place is elsewhere.",
+  "schema": "x64base.site-map.v1",
+  "note": "The one list of where every page sits: door, shelf, order and menu label. The left column, the top menu and the door pages are all built from this file. In time these columns belong in the engine tree's website_content_manifest.yaml. A page has one place; \"also\": true marks a second link to a page whose place is elsewhere.",
   "doors": [
     {
       "id": "start",
@@ -1003,15 +1003,15 @@
     },
     {
       "href": "/products/tuptalk",
-      "why": "Merged into /docs/talk-family/tuptalk (sandbox merge stage); kept as a forwarding page."
+      "why": "Merged into /docs/talk-family/tuptalk; kept as a forwarding page."
     },
     {
       "href": "/products/tabletalk",
-      "why": "Merged into /docs/talk-family/tabletalk (sandbox merge stage); kept as a forwarding page."
+      "why": "Merged into /docs/talk-family/tabletalk; kept as a forwarding page."
     },
     {
       "href": "/products/reltalk",
-      "why": "Merged into /docs/talk-family/reltalk (sandbox merge stage); kept as a forwarding page."
+      "why": "Merged into /docs/talk-family/reltalk; kept as a forwarding page."
     },
     {
       "href": "/products/arctictalk",
@@ -1031,11 +1031,11 @@
     },
     {
       "href": "/docs/talk-family/parallel-gui-tui",
-      "why": "Merged into /products/parallel-gui-tui (sandbox merge stage); kept as a forwarding page."
+      "why": "Merged into /products/parallel-gui-tui; kept as a forwarding page."
     },
     {
       "href": "/docs/talk-family/sqlsel",
-      "why": "Merged into /products/sqlsel (sandbox merge stage); kept as a forwarding page."
+      "why": "Merged into /products/sqlsel; kept as a forwarding page."
     }
   ],
   "hidden_prefixes": [

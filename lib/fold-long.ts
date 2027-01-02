@@ -1,5 +1,5 @@
 /**
- * SANDBOX. The website matrix page was over 100 screens tall. Its long tables and its dated
+ * The website matrix page was over 100 screens tall. Its long tables and its dated
  * records are folded: the heading and a one-line summary stay, a click opens the rest.
  * No word, heading or anchor is changed, and the browser's own find-in-page opens a fold.
  */

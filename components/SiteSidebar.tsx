@@ -10,7 +10,7 @@ import type { MapDoor } from "@/lib/site-map";
 const norm = (href: string) => href.replace(/\/+$/, "") || "/";
 
 /**
- * SANDBOX. The left column, built from config/site-map.json (lib/site-map.ts).
+ * The left column, built from config/site-map.json (lib/site-map.ts).
  *
  * It lists the six doors and opens only the door and the shelf the reader is
  * in, so a page shows a handful of links where the typed column showed all of

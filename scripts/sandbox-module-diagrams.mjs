@@ -1,4 +1,4 @@
-// SANDBOX. Splits the Cascade ERP module map into one overview and one small
+// Splits the Cascade ERP module map into one overview and one small
 // drawing per module, so that no drawing is taller than a screen.
 //
 // The tables, modules and links are READ from the one master source,

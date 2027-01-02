@@ -45,7 +45,7 @@ html.dark {
   --red: 248 113 113;
 }
 
-/* SANDBOX: the page grows with its content, so the background is drawn once down the
+/* The page grows with its content, so the background is drawn once down the
    whole page (it used to be one window tall and repeat, leaving a hard line), and the
    browser is told which theme is on, so its own scrollbar is dark in the dark theme. */
 html,
@@ -163,7 +163,7 @@ html.dark body { background-repeat: no-repeat; }
   color: rgb(var(--muted));
 }
 
-/* SANDBOX: the one frame every diagram sits in (lib/diagram-frame.ts sets the
+/* The one frame every diagram sits in (lib/diagram-frame.ts sets the
    width that keeps its labels readable). White in both themes: the drawings'
    lines are dark. Wider than the column, it scrolls here, not the page. */
 .prose .diagram-frame {
@@ -189,7 +189,7 @@ html.dark body { background-repeat: no-repeat; }
   border-radius: 0;
 }
 
-/* SANDBOX: a table wider than the text column scrolls inside itself, so the
+/* A table wider than the text column scrolls inside itself, so the
    page never scrolls sideways (seen on 9 pages, 2026-12-28). */
 .prose table {
   display: block;
@@ -197,7 +197,7 @@ html.dark body { background-repeat: no-repeat; }
   overflow-x: auto;
 }
 
-/* SANDBOX: the note under a diagram, and the large viewer a click opens
+/* The note under a diagram, and the large viewer a click opens
    (components/DiagramViewer.tsx). */
 .diagram-hint {
   display: block;
@@ -252,7 +252,7 @@ dialog.diagram-viewer::backdrop { background: rgba(0, 0, 0, 0.8); }
 .diagram-viewer-pane:active { cursor: grabbing; }
 .diagram-viewer-pane img { display: block; height: auto; margin: 0 auto; user-select: none; }
 
-/* SANDBOX: the left menu's own scrollbar follows the theme instead of showing
+/* The left menu's own scrollbar follows the theme instead of showing
    the browser's bright default on the dark theme. */
 aside.overflow-y-auto {
   scrollbar-width: thin;
@@ -262,12 +262,12 @@ aside.overflow-y-auto::-webkit-scrollbar { width: 8px; }
 aside.overflow-y-auto::-webkit-scrollbar-track { background: transparent; }
 aside.overflow-y-auto::-webkit-scrollbar-thumb { background: rgb(var(--border)); border-radius: 4px; }
 
-/* SANDBOX: nothing in a page's text may push the page wider than the window:
+/* Nothing in a page's text may push the page wider than the window:
    pictures shrink to fit, and a long unbroken link or path wraps. */
 .prose img { max-width: 100%; height: auto; }
 .prose a, .prose code { overflow-wrap: break-word; }
 
-/* SANDBOX: a note set off from the text (a blockquote) reads as plain text with a bar beside
+/* A note set off from the text (a blockquote) reads as plain text with a bar beside
    it. The typography default set whole paragraphs in bold italic with quotation marks, which
    was hard to read at the length the matrix page uses. Words the author marked bold stay bold. */
 .prose blockquote {
@@ -280,7 +280,7 @@ aside.overflow-y-auto::-webkit-scrollbar-thumb { background: rgb(var(--border));
 .prose blockquote p:last-of-type::after { content: none; }
 .prose blockquote strong { color: rgb(var(--fg)); }
 
-/* SANDBOX: a folded long table or dated record (lib/fold-long.ts). */
+/* A folded long table or dated record (lib/fold-long.ts). */
 .prose details.fold { margin: 1rem 0; }
 .prose details.fold > summary {
   cursor: pointer;

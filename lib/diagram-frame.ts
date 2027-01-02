@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * SANDBOX. One site-wide rule for diagram size, applied to every page's
+ * One site-wide rule for diagram size, applied to every page's
  * compiled HTML so that no page needs its own sizes.
  *
  * The rule (the same one the schemas and SelfDoc fixes used by hand):

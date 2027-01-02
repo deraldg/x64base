@@ -1,4 +1,4 @@
-// SANDBOX. Checks the anchors the website shares with the manual and with itself,
+// Checks the anchors the website shares with the manual and with itself,
 // on the BUILT site (run after `npm run build`):
 //
 //   1. every link from a site page to a heading (#anchor) of another site page,

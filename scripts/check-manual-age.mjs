@@ -1,4 +1,4 @@
-// SANDBOX. Says how old the served developer manual is, and whether the
+// Says how old the served developer manual is, and whether the
 // command count drawn in the "Command Reference Harvest" figure still matches
 // the command catalog page. It reports; it does not fail the build, because
 // the manual and the figure are regenerated in the engine tree, not here.

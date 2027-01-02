@@ -1,4 +1,4 @@
-// SANDBOX. A door page says "In the site's own words:" and then quotes. This
+// A door page says "In the site's own words:" and then quotes. This
 // stops the build when a quoted sentence is not on a content page word for word
 // (Markdown bold and line breaks aside), so a door can never paraphrase and
 // call it a quote.

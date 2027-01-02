@@ -7,9 +7,9 @@ site branch.
 
 The order (owner, 2026-12-30 PT): the current site is backed up and retired, the
 sandbox takes its place in `D:\dev\x64base-site`, and it goes to production when
-the owner is satisfied with it. When the move happens, and how, is not decided:
-ask the owner. The recommended way is one reviewed pull request from this branch
-into the site branch. The full rule is in the engine tree's `AI_PORTAL.md`.
+the owner is satisfied with it. The move is one reviewed pull request
+from this branch into the site branch (owner, 2027-01-01 PT, "that is fine" to that
+recommendation). The full rule is in the engine tree's `AI_PORTAL.md`.
 
 Run it beside the real preview, on its own port:
 
@@ -26,9 +26,8 @@ Then open http://localhost:3010/ for the new cover and menus.
 | `lib/site-map.ts` | Reads the list, grows the shelves that follow a folder or the sample company registry, and stops the build when a page has no place, is listed twice, or does not exist. |
 | `components/SiteSidebar.tsx` | The left column: six doors, only the current door and shelf open. |
 | `components/Navbar.tsx` | Top menu: the six doors plus Search. |
-| `app/sandbox/door/[door]/page.tsx` | One landing page per door, built from the list. |
+| `app/explore/[door]/page.tsx` | One landing page per door, built from the list. |
 | `app/docs/[...slug]/page.tsx` | Uses the new left column; breadcrumbs and previous/next follow the list. |
-| `app/layout.tsx` | The sandbox banner. |
 
 No page text and no page address is changed. `config/sidebars.ts` and
 `config/nav.ts` are untouched and are used only by the comparison page.
@@ -51,7 +50,7 @@ The first doors were sorted by topic and counts. These follow what the site
 says it is for (`content/about/mission-vision.mdx`, `products/suite.mdx`,
 `docs/engine/pinocchio-benchmarks.mdx`, the storyboard): Start, Engine,
 DotTalk++, Suite, Proof, Campus, How it is built, Reference. Each door page
-quotes the site. The cover (`/sandbox/cover`) leads with the public identity,
+quotes the site. The cover (`/`) leads with the public identity,
 the three journeys, the storyboard, the suite and what has been measured.
 
 `npm run check:anchors` (after a build) checks every link to a heading on

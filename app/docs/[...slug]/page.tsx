@@ -18,7 +18,7 @@ import { STORYBOARD_MARKER } from "@/lib/storyboard-chain";
 import { foldLong } from "@/lib/fold-long";
 
 export async function generateStaticParams() {
-  // SANDBOX: the page list must match the pages before anything is built.
+  // The page list must match the pages before anything is built.
   assertSiteMap();
   const all = walkMdx("docs");
   return all.map((r) => ({ slug: r.slug }));
@@ -46,19 +46,19 @@ export default async function DocsPage({ params }: { params: Promise<{ slug: str
   // see lib/ledger-view.ts (roadmap and Pinocchio, owner ruling 2026-12-11).
   // {{LESSONS:...}}, {{SET:...}} and {{QUEUE:...}} are lists from the engine tree; see
   // lib/lessons-view.ts, lib/set-view.ts and lib/queue-view.ts.
-  // SANDBOX: a generator's region marker ({/* name:begin ... */}) is a note for tools, not for
+  // A generator's region marker ({/* name:begin ... */}) is a note for tools, not for
   // readers. The pages are compiled as Markdown, so without this it showed as text.
   const unfolded = frameDiagrams(
     [renderSectionMatrixMarkers, renderLedgerMarkers, renderLessonMarkers, renderSetMarkers, renderQueueMarkers]
       .reduce((html, render) => render(html), compiled.content)
   ).replace(/<p>\{\/\*[\s\S]*?\*\/\}<\/p>\n?/g, "");
-  // SANDBOX: the matrix page's long tables and dated records are folded; see lib/fold-long.ts.
+  // The matrix page's long tables and dated records are folded; see lib/fold-long.ts.
   const rendered = slug.join("/") === "dev/website-documentation-matrix" ? foldLong(unfolded) : unfolded;
   // {{STORYBOARD}} on its own line is where the chain of lessons is drawn.
   const [content, afterChain] = rendered.split(STORYBOARD_MARKER);
 
   const href = `/docs/${slug.join("/")}`;
-  // SANDBOX: place, previous and next all come from config/site-map.json.
+  // Place, previous and next all come from config/site-map.json.
   const flat = reading();
   const place = placeOf(href);
   const idx = flat.findIndex((i) => i.href === href);

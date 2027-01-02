@@ -7,7 +7,7 @@ import { Diagram } from "@/components/Diagram";
 import { Enlarge } from "@/components/Enlarge";
 import { door, doors } from "@/lib/site-map";
 
-// SANDBOX. One page per door, built from config/site-map.json: its shelves and
+// One page per door, built from config/site-map.json: its shelves and
 // every page on them with the page's own one-line description. Nothing typed.
 
 export function generateStaticParams() {

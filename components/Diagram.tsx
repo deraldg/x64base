@@ -1,7 +1,7 @@
 import { MAX_HEIGHT, measure } from "@/lib/diagram-frame";
 
 /**
- * SANDBOX. A diagram on a page that is not written in MDX (the schema pages).
+ * A diagram on a page that is not written in MDX (the schema pages).
  * Same rule as lib/diagram-frame.ts: labels never under 11 px, a white frame,
  * sideways scroll inside the frame when the drawing is wider than the page.
  * A tall drawing is not blown up to the full page width: it is shown close to

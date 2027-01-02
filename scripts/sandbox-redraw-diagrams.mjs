@@ -1,4 +1,4 @@
-// SANDBOX. Redraws the diagrams whose labels are too small to read in the page.
+// Redraws the diagrams whose labels are too small to read in the page.
 //
 // Each drawing is READ from the same Mermaid source the original was made from
 // (diagrams/sources/*.mmd), so no box, line or label is typed twice. What

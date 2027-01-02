@@ -5,12 +5,12 @@ import { sampleCompanies } from "@/lib/sample-companies";
 import { storyboardChain } from "@/lib/storyboard-chain";
 
 /**
- * SANDBOX (branch sandbox/site-streamline). The one list of where every page
+ * The one list of where every page
  * sits, and everything that is built from it.
  *
  * config/site-map.json gives each page a door, a shelf, an order and a menu
  * label. The left column (components/SiteSidebar.tsx), the top menu
- * (components/Navbar.tsx) and the door pages (app/sandbox/door/[door]) read
+ * (components/Navbar.tsx) and the door pages (app/explore/[door]) read
  * this module and nothing else, so a link is typed once.
  *
  * Two kinds of shelf grow by themselves:
@@ -123,7 +123,7 @@ export function doors(): MapDoor[] {
     blurb: d.blurb,
     mission: d.mission,
     picture: d.picture,
-    href: `/sandbox/door/${d.id}`,
+    href: `/explore/${d.id}`,
     shelves: d.shelves.flatMap(expand)
   }));
   return cached;

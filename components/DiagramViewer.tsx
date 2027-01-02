@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
- * SANDBOX. One viewer for every diagram on the site. A diagram is shown whole
+ * One viewer for every diagram on the site. A diagram is shown whole
  * in its page; a click opens it here, large enough to read, where it can be
  * dragged, scrolled and zoomed. Mounted once in the layout; it listens for
  * clicks on anything marked data-diagram (lib/diagram-frame.ts and

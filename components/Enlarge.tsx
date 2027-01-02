@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * SANDBOX. A picture the reader can enlarge to read it (Derald, 2026-12-28:
+ * A picture the reader can enlarge to read it (Derald, 2026-12-28:
  * "make each card enlarge so the reader can read the image"). Click or press
  * Enter to open it large over the page; click anywhere, the Close button or
  * Escape closes it. Without JavaScript the picture is a plain link to its file.

@@ -1,4 +1,4 @@
-// SANDBOX. Two door pictures drawn as plain SVG, sized to the 832 px page
+// Two door pictures drawn as plain SVG, sized to the 832 px page
 // column so nothing is shrunk, cut off or scrolled:
 //   doors-map.svg      the eight doors and what each answers, from config/site-map.json
 //   built-chain.svg    the seven-link chain quoted from /docs/dev/recursive-co-development

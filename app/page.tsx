@@ -6,7 +6,7 @@ import { SampleCompanies } from "@/components/SampleCompanies";
 import { homeCards } from "@/lib/home-cards";
 import { doors } from "@/lib/site-map";
 
-// SANDBOX. A cover page written from the site's own mission, not from its
+// A cover page written from the site's own mission, not from its
 // page counts. Its order follows what the site says it is for:
 //   1. the public identity (about/mission-vision)
 //   2. three journeys into one evidence system (same page)
