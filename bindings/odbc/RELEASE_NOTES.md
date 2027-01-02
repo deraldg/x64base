@@ -12,6 +12,13 @@ from 0.3.9 or later; from 0.3.8 or earlier, read the 0.3.9 notes first.
   the middle of a commit, it leaves a journal file beside the table, and the next
   program finishes the work. Driver 0.3.16 and earlier cannot finish the new
   journal. It refuses it and keeps the file, so that a newer program can.
+- **Fixed: an UPDATE or DELETE that used the value of a memo field worked with the
+  memo's internal number instead of its text** (0.3.16 and earlier). `SET NOTES =
+  NOTES + ' more'` lost the text, and `WHERE NOTES = '1'` could change or delete a
+  row that you did not mean. Reading memos was right. Rows that such a statement
+  changed earlier are not repaired. An UPDATE or DELETE that needs a memo it cannot
+  read is now refused and changes nothing. Guards: odbc_memo_write and the
+  `write.memo-*` probes.
 - **Fixed: on Windows, a program that ended without closing its connection
   crashed as it exited** (access violation in the driver, 0.3.16 and earlier).
   Saved changes stay and an open transaction is undone, as before. The lock
