@@ -173,6 +173,17 @@ own tables. From then on only `USER` commands write them, and tables of two list
   That covers the SQL server, the BBS daemon and the ODBC driver too, so update them together.
 - If the member list is lost, nobody can change its protected tables. Back the two up together.
 
+### 3.3 The log of events
+
+Added 2027-01-01 (AIF-179). Every sign-in, failed sign-in, refusal and change of a password, role,
+grant or table protection is one row in `metadata/audit/SYSEVENT.dbf`, beside the member list. It
+says who, as whom, when (UTC), from which computer and program, and whether it worked. It never
+holds a password, token or setup code. The prompt, the SQL server, the BBS and `pydottalk` write
+it through the same functions (`src/identity/audit_event.cpp`).
+
+If it cannot be written, nobody is kept out: the program says so once and goes on. What it does not
+log yet, and who can still change it, is in `docs/maintenance/X64_AUDIT_LOG_V1.md`, section 4.
+
 ## 4. SECURITY is a separate compatibility surface
 
 `SECURITY SHOW`, `SELFTEST` and `RUNTIME` report policy. `SECURITY LOGIN
@@ -265,6 +276,7 @@ reading the source.
 | `SECURITY RUNTIME` overstates | See section 4. |
 | The BBS login pause can be turned on someone | The limit counts by member name, so anyone who can reach the port can pause another member's network login for 15 minutes at a time. A restart clears the counts. |
 | The SQL server's limit is by address | Local clients share 127.0.0.1, so five bad logins from one program block them all for a minute. |
+| The event log can be changed | It is an ordinary table (section 3.3). Add-only tables and seals are planned, and not approved. |
 | Old password format still accepted | A credential in the earlier FNV format, a weak hash, works until it is reset. |
 | The LTI private key is not encrypted | The signing key is a plain file in the user's profile. |
 | Agent tokens are plain files | Only the Windows account's file permissions protect them. |
@@ -303,7 +315,8 @@ lost machine.
 
 | Proof | What it checks |
 | --- | --- |
-| `identity_catalog_gate_smoke` (ctest) | table protection, the owner gate, first-run login, degraded start, invites and the save-and-reload round trip, on a throwaway data root |
+| `tools/checks/audit_log_arms.py` | the event log (section 3.3): what is logged from the prompt, the SQL server and the BBS, and that no secret is |
+| `identity_catalog_gate_smoke` (ctest) | table protection, the event log, the owner gate, first-run login, degraded start, invites and the save-and-reload round trip, on a throwaway data root |
 | `REGRESSION RUN IDENTITY_PERSIST` | save and verify as the owner; UNMEASURED with no owner logged in |
 | `REGRESSION RUN IDENTITY_ACCEPT` | a throwaway agent goes DENY, ALLOW, DENY as a grant comes and goes; same owner rule |
 | `bbs_login_limit_smoke` (ctest) | the BBS login limit and its settings, against the real server over a socket (DEV-38) |

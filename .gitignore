@@ -312,6 +312,7 @@ __pycache__/
 # beside it; the backups also carry credential hashes.
 # ---------------------------------------------------------------------------
 /dottalkpp/data/metadata/identity/
+/dottalkpp/data/metadata/audit/
 /dottalkpp/data/metadata/identity_verify/
 
 # Contract change log (2026-12-10, AIF-060): SYSCONTRACTCHG / SYSCONTRACTRUN and
@@ -714,6 +715,7 @@ scripts/build/
 # ignored, so a broad `git add` would have committed credential hashes. Same rule
 # as the real identity folder above. Cause and cleanup: OI-083.
 /dottalkpp/data/data/metadata/identity/
+/dottalkpp/data/data/metadata/audit/
 
 # AIF-196: x64base_sqld config (example tracked as tools/sqld/sqld.example.json)
 dottalkpp/data/sqld.json

@@ -21,11 +21,13 @@
 //   G6  an unreadable catalog boots DegradedSeed + read-only and is left byte-identical
 //   G7  a human admitted by the owner can be given a password and log in (AIF-191)
 //   G8  USER INVITE: a one-time setup code lets the member choose their own password (AIF-191)
+//   G14 the event log: one row for a sign-in, a refusal and a sign-out; none for a secret, and none needed to sign in
 //   G11 USER PREF: a member saves their own preferences only, apart from the identity tables
 //   G9  remote SETUP: redeem_invite sets the password in one step, once, and it survives a reload
 // Build BY NAME (build.ps1 does not build it); registered with ctest when BUILD_TESTING.
 
 #include "identity/identity_admin.hpp"
+#include "identity/audit_event.hpp"
 #include "identity/table_protection.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
@@ -444,6 +446,27 @@ int main() {
         check(tp::open(table).ok && tp::show(table) == "open", "G13 taking the protection off");
         logout();
         check(add(table), "G13 it stayed protected");
+    }
+
+    // G14: the event log. What each program logs is tested by tools/checks/audit_log_arms.py.
+    {
+        const fs::path audit_dir = root / "data" / "metadata" / "audit", log = audit_dir / "SYSEVENT.dbf";
+        const auto rows = [&] { xbase::DbArea a; a.open(log.string()); return a.recCount64(); };
+        const auto before = rows();
+        check(login("member.shop.ann", "ann-pw-123", LoginChannel::Console).ok && rows() == before + 1, "G14 a sign-in is not one row");
+        check(!set_password("member.shop.chief", "taken-over").ok && rows() == before + 2, "G14 a refusal is not one row");
+        logout();
+        check(rows() == before + 3, "G14 a sign-out is not one row");
+        check(!login("member.shop.ann", "wrong-pw-9", LoginChannel::Console).ok && rows() == before + 4, "G14 a wrong password is not one row");
+        const std::string bytes = slurp(log);
+        for (const char* secret : {"ann-pw-123", "chief-pw-1", "owner-pw-1", "wrong-pw-9", "taken-over"})
+            check(bytes.find(secret) == std::string::npos, "G14 a password is in the log");
+        (void)audit::take_problem();
+        fs::rename(audit_dir, root / "audit_kept", ec);
+        { std::ofstream in_the_way(audit_dir); }
+        check(login("member.shop.ann", "ann-pw-123", LoginChannel::Console).ok && !audit::take_problem().empty() && audit::take_problem().empty(), "G14 no log: refused, or not told once");
+        logout();
+        (void)audit::take_problem();
     }
 
     // G5: APH-5 round-trip through the library, no session involved.

@@ -22,6 +22,7 @@
 #include <sodium.h>
 
 #include "common/path_state.hpp"
+#include "identity/audit_event.hpp"
 #include "identity/identity_admin.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "session/session.hpp"
@@ -421,6 +422,7 @@ int Conversation::run() {
     const int r = serve();
     hard_stop_.reset();
     watch_ = nullptr;
+    dottalk::identity::logout();
     log("disconnect", "statements=" + std::to_string(statements_));
     return r;
 }
@@ -529,12 +531,21 @@ int Conversation::handshake() {
         send_error(0, "28000", "authentication failed");
         return kExitAuthFailed;
     };
+    audit::set_address(opt_.peer);
+    const auto log_lost = [&] {
+        if (const std::string why = audit::take_problem(); !why.empty()) log("audit_log_fail", "reason=\"" + why + "\"");
+    };
     const CredentialCheck chk = verify_member_credential(auth.member, auth.token, LoginChannel::Socket);
-    if (!chk.ok) return fail_auth(chk.reason);
+    if (!chk.ok) {
+        audit::told("SIGN_IN", "", "sign-in", AdminResult::fail(chk.reason), auth.member);
+        log_lost();
+        return fail_auth(chk.reason);
+    }
     const AdminResult in = login(auth.member, auth.token, LoginChannel::Socket);
     if (!in.ok) return fail_auth(in.message);
     identity_refresh_clock();
     const Decision d = agent_permitted("data.sql.read");
+    log_lost();
     if (!d.allowed()) return fail_auth("no data.sql.read: " + d.reason);
     member_ = auth.member;
 

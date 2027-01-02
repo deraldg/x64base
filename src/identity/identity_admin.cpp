@@ -13,6 +13,7 @@
 
 #include "identity/identity_admin.hpp"
 #include "identity/app_roles.hpp"
+#include "identity/audit_event.hpp"
 #include "xbase_locks.hpp"   // AIF-144 stage 1: push the acting member to the lock layer
 #include "identity/identity_bootstrap.hpp"
 #include "identity/table_protection.hpp"
@@ -59,13 +60,13 @@ bool has_allow_override(const InMemoryIdentityStore& s, TeamMemberId m, Permissi
 // owner principal. Returns an ok result when permitted.
 AdminResult require_owner() {
     if (!(session_authenticated() && is_owner_member(principal_key())))
-        return AdminResult::fail("requires an authenticated owner (USER LOGIN first)");
+        return AdminResult::refuse("requires an authenticated owner (USER LOGIN first)");
     return AdminResult::good("");
 }
 
 } // namespace
 
-AdminResult admit_member(const std::string& key, MemberKind kind, RoleId default_role) {
+static AdminResult admit_member_now(const std::string& key, MemberKind kind, RoleId default_role) {
     if (auto r = app::may_admit(key, kind, default_role); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
@@ -100,8 +101,8 @@ AdminResult add_org(const std::string& org_key, const std::string& name) {
     return add_org(org_key, name, OrgUnitType::Partner, "");
 }
 
-AdminResult add_org(const std::string& org_key, const std::string& name,
-                    OrgUnitType type, const std::string& parent_key) {
+static AdminResult add_org_now(const std::string& org_key, const std::string& name,
+                               OrgUnitType type, const std::string& parent_key) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
@@ -120,7 +121,7 @@ AdminResult add_org(const std::string& org_key, const std::string& name,
         if (e->status == EntityStatus::Retired)
             return AdminResult::fail("org '" + org_key + "' is retired; refused, nothing changed");
         if (e->type == type && e->parent == parent && e->name == shown)
-            return AdminResult::good("org '" + org_key + "' already present, unchanged (id " +
+            return AdminResult::unchanged("org '" + org_key + "' already present, unchanged (id " +
                                      std::to_string(e->id.value()) + ")");
         return AdminResult::fail("org '" + org_key + "' already exists with a different type, parent "
                                  "or name; refused, nothing changed");
@@ -144,7 +145,7 @@ AdminResult add_org(const std::string& org_key, const std::string& name,
     return AdminResult::good("added org '" + org_key + "' (id " + std::to_string(o.id.value()) + ")");
 }
 
-AdminResult retire_org(const std::string& org_key, bool tree) {
+static AdminResult retire_org_now(const std::string& org_key, bool tree) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
@@ -191,7 +192,7 @@ AdminResult retire_org(const std::string& org_key, bool tree) {
         ++changed;
     }
     if (changed == 0)
-        return AdminResult::good("org '" + org_key + "' already retired (" + std::to_string(set.size()) +
+        return AdminResult::unchanged("org '" + org_key + "' already retired (" + std::to_string(set.size()) +
                                  " row(s)); nothing to do");
     std::string err;
     if (!persist_identity_store(err))
@@ -199,7 +200,7 @@ AdminResult retire_org(const std::string& org_key, bool tree) {
     return AdminResult::good("retired " + std::to_string(changed) + " org row(s) under '" + org_key + "'");
 }
 
-AdminResult bind_member_org(const std::string& member_key, const std::string& org_key) {
+static AdminResult bind_member_org_now(const std::string& member_key, const std::string& org_key) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
@@ -237,12 +238,12 @@ AdminResult bind_member_org(const std::string& member_key, const std::string& or
     return AdminResult::good("bound '" + member_key + "' to '" + org_key + "'");
 }
 
-AdminResult backfill_orgs() {
+static AdminResult backfill_orgs_now() {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
 
     const int added = apply_standard_orgs(mutable_identity_store());
-    if (added == 0) return AdminResult::good("standard org roster already present; nothing to do");
+    if (added == 0) return AdminResult::unchanged("standard org roster already present; nothing to do");
 
     std::string err;
     if (!persist_identity_store(err))
@@ -250,12 +251,12 @@ AdminResult backfill_orgs() {
     return AdminResult::good("backfilled " + std::to_string(added) + " row(s) (orgs + memberships)");
 }
 
-AdminResult backfill_permissions() {
+static AdminResult backfill_permissions_now() {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
 
     const int added = apply_seed_permissions(mutable_identity_store());
-    if (added == 0) return AdminResult::good("every seed permission already present; nothing to do");
+    if (added == 0) return AdminResult::unchanged("every seed permission already present; nothing to do");
 
     std::string err;
     if (!persist_identity_store(err))
@@ -263,12 +264,12 @@ AdminResult backfill_permissions() {
     return AdminResult::good("backfilled " + std::to_string(added) + " row(s) (permissions + role bindings)");
 }
 
-AdminResult request_permission(const std::string& member_key, const std::string& perm_key,
+static AdminResult request_permission_now(const std::string& member_key, const std::string& perm_key,
                                const std::string& reason, AuthorizationId& out_id) {
     out_id = AuthorizationId{};
     // A request may be filed by the authenticated owner (on behalf) or the member itself.
     if (!(session_authenticated() && (is_owner_member(principal_key()) || principal_key() == member_key)))
-        return AdminResult::fail("USER REQUEST requires authentication as the owner or the member");
+        return AdminResult::refuse("USER REQUEST requires authentication as the owner or the member");
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
 
@@ -294,7 +295,7 @@ AdminResult request_permission(const std::string& member_key, const std::string&
                              " asks for " + perm_key);
 }
 
-AdminResult approve_grant(AuthorizationId id, std::uint64_t hours) {
+static AdminResult approve_grant_now(AuthorizationId id, std::uint64_t hours) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
@@ -322,7 +323,7 @@ AdminResult approve_grant(AuthorizationId id, std::uint64_t hours) {
     return AdminResult::good("approved grant #" + std::to_string(id.value()) + until);
 }
 
-AdminResult deny_grant(AuthorizationId id) {
+static AdminResult deny_grant_now(AuthorizationId id) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
@@ -334,7 +335,7 @@ AdminResult deny_grant(AuthorizationId id) {
     return AdminResult::good("denied grant #" + std::to_string(id.value()));
 }
 
-AdminResult revoke_grant(AuthorizationId id) {
+static AdminResult revoke_grant_now(AuthorizationId id) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
@@ -357,7 +358,7 @@ AdminResult revoke_grant(AuthorizationId id) {
     return AdminResult::good("revoked grant #" + std::to_string(id.value()));
 }
 
-AdminResult grant_permission_to(const std::string& member_key, const std::string& perm_key,
+static AdminResult grant_permission_to_now(const std::string& member_key, const std::string& perm_key,
                                 std::uint64_t hours) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
@@ -390,7 +391,7 @@ AdminResult grant_permission_to(const std::string& member_key, const std::string
     return AdminResult::good("granted " + perm_key + " to " + member_key + until);
 }
 
-AdminResult ungrant_permission_from(const std::string& member_key, const std::string& perm_key) {
+static AdminResult ungrant_permission_from_now(const std::string& member_key, const std::string& perm_key) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
@@ -414,7 +415,7 @@ AdminResult ungrant_permission_from(const std::string& member_key, const std::st
     return AdminResult::good("ungranted " + perm_key + " from " + member_key);
 }
 
-AdminResult issue_token(const std::string& member_key, std::string& out_token) {
+static AdminResult issue_token_now(const std::string& member_key, std::string& out_token) {
     out_token.clear();
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
@@ -449,7 +450,7 @@ AdminResult issue_token(const std::string& member_key, std::string& out_token) {
     return AdminResult::good("issued token for '" + member_key + "' (any earlier token for it no longer works)");
 }
 
-AdminResult remove_member(const std::string& member_key) {
+static AdminResult remove_member_now(const std::string& member_key) {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     if (is_owner_member(member_key)) return AdminResult::fail("refusing to remove owner-class member '" + member_key + "'");
@@ -659,7 +660,7 @@ CredentialCheck verify_member_credential(const std::string& member_key, const st
     r.ok = true; r.kind = CredentialKind::Password; return r;
 }
 
-AdminResult login(const std::string& member_key, const std::string& secret, LoginChannel channel) {
+static AdminResult login_now(const std::string& member_key, const std::string& secret, LoginChannel channel) {
     // One check (ruling S-c): verify_member_credential decides; login only sets the session.
     const CredentialCheck chk = verify_member_credential(member_key, secret, channel);
     if (!chk.ok) return AdminResult::fail(chk.reason);
@@ -676,12 +677,12 @@ AdminResult login(const std::string& member_key, const std::string& secret, Logi
     return AdminResult::good("logged in as " + member_key);
 }
 
-AdminResult logout() {
+static AdminResult logout_now() {
     g_principal = kAnon; assign_acting(kAnon); g_authenticated = false; g_must_set_pw = false;
     return AdminResult::good("logged out (now " + std::string(kAnon) + ")");
 }
 
-AdminResult set_password(const std::string& member_key, const std::string& secret) {
+static AdminResult set_password_now(const std::string& member_key, const std::string& secret) {
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
     InMemoryIdentityStore& s = mutable_identity_store();
     // Authorization: authenticated owner, authenticated self, or fresh-system bootstrap
@@ -690,7 +691,7 @@ AdminResult set_password(const std::string& member_key, const std::string& secre
     const bool by_self  = g_authenticated && g_principal == member_key;
     const bool bootstrap = !any_credential_set(s) && is_owner_member(member_key);
     if (!(by_owner || by_self || bootstrap))
-        return AdminResult::fail("not authorized to set the credential for '" + member_key + "'");
+        return AdminResult::refuse("not authorized to set the credential for '" + member_key + "'");
 
     const User* u = user_of_member(s, member_key);
     if (!u && by_owner) {
@@ -712,7 +713,7 @@ AdminResult set_password(const std::string& member_key, const std::string& secre
     return AdminResult::good("password set for '" + member_key + "'");
 }
 
-AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std::string& out_code) {
+static AdminResult issue_invite_now(const std::string& member_key, std::uint64_t hours, std::string& out_code) {
     out_code.clear();
     if (auto r = app::may_invite(member_key); !r.ok) return r;
     if (!identity_store_writable()) return AdminResult::fail("store is read-only (degraded startup)");
@@ -744,7 +745,7 @@ AdminResult issue_invite(const std::string& member_key, std::uint64_t hours, std
                              "h; any earlier password or code for it no longer works");
 }
 
-AdminResult redeem_invite(const std::string& member_key, const std::string& code,
+static AdminResult redeem_invite_now(const std::string& member_key, const std::string& code,
                           const std::string& new_password) {
     static const AdminResult kRefused = [] {
         AdminResult r = AdminResult::fail("setup refused: unknown member, wrong code, or no setup code pending");
@@ -777,10 +778,10 @@ AdminResult redeem_invite(const std::string& member_key, const std::string& code
     return AdminResult::good("password set for '" + member_key + "'; the setup code no longer works");
 }
 
-AdminResult act_as(const std::string& member_key) {
+static AdminResult act_as_now(const std::string& member_key) {
     if (member_key.empty() || member_key == g_principal) { assign_acting(g_principal); return AdminResult::good("acting as " + g_acting); }
     if (!(g_authenticated && is_owner_member(g_principal)))
-        return AdminResult::fail("USER AS requires an authenticated owner (login first)");
+        return AdminResult::refuse("USER AS requires an authenticated owner (login first)");
     if (!find_member_by_key(identity_store(), member_key))
         return AdminResult::fail("unknown member '" + member_key + "'");
     assign_acting(member_key);
@@ -823,7 +824,7 @@ AdminResult set_preference(const std::string& name, const std::string& value) {
 
 AdminResult require_owner_principal() { return require_owner(); }
 
-AdminResult save_catalog() {
+static AdminResult save_catalog_now() {
     if (auto r = require_owner(); !r.ok) return r;
     if (!identity_store_writable())
         return AdminResult::fail("store is read-only (degraded startup); refusing to overwrite the catalog on disk");
@@ -840,7 +841,7 @@ bool is_owner_member(const std::string& member_key) {
     return r && r->key == "role.maintainer";
 }
 
-Decision agent_permitted(const std::string& perm_key) {
+Decision agent_decision(const std::string& perm_key) {
     identity_refresh_clock();
     const InMemoryIdentityStore& s = identity_store();
     const std::string who = acting_member_key();
@@ -863,6 +864,87 @@ Decision agent_permitted(const std::string& perm_key) {
         rt.security_policy_allows = true;
     }
     return authorize(s, m->id, *p, Scope{}, rt);
+}
+
+Decision agent_permitted(const std::string& perm_key) {
+    const Decision d = agent_decision(perm_key);
+    if (!d.allowed()) audit::record({"REFUSED", "REFUSED", perm_key, d.reason, {}, {}});
+    return d;
+}
+
+// --- The public functions: each does its work above, and the event log is told -----------------
+
+AdminResult admit_member(const std::string& key, MemberKind kind, RoleId default_role) {
+    return audit::told("ROLE", key, "add member", admit_member_now(key, kind, default_role));
+}
+AdminResult remove_member(const std::string& key) { return audit::told("ROLE", key, "remove member", remove_member_now(key)); }
+
+AdminResult add_org(const std::string& org, const std::string& name, OrgUnitType type, const std::string& parent) {
+    return audit::told("ROLE", org, "add org", add_org_now(org, name, type, parent));
+}
+AdminResult retire_org(const std::string& org, bool tree) { return audit::told("ROLE", org, "retire org", retire_org_now(org, tree)); }
+AdminResult bind_member_org(const std::string& key, const std::string& org) {
+    return audit::told("ROLE", key, "bind to " + org, bind_member_org_now(key, org));
+}
+AdminResult backfill_orgs() { return audit::told("ROLE", "", "backfill orgs", backfill_orgs_now()); }
+AdminResult backfill_permissions() { return audit::told("ROLE", "", "backfill permissions", backfill_permissions_now()); }
+
+AdminResult request_permission(const std::string& key, const std::string& perm, const std::string& reason, AuthorizationId& out) {
+    return audit::told("ROLE", key, "request " + perm, request_permission_now(key, perm, reason, out));
+}
+static std::string grant_member(AuthorizationId id) {
+    const AuthorizationGrant* g = find_grant(mutable_identity_store(), id);
+    const TeamMember* m = g ? find_member_by_id(identity_store(), g->granted_to.value()) : nullptr;
+    return m ? m->key : std::string();
+}
+static std::string grant_named(const char* what, AuthorizationId id) {
+    const AuthorizationGrant* g = find_grant(mutable_identity_store(), id);
+    return std::string(what) + " grant " + std::to_string(id.value()) + (g ? " " + g->action_scope : "");
+}
+static AdminResult told_grant(const char* what, AuthorizationId id, AdminResult r) {
+    if (r.ok) audit::record({"ROLE", "OK", grant_member(id), grant_named(what, id) + ": " + r.message, {}, {}});
+    else audit::told("ROLE", grant_member(id), grant_named(what, id), r);
+    return r;
+}
+AdminResult approve_grant(AuthorizationId id, std::uint64_t hours) { return told_grant("approve", id, approve_grant_now(id, hours)); }
+AdminResult deny_grant(AuthorizationId id) { return told_grant("deny", id, deny_grant_now(id)); }
+AdminResult revoke_grant(AuthorizationId id) { return told_grant("revoke", id, revoke_grant_now(id)); }
+AdminResult grant_permission_to(const std::string& key, const std::string& perm, std::uint64_t hours) {
+    return audit::told("ROLE", key, "grant " + perm, grant_permission_to_now(key, perm, hours));
+}
+AdminResult ungrant_permission_from(const std::string& key, const std::string& perm) {
+    return audit::told("ROLE", key, "ungrant " + perm, ungrant_permission_from_now(key, perm));
+}
+AdminResult save_catalog() { return audit::told("ROLE", "", "save the member list", save_catalog_now()); }
+
+AdminResult issue_token(const std::string& key, std::string& out) { return audit::told("PASSWORD", key, "token", issue_token_now(key, out)); }
+AdminResult set_password(const std::string& key, const std::string& secret) {
+    return audit::told("PASSWORD", key, "password", set_password_now(key, secret));
+}
+AdminResult issue_invite(const std::string& key, std::uint64_t hours, std::string& out) {
+    return audit::told("PASSWORD", key, "setup code", issue_invite_now(key, hours, out));
+}
+AdminResult redeem_invite(const std::string& key, const std::string& code, const std::string& secret) {
+    return audit::told("PASSWORD", key, "redeem a setup code", redeem_invite_now(key, code, secret), key);
+}
+
+AdminResult login(const std::string& key, const std::string& secret, LoginChannel channel) {
+    return audit::told("SIGN_IN", "", "sign-in", login_now(key, secret, channel), key);
+}
+AdminResult logout() {
+    const std::string who = g_authenticated ? g_principal : std::string();
+    AdminResult r = logout_now();
+    return who.empty() ? r : audit::told("SIGN_OUT", "", "", r, who);
+}
+AdminResult act_as(const std::string& key) {
+    const std::string was = g_acting;
+    AdminResult r = act_as_now(key);
+    if (r.ok && g_acting == was) return r;
+    if (r.ok && g_acting == g_principal) {
+        audit::record({"SIGN_OUT", "OK", "", r.message, g_authenticated ? g_principal : "", was});
+        return r;
+    }
+    return audit::told("SIGN_IN", key, "act as " + key, r);
 }
 
 } // namespace dottalk::identity

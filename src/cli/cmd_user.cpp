@@ -115,6 +115,7 @@
 #include "xbase.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
+#include "identity/audit_event.hpp"
 #include "identity/identity_admin.hpp"
 #include "identity/app_roles.hpp"
 #include "identity/table_protection.hpp"
@@ -960,7 +961,7 @@ void user_enforce(std::istringstream& iss) {
     std::string perm;
     iss >> perm;
     if (perm.empty()) { std::cout << message_text(MessageId::UserEnforceUsage); return; }
-    Decision d = agent_permitted(perm);
+    Decision d = agent_decision(perm);
     std::cout << user_text(MessageId::UserEnforce,
         {{"permission", perm},
          {"member", acting_member_key()},
@@ -1125,6 +1126,13 @@ void user_can(const InMemoryIdentityStore& s, const std::string& perm_key, const
 
 void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
 {
+    // A log that cannot be written stops nothing, and is not kept quiet either.
+    struct Tell {
+        ~Tell() {
+            if (const std::string why = audit::take_problem(); !why.empty())
+                std::cout << user_text(MessageId::UserResult, {{"command", "LOG"}, {"detail", "the audit log could not be written: " + why}});
+        }
+    } tell;
     const InMemoryIdentityStore& s = identity_store();
 
     std::string sub;

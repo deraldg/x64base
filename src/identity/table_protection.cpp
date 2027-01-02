@@ -11,6 +11,7 @@
 
 #include "identity/table_protection.hpp"
 #include "identity/app_roles.hpp"
+#include "identity/audit_event.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
 
@@ -55,7 +56,7 @@ bool holds(std::uint64_t number) noexcept {
         const auto it = g_answers.find(number);
         if (it != g_answers.end() && now < it->second.until) return it->second.holds;
         const Permission* p = behind(number);
-        const bool yes = p && agent_permitted(p->key).allowed();
+        const bool yes = p && agent_decision(p->key).allowed();
         g_answers[number] = Answer{yes, now + std::chrono::seconds(1)};
         return yes;
     } catch (...) {
@@ -64,7 +65,7 @@ bool holds(std::uint64_t number) noexcept {
 }
 
 AdminResult may_use(const std::string& key) {
-    if (!session_authenticated()) return AdminResult::fail("log in first (USER LOGIN)");
+    if (!session_authenticated()) return AdminResult::refuse("log in first (USER LOGIN)");
     if (!find_permission_by_key(identity_store(), key)) return AdminResult::fail("there is no permission '" + key + "' (USER PERMS)");
     if (is_owner_member(principal_key())) return AdminResult::good("");
     return app::require_admin(app::of_permission(key));
@@ -80,7 +81,7 @@ AdminResult may_reset(const std::string& dbf, const xbase::protect::Rule& r) {
     if (auto may = may_use(p->key); !may.ok || r.read == 0) return may;
     const Permission* read = behind(r.read);
     if (read) return may_use(read->key);
-    return is_owner_member(principal_key()) ? AdminResult::good("") : AdminResult::fail("this member list has lost the permission that reading " + dbf + " takes; only the owner changes its protection");
+    return is_owner_member(principal_key()) ? AdminResult::good("") : AdminResult::refuse("this member list has lost the permission that reading " + dbf + " takes; only the owner changes its protection");
 }
 
 AdminResult put(const std::string& dbf, const xbase::protect::Rule& rule, const std::string& done) {
@@ -109,7 +110,7 @@ void signed_in_changed() noexcept {
     xbase::protect::install(&holds);
 }
 
-AdminResult protect(const std::string& dbf, const std::string& change_key, const std::string& read_key) {
+static AdminResult protect_now(const std::string& dbf, const std::string& change_key, const std::string& read_key) {
     if (auto r = may_use(change_key); !r.ok) return r;
     if (!read_key.empty()) { if (auto r = may_use(read_key); !r.ok) return r; }
     if (auto r = may_reset(dbf, xbase::protect::of_file(dbf)); !r.ok) return r;
@@ -129,12 +130,17 @@ AdminResult protect(const std::string& dbf, const std::string& change_key, const
     return put(dbf, rule, "protected: changing it takes " + change_key + (read_key.empty() ? "; anybody may read it" : "; reading it takes " + read_key + ", or " + change_key));
 }
 
-AdminResult open(const std::string& dbf) {
+static AdminResult open_now(const std::string& dbf) {
     const auto rule = xbase::protect::of_file(dbf);
-    if (!rule.on) return AdminResult::good("it was not protected");
+    if (!rule.on) return AdminResult::unchanged("it was not protected");
     if (auto r = may_reset(dbf, rule); !r.ok) return r;
     return put(dbf, {}, "no longer protected: anybody may change it");
 }
+
+AdminResult protect(const std::string& dbf, const std::string& change, const std::string& read) {
+    return audit::told("PROTECT", dbf, "protect", protect_now(dbf, change, read));
+}
+AdminResult open(const std::string& dbf) { return audit::told("PROTECT", dbf, "open", open_now(dbf)); }
 
 std::string show(const std::string& dbf) {
     const auto rule = xbase::protect::of_file(dbf);

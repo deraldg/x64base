@@ -15,6 +15,7 @@
 #include "identity/table_protection.hpp"
 #include "security/token_crypto.hpp"
 #include "identity/identity_bootstrap.hpp"
+#include "identity/audit_event.hpp"
 #include "identity/identity_dbf_store.hpp"
 #include "identity/identity_schema.hpp"
 
@@ -413,6 +414,7 @@ bool init_identity_store(std::string& err) {
     b.store = std::move(seed);
     b.origin = StoreOrigin::Dbf;
     b.dir = dir;
+    audit::record({"ROLE", "OK", "", "new member list in " + dir, {}, {}});
     return true;
 }
 
