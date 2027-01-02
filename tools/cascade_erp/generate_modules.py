@@ -228,26 +228,29 @@ def company_rows():
 
 
 _WA = "https://dor.wa.gov/taxes-rates/sales-use-tax-rates"
+_WA_27 = "dor.wa.gov Q127_LSU-flyer-by-county.pdf, January 1 to March 31, 2027"
 _GST = "https://www.canada.ca/en/revenue-agency GST/HST guide RC4027"
 _PST = "https://www2.gov.bc.ca Small Business Guide to PST"
 CUSTOMER_AREA = {1: 2, 2: 1, 3: 1, 4: 3, 5: 4, 6: 1, 7: 5, 8: 6}    # where each customer is taxed
 
 
 def tax_rows():
-    """Sales tax where the sample customers are: real rates of 2026, as the offices publish them, looked up 2027-01-01. Nobody is registered yet, so no tax is asked. The lines say so for V1's own invoices there."""
+    """Sales tax where the sample customers are: real rates of 2026 and of early 2027, as the offices publish them, looked up 2027-01-01 and 2027-01-02. Nobody is registered yet, so no tax is asked. The lines say so for V1's own invoices there."""
     state, rates = "Washington state sales tax", []
     for area, place, local in ((2, "Seattle", (("2026-01-01", 4.05),)), (3, "Tacoma", (("2026-01-01", 3.8), ("2026-04-01", 3.9), ("2026-07-01", 4.0))), (4, "Spokane", (("2026-01-01", 2.6),))):
         rates.append([len(rates) + 1, area, 1, state, 6.5, 1, "2026-01-01", _WA])
         rates += [[len(rates) + k, area, 1, f"{place} local sales tax", pct, 1, day, _WA] for k, (day, pct) in enumerate(local, 1)]
     rates += [[len(rates) + 1, 5, 2, "GST", 5.0, 0, "2026-01-01", _GST], [len(rates) + 2, 5, 3, "BC PST", 7.0, 1, "2026-01-01", _PST]]
+    # 2027: only what changed. New rates go at the end: tax lines know a rate by its number. Washington publishes a quarter at a time
+    rates += [[len(rates) + k, area, 1, f"{place} local sales tax", pct, 1, "2027-01-01", _WA_27] for k, (area, place, pct) in enumerate(((2, "Seattle", 4.16), (4, "Spokane", 2.8)), 1)]
     lines = []
     for r in v1_rows("AR_Invoices"):
         area, day, total = CUSTOMER_AREA[int(r["Customer_ID"])], r["Invoice_Date"], float(r["Total_Amount"])
         newest = {x[3]: x for x in rates if x[1] == area and x[6] <= day}
         lines += [[len(lines) + k, int(r["AR_Invoice_ID"]), 0, x[2], area, x[0], x[3], x[4], day, total, 0, 0, 1, total, 0, 0, "Cascade does not collect it", 0] for k, x in enumerate(newest.values(), 1)]
     return {"Tax_Offices": [[1, "Washington", 100000, "YEAR", 1, 25, "https://dor.wa.gov remote sellers"], [2, "Canada, GST", 30000, "12 MONTHS", 2, 0, _GST], [3, "British Columbia, PST", 10000, "12 MONTHS", 2, 0, _PST]],
-            "Tax_Areas": [[1, "OR", "Oregon, no sales tax", ""], [2, "WA-1726", "Seattle, Washington", "2026-12-31"], [3, "WA-2717", "Tacoma, Washington", "2026-12-31"], [4, "WA-3210", "Spokane, Washington", "2026-12-31"],
-                          [5, "BC", "British Columbia, Canada", "2026-12-31"], [6, "ABROAD", "Outside the USA and Canada", ""]], "Tax_Rates": rates, "Tax_Lines": lines}
+            "Tax_Areas": [[1, "OR", "Oregon, no sales tax", ""], [2, "WA-1726", "Seattle, Washington", "2027-03-31"], [3, "WA-2717", "Tacoma, Washington", "2027-03-31"], [4, "WA-3210", "Spokane, Washington", "2027-03-31"],
+                          [5, "BC", "British Columbia, Canada", "2027-03-31"], [6, "ABROAD", "Outside the USA and Canada", ""]], "Tax_Rates": rates, "Tax_Lines": lines}
 
 
 BANK_START = 150000.0                       # what the made-up bank has for Cascade on the day before the account's first day
@@ -355,7 +358,7 @@ def pay_rows():
             runs.append(list(row.values()))
         lines += [[len(lines) + k, n, k, x["kind"], x["text"], x["hours"], x["rate"], x["amount"], x["rule"]["id"] if x["rule"] else "", x.get("card") or "", "", x.get("job") or "", x.get("week") or ""] for k, x in enumerate(of, 1)]
     periods, day = [], first
-    while day.year == 2026:
+    while day.year in pay.TAX_YEARS:
         end = day.replace(day=15) if day.day == 1 else (day + dt.timedelta(20)).replace(day=1) - dt.timedelta(1)
         paid = end + dt.timedelta(3)
         paid -= dt.timedelta(max(0, paid.weekday() - 4))        # not on a weekend

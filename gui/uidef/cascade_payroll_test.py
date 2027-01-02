@@ -45,12 +45,21 @@ def check(ok, what, wrong=""):
 # ---- one slip, without a table
 at = lambda d: dt.date.fromisoformat(f"2026-{d}")  # noqa: E731
 rules = pay.rules_on(pay.first_rules(), "2026-03-18")
-check(round(pay.oregon_tax(25000, 1000, "SINGLE", 0)) == 1789, "Oregon's own example: $25,000 a year, $1,000 of federal tax, $1,789 for Oregon")
+check(round(pay.oregon_tax(25000, 1000, "SINGLE", 0, 2026)) == 1789, "Oregon's own example: $25,000 a year, $1,000 of federal tax, $1,789 for Oregon")
 check(pay.overtime({1: 11, 2: 11, 3: 11, 4: 8}, rules, True) == (1, 2), "Oregon's own example: 41 hours with 3 over 10 a day are 3 hours of overtime, and 1 of them is federal")
 check(pay.overtime({1: 11, 2: 11, 3: 11, 4: 8}, rules, False) == (1, 0) and pay.overtime({1: 9, 2: 9}, rules, True) == (0, 0), "outside a factory only the week counts, and 9 hours in a day are no overtime")
 # Evan: 2,920 x 24 = 70,080, less 12,900 is 57,180: 2,480 + 12% of 13,080 = 4,049.60 a year
-check(pay.cents(pay.federal_tax(2920 * 24, "MARRIED") / 24) == 168.73, "federal tax is as by hand")
-check(pay.oregon_tax(142000, 13579.92, "MARRIED", 2) > pay.oregon_tax(99000, 7520, "MARRIED", 0), "the bands for high pay work")
+check(pay.cents(pay.federal_tax(2920 * 24, "MARRIED", 2026) / 24) == 168.73, "federal tax is as by hand")
+check(pay.oregon_tax(142000, 13579.92, "MARRIED", 2, 2026) > pay.oregon_tax(99000, 7520, "MARRIED", 0, 2026), "the bands for high pay work")
+# 2027
+check(round(pay.oregon_tax(25000, 1000, "SINGLE", 0, 2027)) == 1780, "Oregon's own example for 2027: $25,000 a year, $1,000 of federal tax, $1,780 for Oregon")
+# Evan: 57,180 again: 2,560 + 12% of 11,280 = 3,913.60 a year. A single one with 78,000: 69,400 is 5,987 + 22% of 9,375 = 8,049.50
+check([pay.cents(pay.federal_tax(*who, 2027) / 24) for who in ((2920 * 24, "MARRIED"), (78000, "SINGLE"))] == [163.07, 335.40], "federal tax of 2027 is as by hand")
+meets = lambda bands: all(abs(pay.band(bands[:n], bands[n][0]) - bands[n][1]) < 1.01 for n in range(1, len(bands)))  # noqa: E731
+check(all(meets(b) for y in pay.TAX_YEARS for b in [f[1] for f in pay.FEDERAL[y].values()] + [o[k] for o in pay.OREGON[y].values() for k in (1, 2)]), "in every year each band begins with the tax that the one below ends with")
+both = [pay.rules_on(pay.first_rules(), d) for d in ("2026-12-31", "2027-01-01")]
+check([(r["SOCSEC"]["limit"], r["LEAVE"]["limit"], r["INJURY"]["rate"], r["ORJOB"]["rate"], r["ORJOB"]["limit"]) for r in both] == [(184500, 184500, .009, 2.4, 56700), (192300, 192300, .012, 2.1, 58600)], "the last payday of 2026 has the rates of 2026, and the first of 2027 those of 2027")
+check(not pay.not_of(both[0], 2026) and not pay.not_of(both[1], 2027) and len(pay.not_of(both[0], 2027)) == 13, "rules from before 2027 was added are noticed: all 13 taxes", pay.not_of(both[0], 2027))
 hourly = [dict(id=1, type="HOURLY", rate=29.0, filing="SINGLE", allowances=1, extra="FACTORY", start="2026-03-01")]
 days = lambda *some: [dict(id=n, day=at(d), hours=h, job=None) for n, (d, h) in enumerate(some, 1)]  # noqa: E731
 extra = lambda lines: [(x["rule"]["code"], x["hours"], x["amount"]) for x in lines if x["kind"] == "PREMIUM"]  # noqa: E731
@@ -274,6 +283,19 @@ else:
             f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", "? GLCHECK()"]) + "\n", encoding="utf-8")
         said = subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
         check("OK: 18 entries" in said, "the ledger's own check finds nothing wrong", said[-400:])
+
+        # ---- over the year's end: December's second half is paid on January 1, 2027
+        ask(change=[("UPDATE CASCADE_Pay_Periods SET Status = 'PAID' WHERE Pay_Period_ID < 20", 19)])
+        refuses("nobody looked up the rates of 2028", "PAYWORK", "are of 2026 and 2027, and this payday is in 2028", PERIOD=44)
+        ask(change=[("UPDATE CASCADE_Pay_Rules SET From_Date = '2029-01-01' WHERE Pay_Rule_ID = 27", 1)])
+        refuses("a copy without a rate of 2027", "PAYWORK", "no rate of 2027 for Social Security.", PERIOD=20)
+        ask(change=[("UPDATE CASCADE_Pay_Rules SET From_Date = '2027-01-01' WHERE Pay_Rule_ID = 27", 1)])
+        does("the first payday of 2027", "PAYWORK", "", PERIOD=20)
+        # Simon's (13) salary is 72,000, so 3,000 a payday: more than 7,000 in 2026 already, and nothing yet in 2027
+        ours = {r[0]: [float(r[1]), int(r[2])] for r in ask(f"SELECT u.Rule_Code, l.Amount, l.Pay_Rule_ID FROM CASCADE_Pay_Lines l JOIN CASCADE_Pay_Rules u ON u.Pay_Rule_ID = l.Pay_Rule_ID WHERE l.Payroll_ID = {slip(13, '2026-12-16')[0][0]}")[0]}
+        check(all(n in range(25, 38) for _a, n in ours.values()) and {c: ours[c][0] for c in ("SOCSEC", "LEAVE", "FEDJOB", "ORJOB", "LANE")} == {"SOCSEC": 186, "LEAVE": 18, "FEDJOB": 18, "ORJOB": 63, "LANE": 24}, "every tax is by a row of 2027, and the limits of the year begin again", ours)
+        does("it is paid", "PAYDAY", "", PERIOD=20, BY=1)
+        agrees("after the first payday of 2027")
 
         ask(change=[("UPDATE CASCADE_Pay_Lines SET Amount = Amount + 1 WHERE Pay_Line_ID = 1", 1)])
         names = sorted({b[3] for f in (*dict(g.MENUS)["H&uman resources"], *dict(g.MENUS)["Pa&yroll"]) for b in g.FORMS[f][5] if b[3]})

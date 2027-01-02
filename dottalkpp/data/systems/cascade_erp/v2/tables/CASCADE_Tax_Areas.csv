@@ -1,7 +1,7 @@
 Tax_Area_ID,Area_Code,Area_Name,Checked_Until
 1,OR,"Oregon, no sales tax",
-2,WA-1726,"Seattle, Washington",2026-12-31
-3,WA-2717,"Tacoma, Washington",2026-12-31
-4,WA-3210,"Spokane, Washington",2026-12-31
-5,BC,"British Columbia, Canada",2026-12-31
+2,WA-1726,"Seattle, Washington",2027-03-31
+3,WA-2717,"Tacoma, Washington",2027-03-31
+4,WA-3210,"Spokane, Washington",2027-03-31
+5,BC,"British Columbia, Canada",2027-03-31
 6,ABROAD,Outside the USA and Canada,
