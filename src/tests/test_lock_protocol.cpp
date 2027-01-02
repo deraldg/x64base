@@ -42,6 +42,7 @@
 #include "xbase/dbf_create.hpp"
 #include "xbase_locks.hpp"
 
+#include <atomic>
 #include <cstdlib>
 #include <chrono>
 #include <filesystem>
@@ -399,6 +400,45 @@ int main(int argc, char** argv) {
         ok &= require(fs::exists(record_lock) && !fs::exists(table_lock),
                       "fail-closed path removed evidence or leaked table lock");
         fs::remove(record_lock, ec);
+
+        // G3b: an owner that releases its lock between the two looks of a check
+        // (the file is there, then it is read) leaves nothing to read. That is
+        // no lock, or the next one; never an unreadable owner.
+        {
+            const fs::path aside = dir / "churn.tmp";   // no lock name, so no scan reads it half written
+            std::atomic<bool> stop{false};
+            std::thread owner([&] {
+                for (int n = 0; !stop; ++n) {
+                    std::error_code e2;
+                    write_live_foreign_lock(aside);
+                    fs::rename(aside, record_lock, e2);
+                    // Mostly without pause, for the race; now and then long enough
+                    // that a check meets the lock, and that it meets none.
+                    if (n % 8 == 3) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                    fs::remove(record_lock, e2);
+                    if (n % 8 == 7) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                }
+            });
+            int unreadable = 0, granted = 0, refused = 0;
+            const auto start = std::chrono::steady_clock::now();
+            const auto past = [&](int seconds) { return std::chrono::steady_clock::now() - start > std::chrono::seconds(seconds); };
+            while (!unreadable && !past(20) && !(past(2) && granted > 0 && refused > 0)) {
+                error.clear();
+                if (xbase::locks::try_lock_table(area, me, &error)) {
+                    ++granted;
+                    std::string ignored;
+                    xbase::locks::unlock_table(area, me, &ignored);
+                } else if (error.find("unreadable") != std::string::npos) ++unreadable;
+                else ++refused;
+            }
+            stop = true;
+            owner.join();
+            ok &= require(unreadable == 0, "G3b a released lock was reported as unreadable: " + error);
+            ok &= require(granted > 0 && refused > 0, "G3b the race did not happen (" + std::to_string(granted) +
+                                                     " granted, " + std::to_string(refused) + " refused)");
+            fs::remove(record_lock, ec);
+            fs::remove(aside, ec);
+        }
 
         // G4: the reverse order is protected too. A record writer cannot enter
         // beneath a live foreign table fence and must leave no record sidecar.

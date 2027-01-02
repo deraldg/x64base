@@ -743,8 +743,6 @@ ENDCLASS
              "LOCAL last\nUSING WORKSPACE w\nOPEN TABLES PARTS\n" + walk('Part.Find("BIKE")', "last = p") + "? last.NAME, last.Path, last.COST\nENDUSING\n? last.NAME, last.Path, last.COST, last.Parent().Look()\n? last.Children().Count\n" + part)
 
         # Two engines count up in one row at the same time: no step may get lost.
-        # SQL_HY000 is a lock file that went away while the engine read it ("owner
-        # unreadable", xbase_locks.cpp): busy, like the other two.
         file("counting.prg", """DOT 1.0
 LOCAL done = 0
 LOCAL tries = 0
@@ -757,7 +755,7 @@ g.PRICE = g.PRICE + 1
 g.Save()
 done = done + 1
 CATCH e
-IF e.Code <> "DOT_ROW_CHANGED" AND e.Code <> "SQL_HYT00" AND e.Code <> "SQL_HY000" AND e.Code <> "SQL_40001"
+IF e.Code <> "DOT_ROW_CHANGED" AND e.Code <> "SQL_HYT00" AND e.Code <> "SQL_40001"
 ? "STOPPED", e.Code, e.Message
 done = 99
 ENDIF
