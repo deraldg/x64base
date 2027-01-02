@@ -19,7 +19,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from .app_maker import PRIVATE
-from .steps import EngineCopy, Refused, as_day
+from .steps import EngineCopy, Refused, as_day, talk
 
 
 class AppEngine(EngineCopy):
@@ -41,17 +41,9 @@ class AppEngine(EngineCopy):
     def run(self, lines, _tables):
         self.count += 1
         mark = f"=={self.count}==done=="
-        try:
-            self.engine.stdin.write("\n".join([*lines, f"ECHO {mark}"]) + "\n")
-            self.engine.stdin.flush()
-        except OSError:
-            raise RuntimeError("the program that writes the tables stopped") from None
-        out = []
-        for line in self.engine.stdout:
-            line = line.rstrip("\r\n")
-            if line.endswith(mark):
-                return out
-            out.append(line)
+        out = list(talk(self.engine, "\n".join([*lines, f"ECHO {mark}"]) + "\n", mark))
+        if out and out[-1].endswith(mark):
+            return out[:-1]
         raise RuntimeError("the program that writes the tables stopped:\n" + "\n".join(out[-12:]))
 
     def write(self, statements):

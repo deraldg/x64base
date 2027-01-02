@@ -26,7 +26,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from .steps import Refused
+from .steps import Refused, talk
 
 OWNER = "member.derald"
 CODE = re.compile(r"\b[A-Z2-9]{5}-[A-Z2-9]{5}\b")
@@ -72,10 +72,8 @@ class Members:
                 raise RuntimeError("dottalkpp did not go to this app's member list, so it was not asked anything:\n" + "\n".join(said[-8:]))
         self.count += 1
         mark, out = f"=={self.count}==members==", []
-        self.engine.stdin.write("\n".join([*commands, f"ECHO {mark}"]) + "\n")
-        self.engine.stdin.flush()
-        for line in self.engine.stdout:
-            line = re.sub(r"^(\. ?)+", "", line.rstrip("\r\n"))
+        for line in talk(self.engine, "\n".join([*commands, f"ECHO {mark}"]) + "\n", mark):
+            line = re.sub(r"^(\. ?)+", "", line)
             if line.endswith(mark):
                 return out
             out.append(line)

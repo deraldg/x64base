@@ -222,7 +222,13 @@ jobs:
 
       - name: Test (ctest)
         shell: cmd
-        run: ctest --test-dir %BUILD_DIR% -C %CONFIG% --output-on-failure
+        # Many small files: the folder on the work disk is much faster than the one on C:.
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        # Cascade V2's tests take 27 minutes here. On a pull request the two core jobs of ci.yml run
+        # them, and this job does after the merge, with the LMDB indexes the core jobs lack.
+        run: ctest --test-dir %BUILD_DIR% -C %CONFIG% --output-on-failure ${{ github.event_name == 'pull_request' && '-LE cascade_v2' || '' }}
 
       # After the tests, because one of them compiles the ODBC driver. A failed test
       # does not make the compiled files wrong, so they are kept then too.
