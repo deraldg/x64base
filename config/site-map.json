@@ -557,6 +557,10 @@
               "label": "Decisions: IF and CASE"
             },
             {
+              "href": "/docs/labtalk/concepts/loops",
+              "label": "Loops: doing it again"
+            },
+            {
               "href": "/docs/labtalk/concepts/data-flow-diagrams",
               "label": "Data flow diagrams"
             }

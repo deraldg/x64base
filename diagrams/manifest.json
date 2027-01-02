@@ -251,6 +251,14 @@
       "upstream_authority": "ccode:labtalk/diagrams/concept_decision_grades_v1.mmd",
       "truth_status": "source-derived",
       "review_status": "review-needed"
+    },
+    {
+      "id": "concept-loop-sum-v1",
+      "source": "diagrams/sources/concept_loop_sum_v1.mmd",
+      "output": "public/images/concepts/loop-sum-v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/concept_loop_sum_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
     }
   ]
 }
