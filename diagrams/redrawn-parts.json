@@ -1,0 +1,184 @@
+{
+  "help-message-selfdoc-level1-dfd": [
+    {
+      "title": "Overview",
+      "src": "/images/redrawn/help-message-selfdoc-level1-dfd-overview.svg",
+      "width": 423,
+      "height": 510
+    },
+    {
+      "title": "P1 to P3: define behavior, build messages, assemble HELP",
+      "src": "/images/redrawn/help-message-selfdoc-level1-dfd-part-messages-and-help.svg",
+      "width": 921,
+      "height": 1385
+    },
+    {
+      "title": "P4 and P5: collect metadata, validate identity and drift",
+      "src": "/images/redrawn/help-message-selfdoc-level1-dfd-part-metadata-and-validation.svg",
+      "width": 873,
+      "height": 1229
+    },
+    {
+      "title": "P6 to P8: preserve provenance, capture proof, curate",
+      "src": "/images/redrawn/help-message-selfdoc-level1-dfd-part-provenance-proof-curation.svg",
+      "width": 1023,
+      "height": 1435
+    },
+    {
+      "title": "P9 and P10: package manuals, promote and publish",
+      "src": "/images/redrawn/help-message-selfdoc-level1-dfd-part-manuals-and-publication.svg",
+      "width": 758,
+      "height": 976
+    },
+    {
+      "title": "P11: reader feedback",
+      "src": "/images/redrawn/help-message-selfdoc-level1-dfd-part-reader-feedback.svg",
+      "width": 395,
+      "height": 649
+    }
+  ],
+  "help-message-selfdoc-level2-runtime-dfd": [
+    {
+      "title": "Overview",
+      "src": "/images/redrawn/help-message-selfdoc-level2-runtime-dfd-overview.svg",
+      "width": 265,
+      "height": 230
+    },
+    {
+      "title": "P2: messages, from source to the runtime user",
+      "src": "/images/redrawn/help-message-selfdoc-level2-runtime-dfd-part-messages.svg",
+      "width": 807,
+      "height": 1382
+    },
+    {
+      "title": "P3: HELP DATA, routing and the identity check",
+      "src": "/images/redrawn/help-message-selfdoc-level2-runtime-dfd-part-help.svg",
+      "width": 782,
+      "height": 1301
+    }
+  ],
+  "help-message-selfdoc-level2-promotion-dfd": [
+    {
+      "title": "Overview",
+      "src": "/images/redrawn/help-message-selfdoc-level2-promotion-dfd-overview.svg",
+      "width": 265,
+      "height": 266
+    },
+    {
+      "title": "P4.1 to P4.5: collect, classify, preserve, prove, crosswalk",
+      "src": "/images/redrawn/help-message-selfdoc-level2-promotion-dfd-part-collect-and-prove.svg",
+      "width": 880,
+      "height": 1086
+    },
+    {
+      "title": "P4.6 to P4.10: review, manualgen, promote, publish, feedback",
+      "src": "/images/redrawn/help-message-selfdoc-level2-promotion-dfd-part-review-and-publish.svg",
+      "width": 1014,
+      "height": 1695
+    }
+  ],
+  "ai-portal-dfd": [
+    {
+      "title": "Overview",
+      "src": "/images/redrawn/ai-portal-dfd-overview.svg",
+      "width": 494,
+      "height": 230
+    },
+    {
+      "title": "Sources: contracts, HELP, metadata and the manual",
+      "src": "/images/redrawn/ai-portal-dfd-part-sources.svg",
+      "width": 659,
+      "height": 497
+    },
+    {
+      "title": "Registers into the Portal tables",
+      "src": "/images/redrawn/ai-portal-dfd-part-registers.svg",
+      "width": 1136,
+      "height": 1463
+    },
+    {
+      "title": "Feed, status and what readers see",
+      "src": "/images/redrawn/ai-portal-dfd-part-feed.svg",
+      "width": 916,
+      "height": 1219
+    }
+  ],
+  "x64base-dottalkpp-campus-relationship-map": [
+    {
+      "title": "Overview",
+      "src": "/images/redrawn/x64base-dottalkpp-campus-relationship-map-overview.svg",
+      "width": 277,
+      "height": 492
+    },
+    {
+      "title": "Runtime authority",
+      "src": "/images/redrawn/x64base-dottalkpp-campus-relationship-map-part-runtime-authority.svg",
+      "width": 941,
+      "height": 1624
+    },
+    {
+      "title": "Evidence and self-documentation",
+      "src": "/images/redrawn/x64base-dottalkpp-campus-relationship-map-part-evidence-and-self-documentation.svg",
+      "width": 795,
+      "height": 1724
+    },
+    {
+      "title": "Laboratory Campus / LabTalk consumer layer",
+      "src": "/images/redrawn/x64base-dottalkpp-campus-relationship-map-part-laboratory-campus-labtalk-consumer-layer.svg",
+      "width": 802,
+      "height": 1311
+    }
+  ],
+  "x64base-dottalkpp-public-sites-connection": [
+    {
+      "title": "Overview",
+      "src": "/images/redrawn/x64base-dottalkpp-public-sites-connection-overview.svg",
+      "width": 760,
+      "height": 814
+    },
+    {
+      "title": "x64base.com publication lane",
+      "src": "/images/redrawn/x64base-dottalkpp-public-sites-connection-part-x64base-com-publication-lane.svg",
+      "width": 572,
+      "height": 780
+    },
+    {
+      "title": "dottalkpp.com publication lane",
+      "src": "/images/redrawn/x64base-dottalkpp-public-sites-connection-part-dottalkpp-com-publication-lane.svg",
+      "width": 621,
+      "height": 743
+    }
+  ],
+  "database-ecology-schema-catalog": [
+    {
+      "title": "Overview",
+      "src": "/images/redrawn/database-ecology-schema-catalog-overview.svg",
+      "width": 754,
+      "height": 421
+    },
+    {
+      "title": "Education and reference",
+      "src": "/images/redrawn/database-ecology-schema-catalog-part-education-and-reference.svg",
+      "width": 548,
+      "height": 497
+    },
+    {
+      "title": "Runtime and governance",
+      "src": "/images/redrawn/database-ecology-schema-catalog-part-runtime-and-governance.svg",
+      "width": 494,
+      "height": 338
+    },
+    {
+      "title": "Documentation and language",
+      "src": "/images/redrawn/database-ecology-schema-catalog-part-documentation-and-language.svg",
+      "width": 444,
+      "height": 166
+    },
+    {
+      "title": "Applications and fixtures",
+      "src": "/images/redrawn/database-ecology-schema-catalog-part-applications-and-fixtures.svg",
+      "width": 197,
+      "height": 246
+    }
+  ]
+}

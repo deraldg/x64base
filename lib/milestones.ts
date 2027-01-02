@@ -101,7 +101,10 @@ export function getAccomplishments(): Milestone[] {
     const views = m.views;
     if (!Array.isArray(views) || views.some((v) => typeof v !== "string")) fail(`${at}.views is not a list of names`);
     const state = str(m, "state", at, true) as string;
-    if (evidence.length === 0 && state !== UNANCHORED) {
+    // An entry no page shows (no view, no write-up) may keep its evidence in the
+    // engine tree, where the ledger's own check has already resolved it.
+    const shown = views.length > 0 || m.writeup !== undefined;
+    if (shown && evidence.length === 0 && state !== UNANCHORED) {
       fail(`${at} has no evidence and is not marked ${UNANCHORED}`);
     }
     return {

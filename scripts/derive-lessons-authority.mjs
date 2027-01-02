@@ -1,0 +1,133 @@
+/**
+ * Re-derive public/artifacts/lessons-v1.json FROM THE ENGINE TREE.
+ *
+ *   node scripts/derive-lessons-authority.mjs --engine <path-to-engine-tree>
+ *   node scripts/derive-lessons-authority.mjs --engine <path> --check
+ *
+ * WHAT IT CARRIES. The student and career lesson lists. The registry is
+ * labtalk/registries/lessons.yaml; the pages used to retype it and fell behind
+ * (2026-12-28: 2 of 11 career lessons and 10 of 29 student lessons). A lesson
+ * with a page here links to it, any other links to its text on GitHub. The words
+ * about a lesson come from its page or from its own Purpose section.
+ *
+ * Same contract as the other derive-*-authority.mjs generators, so the engine
+ * side's tools/staging/check_site_artifacts.py finds and checks it by glob.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import matter from "gray-matter";
+import { resolveEngine, reader, provenance, checkAgainstDisk, writeArtifact } from "./lib/engine-facts.mjs";
+
+const TOOL = "derive-lessons-authority";
+const args = process.argv.slice(2);
+const OUT = path.join(process.cwd(), "public", "artifacts", "lessons-v1.json");
+const SOURCE = "labtalk/registries/lessons.yaml";
+const PAGES = path.join("content", "docs", "labtalk");
+const GITHUB = "https://github.com/deraldg/x64base/blob/development/";
+
+if (args.includes("--artifact-path")) {
+  console.log(path.relative(process.cwd(), OUT).split(path.sep).join("/"));
+  process.exit(0);
+}
+const engine = resolveEngine(args, TOOL);
+const read = reader(engine);
+
+function stop(message) {
+  console.error(`${TOOL}: ${message}`);
+  process.exit(2);
+}
+
+// Every page under /docs/labtalk by its file name: a lesson's page is its slug,
+// alone or behind "lesson-".
+const pages = new Map();
+for (const file of fs.readdirSync(PAGES, { recursive: true }).map(String).filter((f) => f.endsWith(".mdx"))) {
+  const route = file.split(path.sep).join("/").replace(/\.mdx$/, "");
+  pages.set(route.split("/").pop(), route);
+}
+const front = (route) => matter(fs.readFileSync(path.join(PAGES, `${route}.mdx`), "utf8")).data;
+
+/** The first sentence under Purpose (or Lesson Thesis), without its markdown. */
+function purpose(text) {
+  const section = text.replace(/\r\n/g, "\n").match(/^## (?:Purpose|Lesson Thesis)\n+([\s\S]*?)(?:\n\n|\n[-|>`])/m)?.[1];
+  if (!section) return "";
+  const line = section.replace(/\n/g, " ").replace(/\*\*|`/g, "").replace(/ -- /g, ": ").trim();
+  return (line.match(/^.*?[.?!](?= |$)/)?.[0] ?? line).replace(/:$/, ".");
+}
+
+const registry = matter(`---\n${read(...SOURCE.split("/"))}\n---\n`).data;
+if (!Array.isArray(registry.lessons) || registry.lessons.length === 0) stop(`${SOURCE} holds no lessons`);
+
+const lessons = registry.lessons.map((l) => {
+  for (const key of ["id", "title", "lane", "status", "proof_state"]) {
+    if (!l[key]) stop(`lesson ${l.id ?? "?"} has no ${key}`);
+  }
+  const source = l.path ? `labtalk/${l.path}` : "";
+  const text = source && fs.existsSync(path.join(engine, source)) ? read(...source.split("/")) : null;
+  const slug = path.posix.basename(source).replace(/_v\d+\.md$/, "").replace(/_/g, "-");
+  const route = text === null ? undefined : pages.get(slug) ?? pages.get(`lesson-${slug}`);
+  const folder = route?.includes("/") ? route.split("/")[0] : null;
+  const before = text?.match(/The lesson before this one: `(labtalk\/lessons\/[^`]+)`/)?.[1];
+  return {
+    id: l.id,
+    title: l.title,
+    lane: l.lane,
+    status: l.status,
+    proof_state: l.proof_state,
+    about: (route && front(route).description) || (text ? purpose(text) : ""),
+    href: route ? `/docs/labtalk/${route}` : text === null ? null : GITHUB + source,
+    series: folder,
+    source,
+    before
+  };
+});
+
+// Each series in its own order: the storyboard's list, or "the lesson before this one".
+const chain = JSON.parse(fs.readFileSync("public/artifacts/storyboard-chain-v1.json", "utf8")).stops
+  .map((s) => s.href.replace(/\/$/, ""));
+const depth = (l) => {
+  const at = chain.indexOf(l.href);
+  if (at >= 0) return at;
+  let n = 0;
+  for (let b = l.before; b && n < lessons.length; n += 1) b = lessons.find((x) => x.source === b)?.before;
+  return n;
+};
+lessons.sort((a, b) =>
+  a.lane.localeCompare(b.lane) || (a.series ?? "").localeCompare(b.series ?? "") ||
+  (a.series ? depth(a) - depth(b) : 0) || a.title.localeCompare(b.title));
+
+const series = Object.fromEntries(
+  [...new Set(lessons.map((l) => l.series).filter(Boolean))].map((s) => [s, { title: front(s).title, href: `/docs/labtalk/${s}` }])
+);
+const count = (lane) => lessons.filter((l) => l.lane === lane).length;
+
+const engineProv = provenance(engine);
+engineProv.source_matches_commit =
+  execFileSync("git", ["--no-optional-locks", "-C", engine, "status", "--porcelain", "--untracked-files=all", "--",
+    SOURCE, "labtalk/lessons"], { encoding: "utf8" }).trim() === "";
+
+const rendered = JSON.stringify({
+  schema: "x64base.lessons-site.v1",
+  note: `GENERATED by scripts/${TOOL}.mjs. Do not hand-edit: change the lesson's record in the engine tree ` +
+    "(labtalk/registries/lessons.d), then re-derive here.",
+  derived_on: new Date().toISOString().slice(0, 10),
+  engine: engineProv,
+  source: SOURCE,
+  totals: {
+    lessons: lessons.length,
+    student: count("student"),
+    career: count("career"),
+    student_ready: lessons.filter((l) => l.status === "student_ready").length
+  },
+  series,
+  lessons: lessons.map(({ before, source, ...l }) => l)
+}, null, 2) + "\n";
+
+if (args.includes("--print")) {
+  process.stdout.write(rendered);
+} else if (args.includes("--check")) {
+  process.exit(checkAgainstDisk(OUT, rendered, engineProv, TOOL));
+} else {
+  writeArtifact(OUT, rendered);
+  console.log(`${TOOL}: wrote ${lessons.length} lessons at engine ${engineProv.commit_short}.`);
+}

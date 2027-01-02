@@ -50,7 +50,8 @@ areas and relation navigation, not TableTalk. TableTalk should get a dedicated
 buffer-state diagram only after the manual asset lane contains one that shows
 `buffer=ON`, `DIRTY`, `STALE`, `COMMIT`, and `ROLLBACK` honestly.
 
-Runtime evidence should show output like `buffer=ON`, `DIRTY`, `STALE [field]`,
+Runtime evidence should show output like `buffer=ON`, `DIRTY`, `STALE [field]`
+(for example `DIRTY | STALE [DOB]`),
 and buffered row counts before promoting a TableTalk claim.
 
 See [Current Project Truth](/docs/dev/project-truth) and the canonical public

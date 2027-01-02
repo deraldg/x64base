@@ -1,0 +1,134 @@
+---
+title: "Decisions: IF and CASE"
+description: "How a program chooses. Run a CASE on 200 sample students in your browser, then see the same choice made with IF in DotTalk++."
+---
+
+**Level:** first-year college. You don't need to know how to program. Work at your own pace, and stop
+after any section. In a hurry? Go straight to [See it run](#see-it-run).
+
+A **decision** is a question with a yes or no answer, and something to do for each answer. `IF` asks one
+question. `CASE` asks several, in order, and stops at the first yes.
+
+Here is the one idea to take away: **the order of the questions is part of the program.** Change the order
+and the answers change, and nothing warns you.
+
+## See it run
+
+This CASE sorts students by grade average (GPA). It asks about 3.5 first, then 2.5. `ELSE` is for everyone
+who got a no both times.
+
+```sql
+SELECT LNAME, GPA,
+  CASE WHEN GPA >= 3.5 THEN 'honors'
+       WHEN GPA >= 2.5 THEN 'on track'
+       ELSE 'talk to an advisor' END AS STANDING
+FROM STUDENTS
+```
+
+**[Open it in your browser and press Run](https://try.x64base.ai/students/sql#ask=SELECT%20LNAME%2C%20GPA%2C%0A%20%20CASE%20WHEN%20GPA%20%3E%3D%203.5%20THEN%20%27honors%27%0A%20%20%20%20%20%20%20WHEN%20GPA%20%3E%3D%202.5%20THEN%20%27on%20track%27%0A%20%20%20%20%20%20%20ELSE%20%27talk%20to%20an%20advisor%27%20END%20AS%20STANDING%0AFROM%20STUDENTS).** There is nothing to install. It runs on x64base, on a
+sample college with 200 made-up students. You can't break it.
+
+| A student with | First question: 3.5 or more? | Second question: 2.5 or more? | Gets |
+| --- | --- | --- | --- |
+| 3.59 | yes | not asked | honors |
+| 2.97 | no | yes | on track |
+| 2.37 | no | no | talk to an advisor |
+
+The student with 3.59 is over 2.5 as well. They get "honors" because that question is asked first.
+
+## Put the questions in the wrong order
+
+Guess first: what happens to the honors students if you ask about 2.5 before 3.5?
+
+Then run **[the right order](https://try.x64base.ai/students/sql#ask=SELECT%0A%20%20CASE%20WHEN%20GPA%20%3E%3D%203.5%20THEN%20%27honors%27%0A%20%20%20%20%20%20%20WHEN%20GPA%20%3E%3D%202.5%20THEN%20%27on%20track%27%0A%20%20%20%20%20%20%20ELSE%20%27talk%20to%20an%20advisor%27%20END%20AS%20STANDING%2C%0A%20%20COUNT%28*%29%20AS%20STUDENTS%0AFROM%20STUDENTS%0AGROUP%20BY%20STANDING)** and **[the wrong order](https://try.x64base.ai/students/sql#ask=SELECT%0A%20%20CASE%20WHEN%20GPA%20%3E%3D%202.5%20THEN%20%27on%20track%27%0A%20%20%20%20%20%20%20WHEN%20GPA%20%3E%3D%203.5%20THEN%20%27honors%27%0A%20%20%20%20%20%20%20ELSE%20%27talk%20to%20an%20advisor%27%20END%20AS%20STANDING%2C%0A%20%20COUNT%28*%29%20AS%20STUDENTS%0AFROM%20STUDENTS%0AGROUP%20BY%20STANDING)**. Each one counts the students in each group.
+
+| Group | Right order | Wrong order |
+| --- | ---: | ---: |
+| honors | 45 | none |
+| on track | 102 | 147 |
+| talk to an advisor | 53 | 53 |
+
+The 45 honors students did not cause an error. They were quietly counted as "on track", because 2.5 or more was
+already a yes. This is why programmers ask the strictest question first.
+
+## The same choice with IF
+
+In a DotTalk++ script you choose with `IF`. This is from our grades example. The questions are in the same kind
+of order, and `RETURN` leaves with the first yes.
+
+```text
+IF $s >= 90
+    RETURN "A"
+ENDIF
+IF $s >= 80
+    RETURN "B"
+ENDIF
+IF $s >= 70
+    RETURN "C"
+ENDIF
+RETURN "F"
+```
+
+![The grade questions in order: 90 or more gives A, then 80 or more gives B, then 70 or more gives C, otherwise F](/images/concepts/decision-grades-v1.svg)
+
+This kind of drawing is a **flowchart**. A diamond is a question, and the arrows show what happens next.
+
+## Where DotTalk++ has CASE, and where it doesn't
+
+- **SQL queries have it.** `SQLSEL` answers a `CASE` once for each row. That is what you ran above.
+- **Scripts don't have it yet.** In a script, ask with `IF`, one question after another.
+- **Typing `CASE` by itself does something else.** In the full program it opens our list of case studies.
+
+## Run it in DotTalk++
+
+Start DotTalk++ and type these. The first explains the idea. The other two are examples, and each page says
+what to expect and how to run its script.
+
+```text
+HELP /ED DECISION
+HELP /ED EX_DECISIONS
+HELP /ED EX_CASE
+```
+
+The two examples grade the same four scores, one with `IF` and one with `CASE`:
+
+| Score | IF says | CASE says | CASE in the wrong order |
+| ---: | --- | --- | --- |
+| 95 | A | A | C |
+| 87 | B | B | C |
+| 70 | C | C | C |
+| 12 | F | F | F |
+
+The pages that start with `EX_` are newer than the current download. Until the next one, you need a copy
+[built from the source](/docs/getting-started/installation). The browser version above works today.
+
+## Make your own
+
+1. Pick something you sort by hand: late library books, game scores, bus fares by age.
+2. Write the groups on paper, strictest first.
+3. Write down one test for each group, and one that sits **exactly on a line**. Two of our students have a GPA
+   of exactly 3.50. With `>=` they get honors. With `>` they don't.
+4. Say what happens to anything you forgot. That is your `ELSE`. Leave it out of a CASE and the answer is
+   `.NULL.`, which means no answer.
+5. Change the GPA query above to use your groups, and run it. Did every test land where you wrote it would?
+
+If you have DotTalk++, add a D for scores from 60 to 69 to the grades example. Where does its question have to go?
+
+## In other languages
+
+The idea is the same everywhere, and so is the trap. PostgreSQL, a free database,
+[describes its CASE](https://www.postgresql.org/docs/17/functions-conditional.html) the same way: when a
+condition is true, the rest are not processed. It compares CASE with if/else, and its shorter form with
+`switch` in C.
+
+## What backs this page
+
+- The browser queries were run on January 1, 2027. We counted the groups again with a separate program and
+  got the same numbers.
+- The two examples are checked by
+  [a test](https://github.com/deraldg/x64base/blob/development/src/tests/test_cs101_examples_cli.py). It runs each
+  script and compares it with its HELP page. It also asks SQLite, another database, the same CASE questions.
+- No student has tried this page yet. If you do, [tell us what was unclear](/docs/labtalk/suggest-a-lesson).
+
+**Next:** [Loops](/docs/labtalk/concepts/loops), which ask a question again and again.
+Or go deeper with the guided lesson on [records, fields and tables](/docs/labtalk/lesson-records-fields-tables).

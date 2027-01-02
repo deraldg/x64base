@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { walkMdx, walkNews } from "@/lib/content";
+import { doors } from "@/lib/site-map";
 
 export const dynamic = "force-static";
 
@@ -23,7 +24,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/news",
     "/news/press-releases",
     "/news/announcements",
-    "/contact"
+    "/contact",
+    ...doors().map((d) => d.href)
   ];
 
   const mdxRoutes = [

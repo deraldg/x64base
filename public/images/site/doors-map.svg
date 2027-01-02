@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="428" viewBox="0 0 800 428" role="img" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="14">
+  <title>The eight doors of the site and what each one answers</title>
+  <rect width="800" height="428" fill="#ffffff"/>
+  <text x="16" y="32" font-size="17" font-weight="700" fill="#172334">Eight doors into one system</text>
+  <rect x="16" y="54" width="181.5" height="172" rx="8" fill="#e8f4ef" stroke="#26705a" stroke-width="1.5"/>
+  <text x="28" y="74" font-size="14" font-weight="700" fill="#26705a">1</text>
+  <text x="28" y="96" font-size="16" font-weight="700" fill="#172334">Start</text>
+  <text x="28" y="118" font-size="14" fill="#53626e">What x64base is and</text>
+  <text x="28" y="137" font-size="14" fill="#53626e">why it exists, what</text>
+  <text x="28" y="156" font-size="14" fill="#53626e">state it is in, and</text>
+  <text x="28" y="175" font-size="14" fill="#53626e">how to get it</text>
+  <text x="28" y="194" font-size="14" fill="#53626e">running.</text>
+  <rect x="211.5" y="54" width="181.5" height="172" rx="8" fill="#eef3fb" stroke="#416c9e" stroke-width="1.5"/>
+  <text x="223.5" y="74" font-size="14" font-weight="700" fill="#416c9e">2</text>
+  <text x="223.5" y="96" font-size="16" font-weight="700" fill="#172334">Engine</text>
+  <text x="223.5" y="118" font-size="14" fill="#53626e">How the engine</text>
+  <text x="223.5" y="137" font-size="14" fill="#53626e">stores, finds and</text>
+  <text x="223.5" y="156" font-size="14" fill="#53626e">protects data, with</text>
+  <text x="223.5" y="175" font-size="14" fill="#53626e">every layer open to</text>
+  <text x="223.5" y="194" font-size="14" fill="#53626e">inspection.</text>
+  <rect x="407" y="54" width="181.5" height="172" rx="8" fill="#fff4dc" stroke="#a46a12" stroke-width="1.5"/>
+  <text x="419" y="74" font-size="14" font-weight="700" fill="#a46a12">3</text>
+  <text x="419" y="96" font-size="16" font-weight="700" fill="#172334">DotTalk++</text>
+  <text x="419" y="118" font-size="14" fill="#53626e">The command language</text>
+  <text x="419" y="137" font-size="14" fill="#53626e">that runs the engine</text>
+  <text x="419" y="156" font-size="14" fill="#53626e">and shows what it</text>
+  <text x="419" y="175" font-size="14" fill="#53626e">did.</text>
+  <rect x="602.5" y="54" width="181.5" height="172" rx="8" fill="#f3eef8" stroke="#765694" stroke-width="1.5"/>
+  <text x="614.5" y="74" font-size="14" font-weight="700" fill="#765694">4</text>
+  <text x="614.5" y="96" font-size="16" font-weight="700" fill="#172334">Suite</text>
+  <text x="614.5" y="118" font-size="14" fill="#53626e">The servers,</text>
+  <text x="614.5" y="137" font-size="14" fill="#53626e">clients, drivers and</text>
+  <text x="614.5" y="156" font-size="14" fill="#53626e">apps built on the</text>
+  <text x="614.5" y="175" font-size="14" fill="#53626e">one engine, where</text>
+  <text x="614.5" y="194" font-size="14" fill="#53626e">each runs, and how</text>
+  <text x="614.5" y="213" font-size="14" fill="#53626e">ready each is.</text>
+  <rect x="16" y="240" width="181.5" height="172" rx="8" fill="#fdecea" stroke="#a8473c" stroke-width="1.5"/>
+  <text x="28" y="260" font-size="14" font-weight="700" fill="#a8473c">5</text>
+  <text x="28" y="282" font-size="16" font-weight="700" fill="#172334">Proof</text>
+  <text x="28" y="304" font-size="14" fill="#53626e">What has been shown</text>
+  <text x="28" y="323" font-size="14" fill="#53626e">to work, how it was</text>
+  <text x="28" y="342" font-size="14" fill="#53626e">shown, and where it</text>
+  <text x="28" y="361" font-size="14" fill="#53626e">falls short. Red</text>
+  <text x="28" y="380" font-size="14" fill="#53626e">results are kept.</text>
+  <rect x="211.5" y="240" width="181.5" height="172" rx="8" fill="#e6f4f6" stroke="#1f7a86" stroke-width="1.5"/>
+  <text x="223.5" y="260" font-size="14" font-weight="700" fill="#1f7a86">6</text>
+  <text x="223.5" y="282" font-size="16" font-weight="700" fill="#172334">Campus</text>
+  <text x="223.5" y="304" font-size="14" fill="#53626e">Learn data systems</text>
+  <text x="223.5" y="323" font-size="14" fill="#53626e">by using, inspecting</text>
+  <text x="223.5" y="342" font-size="14" fill="#53626e">and helping to build</text>
+  <text x="223.5" y="361" font-size="14" fill="#53626e">a real one.</text>
+  <rect x="407" y="240" width="181.5" height="172" rx="8" fill="#eef1e4" stroke="#5d7228" stroke-width="1.5"/>
+  <text x="419" y="260" font-size="14" font-weight="700" fill="#5d7228">7</text>
+  <text x="419" y="282" font-size="16" font-weight="700" fill="#172334">How it is built</text>
+  <text x="419" y="304" font-size="14" fill="#53626e">Engine, language and</text>
+  <text x="419" y="323" font-size="14" fill="#53626e">documentation built</text>
+  <text x="419" y="342" font-size="14" fill="#53626e">together, with</text>
+  <text x="419" y="361" font-size="14" fill="#53626e">people and AI</text>
+  <text x="419" y="380" font-size="14" fill="#53626e">working from the</text>
+  <text x="419" y="399" font-size="14" fill="#53626e">same evidence.</text>
+  <rect x="602.5" y="240" width="181.5" height="172" rx="8" fill="#eceff3" stroke="#4a5868" stroke-width="1.5"/>
+  <text x="614.5" y="260" font-size="14" font-weight="700" fill="#4a5868">8</text>
+  <text x="614.5" y="282" font-size="16" font-weight="700" fill="#172334">Reference</text>
+  <text x="614.5" y="304" font-size="14" fill="#53626e">Lists made from the</text>
+  <text x="614.5" y="323" font-size="14" fill="#53626e">engine and its</text>
+  <text x="614.5" y="342" font-size="14" fill="#53626e">registries, and the</text>
+  <text x="614.5" y="361" font-size="14" fill="#53626e">pages about the</text>
+  <text x="614.5" y="380" font-size="14" fill="#53626e">project itself.</text>
+</svg>

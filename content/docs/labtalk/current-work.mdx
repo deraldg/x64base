@@ -1,147 +1,77 @@
 ---
 title: "Current Tasks & Projects"
-description: "Dated registry snapshot of AI Portal tasks, project lanes, tickets, Pseudo-Chat returns, evidence state, and next gates."
+description: "What is being worked on, what waits and what is parked, from the development queue, and the registered projects."
 ---
 
-> **Registry snapshot: 2026-08-05. Freshness disposition: `deferred-regeneration-pending`.**
-> This generated body has not been refreshed. Do not read it as the live project
-> state. [Current documentation status](/docs/dev/documentation-progress) is
-> reconciled through 2026-12-19. The permanent route retains this dated snapshot
-> until the body is regenerated from its authority.
->
-> **THE BLOCKER IS GONE, AND THE DISPOSITION CHANGED WITH IT.** From v6 through v8
-> this page read `deferred-dirty-uncommitted-source-authority`: its task registry
-> carried unrelated uncommitted work, and the house rule forbids publishing a
-> generated page from an uncommitted authority. Measured 2026-09-02, and
-> re-checked 2026-12-07, 2026-12-13 and 2026-12-19: `labtalk/registries/ai_portal_tasks.yaml` is CLEAN
-> (last changed 2026-12-17, `9844c83be`). That change matters for this page: the registry
-> is now marked SUPERSEDED (AIF-208, ruling DQ-d, 2026-12-16). Its open tasks were folded
-> into `coordination/DEV_QUEUE.csv` as PARKED items DQ-0017 to DQ-0033, and new work goes
-> to the dev queue, so a regenerated body would describe a record, not the queue.
-> The uncommitted-authority reason still no longer holds,
-> so it is not carried forward -- a deferral kept past its cause is a stale claim
-> wearing a policy label.
->
-> What remains is mechanical, not a policy hold: regeneration runs under the
-> sanctioned interpreter on the maintainer's host, and this reconciliation was
-> performed from an environment that must not write a published artifact through a
-> bypassed version guard. The page is therefore **pending regeneration, not
-> blocked**, and the distinction is deliberate: the next run has no reason to defer
-> it again.
+> **Built from the development queue as of {{QUEUE-DATE}}.** The lists below come
+> from the queue and the project registry in the source tree, and are built again
+> with every full-stack documentation run. Nothing here is typed by hand. Until
+> 2026-12-29 this page showed a list from 2026-08-05.
 
 ## What this page is
 
-This is the human-viewable projection of the AI Portal project and task registries.
-It answers four operational questions: **what is active, who owns it, what has been
-proved, and what gate comes next**. Pseudo-Chat is represented here as an asynchronous
-return inbox; it is not a second task authority.
+It answers three questions: **what is being worked on, what waits, and what is
+parked**. The authority is the queue itself,
+[`coordination/DEV_QUEUE.csv`](https://github.com/deraldg/x64base/blob/development/coordination/DEV_QUEUE.csv),
+where each item also has its notes and its source. An item there is work we have
+written down, not a promise or a date.
 
-Website status is reporting only. It does not commit source, publish a release, or
-promote a local proof into public runtime truth.
+This page only reports. It does not commit source, publish a release, or turn a
+local proof into a public claim.
 
 ## Documentation flush at a glance
 
-| Field | Current value |
-| --- | --- |
-| Run | `DOCFLUSH-20260805-001` / `full-stack-documentation-flush-v4` |
-| State | `dev_tree_closed_gate7_publication_pending` |
-| Publication | `local-preview-not-deployed` |
-| Source contracts | 243 |
-| HELP | 525 topics / 28,368 lines |
-| Command reference | 191 pages / 4,604 lineage rows |
-| Assembled manual | 26 parts / 14,542 lines / 298 PDF pages |
-| Next gate | Phase 8 publication ascent: Gate 7 -> 8 entry check E1-E6 green; E7 (fresh backup) and E8 (owner authorization) pending; manual re-harvest required to include new commands (help_topics/lines above reflect the rebuilt HELP; manual page/part counts still describe the prior assembled manual, not re-assembled this run). |
+{{QUEUE:flush}}
 
-[Inspect the complete vertical](/docs/dev/full-stack-documentation-push) ·
+[See the whole pipeline](/docs/dev/full-stack-documentation-push) ·
 [Open documentation progress](/docs/dev/documentation-progress) ·
 [Review the assembled manual](/docs/dev/developer-manual)
 
 ## Manualgen command-reference lane
 
-Manualgen command-reference lane -- a distinct pipeline stage from the assembled-manual headline above; do not compare the two counts directly.
-
-| Field | Value |
-| --- | --- |
-| Run / harvest | `DOCFLUSH-20260722-001` / `HELPMETA-20260728T003402Z` |
-| HELP | 709 topics / 28,196 lines |
-| Command reference | 164 pages / 10,502 lineage rows |
-| Catalogs | SYSCMD 212 / SYSFUNC 74 |
-| Functions accepted | 5 (STUFF, PADL, PADR, PADC, PROPER) |
-| Gate 4 | `applied` (MANRUN-20260728T041930Z-5DE4733C) |
-| Publication readiness | `PASS_PUBLICATION_READY` |
-| State | `accepted-in-dev-manual-not-ascended` |
-
-The five FoxPro string functions were accepted into the dev-tree command reference via an authorized, reversible gate-4 apply. Not yet ascended to the public site; the assembled-manual headline above remains the current published website measurement.
+The command reference is made in its own step, separate from the assembled
+manual, so the two have different counts. The result is the
+[command reference](/docs/dottalk/command-reference), and
+[documentation progress](/docs/dev/documentation-progress) records each run.
 
 ## Current tickets and tasks
 
-**17 tracked tasks.** Status distribution: `active` 2, `active_prototype` 1, `active_seed` 2, `backlog` 1, `closed_runtime_observed` 1, `gate6_scope_pending` 1, `proposed` 6, `returned_for_correction` 1, `review_needed` 1, `staged` 1.
+The queue holds {{QUEUE-COUNT:items}} items: {{QUEUE-COUNT:doing}} in progress,
+{{QUEUE-COUNT:open}} waiting, {{QUEUE-COUNT:parked}} parked and
+{{QUEUE-COUNT:done}} done. P1 comes first. An item stays "in progress" until
+someone closes it, so a few may already be finished.
 
-| Ticket | Task | Status | Owner | Project(s) | Next gate | Review |
-| --- | --- | --- | --- | --- | --- | --- |
-| AIF-048 | Full-stack documentation flush II | `gate6_scope_pending` | Derald | x64base / DotTalk++ Runtime, x64base.com Website Publication, AI Friendly Lane | Prepare and review the selective Gate 6 source-promotion scope before any commit, staging overlay, or deployment. | [open](/docs/dev/full-stack-documentation-push) · [open](/docs/dev/documentation-progress) · [open](/docs/dottalk/command-reference) · [open](/docs/dev/developer-manual) · [open](/docs/labtalk/current-work) · [open](/docs/dev/historical-family-tree) · [open](/docs/dev/historical-source-files) |
-| METACOLLECT-238 | METACOLLECT 238-finding metadata mission | `backlog` | Derald | x64base / DotTalk++ Runtime, AI Friendly Lane | Classify the 238 findings by metadata collector and authority before any repair. | [open](/docs/dev/current-lanes) |
-| AIF-045 | Identity, authentication, RBAC, and authorization follow-through | `active` | Derald | Identity, RBAC & Authorization Management, x64base / DotTalk++ Runtime | M4 registry import, M5 portable YAML bootstrap, then M6 teaching loop. | [open](/docs/engine/identity-security) |
-| AIF-041 | BETA-1 stabilization and regression validation | `active` | Derald | x64base / DotTalk++ Runtime | Complete new-work coverage, full regression sweep, refactor analysis, reference-header decision, manual scope, and peer review. | [open](/docs/dev/current-lanes) |
-| AIF-042 | Script header and usage-contract lane | `proposed` | Derald | x64base / DotTalk++ Runtime, AI Friendly Lane | Inventory scripts and freeze the @script.usage v1 field contract before harvesting. | [open](/docs/dev/current-lanes) |
-| AIF-046 | Bulk record-I/O scan follow-on | `staged` | Derald | x64base / DotTalk++ Runtime | Run the bulk record-I/O Phase-0 go/no-go benchmark before source changes. | [open](/docs/engine/pinocchio-benchmarks) |
-| AIF-049 | ArcticTalk retro TUI workbench | `active_prototype` | Derald | x64base / DotTalk++ Runtime | Complete M0 inventory and interactive visual proof while preserving the shared GUI API boundary. | [open](/docs/talk-family/arctictalk) |
-| PSEUDO-Q4 | Palette generated-stub disposition | `returned_for_correction` | Derald | x64base / DotTalk++ Runtime, AI Friendly Lane | Re-ground the task as either a narrow orphan-stub cleanup or a separate PALETTE feature lane. | [open](/docs/labtalk/agent-sync) |
-| AIF-058 | Historical database migration empirical progress | `active_seed` | Derald | Historical Database Migration Laboratory, x64base / DotTalk++ Runtime, x64base.com Website Publication, AI Friendly Lane | Complete Analyze and Design, then produce a preserved canonical COBOL fixed-record -> DBF/xBase -> CSV/JSON -> SQLite -> x64base crosswalk proof with row, field, rejection, identity, and correctness checks. | [open](/docs/dev/current-lanes) · [open](/docs/labtalk/current-work) · [open](/docs/labtalk/database-evolution) |
-| AIF-063 | DDL schema PDLC and JSON/DBF parity lane | `active_seed` | Derald | x64base / DotTalk++ Runtime, PDLC - Programming Development Life Cycle (Student/Working Model), AI Friendly Lane | R1/M3/M4: repair or warn on COPY memo semantics, document x32-style output as CNX-indexed rather than traditional xBase-indexed, restore source cursor after logical COPY AS, register focused COPY flavor regression, then implement SEED CSV and explicit BUILD INDEXES/sidecar round-trip gates. | [open](/docs/dev/current-lanes) · [open](/docs/labtalk/current-work) |
-| AIF-064 | Retro VM/emulator launchpad lane | `review_needed` | Derald | x64base / DotTalk++ Runtime, AI Friendly Lane | Owner review: decide whether to keep public RETRO screens while adding private launcher subcommands, then implement X64BASE_ENABLE_RETRO default-OFF lane and prove E1 isolation before any launch behavior. | [open](/docs/dev/current-lanes) · [open](/docs/labtalk/current-work) |
-| AIF-068 | x32 traditional xBase support feasibility lane | `proposed` | Derald | x64base / DotTalk++ Runtime, PDLC - Programming Development Life Cycle (Student/Working Model), Historical Database Migration Laboratory, AI Friendly Lane | M0 feasibility: inventory real legacy fixtures and decide whether this remains documentation doctrine, read-only preservation/import, or a broader traditional index/memo compatibility project. | [open](/docs/dev/current-lanes) · [open](/docs/labtalk/current-work) |
-| AIF-069 | EXPORT SDF fixed-width output | `closed_runtime_observed` | Derald | x64base / DotTalk++ Runtime, PDLC - Programming Development Life Cycle (Student/Working Model), AI Friendly Lane | Optional future gate: SDF import/readback or an in-engine exact-byte file assertion if SDF becomes a round-trip contract. | [open](/docs/dev/current-lanes) · [open](/docs/labtalk/current-work) |
-| AIF-088 | Command catalog vs runtime drift reconciliation (R-APPEND-BLANK) | `proposed` | Derald | x64base / DotTalk++ Runtime, PDLC - Programming Development Life Cycle (Student/Working Model), AI Friendly Lane | Owner picks FIX RUNTIME (dispatch: route APPEND BLANK to cmd_APPEND_BLANK, or cmd_APPEND skips a leading BLANK token -- the seam is shell_commands.cpp, not the handler) vs FIX DOC; land the choice with a regression. Then run the drift canary over REPLACE/DELETE/RECALL/PACK/INSERT for R2..Rn. | [open](/docs/dev/current-lanes) |
-| AIF-067 | dotref automation -- derive the native reference from registry + contracts | `proposed` | Derald | x64base / DotTalk++ Runtime, PDLC - Programming Development Life Cycle (Student/Working Model) | M2: diff curated wording -- flag dotref summaries that drifted from their @dottalk.usage. M3: emit a full candidate dotref.hpp, diff against the curated file to preserve preferred public wording, and gate promotion on refcheck_v1 (no phantoms). The prefix->authority map (cmd/edu/app -> dotref; expression functions -> SYSFUNC; external calls tagged) is the classifier. | [open](/docs/dev/current-lanes) |
-| AIF-088 | Phase 1 Gate-1 source follow-ups -- duplicate registrations + PSHELL contract + crosswalk comment-scan | `proposed` | Derald | x64base / DotTalk++ Runtime, PDLC - Programming Development Life Cycle (Student/Working Model) | Source preflight (own contract + build + regression) for: (1) EXAMPLE registered twice in src/cli/shell_commands.cpp (L475, L564) -- remove one; (2) SQLHELP double-registered via dli::registry().add in src/cli/cmd_sql_help.cpp:209 + shell_commands.cpp:424 -- confirm dli:: is a distinct intentional registry, else remove the redundant add; (3) PSHELL duplicate // command: PSHELL block (cmd_pshell.cpp + cmd_pshell_help.cpp) -- reclassify the help block as command: PSHELL HELP. Process fix: strip // line comments before the crosswalk registry scan (the BBS/NET false positives). | [open](/docs/dev/current-lanes) |
-| AIF-088 | Source-comment ASCII sweep -- non-ASCII in contracts surfaces as HELP mojibake | `proposed` | Derald | x64base / DotTalk++ Runtime, PDLC - Programming Development Life Cycle (Student/Working Model) | Dedicated ASCII sweep of source comments/@dottalk contracts (em-dash -> --, arrows -> ->), so HELP DATA and the website catalog stay ASCII. The house-style gate only checks added lines, so this backlog needs a one-time sweep and an optional whole-file gate on @dottalk contract blocks. | [open](/docs/dev/current-lanes) |
+**In progress**
+
+{{QUEUE:doing}}
+
+**Waiting**
+
+{{QUEUE:open}}
+
+**Parked**
+
+{{QUEUE:parked}}
 
 ## Pseudo-Chat return inbox
 
-The Pseudo-Chat lane carries reviewed external replies back into the Portal. A return
-stays here until it is corrected, promoted into a governed task, or explicitly closed.
-
-| Ticket | Return | Status | Required next action |
-| --- | --- | --- | --- |
-| PSEUDO-Q4 | Palette generated-stub disposition | `returned_for_correction` | Re-ground the task as either a narrow orphan-stub cleanup or a separate PALETTE feature lane. |
-
-[Read the full Pseudo-Chat log](/docs/labtalk/agent-sync).
+Replies from outside AI assistants are read and corrected before any of them
+becomes work. Those that become work are queue items above. The
+[Pseudo-Chat log](/docs/labtalk/agent-sync) keeps the exchange itself.
 
 ## Registered projects
 
-These are project-level containers, not claims that every child lane is complete.
+{{QUEUE-COUNT:projects}} projects are registered. A project is a container: its
+status says nothing about each piece of work inside it.
 
-| Project | Registry status | Kind |
-| --- | --- | --- |
-| x64base / DotTalk++ Runtime | `active_beta` | runtime_project |
-| x64base Curated Public Staging | `active_curated_staging` | publication_staging_project |
-| LabTalk Campus | `active_seed` | campus_project |
-| LabTalk LMS Communications Lane | `reserved_local_only` | integration_project |
-| LabTalk Above-Runtime Staging | `seed` | staging_project |
-| x64base.com Website Publication | `downstream_publication_truth` | publication_project |
-| AI Friendly Lane | `seed` | knowledge_project |
-| External Agent Memory & Continuity | `design_intended` | knowledge_project |
-| AI Systems Integration SDLC | `m1_owner_review_pending_with_visibility_prototype` | sdlc_project |
-| BBS Cooperation Medium (participant-agnostic) | `charter_with_autonomous_poc` | integration_project |
-| pycrud Companion | `prototype` | companion_app_project |
-| DB_Converter | `prototype` | migration_project |
-| DotTalk Web UI Prototypes | `local_prototype` | web_ui_project |
-| SQLite GUI Prototype | `local_prototype` | gui_project |
-| DotScript Language | `active_beta` | language_project |
-| PDLC - Programming Development Life Cycle (Student/Working Model) | `active_seed` | methodology_project |
-| Historical Database Migration Laboratory | `active_seed` | pdlc_project |
-| SDLC - Software Development Life Cycle Working Model | `active_seed` | methodology_project |
-| Identity, RBAC & Authorization Management | `active_development` | governance_project |
+{{QUEUE:projects}}
 
 ## Maintenance contract
 
-- Refresh this page from the registries during every full-stack documentation push
-  and at a governed task closeout that changes status or next gate.
-- Advance the **as-of date** only when the registry is reconciled.
-- Keep historical event dates in their original records; do not rewrite them to look
-  current.
-- Retain `Unverified`, `backlog`, `proposed`, and `not deployed` labels until their
-  named proof or promotion gate closes.
+- To change this page, change the queue or the project registry in the source
+  tree. The next documentation run builds the lists again.
+- Notes, owners and sources stay in the queue. Items about running our own
+  machines are counted here and not named.
 - The machine-readable companion is
-  [current-work-v1.json](/artifacts/current-work-v1.json).
+  [dev-queue-v1.json](/artifacts/dev-queue-v1.json). The list from August stays
+  as [current-work-v1.json](/artifacts/current-work-v1.json) for the record.

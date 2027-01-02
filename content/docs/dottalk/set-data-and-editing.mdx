@@ -1,9 +1,9 @@
 ---
 title: "SET: Data and Editing"
-description: "SET TABLE BUFFER, DELETED, CASE, NEAR and UNIQUE, and the twelve familiar VFP settings DotTalk++ does not implement."
+description: "SET TABLE BUFFER, DELETED, CASE, NEAR, UNIQUE, REPROCESS, LOCKESCALATE, COMMIT CHUNK and BLOBMAX, and the familiar VFP settings DotTalk++ does not implement."
 ---
 
-Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit `4de1bf41c` (2026-12-07). The forms on this page are copied from the `@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp`, `cmd_setcase.cpp`,
+Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commit `8f58db0d5` (2026-12-29). The forms on this page are copied from the `@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp`, `cmd_setcase.cpp`,
 `cmd_setnear.cpp` and `cmd_setunique.cpp`.
 
 ## Implemented
@@ -17,19 +17,25 @@ Part of the [SET Family](/docs/dottalk/set-family). Checked against engine commi
 | `SET CASE ON\|OFF` | Case-sensitive (ON) or case-insensitive (OFF) predicate and expression behavior. `TRUE` / `1` and `FALSE` / `0` are accepted too. Also registered as `SETCASE`. |
 | `SET NEAR` | Report the current NEAR state. |
 | `SET NEAR ON\|OFF` | With OFF, `SEEK` and `FIND` need an exact match. With ON they may land on the nearest greater-or-equal key. Also registered as `SETNEAR`. |
-| `SET UNIQUE` | List the current unique fields. |
-| `SET UNIQUE FIELD <name> ON\|OFF` | Mark or clear a field as unique in the registry. |
+| `SET UNIQUE` | List the current unique fields, then the table's multi-field primary key and unique keys, if it has any. |
+| `SET UNIQUE FIELD <name> ON\|OFF` | Mark or clear a field as unique. In a database that keeps its rules in tables, the mark is saved there and survives a restart; otherwise it lasts for the session. |
 | `SET UNIQUE FIELD <name> PRIMARY` | Designate the table's primary key (implies ON). The designation is stamped durably into the x64 field header and refused where the header cannot carry it (VFP and classic flavors). A primary key is minted at append and never edited afterwards. See [Primary Keys](/docs/engine/primary-keys). |
+| `SET REPROCESS` / `SET REPROCESS TO <ms>\|OFF` / `SET REPROCESS STATUS` | **Experimental.** How long a write waits for another session's record or table lock before it is refused, in milliseconds (0 to 600000). Default 1000. `OFF` or 0 refuses at once. A disk error or a read-only table is refused without waiting. |
+| `SET LOCKESCALATE` / `SET LOCKESCALATE TO <rows>\|OFF\|DEFAULT` / `SET LOCKESCALATE STATUS` | **Experimental.** How many row locks one `SQLSEL` transaction, or the changes waiting under table buffering, may hold on a table before the whole table is locked instead. Default 100; 0 or `OFF` never does. Other writers then wait for that table until the commit or rollback. |
+| `SET COMMIT CHUNK` / `SET COMMIT CHUNK <rows>\|OFF` / `SET COMMIT CHUNK DEFAULT [<rows>]` / `SET COMMIT CHUNK MB <n>` / `SET COMMIT CHUNK STATUS` | **Experimental.** Write a large buffered `COMMIT` in chunks, by rows (default 10000) and, if set, also by megabytes. `OFF` applies it as one piece. A chunked commit writes a journal first, so it can resume after a crash. Today this covers updates and deletes in one table; inserts and commits across tables still go as one chunk. |
+| `SET BLOBMAX` / `SET BLOBMAX TO <bytes>\|DEFAULT` / `SET BLOBMAX STATUS` | **Experimental.** The largest BLOB value an x64 table accepts, in bytes. Default 1 GiB. `APPEND MEMO` refuses a value that would pass it. |
 
-## Not implemented: twelve VFP settings
+## Not implemented: eleven VFP settings
 
-Visual FoxPro users will reach for these. **None of them is in the DotTalk++
-SET dispatcher**, so typing one prints the SET usage and changes nothing:
+This list began with twelve settings. One has since been built: `SET REPROCESS`,
+in the table above, though it counts milliseconds where Visual FoxPro counts
+tries or seconds. **The other eleven are not in the DotTalk++ SET dispatcher**,
+so typing one prints the SET usage and changes nothing:
 
 ```text
 SET SAFETY      SET EXACT       SET ESCAPE      SET CARRY
 SET CONFIRM     SET EXCLUSIVE   SET MULTILOCKS  SET TIME
-SET CLOCK       SET BELL        SET TYPEAHEAD   SET REPROCESS
+SET CLOCK       SET BELL        SET TYPEAHEAD
 ```
 
 They were listed on this site as current surfaces until 2026-09-03 and were

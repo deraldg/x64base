@@ -26,20 +26,42 @@ Manualgen packages reviewed drafts.
 Manuals, diagrams, and websites publish derivatives.
 ```
 
-**Inspect the diagrams:** select any diagram to open its full-resolution SVG.
-Use browser zoom to examine individual processes, stores, gates, and flows, then
-return to this page for the accompanying definitions.
+**New to data flow diagrams?** Start with the short page on [how to read and draw one](/docs/labtalk/concepts/data-flow-diagrams).
+
+**Inspect the diagrams:** each diagram is shown whole as an overview. Select one to open it large, then drag to move around it and use the + and − buttons to zoom. Return to this page for the accompanying definitions.
 
 ## Context DFD
 
-[![Context data-flow diagram for the DotTalk++ HELP, message, metadata, SelfDoc, MDO, manual, and publication system](/images/sdlc/help-message-selfdoc-context-dfd-v1.svg)](/images/sdlc/help-message-selfdoc-context-dfd-v1.svg)
+[![Context data-flow diagram for the DotTalk++ HELP, message, metadata, SelfDoc, MDO, manual, and publication system](/images/redrawn/help-message-selfdoc-context-dfd.svg)](/images/redrawn/help-message-selfdoc-context-dfd.svg)
 
 External tools and AI assistants may submit candidate findings. They do not
 become authority without source, runtime, evidence, and human review gates.
 
 ## Level 1: Complete System Flow
 
-[![Level 1 data-flow diagram showing source, compiled messages, runtime message stores, HELP DATA, metadata, validation, SelfDoc, proof, MDO, manualgen, and website publication](/images/sdlc/help-message-selfdoc-level1-dfd-v1.svg)](/images/sdlc/help-message-selfdoc-level1-dfd-v1.svg)
+![Overview of the parts. Level 1 data-flow diagram showing source, compiled messages, runtime message stores, HELP DATA, metadata, validation, SelfDoc, proof, MDO, manualgen, and website publication](/images/redrawn/help-message-selfdoc-level1-dfd-overview.svg)
+
+**P1 to P3: define behavior, build messages, assemble HELP**
+
+![P1 to P3: define behavior, build messages, assemble HELP](/images/redrawn/help-message-selfdoc-level1-dfd-part-messages-and-help.svg)
+
+**P4 and P5: collect metadata, validate identity and drift**
+
+![P4 and P5: collect metadata, validate identity and drift](/images/redrawn/help-message-selfdoc-level1-dfd-part-metadata-and-validation.svg)
+
+**P6 to P8: preserve provenance, capture proof, curate**
+
+![P6 to P8: preserve provenance, capture proof, curate](/images/redrawn/help-message-selfdoc-level1-dfd-part-provenance-proof-curation.svg)
+
+**P9 and P10: package manuals, promote and publish**
+
+![P9 and P10: package manuals, promote and publish](/images/redrawn/help-message-selfdoc-level1-dfd-part-manuals-and-publication.svg)
+
+**P11: reader feedback**
+
+![P11: reader feedback](/images/redrawn/help-message-selfdoc-level1-dfd-part-reader-feedback.svg)
+
+A box with a dashed outline belongs to another part. [The whole drawing in one picture](/images/redrawn/help-message-selfdoc-level1-dfd.svg).
 
 The main stores remain deliberately separate:
 
@@ -56,7 +78,17 @@ The main stores remain deliberately separate:
 
 ## Level 2: Runtime Messages, HELP, and Metadata
 
-[![Level 2 DFD for source contracts, compiled fallback messages, runtime locale catalogs, HELP DATA assembly, metadata, and CMDHELPCHK](/images/sdlc/help-message-selfdoc-level2-runtime-dfd-v1.svg)](/images/sdlc/help-message-selfdoc-level2-runtime-dfd-v1.svg)
+![Overview of the parts. Level 2 DFD for source contracts, compiled fallback messages, runtime locale catalogs, HELP DATA assembly, metadata, and CMDHELPCHK](/images/redrawn/help-message-selfdoc-level2-runtime-dfd-overview.svg)
+
+**P2: messages, from source to the runtime user**
+
+![P2: messages, from source to the runtime user](/images/redrawn/help-message-selfdoc-level2-runtime-dfd-part-messages.svg)
+
+**P3: HELP DATA, routing and the identity check**
+
+![P3: HELP DATA, routing and the identity check](/images/redrawn/help-message-selfdoc-level2-runtime-dfd-part-help.svg)
+
+A box with a dashed outline belongs to another part. [The whole drawing in one picture](/images/redrawn/help-message-selfdoc-level2-runtime-dfd.svg).
 
 The runtime message resolver follows an override/fallback model:
 
@@ -74,7 +106,17 @@ repairing authority surfaces.
 
 ## Level 2: SelfDoc, Proof, MDO, and Publication
 
-[![Level 2 DFD for report-only SelfDoc probes, proof capture, MDO review, manualgen validation, diagram attachment, and website publication](/images/sdlc/help-message-selfdoc-level2-promotion-dfd-v1.svg)](/images/sdlc/help-message-selfdoc-level2-promotion-dfd-v1.svg)
+![Overview of the parts. Level 2 DFD for report-only SelfDoc probes, proof capture, MDO review, manualgen validation, diagram attachment, and website publication](/images/redrawn/help-message-selfdoc-level2-promotion-dfd-overview.svg)
+
+**P4.1 to P4.5: collect, classify, preserve, prove, crosswalk**
+
+![P4.1 to P4.5: collect, classify, preserve, prove, crosswalk](/images/redrawn/help-message-selfdoc-level2-promotion-dfd-part-collect-and-prove.svg)
+
+**P4.6 to P4.10: review, manualgen, promote, publish, feedback**
+
+![P4.6 to P4.10: review, manualgen, promote, publish, feedback](/images/redrawn/help-message-selfdoc-level2-promotion-dfd-part-review-and-publish.svg)
+
+A box with a dashed outline belongs to another part. [The whole drawing in one picture](/images/sdlc/help-message-selfdoc-level2-promotion-dfd-v1.svg).
 
 The promotion side is conservative:
 

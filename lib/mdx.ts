@@ -9,6 +9,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { readTextFile } from "@/lib/content";
+import { fillFacts } from "@/scripts/lib/site-facts.mjs";
 
 export type MdxFrontmatter = {
   title?: string;
@@ -19,7 +20,8 @@ export type MdxFrontmatter = {
 };
 
 export async function compileMdxFromFile(filePath: string) {
-  const raw = readTextFile(filePath);
+  // {{FACT:<id>}} becomes the measured value; see config/site-facts.json.
+  const raw = fillFacts(readTextFile(filePath), filePath);
   const parsed = matter(raw);
   const rendered = await unified()
     .use(remarkParse)

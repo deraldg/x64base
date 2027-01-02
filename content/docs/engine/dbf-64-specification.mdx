@@ -86,11 +86,16 @@ holds is `n` and the widest *short* value is `n-1`, and the length is capped at
 `_NullFlags` column -- varlength first, then null -- and that order is verified
 against files Visual FoxPro itself wrote.
 
-The catalog still reserves `Q` (Varbinary), `W` (Blob), `G` (General), and the
-SQL-native extensions (`BigInt`, `Timestamp`, `Uuid`, …) as **planned** types;
-those four are not accepted by `CREATE`. Measured 2026-09-05 by reading the type
-branches in `cmd_create.cpp`, which are `C`, `V`, `N`/`F`, `D`, `L`, `M`, `I`,
-`B`, `Y`, `T`.
+`W` (Blob) is a native field type on x64 tables since 2026-12-18: `CREATE`
+accepts it, and the slot is the 8-byte DTX object id (the `W` branch in
+`cmd_create.cpp`, read on `development` 2026-12-28). The catalog still reserves
+`Q` (Varbinary), `G` (General), and the SQL-native extensions (`BigInt`,
+`Timestamp`, `Uuid`, …) as **planned** types. The other type branches measured
+on 2026-09-05 were `C`, `V`, `N`/`F`, `D`, `L`, `M`, `I`, `B`, `Y`, `T`; `Q`
+and `G` were not re-read on 2026-12-28.
+
+> Corrected 2026-12-28. This paragraph listed `W` (Blob) among the planned types
+> that `CREATE` refuses. The FAQ had it right.
 
 > **The shell's own `CREATE USAGE` text is stale here, not the engine.** It lists
 > the implemented VFP/X64 types as `C`, `N`, `F`, `D`, `L`, `M`, `I`, `B`, `Y`,

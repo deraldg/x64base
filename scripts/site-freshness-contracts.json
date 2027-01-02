@@ -89,8 +89,7 @@
       "authority": "public/artifacts/documentation-progress-v1.json",
       "target": "content/docs/labtalk/current-work.mdx",
       "mustContain": [
-        "Freshness disposition: `{current_vertical.current_work_feed_state}`",
-        "through {as_of_date}."
+        "QUEUE:doing", "QUEUE:open", "QUEUE:parked", "QUEUE:projects", "QUEUE:flush"
       ]
     },
     {
@@ -109,8 +108,8 @@
       "target": "app/downloads/page.tsx",
       "mustContain": [
         "Latest staged assembled-manual snapshot",
-        "<strong> {generated_on}</strong>: {counts.parts} parts (chapters), ",
-    "PDF pages, {counts.command_pages_bound} command pages, and {total_lines:comma} lines.",
+        "fact(\"manual.date\")",
+    "fact(\"manual.command_pages\")",
         "A stable address is not an automatic freshness claim."
       ]
     },
@@ -256,7 +255,7 @@
     {
       "id": "sqlsel-talk-family-counts",
       "authority": "public/artifacts/sqlsel-conformance-v1.json",
-      "target": "content/docs/talk-family/sqlsel.mdx",
+      "target": "content/products/sqlsel.mdx",
       "mustContain": [
         "**The default suite runs {specs.in_default_suite} of the {specs.sqlsel_total} `SQLSEL_*` specs on every `REGRESSION CURATED SUITE`:**",
         "**The other {specs.explicit_run} are explicit-run rather than default**"

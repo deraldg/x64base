@@ -24,9 +24,23 @@ Canonical source:
 
 ## Ecosystem Relationship Map
 
-[![Curated relationship map for x64base engine services, DotTalk++, DotScript, SelfDoc, MDO, reviewed publication, and the Laboratory Campus consumer layer](/images/engine/x64base-dottalkpp-campus-relationship-map-v1.svg)](/images/engine/x64base-dottalkpp-campus-relationship-map-v1.svg)
+![Overview of the parts. Curated relationship map for x64base engine services, DotTalk++, DotScript, SelfDoc, MDO, reviewed publication, and the Laboratory Campus consumer layer](/images/redrawn/x64base-dottalkpp-campus-relationship-map-overview.svg)
 
-Select the diagram to inspect the full-resolution SVG. This is a system-context
+**Runtime authority**
+
+![Runtime authority](/images/redrawn/x64base-dottalkpp-campus-relationship-map-part-runtime-authority.svg)
+
+**Evidence and self-documentation**
+
+![Evidence and self-documentation](/images/redrawn/x64base-dottalkpp-campus-relationship-map-part-evidence-and-self-documentation.svg)
+
+**Laboratory Campus / LabTalk consumer layer**
+
+![Laboratory Campus / LabTalk consumer layer](/images/redrawn/x64base-dottalkpp-campus-relationship-map-part-laboratory-campus-labtalk-consumer-layer.svg)
+
+A box with a dashed outline belongs to another part. [The whole drawing in one picture](/images/engine/x64base-dottalkpp-campus-relationship-map-v1.svg).
+
+Select the diagram to open it large, where it can be dragged and zoomed. This is a system-context
 map rather than an entity-relationship model: its arrows describe authority,
 execution, evidence, consumption, and reviewed promotion. Status labels keep
 active runtime behavior separate from alpha, partial, experimental, and reserved
@@ -120,7 +134,7 @@ without changing the core index guarantees.
 
 ## Current build surface
 
-The top-level CMake project is `DotTalkpp` version `0.6`, C++20.
+The top-level CMake project is `DotTalkpp` version `1.4`, C++20 (read from the root `CMakeLists.txt` on `development`, 2026-12-28; this line said `0.6` until then).
 
 Important options:
 

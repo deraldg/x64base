@@ -1,16 +1,25 @@
 import type { Metadata } from "next";
 import Link from "@/components/StaticLink";
-import { Sidebar } from "@/components/Sidebar";
+import { SiteSidebar } from "@/components/SiteSidebar";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Prose } from "@/components/Prose";
-import { docsSidebar, flattenSidebar } from "@/config/sidebars";
+import { assertSiteMap, doors, placeOf, reading } from "@/lib/site-map";
 import { compileMdxFromFile } from "@/lib/mdx";
 import { metadataFromFrontmatter } from "@/lib/seo";
 import { resolveMdxPath, walkMdx } from "@/lib/content";
 import { renderSectionMatrixMarkers } from "@/lib/section-matrix";
 import { renderLedgerMarkers } from "@/lib/ledger-view";
+import { renderLessonMarkers } from "@/lib/lessons-view";
+import { renderSetMarkers } from "@/lib/set-view";
+import { renderQueueMarkers } from "@/lib/queue-view";
+import { frameDiagrams } from "@/lib/diagram-frame";
+import { StoryboardChain } from "@/components/StoryboardChain";
+import { STORYBOARD_MARKER } from "@/lib/storyboard-chain";
+import { foldLong } from "@/lib/fold-long";
 
 export async function generateStaticParams() {
+  // The page list must match the pages before anything is built.
+  assertSiteMap();
   const all = walkMdx("docs");
   return all.map((r) => ({ slug: r.slug }));
 }
@@ -35,23 +44,38 @@ export default async function DocsPage({ params }: { params: Promise<{ slug: str
   // derived artifact; see lib/section-matrix.ts. Any other page is untouched.
   // Ledger views ({{LEDGER:<view>}}) render rows of the accomplishments ledger;
   // see lib/ledger-view.ts (roadmap and Pinocchio, owner ruling 2026-12-11).
-  const content = renderLedgerMarkers(renderSectionMatrixMarkers(compiled.content));
+  // {{LESSONS:...}}, {{SET:...}} and {{QUEUE:...}} are lists from the engine tree; see
+  // lib/lessons-view.ts, lib/set-view.ts and lib/queue-view.ts.
+  // A generator's region marker ({/* name:begin ... */}) is a note for tools, not for
+  // readers. The pages are compiled as Markdown, so without this it showed as text.
+  const unfolded = frameDiagrams(
+    [renderSectionMatrixMarkers, renderLedgerMarkers, renderLessonMarkers, renderSetMarkers, renderQueueMarkers]
+      .reduce((html, render) => render(html), compiled.content)
+  ).replace(/<p>\{\/\*[\s\S]*?\*\/\}<\/p>\n?/g, "");
+  // The matrix page's long tables and dated records are folded; see lib/fold-long.ts.
+  const rendered = slug.join("/") === "dev/website-documentation-matrix" ? foldLong(unfolded) : unfolded;
+  // {{STORYBOARD}} on its own line is where the chain of lessons is drawn.
+  const [content, afterChain] = rendered.split(STORYBOARD_MARKER);
 
   const href = `/docs/${slug.join("/")}`;
-  const flat = flattenSidebar(docsSidebar);
+  // Place, previous and next all come from config/site-map.json.
+  const flat = reading();
+  const place = placeOf(href);
   const idx = flat.findIndex((i) => i.href === href);
   const prev = idx > 0 ? flat[idx - 1] : null;
   const next = idx >= 0 && idx < flat.length - 1 ? flat[idx + 1] : null;
 
   return (
     <div className="flex gap-8">
-      <Sidebar groups={docsSidebar} />
+      <SiteSidebar doors={doors()} />
 
       <div className="min-w-0 flex-1">
         <Breadcrumbs
           items={[
             { label: "Home", href: "/" },
-            { label: "Documentation", href: "/docs" },
+            ...(place
+              ? [{ label: place.door.label, href: place.door.href }, { label: place.shelf.label, href: `${place.door.href}#${place.shelf.id}` }]
+              : [{ label: "Documentation", href: "/docs" }]),
             { label: frontmatter.title ?? slug[slug.length - 1], href }
           ]}
         />
@@ -61,6 +85,12 @@ export default async function DocsPage({ params }: { params: Promise<{ slug: str
 
         <div className="mt-8">
           <Prose html={content} />
+          {afterChain !== undefined ? (
+            <>
+              <StoryboardChain />
+              <Prose html={afterChain} />
+            </>
+          ) : null}
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between">

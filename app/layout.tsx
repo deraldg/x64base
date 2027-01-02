@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { DiagramViewer } from "@/components/DiagramViewer";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { goatcounterEndpoint } from "@/config/analytics";
 import { engineVersionLabel, siteVersionLabel } from "@/lib/versions";
@@ -144,6 +145,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Navbar />
         <main className="mx-auto w-full max-w-6xl px-4 py-10" data-pagefind-body>{children}</main>
         <Footer />
+        <DiagramViewer />
       </body>
     </html>
   );

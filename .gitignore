@@ -36,3 +36,4 @@ tmp/
 # Was only in this clone's .git/info/exclude, which a fresh clone does not carry.
 # The ccode website manifest lists the same two pages under private:.
 content/portal/
+diagrams/sandbox/.puppeteer.json

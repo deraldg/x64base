@@ -135,7 +135,14 @@ stamps it with the shell's version and commit, and stages it beside the shell,
 and the `WORKBENCH` command opens it, refusing a copy whose stamp does not match
 the shell. `build.ps1 -NoWorkbench` opts out. (Corrected 2026-12-17: this
 paragraph said the target was standalone and never reached by a normal build,
-which was true until 2026-12-15.) Checked against development commit `4b416fef0` (2026-12-17).
+which was true until 2026-12-15.)
+
+**Since 2026-12-23 two parts of the house GUI build themselves.** The Workbench
+has a TupTalk tab with no form code of its own: it asks the engine to describe
+the command and shows one form for each usage line. Its Agents menu draws a
+chart of a table and shows the result in a window. Since 2026-12-24 the Cascade
+sample app opens a default form for any table of its database, made at run time
+from the table's own descriptions, and reads its menu bar from a table. Checked against development commit `aa3ce4cad` (2026-12-29); the check before that was 2026-12-17.
 
 `APPGUI` and its alias `GUI` launch DotTalk++ Workbench through the product's
 registered GUI path. That proves a shell-to-window launcher, but it is not a

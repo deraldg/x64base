@@ -110,16 +110,23 @@ asserted while a native table buffer is dirty: `TUPLE` previews the uncommitted
 current row, `SQLSEL` reads committed table truth, and the two are compared
 against the oracle across preview, rollback and commit.
 
-Not claimed, and refused in code rather than caveated in prose: cross-table
-atomic commit. A SQLsel transaction deliberately refuses a second target table,
-because x64base has no cross-table commit protocol.
+Cross-table atomic commit ships, since 2026-09-11. A SQLsel transaction enlists
+every table it touches and one group-log row decides all of them; a multi-table
+commit prints `SQLSEL: N tables committed as ONE decision (group commit).`
+[SQLsel](/products/sqlsel#deliberate-boundaries) has the detail. `COMMIT ALL` is
+unchanged and stays partial across DBF, memo and index storage.
+
+> Corrected 2026-12-28. This paragraph said cross-table atomic commit was
+> refused and that x64base had no cross-table commit protocol. The engine's own
+> regression script (`sqlsel_dml_transaction_regression.dts`) asserts the group
+> commit line, and the FAQ and SQLsel pages already said it shipped.
 
 Evidence: `REGRESSION RUN SQLSEL_SELECT_V1` / `SQLSEL_INNER_JOIN` /
 `SQLSEL_LEFT_JOIN` / `SQLSEL_JOIN_FAMILY` / `SQLSEL_JOIN_EDGES` /
 `SQLSEL_BUFFER_VIS` / `EVALDIFF` (all default-suite);
 `SQLSEL_ADVANCED_JOIN` / `SQLSEL_AGGREGATES` / `SQLSEL_SUBQUERIES` /
 `SQLSEL_SET_OPS` / `SQLSEL_DML` / `SQLSEL_WORKSPACE` (explicit-run); the
-[SQLsel](/docs/talk-family/sqlsel) reference and the
+[SQLsel](/products/sqlsel) reference and the
 [SQL conformance](/docs/engine/sqlsel-and-sql-conformance) page.
 
 ## NULL is a stored fact, not an empty cell

@@ -5,7 +5,19 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Menu, X, ChevronDown } from "lucide-react";
-import { topNav, primaryNav, moreNav, localOnlyNav } from "@/config/nav";
+import { localOnlyNav } from "@/config/nav";
+import siteMap from "@/config/site-map.json";
+
+// The top menu is the doors of config/site-map.json plus Search.
+// The old lists in config/nav.ts are kept, unused here.
+const primaryNav = [
+  ...siteMap.doors.map((d) => ({ label: d.label, href: `/explore/${d.id}` })),
+  { label: "Search", href: "/search" }
+];
+const moreNav = [
+  { label: "Home", href: "/" }
+];
+const topNav = [...primaryNav, ...moreNav];
 
 // Unset only in local preview; the publish sets it to the source commit.
 const IS_LOCAL_PREVIEW = !process.env.NEXT_PUBLIC_SITE_VERSION;
@@ -40,7 +52,7 @@ export function Navbar() {
   const moreHasActive = more.some((i) => i.active);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-bg/60 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-border bg-bg/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-card/70">

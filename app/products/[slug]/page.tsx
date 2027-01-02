@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ApplicationMap } from "@/components/ApplicationMap";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CampusMap } from "@/components/CampusMap";
 import { Prose } from "@/components/Prose";
@@ -6,6 +7,7 @@ import { SampleCompanies } from "@/components/SampleCompanies";
 import { compileMdxFromFile } from "@/lib/mdx";
 import { metadataFromFrontmatter } from "@/lib/seo";
 import { resolveMdxPath, walkMdx } from "@/lib/content";
+import { frameDiagrams } from "@/lib/diagram-frame";
 
 export async function generateStaticParams() {
   const all = walkMdx("products");
@@ -48,8 +50,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </>
       ) : null}
 
+      {frontmatter.hero === "application-map" ? <ApplicationMap /> : null}
+
       <div className="mt-8">
-        <Prose html={content} />
+        <Prose html={frameDiagrams(content)} />
       </div>
     </div>
   );

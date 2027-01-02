@@ -1,0 +1,84 @@
+---
+title: "Where x64base Runs"
+description: "Windows, Linux, Android and IBM Z: what has been run on each kind of machine, and what has only been built or emulated."
+---
+
+> **Written 2026-12-27.** Every statement here is taken from
+> [Installation](/docs/getting-started/installation),
+> [Android](/docs/getting-started/android),
+> [The x64base Suite](/products/suite),
+> [ODBC and JDBC Drivers](/products/odbc) and
+> [Pinocchio Benchmarks](/docs/engine/pinocchio-benchmarks#byte-order-and-ibm-mainframes).
+> Nothing was re-run for this page. If this page and those disagree, they win.
+
+## In one table
+
+| Machine | State | What was shown |
+| --- | --- | --- |
+| **Windows, x64** | Released | The only proven install route: the beta download, or a build from source |
+| **Linux and WSL, x86-64** | Built from source | Build profiles exist, and the SQL server and ODBC driver are built for Linux. No install route is proven |
+| **Android, ARM** | Experimental | Built on one phone, in Termux. 67 of 72 tests passed there |
+| **IBM Z, s390x** | Under emulation only | A big-endian build passed 61 of 62 tests in an emulated machine. It has not run on real IBM Z hardware |
+| **macOS** | Not built | There is no build profile |
+
+## Windows
+
+Windows x64 is where x64base is released. The
+[beta download](/docs/getting-started/installation) needs no build: unzip it and
+run the start script. The same page gives the source build.
+
+The download holds the DotTalk++ shell and ArcticTalk. The ODBC driver has its
+own download. The servers, the Workbench and the Cascade app are built from
+source.
+
+## Linux and WSL
+
+x64base builds on Linux, and several pieces are made for it: the SQL server, the
+ODBC driver (x86-64, the same version as on Windows) and the Cascade app.
+
+The user manual has not proven a Linux install route.
+[Installation](/docs/getting-started/installation#linux-or-wsl-core) lists the
+build profiles and says so.
+
+## Android
+
+DotTalk++ compiles on an Android phone, with the phone's own compiler in Termux.
+It is not an app from a store and not built on another machine. The shell,
+ArcticTalk and the Workbench have run there.
+
+This is experimental. It was done on one phone, from 2026-12-19 to 2026-12-22,
+and has not been run on a second device.
+[Android](/docs/getting-started/android) gives the steps, and the
+[Android milestone](/docs/engine/android-native-milestone) gives the
+measurements.
+
+## IBM Z mainframes
+
+An IBM Z mainframe stores numbers with their bytes in the opposite order from a
+PC or a phone. A database that writes numbers straight from memory would write
+files there that no other copy could read.
+
+On 2026-12-09 every x64base file format was moved onto one codec that always
+writes the same byte order. Then the engine was built for IBM Z (Linux on
+s390x) and run under emulation:
+
+- 2026-12-12: 55 of 60 tests passed, and every table and index file it wrote
+  matched the PC's files byte for byte.
+- 2026-12-13: built inside a full emulated s390x machine, 61 of 62 tests passed.
+  The one failure was a fault in the test, since fixed.
+
+**It has not run on real IBM Z hardware.** That is the next step. The full
+record is under
+[Byte order and IBM mainframes](/docs/engine/pinocchio-benchmarks#byte-order-and-ibm-mainframes).
+
+## Across machines
+
+Running on a machine is one thing. Reaching x64base from another machine is a
+different one, and less is done:
+
+- An ODBC connection can write tables on a network share from more than one
+  machine.
+- The SQL server accepts connections from its own machine only.
+- The BBS server is reached from other machines through a private network.
+
+[Client and server](/docs/engine/client-and-server) says how those routes work.

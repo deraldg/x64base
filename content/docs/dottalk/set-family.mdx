@@ -8,10 +8,14 @@ shell conveniences. `src/cli/cmd_set.cpp` is the general dispatcher, and
 specialized `cmd_set*.cpp` handlers own path, index/order, filter, relation,
 case, near and unique-field behavior.
 
-**Checked against engine commit `4de1bf41c` (2026-12-07).** Every form on this
-page and the pages it links to is copied from the engine's own
-`@dottalk.usage` and `@dottalk.subusage` blocks in `src/cli/cmd_set.cpp` and
-the `cmd_set*.cpp` handlers, not written from memory of other xBase dialects.
+**The dispatcher answers {{SET-COUNT}} options, read from the source at engine
+commit {{SET-CHECKED}}.** The form lists under output, data, formatting, locale
+and control are built from the engine's own `@dottalk.subusage` blocks in
+`src/cli/cmd_set.cpp`, so an option added there appears here. The path, index
+and relation forms are copied from the blocks of their own handlers. The site
+does not build while an option has no explanation on one of these pages. The
+defaults of the newer options were read from a running engine, a Linux build
+made on 2026-12-29.
 
 ## How the dispatcher behaves
 
@@ -30,38 +34,14 @@ the `cmd_set*.cpp` handlers, not written from memory of other xBase dialects.
 
 [Details: SET for output and session](/docs/dottalk/set-output-and-session)
 
-```text
-SET CONSOLE ON|OFF
-SET PRINT ON|OFF
-SET PRINT TO <file>
-SET DEVICE TO SCREEN|CONSOLE
-SET DEVICE TO FILE <path>
-SET DEVICE TO PRINTER [name]
-SET DEVICE TO NULL|OFF
-SET ALTERNATE ON|OFF
-SET ALTERNATE TO <file>
-SET TALK ON|OFF
-SET ECHO ON|OFF
-SET PAGING ON|OFF
-SET WRAP ON|OFF
-SET TIMER ON|OFF
-```
+{{SET:output}}
 
 ## Data and editing
 
 [Details: SET for data and editing](/docs/dottalk/set-data-and-editing)
-(including the twelve VFP settings that are not implemented)
+(including the familiar VFP settings that are not implemented)
 
-```text
-SET TABLE BUFFER ON|OFF
-SET TABLE BUFFER ON|OFF ALL
-SET DELETED ON|OFF
-SET CASE [ON|OFF]
-SET NEAR [ON|OFF]
-SET UNIQUE
-SET UNIQUE FIELD <name> ON|OFF
-SET UNIQUE FIELD <name> PRIMARY
-```
+{{SET:data}}
 
 ## Paths
 
@@ -126,30 +106,16 @@ These are settings in name only: they choose and join rows.
 
 [Details: Messaging & Localization](/docs/engine/messaging-and-localization)
 
-```text
-SET LANGUAGE
-SET LANGUAGE [TO] <en-US|es|fr|de|it|DEFAULT>
-SET LANGUAGE CHECK|VALIDATE|CATALOG
-SET LANGUAGE REPORT|EXPORT [locale]
-SET LANGUAGE STATUS
-SET LOCALE ...                      (same forms as SET LANGUAGE)
-SET MESSAGE CATALOG CHECK|STATUS
-SET MESSAGE PROOF <args>
-SET MESSAGE EMIT <symbol> [LOCALE <locale>]
-```
+{{SET:locale}}
 
-`SET LANGUAGE` selects message text templates; it does not localize command
-keywords.
+`SET LOCALE` takes the same forms as `SET LANGUAGE`. Both select message text
+templates; they do not localize command keywords.
 
 ## Formatting
 
 [Details: SET for formatting](/docs/dottalk/set-formatting)
 
-```text
-SET EDITOR TO <command>
-SET EDITOR TO DEFAULT
-SET EDITOR TO OFF
-```
+{{SET:formatting}}
 
 `SET DATE`, `SET CENTURY`, `SET DECIMALS`, `SET FIXED`, `SET MEMOWIDTH` and
 `SET MEMOERROR` are **Planned (AIF-182), accepted 2026-12-07, not yet
@@ -162,27 +128,15 @@ that are still open.
 
 [Details: SET for control and diagnostics](/docs/dottalk/set-control-and-diagnostics)
 
-```text
-SET MODE
-SET MODE [TO] NATIVE|SQL|OTHER
-SET ERRORSTOP
-SET ERRORSTOP [TO] OFF|WARNING|ERROR
-SET RECURSION
-SET RECURSION ON|OFF
-SET INDEXTXN
-SET INDEXTXN ON|OFF
-SET INDEXTXN STATUS|CHECK
-SET PARALLEL
-SET PARALLEL <n>|ON|OFF
-SET PARALLEL DEFAULT <n>
-SET PARALLEL STATUS|CHECK
-SET POLLING ON|OFF
-SET DEVDIAG
-SET DEVDIAG ON|OFF
-SET DEVDIAG STATUS|CHECK
-```
+{{SET:control}}
 
 ## Corrections in this revision (2026-12-07)
+
+Added 2026-12-29: these pages were ten options behind the engine (`VERBOSE`,
+`OPTIMIZE`, `INDEXENGINE`, `REPROCESS`, `TXNABORT`, `LOCKESCALATE`, `BLOBMAX`,
+`MEMORY`, `COMMIT` and `COLUMNAR`), still gave OFF as the default of
+`SET INDEXTXN`, and listed `SET REPROCESS` as not implemented. All three are
+fixed. The older notes follow.
 
 - The previous version had two "Filters and relations" headings, with the
   control settings filed under the first one. Each group now has one heading.

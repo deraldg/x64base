@@ -219,6 +219,46 @@
       "upstream_authority": "ccode:labtalk/diagrams/selfdoc_drift_loop_v1.mmd",
       "truth_status": "source-derived",
       "review_status": "review-needed"
+    },
+    {
+      "id": "concept-dfd-first-query-v1",
+      "source": "diagrams/sources/concept_dfd_first_query_v1.mmd",
+      "output": "public/images/concepts/dfd-first-query-v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/concept_dfd_first_query_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
+    },
+    {
+      "id": "concept-dfd-plates-context-v1",
+      "source": "diagrams/sources/concept_dfd_plates_context_v1.mmd",
+      "output": "public/images/concepts/dfd-plates-context-v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/concept_dfd_plates_context_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
+    },
+    {
+      "id": "concept-dfd-plates-v1",
+      "source": "diagrams/sources/concept_dfd_plates_v1.mmd",
+      "output": "public/images/concepts/dfd-plates-v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/concept_dfd_plates_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
+    },
+    {
+      "id": "concept-decision-grades-v1",
+      "source": "diagrams/sources/concept_decision_grades_v1.mmd",
+      "output": "public/images/concepts/decision-grades-v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/concept_decision_grades_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
+    },
+    {
+      "id": "concept-loop-sum-v1",
+      "source": "diagrams/sources/concept_loop_sum_v1.mmd",
+      "output": "public/images/concepts/loop-sum-v1.svg",
+      "upstream_authority": "ccode:labtalk/diagrams/concept_loop_sum_v1.mmd",
+      "truth_status": "source-derived",
+      "review_status": "review-needed"
     }
   ]
 }

@@ -1,24 +1,9 @@
 ---
 title: "TableTalk"
-description: "Table buffering, dirty/stale state, commit/rollback, and buffered table mutation workflows."
+description: "Kept for older links. TableTalk has one page, under DotTalk++."
 ---
 
 ## Overview
 
-TableTalk is the product/lane name for table buffering in DotTalk++.
-
-Its subject is not general table manipulation or table browsing. Its subject is
-the buffered editing state around open DBF areas: ON/OFF buffering, DIRTY versus
-clean state, STALE versus fresh fields, buffered row changes, and the
-`COMMIT`/`ROLLBACK` lifecycle.
-
-Relevant runtime areas include:
-
-- `SET TABLE BUFFER ON|OFF [ALL]`.
-- `TABLE` and `TABLE BUFFER STATUS` reporting.
-- `TABLE BUFFER DUMP` for buffered change inspection.
-- `REPLACE` and `CALCWRITE` when buffering is ON.
-- `COMMIT` and `ROLLBACK`.
-- dirty/stale field evidence such as `DIRTY | STALE [DOB]`.
-
-See [TableTalk docs](/docs/talk-family/tabletalk), [Current Project Truth](/docs/dev/project-truth), and the canonical public repo [deraldg/x64base](https://github.com/deraldg/x64base).
+TableTalk has one page now: [TableTalk](/docs/talk-family/tabletalk). This address is kept so that older
+links still work.

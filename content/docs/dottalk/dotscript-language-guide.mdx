@@ -5,6 +5,8 @@ description: "Language guide for DotScript command files and automation."
 
 DotScript is the repeatable script form of the DotTalk++ command language. It is for command files, labs, smoke runs, validation passes, CSV/DBF import-export exercises, and automation that should be readable by students and maintainers.
 
+DotScript 1.0 is on the development branch, not in the current download (v1.4.0-beta).
+
 ## Script shape
 
 A DotScript file is a sequence of DotTalk++ commands:
@@ -30,7 +32,113 @@ Variables are expected to support command substitution and repeatable scripts wi
 
 ## DOTSCRIPT nesting
 
-The current runner supports a main script plus one subscript. Deeper nesting is intentionally blocked by the runtime and should not be shown in public examples as available behavior.
+Since DotScript 1.0 (milestone M4), scripts may nest deeper than one level. The number of active `DOTSCRIPT` runs, counting the outermost script, is capped by the build vector `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` (default 16). A script that is already running still cannot call itself. Function calls do not count toward this cap; they have their own limit (see [Functions and procedures](#functions-and-procedures)).
+
+Before M4, the runner supported a main script plus one subscript, and deeper nesting was blocked.
+
+Proof: `REGRESSION RUN DOTSCRIPT_NEST`.
+
+## Functions and procedures
+
+DotScript 1.0 adds user-defined functions and procedures. The normative rules are in `docs/maintenance/DOTSCRIPT_FUNCTIONS_SPEC_V1.md` in the engine repository, and the developer manual chapter DEV-06 describes them.
+
+```text
+FUNCTION ADDTAX($AMT, $RATE)
+    LOCAL $TAX
+    VAR TAX = $AMT * $RATE
+    RETURN $AMT + $TAX
+ENDFUNC
+
+? ADDTAX(100, 0.05)        && 105
+```
+
+- Parameters are written on the `FUNCTION` line, each with the `$` sigil. A function with no parameters is `FUNCTION NAME()`. `ENDFUNC` is required.
+- A call must give exactly the declared number of arguments. Otherwise it is refused with `FUNC_PARAM_COUNT` and the body does not run.
+- Definitions last for the session and are never written to disk. Defining the same name again replaces it. A built-in function cannot be redefined, and a definition is allowed only at the top level, not inside `IF`, a loop or another function.
+- Calls work in `?`, `CALC`, `VAR`, `IF`, `RETURN`, as a statement `NAME(args)`, and in the index and value of an indexed assignment. They are refused in `FOR`, `WHILE` and `UNTIL` conditions, `SET FILTER`, `REPLACE`, `SQLSEL`, index keys, stored rules and triggers (`FUNC_CALL_CONTEXT`).
+- `FUNCTION LIST`, `FUNCTION INFO <name>` and `FUNCTION USAGE` list and describe the definitions.
+
+**Scope.** A local exists only as a parameter or a `LOCAL` statement. Scope is Pascal-style: a local is visible in the function that declares it and in every function it calls, and an inner declaration of the same name shadows the outer one until the inner call ends. `$name` searches the current frame, then each calling frame outward, then the global frame, and never names a field. Arguments are evaluated in the caller's frame; scalars are copied, and an array is passed by reference. `RETURN [expr]` ends the current function and resumes at the call site; it never ends the script. `RETURN` with no expression, and reaching `ENDFUNC`, return NIL. `RETURN` outside a function is refused.
+
+**Recursion.**
+
+```text
+FUNCTION FACT($N)
+    IF $N <= 1
+        RETURN 1
+    ENDIF
+    RETURN $N * FACT($N - 1)
+ENDFUNC
+
+? FACT(5)                  && 120
+```
+
+`AND` and `OR` evaluate both sides, so a recursive call must be guarded by an `IF` statement.
+
+**Depth limits.** Three build vectors in `config/build_vectors.cmake` set the limits, and `BUILDVECTORS` reports them:
+
+| Build vector | Default | Counts | Refusal |
+| --- | --- | --- | --- |
+| `DOTTALK_DOTSCRIPT_MAX_CALL_DEPTH` | 1000 | active function frames, including opt-in DEFFN | `FUNC_DEPTH` |
+| `DOTTALK_DOTSCRIPT_MAX_SCRIPT_DEPTH` | 16 (default) | active DOTSCRIPT runs, the outermost included; function calls use none of it | `DOTSCRIPT: nesting limit reached (max 16 active scripts).` |
+| `DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH` | 64 | active opt-in DEFCMD runs, direct or through a function | `FUNC_DEPTH` |
+
+The 1000th active function frame is allowed and the 1001st is refused with `FUNC_DEPTH`.
+
+Loops (`SCAN`, `LOOP`, `WHILE`, `UNTIL`) may be used inside a function body and may nest, since M4.
+
+Proof: `REGRESSION RUN DOTSCRIPT_FUNC`.
+
+## Indexed assignment
+
+`VAR name[i] = expr`, or the bare `$name[i] = expr`, replaces one element of an existing array. Nested indexes such as `[i][j]` and `[i,j]` work. The array does not grow: an index out of range is refused with `ARRAY_INDEX_RANGE` and changes nothing. Since DotScript 1.0, a user function call may appear in the index or the value.
+
+Proof: `REGRESSION RUN DOTSCRIPT_ARRAY_ASSIGN` and `REGRESSION RUN DOTSCRIPT_ARRAY_CALLS`.
+
+## DEFFN and DEFCMD
+
+DEFFN and DEFCMD exist only in the DEVELOPMENT product. The experimental text macros DEFFN and DEFCMD gained an opt-in form in DotScript 1.0 (M6). The opt-in form is selected only when `(` follows the name directly.
+
+```text
+DEFFN DOUBLE($N) = $N * 2
+? DOUBLE(21)               && 42
+
+DEFCMD SAY($MSG) = ? $MSG
+SAY "hello"                && hello
+```
+
+- Opt-in `DEFFN <NAME>([$p1[, ...]]) = <expression>` is a one-expression function with the same frames, parameter binding, argument-count and depth rules as `FUNCTION`.
+- Opt-in `DEFCMD <NAME>([$p1[, ...]]) = <command line>` registers a session command, called as `NAME expr1, expr2`. Its body is one command line, so a body that opens `SCAN`, `LOOP`, `WHILE` or `UNTIL` is refused at definition.
+- No DEFCMD form may take the name of a built-in shortcut, because the dispatcher expands shortcuts first.
+- The legacy forms `<NAME> = <text>` and `<NAME> <text>` are unchanged except for that check.
+- Nested opt-in DEFCMD runs stop at `DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH` (default 64) with `FUNC_DEPTH`.
+- `UNDEFFN` removes legacy and opt-in DEFFN entries and never removes a `FUNCTION` definition. `UNDEFCMD` removes both DEFCMD kinds.
+- The `LP` shortcut for `LOOP` was removed in PR #1216. `LP` is now an unknown command unless a DEFCMD defines it.
+
+Proof: `REGRESSION RUN DEFPROMO`.
+
+## Error probe and unclosed blocks
+
+- `ERROR_STATE()` returns `"OK"`, `"WARNING"` or `"ERROR"`. `ERROR_STATE(<part>)` takes `SEVERITY`, `OK`, `CODE` or `HRESULT`, `FACILITY`, `NUMBER`, or `MESSAGE`.
+- `ERROR_GEN()` returns a counter that rises by 1 each time a canonical error is recorded. `ERROR_CLEAR` resets `ERROR_STATE()` to `OK` but does not reset `ERROR_GEN()`.
+- Only failures recorded through the canonical error path appear. Since 2026-12-30 a LOCK that is not granted and a USE that opens nothing are recorded as errors.
+
+The documented pattern is a scripted stand-in for TRY/CATCH, which stays deferred. It needs `STOP_ON_ERROR OFF`, the default:
+
+```text
+ERROR_CLEAR
+VAR g = ERROR_GEN()
+STOP_ON_ERROR __BOGUS_SEVERITY__      && the operation that may fail
+IF ERROR_GEN() > $g
+    && handle the recorded error
+ENDIF
+```
+
+`STOP_ON_ERROR OFF | WARNING | ERROR` sets the threshold at which a running script stops. It applies to scripts run with `--script` and `DOTSCRIPT`, never to the prompt.
+
+Since E15, a script that reaches its end with an `IF`, `SCAN`, `LOOP`, `WHILE` or `UNTIL` block still open is reported. With `STOP_ON_ERROR OFF` it is a warning (`SCRIPT_UNCLOSED_BLOCK_WARNING`) and the script behaves as before. At `WARNING` or `ERROR` it is an error (`SCRIPT_UNCLOSED_BLOCK_ERROR`) and the script stops.
+
+Proof: `REGRESSION RUN DOTSCRIPT_ERRPROBE` (explicit-run) and `REGRESSION RUN DOTSCRIPT_UNCLOSED_BLOCKS`.
 
 ## Comments
 
@@ -133,7 +241,7 @@ Required documentation topics:
 - filter and scope interaction.
 - deleted-record handling.
 - index order interaction.
-- current runtime limitation: only one `SCAN` block is buffered at a time; nested `SCAN` during `ENDSCAN` is not currently supported.
+- nested blocks: since DotScript 1.0 (M4), `SCAN`, `LOOP`, `WHILE` and `UNTIL` may nest, and each running loop owns its state. Before M4, a nested `SCAN` was refused. Proof: `REGRESSION RUN DOTSCRIPT_NEST`.
 
 ## CSV and DBF import/export
 

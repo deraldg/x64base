@@ -57,17 +57,21 @@ Run 5 is complete, and its developer manual has been on this site since release
 record for this run's publication has not been written, so the machine-readable
 status does not claim it.
 
-| Layer | Measured by run 5 |
+| Layer | Measured by run 6 (2026-12-30) |
 | --- | --- |
-| HELP | 480 commands; 2,803 arguments; 689 reachable topics; 20,649 lines |
-| Canonical HELP/META harvest | 49,585 rows in 14 tables: 10 exported from the current store and 4 carried forward from older seeds |
-| Website command catalog | 256 command keys matched to 256 parsed contracts; 0 fallback rows |
-| Website function catalog | 85 core functions plus 2 extension examples |
-| Developer manual | 95 parts, 191 command pages and 85 functions, assembled 2026-12-22 |
-| Website build | 239 static pages; 236 indexed for search |
+| HELP | 486 commands; 2,852 arguments; 696 reachable topics; 21,680 lines |
+| Canonical HELP/META harvest | 52,567 rows in 14 tables: 10 exported from the current store and 4 carried forward from older seeds |
+| Website command catalog | 262 command keys matched to 262 parsed contracts; 0 fallback rows |
+| Website function catalog | 87 core functions plus 2 extension examples |
+| Developer manual | 191 command pages; 1,167 PDF pages, assembled 2026-12-30 with new chapters on communications and on backup and restore |
+| Website build | 283 static pages; 281 indexed for search |
 
-These counts describe run 5, not today's engine. Commands added since then,
-such as `CODEPAGE` and `HOLIDAYS`, join the catalogs in the next run.
+These counts were measured by full-stack run 6 at development commit
+`28d3450f6e`, for the redesigned site. Run 6 has no run
+record yet, so the run named above is still run 5. `CODEPAGE`, `DUCKDB`,
+`FKEY`, `HOLIDAYS`, `SAVEPOINT` and `VIEW` joined the catalogs in this run.
+`SAVEPOINT` is covered in the manual's transactions section and has no command
+page of its own yet.
 
 The formal manual candidate is a separate product and is older:
 `MANRUN-20261015T022545Z-48908677`, applied by `DOCFLUSH-20261013-001`. It is

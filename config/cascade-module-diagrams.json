@@ -1,0 +1,134 @@
+{
+  "source": "diagrams/sources/cascade_erp_module_schema_v1.mmd",
+  "overview": "/images/schemas/modules/cascade-modules-overview.svg",
+  "modules": [
+    {
+      "id": "finance",
+      "name": "Finance",
+      "tables": 6,
+      "src": "/images/schemas/modules/cascade-module-finance.svg",
+      "fedBy": [
+        "Sales",
+        "Procurement"
+      ],
+      "feeds": [],
+      "linksTo": [
+        "Sales",
+        "Procurement"
+      ]
+    },
+    {
+      "id": "sales",
+      "name": "Sales",
+      "tables": 6,
+      "src": "/images/schemas/modules/cascade-module-sales.svg",
+      "fedBy": [
+        "Inventory",
+        "People"
+      ],
+      "feeds": [
+        "Finance",
+        "Manufacturing"
+      ],
+      "linksTo": [
+        "Inventory",
+        "People",
+        "Finance",
+        "Manufacturing"
+      ]
+    },
+    {
+      "id": "procurement",
+      "name": "Procurement",
+      "tables": 5,
+      "src": "/images/schemas/modules/cascade-module-procurement.svg",
+      "fedBy": [
+        "Inventory",
+        "People"
+      ],
+      "feeds": [
+        "Finance"
+      ],
+      "linksTo": [
+        "Inventory",
+        "People",
+        "Finance"
+      ]
+    },
+    {
+      "id": "inventory",
+      "name": "Inventory",
+      "tables": 4,
+      "src": "/images/schemas/modules/cascade-module-inventory.svg",
+      "fedBy": [
+        "People"
+      ],
+      "feeds": [
+        "Sales",
+        "Procurement",
+        "Manufacturing",
+        "Quality"
+      ],
+      "linksTo": [
+        "People",
+        "Sales",
+        "Procurement",
+        "Manufacturing",
+        "Quality"
+      ]
+    },
+    {
+      "id": "manufacturing",
+      "name": "Manufacturing",
+      "tables": 7,
+      "src": "/images/schemas/modules/cascade-module-manufacturing.svg",
+      "fedBy": [
+        "Sales",
+        "Inventory",
+        "People"
+      ],
+      "feeds": [],
+      "linksTo": [
+        "Sales",
+        "Inventory",
+        "People"
+      ]
+    },
+    {
+      "id": "quality",
+      "name": "Quality",
+      "tables": 2,
+      "src": "/images/schemas/modules/cascade-module-quality.svg",
+      "fedBy": [
+        "Inventory",
+        "People"
+      ],
+      "feeds": [],
+      "linksTo": [
+        "Inventory",
+        "People"
+      ]
+    },
+    {
+      "id": "people",
+      "name": "People",
+      "tables": 4,
+      "src": "/images/schemas/modules/cascade-module-people.svg",
+      "fedBy": [],
+      "feeds": [
+        "Procurement",
+        "Quality",
+        "Sales",
+        "Inventory",
+        "Manufacturing"
+      ],
+      "linksTo": [
+        "Procurement",
+        "Quality",
+        "Sales",
+        "Inventory",
+        "Manufacturing"
+      ]
+    }
+  ]
+}

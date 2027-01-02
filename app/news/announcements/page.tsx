@@ -38,7 +38,9 @@ export default function AnnouncementsPage() {
         ))}
       </div>
 
-      <WorkingLog />
+      <div id="full-log" className="scroll-mt-24">
+        <WorkingLog />
+      </div>
     </div>
   );
 }

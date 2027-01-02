@@ -18,7 +18,7 @@ Its subject is connected data across work areas. It covers:
 RelTalk is navigational rather than set-oriented, and both surfaces now join.
 `REL JOIN` walks a **declared** graph -- edges you established in advance with
 `REL ADD` -- and answers "where do I go from here?". SQL-syntax `JOIN` inside a
-[`SQLSEL`](/docs/talk-family/sqlsel) statement declares nothing, names its own
+[`SQLSEL`](/products/sqlsel) statement declares nothing, names its own
 tables and `ON` columns in the statement, reads no `REL` or `SET RELATION` state,
 and answers "which rows satisfy this?". Neither replaces the other: one follows a
 structure you asserted about your data, the other asks a question that stands on
@@ -47,6 +47,30 @@ ERSATZ GRID
 RBROWSE
 ```
 
+## The join
+
+```text
+REL JOIN [DISTINCT|ALL] [LIMIT <n>] [<child> ...] TUPLE <alias>.<field>[, ...]
+REL ENUM [LIMIT <n>] [<child> ...] TUPLE <alias>.<field>[, ...]
+REL SCANLIMIT [<n>]
+```
+
+`REL JOIN` walks a declared parent and its children and emits one tuple per
+combination, projecting the `<alias>.<field>` list named after `TUPLE`. It is a true
+enumerator: it delegates to the same walker as `REL ENUM`
+(`src/cli/join_engine.cpp`). The historical single-row form -- one tuple built
+from wherever the relation pointers currently sit -- is preserved as
+`REL JOIN ONE`, and `ONE` given a child chain is **refused rather than
+silently ignored**, because a traversal that never happened should not report
+success (AIF-147).
+
+`REL SCANLIMIT` sets the relation engine's per-hop record budget. It caps what a
+traversal **finds**, not what is displayed -- lowering it changes match counts
+and drops join rows, where `ERSATZ LIMIT` only shortens the screen. A truncated
+`REL JOIN` or `REL ENUM` restates the limit and the row count at the result, and
+`REL LIST` says it is reporting lower bounds, because a truncated count is not a
+short list: it is a wrong number in the shape of a right one.
+
 ## Canonical diagram
 
 Diagram attachment: `DIAG-WORKAREA-008`
@@ -55,12 +79,6 @@ Diagram attachment: `DIAG-WORKAREA-008`
 
 Canonical source:
 `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg`
-
-`REL JOIN` emits one tuple per parent/child combination and delegates to the same
-enumerator as `REL ENUM`; `REL JOIN ONE` keeps the historical single-row form and
-refuses a child chain rather than accepting one it cannot walk. `REL SCANLIMIT`
-caps what a traversal finds -- not what is displayed -- and a truncated result
-says so at the result.
 
 Relation work is active and important because it connects work areas, metadata tables, browser output, and workspace persistence.
 

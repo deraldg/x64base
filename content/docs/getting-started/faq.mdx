@@ -5,13 +5,21 @@ description: "Common questions about x64base products, tools, lanes, formats, pr
 
 This FAQ is organized by how the project is actually described on the site: products, tools, lanes, formats, and proof status.
 
-> **FAQ reviewed 2026-12-19.** Each full-stack documentation reconciliation must
+> **FAQ reviewed 2026-12-30.** Each full-stack documentation reconciliation must
 > check this page against changed product, command, interface, workspace, and
 > contributor-operation claims. The matrix records `UPDATED` or `NO_CHANGE`, and
 > the site freshness gate binds this review date to the documentation-progress
 > authority.
 >
-> **Disposition: `UPDATED`.** Every answer was re-read on 2026-12-19 against the
+> **Disposition: `UPDATED`.** The page was re-read on 2026-12-29 against the
+> engine at development `aa3ce4cad` (full-stack run 6, made into the site's
+> sandbox). **One answer was wrong:** it said the JDBC driver cannot write, and
+> the driver has had opt-in writing since 2026-12-25. **Two things were
+> missing** and were added: the browser view of a house app, and the default
+> form that opens for any table. The merges between that commit and the run's
+> close at `28d3450f6e` change no answer.
+>
+> **Previous review, 2026-12-19: `UPDATED`.** Every answer was re-read on 2026-12-19 against the
 > engine at development `761f099d9` (full-stack run 4) and the work since 2026-12-13.
 > 45 answers were checked. **Two were wrong.** The browsing answer named `SMARTBROWSE`
 > and `SIMPLEBROWSE`, which are not commands (the commands are `SMARTBROWSER` and
@@ -39,7 +47,8 @@ This FAQ is organized by how the project is actually described on the site: prod
 > `INDEXBENCH`, `M365`, `MOODLE`, `TALK`) and the function catalog 77 to 80 core
 > (`BOF`, `EOF`, `FOUND`); no answer quotes those figures. **Gaps recorded, not
 > filled:** no page on this site yet explains `SET INDEXENGINE` (SORTED and
-> BPTREE) beyond the command catalog and the glossary, and the sys-table gap below
+> BPTREE) beyond the command catalog and the glossary (filled 2026-12-29 on
+> [SET control and diagnostics](/docs/dottalk/set-control-and-diagnostics)), and the sys-table gap below
 > is still open.
 >
 > **Milestones of 2026-12-13 to 12-17, added 2026-12-17 (Pacific).** The
@@ -50,7 +59,7 @@ This FAQ is organized by how the project is actually described on the site: prod
 > extended below. **Six questions are new:** the SQL server, the sample app, reading
 > other databases, DESCRIBE, table-name length and how the work is coordinated. Each
 > new answer links its developer-manual chapter; the dated record with the commits
-> behind it is [News](/news). Checked against development commit `4b416fef0` (2026-12-17).
+> behind it is [News](/news). Checked against development commit `aa3ce4cad` (2026-12-29) for the answers on interfaces, client/server and the sample app; the whole page was last checked 2026-12-17.
 >
 > **Previous review, 2026-12-07 -- disposition `UPDATED`.** Every answer was re-read against the engine at
 > development commit `7139d8e1a` and the work since 2026-09-25. **One answer was
@@ -133,7 +142,7 @@ See: [DotTalk++](/products/dottalk), [DotTalk++ Language Guide](/docs/dottalk/la
 
 DotScript is the productized script form of the DotTalk++ command language. It is for repeatable command files, labs, validation runs, and automation.
 
-Current documented syntax includes variables, comments, line continuation, `IF` / `ELSE` / `ENDIF`, `LOOP` / `ENDLOOP`, `WHILE` / `ENDWHILE`, `UNTIL` / `ENDUNTIL`, `SCAN` / `ENDSCAN`, one-level subscript nesting, and CSV/DBF import-export workflows.
+Current documented syntax includes variables, comments, line continuation, `IF` / `ELSE` / `ENDIF`, `LOOP` / `ENDLOOP`, `WHILE` / `ENDWHILE`, `UNTIL` / `ENDUNTIL`, `SCAN` / `ENDSCAN`, nested scripts up to a build-time depth cap (default 16), and CSV/DBF import-export workflows.
 
 See: [DotScript](/products/dotscript), [DotScript Language Guide](/docs/dottalk/dotscript-language-guide)
 
@@ -143,7 +152,7 @@ DotTalk++ Workbench is the project's older window, opened with `APPGUI` or `GUI`
 
 Every interface runs over the same engine. The goal is parallel visibility: a table, workspace, relation, command, or proof should be inspectable from more than one surface without changing the underlying runtime truth.
 
-See: [Parallel GUI/TUI](/products/parallel-gui-tui), [Parallel GUI/TUI Docs](/docs/talk-family/parallel-gui-tui)
+See: [Parallel GUI/TUI](/products/parallel-gui-tui), [Parallel GUI/TUI Docs](/products/parallel-gui-tui)
 
 ### What is Arctic?
 
@@ -211,7 +220,7 @@ See: [Workspaces](/docs/engine/workspaces), [Current Work Lanes](/docs/dev/curre
   joining lives: `REL JOIN` walks a parent and its children along edges you
   established with `REL ADD`, emitting one tuple per combination, which is a
   different output from the positioned projection above. SQL-syntax joining lives
-  in [SQLsel](/docs/talk-family/sqlsel) instead, declares nothing in advance, and
+  in [SQLsel](/products/sqlsel) instead, declares nothing in advance, and
   reads no relation state at all -- two join surfaces answering two different
   questions.
 
@@ -251,7 +260,7 @@ standard SQL `NULL` logic (corrected 2026-12-06; this answer called it absent).
 Subqueries over a joined outer scope ship too, since 2026-12-11 (corrected 2026-12-13; this answer called them absent). Between 2026-12-11 and 12-13 SQLsel also gained derived tables and `WITH`, `EXISTS` and `IN` run as semi- and anti-joins, index-driven `WHERE` and window functions, and it answers the TPC-H, TPC-DS, TPC-C and TPC-E-derived query sets correctly against an oracle (reviewed 2026-12-13; this answer had not caught up). Since 2026-12-18 SQLsel also reads native BLOB columns, accepts the ISO `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP`, `LOCALTIME` and `LOCALTIMESTAMP` words, and keeps a date-time moved by `INTERVAL` a date-time; its `WHERE` can skip blocks using a fresh column copy. Native `FOR` and `SET FILTER` follow the same `NULL` rule: a condition that comes out `NULL` skips the record (2026-12-19). A command's page may also show a catalog status
 broader than its own contract claims (see below).
 
-See: [SQLsel](/docs/talk-family/sqlsel),
+See: [SQLsel](/products/sqlsel),
 [SQL conformance](/docs/engine/sqlsel-and-sql-conformance)
 
 ### What browsing and listing tools exist?
@@ -429,23 +438,30 @@ The documented interface surfaces include:
 - Arctic TUI code-name surface.
 - DotTalk++ Workbench GUI and preview lanes; since 2026-12-15 the house GUI is
   ArcticTalk Workbench, opened with the `WORKBENCH` command; since 2026-12-18 it has a
-  read-only Metadata page over the harvested data dictionary.
+  read-only Metadata page over the harvested data dictionary; since 2026-12-23 it
+  has an Agents menu that draws charts of a table and a TupTalk tab whose forms
+  are built from the engine's own description of the command.
 - Python/Tk preview tools.
 - The ODBC driver, a pre-release for Windows x64 and, since 2026-12-15, Linux
   (unixODBC), that lets ordinary ODBC clients read x64base tables, and write them
   when a data source is set to allow it (read-only is the default). (Corrected
   2026-12-17: this answer called it Windows-only.)
-- An experimental, read-only [JDBC driver](/products/odbc#jdbc-the-java-driver) for
-  Java programs, built from source, over the SQL server below (2026-12-25).
+- An experimental [JDBC driver](/products/odbc#jdbc-the-java-driver) for
+  Java programs, built from source, over the SQL server below (2026-12-25). A
+  connection is read-only unless it asks to write. (Corrected 2026-12-29: this
+  answer called the driver read-only.)
 - `x64base_sqld`, a SQL server that answers over its own XWP wire protocol
   (2026-12-17; see the next answer).
 - The Cascade ERP sample app, a desktop application generated from one UIDEF
   document (2026-12-17).
+- A browser view of the Cascade sample app (2026-12-26): read-only, on the same
+  computer only, reading through the SQL server. Since 2026-12-28 it has a page
+  for typing a SELECT, with a time limit, a memory limit and a Stop button.
 - Website documentation and product pages.
 
 Each surface should point back to runtime evidence when possible.
 
-See: [Parallel GUI/TUI](/docs/talk-family/parallel-gui-tui), [Runtime Evidence Gallery](/docs/labtalk/runtime-evidence), [ODBC driver](/products/odbc)
+See: [Parallel GUI/TUI](/products/parallel-gui-tui), [Runtime Evidence Gallery](/docs/labtalk/runtime-evidence), [ODBC driver](/products/odbc)
 
 ### Is there a client/server mode?
 
@@ -462,7 +478,9 @@ See: [DEV-47 x64base_sqld and the XWP Wire Protocol](/downloads/current/develope
 Yes: the Cascade ERP sample app (2026-12-17). It is generated from one UIDEF
 document, browses the Cascade ERP database on eight pages, seven of them modules, drills from a
 row to its children, stages edits, and adds and deletes rows. It runs on the
-tables directly or as a client of `x64base_sqld`.
+tables directly or as a client of `x64base_sqld`. Since 2026-12-24 it also opens
+a default form for any table of its database, made at run time from the table's
+own descriptions, and reads its menu bar from a table.
 
 See: [DEV-48 The Cascade ERP Sample App](/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app), [News](/news)
 

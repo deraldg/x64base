@@ -1,0 +1,114 @@
+---
+title: "Client and Server"
+description: "How programs reach x64base tables: directly, through a driver, or through the SQL server, with how ready each route is."
+---
+
+> **Written 2026-12-27.** Every statement here is taken from
+> [The x64base Suite](/products/suite) (as of 2026-12-22),
+> [ODBC and JDBC Drivers](/products/odbc) (as of 2026-12-25) and developer
+> manual chapter
+> [DEV-47](/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol)
+> (last verified 2026-12-19). Nothing was re-run for those parts. If this page and
+> those disagree, they win. "Try it live" is the exception: its page was tested
+> from outside on 2026-12-29.
+
+## Three ways in
+
+A program reaches x64base tables in one of three ways. All three run the same
+engine code, so they can work on the same tables.
+
+| Route | Who uses it | Needs a server |
+| --- | --- | --- |
+| **Directly.** The program contains the engine and opens the table files. | The DotTalk++ shell, ArcticTalk, the Workbench, the Cascade app in its direct mode | No |
+| **Through a driver that carries the engine.** | Excel, Access, LibreOffice Base and .NET through the ODBC driver; Python through `pydottalk` | No |
+| **Through the SQL server.** The program opens no tables. It signs in and sends SQL. | The Cascade app in client mode; Java programs through the JDBC driver | Yes |
+
+[![Map of the x64base suite: other programs reach the engine through the ODBC driver and pydottalk, the Cascade app uses the SQL server or the engine directly, and the shell, the text interface and the Workbench use the engine directly.](/images/engine/x64base-suite-map-v1.svg)](/images/engine/x64base-suite-map-v1.svg)
+
+The first two routes are easy to mistake for client and server, and they are
+not. The ODBC driver is not a client of anything: it opens the table files
+itself. Two programs that write the same table at once are kept apart by the
+engine's own locks, not by a server.
+
+## The SQL server
+
+`x64base_sqld` is the server. A client connects, signs in as a member, and runs
+SQL against a database that the server names. The client never sees a file path
+or a record number: only values cross the wire.
+
+- **One process for each connection.** A listener hands each new connection to
+  its own worker process, so a crash ends one connection and not the server.
+- **The same answers as the ODBC driver.** The server and the driver share one
+  session library, so a statement gets the same result and the same error code
+  through either.
+- **Read-only unless a database is set to allow writes.** A member also needs a
+  grant: one to read, another to write.
+- **Its own protocol, XWP.** The
+  [contract](https://github.com/deraldg/x64base/blob/development/docs/contracts/X64BASE_XWP_V1.md)
+  is public.
+
+### How ready it is
+
+Alpha 1.a. It is built from source for Windows and Linux and is not in the beta
+download.
+
+**It accepts connections from its own machine only.** The protocol is not
+encrypted yet, so the server refuses to start if it is set to listen on any
+other address. No client has used it from another machine.
+
+## Try it live
+
+**[Open the live SQL page](https://try.x64base.ai/sql)** and run your own queries
+in the browser. There is nothing to install and no sign-in. The tables belong to
+Cascade Precision Mfg, a made-up company.
+
+This one shows what each customer has ordered:
+
+```sql
+SELECT c.Customer_Name, COUNT(*) AS Orders, SUM(o.Total_Amount) AS Total
+FROM CASCADE_Customers c
+JOIN CASCADE_Sales_Orders o ON o.Customer_ID = c.Customer_ID
+GROUP BY c.Customer_Name
+ORDER BY Total DESC
+```
+
+Then try `DELETE FROM CASCADE_Customers`. The server refuses it, because the
+page's login may only read. A query that runs longer than 5 seconds is stopped.
+
+The page and the SQL server run together on one small rented computer. Your
+browser talks to the page over HTTPS, and only the page talks to the SQL server,
+so the server still accepts connections from its own machine only.
+
+## The clients
+
+| Client | What it does | How ready |
+| --- | --- | --- |
+| Cascade app in client mode | A small business application that opens no tables itself and reads and edits them through the server | Alpha 1.a, on Windows and Linux, on the same machine as the server |
+| [SQL page](https://try.x64base.ai/sql) | Runs a visitor's `SELECT` in the browser and shows the rows | Experimental and read-only. Online since 2026-12-29 |
+| [JDBC driver](/products/odbc#jdbc-the-java-driver) | Lets Java programs query the server | Experimental and read-only. Built from source; no download yet |
+
+## The other server
+
+The BBS server, `dottalk_bbsd`, serves messages, not tables. It runs message
+boards with member sign-in, and it keeps the conch, a lock that lets one job at
+a time change a shared source tree. It is in daily use by the project and listens
+on its own machine only. Other machines reach it through a private network.
+
+The two servers are separate programs, and either runs alone.
+
+## What has not been done yet
+
+- No client has used the SQL server from another machine.
+- Neither server encrypts its own traffic.
+- The JDBC driver cannot write.
+- The `BBS REMOTE` command has not been tested between two machines.
+
+## Where to go deeper
+
+- [The x64base Suite](/products/suite): every piece and how ready it is.
+- [ODBC and JDBC Drivers](/products/odbc)
+- [Where x64base runs](/docs/getting-started/where-it-runs)
+- Developer manual:
+  [SQL server and XWP](/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol),
+  [Cascade app](/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app),
+  [BBS server](/downloads/current/developer-manual-latest.html#dev-38-bbs-chat-and-the-bbsd-daemon).

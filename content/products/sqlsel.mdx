@@ -21,6 +21,7 @@ A statement is scoped to itself: it names its own table, ignores session filter
 and cursor state, restores every cursor it touches, and reads committed table
 truth -- except that inside an explicit SQL transaction a `SELECT` sees the
 transaction's own staged rows. The table must already be open.
+[Statement scoping](#statement-scoping) gives the reasons.
 
 What ships today:
 
@@ -106,7 +107,7 @@ falling back to a scan fails. Both halves were mutation-tested red.
 It is **statement-scoped**: the `ON` clause is declared per statement and does
 not consult the declared relation graph or workspace state. That makes it an
 independent join path, not a second route to the graph
-[RelTalk](/products/reltalk) walks.
+[RelTalk](/docs/talk-family/reltalk) walks.
 
 **And it reads under a fence.** A join takes a non-blocking two-table read
 fence, acquiring both tables in canonical path order before either is read, and
@@ -352,12 +353,110 @@ is the authority for what the command accepts today.
 
 ## Relationship to RelTalk
 
-SQLsel and [RelTalk](/products/reltalk) both reach connected data and are not the
+SQLsel and [RelTalk](/docs/talk-family/reltalk) both reach connected data and are not the
 same thing. RelTalk is navigational: relations are declared with `REL ADD` and
 followed. SQLsel is relational: a condition is stated and a set is returned.
 RelTalk is the older model, inherited through the xBase line; SQLsel is the newer
 one. Neither replaces the other.
 
+| | RelTalk | SQLsel |
+|---|---|---|
+| Model | Navigational | Relational |
+| Setup | `REL ADD` declares links in advance | Nothing declared |
+| Question | "where do I go from here?" | "which rows satisfy this?" |
+| Result | One row per leaf combination along a declared path | A set matching a condition |
+
+Both read the same tables through the same indexes.
+
 See [SQLsel and SQL Conformance](/docs/engine/sqlsel-and-sql-conformance) for the
 verification detail and the conformance map, [RelTalk docs](/docs/talk-family/reltalk),
 and the canonical public repo [deraldg/x64base](https://github.com/deraldg/x64base).
+
+## Examples at the prompt
+
+`SELECT` is optional. `SQLSEL` is itself the verb, and `SQLSEL SELECT ...` also
+parses -- not to be confused with xBase `SELECT <area>`, which switches the
+active work area.
+
+Real local command surfaces include:
+
+```text
+SQLSEL SID,LNAME FROM STUDENTS WHERE MAJOR = "CSCI"
+SQLSEL SID,LNAME FROM STUDENTS ORDER BY LNAME DESC LIMIT 2
+SQLSEL COUNT(*) FROM STUDENTS WHERE GPA >= 3.0
+SQLSEL S.LNAME,E.COURSE FROM STUDENTS AS S JOIN ENROLL AS E ON S.SID = E.SID
+SQLSEL S.LNAME,E.COURSE FROM STUDENTS AS S LEFT JOIN ENROLL AS E ON S.SID = E.SID
+SQLSEL MAJOR,COUNT(*),AVG(GPA) FROM STUDENTS GROUP BY MAJOR HAVING COUNT(*) > 5
+SQLSEL DISTINCT MAJOR FROM STUDENTS
+SQLSEL SID FROM STUDENTS WHERE SID IN (SQLSEL SID FROM ENROLL)
+SQLSEL UPDATE STUDENTS SET GPA = 4.0 WHERE SID = 50000000
+SQLSEL USAGE
+```
+
+## Statement scoping
+
+A SQLsel statement names its own table and does not consult session state. It
+ignores any active `SET FILTER`, does not depend on the current work area, and
+restores every cursor it moves. Two consequences worth knowing:
+
+- the same statement returns the same rows regardless of where you were
+  positioned or what filter was set
+- it reads **committed** table truth, so under `TABLE BUFFER ON` an uncommitted
+  edit is not visible to it. The one exception is its own work: inside an
+  explicit SQL transaction a `SELECT` sees the rows that transaction has staged
+
+The second is a deliberate ruling rather than an accident. A statement that
+filtered on committed data but displayed buffered data would return a row that
+visibly fails its own `WHERE` clause.
+
+## Verification
+
+Every SQLsel regression compares its result sets against an **in-process SQLite
+oracle over identical data in the same run** -- not against a recorded expectation,
+so a shared misunderstanding between our writer and our reader cannot pass.
+
+**The default suite runs 7 of the 44 `SQLSEL_*` specs on every `REGRESSION CURATED SUITE`:**
+
+| spec | what it holds |
+|---|---|
+| `SQLSEL_SELECT_V1` | projection, `WHERE`, `ORDER BY` before `LIMIT`, `COUNT(*)`, expression projection, seven corrective refusals, cursor restoration checked by data |
+| `SQLSEL_INNER_JOIN` | inner join, alias qualification, both access paths, cursor restoration on both sides |
+| `SQLSEL_LEFT_JOIN` | left join, `<UNMATCHED>` distinct from a genuine blank, outer `WHERE` and UNKNOWN, the left-extension count reported |
+| `SQLSEL_JOIN_FAMILY` | `RIGHT`, `FULL` and `CROSS`, including the Cartesian count |
+| `SQLSEL_JOIN_EDGES` | numeric and character keys, seek and scan agreeing row for row, a caller's table lock preserved across the statement |
+| `SQLSEL_BUFFER_VIS` | committed-versus-buffered visibility, rollback and commit distinguished |
+| `SQLSEL_PARALLEL` | `SET PARALLEL` answers identical to serial, deleted rows across partition seams, worker clamping; its serial leg is its own oracle |
+
+**The other 37 are explicit-run rather than default**, and that
+distinction is worth stating rather than blurring: `SQLSEL_ADVANCED_JOIN`, `SQLSEL_AGGREGATES`, `SQLSEL_AGG_ALIAS`, `SQLSEL_CASCADE`, `SQLSEL_COMMA_EDGES`, `SQLSEL_COMMA_JOIN`, `SQLSEL_DATE_ARITH`, `SQLSEL_DATE_RANGE_SEEK`, `SQLSEL_DERIVED`, `SQLSEL_DML`, `SQLSEL_DML_NULL`, `SQLSEL_DS_ROUND2`, `SQLSEL_EXACT_DECIMAL`, `SQLSEL_JOIN_KEYREAD`, `SQLSEL_JOIN_ORDER`, `SQLSEL_JOIN_STREAM`, `SQLSEL_JOIN_SUBQUERY`, `SQLSEL_LONG_DIGITS`, `SQLSEL_NULL_CASE`, `SQLSEL_ORDERBY`, `SQLSEL_PREDICATES`, `SQLSEL_QUALIFIER`, `SQLSEL_QUOTED_COLUMN`, `SQLSEL_RANGE_SEEK`, `SQLSEL_SEMI_ANTI`, `SQLSEL_SET_HASH`, `SQLSEL_SET_OPS`, `SQLSEL_SQL_GAPS`, `SQLSEL_STANDARD_SQL`, `SQLSEL_STORED_NULL`, `SQLSEL_SUBQUERIES`, `SQLSEL_SUBQUERY_BOOL`, `SQLSEL_SUBQUERY_FILTER`, `SQLSEL_TEXT_SEEK`, `SQLSEL_WHERE_SEEK`, `SQLSEL_WINDOW` and `SQLSEL_WORKSPACE`, plus `SQLMODE_SMOKE` for the
+`SET MODE SQL` router. Those features ship and have oracle-compared specs; those
+specs are not yet in the suite that runs every time.
+
+## Gaps, stated
+
+Corrected 2026-09-09: this list opened with "the bare `SELECT ...` alias is
+still planned", one line above a bullet stating that explicit transactions
+*require SQL mode*. Both cannot be true, and the second one was. `SET MODE SQL`
+routes `SELECT` (and six other verbs) to `SQLSEL`, proven against SQLite by the
+`SQLMODE_SMOKE` regression. See
+[SQLsel and SQL Conformance](/docs/engine/sqlsel-and-sql-conformance).
+
+- **Explicit transactions require SQL mode.** Corrected 2026-09-12: this bullet
+  also said they accept ONE target table and that cross-table atomic commit was
+  refused. That stopped being true on 2026-09-11. A transaction now enlists
+  every table it touches, each member prepares durably, and ONE group-log row
+  decides all of them, so a crash leaves ALL members applied or NONE. A
+  multi-table commit reports
+  `SQLSEL: N tables committed as ONE decision (group commit).`
+- **`NULL` only where it was declared, and memos only on x64.** DML stores a
+  `NULL` in a field declared `NULL` and refuses one elsewhere rather than
+  coercing a blank (corrected 2026-12-06; this bullet said stored `NULL` in DML
+  was refused, which stopped being true on 2026-11-29). Text memo writes ship
+  since 2026-12-05 for x64 object-id memos, copy-on-write; token memos, engine
+  containers and non-x64 memos refuse.
+- **A subquery may correlate to a joined outer query** since 2026-12-11 (engine
+  PR 60; this bullet said it was refused until 2026-12-13), as well as to a
+  single outer table, and reports its actual evaluation count.
+- **It reads committed table truth.** Under `TABLE BUFFER ON` an uncommitted edit
+  is not visible to a statement -- see Statement scoping above, where that is
+  argued as a ruling rather than a limitation.

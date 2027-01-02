@@ -1,6 +1,8 @@
+import redrawnParts from "@/diagrams/redrawn-parts.json";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "@/components/StaticLink";
+import { Diagram } from "@/components/Diagram";
+import moduleDiagrams from "@/config/cascade-module-diagrams.json";
 import { ArrowRight, Database, GitBranch, Layers3 } from "lucide-react";
 import {
   CATEGORY_BLURB,
@@ -92,14 +94,14 @@ function FamilyCard({ f }: { f: CatalogFamily }) {
     >
       <div className="flex items-start justify-between gap-3">
         <h4 className="font-semibold text-fg">{f.name}</h4>
-        <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-[10px] text-brand">
+        <span className="sm:whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-xs text-brand">
           {tables} tables{f.measured.views ? ` + ${f.measured.views} views` : ""}
           {typeof f.measured.rows === "number" ? `, ${fmt(f.measured.rows)} rows` : ""}
         </span>
       </div>
       <p className="mt-3 text-sm leading-6 text-muted">{f.purpose}</p>
       {f.engines.length ? (
-        <p className="mt-3 font-mono text-[11px] text-muted">{f.engines.join(" / ")}</p>
+        <p className="mt-3 font-mono text-xs text-muted">{f.engines.join(" / ")}</p>
       ) : null}
       <span className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-brand group-hover:underline">
         Tables, fields, indexes and relations <ArrowRight size={12} aria-hidden="true" />
@@ -108,6 +110,8 @@ function FamilyCard({ f }: { f: CatalogFamily }) {
   );
 }
 
+
+const catalogParts = redrawnParts["database-ecology-schema-catalog"];
 
 export default function SchemasPage() {
   const catalog = loadSchemaCatalog();
@@ -171,16 +175,38 @@ export default function SchemasPage() {
             avoids turning a {relations}-edge schema into an unreadable wall of lines.
           </p>
         </div>
-        {/* The drawings sit on white in both themes: their arrows are dark grey. */}
-        <a href="/images/schemas/cascade-erp-module-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-white p-3">
-          <Image
-            src="/images/schemas/cascade-erp-module-schema-v1.svg"
-            alt="Cascade ERP tables grouped into finance, sales, procurement, inventory, manufacturing, quality, and people modules"
-            width={1532}
-            height={1679}
-            className="mx-auto h-auto w-full min-w-[900px]"
+        <div className="mx-auto max-w-3xl">
+          <Diagram
+            src={moduleDiagrams.overview}
+            alt={`The ${moduleDiagrams.modules.length} modules of the Cascade ERP schema and which module links to which: ${moduleDiagrams.modules
+              .map((m) => `${m.name} (${m.tables} tables)`)
+              .join(", ")}`}
           />
-        </a>
+          <p className="mt-2 text-sm text-muted">
+            The modules, and which links to which. Each module has its own drawing below: what feeds it is on the left, what it feeds is on the right. All of them on{" "}
+            <a href="/images/schemas/cascade-erp-module-schema-v1.svg" className="font-medium text-brand hover:underline">
+              one large drawing
+            </a>
+            .
+          </p>
+        </div>
+        <div className="mx-auto max-w-4xl space-y-8">
+          {moduleDiagrams.modules.map((m) => (
+            <figure key={m.id} id={`module-${m.id}`} className="scroll-mt-24">
+              <figcaption className="mb-2">
+                <span className="text-lg font-semibold tracking-tight">{m.name}</span>{" "}
+                <span className="text-sm text-muted">
+                  {m.tables} tables. {m.fedBy.length ? `Fed by ${m.fedBy.join(", ")}. ` : ""}
+                  {m.feeds.length ? `Feeds ${m.feeds.join(", ")}.` : ""}
+                </span>
+              </figcaption>
+              <Diagram
+                src={m.src}
+                alt={`${m.name} module: its ${m.tables} tables${m.linksTo.length ? ` and their links to ${m.linksTo.join(", ")}` : ""}`}
+              />
+            </figure>
+          ))}
+        </div>
       </section>
 
       <section className="space-y-5">
@@ -196,15 +222,7 @@ export default function SchemasPage() {
             view SQL.
           </p>
         </div>
-        <a href="/images/schemas/cascade-dual-carrier-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-white p-3">
-          <Image
-            src="/images/schemas/cascade-dual-carrier-schema-v1.svg"
-            alt="Read-only SQLite schema inspection flowing through the dual-carrier contract into x64base DBF projections and sidecars"
-            width={1005}
-            height={1345}
-            className="mx-auto h-auto w-full min-w-[640px] max-w-[720px]"
-          />
-        </a>
+        <Diagram fit src="/images/redrawn/cascade-dual-carrier-schema.svg" alt="Read-only SQLite schema inspection flowing through the dual-carrier contract into x64base DBF projections and sidecars" />
       </section>
 
       <section>
@@ -282,7 +300,7 @@ export default function SchemasPage() {
           </dl>
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-card/60 font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
+              <thead className="bg-card/60 font-mono text-xs uppercase tracking-[0.12em] text-muted">
                 <tr>
                   <th className="px-3 py-2">Database or catalog</th>
                   <th className="px-3 py-2">Tables</th>
@@ -342,15 +360,16 @@ export default function SchemasPage() {
         </div>
         {/* Restored under the catalog cards (owner 2026-12-19, DDECOLOGY-029:
           * "Put it back on /schemas"); markup as it stood before e9f8816d3. */}
-        <a href="/images/schemas/database-ecology-schema-catalog-v1.svg" className="block overflow-auto rounded-lg border border-border bg-white p-3">
-          <Image
-            src="/images/schemas/database-ecology-schema-catalog-v1.svg"
-            alt="Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families"
-            width={1416}
-            height={1402}
-            className="mx-auto h-auto w-full min-w-[900px]"
-          />
-        </a>
+        {catalogParts.map((part, i) => (
+          <div key={part.src} className="space-y-2">
+            {i > 0 ? <p className="text-sm font-semibold text-fg">{part.title}</p> : null}
+            <Diagram fit src={part.src} alt={i === 0 ? "Overview of the parts. Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families" : part.title} />
+          </div>
+        ))}
+        <p className="text-sm text-muted">
+          A box with a dashed outline belongs to another part.{" "}
+          <a className="text-accent underline" href="/images/redrawn/database-ecology-schema-catalog.svg">The whole drawing in one picture</a>.
+        </p>
         <div className="rounded-lg border border-border bg-bg/30 p-5 text-sm leading-6 text-muted">
           <strong className="text-fg">What is not here:</strong> the identity and access-control
           tables (members, roles, grants, tokens) are never published. LMDB environments, CDX and

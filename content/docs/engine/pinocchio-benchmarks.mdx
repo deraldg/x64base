@@ -65,11 +65,19 @@ day, performance work is measured at small scale factors because they are
 fast. Large scale factors are rerun only at milestones, to show a difference
 or to check for a regression.
 
-> **Re-checked at every full-stack push. Current push: 2026-12-19; scorecard
-> last edited 2026-12-19.** The scorecard is maintained by hand: a new
+> **Re-checked at every full-stack push. Current push: 2026-12-30; scorecard
+> last edited 2026-12-30.** The scorecard is maintained by hand: a new
 > comparison run, a closed gap or a published release updates its row and
 > section the same day; each full-stack push re-reads every row against its
 > source and moves the push date above.
+>
+> **2026-12-30 re-check** (full-stack run 6, engine `28d3450f6e`, made for the
+> redesigned site). The development history since the last push was searched for
+> new comparison runs and none was found, so the TPC-derived, business-schema,
+> byte-order and million-row rows stand as dated. The ODBC section was behind:
+> the driver has moved from 0.3.8 to 0.3.15, and the section now says so. The
+> probe counts quoted there are still those of the 0.3.8 release runs. A JDBC
+> driver that can write (88 write tests) has no scorecard row yet.
 >
 > **2026-12-19 re-check** (full-stack run 4, engine `761f099d9`). Every row was read
 > against its source run, and eight rows still match: the TPC-H/DS/C/E figures and the
@@ -323,7 +331,10 @@ machine.
 ## ODBC: real tools other people wrote
 
 The clearest sign of growing up is when software nobody wrote for x64base can
-use it without knowing what it is. Driver 0.3.8, two flavours (plain and LMDB
+use it without knowing what it is. The current driver is 0.3.15 (2026-12-27),
+for Windows and Linux together; 0.3.9 to 0.3.15 brought exact money values,
+key counters, and a fix for two programs that write at once. The runs below
+are those of driver 0.3.8, two flavours (plain and LMDB
 indexes), released 2026-12-15 for Windows and for Linux (unixODBC) together, with one
 version number and the same features. Its release runs: Windows 247 and 255 probes
 PASS (plain, LMDB), Linux 246 and 253 PASS, 0 FAIL on both.
