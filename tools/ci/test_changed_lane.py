@@ -60,9 +60,10 @@ class SafeList(unittest.TestCase):
 
     def test_company_kit(self):
         top = "dottalkpp/data/systems/company_kit/"
-        for p in ("README.md", "workdays.py", "pictures/render.py"):
+        for p in ("README.md", "pictures/about.md"):
             self.assertTrue(cl.is_paper(top + p), p)
-        for p in ("a.dbf", "a.cpp", "a.ps1", ".gitignore", "tmp/a.py", "pictures/LMDB/a.py"):
+        # Cascade V2's tests run the scripts, so a change to one needs them.
+        for p in ("workdays.py", "steps.py", "pictures/render.py", "a.dbf", "a.cpp", "a.ps1", ".gitignore", "tmp/a.py", "pictures/LMDB/a.py"):
             self.assertFalse(cl.is_paper(top + p), p)
         self.assertFalse(cl.is_paper("dottalkpp/data/systems/company_kit_2/a.py"))
 

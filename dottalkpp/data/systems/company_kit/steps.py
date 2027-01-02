@@ -10,11 +10,32 @@ import re
 import sqlite3
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 
 
 class Refused(Exception):
     """A step that must not be done now, and why. Nothing was written."""
+
+
+def talk(engine, text, mark):
+    """Sends text to an open dottalkpp and gives its lines until one ends with mark, or until it stops. It sends and reads at the same time: a pipe holds only 4 KB on Windows,
+    and when the answers to a long step filled it, each would wait for the other for ever."""
+    def send():
+        try:
+            engine.stdin.write(text)
+            engine.stdin.flush()
+        except (OSError, ValueError):                       # it stopped: the reader sees that, with its last words
+            pass
+
+    sender = threading.Thread(target=send, daemon=True)
+    sender.start()
+    for line in engine.stdout:
+        line = line.rstrip("\r\n")
+        yield line
+        if line.endswith(mark):
+            break
+    sender.join(20)
 
 
 class Sqlite:
