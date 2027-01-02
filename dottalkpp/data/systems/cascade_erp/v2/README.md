@@ -371,13 +371,17 @@ the days of the books, and who gave what. Each step signs in to x64base again an
 - **Whoever gives roles can give a new setup code to anybody who does not**, and could use it themselves. The step log has a row for each code. For somebody who gives roles too, only the owner can.
 - **When `data/members` is gone** the app does not start a new one over it: put it back from a copy, or start with a fresh copy of the data.
 
-**What it does not stop.** Tables are ordinary files, and x64base's table commands ask nobody. So whoever can open the files can still change a row, a money limit or somebody's pay included, or look at the data. It is a lock on the steps of the app, not on the disk. Roles also have no begin date in x64base: one that
+**The limits are protected in x64base too.** Six tables ask for a permission whoever changes them, in the app or beside it with x64base's own commands: what each role may do and its limits, the roles, the rights and the pairs kept apart take `cascade.roles`; who has which role and the step log
+take a sign-in. The app's window only shows them. This starts when the owner sets up sign-in, or signs in the next time in a copy that had it before. `USER TABLE SHOW CASCADE_Role_Rights` says so.
+
+**What it does not stop.** Tables are ordinary files: another program, or an editor, can change or replace them. Anybody can read all of them. **All other tables are as open as before**: with x64base's commands, or in the rows of a tab, whoever can open the files can still change an order, a ledger entry or
+somebody's pay, and the step log will not know. Whoever may give roles can change a limit by hand, and anybody signed in can change the step log by hand, because every step of theirs writes to it. Roles also have no begin date in x64base: one that
 starts later is there at once, and Cascade holds it back until its day. In the sample the books are in 2026, so a role that ends after five days there ends after five days from today in x64base. Other things it does not do: ask two people for one step, have a limit for each vendor, department or company, or tell somebody by mail that something waits.
 
 The rules are in `scripts/cascade_rights.py`. The other modules call `allowed()` and `two_people()` where they know the amount. The 11 roles, who has them and every limit are made up: **look at them before real use**. In the sample Pavel enters invoices and may pay up to $1,000, but
 not the ones they entered.
 
-    python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them (about 65 seconds)
+    python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them, in the app and beside it (about 70 seconds)
 
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
