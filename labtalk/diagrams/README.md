@@ -58,6 +58,7 @@ Small drawings for the website's concept pages, each of something a student can 
 - `concept_dfd_first_query_v1.mmd` - one query on the sample college, the smallest DFD
 - `concept_dfd_plates_context_v1.mmd`, `concept_dfd_plates_v1.mmd` - `HELP /ED EX_STACKS`, context and level 1
 - `concept_decision_grades_v1.mmd` - a flowchart of the questions in `HELP /ED EX_DECISIONS` and `EX_CASE`
+- `concept_loop_sum_v1.mmd` - the counting loop in `HELP /ED EX_LOOPS`
 
 ## Masters moved from the website (2026-12-09)
 
