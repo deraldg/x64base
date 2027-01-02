@@ -109,8 +109,8 @@ SAY "hello"                && hello
 
 - Opt-in `DEFFN <NAME>([$p1[, ...]]) = <expression>` is a one-expression function with the same frames, parameter binding, argument-count and depth rules as `FUNCTION`.
 - Opt-in `DEFCMD <NAME>([$p1[, ...]]) = <command line>` registers a session command, called as `NAME expr1, expr2`. Its body is one command line, so a body that opens `SCAN`, `LOOP`, `WHILE` or `UNTIL` is refused at definition.
-- An opt-in DEFCMD may not take the name of a built-in shortcut, because the dispatcher expands shortcuts first. The legacy DEFCMD forms do not make this check.
-- The legacy forms `<NAME> = <text>` and `<NAME> <text>` are unchanged.
+- No DEFCMD form may take the name of a built-in shortcut, because the dispatcher expands shortcuts first.
+- The legacy forms `<NAME> = <text>` and `<NAME> <text>` are unchanged except for that check.
 - Nested opt-in DEFCMD runs stop at `DOTTALK_DOTSCRIPT_MAX_DEFCMD_DEPTH` (default 64) with `FUNC_DEPTH`.
 - `UNDEFFN` removes legacy and opt-in DEFFN entries and never removes a `FUNCTION` definition. `UNDEFCMD` removes both DEFCMD kinds.
 - The `LP` shortcut for `LOOP` was removed in PR #1216. `LP` is now an unknown command unless a DEFCMD defines it.
