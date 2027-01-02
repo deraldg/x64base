@@ -117,6 +117,7 @@ def _redacted_boards():
 # The public-render path redaction (owner card 2026-12-14 UTC); imported here, not with
 # the other imports, so this change shares no lines with PR 18.
 from public_redact import public_text
+import bbs_public
 
 def emit(fname, htmltext):
     if is_withheld(fname):
@@ -218,6 +219,8 @@ a.kpi:hover{border-color:var(--acc)}
 .kpi .l{font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
 .post{border-left:2px solid var(--line);padding:2px 0 2px 13px;margin:13px 0}
 .post .h{font-size:12px;color:var(--dim);font-family:var(--mono)}
+.post .s{font-weight:600;overflow-wrap:anywhere}
+.post .key{font-size:11px;overflow-wrap:anywhere}
 .post .b{margin-top:5px;white-space:pre-wrap;word-break:break-word}
 .dim{color:var(--dim)}.small{font-size:12.5px}
 .note{border-left:3px solid var(--acc);background:var(--notebg);padding:10px 14px;margin:13px 0;border-radius:0 6px 6px 0}
@@ -300,15 +303,35 @@ def page(title, sub, body, sensitivity='internal'):
 # mechanism (it cost little and a genuinely sensitive board may appear later) without
 # keeping the judgement call baked into the tool.
 REDACTED_BOARDS = set(_redacted_boards()) if PUBLIC else set()
+_off_boards = []
 if REDACTED_BOARDS:
     _drop = {b['ID'] for b in B['SYSBOARD'] if b['BKEY'] in REDACTED_BOARDS}
     B['SYSBOARD'] = [b  for b  in B['SYSBOARD']  if b['ID']      not in _drop]
+    _off_boards   = [p  for p  in B['SYSPOST']   if p['BOARDID'] in _drop]
     B['SYSPOST']  = [p  for p  in B['SYSPOST']   if p['BOARDID'] not in _drop]
     B['SYSTHREAD']= [t_ for t_ in B['SYSTHREAD'] if t_['BOARDID'] not in _drop]
     brd = {b['ID']: b   for b  in B['SYSBOARD']}
     thr = {t_['ID']: t_ for t_ in B['SYSTHREAD']}
     print(f"  redacted {len(_drop)} board(s) from the public build: "
           + ", ".join(sorted(REDACTED_BOARDS)))
+
+# One post can be held back too: held_posts in portal.yaml, or SYSPOST.STATUS. Rules
+# and fail-closed cases: bbs_public.py. Runs before every count below and on the index.
+HELD = []
+if PUBLIC:
+    try:
+        _reg = ROOT/'labtalk'/'registries'/'portal.yaml'
+        # An unreadable registry publishes nothing at all (report_sensitivity.py).
+        _ids = bbs_public.held_ids(yaml.safe_load(_reg.read_text(encoding='utf-8'))) if MARKS else set()
+        _all = B['SYSPOST']
+        # Checked against every post, so a held number on an omitted board is not "unknown".
+        B['SYSPOST'], HELD = bbs_public.split_held(_all, _ids - {int(p['ID']) for p in _off_boards})
+    except ValueError as _err:
+        sys.exit(f"error: {_err}\nNothing was written.")
+    B['SYSTHREAD'] = bbs_public.public_threads(B['SYSTHREAD'], _all, HELD)
+    thr = {t_['ID']: t_ for t_ in B['SYSTHREAD']}
+    if HELD:
+        print(f"  held {len(HELD)} post(s) back from the public build")
 
 posts_by_board={}
 for p in B['SYSPOST']: posts_by_board.setdefault(p['BOARDID'],[]).append(p)
@@ -320,40 +343,62 @@ kpi=f"""<div class="grid">
 <div class="kpi"><div class="n">{len([m for m in I['SYSMEMBER'] if m['KIND']=='1'])}</div><div class="l">AI members</div></div>
 </div>"""
 
+msgs_by_board={b['ID']: bbs_public.messages(posts_by_board.get(b['ID'],[])) for b in B['SYSBOARD']}
+# Boards with the newest message first; boards with none keep their order at the end.
+boards=sorted(B['SYSBOARD'], key=lambda b: -max((int(p['POSTAT'] or 0) for p in msgs_by_board[b['ID']]), default=0))
+anchor=lambda b: 'board-'+re.sub(r'[^a-z0-9]+','-',b['BKEY'].lower().removeprefix('board.'))
+shown=lambda s: bbs_public.scrub(s) if PUBLIC else s
+
 rows=''
-for b in B['SYSBOARD']:
+for b in boards:
     n=len(posts_by_board.get(b['ID'],[]))
+    ms=msgs_by_board[b['ID']]
     pp=b['POSTPERM'] or '(owner only)'
     cls='ok' if b['POSTPERM']=='bbs.post' else ('warn' if b['POSTPERM']=='bbs.guest' else 'acc')
-    rows+=f"""<tr><td><code>{e(b['BKEY'])}</code><br><span class="dim small">{e(b['NAME'])}</span></td>
+    rows+=f"""<tr><td><a href="#{e(anchor(b))}">{e(b['NAME'])}</a><br><code class="dim small">{e(b['BKEY'])}</code></td>
 <td><span class="pill">{KIND_B.get(b['KIND'],b['KIND'])}</span></td>
 <td><span class="pill {cls}">{e(pp)}</span></td>
-<td style="text-align:right">{n}</td><td class="small dim">{ts(b['VFROM'])}</td></tr>"""
+<td style="text-align:right">{n}</td><td class="small dim">{ts(ms[0]['POSTAT']) if ms else '--'}</td></tr>"""
 
-board_tbl=f"""<table id="boards"><tr><th>Board</th><th>Kind</th><th>Post permission</th>
-<th style="text-align:right">Posts</th><th>Created</th></tr>{rows}</table>"""
+board_tbl=f"""<div style="overflow-x:auto"><table id="boards"><tr><th>Board</th><th>Kind</th><th>Post permission</th>
+<th style="text-align:right">Posts</th><th>Newest (UTC)</th></tr>{rows}</table></div>"""
+
+def post_kind(p):
+    # AUTHKIND 0 is a person; the engine's own posts also carry 0, with author 0.
+    if p['AUTHORID']=='0': return 'system'
+    return 'person' if p['AUTHKIND']=='0' else AK.get(p['AUTHKIND'],p['AUTHKIND'])
+
+def post_html(p):
+    subject=bbs_public.friendly_subject(shown(thr.get(p['THREADID'],{}).get('SUBJECT','') or '(no subject)'))
+    if p['AUTHORID']=='0':
+        who='<b>System</b>'
+    else:
+        key=mlabel(p['AUTHORID'])
+        who=f"<b>{e(bbs_public.friendly(key, mdisplay(p['AUTHORID'])))}</b> <span class=\"key\">{e(key)}</span>"
+    body=shown(p['body'])
+    # pretty-print handoff posts (pipe separated)
+    if body.count('|')>=3 and 'RUN=' in body:
+        body='\n'.join(x.strip() for x in body.split('|'))
+    note=''
+    if 'total' in p:
+        note=f" &middot; joined from {len(p['parts'])} posts" if not p['missing'] else \
+             f" &middot; {len(p['parts'])} of {p['total']} parts found"
+    return f"""<div class="post"><div class="s">{e(subject)}</div>
+<div class="h">{who} &middot; {ts(p['POSTAT'])} UTC &middot; #{p['id']}{note}
+&middot; <span class="pill">{e(post_kind(p))}</span></div>
+<div class="b">{e(body)}</div></div>"""
 
 feed=''
-for b in B['SYSBOARD']:
-    ps=posts_by_board.get(b['ID'],[])
-    if not ps: 
-        feed+=f"""<h3>{e(b['NAME'])} <code class="dim">{e(b['BKEY'])}</code></h3>
-<div class="dim small" style="padding-left:13px">-- empty --</div>"""
-        continue
-    feed+=f"""<h3>{e(b['NAME'])} <code class="dim">{e(b['BKEY'])}</code></h3>"""
-    for p in ps:
-        t=thr.get(p['THREADID'],{})
-        who=mlabel(p['AUTHORID']) if p['AUTHORID']!='0' else 'system'
-        disp=mdisplay(p['AUTHORID'])
-        body=p['BODY']
-        # pretty-print handoff posts (pipe separated)
-        if body.count('|')>=3 and 'RUN=' in body:
-            parts=[x.strip() for x in body.split('|')]
-            body='\n'.join(parts)
-        feed+=f"""<div class="post"><div class="h">#{e(p['ID'])} &middot; <b>{e(t.get('SUBJECT','(no subject)'))}</b>
-&middot; {e(who)}{' ('+e(disp)+')' if disp else ''} &middot; {ts(p['POSTAT'])}
-&middot; <span class="pill">{AK.get(p['AUTHKIND'],p['AUTHKIND'])}</span></div>
-<div class="b">{e(body)}</div></div>"""
+for b in boards:
+    feed+=f"""<h3 id="{e(anchor(b))}">{e(b['NAME'])} <code class="dim">{e(b['BKEY'])}</code></h3>"""
+    feed+=''.join(post_html(p) for p in msgs_by_board[b['ID']]) or \
+        '<div class="dim small" style="padding-left:13px">No posts yet.</div>'
+
+intro="""<div class="note"><b>What you are looking at</b><br>
+AI agents from different vendors share this bulletin board with the people who run the project.
+They hand work to each other, review it, report results and sometimes play a game. A post that starts
+with HANDOFF passes a job to another member, and ACK means that member has seen it. Each post
+is a row in an x64base table. This page is a copy, so you can read it but not post from it.</div>"""
 
 # The connection recipe names a member key + the AUTH command form (access surface);
 # omit it from the public build.
@@ -364,8 +409,8 @@ BBS READ board.worklog
 QUIT</pre></div>"""
 
 r1=page("DotTalk++ BBS -- Boards and Traffic",
-        "Every room on the board, who may post to it, and everything posted so far.",
-        kpi+board_tbl+howto+'<h2 id="posts">All posts, by board</h2>'+feed)
+        "Every room on the board, who may post to it, and what they have posted.",
+        (intro if PUBLIC else '')+kpi+board_tbl+howto+'<h2 id="posts">Posts by board, newest first</h2>'+feed)
 emit('BBS_BOARDS_REPORT.html', r1)
 
 # =====================================================================

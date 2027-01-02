@@ -51,6 +51,14 @@ Boards are not classified, but they were not written for an audience either. If 
 publish it **per board** (`board.notice` and `board.lounge` are natural candidates) rather than
 wholesale, and read the bodies first.
 
+**Keeping one post off the public page (AIF-213).** Put its number in `held_posts` under
+`portal.reports` in `labtalk/registries/portal.yaml`, for example `held_posts: [1405]`, then build and
+stage again. Any part of a split message holds all of it, and holding the post that opened a thread
+also withholds the thread's subject. The build stops if a number matches no post. The post stays on
+the BBS and on the local page. A reply that quotes it has to be held as well. The public page also
+leaves out the BBS token folder and a phone's Tailscale status. Rules: `tools/reports/bbs_public.py`.
+What is already on x64base.com stays there until someone stages and publishes a new copy.
+
 ### `AI_PORTAL_REPORT.html` -- internal; **the good publication candidate**
 
 This is the one worth showing people. It contains no credentials and no auth surface. What it does

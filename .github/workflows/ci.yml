@@ -114,6 +114,7 @@ jobs:
         run: |
           python -m pip install --quiet "PyYAML==6.0.2"
           python tools/reports/tests/test_report_sensitivity.py
+          python tools/reports/tests/test_bbs_public.py
       # The other checks that read documents. The build's ctest runs the format one as
       # well (dottalkpp_format_spec_drift_test); here it also covers a papers-only PR.
       - name: Generated format documents and the papers-only rule
