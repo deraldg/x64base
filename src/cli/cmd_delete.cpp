@@ -196,6 +196,11 @@ static bool foreign_keys_allow(xbase::DbArea& area, const std::vector<std::uint6
                                dottalk::fkeys::HoldsPtr& holds)
 {
     std::string why;
+    // Beside an interrupted COMMIT no row can be locked; say so, once.
+    if (xbase::locks::interrupted_commit_waits(area, &why)) {
+        cli::cmdout::print_line("DELETE: refused -- " + why + ".");
+        return false;
+    }
     if (dottalk::fkeys::check_delete(area, recnos, holds, why) == dottalk::fkeys::Verdict::Ok) return true;
     cli::cmdout::print_line("DELETE: refused -- " + why + ".");
     return false;

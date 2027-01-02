@@ -22,6 +22,7 @@
 #include "cli/table_state.hpp"
 #include "common/path_state.hpp"
 #include "xbase.hpp"
+#include "xbase_locks.hpp"
 #include "xbase/dbf_create.hpp"
 
 #include <algorithm>
@@ -469,6 +470,69 @@ int main() {
         expect("a V record in a TBJ5 log is refused", t, {"seed", "b", "c"}, true);
     }
 
+    // A value that cannot be used: damaged, for no field, or a NULL where none is
+    // allowed. The row is written whole or not at all, and the log is not thrown away.
+    for (const std::string& bad : std::vector<std::string>{" 1:5Z", " 9:59", " 1:~", " 1:59 2:3Z", " 1:59 9:59"}) {
+        Table t = three();
+        t.log("TBJ6 T\nU 2 1 S" + bad + "\n" + change(3, "Z") + before(t, 2) + before(t, 3) + "C 2\n");
+        t.recover();
+        expect_aside("a changed row with" + bad, t, {"seed", "b", "Z"}, true);
+    }
+    {   // No V record: an older build's log, and a group with two areas on one table.
+        Table t = three();
+        t.log("TBJ4 T\nU 2 1 S 1:59\nU 2 2 S 2:3Z\nD 2 3\n" + change(3, "Z") + "C 4\n");
+        t.recover();
+        expect_aside("the same without V records", t, {"seed", "b", "Z"}, true);
+    }
+    {
+        Table t = table();
+        t.log("TBJ5 T\n" + insert(2, "A") + "I 3 1 S\nU 3 1 S 1:59 2:3Z\nU 1 1 S 1:" + hex("SEED") + "\nB 1\nC 5\n");
+        t.recover();
+        expect_aside("a new row with a damaged value", t, {"SEED"}, true);
+    }
+    {   // Somebody holds row 2: it alone waits, and a later change to row 1 stays.
+        Table t = three();
+        t.log(changes(t));
+        const auto other = xbase::locks::new_owner("other");
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        ++g_cases;
+        if (!xbase::locks::try_lock_path(t.dbf.string() + ".lock.2", other)) { ++g_failures; std::cout << "FAIL  no lock\n"; }
+        t.recover();
+        expect("a row somebody holds waits", t, {"X", "b", "Z"}, true);
+        put(t, 1, "seed");
+        (void)xbase::locks::unlock_path(t.dbf.string() + ".lock.2", other);
+        t.recover();
+        expect("and is written at the next USE, alone", t, {"seed", "Y", "Z"});
+        a.close();
+    }
+    {   // Nobody writes beside a log that waits; one USE could not settle refuses no more.
+        Table t = three();
+        xbase::DbArea a;
+        a.open(t.dbf.string());
+        const auto check = [&](const std::string& what, bool refused) {
+            std::string why;
+            const bool got = !xbase::locks::try_lock_record(a, 1, &why);
+            if (!got) xbase::locks::unlock_record(a, 1);
+            ++g_cases;
+            if (got != refused) { ++g_failures; std::cout << "FAIL  " << what << ": " << why << "\n"; }
+        };
+        check("no log", false);
+        t.log("TBJ6 T\n" + change(1, "X") + before(t, 1));
+        check("a log that was never decided", false);
+        t.log(changes(t));
+        check("a decided one", true);
+        t.recover();
+        check("replayed", false);
+        t.log("TBJ9 T\nC 1\n");
+        check("a newer build's", true);
+        t.recover();
+        check("the same after USE", false);
+        spew(t.dbf.string() + ".tbj2", "TBJ1 T\n" + change(1, "X") + "C 1\n");
+        check("the second writer's log", true);
+        a.close();
+    }
+
     // Controls.
     {
         Table t = table();
@@ -493,6 +557,6 @@ int main() {
     std::error_code ec;
     fs::remove_all(dir, ec);
     std::cout << g_cases << " cases, " << g_failures << " failed\n";
-    if (g_cases != 69) { std::cout << "FAIL: 69 cases were expected\n"; return 1; }
+    if (g_cases != 93) { std::cout << "FAIL: 93 cases were expected\n"; return 1; }
     return g_failures == 0 ? 0 : 1;
 }

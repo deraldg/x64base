@@ -102,12 +102,43 @@ affected; chunked COMMITs, `SQLSEL` and the ODBC driver keep one.
 - `LOCK TABLE` taken before a big job stays the user's: the job no longer turns it into a lock that ends with COMMIT.
 
 A group that commits two work areas on the same table keeps no `V` records, because both may change one record; its log is
-replayed as before.
+replayed without that comparison. Since the repair below, a program that asks for locks cannot change such a table first.
+
+### Three rarer faults (repaired 2027-01-01 PT)
+
+Codex's review of that repair (board.worklog thread 1564, #3447 to #3453) named three more, all reproduced on Linux at
+e071d6cc5 and all silent. Derald: "repair all".
+
+- **A record COMMIT could not read** got no `V` record, so recovery could write over it unchecked. COMMIT now refuses
+  before anything is written: "record N could not be read". The changes stay waiting.
+- **A record is recovered whole or not at all.** A value that was damaged in the log, or that the table no longer takes,
+  used to be skipped, the rest of the record written and the log deleted. Now nothing of that record is written, `USE`
+  says how many were NOT WRITTEN, and the log stays as `<table>.dbf.tbj.conflict`. One bad new record leaves all the new
+  records of that log out, because their numbers depend on each other.
+- **No writes until `USE`.** A record that another program changed and changed back (`DELETE` then `RECALL`, or a field
+  set to its old value) looks untouched, so no comparison can protect it. After such a crash every new lock on the
+  table is refused: "a COMMIT on this table was interrupted and has to be finished first: open the table again with USE".
+  Any program's `USE` finishes the COMMIT, and then writes work again everywhere. Reading is never refused.
+  `xbase::locks::interrupted_commit_waits` asks after the lock is taken, and gives the lock back when it refuses. A
+  program in COMMIT holds the locks of all its records until its log is gone, so locks held since before the crash stay good.
+
+A program with waiting changes keeps them when its COMMIT is refused. If no other program opens the table, it can do so
+itself in a second work area: `SELECT 2`, `USE <table> AGAIN`, `SELECT 1`, `COMMIT`.
+
+A record somebody holds while `USE` recovers still waits for the next `USE`; the log is rewritten to name only such
+records, and until then new locks are refused in programs that did not open the table since. For a program that did,
+such a record is protected only by the `V` comparison.
+
+Cost, cloud Linux, a table of 1,003 records, medians of eleven, e071d6cc5 against this change: 500 single `REPLACE`
+217.0 -> 215.7 ms; 500 `APPEND` 176.6 -> 174.6 ms; 200 `DELETE` and `RECALL` pairs 96.5 -> 98.4 ms; `REPLACE ALL`
+211.1 -> 212.5 ms; 500 `REPLACE` under TABLE ON 121.0 -> 119.8 ms; 50 `REPLACE` and `COMMIT` 33.4 -> 33.6 ms; 50 SQL
+`UPDATE` 423.9 -> 431.1 ms. All within 2%. Not timed on Windows, where looking for a file costs more.
 
 ## What stays open
 
 - Editors that `set()` a field and call `writeCurrent()` themselves do not wait for these locks. The check at COMMIT
   catches a change they made.
+- After a crash, an older program, or an editor that writes without a lock, can still change the table before `USE`.
 - An older program takes no lock under TABLE ON. Beside it, the check at COMMIT protects only the newer one.
 - A program that stands still with waiting changes keeps its records locked. The refusal names it; nothing times out.
 
@@ -152,4 +183,5 @@ TABLE ON. All hold; the program before this change fails 10. Since 2026-12-31 PT
 work areas and lost lock files, and the program before that repair fails all 10. The 8 after them
 (51 cases) are for lost locks at COMMIT and borrowed table locks; the program before them fails 7, and the eighth
 checks that a borrow does not keep the table locked. Since 2026-12-31 PT 54 cases: `LOCK TABLE` before a big job, and a
-COMMIT killed halfway. `src/tests/test_journal_insert_once.cpp` has 35 new checks of the replay itself.
+COMMIT killed halfway. `src/tests/test_journal_insert_once.cpp` has 35 new checks of the replay itself. Since 2027-01-01 PT 55 cases and 93 checks: no writes until `USE`, waiting changes
+kept, unreadable and damaged values. The program before that repair fails the two new cases.

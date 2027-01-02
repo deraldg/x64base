@@ -80,7 +80,8 @@ struct TableFence {
         if (!xbase::locks::try_lock_table(value, &error)) {
             if (borrowed || !beside_waiting_rows) { ready = false; return; }
             if (!xbase::locks::try_lock_table_commit_fence(value, me, &error)) { ready = false; return; }
-            if (!xbase::locks::try_mark_commit_pending(value, me, &error)) {
+            if (xbase::locks::interrupted_commit_waits(value, &error) ||
+                !xbase::locks::try_mark_commit_pending(value, me, &error)) {
                 std::string ignored;
                 (void)xbase::locks::unlock_table(value, me, &ignored);
                 ready = false;

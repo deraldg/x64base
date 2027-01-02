@@ -894,6 +894,12 @@ struct AreaCommitContext {
     std::vector<dottalk::keys::KeyChange> key_changes;
 };
 
+// Recovery could not tell who wrote such a row last, so nothing is written.
+static std::string unread_row(std::uint64_t recno)
+{
+    return "record " + std::to_string(recno) + " could not be read";
+}
+
 // The phase-1 fence choice, shared by prepare and by each chunk boundary:
 // an update-only commit of 2+ rows tries the table lock and falls back to
 // per-row record locks when another session holds anything (DQ-0073).
@@ -1046,6 +1052,14 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
         dottalk::table::set_dirty(area0, true);
         commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitRefusedKept, {{"detail", why}});
         return {CommitStatus::PartialRecordFailure, 0, 1};
+    }
+
+    // A lock just taken was refused already beside an interrupted COMMIT. One
+    // held since before it was not, and recovery may move the table's end.
+    if (std::string why; !ctx.insert_lock->acquired_here && xbase::locks::interrupted_commit_waits(A, &why)) {
+        dottalk::table::set_dirty(area0, true);
+        commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitRefusedKept, {{"detail", why}});
+        return {CommitStatus::RefusedByConflict, 0, 0};
     }
 
     ctx.restore.emplace(A);
@@ -1896,7 +1910,14 @@ static CommitResult commit_one_area(xbase::DbArea& A,
     // Write-ahead: durably fsync the redo log + COMMIT marker BEFORE applying the
     // buffered changes to the DBF. If the durable sync fails, abort the commit and
     // keep the buffer intact (RamOnly mode returns true and is unaffected).
-    if (!dottalk::table::journal_note_rows_before(A, area0) || !note_insert_base(ctx) ||
+    std::uint64_t unread = 0;
+    const bool checked = dottalk::table::journal_note_rows_before(A, area0, &unread);
+    if (unread != 0) {
+        dottalk::table::set_dirty(area0, true);
+        commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitRefusedKept, {{"detail", unread_row(unread)}});
+        return {CommitStatus::FinalizeFailure, 0, 1};
+    }
+    if (!checked || !note_insert_base(ctx) ||
         !dottalk::table::journal_begin_commit(area0)) {
         dottalk::table::set_dirty(area0, true);
         commit_msg(
@@ -2018,11 +2039,13 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     if (live.size() == 1) {
         const std::size_t i = live.front();
         test_crash_point("prepare");
-        if (!dottalk::table::journal_note_rows_before(*ctxs[i].A, ctxs[i].area0) || !note_insert_base(ctxs[i]) ||
+        std::uint64_t unread = 0;
+        if (!dottalk::table::journal_note_rows_before(*ctxs[i].A, ctxs[i].area0, &unread) || !note_insert_base(ctxs[i]) ||
             !dottalk::table::journal_begin_commit(ctxs[i].area0)) {
             dottalk::table::journal_note_rollback(ctxs[i].area0);
             dottalk::table::set_dirty(ctxs[i].area0, true);
             out.error = cli::coreout::message_text(dottalk::helpdata::MessageId::GroupCommitMarker);
+            if (unread != 0) out.error += " (" + unread_row(unread) + ")";
             return out;
         }
         // The log now replays at the next USE if apply fails; teardown must
@@ -2058,6 +2081,7 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     // ---- PASS 2: N durable prepares, still N nothings ---------------------
     std::size_t prepared_through = 0;
     bool all_prepared = true;
+    std::uint64_t unread = 0;
     for (const std::size_t i : live) {
         // Two areas on one file: this one's new rows follow the earlier one's.
         std::uint64_t ahead = 0;
@@ -2071,7 +2095,7 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
         }
         // Two areas on one file may change the same row, one after the other:
         // what it held before is then no test, and recovery replays both.
-        if ((!shared_file && !dottalk::table::journal_note_rows_before(*ctxs[i].A, ctxs[i].area0)) ||
+        if ((!shared_file && !dottalk::table::journal_note_rows_before(*ctxs[i].A, ctxs[i].area0, &unread)) ||
             !note_insert_base(ctxs[i], ahead) || !dottalk::table::journal_begin_prepare(
                 ctxs[i].area0, key, static_cast<int>(live.size()))) {
             all_prepared = false;
@@ -2115,6 +2139,7 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
             dottalk::table::set_dirty(ctxs[live[n]].area0, true);
         }
         out.error = cli::coreout::message_text(dottalk::helpdata::MessageId::GroupCommitPassTwo);
+        if (unread != 0) out.error += " (" + unread_row(unread) + ")";
         return out;
     }
 

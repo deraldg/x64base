@@ -315,6 +315,21 @@ UserLockRelease release_user_locks(DbArea& a, bool keep_table = false);
 void          set_write_wait_ms(std::uint32_t ms);
 std::uint32_t write_wait_ms();
 
+// A PROGRAM KILLED IN THE MIDDLE OF A COMMIT (owner, 2027-01-01 PT). Its log,
+// <table>.tbj, holds changes that are decided and may not all be in the table.
+// Until USE has replayed it, no new lock for a write is given on that table:
+// a row written now would be replayed over, or not, and the log cannot tell.
+// Locks already held stay good; no row under them can be in that log.
+//
+// The probe answers for a table with a log beside it: true, and why, when the
+// writer must be refused. table_state.cpp installs it; without one (a tool that
+// links no journal) nothing is refused. interrupted_commit_waits() scans the
+// table's directory; try_lock_record and try_lock_table use the scan they make
+// anyway.
+using InterruptedCommitProbe = bool (*)(const std::string& dbf_path, std::string& why);
+void set_interrupted_commit_probe(InterruptedCommitProbe probe);
+bool interrupted_commit_waits(const DbArea& a, std::string* err = nullptr);
+
 // -------- Row-lock escalation (record locks R5, owner 2026-12-21 PT) ------------
 // A SQLSEL transaction whose staged-row locks on one table would reach this
 // many rows takes the table's write intent instead (WM-6) and drops its row

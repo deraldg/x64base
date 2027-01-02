@@ -386,7 +386,8 @@ bool journal_note_insert_base(int area0, std::uint64_t base_rows);
 // something else changed after the crash keeps that change. Call it with the rows
 // locked and checked, just before the C or P marker. Moves the cursor. No-op
 // (true) unless RamJournal is active.
-bool journal_note_rows_before(xbase::DbArea& area, int area0);
+// False too when a row cannot be read (`unread` names it): the COMMIT must stop.
+bool journal_note_rows_before(xbase::DbArea& area, int area0, std::uint64_t* unread = nullptr);
 // COMMIT stopped short: of everything logged so far, only the rows still in the
 // buffer wait (a W record, synced). The caller has synced the table first.
 bool journal_note_waiting(int area0);
@@ -505,6 +506,7 @@ struct RecoverStats {
     int  skipped = 0;   // redo records the replay could not place
     int  chunk_skipped = 0;   // redo records a K or W record covers: already in the table
     int  conflicts = 0;   // rows something else has changed since: left as they are
+    int  unusable = 0;   // rows with a value this table cannot take: nothing of them was written
     std::string set_aside;   // where a log with such rows went
     std::uint64_t chunk_done_recno = 0;   // highest last-recno of a K record
     bool log_kept = false;
