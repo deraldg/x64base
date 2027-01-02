@@ -440,6 +440,84 @@ int main(int argc, char** argv) {
             fs::remove(aside, ec);
         }
 
+        // G3c: the same race at the table lock, seen by a writer's shared intent
+        // (foreign_table_lock_refuses_writer). A table lock released between the
+        // look and the read is no lock: the writer is granted, never refused as
+        // an unreadable owner. The race must still both grant and refuse.
+        {
+            const fs::path aside = dir / "churn.tmp";
+            std::atomic<bool> stop{false};
+            std::thread owner([&] {
+                for (int n = 0; !stop; ++n) {
+                    std::error_code e2;
+                    write_live_foreign_lock(aside);
+                    fs::rename(aside, table_lock, e2);
+                    if (n % 8 == 3) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                    fs::remove(table_lock, e2);
+                    if (n % 8 == 7) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                }
+            });
+            int unreadable = 0, granted = 0, refused = 0;
+            const auto start = std::chrono::steady_clock::now();
+            const auto past = [&](int seconds) { return std::chrono::steady_clock::now() - start > std::chrono::seconds(seconds); };
+            while (!unreadable && !past(20) && !(past(2) && granted > 0 && refused > 0)) {
+                error.clear();
+                if (xbase::locks::try_lock_table_writer(area, me, &error)) {
+                    ++granted;
+                    std::string ignored;
+                    xbase::locks::unlock_table_writer(area, me, &ignored);
+                } else if (error.find("unreadable") != std::string::npos) ++unreadable;
+                else ++refused;
+            }
+            stop = true;
+            owner.join();
+            ok &= require(unreadable == 0, "G3c a released table lock was reported as unreadable: " + error);
+            ok &= require(granted > 0 && refused > 0, "G3c the race did not happen (" + std::to_string(granted) +
+                                                     " granted, " + std::to_string(refused) + " refused)");
+            fs::remove(table_lock, ec);
+            fs::remove(aside, ec);
+        }
+
+        // G3d: the same race at the table lock, seen by a staged row
+        // (try_lock_record_staged's table_state). A table lock released between
+        // the look and the read is no lock: the row is staged, never refused as
+        // an unreadable owner. The race must still both grant and refuse.
+        {
+            const fs::path aside = dir / "churn.tmp";
+            std::atomic<bool> stop{false};
+            std::thread owner([&] {
+                for (int n = 0; !stop; ++n) {
+                    std::error_code e2;
+                    write_live_foreign_lock(aside);
+                    fs::rename(aside, table_lock, e2);
+                    if (n % 8 == 3) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                    fs::remove(table_lock, e2);
+                    if (n % 8 == 7) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                }
+            });
+            int unreadable = 0, granted = 0, refused = 0;
+            const auto start = std::chrono::steady_clock::now();
+            const auto past = [&](int seconds) { return std::chrono::steady_clock::now() - start > std::chrono::seconds(seconds); };
+            while (!unreadable && !past(20) && !(past(2) && granted > 0 && refused > 0)) {
+                error.clear();
+                const auto r = xbase::locks::try_lock_record_staged(area, 1, me, &error);
+                if (r == xbase::locks::StageLockResult::Locked) {
+                    ++granted;
+                    std::string ignored;
+                    xbase::locks::unlock_record_staged(area, 1, me, &ignored);
+                } else if (error.find("unreadable") != std::string::npos) ++unreadable;
+                else ++refused;
+            }
+            stop = true;
+            owner.join();
+            ok &= require(unreadable == 0, "G3d a released table lock was reported as unreadable: " + error);
+            ok &= require(granted > 0 && refused > 0, "G3d the race did not happen (" + std::to_string(granted) +
+                                                     " granted, " + std::to_string(refused) + " refused)");
+            fs::remove(table_lock, ec);
+            fs::remove(record_lock, ec);
+            fs::remove(aside, ec);
+        }
+
         // G4: the reverse order is protected too. A record writer cannot enter
         // beneath a live foreign table fence and must leave no record sidecar.
         ok &= require(write_live_foreign_lock(table_lock),
