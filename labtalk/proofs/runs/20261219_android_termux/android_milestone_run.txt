@@ -1,0 +1,74 @@
+# x64base / DotTalk++ on Android (Termux) -- run log
+captured: 2026-12-20T06:00:53Z
+
+## source
+branch: claude/termux-device-fixes
+commit: 81ec19bf74fe63a63802fef8ff6a42a7be38ac4b
+status: 0 tracked files modified
+
+## device
+model: samsung SM-S918U1 (dm3q)
+android: 17 (SDK 37)
+kernel/arch: 5.15.197-android13-8-34343818-abS918U1UES8GZK4 aarch64
+termux: 0.118.3
+clang: clang version 21.1.8
+cmake: cmake version 4.5.2
+deps: lmdb 1.0.4, libsodium 1.0.22, nlohmann-json 3.12.0-1, sqlite 3.55.0
+
+## build (cmake --build --preset termux-core)
+FAILED: [code=1] x64base_sqld 
+BUILD_EXIT=1  (only x64base_sqld; it links xindex, absent under INDEX_MODE=NONE -- see PR 597)
+dottalkpp: 16097032 bytes, Dec 19 21:59
+sha256: a87366c6ea23b4f89e9697e9f481cf4fb4e2d2aa764fc708d0c854f411c96909
+
+## ctest -j4 --timeout 180
+66/69 Test  #4: sqld_smoke ....................................***Not Run   0.00 sec
+96% tests passed, 3 tests failed out of 69
+	  4 - sqld_smoke (Not Run)
+	 26 - dottalkpp_demo_erp_tour (Failed)                  demo
+	 59 - dottalkpp_journal_version_gate_test (Failed)
+CTEST_EXIT=8
+
+## smoke (dottalkpp launcher, ~/dottalkpp runtime)
+INIT: Paths
+  BIN        : /data/data/com.termux/files/home/dottalkpp/bin
+  DATA       : /data/data/com.termux/files/home/dottalkpp/data
+  DBF        : /data/data/com.termux/files/home/dottalkpp/data/dbf
+  INDEXES    : /data/data/com.termux/files/home/dottalkpp/data/indexes
+  LMDB       : /data/data/com.termux/files/home/dottalkpp/data/lmdb
+  WORKSPACES : /data/data/com.termux/files/home/dottalkpp/data/workspaces
+  SCHEMAS    : /data/data/com.termux/files/home/dottalkpp/data/schemas
+  PROJECTS   : /data/data/com.termux/files/home/dottalkpp/data/projects
+  SCRIPTS    : /data/data/com.termux/files/home/dottalkpp/data/scripts
+  TESTS      : /data/data/com.termux/files/home/dottalkpp/data/tests
+  HELP       : /data/data/com.termux/files/home/dottalkpp/data/help
+  LOGS       : /data/data/com.termux/files/home/dottalkpp/data/logs
+  SYS        : /data/data/com.termux/files/home/dottalkpp/data/sys
+  TMP        : /data/data/com.termux/files/home/dottalkpp/data/tmp
+INIT: processing system .ini /data/data/com.termux/files/home/dottalkpp/bin/dottalkpp.ini
+INIT: processing user .ini /data/data/com.termux/files/home/dottalkpp/bin/init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. dottalk++ beta 1.e, 81ec19bf  (Dec 19 2026 22:00:53)
+DotTalk++ build Dec 19 2026 22:00:53
+. Created /data/data/com.termux/files/home/dottalkpp/data/dbf/MILESTONE.dbf [MSDOS/DBASE]
+Opened /data/data/com.termux/files/home/dottalkpp/data/dbf/MILESTONE.dbf with 0 records.
+. USE: 'MILESTONE.dbf' is already open in current area 0.
+. . . .       WHAT                                     N     
+     1 x64base runs on Android                  1     
+1 record(s) listed (limit 20). Use LIST ALL to show more.
+Cursor: Area 0 of 0 ... 511  Physical Recno 1, Logical Row 1
+. Closed.
+. Opened MILESTONE (v32) : Record count 1
+Valid Index/Indices   : none (table-only build)
+. 1
+. SHUTDOWN: processing /data/data/com.termux/files/home/dottalkpp/bin/shutdown.ini
+
+## merged
+PR 597 merged into development as e5e474b2ed28468de81801293b2054b95265b078 (2026-12-20); 81ec19bf is its second parent. Phone ~/x64base now on development at that commit.
