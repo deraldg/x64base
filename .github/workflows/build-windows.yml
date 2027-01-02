@@ -222,6 +222,10 @@ jobs:
 
       - name: Test (ctest)
         shell: cmd
+        # Many small files: the folder on the work disk is much faster than the one on C:.
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: ctest --test-dir %BUILD_DIR% -C %CONFIG% --output-on-failure
 
       # After the tests, because one of them compiles the ODBC driver. A failed test
