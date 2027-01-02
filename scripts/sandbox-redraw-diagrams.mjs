@@ -23,6 +23,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // Tried and left as Mermaid for now, because the result was no easier to read: the level 2
 // promotion DFD, the AI portal DFD, the campus relationship map and the public sites connection.
 export const REDRAW = {
+  "help-message-selfdoc-context-dfd": ["help_message_selfdoc_context_dfd_v1.mmd", 3],
   "help-message-selfdoc-level1-dfd": ["help_message_selfdoc_level1_dfd_v1.mmd", 3, { layering: "LONGEST_PATH" }],
   "help-message-selfdoc-level2-runtime-dfd": ["help_message_selfdoc_level2_runtime_dfd_v1.mmd", 3, { wrapAt: 16, edgeWrap: 14, layering: "NETWORK_SIMPLEX" }],
   "database-ecology-schema-catalog": ["database_ecology_schema_catalog_v1.mmd", 3, { wrapAt: 19, layering: "NETWORK_SIMPLEX" }],

@@ -1,0 +1,8 @@
+%% The smallest useful DFD: one query on the sample college at try.x64base.ai/students/sql.
+flowchart LR
+  you["You"]
+  p1(("1<br/>Run the query"))
+  d1[["D1 STUDENTS"]]
+  you -->|"question"| p1
+  d1 -->|"student records"| p1
+  p1 -->|"rows"| you
