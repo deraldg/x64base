@@ -288,7 +288,7 @@ def step2(run: Run):
             free.bind(("127.0.0.1", 0))
             return free.getsockname()[1]
 
-    def server(good):
+    def server(good, before_the_end=None):
         if not run.sqld:
             raise NoVerdict("name the SQL server with --sqld")
         dbf = run.home / "served"
@@ -312,6 +312,11 @@ def step2(run: Run):
             c.sendall(frame(b"A", text(CLIENT) + text(token if good else words["BAD"])))
             if (a := answer()) != (b"a" if good else b"e"):
                 raise NoVerdict(f"the SQL server answered {a!r} to {'the right' if good else 'a wrong'} token")
+            if before_the_end:
+                before_the_end()
+                c.shutdown(socket.SHUT_WR)
+                answers.read()          # until the server closes: it has logged the end by then
+                return True
         return seen(n, "SIGN_IN", "OK" if good else "FAILED", MEMBER=CLIENT, PROGRAM="x64base_sqld", ADDRESS="127.0.0.1")
 
     def board(good):
@@ -370,24 +375,54 @@ def step2(run: Run):
             return found
         return (audit / "SYSEVENT.dbf").is_file() and shape(audit) == shape(folder)
 
-    def no_log_still_lets_in():
-        """Choice D: a log that cannot be written keeps nobody out, and says so."""
+    @contextmanager
+    def no_log():
+        """A file where the log's folder should be: nothing can be written there, whoever runs this."""
         aside = audit.with_name("audit.aside")
         if audit.is_dir():
             audit.rename(aside)
         audit.parent.mkdir(parents=True, exist_ok=True)
         audit.write_text("a file where the folder should be", encoding="ascii")
         try:
-            s = at_home()
-            said = "\n".join(s.run(owner_in[0]))
-            s.close()
+            yield
         finally:
             audit.unlink()
             if aside.is_dir():
                 aside.rename(audit)
+
+    def no_log_still_lets_in():
+        """Choice D: a log that cannot be written keeps nobody out, and says so."""
+        with no_log():
+            s = at_home()
+            said = "\n".join(s.run(owner_in[0]))
+            s.close()
         if owner_in[1] not in said:
             raise NoVerdict("the right password was refused:\n" + said)
         return "audit log" in said.lower()
+
+    def no_log_told_by_any_command():
+        """Not only USER is refused things. The command that lost its row is the one that says so, once."""
+        s = at_home()
+        with no_log():
+            said = "\n".join(s.run("BANG echo audit_arm"))
+            again = "\n".join(s.run("ECHO later"))
+        s.close()
+        if "audit_arm" in [line.strip() for line in said.splitlines()]:
+            raise NoVerdict("the command was not refused:\n" + said)
+        return "audit log" in said.lower() and "audit log" not in again.lower()
+
+    def no_log_told_by_the_sql_server():
+        """The log breaks while somebody is connected: the sign-out cannot be written, and the server's own log says so."""
+        logged = run.home / "sqld.log"
+        had = logged.read_text(encoding="utf-8").count("audit_log_fail") if logged.is_file() else 0
+        with no_log():
+            pass                    # the folder can be moved at all
+        broken = no_log()
+        try:
+            server(True, before_the_end=broken.__enter__)
+        finally:
+            broken.__exit__(None, None, None)
+        return logged.read_text(encoding="utf-8").count("audit_log_fail") == had + 1
 
     def no_secret():
         """Asked last. Without a log there is nothing to look through, so that is no pass."""
@@ -411,7 +446,9 @@ def step2(run: Run):
     yield "E14_eight_at_once", all_at_once
     yield "E15_made_as_the_layout_says", as_the_layout_says
     yield "E16_no_log_lets_in_with_a_warning", no_log_still_lets_in
-    yield "E17_no_secret_in_the_log", no_secret
+    yield "E17_no_log_told_by_any_command", no_log_told_by_any_command
+    yield "E18_no_log_told_by_the_sql_server", no_log_told_by_the_sql_server
+    yield "E19_no_secret_in_the_log", no_secret
 
 
 # ---------------------------------------------------------------- steps 3 and 4: Cascade
@@ -702,7 +739,7 @@ def self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     ap.add_argument("--exe", help="the dottalkpp to test")
-    ap.add_argument("--sqld", help="the x64base_sqld to test; without it its two arms have no verdict")
+    ap.add_argument("--sqld", help="the x64base_sqld to test; without it its three arms have no verdict")
     ap.add_argument("--bbsd", help="the dottalk_bbsd to test; without it its two arms have no verdict")
     ap.add_argument("--step", type=int, choices=tuple(STEPS), action="append", help="only this step (may repeat)")
     ap.add_argument("--self-test", action="store_true")

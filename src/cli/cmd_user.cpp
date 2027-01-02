@@ -1124,15 +1124,14 @@ void user_can(const InMemoryIdentityStore& s, const std::string& perm_key, const
 
 } // namespace
 
+void tell_lost_audit_log()
+{
+    if (const std::string why = audit::take_problem(); !why.empty())
+        std::cout << user_text(MessageId::UserResult, {{"command", "LOG"}, {"detail", "the audit log could not be written: " + why}});
+}
+
 void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
 {
-    // A log that cannot be written stops nothing, and is not kept quiet either.
-    struct Tell {
-        ~Tell() {
-            if (const std::string why = audit::take_problem(); !why.empty())
-                std::cout << user_text(MessageId::UserResult, {{"command", "LOG"}, {"detail", "the audit log could not be written: " + why}});
-        }
-    } tell;
     const InMemoryIdentityStore& s = identity_store();
 
     std::string sub;

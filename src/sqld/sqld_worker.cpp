@@ -342,6 +342,9 @@ private:
         if (!detail.empty()) f += " " + detail;
         log_line(cfg_, f);
     }
+    void log_lost() {   // an audit log that cannot be written stops nothing, and is not kept quiet either
+        if (const std::string why = dottalk::identity::audit::take_problem(); !why.empty()) log("audit_log_fail", "reason=\"" + why + "\"");
+    }
     bool send_error(std::uint32_t stmt, const std::string& state, const std::string& msg, const std::string& detail = {}) {
         xwp::Error e; e.stmt_id = stmt; e.state = state; e.message = msg; e.detail = detail;
         return net::send_message(s_, e);
@@ -423,6 +426,7 @@ int Conversation::run() {
     hard_stop_.reset();
     watch_ = nullptr;
     dottalk::identity::logout();
+    log_lost();
     log("disconnect", "statements=" + std::to_string(statements_));
     return r;
 }
@@ -532,9 +536,6 @@ int Conversation::handshake() {
         return kExitAuthFailed;
     };
     audit::set_address(opt_.peer);
-    const auto log_lost = [&] {
-        if (const std::string why = audit::take_problem(); !why.empty()) log("audit_log_fail", "reason=\"" + why + "\"");
-    };
     const CredentialCheck chk = verify_member_credential(auth.member, auth.token, LoginChannel::Socket);
     if (!chk.ok) {
         audit::told("SIGN_IN", "", "sign-in", AdminResult::fail(chk.reason), auth.member);
@@ -822,6 +823,7 @@ bool Conversation::on_dml(const xwp::Query& q, const std::string& verb,
         using namespace dottalk::identity;
         identity_refresh_clock();
         const Decision d = agent_permitted("data.sql.write");
+        log_lost();
         if (!d.allowed()) {
             log("write_denied", "reason=\"" + d.reason + "\"");
             return refuse_stmt("42501", "Member " + member_ + " does not hold data.sql.write");

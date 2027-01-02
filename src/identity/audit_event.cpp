@@ -191,7 +191,7 @@ void append(const Event& e) {
         a.close();
         return;
     }
-    throw std::runtime_error("SYSEVENT is locked (" + busy + ")");
+    throw std::runtime_error("SYSEVENT could not be locked for a new row (" + busy + ")");
 }
 
 } // namespace

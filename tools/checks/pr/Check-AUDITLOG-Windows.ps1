@@ -1,6 +1,6 @@
 # Windows check for the audit log (steps 1 and 2, docs/maintenance/X64_AUDIT_LOG_V1.md).
 # Builds dottalkpp, the SQL server and the BBS in the existing D:\code\ccode build (Release),
-# then runs audit_log_arms.py (its self-test and its 50 arms: 19 green, the others
+# then runs audit_log_arms.py (its self-test and its 52 arms: 21 green, the others
 # missing until their steps are built) and prints what a log would cost here.
 # All of it works in %TEMP%. None of your data is opened for writing, and the house
 # member list is not used. The two servers on this machine keep running; only an
@@ -47,7 +47,7 @@ try {
 
     $runs = [ordered]@{
         'The tests can turn green and red' = @('tools\checks\audit_log_arms.py', '--self-test')
-        'The 50 arms are as recorded'      = @('tools\checks\audit_log_arms.py', '--exe', $exe, '--sqld', $sqld, '--bbsd', $bbsd)
+        'The 52 arms are as recorded'      = @('tools\checks\audit_log_arms.py', '--exe', $exe, '--sqld', $sqld, '--bbsd', $bbsd)
         'What a log would cost'            = @('tools\bench\audit_log_cost.py', '--exe', $exe)
     }
     foreach ($k in $runs.Keys) {

@@ -69,8 +69,9 @@ Who acted, for whom, the computer's own account, the computer, the address of a 
 connection, the program and the time in UTC are in the same row. No password, token or setup code
 is. `USER ENFORCE` only asks, and a command that changed nothing did nothing, so neither is logged.
 
-**If the log cannot be written, nothing stops** (choice D). The prompt says once `USER LOG: the
-audit log could not be written` and why; the servers write it in their own logs.
+**If the log cannot be written, nothing stops** (choice D). The command that lost its
+row ends with `USER LOG: the audit log could not be written` and why, whichever command it was. The
+servers write the same in their own logs (`audit_log_fail` in the SQL server's), also at sign-out.
 
 To read it: `USE` the table in that folder, or ask it with `SQLSEL`. It has no screen until step 7.
 
@@ -80,10 +81,12 @@ What it does not do:
 - A write refused by a protected table is not logged. That refusal is in the engine core (step 6).
 - While the BBS pauses a name after too many tries, the pause is one row and not each further try.
 - The ODBC driver opens tables without a sign-in, so there is none to log.
-- Whoever may write files in that folder can change the log or remove it, until step 5.
+- Whoever may write files in that folder can change the log or remove it, until step 5. An
+  owner can already ask for a permission with `USER TABLE PROTECT` (DEV-28, section 3.2); the log
+  goes on being written. Nothing protects it unless somebody does that.
 - Anybody who can open the folder can read it. Failed names are logged as they were typed, so a
   password typed in place of a name is in the log.
-- It grows by about 770 bytes a row, and nothing shortens it.
+- It grows by about 770 bytes a row, and nothing shortens it. Files over 2 GB were not tested.
 
 Cost, measured 2027-01-01 PT on a cloud machine: a sign-in took 60.3 ms with the log and 58.5 ms
 without, a sign-out 0.7 and 0.3 ms. Nearly all of a sign-in is the check of the password.
@@ -105,12 +108,12 @@ was found.
     python tools/checks/audit_log_arms.py --exe <dottalkpp> --sqld <x64base_sqld> --bbsd <dottalk_bbsd>
     python tools/checks/audit_log_arms.py --self-test
 
-50 arms, each of which does the thing for real in a temporary folder and then looks for the log:
+52 arms, each of which does the thing for real in a temporary folder and then looks for the log:
 
 | Step | Arms | Today |
 |---|---|---|
 | 1 layouts | 2 | green |
-| 2 sign-ins, refusals, passwords, rights | 17 | green |
+| 2 sign-ins, refusals, passwords, rights | 19 | green |
 | 3 Cascade keeps old and new values | 1 | missing |
 | 4 an invoice printed again is the one sent | 1 | missing |
 | 5 add-only tables and seals | 8 | missing |

@@ -181,7 +181,7 @@ says who, as whom, when (UTC), from which computer and program, and whether it w
 holds a password, token or setup code. The prompt, the SQL server, the BBS and `pydottalk` write
 it through the same functions (`src/identity/audit_event.cpp`).
 
-If it cannot be written, nobody is kept out: the program says so once and goes on. What it does not
+If it cannot be written, nobody is kept out: the command says so when it ends, and goes on. What it does not
 log yet, and who can still change it, is in `docs/maintenance/X64_AUDIT_LOG_V1.md`, section 4.
 
 ## 4. SECURITY is a separate compatibility surface
