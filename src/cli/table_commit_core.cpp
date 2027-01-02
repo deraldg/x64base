@@ -507,6 +507,8 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     const bool inserting = (agg.flags & dottalk::table::CHANGE_INSERT) != 0 && landed_at == 0;
     bool appended_now = false;
     std::uint64_t rn = 0;
+    xbase::DbArea::OneAnswer may_write(A, table_lock_held);   // the trigger below asks again
+    if (!may_write.ok) return false;
     // Decided BEFORE the append: the counter is only trusted when the table
     // is exactly as this commit's previous row left it.
     const bool counter_ready = kc && kc->primed && !kc->off &&
@@ -694,6 +696,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     // EXPLICIT, and the position is the contract -- see RecordLockGuard above.
     // The AFTER trigger below must run with this lock already gone.
     rec_lock.release();
+    may_write.done();
 
     // AIF-087 M3: THE AFTER PHASE FIRES HERE -- per record, once that record's
     // apply has succeeded, and AFTER THE RECORD LOCK IS RELEASED.
@@ -1008,7 +1011,8 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
 
     // A table that asks for a permission (AIF-045) is refused here, before anything durable
     // decides: after the journal's marker the refusal would leave a commit that cannot finish.
-    if (!A.mayWriteNow() && A.protectRule().on) {
+    // So is one that cannot be asked now.
+    if (!A.mayWriteNow() && (!A.openedReadOnly() || A.protectRule().on)) {
         ctx.rule_refusal = A.readOnlyReason();
         dottalk::table::set_dirty(area0, true);
         commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitRefusedKept, {{"detail", ctx.rule_refusal}});

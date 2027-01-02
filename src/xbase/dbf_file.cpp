@@ -797,7 +797,7 @@ void DbArea::bumpWriteGeneration_() {
 // the area's own stream, as the write generation is. A header that cannot be read allows nothing.
 bool DbArea::mayWriteNow() noexcept {
     if (_read_only) return false;
-    if (_dbf_version_byte == DBF_VERSION_64 && isOpen()) {
+    if (_dbf_version_byte == DBF_VERSION_64 && isOpen() && !_rule_asked) {
         try {
             constexpr std::size_t from = sizeof(VfpHeader) + offsetof(LargeHeaderExtension, table_flags);
             unsigned char h[sizeof(VfpHeader) + sizeof(LargeHeaderExtension)] = {};
@@ -807,9 +807,11 @@ bool DbArea::mayWriteNow() noexcept {
             io().read(reinterpret_cast<char*>(h + from), static_cast<std::streamsize>(sizeof(h) - from));
             const bool whole = static_cast<bool>(io());
             io().clear();
+            _rule_read = whole;
             if (!whole) return false;
             _protect = protect::in_header(h, sizeof(h));
         } catch (...) {
+            _rule_read = false;
             return false;
         }
     }
