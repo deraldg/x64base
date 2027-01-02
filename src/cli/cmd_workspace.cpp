@@ -631,6 +631,7 @@
 #include "xindex/index_engine.hpp"
 #endif
 #include "cli/dirty_prompt.hpp"
+#include "cli/quiet_output.hpp"
 #include "cli/order_state.hpp"
 #include "cli/path_resolver.hpp"
 #include "cli/table_index_locate.hpp"
@@ -1348,7 +1349,8 @@ struct OpenResult {
 // not fall back to raw memo pointer display after WORKSPACE OPEN/LOAD.
 static bool workspace_area_has_memo_fields(xbase::DbArea& A) {
     for (const auto& f : A.fields()) {
-        if (f.type == 'M' || f.type == 'm') return true;
+        // A BLOB (W) lives in the same object store, as USE knows.
+        if (xbase::type_uses_object_store(f.type, A.versionByte() == xbase::DBF_VERSION_64)) return true;
     }
     return false;
 }
@@ -4117,17 +4119,19 @@ static bool delete_durable_workspace(const std::string& name,
     return ok;
 }
 
-static void save_to_memo(const std::string& name, int version,
+// True when the row and its payload are stored and read back the same.
+static bool save_to_memo(const std::string& name, int version,
                          bool minidb, const SaveScope& sc) {
     const std::string base = workspace_save_to_string(version, sc);
 
     std::string err;
+    bool stored = false;
     xbase::DbArea a;
-    if (!open_catalog(a, err)) { std::cout << err << "\n"; return; }
+    if (!open_catalog(a, err)) { std::cout << err << "\n"; return false; }
 
     {
         WsLock lk(a, err);
-        if (!lk) { std::cout << err << "\n"; cli_memo::memo_auto_on_close(a); a.close(); return; }
+        if (!lk) { std::cout << err << "\n"; cli_memo::memo_auto_on_close(a); a.close(); return false; }
 
         // Allocation and lineage come from the ONE scan every catalog writer
         // shares (scan_catalog, above). What used to happen inside that loop
@@ -4168,7 +4172,7 @@ static void save_to_memo(const std::string& name, int version,
         try { payload = minidb ? build_minidb_container(posture, sc, mdFiles, mdBytes) : posture; }
         catch (const std::exception& e) {
             std::cout << message_text(MessageId::WorkspaceSaveRefused, {{"reason", workspace_value(e.what())}});
-            cli_memo::memo_auto_on_close(a); a.close(); return;
+            cli_memo::memo_auto_on_close(a); a.close(); return false;
         }
 
         // PAYLOAD_SHA: THE IDENTITY OF THESE BYTES. Owner instruction
@@ -4200,20 +4204,20 @@ static void save_to_memo(const std::string& name, int version,
         auto* store = cli_memo::memo_store_for(a);
         if (!store || !store->is_open()) {
             std::cout << message_text(MessageId::WorkspaceMemoMissing);
-            cli_memo::memo_auto_on_close(a); a.close(); return;
+            cli_memo::memo_auto_on_close(a); a.close(); return false;
         }
         dottalk::memo::MemoPutResult mr = store->put_text(payload);
         if (!mr.ok) {
             std::cout << message_text(MessageId::WorkspaceMemoWrite,
                 {{"detail", workspace_value((mr.error.empty() ? "" : (": " + mr.error)))}});
-            cli_memo::memo_auto_on_close(a); a.close(); return;
+            cli_memo::memo_auto_on_close(a); a.close(); return false;
         }
 
         if (scan.live_rec >= 0) {
             a.gotoRec(scan.live_rec); a.readCurrent();
             if (!set_by_name(a, "SUPERSEDED", "1", err) || !a.writeCurrent()) {
                 std::cout << message_text(MessageId::WorkspaceSupersedeFailed, {{"id", workspace_value(err)}});
-                cli_memo::memo_auto_on_close(a); a.close(); return;
+                cli_memo::memo_auto_on_close(a); a.close(); return false;
             }
         }
 
@@ -4269,7 +4273,7 @@ static void save_to_memo(const std::string& name, int version,
         // VERIFY, which does not exist (AIPR-20261012-COWORK-213). EST_HYD_B is
         // populated above for MINIDB payloads as of AIF-120 R103, and
         // PAYLOAD_SHA as of the owner instruction of 2026-10-13.
-        if (!ok) { std::cout << err << "\n"; cli_memo::memo_auto_on_close(a); a.close(); return; }
+        if (!ok) { std::cout << err << "\n"; cli_memo::memo_auto_on_close(a); a.close(); return false; }
         a.writeCurrent();
 
         // ORACLE GATE: read the memo back and byte-compare. Loudly. The ref
@@ -4285,6 +4289,7 @@ static void save_to_memo(const std::string& name, int version,
                  {"written", workspace_value(payload.size())},
                  {"read", workspace_value((back.ok ? std::to_string(back.text.size()) : std::string("?")))}});
         } else {
+            stored = true;
             std::cout << message_text(MessageId::WorkspaceMemoSaved,
                 {{"name", workspace_value(name)},
                  {"bytes", workspace_value(payload.size())},
@@ -4339,6 +4344,7 @@ static void save_to_memo(const std::string& name, int version,
 
     cli_memo::memo_auto_on_close(a);
     a.close();
+    return stored;
 }
 
 // Shared payload fetch: last live row wins (append-history). Returns the
@@ -5731,6 +5737,8 @@ Opened open_table(const std::string& name, std::string& detail) {
     if (!xbase::ramfs::is_virtual(s8(dbf))) {
         dbf = dottalk::diskcase::on_disk(dbf);
         if (!file_exists(dbf)) return Opened::Missing;
+    } else if (!xbase::ramfs::exists(s8(dbf))) {
+        return Opened::Missing;
     }
 
     IndexMode mode = IndexMode::Auto;
@@ -5756,6 +5764,150 @@ Opened open_table(const std::string& name, std::string& detail) {
     return Opened::Yes;
 }
 
+// ---- minidbs ------------------------------------------------------------------
+
+namespace {
+
+// The memory that an opened minidb lives in, by workspace. Memo files go to the same
+// folder on the real disk, as everywhere.
+std::map<std::uint64_t, fs::path>& minidb_folders() {
+    static std::map<std::uint64_t, fs::path> folders;
+    return folders;
+}
+
+void drop_minidb_folder(std::uint64_t handle) {
+    const auto found = minidb_folders().find(handle);
+    if (found == minidb_folders().end()) return;
+    xbase::ramfs::unmount(s8(found->second));
+    std::error_code ec;
+    fs::remove_all(found->second, ec);
+    fs::remove(found->second.parent_path(), ec);   // only when it is empty
+    minidb_folders().erase(found);
+    dottalk::constraints::rules::invalidate_cache();
+}
+
+// What a command said, as one line for an error.
+std::string one_line(std::string text) {
+    std::replace(text.begin(), text.end(), '\n', ' ');
+    return trim_copy(text);
+}
+
+SaveScope scope_of(std::uint64_t handle) {
+    SaveScope scope;
+    scope.all = false;
+    for (const auto slot : xbase::workspace::members(handle))
+        if (slot >= 0 && slot < xbase::MAX_AREA && area_open(get_area_0based(static_cast<int>(slot))))
+            scope.slots.insert(static_cast<int>(slot));
+    scope.in_scope = static_cast<int>(scope.slots.size());
+    return scope;
+}
+
+} // namespace
+
+bool seal(const std::string* name, std::string& payload, std::string& why) {
+    const SaveScope scope = scope_of(xbase::workspace::current_handle());
+    const QuietOutput quiet;
+    try {
+        if (name) {
+            const bool stored = ws_memo::save_to_memo(*name, 3, true, scope);
+            if (!stored) { why = one_line(quiet.said()); return false; }
+            return fetch_minidb(*name, payload, why);
+        }
+        std::size_t files = 0;
+        std::uint64_t bytes = 0;
+        payload = ws_memo::build_minidb_container(workspace_save_to_string(3, scope), scope, files, bytes);
+        return true;
+    } catch (const std::exception& e) {
+        why = e.what();
+        return false;
+    }
+}
+
+bool fetch_minidb(const std::string& name, std::string& payload, std::string& why) {
+    ws_memo::MemoFetch got = ws_memo::fetch_memo_payload(name);
+    if (!got.ok) { why = one_line(got.error); return false; }
+    payload = std::move(got.text);
+    return true;
+}
+
+bool open_minidb(const std::string& payload, std::string& why) {
+    const auto scan = dottalk::minidb::scan(payload);
+    if (!scan.ok) { why = scan.error; return false; }
+    const auto cfg = dottalk::vdisk::load_vdisk_config(dottalk::vdisk::default_ini_path());
+    if (cfg.present && cfg.enabled && cfg.on_full == dottalk::vdisk::OnFull::Fail) {   // as WORKSPACE LOAD ... MEMO RAM
+        const std::uint64_t budget = dottalk::vdisk::recommended_budget_bytes(cfg);
+        const std::uint64_t needed = xbase::ramfs::used_bytes() + scan.ram_file_bytes;
+        if (budget && needed > budget) {
+            why = message_text(MessageId::WorkspaceBudgetUsed, {{"percent", workspace_value(needed * 100 / budget)},
+                                                                {"used", workspace_value(needed)}, {"limit", workspace_value(budget)}});
+            why = one_line(why);
+            return false;
+        }
+    }
+
+    static std::atomic<unsigned> serial{0};
+    const std::uint64_t handle = xbase::workspace::current_handle();
+    std::error_code ec;
+    const fs::path folder = fs::weakly_canonical(fs::absolute(paths::get_slot(paths::Slot::TMP)), ec) / "minidb" /
+        (std::to_string(static_cast<unsigned long long>(std::chrono::system_clock::now().time_since_epoch().count())) + "-" + std::to_string(serial++));
+    const fs::path indexes = folder / "indexes";
+    xbase::ramfs::mount(s8(folder));
+    minidb_folders()[handle] = folder;
+    const auto made = dottalk::minidb::materialize(payload, scan, folder, indexes);
+    if (!made.ok) { why = made.error; return false; }
+
+    // Tables that the program opens or makes here are in the same memory.
+    paths::set_slot(paths::Slot::DBF, folder);
+    paths::set_slot(paths::Slot::INDEXES, indexes);
+    cli::workspace_roots_bind_from_slots(handle);
+    dottalk::constraints::rules::invalidate_cache();
+
+    const QuietOutput quiet;
+    std::istringstream posture(dottalk::minidb::repoint_posture_to_ram(scan.posture, folder, indexes));
+    workspace_load_from_stream(posture, "minidb");
+    std::size_t declared = 0;
+    for (std::size_t at = scan.posture.find("\nAREA "); at != std::string::npos; at = scan.posture.find("\nAREA ", at + 1)) ++declared;
+    if (scope_of(handle).slots.size() == declared) return true;
+    why = one_line(quiet.said());
+    return false;
+}
+
+Written write_back(const std::string& folder, std::string& detail) {
+    std::string payload;
+    if (!seal(nullptr, payload, detail)) return Written::Failed;
+    auto scan = dottalk::minidb::scan(payload);
+    // An index is worked out from its table: REINDEX makes it at the new place.
+    scan.files.erase(std::remove_if(scan.files.begin(), scan.files.end(), [](const auto& member) { return member.relpath.rfind("indexes/", 0) == 0; }), scan.files.end());
+
+    const fs::path root = paths::resolve_in_slot(paths::get_slot(paths::Slot::DATA) / "dbf", folder);
+    if (xbase::ramfs::is_virtual(s8(root))) { detail = one_line(message_text(MessageId::WorkspaceInsideRam, {{"root", workspace_value(s8(root))}})); return Written::Failed; }
+    std::vector<fs::path> targets;
+    if (!dottalk::minidb::materialization_paths(payload, scan, root, root / "indexes", targets, detail)) return Written::Failed;
+    std::error_code ec;
+    for (const auto& target : targets)
+        if (fs::exists(target, ec) || ec) { detail = s8(target); return Written::Exists; }
+
+    fs::create_directories(root, ec);
+    std::vector<fs::path> written;
+    for (std::size_t i = 0; i < targets.size(); ++i) {
+        const std::string bytes = payload.substr(scan.files[i].offset, scan.files[i].length);
+        fs::create_directories(targets[i].parent_path(), ec);
+        written.push_back(targets[i]);
+        {
+            std::ofstream out(targets[i], std::ios::binary);
+            out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        }
+        std::string back;
+        if (ws_memo::read_all_bytes(targets[i], back) && back == bytes) continue;
+        detail = one_line(message_text(MessageId::WorkspaceCannotWrite, {{"file", workspace_value(s8(targets[i]))}}));
+        for (const auto& file : written) fs::remove(file, ec);
+        return Written::Failed;
+    }
+    dottalk::constraints::rules::invalidate_cache();
+    detail = s8(root);
+    return Written::Yes;
+}
+
 void leave(const Entered& entered) {
     namespace ws = xbase::workspace;
     if (ws::exists(entered.handle)) {
@@ -5765,6 +5917,7 @@ void leave(const Entered& entered) {
         workspace_origin_table().erase(entered.handle);
         ws::destroy(entered.handle);
     }
+    drop_minidb_folder(entered.handle);
     go_back(entered);
 }
 
@@ -5793,7 +5946,10 @@ bool visit(std::uint64_t handle, Entered& out) {
     out = {handle, ws::current_handle(), eng->currentArea()};
     cli::workspace_roots_ensure_stamped(out.previous);
     ws::set_current_handle(handle);
-    (void)cli::workspace_roots_apply_to_slots(handle);
+    {
+        const QuietOutput quiet;   // it says which folders moved
+        (void)cli::workspace_roots_apply_to_slots(handle);
+    }
     (void)select_engine_area(area);
     return true;
 }
@@ -5802,7 +5958,10 @@ void go_back(const Entered& entered) {
     namespace ws = xbase::workspace;
     const std::uint64_t back = ws::exists(entered.previous) ? entered.previous : ws::kDefaultHandle;
     ws::set_current_handle(back);
-    (void)cli::workspace_roots_apply_to_slots(back);
+    {
+        const QuietOutput quiet;   // it says which folders moved
+        (void)cli::workspace_roots_apply_to_slots(back);
+    }
     if (entered.previous_area >= 0) (void)select_engine_area(entered.previous_area);
 }
 
@@ -6784,7 +6943,7 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
 
             if (to_memo) {
                 if (wsargs.empty()) std::cout << message_text(MessageId::WorkspaceSaveName);
-                else { report_save_scope(scope); ws_memo::save_to_memo(wsargs, ver, as_minidb, scope); }
+                else { report_save_scope(scope); (void)ws_memo::save_to_memo(wsargs, ver, as_minidb, scope); }
             } else if (as_minidb) {
                 std::cout << message_text(MessageId::WorkspaceMiniMemo);
             } else {

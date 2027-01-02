@@ -173,6 +173,8 @@ int main(int argc, char** argv) {
         frame->Show();
         const auto actions = uidef::menu::standard_actions(frame, data, {"Cascade", "About text", "Where text"});
 
+        uidef::look::preferences_from(HOUSE_PREFS_DBF, {});   // as an app's start does: Edit, Preferences asks for it
+
         // 1. The table the app ships.
         const auto shipped = uidef::menu::read(CASCADE_MENU_DBF);
         check(shipped.error.empty(), "the shipped menu table can be read " + shipped.error);

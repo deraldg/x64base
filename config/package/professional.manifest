@@ -8,7 +8,7 @@
 # status: candidate
 # entry: read by tools/packaging/build_product_inventory.py --manifest config/package/professional.manifest
 # invoked_by: cmake:configure (CMakeLists.txt product package block)
-# PROFESSIONAL: core/pro runtime settings. Product licensing: To be determined.
+# PROFESSIONAL: core/pro runtime settings. Product licensing: GPL-3.0-only, or a commercial license (LICENSING.md).
 dottalkpp/bin/dottalkpp.ini
 dottalkpp/bin/init.ini
 dottalkpp/bin/shutdown.ini

@@ -747,7 +747,7 @@ ENDCLASS
 LOCAL done = 0
 LOCAL tries = 0
 LOCAL g
-WHILE done < 40 AND tries < 20000
+WHILE done < 200 AND tries < 20000
 tries = tries + 1
 TRY
 g = Good.Find(5)
@@ -757,7 +757,7 @@ done = done + 1
 CATCH e
 IF e.Code <> "DOT_ROW_CHANGED" AND e.Code <> "SQL_HYT00" AND e.Code <> "SQL_40001"
 ? "STOPPED", e.Code, e.Message
-done = 99
+done = 999
 ENDIF
 ENDTRY
 ENDWHILE
@@ -772,7 +772,7 @@ ENDWHILE
         for one in both:
             one.wait(timeout=120)
         got = dot("? Good.Find(5).PRICE\n" + goods)
-        check("two engines at once", [] if said.count("COUNTED 40") == 2 and got == ["131"] else ["expected 131", *got], said)
+        check("two engines at once", [] if said.count("COUNTED 200") == 2 and got == ["451"] else ["expected 451", *got], said)
         file("price.prg", "DOT 1.0\nPARAMETERS r, n\nr.WEIGHT = n / 3\nr.Save()\n")
         gives("a row given to another program, and a moment", [".T. .T. .T.", ".NULL. .NULL."], """LOCAL g = Good.New()
 g.NAME = "row"
@@ -998,6 +998,166 @@ ENDWHILE
         check("numbers after another engine added a row", [] if "STAGED\n100001 4 31 31 11" in said else ["expected 100001 4 31 31 11"], said)
         gives("what both left", ["2= 2.0 1=11.0 3=20.0 4=31.0 "], "show()\n" + tills, "USE TILLS")
         holds("many rows", ["3002 3002"], "LOCAL n, last\n" + part.format("FOR i = 1 TO 3000\nn = Till.New()\nn.N = MOD(i, 900)\nn.Save()\nlast = n\nENDFOR") + "? n.ID, Till.All().Count\n")
+
+        # ---- memos and agents -----------------------------------------------------
+        refill()
+        made = run(["CREATE X64 PAGES (ID N(6), BODY M, NAME C(10) NULL)", "SET UNIQUE FIELD ID PRIMARY"] + [f"SQLSEL INSERT INTO PAGES (BODY, NAME) VALUES ({v}, '{n}')" for n, v in (
+            ("text", "'one' + CHR(13) + CHR(10) + 'two' + CHR(10) + CHR(10) + 'Two too' + CHR(10)"), ("empty", "''"),
+            ("json", "' [1, 2]'"), ("almost", "'[1, 2'"), ("page", "'<!DOCTYPE html><p>'"), ("xml", "'<?xml version=' + CHR(34) + '1.0'"),
+            ("gif", "'GIF89a' + CHR(0) + CHR(1)"), ("pdf", "'%PDF-1.7'"), ("zip", "'PK' + CHR(3) + CHR(4)"),
+            ("wav", "'RIFF' + CHR(0) + '234WAVEfmt'"), ("video", "CHR(0) + CHR(0) + CHR(0) + CHR(24) + 'ftypisom'"), ("other", "'a' + CHR(0) + 'b'"), ("letter", "'GIF89a ID3'"))])
+        check("the table of memos", [] if made.count("INSERT affected 1 row(s)") == 13 else ["13 rows expected"], made)
+        gives("kinds of memos", ["text TextMemo text/plain 18", "empty TextMemo text/plain 0", "json StructuredTextMemo application/json 7", "almost TextMemo text/plain 5",
+                                 "page TextMemo text/html 18", "xml StructuredTextMemo application/xml 18", "gif ImageMemo image/gif 8", "pdf DocumentMemo application/pdf 8",
+                                 "zip CompressedMemo application/zip 4", "wav AudioMemo audio/wav 15", "video VideoMemo video/mp4 12",
+                                 "other BinaryMemo application/octet-stream 3", "letter TextMemo text/plain 10"],
+              'LOCAL m\nFOR EACH r IN QUERY\nSELECT P.* FROM PAGES P ORDER BY ID\nENDQUERY\nm = r.Memo("Pages.Body")\n? r.NAME, m.Kind, m.Type, m.Size\nENDFOR\n', "USE PAGES")
+        page = "CLASS Page FOR TABLE PAGES\nENDCLASS\n"
+        gives("lines of a memo", ["4 [one] [two] [] [Two too]", "1 2 4 0 .T.", "0 1", ".T. 8", "{ImageMemo}", ".T. .T."],
+              """LOCAL p = Page.Find(1)
+LOCAL m = p.Memo("BODY")
+LOCAL lines = m.Lines()
+? lines.Count, "[" + lines[1] + "] [" + lines[2] + "] [" + lines[3] + "] [" + lines[4] + "]"
+? m.Find("one"), m.Find("two"), m.Find("Two"), m.Find("three"), m.Text() = p.BODY
+LOCAL none = Page.Find(2).Memo("BODY")
+? none.Lines().Count, none.Find("") + 1
+p.BODY = "changed!"
+? m.Size = 18, p.Memo("BODY").Size
+? Page.Find(7).Memo("BODY")
+? m.Find(NULL) IS NULL, Page.New().Memo("BODY") IS NULL
+""" + page, "USE PAGES")
+        refused = "LOCAL p = Page.Find(7)\n" + "".join(caught(x) for x in (
+            'p.Memo("NAME")', 'p.Memo("NOPE")', "p.Memo(1)", "p.Memo()", 'p.Memo("BODY").Lines()', 'p.Memo("BODY").Text()', 'Page.Find(1).Memo("BODY").Find(1)', 'p.Memo("BODY").Size = 2'))
+        gives("what a memo refuses", ["DOT_NOT_MEMO", "DOT_MEMBER", "DOT_TYPE", "FUNC_PARAM_COUNT", "DOT_MEMBER", "DOT_MEMBER", "DOT_TYPE", "DOT_READ_ONLY"], refused + page, "USE PAGES")
+        gives("a class with its own Memo()", ["mine"], "? Page.Find(1).Memo()\nCLASS Page FOR TABLE PAGES\nMETHOD Memo()\nRETURN \"mine\"\nENDMETHOD\nENDCLASS\n", "USE PAGES")
+
+        got = dot('LOCAL a = Agent("mermaid")\n? a, a.Name, a.Effect, a.Engine, a.Status, LEN(a.Summary) > 0, LEN(a.Inputs) > 0\nLOCAL r = a.Run("PAGES TEXT")\n'
+                  '? r, r.Verdict, r.Items, RIGHT(r.Output, 4), LEN(r.Message) > 0\n? r.Output\n', "USE PAGES")
+        check("an agent", [] if got[:2] == ["{Agent} MERMAID PRODUCE CODE active .T. .T.", "{AgentResult} OK 1 .mmd .T."] and len(got) == 3 and Path(got[2]).is_file() else ["wrong"], "\n".join(got))
+        gives("an agent that changes things", ["DRYRUN", "DOT_AGENT", "OK"], '? Agent("CLEANUP").Run("TEMP").Verdict\n' + caught('Agent("MERMAID").Run("PAGES APPLY")') + '? Agent("CLEANUP").Run("TEMP APPLY").Verdict\n', "USE PAGES")
+        gives("what an agent refuses", ["DOT_AGENT_MISSING", "DOT_TYPE", "DOT_AGENT", "DOT_TYPE", "FUNC_PARAM_COUNT", "DOT_MEMBER", "DOT_CONTEXT", ".T."],
+              "".join(caught(x) for x in ('Agent("NOPE")', "Agent(1)", 'Agent("MERMAID").Run()', 'Agent("MERMAID").Run(1)', 'Agent("MERMAID").Run("A", "B")', 'Agent("MERMAID").Stop()',
+                                          'TRANSACTION\nAgent("MERMAID").Run("PAGES")\nENDTRANSACTION')) + "? Agent(NULL) IS NULL\n", "USE PAGES")
+        got = dot('? Agent("MERMAID", "ALL")\n')
+        check("Agent() takes one argument", [] if len(got) == 1 and "FUNC_PARAM_COUNT" in got[0] else ["wrong"], "\n".join(got))
+
+        # ---- minidbs ---------------------------------------------------------------
+        refill()
+        made = run(["CREATE X64 STU (ID N(5), NAME C(10) NULL, NOTES M NULL)", "SET UNIQUE FIELD ID PRIMARY",
+                    "SQLSEL INSERT INTO STU (NAME, NOTES) VALUES ('Ann', 'first note')", "SQLSEL INSERT INTO STU (NAME, NOTES) VALUES ('Bob', 'second')",
+                    "INDEX ON NAME TAG NAME", "CLOSE", "CREATE X64 ENR (EID N(5), SID N(5))", "SET UNIQUE FIELD EID PRIMARY",
+                    "SQLSEL INSERT INTO ENR (SID) VALUES (2)", "CLOSE", "CREATE X64 SHELF (ID N(5), SNAP W NULL)", "SET UNIQUE FIELD ID PRIMARY", "CLOSE"])
+        check("the tables to seal", [] if made.count("INSERT affected 1 row(s)") == 3 else ["3 rows expected"], made)
+        camp = """CLASS Campus INHERITS Workspace
+TABLES STU, ENR
+METHOD Count()
+RETURN Stu.All().Count
+ENDMETHOD
+METHOD Pack(name)
+RETURN THIS.Seal(name)
+ENDMETHOD
+ENDCLASS
+CLASS Stu FOR TABLE STU
+ENDCLASS
+CLASS Shelf FOR TABLE SHELF
+ENDCLASS
+"""
+        sealed = "LOCAL db\nUSING WORKSPACE c = Campus()\ndb = c.Seal()\nENDUSING\n"
+        gives("a sealed workspace", ["{MiniDB} .T. MINIDB 1 .T. 2 STU ENR .T.", "camp camp"],
+              """LOCAL db, d
+USING WORKSPACE c = Campus()
+db = c.Seal()
+d = c.Pack("camp").Name
+ENDUSING
+? db, db.Name = "", db.Format, db.Size > 1000, db.Tables.Count, db.Tables[1], db.Tables[2], LEN(db.Definition()) > 0
+? d, MiniDB("camp").Name
+""" + camp)
+        ram = data / "tmp" / "minidb"
+        gives("a minidb opens in memory, and the tables on disk stay as they are", ["M Bob 1 Ann first note", "3 Cy", "2 first note", "2"], sealed + """USING WORKSPACE m = db
+FOR EACH r IN QUERY
+SELECT S.NAME, E.EID FROM STU S JOIN ENR E ON E.SID = S.ID
+ENDQUERY
+? m.Name, r.NAME, r.EID, Stu.Find(1).NAME, Stu.Find(1).NOTES
+ENDFOR
+LOCAL s = Stu.New()
+s.NAME = "Cy"
+s.Save()
+s = Stu.Find(1)
+s.NOTES = "changed"
+s.Save()
+? Stu.All().Count, Stu.Find(3).NAME
+ENDUSING
+USING WORKSPACE c = Campus()
+? c.Count(), Stu.Find(1).NOTES
+ENDUSING
+USING WORKSPACE c = Campus.From(db)
+? c.Count()
+ENDUSING
+""" + camp)
+        check("nothing of a minidb stays on disk", [] if not ram.exists() else ["left behind"], str(ram))
+        gives("minidbs in each other", ["3 2 3"], sealed + """LOCAL changed, a, b
+USING WORKSPACE m = db
+TRANSACTION
+INSERT INTO STU (NAME) VALUES ('Cy')
+ENDTRANSACTION
+a = Stu.All().Count
+changed = m.Seal()
+USING WORKSPACE n = db
+b = Stu.All().Count
+ENDUSING
+ENDUSING
+USING WORKSPACE c = Campus.From(changed)
+? a, b, c.Count()
+ENDUSING
+""" + camp)
+        back = data / "dbf" / "copy"
+        gives("a minidb goes back to disk", [".T.", "DOT_FILE_EXISTS"],
+              sealed + 'USING WORKSPACE m = db\n? RIGHT(m.WriteBack("copy"), 4) = "copy"\n' + caught('m.WriteBack("copy")') +
+              'ENDUSING\n' + camp)
+        gives("the tables that went back", ["2 second"], "? Stu.All().Count, Stu.Find(2).NOTES\n" + camp, "SETPATH DBF " + back.as_posix())
+        names = sorted(p.name.upper() for p in back.iterdir()) if back.exists() else []
+        check("what goes back to disk", [] if names == ["ENR.DBF", "STU.DBF", "STU.DTX"] else ["other files"], " ".join(names))
+        gives("a minidb in a BLOB field", [".T. BinaryMemo application/x-x64base-minidb", "2 Ann", "3", "SQL_0A000", "DOT_TYPE", "DOT_TYPE"], sealed + """LOCAL s = Shelf.New(), t
+s.SNAP = db
+s.Save()
+? LEN(s.SNAP) = db.Size, s.Memo("SNAP").Kind, s.Memo("SNAP").Type
+USING WORKSPACE c = Campus.From(s.Memo("SNAP").AsDatabase())
+? c.Count(), Stu.Find(1).NAME
+ENDUSING
+t = Shelf.New()
+t.SNAP = "a" + CHR(0) + "b"
+t.Save()
+? LEN(t.SNAP)
+""" + caught('s.SNAP = "x"\ns.Save()') + caught("LOCAL n = Stu.New()\nn.NOTES = db\nn.Save()") + caught("t.SNAP = 3\nt.Save()") + camp)
+        gives("a minidb with a minidb inside", ["1 2"], sealed + """LOCAL outer
+USING WORKSPACE o
+OPEN TABLES SHELF
+LOCAL s = Shelf.New()
+s.SNAP = db
+s.Save()
+outer = o.Seal()
+ENDUSING
+USING WORKSPACE o = outer
+USING WORKSPACE c = Campus.From(Shelf.Find(1).Memo("SNAP").AsDatabase())
+? outer.Tables.Count, c.Count()
+ENDUSING
+ENDUSING
+""" + camp)
+        bare = caught("LOCAL s = Stu.New()\ns.NOTES = \"no name\"\ns.Save()")
+        (data / "dbf" / "schemas").mkdir(exist_ok=True)   # makes the folder a database with rules
+        gives("the rules go with the tables", ["SQL_23000", "SQL_23000", "4"], sealed + "USING WORKSPACE m = db\n" + bare + 'm.WriteBack("ruled")\nENDUSING\nUSING WORKSPACE c = Campus()\n' + bare +
+              "ENDUSING\n? LEN(\"done\")\n" + camp, "USE STU", "RULE DEFINE NM REQUIRED ON", "RULE BIND STU.NAME TO NM", "CLOSE")
+        check("the rules that went back to disk", [] if (data / "dbf" / "ruled" / "schemas" / "SYSRULE.dbf").is_file() else ["no SYSRULE"], "")
+        gives("what a minidb refuses", ["DOT_MINIDB", "DOT_TYPE", ".T.", "DOT_MINIDB", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_MEMBER", "FUNC_PARAM_COUNT", "FUNC_PARAM_COUNT"],
+              sealed + caught('MiniDB("nope")') + caught("MiniDB(1)") + "? MiniDB(NULL) IS NULL\n" + caught('Stu.Find(1).Memo("NOTES").AsDatabase()') +
+              "".join(caught("USING WORKSPACE m = " + x + "\n? 1\nENDUSING") for x in ("NULL", '"camp"', "Campus.From(NULL)", "Campus.From(7)")) + caught("db.Open()") + caught("db.Definition(1)") +
+              "USING WORKSPACE w\n" + caught("w.WriteBack()") + "ENDUSING\n" + camp)
+        gives("only the tables of the minidb are there", ["1 STU", "DOT_TABLE_MISSING", "DOT_TABLE_MISSING"],
+              "LOCAL db\nUSING WORKSPACE w\nOPEN TABLES STU\ndb = w.Seal()\nENDUSING\n? db.Tables.Count, db.Tables[1]\n" + caught("USING WORKSPACE c = Campus.From(db)\n? 1\nENDUSING") +
+              caught("USING WORKSPACE m = db\nOPEN TABLES ENR\nENDUSING") + camp)
+        gives("no sealing inside a transaction, and none after the end", ["DOT_CONTEXT", "DOT_CONTEXT", "DOT_CLOSED"],
+              "LOCAL keep\nUSING WORKSPACE c = Campus()\nkeep = c\n" + caught("TRANSACTION\nc.Seal()\nENDTRANSACTION") + caught('TRANSACTION\nc.WriteBack("x")\nENDTRANSACTION') + "ENDUSING\n" + caught("keep.Seal()") + camp)
+        gives("a class with its own Seal()", ["mine 1000"], 'USING WORKSPACE o = Own()\n? o.Seal()\nENDUSING\nCLASS Own INHERITS Workspace\nTABLES STU\nMETHOD Seal()\nRETURN "mine " + STR(1000, 4)\nENDMETHOD\nENDCLASS\n')
 
         # 1,001 calls in both languages together, and 17 files inside each other.
         file("count.dts", "FUNCTION down($n)\nIF $n > 0\nRETURN down($n - 1) + 1\nENDIF\nRETURN 0\nENDFUNC\n")

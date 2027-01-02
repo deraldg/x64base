@@ -11,6 +11,8 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 2,0,20,&Edit,,,,
 201,2,10,&Copy row,Ctrl+C,edit.copy,,Copy the selected row to the clipboard
 202,2,20,&Edit value...,,row.edit,,Change one value in the selected row (F2)
+203,2,30,-,,,,
+204,2,40,&Preferences...,,edit.preferences,,Text size and colors: how this app looks to you
 3,0,30,&Make,,,,
 301,3,10,Take the milk in...,Ctrl+M,work.form,MILK,"A farm's milk goes into the tank as a batch of its own, so that any tub can be traced back to it. We owe the farm for it"
 302,3,20,Start a vat...,,work.form,VAT,Opens a vat sheet: a copy of the recipe for a whole vat. Nothing is taken off the shelf until its first step is done.

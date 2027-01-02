@@ -428,6 +428,12 @@ them, and the entries add the rest, worked out from V1's own rows, so that **Boo
 before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.
 
+**Seven languages.** The app follows the computer's language and region; Edit, Preferences changes both. The
+words are in `words/CASCADE_App_Words`, keyed by the English text and built by `words/cascade_app_words.dts`. They are
+machine translations, not checked by a native speaker. A new menu line, tab, field or form shows in English until it
+has its six rows there: `house_app_check` lists those as notes, so translations can follow later. What a form answers
+after its work, the printed papers and the data stay in English.
+
 **Names.** Plain words of the trade, whoever else uses them: HR, production, material management.
 No two-letter module codes, and no table or field named after another vendor's.
 
