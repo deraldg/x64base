@@ -17,17 +17,21 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace as Some
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA, ERP = ROOT / "dottalkpp/data", ROOT / "dottalkpp/data/systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
+import cascade_books  # noqa: E402
 import generate_modules as g  # noqa: E402
-from cascade_rights import ALL_KEPT, APART, KEEPS, LIMITS, PROTECTED, RIGHTS, SIGNED_IN, STEPS, Keyholder, keeps  # noqa: E402
+from company_kit.members import slug  # noqa: E402
+from cascade_rights import ALL_KEPT, APART, KEEPS, LIMITS, OPEN, PROTECTED, RIGHTS, SIGNED_IN, STEPS, Keyholder, keeps  # noqa: E402
 from cascade_signed_in import MINE, OWNERS, press, set_up, sign  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
@@ -44,6 +48,31 @@ def check(ok, what, wrong=""):
 # ---- the map
 check(set(STEPS) == set(g.FORMS), "every form says which right it needs", set(STEPS) ^ set(g.FORMS))
 check(set(PROTECTED.values()) <= {*RIGHTS, *KEEPS, SIGNED_IN} and {r for w in KEEPS.values() for r in w} <= set(RIGHTS) and set(KEEPS) <= set(PROTECTED.values()), "every right that a table asks for is there")
+
+# What the steps write, read from the scripts and not from the lists. The two left out are V1's, and no step runs them
+written = set()
+for script in {*(ERP / "scripts").glob("cascade_*.py"), *(ERP / "v2/work").glob("*.py")} - {ERP / "scripts/cascade_screens.py", ERP / "scripts/cascade_year_rules.py"}:
+    written |= set(re.findall(r'(?:\b(?:rows|add|change)\("|(?:UPDATE|INSERT INTO|DELETE FROM) CASCADE_)([A-Z]\w+)', script.read_text(encoding="utf-8")))
+made = {p.name.removeprefix("CASCADE_").removesuffix(".schema.json") for p in (ERP / "v2/tables").glob("CASCADE_*.schema.json")}
+check(len(written) > 50 and written <= OPEN | set(PROTECTED), "every table that a step writes is in one of the lists", sorted(written - OPEN - set(PROTECTED)))
+check(not OPEN & set(PROTECTED) and OPEN | set(PROTECTED) <= made, "and in one only, and it is a table of the app", sorted((OPEN & set(PROTECTED)) | (OPEN | set(PROTECTED)) - made))
+shipping = Some(form="SHIP", me=1)
+shipping.writes = lambda tables: Keyholder.writes(shipping, tables)
+for table, words in (("Shipments", ""), ("Returns", ""), ("Nowhere", "who may change the table Nowhere"), ("Pay_Lines", "writes the table Pay_Lines")):
+    for way in ("data.write", "write_step"):
+        reached = []
+        try:
+            if way == "data.write":
+                reached = Keyholder.only_its_own(shipping, [(f"UPDATE CASCADE_{table} SET Note = '' WHERE Row_ID = 1", 1)])
+            else:
+                step = cascade_books.Step()
+                step.add(table, Note="")
+                cascade_books.write_step(Some(writes=lambda t: (shipping.writes(t), reached.append(t), 1 / 0)), step, dt.date(2026, 5, 12))
+        except (RuntimeError, ZeroDivisionError) as no:
+            said = str(no) if isinstance(no, RuntimeError) else ""
+        else:
+            said = ""
+        check(words in said if words else bool(reached) and not said, f"shipping writes {table} by way of {way}: " + ("stopped" if words else "goes on"), said)
 check({r for r in STEPS.values() if r} <= set(RIGHTS) and {r for a, b, _w in APART for r in (a, b)} <= set(RIGHTS), "every right that is asked for is in the list")
 asked = {r for r in STEPS.values() if r} | {"OVER"}
 check(set(RIGHTS) == asked, "every right in the list is asked for somewhere", set(RIGHTS) ^ asked)
@@ -380,6 +409,30 @@ if len(sys.argv) > 1:
         check(may() == {"cascade.order", "cascade.keeps_buying", "cascade.stock", "cascade.keeps_stock", "cascade.keeps_ledger"}, "then the stock and the ledger too", may())
         does("not the stock any more", "LIMIT", 1, ROLE=new, RIGHT=right["STOCK"], AWAY="Y")
         check(may() == {"cascade.order", "cascade.keeps_buying"}, "and their tables go with it", may())
+        # taking a right away, cut off at each place, and then done again
+        for stop in range(1, 5):
+            have = {("r", slug(x)) for x in ("STOCK", "PAY", "KEEPS_STOCK", "KEEPS_LEDGER", "KEEPS_DEBTS", "KEEPS_PAY")}
+            calls = []
+
+            def tell(_what, _role, name, on=True):
+                calls.append(name)
+                if len(calls) == stop:
+                    raise RuntimeError("cut off")
+                (have.add if on else have.discard)(("r", slug(name)))
+            half = Some(house=Some(role=lambda _r: "r", right=slug, show=lambda: (set(have), set(), set())), tell=tell)
+            left = {("r", slug(x)) for x in ("PAY", "KEEPS_LEDGER", "KEEPS_DEBTS", "KEEPS_PAY")}        # paying writes the ledger too, so that stays
+            try:
+                Keyholder.allow(half, "r", "STOCK", False)
+                check(len(calls) < stop and have == left, "taking a right away takes its tables, but not those of another right", have ^ left)
+            except RuntimeError:
+                Keyholder.allow(half, "r", "STOCK", False)
+                check(have == left, f"cut off at change {stop}, it is finished the next time", have ^ left)
+        # the same in x64base: the right is gone already, its tables are not
+        does("with the stock again", "LIMIT", 1, ROLE=new, RIGHT=right["STOCK"])
+        said = run_lines(*owner, "USER ROLE DISALLOW role.cascade.supplies cascade.stock")
+        check({"cascade.keeps_stock", "cascade.keeps_ledger"} <= may() and "cascade.stock" not in may(), "x64base has the tables and not the right", said[-300:])
+        does("and taking it away finishes that", "LIMIT", 1, ROLE=new, RIGHT=right["STOCK"], AWAY="Y")
+        check(may() == {"cascade.order", "cascade.keeps_buying"}, "only the orders are left", may())
         does("Rosa gets it", "GIVEROLE", 1, WHO=15, ROLE=new, DAY="2026-05-12")
         does("and then it may 400", "LIMIT", 1, f"That is for {rosa}", "was: up to $300.00", ROLE=new, RIGHT=right["ORDER"], AMOUNT=400)
         refuses("it has that already", "LIMIT", 1, "has already", ROLE=new, RIGHT=right["ORDER"], AMOUNT=400)

@@ -383,9 +383,9 @@ the days of the books, and who gave what. Each step signs in to x64base again an
 | employees and their pay rates | who looks after people |
 | who has which role, the step log, time cards, work done on an order | anybody signed in |
 
-- **A role gets the tables with its rights.** Change what a role may do, and x64base lets it change the tables of those steps, or no longer. `PROTECTED` and `KEEPS` in `scripts/cascade_rights.py` say which. A new step that writes a table they do not know stops with an error, so it cannot be forgotten.
+- **A role gets the tables with its rights.** Change what a role may do, and x64base lets it change the tables of those steps, or no longer. `PROTECTED` and `KEEPS` in `scripts/cascade_rights.py` say which. `OPEN` there has the tables that steps write and that everybody may change. A new step that writes a table in none of them stops with an error, so it cannot be forgotten.
 - **The app's window only shows these tables.** Changing one is a step in a menu. That also goes for an employee's phone number, which has no step yet.
-- **Still open**, because they are only typed by hand in the window: accounts, accounting periods, posting rules, bins, pay rules and deductions, customers, vendors, items, the bank, tax, quotes, requests and plans.
+- **Still open**, mostly because rows of them are typed by hand in the window: accounts, accounting periods, posting rules, bins, pay rules and deductions, customers, vendors, items, the bank, tax, quotes, requests and plans.
 - It starts when the owner sets up sign-in. In a copy from before, **the owner has to sign in once**; until then nobody can do a step.
 - **Every program that opens these tables has to know protection**: x64base, the SQL server and the ODBC driver. An older one refuses them, for reading too.
 

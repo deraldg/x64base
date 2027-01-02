@@ -108,6 +108,13 @@ PROTECTED = {
     "Stock_Transfers": "STOCK", "Transfer_Lines": "STOCK",
     "Employees": "PEOPLE", "Pay_Rates": "PEOPLE", "Pay_Lines": "PAYROLL", "Payroll_Runs": "PAYROLL", "Pay_Periods": "KEEPS_PAY", "Payroll_Taxes": "KEEPS_PAY", "Time_Cards": SIGNED_IN,
 }
+# Steps write these too, and they are open to everybody, in the app's window and beside it. A step that writes a table in neither list stops: say first who may change it
+OPEN = {
+    "Companies", "Customers", "Departments", "Sites", "Vendors", "Vendor_Items", "Warehouses", "Exchange_Rates",
+    "Bank_Matches", "Bank_Statements", "Bank_Transactions", "Tax_Areas", "Tax_Lines", "Tax_Permits", "Tax_Rates", "Tax_Returns",
+    "Purchase_Requests", "Request_Lines", "Quotes", "Quote_Lines", "Returns", "Return_Lines", "Vendor_Returns", "Loads",
+    "Supply_Plans", "Planned_Orders", "Shop_Schedule", "People_Shifts", "Leave_Requests", "Job_History", "Training_Records",
+}
 # The right that says in x64base's list that these tables are protected as they are here. With another PROTECTED it is another one
 ALL_KEPT = f"TABLES_{zlib.crc32(repr((sorted(PROTECTED.items()), sorted((k, sorted(r)) for k, r in KEEPS.items()))).encode()):08X}"
 
@@ -155,11 +162,13 @@ class Keyholder(Quoter):
 
     def writes(self, tables):
         """Before a step writes: PROTECTED has to know it, or whoever has only that right could not do it. The tests do every step as the president, who has all."""
+        if unknown := sorted(set(tables) - set(PROTECTED) - OPEN):
+            raise RuntimeError(f"cascade_rights.py does not say who may change the table {unknown[0]}, which the step {self.form} writes: PROTECTED or OPEN")
         right = STEPS.get(self.form)
         if self.me is None or not right:
             return
-        for table in tables:
-            keeper = PROTECTED.get(table, right)
+        for table in set(tables) - OPEN:
+            keeper = PROTECTED[table]
             if keeper not in (right, SIGNED_IN) and right not in KEEPS.get(keeper, ()):
                 raise RuntimeError(f"cascade_rights.py does not say that the step {self.form}, with the right {right}, writes the table {table}")
 
@@ -547,16 +556,16 @@ class Keyholder(Quoter):
         return [f"The role \"{name}\" is there. It may do nothing yet. Add its rights with \"Change what a role may do\""]
 
     def allow(self, role, right, on):
-        """In x64base: the right, and the tables that come with it. The tables first and last, so what is cut off half way can be done again."""
+        """In x64base: the right, and the tables that come with it. The tables first and last, and worked out from what x64base has now: what was cut off half way is finished the next time."""
         if self.house is None:
             return
         name, can = self.house.role(role), self.house.show()[0]
-        had = {r for r in RIGHTS if (name, self.house.right(r)) in can}
-        more, less = keeps(had | {right}), keeps(had) - keeps(had - {right})
-        for k in sorted(more) if on else ():
+        had, kept = ({x for x in names if (name, self.house.right(x)) in can} for names in (RIGHTS, KEEPS))
+        wanted = keeps(had | {right} if on else had - {right})
+        for k in sorted(wanted - kept):
             self.tell("allow", role, k)
         self.tell("allow", role, right, on)
-        for k in sorted(less) if not on else ():
+        for k in sorted(kept - wanted):
             self.tell("allow", role, k, False)
 
     def set_limit(self, role, right, amount=None, free=False, away=False):
@@ -579,7 +588,8 @@ class Keyholder(Quoter):
         if amount is not None and not (0 < amount < 1e9 and round(amount, 2) == amount):
             raise Refused("A limit is more than 0. To take the right away, tick \"Not any more\"")
         now = None if away else amount if amount is not None else math.inf
-        if now == was:
+        finish = bool(away and row)             # also when x64base's list has lost the right already: taking it away was cut off, and its tables may be left
+        if now == was and not finish:
             raise Refused(f"That is what \"{title}\" has already")
         if (-1 if now is None else now) > (-1 if was is None else was) and self.holds_one(self.me, role, day):
             raise Refused(f"{self.who_is(self.me)} has that role, and nobody gives more to themselves. {self.who_can('ROLES', 0, day, (self.me,))}")
@@ -588,7 +598,7 @@ class Keyholder(Quoter):
         holders = [whole(e) for e, in self.ask(f"SELECT DISTINCT p.Employee_ID FROM CASCADE_Person_Roles p JOIN CASCADE_Employees e ON e.Employee_ID = p.Employee_ID WHERE p.Role_ID = {role} AND p.Active = 1 AND e.Status = 'ACTIVE' AND (p.To_Date = '' OR p.To_Date IS NULL OR p.To_Date >= '{day}')")]
         warn = [x for e in holders for x in self.together(e, {code})] if now is not None else []
         self.note(note=f"{title}, {code}: {says(now)}, was {says(was)}"[:90])
-        if (now is None) != (was is None):
+        if finish or (now is None) != (was is None):
             self.allow(short, code, now is not None)
         if now is None:
             todo = [(f"DELETE FROM CASCADE_Role_Rights WHERE Role_Right_ID = {whole(row[0][0])}", 1)]
