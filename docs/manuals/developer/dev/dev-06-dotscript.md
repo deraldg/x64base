@@ -58,7 +58,9 @@ temporary workspaces, `DO`, classes, also over a workspace and over a table, tre
 it. Every other build refuses the file with `DOT_NOT_AVAILABLE` and runs nothing
 in it. The code is in `src/dot`, the rules are in
 `docs/maintenance/lanes/dot_language/DOT_LANGUAGE_REFERENCE_V1.md`. Proof: ctest
-`dottalkpp_dot_first_line_cli_test` and `dottalkpp_dot_programs_cli_test`.
+`dottalkpp_dot_first_line_cli_test` and `dottalkpp_dot_programs_cli_test`. To learn
+the language, read [Learn Dot](../../user/dot.md); to look something up, the
+[Dot quick reference](../../user/dot-quick-reference.md).
 
 `DO pay WITH 2026, $dept` hands values to a Dot program, which names them on its
 second line: `PARAMETERS year, dept`. `WITH` outside quotes ends the file name, so
