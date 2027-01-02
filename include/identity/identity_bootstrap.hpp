@@ -71,6 +71,15 @@ bool persist_identity_store(std::string& err);
 // left alone, and so is the current store when the reload fails: false + err, nothing changed.
 bool reload_identity_store(std::string& err);
 
+// Where the process store came from. SET PATH DATA does not move it: a save or a reread while
+// DATA names another folder is refused, or one list's owner could write over another list.
+const std::string& identity_store_dir();
+bool identity_store_at_home(std::string& err);
+
+// The list's own number, 0 until it protects its first table (identity/table_protection.hpp).
+std::uint64_t identity_list_number();
+bool          number_identity_list(std::string& err);   // gives it one, unless it has one
+
 // ID allocation (max existing id + 1), for new members / grants / users.
 TeamMemberId    next_member_id();
 AuthorizationId next_authorization_id();

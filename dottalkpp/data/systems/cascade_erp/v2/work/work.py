@@ -21,7 +21,7 @@ from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_rights import STEPS, Keyholder  # noqa: E402  (also puts the kit on the path)
+from cascade_rights import PROTECTED, SIGNED_IN, STEPS, Keyholder  # noqa: E402  (also puts the kit on the path)
 from cascade_pay_rules import week_of  # noqa: E402
 from company_kit import app_desk, members  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
@@ -32,10 +32,14 @@ class Desk(app_desk.Desk):
     firm, motto, small = "Cascade", "A made-up company, for learning", ""
     free_text = ("NAME", "NUMBER", "FIRST", "LAST", "JOB", "WHY", "FILE", "COURSE", "START", "CODE", "CITY", "TAXNO", "PERMIT", "OFTEN", "NOTE", "THEIRNO")
 
+    @staticmethod
+    def member_list(data):
+        return data / "members"
+
     def __init__(self, office, asked, papers):
         super().__init__(office, asked, papers)
         office.folder = papers.parent / "payroll"       # where files for a payroll service are
-        self.room = papers.parent / "members"           # this app's own member list, in x64base's tables
+        self.room = self.member_list(papers.parent)     # this app's own member list, in x64base's tables
         self.house = self.list_at(self.room, SECRET=self.secrets.get("UIDEF_SECRET", ""))
 
     def list_at(self, room, **secrets):
@@ -50,7 +54,26 @@ class Desk(app_desk.Desk):
         who = re.fullmatch(rf"(?:{re.escape(members.OWNER)}/)?{re.escape(self.house.member('e'))}(\d+)", self.who)
         if who:
             self.house.sign_in(self.who)
+            self.look_at_locks()
             self.office.me, self.office.house, self.office.by_owner = int(who[1]), self.house, "/" in self.who
+
+    def look_at_locks(self):
+        """The limits count only while x64base keeps the tables they are in (PROTECTED in cascade_rights.py)."""
+        if not self.locked():
+            raise Refused("x64base does not protect the tables with the roles and limits yet. Its owner has to sign in to this app once")
+        for table, right in PROTECTED.items():
+            if not self.house.protected(self.office.data.dbf / f"CASCADE_{table}.dbf", right):
+                raise Refused(f"The table CASCADE_{table} is not the one that x64base protects, so nobody knows whether its limits are right. Put it back from a copy")
+
+    def locked(self):
+        return (self.house.role("person"), self.house.right(SIGNED_IN)) in self.house.show()[0]
+
+    def lock(self, house):
+        """As the owner. What it does last says that all of it is done, so a cut-off one is done again."""
+        house.add_right(SIGNED_IN)
+        for table, right in PROTECTED.items():
+            house.protect(self.office.data.dbf / f"CASCADE_{table}.dbf", right)
+        house.allow("person", SIGNED_IN)
 
     def do(self, form):
         """Nobody does a step that they may not do (cascade_rights.py), and the answer says whose step it was."""
@@ -91,6 +114,11 @@ class Desk(app_desk.Desk):
             house.sign_in(person, "NEW")
         elif not new:
             house.sign_in(me)
+        if owner and not try_it and not self.locked():      # a list from before x64base protected tables
+            house.tell(f"USER AS {members.OWNER}", "acting as", "back to")
+            self.lock(house)
+            house.sign_in(me)
+        self.look_at_locks()
         self.office.house = house
         said = self.office.i_am(who, day)
         if try_it:
@@ -126,6 +154,10 @@ class Desk(app_desk.Desk):
             new.rename(self.room)
 
         said = self.office.first_sign_in(who, begin)
+        if not self.office.data.only_try:
+            house = self.list_at(self.room, SECRET=owners)
+            house.sign_in(members.OWNER)
+            self.lock(house)
         return said if self.office.data.only_try else [*said, f"SIGNEDIN PASSWORD {self.house.member(f'e{who}')}"]
 
     def key(self, name, otherwise=None):

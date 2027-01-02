@@ -90,7 +90,7 @@ struct RowR {
 };
 
 // Create one table fresh (removing any prior .dbf/.dbt/.fpt sidecars first).
-bool create_table(const std::string& dir, const schema::Table& t, std::string& err) {
+bool create_table(const std::string& dir, const schema::Table& t, std::uint64_t list_number, std::string& err) {
     const std::string path = join(dir, t.name);
     std::error_code ec;
     fs::remove(path, ec);
@@ -107,7 +107,8 @@ bool create_table(const std::string& dir, const schema::Table& t, std::string& e
     for (std::size_t i = 0; i < fields.size() && i < plans.size(); ++i)
         fields[i].descriptor_name = plans[i].descriptor_name;
 
-    return xbase::dbf_create::create_dbf(path, fields, xbase::dbf_create::Flavor::X64, err);
+    return xbase::dbf_create::create_dbf(path, fields, xbase::dbf_create::Flavor::X64, err)
+        && (list_number == 0 || xbase::protect::stamp(path, {true, list_number, xbase::protect::kMemberList}, err));
 }
 
 // Open a just-created table for appends, or any of them to read.
@@ -128,15 +129,50 @@ std::string default_identity_dir() {
     return (dottalk::paths::get_slot(dottalk::paths::Slot::DATA) / "metadata" / schema::kIdentityDir).string();
 }
 
+static bool list_numbers_agree(const std::string& dir, std::uint64_t& number, std::string& err) {
+    number = 0;
+    const char* first = nullptr;
+    for (const auto& t : schema::all_tables()) {
+        if (!fs::exists(join(dir, t.name))) continue;
+        const auto r = xbase::protect::of_file(join(dir, t.name));
+        const std::uint64_t n = r.on && r.read == xbase::protect::kMemberList ? r.change : 0;
+        if (!first) { first = t.name; number = n; continue; }
+        if (n == number) continue;
+        number = 0;
+        err = std::string("the member list's tables do not belong together: ") + first + " and " + t.name + ". Restore the list from a backup";
+        return false;
+    }
+    return true;
+}
+
+std::uint64_t list_number_in(const std::string& dir) {
+    std::uint64_t n = 0;
+    std::string err;
+    return list_numbers_agree(dir, n, err) ? n : 0;
+}
+
+bool put_list_number(const std::string& dir, std::uint64_t number, std::string& err) {
+    std::uint64_t now = 0;
+    if (!list_numbers_agree(dir, now, err)) return false;
+    if (now != 0) return true;
+    for (const auto& t : schema::all_tables())
+        if (fs::exists(join(dir, t.name)) &&
+            !xbase::protect::stamp(join(dir, t.name), {true, number, xbase::protect::kMemberList}, err)) return false;
+    return true;
+}
+
 bool save_identity_tables(const InMemoryIdentityStore& store,
                           const std::string& dir, std::string& err) {
+    xbase::protect::Trusted trusted;
+    std::uint64_t list_number = 0;
+    if (!list_numbers_agree(dir, list_number, err)) return false;
     std::error_code ec;
     fs::create_directories(dir, ec);
     if (ec) { err = "identity save: cannot create dir " + dir + ": " + ec.message(); return false; }
 
     // 1) create all nine tables fresh
     for (const auto& t : schema::all_tables())
-        if (!create_table(dir, t, err)) return false;
+        if (!create_table(dir, t, list_number, err)) return false;
 
     // 2) populate each from its vector
     // OI-043: ONE FENCE PER TABLE, HERE, because this lambda IS the save
@@ -320,6 +356,8 @@ bool load_identity_tables(const std::string& dir,
         err = std::string("identity load: missing table ") + t.name;
         return false;
     }
+    std::uint64_t list_number = 0;
+    if (!list_numbers_agree(dir, list_number, err)) return false;
 
     auto scan = [&](const char* name, auto&& per_row) -> bool {
         // An additive table that is not on disk loads as empty, not as a failure.
@@ -451,6 +489,7 @@ constexpr const char* kPrefTable = "SYSPREF";
 // is granted: a row another process appended before that is not in the first open's row count.
 template <class Edit>
 bool edit_prefs(const std::string& dir, std::string& err, Edit&& edit) {
+    xbase::protect::Trusted trusted;
     try {
         xbase::DbArea gate;
         if (!open_table(dir, kPrefTable, gate, err)) return false;
@@ -519,7 +558,7 @@ bool store_member_pref(const std::string& dir, TeamMemberId member, const std::s
     }
     if (!fs::exists(join(dir, kPrefTable))) {
         if (value.empty()) return true;   // nothing to clear
-        if (!create_table(dir, t, err)) return false;
+        if (!create_table(dir, t, list_number_in(dir), err)) return false;
     }
     return edit_prefs(dir, err, [&](xbase::DbArea& a) {
         const std::uint64_t n = a.recCount64();

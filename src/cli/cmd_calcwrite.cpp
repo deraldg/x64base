@@ -673,7 +673,7 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
             "CALCWRITE",
             dottalk::helpdata::MessageId::CalcWriteDetailText,
             {{"detail", (write_err.empty() ? cli::cmdout::message_text(MessageId::ReplaceWriteReason) :
-                         area.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : write_err) + "."}});
+                         area.isReadOnly() && !area.protectRule().on ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : write_err) + "."}});
         return;
     }
 

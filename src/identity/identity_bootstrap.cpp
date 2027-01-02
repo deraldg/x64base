@@ -12,6 +12,8 @@
 // Interim in-memory seed: the standard role/permission catalog + members/users reflecting the
 // known profile homes. DBF-backed durability + live profile scan are 2b-ii / fast-follow.
 
+#include "identity/table_protection.hpp"
+#include "security/token_crypto.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
 #include "identity/identity_schema.hpp"
@@ -367,11 +369,15 @@ struct BootedStore {
     InMemoryIdentityStore store;
     StoreOrigin           origin = StoreOrigin::Seed;
     bool                  read_only = false;
+    std::string           dir;            // where it was loaded from
+    std::uint64_t         number = 0;     // identity_list_number()
 };
 BootedStore& booted() {
     static BootedStore b = [] {
         BootedStore x;
-        x.store = boot_identity_store(default_identity_dir(), x.origin, x.read_only);
+        x.dir = default_identity_dir();
+        x.store = boot_identity_store(x.dir, x.origin, x.read_only);
+        if (x.origin == StoreOrigin::Dbf) x.number = list_number_in(x.dir);
         return x;
     }();
     return b;
@@ -406,6 +412,7 @@ bool init_identity_store(std::string& err) {
     if (!save_identity_tables(seed, dir, err)) return false;
     b.store = std::move(seed);
     b.origin = StoreOrigin::Dbf;
+    b.dir = dir;
     return true;
 }
 
@@ -416,16 +423,49 @@ bool persist_identity_store(std::string& err) {
               "If there should be one, restore it from a backup; for a new installation run BBS INIT";
         return false;
     }
-    return save_identity_tables(booted().store, default_identity_dir(), err);
+    if (!identity_store_at_home(err)) return false;
+    if (!save_identity_tables(booted().store, booted().dir, err)) return false;
+    booted().number = list_number_in(booted().dir);
+    tables::signed_in_changed();
+    return true;
+}
+
+const std::string& identity_store_dir() { return booted().dir; }
+
+bool identity_store_at_home(std::string& err) {
+    std::error_code ec;
+    const std::string now = default_identity_dir();
+    if (now == booted().dir || std::filesystem::equivalent(now, booted().dir, ec)) return true;
+    err = "this program uses the member list in " + booted().dir + ", and SET PATH DATA now names another folder. "
+          "Set it back first; nothing was changed";
+    return false;
+}
+
+std::uint64_t identity_list_number() { return booted().number; }
+
+bool number_identity_list(std::string& err) {
+    BootedStore& b = booted();
+    if (b.origin != StoreOrigin::Dbf) { err = "there is no saved member list here (USER STORE INIT)"; return false; }
+    if (!identity_store_at_home(err)) return false;
+    if (b.number == 0) b.number = list_number_in(b.dir);      // another program may have been first
+    if (b.number != 0) return true;
+    std::uint64_t n = 0;
+    for (const std::uint8_t byte : dottalk::security::secure_random_bytes(8)) n = (n << 8) | byte;
+    if (!put_list_number(b.dir, n == 0 ? 1 : n, err)) return false;
+    b.number = list_number_in(b.dir);
+    return b.number != 0;
 }
 
 bool reload_identity_store(std::string& err) {
     BootedStore& b = booted();
     if (b.read_only) { err = "identity store is read-only (degraded startup); not reloaded"; return false; }
     InMemoryIdentityStore fresh;
-    if (!load_identity_tables(default_identity_dir(), fresh, err)) return false;
+    if (b.origin == StoreOrigin::Seed) b.dir = default_identity_dir();
+    if (!identity_store_at_home(err) || !load_identity_tables(b.dir, fresh, err)) return false;
     b.store = std::move(fresh);
     b.origin = StoreOrigin::Dbf;
+    b.number = list_number_in(b.dir);
+    tables::signed_in_changed();
     return true;
 }
 

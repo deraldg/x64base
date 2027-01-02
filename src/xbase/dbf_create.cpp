@@ -592,8 +592,8 @@ bool serialize_x64_dbf(std::ostream& out,
     }
     ext.null_bitmap_bytes = static_cast<std::uint32_t>(nullBitmapBytes);
     ext.write_generation = 0;
-    ext.reserved[0]    = 0;
-    ext.reserved[1]    = 0;
+    ext.protect_change = 0;
+    ext.protect_read   = 0;
 
     if (!xbase::disk::write(out, ext)) {
         err = "could not write X64 extension";
@@ -830,12 +830,18 @@ bool create_dbf_checked(const std::string& path_in,
         return false;
     }
 
+    // A new table in the place of a protected one keeps the protection, and only
+    // somebody who may change the old one makes it.
+    const protect::Rule old_rule = protect::of_file(path);
+    if (!protect::may_replace(path, err)) return false;
+    if (old_rule.on && flavor != Flavor::X64) return protect::may_overwrite(path, err);
+
     switch (flavor)
     {
     case Flavor::VFP:
         return write_vfp_dbf(path, fields, err);
     case Flavor::X64:
-        return write_x64_dbf(path, fields, err);
+        return write_x64_dbf(path, fields, err) && (!old_rule.on || protect::stamp(path, old_rule, err));
     case Flavor::FOX26:
         return write_classic_dbf(path, fields, TableFlavor::FOXPRO_26, err);
     case Flavor::MSDOS:

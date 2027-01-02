@@ -608,7 +608,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
         if (error) {
             *error = cli::cmdout::message_text(
                 dottalk::helpdata::MessageId::ReplaceMultiRecordLockedText,
-                {{"detail", A.isReadOnly() ? cli::cmdout::message_text(
+                {{"detail", A.isReadOnly() && !A.protectRule().on ? cli::cmdout::message_text(
                                 dottalk::helpdata::MessageId::TableReadOnlyReason)
                             : lock_err.empty() ? std::string("the record could not be read") : lock_err}});
         }
