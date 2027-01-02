@@ -19,6 +19,18 @@ LIST
 
 Scripts should be written as documentation-quality artifacts: clear names, small sections, explicit assumptions, and proof-friendly output.
 
+The following file lookup is on the development branch. `DO` and `RUN` run programs (`.prg`) and scripts (`.dts`). For a name without an extension, such as `DO NAME` or `RUN NAME`, each command looks for `NAME.prg` first and then `NAME.dts` in each place it searches. Those places are the calling script's folder (inside a script), `SET PATH SCRIPTS`, the default `DATA/scripts`, and any configured per-user script folders. The first place with either file wins. An absolute or qualified path without an extension tries `.prg` and then `.dts` at that path.
+
+When `DO` or `RUN` falls back to `.dts`, it prints one informational line, `DO_FALLBACK_TO_DTS`, which names the file it runs. The notice does not change `ERROR_STATUS`. An explicit extension runs exactly that file, and an explicit `.dts` prints no fallback notice. Since PR #1342, Dot's own `DO` uses the same lookup and prints the same notice.
+
+`DOTSCRIPT` runs `.dts` only: a bare name looks only for `NAME.dts`, and `DOTSCRIPT NAME.prg` (also with `WHICH` or `TRACE`) is refused with `DOTSCRIPT_PRG_REFUSED`, which points to `DO`.
+
+For `DO` and `RUN`, the word `WITH` outside quotes ends the file name, for example `DO pay WITH 2026, $dept`. Quote a file name that contains that word. `WITH` passes values to a Dot program; a DotScript file cannot receive values and is refused with `DOT_CROSSING`.
+
+A `.prg` whose first line is `DOT <version>` is a Dot program, which only builds of the DEVELOPMENT product run. Other `.prg` files run as DotScript; this is not a FoxPro interpreter. `DO WHICH NAME`, `RUN WHICH NAME` and `DOTSCRIPT WHICH NAME` show the search without running anything. OS commands stay on `!` (`BANG`).
+
+Proof: `REGRESSION RUN DO_PRG_LOOKUP` (explicit-run).
+
 ## Variables
 
 Variables carry values between commands and expressions. The exact runtime syntax should track the local parser, but the language guide reserves this product surface for:

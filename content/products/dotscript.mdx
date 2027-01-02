@@ -57,6 +57,8 @@ DotScript 1.0 is on the development branch, not in the current download (v1.4.0-
 | `ERROR_STATE()`, `ERROR_GEN()` | Read the recorded error state and a counter of recorded errors, for scripted error handling | `DOTSCRIPT_ERRPROBE` (explicit-run) |
 | Unclosed blocks | A script that ends inside an open block is reported as a warning or an error, depending on `STOP_ON_ERROR` | `DOTSCRIPT_UNCLOSED_BLOCKS` |
 
+On the development branch, `DO NAME` and `RUN NAME` look for `NAME.prg` first and fall back to `NAME.dts` with a one-line notice, `DO_FALLBACK_TO_DTS`. The search tries `.prg` and then `.dts` at each location before moving to the next one. An explicit extension runs exactly that file. Since PR #1342, Dot's own `DO` prints the same notice when it falls back to `.dts`. `DOTSCRIPT` runs `.dts` only and refuses a `.prg` with `DOTSCRIPT_PRG_REFUSED`. For `DO` and `RUN`, the word `WITH` outside quotes ends the file name and passes values to a Dot program. OS commands stay on `!` (`BANG`). See the [DotScript Language Guide](/docs/dottalk/dotscript-language-guide#script-shape).
+
 ## Status
 
 DotScript is active beta and should remain proof-labeled. Some commands are runtime-proven; others are canaries or planned integration surfaces. Documentation should state that boundary clearly while still treating DotScript as a real product lane.
