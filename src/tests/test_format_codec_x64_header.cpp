@@ -55,8 +55,8 @@ void test_extension()
     e.table_flags       = 0x0000000Du;
     e.null_bitmap_bytes = 0x00000002u;
     e.write_generation = 0x1122334455667788ull;
-    e.reserved[0] = 0;
-    e.reserved[1] = 0;
+    e.protect_change = 0x0807060504030201ull;
+    e.protect_read = 0xA1ull;
 
     const unsigned char expect[64] = {
         8, 7, 6, 5, 4, 3, 2, 1,                    // record_count
@@ -66,8 +66,8 @@ void test_extension()
         0x0D, 0, 0, 0,                             // table_flags
         2, 0, 0, 0,                                // null_bitmap_bytes
         0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,  // write_generation
-        0, 0, 0, 0, 0, 0, 0, 0,                    // reserved[0]
-        0, 0, 0, 0, 0, 0, 0, 0,                    // reserved[1]
+        1, 2, 3, 4, 5, 6, 7, 8,                    // protect_change
+        0xA1, 0, 0, 0, 0, 0, 0, 0,                 // protect_read
     };
     unsigned char got[64];
     xbase::disk::encode(e, got);
@@ -78,7 +78,7 @@ void test_extension()
     check(back.record_count == e.record_count && back.data_start_64 == e.data_start_64 &&
           back.record_size_64 == e.record_size_64 && back.autoq_next == 1 &&
           back.table_flags == 0x0D && back.null_bitmap_bytes == 2 &&
-          back.write_generation == 0x1122334455667788ull && back.reserved[1] == 0,
+          back.write_generation == 0x1122334455667788ull && back.protect_change == e.protect_change && back.protect_read == 0xA1,
           "LargeHeaderExtension decodes");
 
     std::stringstream ss;

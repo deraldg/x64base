@@ -52,6 +52,7 @@
 //   TUPTALK
 //
 
+#include "xbase/table_protect.hpp"
 #include "cmd_tupexport.hpp"
 #include "set_relations.hpp"   // relations_api::HopScope (keyed relation hops)
 
@@ -296,6 +297,12 @@ void cmd_TUPEXPORT(xbase::DbArea& A, std::istringstream& args) {
     if (!ensure_parent_dir(spec.path, dir_error)) {
         cursor.close();
         std::cout << "TUPEXPORT: unable to create output directory: " << dir_error << "\n";
+        return;
+    }
+
+    if (std::string why; !xbase::protect::may_overwrite(spec.path, why)) {
+        cursor.close();
+        std::cout << "TUPEXPORT: refused -- " << why << "\n";
         return;
     }
 

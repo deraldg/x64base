@@ -182,13 +182,23 @@ class Members:
     def add_role(self, role, name):
         self.tell(f"USER ROLE ADD {self.role(role)} " + re.sub(r"[^A-Za-z0-9 ,.-]+", " ", name), "added role", "already present")
 
+    def protect(self, table, right):
+        """From now on only who has the right changes that table, in x64base's commands."""
+        self.tell(f'USER TABLE PROTECT "{Path(table).as_posix()}" CHANGE {self.right(right)}', "protected: changing it takes")
+
+    def protected(self, table, right):
+        return any(f": change {self.right(right)};" in x for x in self.lines(f'USER TABLE SHOW "{Path(table).as_posix()}"'))
+
+    def add_right(self, right, great=False):
+        self.tell(f"USER PERM ADD {self.right(right)} {'HIGH' if great else 'MEDIUM'}", "added permission", "already")
+
     def begin(self, rights, roles):
         """A new list: its owner's password (X64BASE_OWNER), the rights [(name, a great one?)] and the roles {name: (words, [right])}. Whoever calls it stays signed in as the owner."""
         self.tell("USER STORE INIT", "new member list")
         self.lines(f"USER LOGIN {OWNER}")
         self.new_password(OWNER, "OWNER")
         for right, great in sorted(rights, key=lambda r: slug(r[0]) != "roles"):        # an app begins with <app>.roles
-            self.tell(f"USER PERM ADD {self.right(right)} {'HIGH' if great else 'MEDIUM'}", "added permission")
+            self.add_right(right, great)
         self.add_role("person", "Somebody who can sign in")
         for role, (words, can) in roles.items():
             self.add_role(role, words)

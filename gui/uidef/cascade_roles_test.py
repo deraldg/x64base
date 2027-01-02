@@ -14,6 +14,7 @@
     python cascade_roles_test.py build/src/dottalkpp every rule on an empty data folder of its own
 """
 import datetime as dt
+import hashlib
 import os
 import shutil
 import subprocess
@@ -25,9 +26,10 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA, ERP = ROOT / "dottalkpp/data", ROOT / "dottalkpp/data/systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
-from cascade_rights import APART, RIGHTS, STEPS, Keyholder  # noqa: E402
+from cascade_rights import APART, PROTECTED, RIGHTS, STEPS, Keyholder  # noqa: E402
 from cascade_signed_in import MINE, OWNERS, press, set_up, sign  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
+from company_kit.steps import Refused  # noqa: E402
 
 failures = 0
 
@@ -63,14 +65,19 @@ if len(sys.argv) > 1:
         subprocess.run([str(program), "--script", str(home / "build.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, timeout=180)
         os.environ["UIDEF_ENGINE"] = str(program)
 
-        def ask(*questions, change=()):
-            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+        def ask(*questions, change=(), by=None):
+            """by: who is signed in to x64base beside the app, and their password."""
+            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False, by and (home / "data/members", *by))
             try:
                 if change:
                     data.write(list(change))
                 return [data.ask(q) for q in questions]
             finally:
                 data.close()
+
+        def run_lines(*lines):
+            paths = [f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES", "TMP")] + [f"SET PATH LMDB {(home / 'data').as_posix()}"]
+            return subprocess.run([str(program)], input="\n".join([*paths, *lines, "QUIT"]) + "\n", cwd=DATA, capture_output=True, text=True, timeout=120).stdout
 
         def form(name, who, only_try=0, **fields):
             known = {b[0]: "" for b in g.FORMS[name][5]}
@@ -160,13 +167,51 @@ if len(sys.argv) > 1:
                                   ("a member of x64base without a password", "member.ai.regression/member.cascade.e1", ""), ("a name with a second command in it", "member.cascade.e5\nUSER AS member.cascade.e1", "nina-pw-456"), ("no password", "member.cascade.e1", "")):
             as_(who, secret)
             refuses(what, "ROLE", None, CODE="X", NAME="X")
+        # with x64base's table commands, beside the app
+        by_nina, by_mara = ("member.cascade.e5", "nina-pw-456"), ("member.cascade.e1", MINE)
+        sums = lambda: {t: hashlib.sha256((dbf / f"CASCADE_{t}.dbf").read_bytes()).hexdigest() for t in PROTECTED}  # noqa: E731
+
+        def kept(what, by, *change):
+            before = sums()
+            try:
+                ask(change=change, by=by)
+                said = "it was written"
+            except (RuntimeError, Refused) as no:
+                said = str(no)
+            check("protected" in said and sums() == before, f"x64base's tables: {what}", said)
+
+        raised = f"UPDATE CASCADE_Role_Rights SET Limit_Amount = 999999.0 WHERE Role_ID = {role['QUALITY']}"
+        many = len(ask(f"SELECT Role_Right_ID FROM CASCADE_Role_Rights WHERE Role_ID = {role['QUALITY']}")[0])
+        kept("nobody signed in, and a limit", None, (raised, many))
+        kept("Nina, and a limit", by_nina, (raised, many))
+        kept("the right name with a wrong password", ("member.cascade.e1", "nina-pw-456"), (raised, many))
+        kept("nobody signed in, and a role", None, ("UPDATE CASCADE_Person_Roles SET Active = 0 WHERE Employee_ID = 1", 1))
+        kept("nobody signed in, and the list of who did what", None, ("DELETE FROM CASCADE_Step_Log WHERE Step_Log_ID = 1", 1))
+        before = sums()
+        said = run_lines("USE CASCADE_Role_Rights", "GOTO 1", "REPLACE Limit_Amount WITH 999999", "DELETE", "APPEND BLANK", "PACK", "ZAP", "FLOCK", "CLOSE ALL", "ERASE CASCADE_Role_Rights CONFIRM", f"ERASE DIR {dbf.as_posix()} CONFIRM",
+                         "USE CASCADE_Roles", "COPY TO CASCADE_Role_Rights AS X64 OVERWRITE", f"COPY FILE {(dbf / 'CASCADE_Roles.dbf').as_posix()} TO {(dbf / 'CASCADE_Role_Rights.dbf').as_posix()} OVERWRITE", "SORT OVERWRITE TO CASCADE_Role_Rights ON Role_Code",
+                         f"SET ALTERNATE TO {(dbf / 'CASCADE_Role_Rights.dbf').as_posix()}", f"EXPORT TO {(dbf / 'CASCADE_Role_Rights.dbf').as_posix()}", "CLOSE ALL")
+        check(sums() == before, "x64base's tables: every other command that changes or replaces one", said)
+        # DATA first: no USER command of a test may reach the house's own member list
+        said = run_lines("SET PATH DATA " + (home / "mine").as_posix(), "USER STORE INIT", "USER LOGIN member.derald", "USER PASSWD member.derald owner-pw-9", "USER PERM ADD cascade.roles",
+                         f"SET PATH DBF {dbf.as_posix()}", "USER TABLE OPEN CASCADE_Role_Rights", "USER TABLE PROTECT CASCADE_Role_Rights CHANGE cascade.roles", "USE CASCADE_Role_Rights", "REPLACE Limit_Amount WITH 999999")
+        check(sums() == before and "new member list" in said and "another member list" in said, "x64base's tables: the owner of a member list of one's own", said)
+        check(run_lines("USE CASCADE_Rights", "APPEND BLANK", "COUNT").count("protected") and ask("SELECT COUNT(*) FROM CASCADE_Rights")[0][0][0], "reading them goes on")
+        aside = home / "aside.dbf"
+        shutil.copy2(dbf / "CASCADE_Role_Rights.dbf", aside)
+        run_lines("USE CASCADE_Role_Rights", "COPY TO CASCADE_Mine AS X64")
+        os.replace(dbf / "CASCADE_Mine.dbf", dbf / "CASCADE_Role_Rights.dbf")
+        refuses("another table in the place of the limits", "REQUEST", 1, "not the one that x64base protects", **shafts)
+        os.replace(aside, dbf / "CASCADE_Role_Rights.dbf")
+
+        # who may change them still gives nobody a right by hand
         as_("member.cascade.e5", "nina-pw-456")
-        ask(change=[("INSERT INTO CASCADE_Person_Roles (Employee_ID, Role_ID, From_Date, For_Employee_ID, By_Employee_ID, Active) VALUES (5, 1, '2026-01-01', 0, 1, 1)", 1)])
+        ask(by=by_nina, change=[("INSERT INTO CASCADE_Person_Roles (Employee_ID, Role_ID, From_Date, For_Employee_ID, By_Employee_ID, Active) VALUES (5, 1, '2026-01-01', 0, 1, 1)", 1)])
         refuses("a role that somebody wrote into the table by hand", "ROLE", None, f"{nina} may not do this", CODE="X", NAME="X")
         check("x64base does not have that, so it does not count" in signs(5, "nina-pw-456")[1], "and Nina can read that it does not count")
-        ask(change=[("UPDATE CASCADE_Person_Roles SET Active = 0 WHERE Employee_ID = 5 AND Role_ID = 1", 1), (f"INSERT INTO CASCADE_Role_Rights (Role_ID, Right_ID, No_Limit, Limit_Amount) VALUES ({role['QUALITY']}, {right['ROLES']}, 1, 0.0)", 1)])
+        ask(by=by_mara, change=[("UPDATE CASCADE_Person_Roles SET Active = 0 WHERE Employee_ID = 5 AND Role_ID = 1", 1), (f"INSERT INTO CASCADE_Role_Rights (Role_ID, Right_ID, No_Limit, Limit_Amount) VALUES ({role['QUALITY']}, {right['ROLES']}, 1, 0.0)", 1)])
         refuses("a right that somebody wrote into the table by hand", "ROLE", None, f"{nina} may not do this", CODE="X", NAME="X")
-        ask(change=[(f"DELETE FROM CASCADE_Role_Rights WHERE Role_ID = {role['QUALITY']} AND Right_ID = {right['ROLES']}", 1)])
+        ask(by=by_mara, change=[(f"DELETE FROM CASCADE_Role_Rights WHERE Role_ID = {role['QUALITY']} AND Right_ID = {right['ROLES']}", 1)])
         as_("member.cascade.e1", MINE)
         refuses("a name with a second command in it", "ROLE", None, "A name can have", CODE="HELPER", NAME="Helps; USER LOGOUT")
         does("Mara, with their own password, adds one", "ROLE", None, CODE="HELPER", NAME="Helps (plans), a' little")

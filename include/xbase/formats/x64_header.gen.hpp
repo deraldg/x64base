@@ -23,7 +23,6 @@
 #include <cstring>
 #include <istream>
 #include <ostream>
-#include <type_traits>
 
 #include "xbase/byte_order.hpp"
 
@@ -39,7 +38,8 @@ static_assert(offsetof(::xbase::LargeHeaderExtension, autoq_next) == 24, "LargeH
 static_assert(offsetof(::xbase::LargeHeaderExtension, table_flags) == 32, "LargeHeaderExtension.table_flags: carrier offset differs from the spec");
 static_assert(offsetof(::xbase::LargeHeaderExtension, null_bitmap_bytes) == 36, "LargeHeaderExtension.null_bitmap_bytes: carrier offset differs from the spec");
 static_assert(offsetof(::xbase::LargeHeaderExtension, write_generation) == 40, "LargeHeaderExtension.write_generation: carrier offset differs from the spec");
-static_assert(offsetof(::xbase::LargeHeaderExtension, reserved) == 48, "LargeHeaderExtension.reserved: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::LargeHeaderExtension, protect_change) == 48, "LargeHeaderExtension.protect_change: carrier offset differs from the spec");
+static_assert(offsetof(::xbase::LargeHeaderExtension, protect_read) == 56, "LargeHeaderExtension.protect_read: carrier offset differs from the spec");
 
 inline void decode(const unsigned char* p, ::xbase::LargeHeaderExtension& r) noexcept
 {
@@ -50,8 +50,8 @@ inline void decode(const unsigned char* p, ::xbase::LargeHeaderExtension& r) noe
     r.table_flags = static_cast<decltype(r.table_flags)>(::xbase::le::load_u32(p + 32));
     r.null_bitmap_bytes = static_cast<decltype(r.null_bitmap_bytes)>(::xbase::le::load_u32(p + 36));
     r.write_generation = static_cast<decltype(r.write_generation)>(::xbase::le::load_u64(p + 40));
-    for (std::size_t i = 0; i < 2; ++i)
-        r.reserved[i] = static_cast<std::remove_reference_t<decltype(r.reserved[i])>>(::xbase::le::load_u64(p + 48 + 8 * i));
+    r.protect_change = static_cast<decltype(r.protect_change)>(::xbase::le::load_u64(p + 48));
+    r.protect_read = static_cast<decltype(r.protect_read)>(::xbase::le::load_u64(p + 56));
 }
 
 inline void encode(const ::xbase::LargeHeaderExtension& r, unsigned char* p) noexcept
@@ -63,8 +63,8 @@ inline void encode(const ::xbase::LargeHeaderExtension& r, unsigned char* p) noe
     ::xbase::le::store_u32(p + 32, r.table_flags);
     ::xbase::le::store_u32(p + 36, r.null_bitmap_bytes);
     ::xbase::le::store_u64(p + 40, r.write_generation);
-    for (std::size_t i = 0; i < 2; ++i)
-        ::xbase::le::store_u64(p + 48 + 8 * i, r.reserved[i]);
+    ::xbase::le::store_u64(p + 48, r.protect_change);
+    ::xbase::le::store_u64(p + 56, r.protect_read);
 }
 
 inline bool read(std::istream& in, ::xbase::LargeHeaderExtension& r)

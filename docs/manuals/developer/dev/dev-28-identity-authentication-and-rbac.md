@@ -24,8 +24,8 @@ its own: `x64base-site/content/docs/engine/identity-security.mdx`.
 
 **Where it is safe to run.** This is beta software. It is safe today for one machine
 or a trusted private network, and not ready to face the internet: the two servers
-speak plaintext, tables are not encrypted on disk, and permissions do not cover
-ordinary table commands typed at the console.
+speak plaintext, tables are not encrypted on disk, and ordinary table commands ask for a
+permission only where somebody protected the table (section 3.2).
 
 ## 1. The model
 
@@ -104,7 +104,7 @@ roles and permissions in this catalog instead of a list of its own. The source i
 | `USER ROLE ADD role.erp.<name>` | a role | holder of `erp.roles` |
 | `USER ROLE ALLOW` or `DISALLOW` | what a role may do, only `erp.*` | holder of `erp.roles`, not for a role they have |
 | `USER ROLE GIVE` or `TAKE` | who has it, for good or for some hours | holder of `erp.roles`, not for themselves |
-| `USER ROLE LEND ... HOURS n` | a role you have, for 93 days at most; it ends when yours does | whoever has it for good |
+| `USER ROLE LEND ... HOURS n` | a role somebody has, for 93 days at most; it ends when theirs does | whoever has it for good. A holder of `erp.roles` may record the loan for an absent person who has it for good (`FOR <member>`), but not to themselves |
 | `USER ADD` and `USER INVITE` for `member.erp.<name>` | a person, and their setup code | holder of `erp.roles` |
 | `USER ROLE SHOW erp` | what counts at this moment, one line each, for a program to read | anybody |
 | `USER REDEEM` | the first password, for a program that cannot prompt | whoever has the code |
@@ -123,6 +123,60 @@ house. `company_kit/members.py` is the Python side.
 Also fixed then: a member or account whose status is not active can no longer log in, and
 `USER DELETE` removes the account and the organization with the member, so the next member who
 gets that id does not inherit them. `USER` is in every product now, LEAN too, as `BBS` was.
+
+### 3.2 A table that asks for a permission
+
+Added 2027-01-01 (AIF-045). An x64 table can say in its own header which permission changing it
+takes, and which one reading it takes. **A table nobody has protected works as before, for
+everybody, signed in or not.** The sources are `src/xbase/table_protect.cpp` (the mark, and the
+places that ask) and `src/identity/table_protection.cpp` (who may set it).
+
+| Command | What it does |
+| --- | --- |
+| `USER TABLE SHOW <table>` | open or protected, which permissions, and what you may do with it |
+| `USER TABLE PROTECT <table> CHANGE <permission> [READ <permission>]` | protect it, or change what it asks for |
+| `USER TABLE OPEN <table>` | take the protection off |
+
+An owner may use any permission. A holder of `<app>.roles` may use that application's own. Whoever
+changes or removes a protection needs the same right over **both** permissions that are there now,
+so an administrator of one application cannot drop what another one asks for. It is refused while
+an owner has no password, because anybody at the console could log in as that owner.
+
+Whoever may change a table may also read it, because nobody can change rows they cannot see:
+
+| You hold | `CHANGE` only set | `CHANGE` and `READ` set |
+| --- | --- | --- |
+| the `CHANGE` permission | read and change | read and change |
+| the `READ` permission only | read | read |
+| neither | read | nothing |
+
+**What asks.** Every write goes through `DbArea`, its locks or a whole-file rewrite, and those ask:
+APPEND, REPLACE, DELETE, RECALL, COMMIT, SQL, PACK, ZAP, field changes, and CREATE, ERASE or a
+workspace write-back over the table. A command that writes plain bytes (COPY FILE, SORT, EXPORT,
+COPY TO, SET ALTERNATE, `BLOBTOFILE()`) cannot write over a protected table at all. Logging in or
+out counts at once for a table that is already open, and so does protecting it: every write and
+every lock for writing reads the mark in the file again, in this program and in any other x64base
+program built with it. `USER TABLE PROTECT` is refused while somebody has the table or a row of it
+locked. Reading is asked only when a table opens, so close the tables that somebody may no longer
+read. A byte
+copy made with COPY TO is protected too, and COPY TO ... AS makes an open one.
+
+**The member list protects itself.** The header does not name the permission. It holds a number
+made from the permission and a random number of this member list, so the owner of another member
+list is nobody to the table. The first `USER TABLE PROTECT` puts that random number in the list's
+own tables. From then on only `USER` commands write them, and tables of two lists do not load as one.
+
+**What it does not stop.** It is a rule that x64base keeps, not encryption:
+
+- Another program, an editor or the host shell can change, replace or delete the files. So can a
+  program built from a changed x64base.
+- Somebody can put back an old copy of the whole member list, with the passwords and roles of then.
+- Whoever holds the permission can change any row by hand, without the application's own checks.
+- Rules, foreign keys and index files about a table are not part of its protection.
+- x64base programs from before this refuse a protected table and a member list that protects one.
+  That covers the SQL server, the BBS daemon and the ODBC driver too, so update them together.
+  One that already has the table open when it is protected goes on writing until it closes it.
+- If the member list is lost, nobody can change its protected tables. Back the two up together.
 
 ## 4. SECURITY is a separate compatibility surface
 
@@ -211,7 +265,7 @@ reading the source.
 | Gap | What it means |
 | --- | --- |
 | No TLS in either server | Passwords and tokens cross the socket in plaintext. Loopback and Tailscale cover this today. Queued as DQ-0202 and DQ-0231, both parked. |
-| Table commands skip permissions | `database.read` and `database.mutate` exist, but no table command checks them. Anyone at the console can change any table the operating system lets them open. |
+| Most tables ask nobody | Only a table somebody protected asks for a permission (section 3.2), and only x64base asks. `database.read` and `database.mutate` are still checked by no table command unless a table names them. |
 | No encryption on disk | Tables, memos, indexes and the identity catalog are ordinary files. The catalog holds hashes, not passwords. |
 | `SECURITY RUNTIME` overstates | See section 4. |
 | The BBS login pause can be turned on someone | The limit counts by member name, so anyone who can reach the port can pause another member's network login for 15 minutes at a time. A restart clears the counts. |
@@ -242,8 +296,8 @@ None of these is started or approved. The former first step, libsodium 1.0.23, i
    same change, start libsodium when the SQL server starts and take the cancel key
    from it.
 4. Finish the TLS and remote-access review before either server listens beyond loopback.
-5. Decide what console permissions should mean. Checking `database.mutate` on table
-   commands would help a shared classroom machine, but it changes how every script runs.
+5. Decide which tables of the house should be protected (section 3.2). Each one changes what
+   the scripts that write it need: they have to log in.
 
 Until then: run on one machine or over Tailscale, do not forward ports 8765, 8766 or
 5001, set the owner password at the prompt on first run, leave the shell and network
@@ -254,7 +308,7 @@ lost machine.
 
 | Proof | What it checks |
 | --- | --- |
-| `identity_catalog_gate_smoke` (ctest) | the owner gate, first-run login, degraded start, invites and the save-and-reload round trip, on a throwaway data root |
+| `identity_catalog_gate_smoke` (ctest) | table protection, the owner gate, first-run login, degraded start, invites and the save-and-reload round trip, on a throwaway data root |
 | `REGRESSION RUN IDENTITY_PERSIST` | save and verify as the owner; UNMEASURED with no owner logged in |
 | `REGRESSION RUN IDENTITY_ACCEPT` | a throwaway agent goes DENY, ALLOW, DENY as a grant comes and goes; same owner rule |
 | `bbs_login_limit_smoke` (ctest) | the BBS login limit and its settings, against the real server over a socket (DEV-38) |

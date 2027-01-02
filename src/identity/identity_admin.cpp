@@ -15,6 +15,7 @@
 #include "identity/app_roles.hpp"
 #include "xbase_locks.hpp"   // AIF-144 stage 1: push the acting member to the lock layer
 #include "identity/identity_bootstrap.hpp"
+#include "identity/table_protection.hpp"
 #include "identity/identity_dbf_store.hpp"   // AIF-179: default_identity_dir for USER SAVE
 #include "security/token_crypto.hpp"     // M3: Argon2id + CSPRNG (libsodium)
 
@@ -459,7 +460,7 @@ AdminResult remove_member(const std::string& member_key) {
 
     // First, while refusing is still clean: the id may be given to the next member admitted.
     std::string pref_err;
-    if (!clear_member_prefs(default_identity_dir(), who, identity_now(), pref_err))
+    if (!clear_member_prefs(identity_store_dir(), who, identity_now(), pref_err))
         return AdminResult::fail("not removed: the member's saved preferences could not be cleared: " + pref_err);
 
     s.member_roles.erase(std::remove_if(s.member_roles.begin(), s.member_roles.end(),
@@ -593,6 +594,7 @@ const std::string& acting_member_key() { return g_acting; }
 static void assign_acting(const std::string& key) {
     g_acting = key.empty() ? std::string(kAnon) : key;
     xbase::locks::set_current_member(g_acting);
+    tables::signed_in_changed();
 }
 
 void set_acting_member(const std::string& key) { assign_acting(key); }
@@ -803,7 +805,7 @@ AdminResult preferences(std::vector<MemberPref>& out) {
     TeamMemberId id;
     if (auto r = preference_member(id); !r.ok) return r;
     std::string err;
-    if (!load_member_prefs(default_identity_dir(), id, out, err)) return AdminResult::fail(err);
+    if (!load_member_prefs(identity_store_dir(), id, out, err)) return AdminResult::fail(err);
     return AdminResult::good(g_principal);
 }
 
@@ -814,7 +816,7 @@ AdminResult set_preference(const std::string& name, const std::string& value) {
     if (!identity_store_writable() || identity_store_origin() != StoreOrigin::Dbf)
         return AdminResult::fail("there is no saved member list to keep preferences with");
     std::string err;
-    if (!store_member_pref(default_identity_dir(), id, name, value, identity_now(), err))
+    if (!store_member_pref(identity_store_dir(), id, name, value, identity_now(), err))
         return AdminResult::fail("not saved: " + err);
     return AdminResult::good("saved for " + g_principal);
 }
@@ -827,7 +829,7 @@ AdminResult save_catalog() {
         return AdminResult::fail("store is read-only (degraded startup); refusing to overwrite the catalog on disk");
     std::string err;
     if (!persist_identity_store(err)) return AdminResult::fail(err);
-    return AdminResult::good("wrote identity catalog to " + default_identity_dir());
+    return AdminResult::good("wrote identity catalog to " + identity_store_dir());
 }
 
 bool is_owner_member(const std::string& member_key) {

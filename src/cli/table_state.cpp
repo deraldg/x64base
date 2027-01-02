@@ -1498,6 +1498,18 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     // journal is a bug to be found, not a file to be quietly consumed.
     if (is_engine_state_file(area.filename())) return false;
 
+    // Nor by somebody who may not change the table: the log waits for somebody who may.
+    // And not while the table cannot say who may.
+    if (!area.mayWriteNow() && (!area.openedReadOnly() || area.protectRule().on)) {
+        std::error_code ec;
+        if (std::filesystem::exists(area.filename() + ".tbj", ec) || !journal_extra_slots(area.filename()).empty()) {
+            std::cout << "USE: " << area.filename() << " has changes waiting in its log (.tbj), and " << area.readOnlyReason()
+                      << ". They are finished when somebody who may change the table opens it.\n";
+            stats.log_kept = true;
+        }
+        return false;
+    }
+
     // Record-level writers: slot 1 first, then any "<dbf>.tbj<n>" a crashed
     // writer left. Counts add up; a kept log in any slot is a kept log.
     bool any = recover_journal_at(area, area.filename() + ".tbj", stats);
