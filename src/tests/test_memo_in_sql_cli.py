@@ -107,8 +107,16 @@ def main():
                           "SQLSEL UPDATE T SET NAME = NOTES WHERE ID = 4", "ECHO == rows", "SQLSEL SELECT ID, NAME FROM T ORDER BY ID"])
         check("a memo that cannot be read", (text.count("refused -- NOTES: " + BROKEN), rows_of(text)),
               (2, ["1|a", "2|b", "3|c", "4|apple"]), text)
+        text = run(data, ["USE T", "SET MODE SQL", "SQLSEL UPDATE T SET NAME = 'NOTES' WHERE ID = 2",
+                          "SQLSEL UPDATE T SET NAME = 'its NOTES' WHERE NAME = 'NOTES'", "ECHO == rows", "SQLSEL SELECT ID, NAME FROM T ORDER BY ID"])
+        check("the field's name as a text", rows_of(text), ["1|a", "2|its NOTES", "3|c", "4|apple"], text)
+        text = run(data, ["USE T", "SET MODE SQL", "SQLSEL BEGIN", "SQLSEL UPDATE T SET NOTES = 'mended' WHERE ID = 2",
+                          "SQLSEL UPDATE T SET NAME = NOTES WHERE NOTES = 'mended'", "SQLSEL ROLLBACK",
+                          "SQLSEL BEGIN", "SQLSEL DELETE FROM T WHERE ID = 2", "SQLSEL UPDATE T SET NAME = 'past' WHERE NOTES = 'apple'",
+                          "SQLSEL ROLLBACK"])
+        check("a transaction's own repair and delete", (text.count("staged 1 row"), text.count("could not be read")), (4, 0), text)
         text = run(data, ["USE T", "SQLSEL UPDATE T SET NOTES = 'again' WHERE ID = 2", "ECHO == rows", f"SQLSEL {ROWS}"])
-        check("a new text repairs it", rows_of(text), [START[0], "2|b|again", START[2], "4|apple|apple"], text)
+        check("a new text repairs it", rows_of(text), [START[0], "2|its NOTES|again", START[2], "4|apple|apple"], text)
     print(f"test_memo_in_sql_cli: {'FAIL' if failed else 'PASS'}")
     return 1 if failed else 0
 

@@ -16,6 +16,7 @@
 #include "xbase_locks.hpp"
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <thread>
@@ -136,8 +137,83 @@ int main() {
         check("WHERE over a broken memo", says("DELETE FROM m WHERE NOTES LIKE 'f%'"), broken);
         check("another row", run(s, "UPDATE m SET NAME = NOTES WHERE ID = 5"), "1");
         check("nothing changed", rows(s, "SELECT ID, NAME FROM m ORDER BY ID"), "1,here;2,second;3,c;5,newer");
+        check("another memo of that row", says("UPDATE m SET NAME = OTHER WHERE ID = 2"), "1");
+        // The word in a text is not the field.
+        check("the field's name as a text", run(s, "UPDATE m SET NAME = 'NOTES' WHERE ID = 2"), "1");
+        check("that text in WHERE", run(s, "UPDATE m SET NAME = 'it''s NOTES' WHERE NAME = 'NOTES'"), "1");
+        check("the field itself, inside CASE", says("UPDATE m SET NAME = CASE WHEN m.NOTES IS NULL THEN 'x' ELSE m.NOTES END WHERE ID = 2"), broken);
+        // A statement sees the rows as its transaction left them: a memo that it
+        // has replaced, or whose row it has deleted, is not read.
+        s.set_manual_commit(true);
+        check("staged repair", run(s, "UPDATE m SET NOTES = 'again NOTES' WHERE ID = 2"), "1");
+        check("finds the repair", run(s, "UPDATE m SET NAME = NOTES WHERE NOTES = 'again NOTES'"), "1");
+        check("undo the repair", s.end_transaction(false).has_error() ? "refused" : "ok", "ok");
+        check("broken again", says("DELETE FROM m WHERE NOTES = 'x'"), broken);
+        check("other field staged", run(s, "UPDATE m SET NAME = 'staged' WHERE ID = 2"), "1");
+        check("SET reads kept rows only", run(s, "UPDATE m SET NAME = NOTES WHERE ID = 5"), "1");
+        check("still broken", says("UPDATE m SET NAME = 'no' WHERE NOTES = 'newer'"), broken);
+        check("staged delete", run(s, "DELETE FROM m WHERE ID = 2"), "1");
+        check("past the staged delete", run(s, "UPDATE m SET NAME = 'past' WHERE NOTES = 'newer'"), "1");
+        check("undo the delete", s.end_transaction(false).has_error() ? "refused" : "ok", "ok");
+        s.set_manual_commit(false);
         check("a new text repairs it", run(s, "UPDATE m SET NOTES = 'again' WHERE ID = 2"), "1");
         check("repaired", rows(s, "SELECT NOTES FROM m WHERE ID = 2"), "again");
+        {
+            xbase::DbArea other;
+            other.open((root / "m.dbf").string());
+            other.gotoRec(5);
+            other.readCurrent();
+            check("break the last memo", other.set(3, "99999") && other.writeCurrent() ? "ok" : "no", "ok");
+        }
+        check("committed delete", run(s, "DELETE FROM m WHERE ID = 5"), "1");
+        check("past the committed delete", run(s, "UPDATE m SET NAME = 'past' WHERE NOTES = 'again'"), "1");
+
+        // A row that cannot be read at all: the file ends inside the last record.
+        // First before the statement starts, then between its read and its lock.
+        check("a row to lose", run(s, "INSERT INTO m (ID, NAME, NOTES) VALUES (6, 'f', 'six')"), "1");
+        const fs::path table = root / "m.dbf";
+        const auto size = fs::file_size(table);
+        const std::string before = rows(s, all);
+        std::string tail(30, '\0');
+        const auto cut = [&] {
+            std::ifstream in(table, std::ios::binary);
+            in.seekg(static_cast<std::streamoff>(size - tail.size()));
+            in.read(tail.data(), static_cast<std::streamsize>(tail.size()));
+            in.close();
+            fs::resize_file(table, size - tail.size());
+        };
+        const auto mend = [&] {
+            std::fstream out(table, std::ios::binary | std::ios::in | std::ios::out);
+            out.seekp(static_cast<std::streamoff>(size - tail.size()));
+            out.write(tail.data(), static_cast<std::streamsize>(tail.size()));
+        };
+        const auto unread = [](const std::string& got) { return got.find("could not read record 6") == std::string::npos ? got : std::string("unread"); };
+        cut();
+        check("UPDATE, a row that cannot be read", unread(run(s, "UPDATE m SET NAME = NOTES WHERE ID >= 1")), "unread");
+        check("UPDATE without a memo", unread(run(s, "UPDATE m SET NAME = 'no' WHERE ID >= 1")), "unread");
+        check("DELETE", unread(run(s, "DELETE FROM m WHERE ID >= 1")), "unread");
+        check("one record, asked by its number", unread(run(s, "DELETE FROM m WHERE RECNO() = 6")), "unread");
+        mend();
+        check("nothing changed by them", rows(s, all), before);
+        {
+            s.set_manual_commit(true);
+            check("enlist again", run(s, "UPDATE m SET NAME = 'here' WHERE ID = 1"), "1");
+            xbase::DbArea other;
+            other.open(table.string());
+            const xbase::locks::Owner committer = xbase::locks::new_owner("committer.unread");
+            std::string err, answer;
+            check("fence again", xbase::locks::try_lock_table_commit_fence(other, committer, &err) ? "ok" : err, "ok");
+            std::thread statement([&] { answer = run(s, "UPDATE m SET NAME = NOTES WHERE ID >= 1"); });
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            cut();
+            xbase::locks::unlock_table(other, committer, &err);
+            statement.join();
+            mend();
+            check("the second read", unread(answer), "unread");
+            check("undo", s.end_transaction(false).has_error() ? "refused" : "ok", "ok");
+            check("nothing changed by it", rows(s, all), before);
+            s.set_manual_commit(false);
+        }
     } catch (const std::exception& e) {
         std::cerr << "FAIL " << e.what() << "\n";
         ++failed;
