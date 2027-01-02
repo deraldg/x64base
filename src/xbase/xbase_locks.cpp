@@ -26,6 +26,7 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>   // std::getenv (DOTTALK_LOCK_SYNC)
+#include <limits>
 #include <locale>   // AIF-116: imbue(classic) on the owner-string and sidecar writers
 
 #ifdef _WIN32
@@ -35,8 +36,15 @@
   #include <unistd.h>
   #include <fcntl.h>
   #include <sys/utsname.h>
+  #ifdef __linux__
+    #include <sys/vfs.h>   // statfs: is boot_id the kernel's own
+  #endif
   #include <signal.h>
   #include <cerrno>
+  #ifdef __APPLE__
+    #include <sys/types.h>
+    #include <sys/sysctl.h>
+  #endif
 #endif
 
 namespace fs = std::filesystem;
@@ -118,6 +126,208 @@ static HostIdentity make_host_identity() {
 static const HostIdentity& this_host() {
     static const HostIdentity g = make_host_identity();
     return g;
+}
+
+// ---------------- this process, and the one a lock names ----------------------
+//
+// A process number is used again once its process has ended, so "a process with
+// this number is running" does not say that it is the one that wrote the lock.
+// A leftover lock whose number had gone to another program looked held until
+// that program ended too (AIF120_LOCK_RECLAIM_V1 sec 5; measured over ODBC
+// 2027-01-01). Number AND start time name one process for good, so each lock
+// now records both (owner ruling 2027-01-01).
+//
+// The token is opaque: it is compared for equality and never as a time, so no
+// clock setting can make a running owner look gone.
+//
+//   Windows: "win-" + the creation FILETIME, 20 digits
+//   Linux:   "nix-" + PID namespace "." time namespace "." hash of the boot id,
+//            16 hex digits "." start time in ticks since that boot, 20 digits
+//            (ticks alone repeat from one boot to the next). /proc shows the
+//            ticks in the READER's time namespace, so a container with its own
+//            clock offset sees other ticks for the same live process. Tokens
+//            from different namespaces are therefore not comparable (found by
+//            member.ai.codex.local in the second opinion on PR 1328).
+//   macOS:   "mac-" + seconds, 20 digits "." microseconds, 6 digits
+//
+// The widths are fixed so that a cut-off or damaged token never passes for a
+// whole one (start_token_is_whole; second opinion on PR 1328).
+//
+// Empty when it cannot be read: no such process, no permission, or a platform
+// with no reader here. Empty means "cannot tell" and never counts as evidence.
+static std::string padded(std::string s, std::size_t width) {
+    return s.size() < width ? std::string(width - s.size(), '0') + s : s;
+}
+
+#ifdef __linux__
+// Is boot_id the kernel's own? A container manager may mount a made-up one over
+// it (systemd-nspawn does). Two programs on one running kernel then read
+// different boot ids, and a live owner looked like one from before a restart
+// (reproduced by member.ai.codex.local, second opinion on PR 1328). So it counts
+// only when it is a file of procfs and nothing is mounted on it by name.
+static bool boot_id_is_the_kernels(const char* path) {
+    struct statfs fs_info{};
+    if (::statfs(path, &fs_info) != 0 || static_cast<unsigned long>(fs_info.f_type) != 0x9fa0ul) return false;   // PROC_SUPER_MAGIC
+    std::ifstream mounts("/proc/self/mountinfo");
+    std::string line;
+    bool any = false;
+    while (std::getline(mounts, line)) {
+        // "36 35 98:0 /root /mount/point rw ...": field 5 is the mount point.
+        std::istringstream fields(line);
+        std::string skip, point;
+        if (!(fields >> skip >> skip >> skip >> skip >> point)) return false;
+        any = true;
+        const std::string tail = "/sys/kernel/random/boot_id";
+        if (point.size() >= tail.size() && point.compare(point.size() - tail.size(), tail.size(), tail) == 0) return false;
+    }
+    return any;
+}
+
+// Hash of the kernel's boot id, 16 hex digits; empty when it cannot be read or
+// is not the kernel's own.
+static const std::string& boot_hash() {
+    static const std::string g = [] {
+        const char* path = "/proc/sys/kernel/random/boot_id";
+        std::ifstream in(path);
+        std::string id;
+        return in && std::getline(in, id) && !id.empty() && boot_id_is_the_kernels(path)
+                   ? padded(fnv64_hex(id), 16) : std::string();
+    }();
+    return g;
+}
+
+// "pid:[4026531836]" -> "4026531836". A kernel without that kind of namespace
+// has no such link, and every process then shares one, written "0". Empty when
+// it cannot be read, as with no /proc.
+static std::string own_namespace(const char* kind) {
+    char buf[64];
+    const ssize_t n = ::readlink((std::string("/proc/self/ns/") + kind).c_str(), buf, sizeof(buf));
+    if (n < 0) {
+        const bool absent = errno == ENOENT;
+        return absent && ::access("/proc/self/stat", R_OK) == 0 ? std::string("0") : std::string();
+    }
+    const std::string text(buf, static_cast<std::size_t>(n));
+    const auto open = text.find('['), close = text.find(']');
+    return open == std::string::npos || close == std::string::npos || close < open + 2
+               ? std::string() : text.substr(open + 1, close - open - 1);
+}
+#endif
+
+// WHERE a process number counts. In another Linux PID namespace (a container)
+// the same number names another process or none, so "no such process" says
+// nothing about an owner there: kill() from a container could not see a live
+// owner outside it, and the lock was taken (found by member.ai.codex.local and
+// member.ai.grok.xai in the second opinion on PR 1328; older than that change).
+//
+//   Linux:   "nix-" + hash of the boot id "." PID namespace, "?" for a part
+//            that cannot be read or, for the boot id, trusted
+//   Others:  empty, one process space per host
+static std::string own_pid_space() {
+#ifdef __linux__
+    const std::string ns = own_namespace("pid");
+    return "nix-" + (boot_hash().empty() ? std::string("?") : boot_hash()) + "." + (ns.empty() ? "?" : ns);
+#else
+    return std::string();
+#endif
+}
+
+static std::string process_start_token(unsigned long pid) {
+#ifdef _WIN32
+    HANDLE h = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
+    if (!h) return std::string();
+    FILETIME created{}, ended{}, kernel{}, user{};
+    const BOOL ok = ::GetProcessTimes(h, &created, &ended, &kernel, &user);
+    ::CloseHandle(h);
+    if (!ok) return std::string();
+    return "win-" + padded(std::to_string((static_cast<unsigned long long>(created.dwHighDateTime) << 32) | created.dwLowDateTime), 20);
+#elif defined(__linux__)
+    const std::string pid_ns = own_namespace("pid"), time_ns = own_namespace("time");
+    if (boot_hash().empty() || pid_ns.empty() || time_ns.empty()) return std::string();
+    // A /proc mounted for another PID namespace numbers processes differently,
+    // so /proc/<pid> could be somebody else. Then nothing can be told.
+    char self[32];
+    const ssize_t self_len = ::readlink("/proc/self", self, sizeof(self));
+    if (self_len <= 0 ||
+        std::string(self, static_cast<std::size_t>(self_len)) != std::to_string(::getpid()))
+        return std::string();
+    std::ifstream in("/proc/" + std::to_string(pid) + "/stat");
+    std::string line;
+    if (!in || !std::getline(in, line)) return std::string();
+    // Field 2 is the program name in parentheses and may hold spaces and ")",
+    // so count from the LAST ")". Start time is field 22, the 20th after it.
+    const auto close = line.rfind(')');
+    if (close == std::string::npos) return std::string();
+    std::istringstream rest(line.substr(close + 1));
+    std::string field;
+    for (int i = 0; i < 20; ++i) if (!(rest >> field)) return std::string();
+    return "nix-" + pid_ns + "." + time_ns + "." + boot_hash() + "." + padded(field, 20);
+#elif defined(__APPLE__)
+    int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, static_cast<int>(pid) };
+    struct kinfo_proc info{};
+    std::size_t size = sizeof(info);
+    if (::sysctl(mib, 4, &info, &size, nullptr, 0) != 0 || size == 0) return std::string();
+    return "mac-" + padded(std::to_string(static_cast<long long>(info.kp_proc.p_starttime.tv_sec)), 20)
+         + "." + padded(std::to_string(static_cast<long long>(info.kp_proc.p_starttime.tv_usec)), 6);
+#else
+    (void)pid;
+    return std::string();
+#endif
+}
+
+// This process's own token. Kept per process number AND process space: a fork()
+// child inherits the kept value, and its parent's start time beside its own
+// number would make its live locks look abandoned. A failed read is not kept,
+// so the next lock tries again.
+static std::string own_start_token(unsigned long pid, const std::string& space) {
+    static std::mutex m;
+    static unsigned long cached_pid = 0;
+    static std::string cached_space, cached;
+    std::lock_guard<std::mutex> guard(m);
+    if (cached.empty() || cached_pid != pid || cached_space != space) {
+        cached = process_start_token(pid);
+        cached_pid = pid;
+        cached_space = space;
+    }
+    return cached;
+}
+
+static std::vector<std::string> dotted_parts(const std::string& s, std::size_t from) {
+    std::vector<std::string> parts;
+    for (;;) {
+        const auto dot = s.find('.', from);
+        parts.push_back(s.substr(from, dot == std::string::npos ? dot : dot - from));
+        if (dot == std::string::npos) return parts;
+        from = dot + 1;
+    }
+}
+
+static bool only(const std::string& s, const char* allowed, std::size_t min, std::size_t max) {
+    return s.size() >= min && s.size() <= max && s.find_first_not_of(allowed) == std::string::npos;
+}
+static constexpr const char* kDec = "0123456789";
+static constexpr const char* kHex = "0123456789abcdef";
+
+// The full form of each platform's token, as process_start_token writes it.
+static bool start_token_is_whole(const std::string& t) {
+    if (t.size() <= 4) return false;
+    const std::string kind = t.substr(0, 4);
+    const auto p = dotted_parts(t, 4);
+    if (kind == "win-") return p.size() == 1 && only(p[0], kDec, 20, 20);
+    if (kind == "mac-") return p.size() == 2 && only(p[0], kDec, 20, 20) && only(p[1], kDec, 6, 6);
+    if (kind == "nix-") return p.size() == 4 && only(p[0], kDec, 1, 20) && only(p[1], kDec, 1, 20) &&
+                               only(p[2], kHex, 16, 16) && only(p[3], kDec, 20, 20);
+    return false;
+}
+
+// Two tokens that were both read whole, by the same method and in the same
+// namespaces, and differ. Anything else (one missing, another method, another
+// namespace, damaged text) proves nothing.
+static bool start_tokens_differ(const std::string& recorded, const std::string& running) {
+    if (!start_token_is_whole(recorded) || !start_token_is_whole(running) ||
+        recorded.compare(0, 4, running, 0, 4) != 0 || recorded == running) return false;
+    if (running.compare(0, 4, "nix-") != 0) return true;
+    const auto a = dotted_parts(recorded, 4), b = dotted_parts(running, 4);
+    return a[0] == b[0] && a[1] == b[1];
 }
 
 // ---------------- process/session owner --------------------------------------
@@ -263,6 +473,8 @@ struct LockMeta {
     std::string kind;                // WM-6: "intent" for a write-intent table lock
     std::string host;                // WM-12: the writer's host name (display)
     std::string hostid;              // WM-12: the writer's host id; empty from older writers
+    std::string pstart;              // the writer's start token; empty from older writers
+    std::string pidspace;            // where its pid counts (Linux); empty from older writers
 };
 
 // Trailing CR / stray whitespace tolerated; anything else is a parse failure.
@@ -344,6 +556,11 @@ static bool read_lock_meta(const std::string& path, LockMeta& meta,
             meta.host = trim_ascii_ws(line.substr(5));
         } else if (line.rfind("hostid=", 0) == 0) {
             meta.hostid = trim_ascii_ws(line.substr(7));
+        } else if (line.rfind("pstart=", 0) == 0) {
+            meta.pstart = trim_ascii_ws(line.substr(7));
+        } else if (line.rfind("pidspace=", 0) == 0) {
+            meta.pidspace = trim_ascii_ws(line.substr(9));
+            if (meta.pidspace.empty()) meta.pidspace = "?";   // damaged, not absent
         } else if (line.rfind("pid=", 0) == 0) {
             // AIF-116: parse STRICTLY, and require the WHOLE field to be
             // consumed. std::stoul takes the longest valid prefix and does
@@ -429,6 +646,12 @@ static std::string lock_file_body(const Owner& owner, const char* kind = nullptr
     // WM-12: before pid=, so a reader that finds the pid has found the host.
     out << "host="   << this_host().name << "\n";
     out << "hostid=" << this_host().id   << "\n";
+    // Before pid= for the same reason. Left out when it cannot be read, and an
+    // older reader skips the line: both then apply the rule by number alone.
+    const std::string space = own_pid_space();
+    if (!space.empty()) out << "pidspace=" << space << "\n";
+    const std::string started = own_start_token(pid, space);
+    if (!started.empty()) out << "pstart=" << started << "\n";
     out << "pid="   << pid      << "\n";
     out << "ms="    << ms       << "\n";
     return out.str();
@@ -675,6 +898,8 @@ static bool reclaim_abandoned_empty_lock(const std::string& path) {
 static bool is_pid_alive(unsigned long pid) {
     if (pid == 0) return false;
 
+    // Only a clear "no such process" counts as gone. A question that fails for
+    // any other reason has no answer, and the owner is presumed alive.
 #ifdef _WIN32
     HANDLE h = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
     if (!h) return ::GetLastError() != ERROR_INVALID_PARAMETER;
@@ -683,13 +908,11 @@ static bool is_pid_alive(unsigned long pid) {
     const BOOL ok = ::GetExitCodeProcess(h, &exit_code);
     ::CloseHandle(h);
 
-    if (!ok) return false;
-    return exit_code == STILL_ACTIVE;
+    return !ok || exit_code == STILL_ACTIVE;
 #else
-    const int rc = ::kill(static_cast<pid_t>(pid), 0);
-    if (rc == 0) return true;
-    if (errno == EPERM) return true;   // exists, but no permission
-    return false;
+    // A number past pid_t would reach kill() negative and ask about a group.
+    if (pid > static_cast<unsigned long>(std::numeric_limits<pid_t>::max())) return true;
+    return ::kill(static_cast<pid_t>(pid), 0) == 0 || errno != ESRCH;
 #endif
 }
 
@@ -711,13 +934,47 @@ static bool written_here(const LockMeta& meta) {
            });
 }
 
+// Does the recorded process number count here? See own_pid_space. A lock from an
+// older build records no space, and keeps the old rule.
+enum class PidSpace { Here, EarlierBoot, CannotTell };
+static PidSpace pid_space_of(const LockMeta& meta) {
+#ifdef __linux__
+    if (meta.pidspace.empty()) return PidSpace::Here;
+    if (meta.pidspace.compare(0, 4, "nix-") != 0) return PidSpace::CannotTell;
+    const auto theirs = dotted_parts(meta.pidspace, 4);
+    const auto ours = dotted_parts(own_pid_space(), 4);
+    if (theirs.size() != 2) return PidSpace::CannotTell;
+    const bool boot_known = only(theirs[0], kHex, 16, 16);
+    if (!boot_known && theirs[0] != "?") return PidSpace::CannotTell;
+    // This machine has started again since: no process of that boot is left.
+    // Both ids are the kernel's own (boot_id_is_the_kernels).
+    if (boot_known && only(theirs[1], kDec, 1, 20) && ours[0] != "?" && theirs[0] != ours[0])
+        return PidSpace::EarlierBoot;
+    return only(theirs[1], kDec, 1, 20) && theirs == ours ? PidSpace::Here : PidSpace::CannotTell;
+#else
+    (void)meta;
+    return PidSpace::Here;
+#endif
+}
+
 // THE STALE RULE, in one place (it was three copies). A lock may be reclaimed
 // only when its owner is PROVABLY gone: the pid was parsed cleanly (AIF-116),
-// the lock was written on THIS host (WM-12), and that pid is not alive here.
-// Anything else -- unreadable, or written elsewhere -- is presumed alive. A
-// remote host's crashed lock is therefore cleared by that host, or by hand.
+// the lock was written on THIS host (WM-12) and in THIS process space, and that
+// pid is not alive here, or is alive but belongs to a process that started at
+// another time than the writer (the number was used again). A lock from before
+// this machine's last start is dead too. Anything else -- unreadable, written
+// elsewhere, or by an older build that recorded neither -- is presumed alive. A
+// crashed lock of a remote host or of another container is therefore cleared
+// there, or by hand.
 static bool owner_provably_dead(const LockMeta& meta) {
-    return meta.pid_valid && written_here(meta) && !is_pid_alive(meta.pid);
+    if (!meta.pid_valid || !written_here(meta)) return false;
+    switch (pid_space_of(meta)) {
+        case PidSpace::CannotTell:  return false;
+        case PidSpace::EarlierBoot: return true;
+        case PidSpace::Here:        break;
+    }
+    if (!is_pid_alive(meta.pid)) return true;
+    return !meta.pstart.empty() && start_tokens_differ(meta.pstart, process_start_token(meta.pid));
 }
 
 // Who holds it, for the refusal a person reads: the program on this host, with
@@ -860,15 +1117,31 @@ static bool lock_kind_admits_readers(const std::string& kind) {
 static bool foreign_sidecar(const std::string& path, const Owner& me,
                             std::string* err, ReadLockFailure* failure, const char* kind = "table",
                             bool intent_admits_readers = false) {
-    std::error_code ec;
-    if (!fs::exists(path, ec) && !ec) return false;
-    // OI-084: an empty sidecar past the grace names no owner and is not live.
-    if (!ec && reclaim_abandoned_empty_lock(path)) return false;
     LockMeta meta;
-    if (ec || !read_lock_meta(path, meta)) {
-        if (err) *err = std::string(kind) + " locked (owner unreadable)";
-        if (failure) *failure = ReadLockFailure::Access;
-        return true;
+    // An owner can release its lock after the look at the file and before it is
+    // read. Then there is nothing to read, and no lock, or already the next one:
+    // look again. A lock that stays unreadable is refused (AIF-116): after 20 looks
+    // and 50 ms, or at once the second time that it cannot be opened, because
+    // read_lock_meta() has then waited itself. Time alone is not enough: on Windows
+    // a file that is being deleted refuses to open, a sleep of 1 ms can take 15, and
+    // 50 ms then hold two or three looks.
+    const auto give_up = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+    int closed = 0;   // looks at a file that stayed but did not open
+    for (int looks = 1;; ++looks) {
+        std::error_code ec;
+        if (!fs::exists(path, ec) && !ec) return false;
+        // OI-084: an empty sidecar past the grace names no owner and is not live.
+        if (!ec && reclaim_abandoned_empty_lock(path)) return false;
+        meta = {};
+        PathLockFailure why = PathLockFailure::None;
+        if (!ec && read_lock_meta(path, meta, &why)) break;
+        if (why == PathLockFailure::Io) ++closed;
+        if (closed > 1 || (looks >= 20 && std::chrono::steady_clock::now() >= give_up)) {
+            if (err) *err = std::string(kind) + " locked (owner unreadable)";
+            if (failure) *failure = ReadLockFailure::Access;
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     if (lock_is_mine(meta, me)) return false;
     if (owner_provably_dead(meta)) {
@@ -1590,10 +1863,14 @@ bool sidecar_from_this_process(const std::string& lock_path) {
     LockMeta meta;
     if (!read_lock_meta(lock_path, meta) || !meta.pid_valid || !written_here(meta)) return false;
 #ifdef _WIN32
-    return meta.pid == static_cast<unsigned long>(::GetCurrentProcessId());
+    const unsigned long pid = static_cast<unsigned long>(::GetCurrentProcessId());
 #else
-    return meta.pid == static_cast<unsigned long>(::getpid());
+    const unsigned long pid = static_cast<unsigned long>(::getpid());
 #endif
+    // Our number in another container, or in an earlier process, is not us.
+    const std::string space = own_pid_space();
+    return meta.pid == pid && (meta.pidspace.empty() || meta.pidspace == space) &&
+           !start_tokens_differ(meta.pstart, own_start_token(pid, space));
 }
 
 bool path_lock_holder(const std::string& lock_path, LockHolder* out) {

@@ -68,10 +68,15 @@ public:
             case K::Require: break;   // the loader has added the file
             case K::Function: routine(*item, nullptr); break;
             case K::Class:
-                if (!item->text.empty()) not_built(*item, "CLASS ... FOR TABLE");
                 if (!item->tables.empty() && !is_workspace(*item))
                     add(Message::DotContext, *item, {{"word", "TABLES"}, {"context", message(Message::DotOutsideWorkspaceClass)}});
-                if (item->tree) not_built(*item, "CLASS ... TREE");
+                if (!item->tree.empty() && !is_over_table(*item))
+                    add(Message::DotContext, *item, {{"word", "TREE"}, {"context", message(Message::DotOutsideTableClass)}});
+                if (is_over_table(*item)) {
+                    if (is_workspace(*item)) add(Message::DotClassParent, *item, {{"name", item->name}, {"parent", "WORKSPACE"}});
+                    for (const auto& member : item->kids)   // Find, All and New make its objects
+                        if (member->name == "INIT") add(Message::DotContext, *member, {{"word", "INIT"}, {"context", message(Message::DotForTableClass)}});
+                }
                 for (auto& member : item->kids) {
                     if (member->kind == K::Method) { routine(*member, item.get()); continue; }
                     Scope none;
@@ -88,7 +93,6 @@ public:
             }
             }
         }
-        if (out_.errors.empty()) out_.errors = std::move(later_);
         const auto place = [&](const Error& e) {
             return std::make_pair(e.file.empty() ? files_.begin() : std::find(files_.begin(), files_.end(), e.file), e.line);
         };
@@ -101,7 +105,6 @@ private:
     Node& program_;
     const std::vector<std::string>& files_;
     Checked& out_;
-    std::vector<Error> later_;     // parts of Dot that this build does not run yet
     std::map<std::string, Node*> functions_, classes_;
     Scope file_, globals_;
     Node* slots_ = nullptr;        // the function that the locals belong to
@@ -114,7 +117,6 @@ private:
         return e;
     }
     void add(Message id, const Node& at, const Vars& vars = {}) { out_.errors.push_back(error(id, at, vars)); }
-    void not_built(const Node& at, const char* word) { later_.push_back(error(Message::DotNotBuilt, at, {{"word", word}})); }
 
     void find_globals(const Node& n)
     {
@@ -126,7 +128,16 @@ private:
     void members(const Node& node)
     {
         std::set<std::string> own;
+        const auto of_tree = [&](const Node& at) { add(Message::FuncNameConflict, at, {{"name", "CHILDREN"}, {"origin", "TREE"}}); };
+        const auto inherits = [&](auto&& has) {
+            std::set<const Node*> seen{&node};
+            for (const Node* at = parent(node); at && seen.insert(at).second; at = parent(*at)) if (has(*at)) return true;
+            return false;
+        };
+        if (!node.tree.empty() && inherits([](const Node& at) { return std::any_of(at.kids.begin(), at.kids.end(), [](const auto& m) { return m->name == "CHILDREN"; }); }))
+            of_tree(node);
         for (const auto& mine : node.kids) {
+            if (mine->name == "CHILDREN" && (!node.tree.empty() || inherits([](const Node& at) { return !at.tree.empty(); }))) { of_tree(*mine); continue; }
             bool clash = !own.insert(mine->name).second;
             std::set<const Node*> seen{&node};
             for (const Node* at = parent(node); at && seen.insert(at).second; at = parent(*at))
@@ -139,6 +150,15 @@ private:
     {
         const auto found = node.names.empty() ? classes_.end() : classes_.find(node.names[0]);
         return found == classes_.end() ? nullptr : found->second;
+    }
+
+    // A class with FOR TABLE, or a parent that has it (DL61).
+    bool is_over_table(const Node& node) const
+    {
+        std::set<const Node*> seen;
+        for (const Node* at = &node; at && seen.insert(at).second; at = parent(*at))
+            if (!at->text.empty()) return true;
+        return false;
     }
 
     // A class whose first ancestor is Workspace (DL71).
@@ -256,7 +276,6 @@ private:
             Where inside = where;
             (n.kind == K::Using ? inside.in_using : inside.loop) = true;
             named_block(n, scope, inside);
-            if (n.kind == K::Walk) not_built(n, "WALK");
             return;
         }
         case K::While: {
@@ -275,7 +294,6 @@ private:
             Where inside = where;
             inside.transaction = true;
             each(n, scope, inside);
-            not_built(n, "TRANSACTION");
             return;
         }
         case K::Exit: case K::Continue:
@@ -297,7 +315,6 @@ private:
         case K::Query: case K::Sql:
             cut_sql(n);
             each(n, scope, where);
-            if (n.kind == K::Sql) not_built(n, "SQL");
             return;
         case K::This: case K::Super:
             if (where.owner && n.kind == K::Super) add(Message::DotSyntax, n, {{"text", "SUPER"}});   // only SUPER.Name(args)

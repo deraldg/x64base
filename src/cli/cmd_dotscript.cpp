@@ -201,6 +201,7 @@
 #if DOTTALK_COMPONENT_DOT
 #include "cli/expr/fn_error.hpp"
 #include "dot/dot_program.hpp"
+#include "dot/dot_transaction.hpp"
 #endif
 #include "cli/command_output.hpp"   // AIF-220
 #include <unordered_map>
@@ -857,6 +858,8 @@ void dottalk::dot::run_do(const std::string& spec, bool with, std::vector<Value>
     if (!resolved) raise(MessageId::DotFileMissing, {{"file", spec}});
     const bool dot_program = dottalk::dotprogram::is_dot_program(*resolved);
     if (with && !dot_program) raise(MessageId::DotCrossing, {{"what", "WITH"}});
+    // A script can COMMIT, and only ENDTRANSACTION may.
+    if (!dot_program && transaction::open()) raise(MessageId::DotContext, {{"word", "DO " + spec}, {"context", message(MessageId::DotInTransaction)}});
     if (!shell_script_push(*resolved, true, nullptr)) raise(MessageId::DotFileRunning, {{"file", spec}});
     print_fallback_notice(spec, *resolved, "DO");
     const RunningScript running;

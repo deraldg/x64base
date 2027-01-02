@@ -354,19 +354,17 @@ private:
             } else if (take("TABLES")) {
                 do n->tables.push_back(word()); while (take(","));
             } else if (take("TREE")) {
-                n->tree = true;
+                if (!n->tree.empty()) { --at_; stop(); }   // a class has one
                 need("KEY");
-                word();
-                if (take("LINK")) {
-                    word();
-                    need("PARENT");
-                    word();
+                n->tree.push_back(word());
+                const std::string link = take("LINK") ? word() : std::string();
+                need("PARENT");
+                n->tree.push_back(word());
+                if (!link.empty()) {
+                    n->tree.push_back(link);
                     need("CHILD");
-                    word();
-                    if (take("QUANTITY")) word();
-                } else {
-                    need("PARENT");
-                    word();
+                    n->tree.push_back(word());
+                    if (take("QUANTITY")) n->tree.push_back(word());
                 }
             } else stop();
             end_line();
@@ -471,11 +469,15 @@ private:
             n->name = name();
             need("FROM");
             n->kids.push_back(expr());
-            take("NOCYCLE");
+            if (take("NOCYCLE")) n->text += "NOCYCLE ";
+            if (is("BREADTH")) n->text += "BREADTH";
             if (take("DEPTH") || take("BREADTH")) need("FIRST");
             if (take("ORDER")) {
                 need("BY");
-                do { word(); if (!take("ASC")) take("DESC"); } while (take(","));
+                do {
+                    n->names.push_back(word());
+                    if (!take("ASC") && take("DESC")) n->names.back().insert(0, "-");
+                } while (take(","));
             }
             end_line();
             body(*n, "ENDWALK");
@@ -515,7 +517,10 @@ private:
             NodeRef n = make(K::Transaction);
             ++at_;
             end_line();
-            body(*n, "ENDTRANSACTION");
+            n->kids.push_back(block());
+            n->slot = now().line;
+            need("ENDTRANSACTION");
+            end_line();
             return n;
         }
         if (is("RETURN") || is("EXIT") || is("CONTINUE")) {

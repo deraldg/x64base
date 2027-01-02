@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <functional>
 #include <string>
 #include "sqlsel/query_result.hpp"
 #include "sqlsel/statement_result.hpp"
@@ -51,9 +52,27 @@ bool try_execute_statement(const std::string& statement);
 // try_execute_statement is this call plus the SELECT fallback.
 StatementResult execute_dml_statement(const std::string& statement);
 
+// The same, and it prints nothing (Dot, AIF-224). An UPDATE or DELETE asks
+// `objection` once its rows are locked and before anything is written: a text that
+// is not empty refuses the statement with that reason, and nothing changes. So a
+// caller can look at the locked rows and decide, with no gap before the write.
+// It must not throw: the transaction would stay open.
+// Outside a transaction a statement that cannot commit is rolled back, never held
+// open for a later COMMIT: a refusal always means that nothing was written.
+StatementResult dml_result(const std::string& statement, const std::function<std::string()>& objection = {});
+
 // SET MODE uses this to prevent a live SQL transaction from being orphaned by
 // changing command languages before COMMIT or ROLLBACK.
 bool transaction_active() noexcept;
+
+// The tables that the transaction has enlisted, in the order it met them.
+std::vector<xbase::DbArea*> transaction_tables();
+
+// A row that it will append has a record number until the commit, which may give it
+// another; see dottalk::rowkeys::MintedRow. Whether `recno` is one, and the last one
+// (0: none).
+bool transaction_adds(const xbase::DbArea& area, std::uint64_t recno);
+std::uint64_t transaction_last_new_row(const xbase::DbArea& area);
 
 // ALL OR NOTHING IN A SCRIPT (owner 2026-12-25 PT, card "Refuse the save").
 // A refused statement undoes only itself and the transaction stays open (OW6),

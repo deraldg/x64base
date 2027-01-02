@@ -20,7 +20,7 @@ campus,4,run,,,DL71 DL72 DL73 DL74,"A workspace class, and what happens to it af
 bicycle,5,run,,,DL77 DL79 DL82,"The six-part bicycle costs 60, by recursion and by WALK"
 shared_part,5,run,,,DL78 DL80 DL84,A bolt used in two places is visited twice: (2 + 3) bolts at 4 is 20
 tree_loop,5,run,,,DL81,"A loop in the data is an error, and NOCYCLE marks where it was cut"
-tree_depth,5,run,,1,DL83,A walk deeper than the limit says so; this one is built with a limit of 1
+tree_depth,5,run,,1,DL83,"A walk deeper than the limit says so; the model runs it with a limit of 1, the engine with its own limit and a deeper table"
 transaction,6,run,,,DL11 DL50 DL85 DL87 DL88 DL100,Only reaching ENDTRANSACTION commits
 transaction_nested,6,run,,,DL86,"A transaction reached through a call inside another is an error, and both roll back"
 bad_version,3,refuse,DOT_VERSION:1,,DL3,An unknown version is refused before anything runs
@@ -44,10 +44,10 @@ cross_scope,3,engine,"The script does not see the LOCAL, and DO with WITH on a D
 cross_error,3,engine,TRY catches an error of a .dts; an uncaught Dot error trips STOP_ON_ERROR in the calling .dts,,DL52 DL98,Both directions
 cross_limit,3,engine,"FUNC_DEPTH at call 1,001, counted over both languages",,DL44,"A Dot function and a DotScript function that call each other through DO, and 17 nested files"
 script_in_transaction,6,engine,"DOT_CONTEXT, and the transaction rolls back",,DL89,"DO of a .dts that contains COMMIT, inside TRANSACTION"
-read_in_transaction,6,engine,"The SELECT gives the values from before the transaction, until the engine gap is closed",,DL90,UPDATE and then QUERY on the same row inside TRANSACTION
+read_in_transaction,6,engine,"The SELECT gives the new values, and another engine still reads the old ones",,DL90,"UPDATE and then QUERY on the same row inside TRANSACTION. Cases in src/tests/test_dot_programs_cli.py"
 temporary_workspace,3,engine,"No catalog row is written, the name is free again, the caller's work areas are unchanged, and level 33 is refused",,DL64 DL70 DL76 DL109,"USING WORKSPACE Term twice, with UNDER, with an error inside, and nested"
 memo_in_result,3,engine,"The memo is copied, or DOT_CLOSED past the budget; never the memo of a table opened later",,DL68,"A result with a memo column, read after ENDUSING and after another table took the work area"
-rules_on_save,4,engine,The same rule refuses it with the same id as in DotScript,,DL53 DL63,"Save() a row that breaks a required, value or key rule"
+rules_on_save,4,engine,"The same rule refuses it with the SQLSTATE that SQLSEL gives, such as SQL_23000",,DL53 DL63,"Save() a row that breaks a required, value or key rule"
 require,4,engine,The class is usable; a statement in the file is DOT_CONTEXT; a name defined twice is FUNC_NAME_CONFLICT,,DL97 DL99,"REQUIRE ""campus.prg"""
 date_format,3,engine,"The screen follows the order of DL105; stored dates and literals do not change",,DL105,"? of one date with SET DATE, with a preference, and with neither"
 globals_stay,3,engine,"A second Dot program, a .dts and the prompt do not see the global",,DL104,"PUBLIC in one program, then DO another and print the name"
@@ -55,4 +55,8 @@ builtins,3,engine,"NULL in gives NULL out; a wrong kind is DOT_TYPE; the count i
 nesting,3,engine,"DOT_NESTING past 64, without a crash on a 1 MB stack",,DL107,"Cases in src/tests/test_dot_programs_cli.py"
 row_kinds,3,engine,"Each column type arrives as its Dot kind",,DL108,"Cases in src/tests/test_dot_programs_cli.py"
 members,4,engine,"Two members of one name are FUNC_NAME_CONFLICT; SUPER alone is DOT_SYNTAX",,DL59 DL60 DL110,"Cases in src/tests/test_dot_programs_cli.py"
+trees,5,engine,"Members of a visit, number and text keys, link tables, changes during a WALK, and what a TREE refuses",,DL77 DL78 DL79 DL80 DL81 DL82 DL84,"Cases in src/tests/test_dot_programs_cli.py"
 objects_cross,4,engine,"An object runs the code of its own program; rings of objects do not use up memory",,DL97 DL111,"Cases in src/tests/test_dot_programs_cli.py"
+row_members,4,engine,"Find, All, New, Save and Delete; keys of several fields; what each one refuses",,DL61 DL62 DL63 DL64,"Cases in src/tests/test_dot_programs_cli.py"
+row_race,4,engine,"Two engines count up in one row at the same time and no step is lost",,DL63,"Cases in src/tests/test_dot_programs_cli.py"
+rows_in_transaction,6,engine,"New rows get their numbers with the commit, and a rollback leaves the objects ready to be saved again",,DL87 DL88 DL112,"Cases in src/tests/test_dot_programs_cli.py"

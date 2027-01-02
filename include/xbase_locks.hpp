@@ -155,10 +155,13 @@ bool path_lock_holder(const std::string& lock_path, LockHolder* out);
 // -------- The stale rule, for sweeps (WM-12, AIF-178 F-4) ---------------------
 // True only when the sidecar is readable, was written on THIS host (by host id,
 // or for an older writer by the host name in its owner token), and its pid is
-// not alive here. A lock from another host -- a network share -- or one that
-// cannot be read is never stale to this process.
+// not alive here, or is alive with another start time than the lock records (the
+// number was used again; 2027-01-01). A lock from another host (a network share),
+// from another Linux PID namespace (a container), or one that cannot be read is
+// never stale to this process. One from before this machine's last start is.
 bool sidecar_owner_provably_dead(const std::string& lock_path);
-// True when the sidecar was written on this host by this process's pid.
+// True when this process wrote the sidecar: this host, process space and pid, and
+// not with another start time.
 bool sidecar_from_this_process(const std::string& lock_path);
 
 // -------- Table locks --------------------------------------------------------

@@ -41,13 +41,13 @@ struct Node {
     int line = 0;
     int file = 0;                      // 0: the program; else a file that REQUIRE loaded
     std::string name;                  // upper case
-    std::string text;                  // a literal, SQL, or one sign for each kid after the first
-    std::vector<std::string> names;    // parameters, the parent of a class, tables, and SQL cut at each :name
+    std::string text;                  // a literal, SQL, NOCYCLE and BREADTH of a WALK, or one sign for each kid after the first
+    std::vector<std::string> names;    // parameters, the parent of a class, tables, ORDER BY ("-X": DESC), and SQL cut at each :name
     std::vector<std::unique_ptr<Node>> kids;
     std::vector<std::string> tables;   // the TABLES of a class
-    bool tree = false;                 // a class with TREE KEY
+    std::vector<std::string> tree;     // of a class: TREE KEY, PARENT, and with LINK: LINK, CHILD, QUANTITY
     Space space = Space::None;         // where a variable lives; set by the check
-    int slot = -1;
+    int slot = -1;                     // Transaction: the line of its end
     int slots = 0;                     // Program, Function: how many locals
 };
 using NodeRef = std::unique_ptr<Node>;
