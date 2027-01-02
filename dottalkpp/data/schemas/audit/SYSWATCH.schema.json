@@ -1,0 +1,22 @@
+{
+ "version": "1.0",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "name": "SYSWATCH",
+ "table": "SYSWATCH",
+ "description": "Audit log, step 1 (2027-01-01 PT): which tables and fields are logged. A change of mind is a new row, and the old one stays with ACTIVE = F.",
+ "primary_key": [
+  "WATCH_ID"
+ ],
+ "fields": [
+  {"name": "WATCH_ID", "type": "N", "length": 10, "decimals": 0, "required": true, "description": "Numbered by the engine"},
+  {"name": "TABLE_NAME", "type": "C", "length": 64, "required": true, "description": ""},
+  {"name": "FIELD_NAME", "type": "C", "length": 32, "required": true, "description": "A field, or * for all that have no row of their own"},
+  {"name": "HOW", "type": "C", "length": 6, "required": true, "description": "VALUES, HIDDEN (that it changed, not to what) or OFF"},
+  {"name": "ACTIVE", "type": "C", "length": 1, "required": true, "description": "T or F"},
+  {"name": "VER_AT", "type": "C", "length": 20, "required": true, "description": "UTC, as in SYSRULE"},
+  {"name": "BY_MEMBER", "type": "C", "length": 64, "required": true, "description": ""}
+ ]
+}

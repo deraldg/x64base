@@ -1,0 +1,28 @@
+{
+ "version": "1.0",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "name": "SYSKEEP",
+ "table": "SYSKEEP",
+ "description": "Audit log, step 1 (2027-01-01 PT): how long a country wants a kind of document kept. Of several rules that fit, the longest counts. None is legal advice.",
+ "primary_key": [
+  "KEEP_ID"
+ ],
+ "fields": [
+  {"name": "KEEP_ID", "type": "N", "length": 10, "decimals": 0, "required": true, "description": "Numbered by the engine"},
+  {"name": "COUNTRY", "type": "C", "length": 2, "required": true, "description": "ISO 3166-1 code: US, DE, GB. Another country is another row, not another table"},
+  {"name": "REGION", "type": "C", "length": 16, "description": "A state or province that asks for more. Blank: the whole country"},
+  {"name": "DOC_KIND", "type": "C", "length": 12, "required": true, "description": "BOOKS, INVOICE, PAYMENT, ORDER, PAYROLL, TIME_CARD or an app's own"},
+  {"name": "YEARS", "type": "N", "length": 3, "decimals": 0, "required": true, "description": "0: without end"},
+  {"name": "STARTS", "type": "C", "length": 12, "required": true, "description": "FILED, TAX_DUE, LAST_ENTRY, MADE, CALENDAR_END, FINANCE_END, TAXYEAR_END or PAY_PERIOD: what the years are counted from"},
+  {"name": "LAW", "type": "C", "length": 80, "required": true, "description": "Which rule, and for what"},
+  {"name": "SOURCE_URL", "type": "C", "length": 200, "required": true, "description": "The official page it was read on"},
+  {"name": "CHECKED", "type": "C", "length": 10, "required": true, "description": "The day it was read"},
+  {"name": "APPROVED_BY", "type": "C", "length": 64, "description": "Who decided that it applies. Blank: nobody yet"},
+  {"name": "ACTIVE", "type": "C", "length": 1, "required": true, "description": "T or F. A rule nobody approved stays F"},
+  {"name": "VER_AT", "type": "C", "length": 20, "required": true, "description": "UTC, as in SYSRULE"},
+  {"name": "BY_MEMBER", "type": "C", "length": 64, "required": true}
+ ]
+}
