@@ -775,6 +775,13 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cascade_today.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_cascade_today_test PROPERTIES TIMEOUT 600)
+    # AIF-105: Cascade V2, one test for each gui/uidef/cascade_*_test.py. They need this program and Python, no window. A new file is picked up by itself.
+    file(GLOB _cascade_v2_tests CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/gui/uidef/cascade_*_test.py")
+    foreach(_file IN LISTS _cascade_v2_tests)
+      get_filename_component(_name "${_file}" NAME_WE)
+      add_test(NAME ${_name} COMMAND "${Python3_EXECUTABLE}" -B "${_file}" "$<TARGET_FILE:dottalkpp>")
+      set_tests_properties(${_name} PROPERTIES TIMEOUT 900 LABELS cascade_v2)
+    endforeach()
     # A refused LOCK and a failed USE are recorded as errors (2026-12-30).
     add_test(NAME dottalkpp_refused_lock_and_use_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_refused_lock_and_use_cli.py"
@@ -834,6 +841,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dot_programs_cli.py"
                 "$<TARGET_FILE:dottalkpp>")
       set_tests_properties(dottalkpp_dot_programs_cli_test PROPERTIES TIMEOUT 300)
+      # The examples of the two Dot chapters of the user manual print what the page says.
+      add_test(NAME dottalkpp_dot_manual_cli_test
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dot_manual_cli.py"
+                "$<TARGET_FILE:dottalkpp>")
+      set_tests_properties(dottalkpp_dot_manual_cli_test PROPERTIES TIMEOUT 300)
     endif()
     # A unique key whose data.mdb was lost while its stamp.txt stayed still refuses repeats.
     if (NOT DOTTALK_INDEX_MODE STREQUAL "NONE" AND NOT DOTTALK_INDEX_MODE STREQUAL "LEGACY")

@@ -70,10 +70,11 @@ SAFE = [
     re.compile(r"dottalkpp/data/systems/long_tom_creamery/"
                r"(?!(?:.*/)?(?i:lmdb|og|scratch|tmp|[^/]*\.cdx\.d)/)"
                r".+\.(css|html|jpg|json|md|png|ps1|py|svg|txt|yaml)"),
-    # The code sample companies share, taken out of the boat company's folder. Same reasons, same names left out.
+    # The code sample companies share, taken out of the boat company's folder. Same reasons, same names left out. Its scripts are not
+    # on the list: Cascade V2's tests run them (src/CMakeLists.txt).
     re.compile(r"dottalkpp/data/systems/company_kit/"
                r"(?!(?:.*/)?(?i:lmdb|og|scratch|tmp|[^/]*\.cdx\.d)/)"
-               r".+\.(md|py)"),
+               r".+\.md"),
 ]
 # A name Windows cannot check out (a colon, a trailing dot, ...) must meet the Windows build.
 PLAIN_NAME = re.compile(r"[A-Za-z0-9._ /-]+")

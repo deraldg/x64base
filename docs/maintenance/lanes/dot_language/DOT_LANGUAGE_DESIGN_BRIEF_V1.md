@@ -247,10 +247,10 @@ CLASS Part FOR TABLE PARTS
     ENDMETHOD
 ENDCLASS
 
-LOCAL bike = Part.Find("BIKE")
-? bike.TotalCost()
+LOCAL pc = Part.Find("PC")
+? pc.TotalCost()
 
-WALK p FROM bike
+WALK p FROM pc
     ? SPACE(p.Depth * 2) + p.NAME
 ENDWALK
 ```
@@ -271,13 +271,13 @@ A part used in two places has no single parent or path. So `WALK` returns a visi
 ### Four rules
 
 1. **Recursive methods work like any other call.** Calls sit on the engine's own stack, as in DotScript 1.0, so deep recursion gives a named error and not a crash. The limits are the build settings DotScript already has: 1,000 calls, 16 nested files and 64 nested DEFCMD runs. Calls in both languages count together.
-2. **A loop in the data is an error, unless the program says otherwise.** `WALK p FROM bike NOCYCLE` skips a row that is its own ancestor and marks it. The words come from Oracle.
+2. **A loop in the data is an error, unless the program says otherwise.** `WALK p FROM pc NOCYCLE` skips a row that is its own ancestor and marks it. The words come from Oracle.
 3. **A limit is always announced.** If a walk stops early, the program is told. This is already the house rule for relations.
 4. **Order is chosen, not guessed.** `DEPTH FIRST` is the default, `BREADTH FIRST` is the other choice, and `ORDER BY` sorts the children of each parent.
 
 ### What the engine does today
 
-I built the engine from development commit `ffd3a77` in a Linux cloud copy on December 30 and tried each piece with a six-part bicycle.
+I built the engine from development commit `ffd3a77` in a Linux cloud copy on December 30 and tried each piece with a six-part computer.
 
 | Piece | Result |
 | --- | --- |
@@ -377,7 +377,7 @@ Dot borrows ideas only. No outside code is copied.
 ### Inside x64base
 
 - **Derald** set the direction: a hybrid of procedural and object-oriented, "totally object orient language. or somewhere in between", with workspaces and nesting reflected in the language.
-- **Grok (xAI)** built DotScript 1.0: functions, arrays, nesting and error checks. Dot reuses its values, arrays and call frames.
+- **Derald** wrote DotScript. **Grok (xAI)** built what version 1.0 added to it: functions, arrays, nesting and error checks. Dot reuses its values, arrays and call frames.
 - **ChatGPT (OpenAI)** asked what happens to a result when its workspace closes. That question became the first test in the build order.
 - **Copilot (Microsoft)** asked for modules before classes.
 - **Gemini (Google)** was first to put the query result ahead of every other idea. Grok, Copilot and ChatGPT agreed.
@@ -409,7 +409,7 @@ Each step ends with a test that must pass before the next one starts. No step is
 2. **Write the language reference and the test programs.** Grammar, value rules and error codes come first, as they did for DotScript 1.0.
 3. **First working slice.** Functions, private locals, temporary workspaces, basic TRY and CATCH, `QUERY`, `FOR EACH`, `USING WORKSPACE`, and the check of the whole file before it runs. Test: join `STUDENTS` and `ENROLL` in a child workspace, close it, and still print the rows, including a student with no matching ENROLL row.
 4. **Files as modules, then classes.** Row classes, workspace classes, methods, one parent, recursion. Test: a class over a flat table, with no tree, adds up correctly.
-5. **Hierarchies.** `WALK`, the `Nested` interface, trees on an indexed path key, and `WITH RECURSIVE` in SQL. Tests: the six-part bicycle costs 60, a part used twice counts twice with its quantities, a loop in the data gives an error, and a tree deeper than the limit says so.
+5. **Hierarchies.** `WALK`, the `Nested` interface, trees on an indexed path key, and `WITH RECURSIVE` in SQL. Tests: the six-part computer costs 60, a part used twice counts twice with its quantities, a loop in the data gives an error, and a tree deeper than the limit says so.
 6. **Transactions and errors.** `TRANSACTION`, `TRY` and `CATCH` across two tables.
 7. **The rest of the objects.** Minidbs, agents, and screen handlers that call Dot methods.
 
@@ -435,7 +435,7 @@ These are yours. Change the text, or leave a comment on a row.
 | 6 | Can a minidb carry Dot code? | Not in version 1 | Minidb stays simple, as you asked. The sealed format can take it later |
 | 7 | Should `WITH RECURSIVE` be its own SQL ticket? | Yes, before step 5 | DotScript, ODBC and Dot all gain from it |
 | 8 | Repair `HIER` now? | Decided December 30: not now. It goes on the repair queue | Derald: nobody uses it yet, and it needs more development |
-| 9 | May Grok review this brief? | Decided December 31: yes, and the other AIs too, as peer review on the BBS | It built DotScript 1.0 and knows where the two would clash |
+| 9 | May Grok review this brief? | Decided December 31: yes, and the other AIs too, as peer review on the BBS | It built the 1.0 additions to DotScript and knows where the two would clash |
 | 10 | Is a workspace an object, with its versions as layers? | Decided December 31: yes, by encapsulation and inheritance | Derald: it should work that way. The class names are still proposals |
 | 11 | May a USING block open a temporary workspace? | Decided December 31: yes, for USING blocks only. WORKSPACE NEW stays durable | Found by Grok. The ruling of August 23 says a workspace is durable from birth, so this is a narrow exception |
 | 12 | Should programmers write their own interfaces in version 1? | Decided December 31: no, later. The built-in Nested interface stays | Grok would remove this one first. It can be added later without changing programs |
