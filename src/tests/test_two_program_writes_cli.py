@@ -344,12 +344,21 @@ def waiting_changes(two, open_again):
     return "" if "ROW    101" in said else said
 
 
+def own_use(two, open_again):
+    """USE in the work area that already has the table does open it again, but never over changes that wait there."""
+    if "USE canceled" not in (said := two.say("USE LU")):
+        return said
+    said = two.say("ROLLBACK", "TABLE OFF", "USE LU", "GO 1103", "REPLACE A WITH A + 500", '? "ROW " + STR(A,6)')
+    return "" if "ROW    520" in said else said
+
+
 def main():
     engine = str(Path(sys.argv[1]).resolve())
     cases = [(name, row_case, args) for name, *args in ROWS]
     cases += [("TABLE ON: " + name, lock_case, args) for name, *args in LOCKS]
     cases += [("a COMMIT killed halfway: " + name, killed_case, [script]) for name, script in
-              (("no writes until USE", refused_until_use), ("waiting changes are kept", waiting_changes))]
+              (("no writes until USE", refused_until_use), ("waiting changes are kept", waiting_changes),
+               ("USE where the table is open already", own_use))]
     if "--rows-only" not in sys.argv:
         cases += [("CNX: " + name, index_case, args) for name, *args in INDEX]
     failed = 0

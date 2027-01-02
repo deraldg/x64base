@@ -122,7 +122,8 @@ e071d6cc5 and all silent. Derald: "repair all".
   `xbase::locks::interrupted_commit_waits` asks after the lock is taken, and gives the lock back when it refuses. A
   program in COMMIT holds the locks of all its records until its log is gone, so locks held since before the crash stay good.
 
-A program with waiting changes keeps them when its COMMIT is refused. If no other program opens the table, it can do so
+`USE` of a table that this work area already has open was a no-op; after such a crash it opens the table again, but not
+while the area has waiting changes. A program with waiting changes keeps them when its COMMIT is refused. If no other program opens the table, it can do so
 itself in a second work area: `SELECT 2`, `USE <table> AGAIN`, `SELECT 1`, `COMMIT`.
 
 A record somebody holds while `USE` recovers still waits for the next `USE`; the log is rewritten to name only such
@@ -183,5 +184,6 @@ TABLE ON. All hold; the program before this change fails 10. Since 2026-12-31 PT
 work areas and lost lock files, and the program before that repair fails all 10. The 8 after them
 (51 cases) are for lost locks at COMMIT and borrowed table locks; the program before them fails 7, and the eighth
 checks that a borrow does not keep the table locked. Since 2026-12-31 PT 54 cases: `LOCK TABLE` before a big job, and a
-COMMIT killed halfway. `src/tests/test_journal_insert_once.cpp` has 35 new checks of the replay itself. Since 2027-01-01 PT 55 cases and 93 checks: no writes until `USE`, waiting changes
-kept, unreadable and damaged values. The program before that repair fails the two new cases.
+COMMIT killed halfway. `src/tests/test_journal_insert_once.cpp` has 35 new checks of the replay itself. Since 2027-01-01 PT 56 cases and 93 checks: no writes until `USE`, waiting changes
+kept, `USE` where the table is open already, unreadable and damaged values. The program before that repair fails the
+three new cases.
