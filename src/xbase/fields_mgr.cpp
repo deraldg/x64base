@@ -7,6 +7,7 @@
 // owner: member.derald
 // status: supported
 
+#include "xbase/table_protect.hpp"
 #include "dottalk/scratch_sidecar.hpp"
 #include "xbase/fields.hpp"
 #include "xbase/dbf_create.hpp"
@@ -351,6 +352,8 @@ Result append_rewrite_table(xbase::DbArea& db,
                 return fail("FIELDMGR APPEND: failed carrying the AUTOINC field");
         }
         out.close();
+        if (db.protectRule().on && !xbase::protect::stamp(tempPath, db.protectRule(), err))
+            return fail("FIELDMGR APPEND: failed carrying the table's protection");
     } catch (const std::exception& ex) {
         r.status = Status::Failed;
         r.message = std::string("FIELDMGR APPEND: temp table copy failed: ") + ex.what();

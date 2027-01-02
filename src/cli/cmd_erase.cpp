@@ -93,6 +93,7 @@
 #include <string>
 #include <vector>
 
+#include "xbase/table_protect.hpp"
 #include "cli/command_output.hpp"
 #include "cli/command_registry.hpp"
 #include "cli/path_resolver.hpp"
@@ -249,6 +250,10 @@ void cmd_ERASE(xbase::DbArea& /*area*/, std::istringstream& iss) {
             return;
         }
 
+        if (std::string why; !xbase::protect::may_remove_folder(dir, why)) {
+            cli::cmdout::print_line("ERASE DIR: refused -- " + why + ". Nothing was deleted.");
+            return;
+        }
         ec.clear();
         const std::uintmax_t removed = fs::remove_all(dir, ec);
         if (ec) {
@@ -287,6 +292,11 @@ void cmd_ERASE(xbase::DbArea& /*area*/, std::istringstream& iss) {
         cli::cmdout::print_prefixed_message(
             "ERASE", dottalk::helpdata::MessageId::EraseTableNotFoundText,
             {{"table", s8(wanted)}});
+        return;
+    }
+
+    if (std::string why; !xbase::protect::may_replace(dbf_path, why)) {
+        cli::cmdout::print_line("ERASE: refused -- " + why + ". Nothing was deleted.");
         return;
     }
 

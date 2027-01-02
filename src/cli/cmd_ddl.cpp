@@ -128,6 +128,7 @@
 //   FIELDMGR
 //
 
+#include "xbase/table_protect.hpp"
 #include "cli/bulk_rows.hpp"
 #include "xbase/x64_memo_slot.hpp"   // DQ-0084: type_uses_object_store
 #include "cmd_importsql.hpp"
@@ -1525,6 +1526,10 @@ static int ddl_create_dbf_real(
     // companion that cannot be removed refuses the CREATE with nothing written.
     // Without OVERWRITE nothing is removed; leftovers beside a NEW table are
     // reported, because USE will attach them.
+    if (std::string why; !xbase::protect::may_replace(out_dbf, why)) {
+        std::cout << "DDL CREATE DBF: REFUSED -- " << why << ". Nothing was written.\n";
+        return 1;
+    }
     {
         std::vector<fs::path> leftovers;
         for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {

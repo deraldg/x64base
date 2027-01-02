@@ -106,6 +106,7 @@ void DbArea::close() {
     _ram.reset();
     _in_memory = false;
     _read_only = false;
+    _protect = {};
     _gen_bumped = false;   // C1a: the next open bumps again at its first write
 
     // Clear canonical runtime descriptors
@@ -220,7 +221,7 @@ int DbArea::recordLength() const noexcept {
 // ---------- runtime capability model ----------------------------------------
 bool DbArea::supports(AreaCapability cap) const noexcept
 {
-    if (_read_only && (cap == AreaCapability::WriteRows || cap == AreaCapability::DeleteRows))
+    if (isReadOnly() && (cap == AreaCapability::WriteRows || cap == AreaCapability::DeleteRows))
         return false;
     switch (_kind) {
         case AreaKind::V32:
@@ -330,8 +331,8 @@ bool DbArea::replaceFieldEnveloped_(int field1,
                                     std::string* err)
 {
     if (err) err->clear();
-    if (_read_only) {
-        if (err) *err = "table is read-only";
+    if (isReadOnly()) {
+        if (err) *err = readOnlyReason();
         return false;
     }
 

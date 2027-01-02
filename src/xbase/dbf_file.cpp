@@ -214,6 +214,11 @@ void DbArea::open(const std::string& filename, OpenMode mode)
     }
 
     readHeader();
+    if (!protect::may_read(_protect)) {
+        const std::string why = "DbArea: " + abs + ": " + protect::refusal(_protect);
+        close();   // nothing of it stays readable here
+        throw std::runtime_error(why);
+    }
     readFields();
     if (_dbf_version_byte == DBF_VERSION_DBASE2) _read_only = true;   // the RAM branch too
 
@@ -602,7 +607,7 @@ std::uint64_t DbArea::fileRowCount64() {
 }
 
 bool DbArea::settleAppendedRows(std::uint64_t base) {
-    if (_read_only || _record_length64 == 0) return false;
+    if (isReadOnly() || _record_length64 == 0) return false;
     io().clear();
     const std::streamoff end = findAppendPos_();
     if (!io() || end < 0) { io().clear(); return false; }
@@ -771,7 +776,7 @@ bool DbArea::adoptGrownRecordCount() {
 // the next write; the copy's other stamps (modified time, size, record count)
 // still apply. Classic and VFP tables have no slot: nothing happens.
 void DbArea::bumpWriteGeneration_() {
-    if (_gen_bumped || _read_only || _dbf_version_byte != DBF_VERSION_64) return;
+    if (_gen_bumped || isReadOnly() || _dbf_version_byte != DBF_VERSION_64) return;
     const std::streamoff at =
         static_cast<std::streamoff>(sizeof(VfpHeader)) +
         static_cast<std::streamoff>(offsetof(LargeHeaderExtension, write_generation));
@@ -829,7 +834,7 @@ bool DbArea::readAutoQNext64(std::uint64_t& next, bool& live) {
 }
 
 bool DbArea::storeAutoQNext64(std::uint64_t next) {
-    if (_read_only || _dbf_version_byte != DBF_VERSION_64 || next == 0) return false;
+    if (isReadOnly() || _dbf_version_byte != DBF_VERSION_64 || next == 0) return false;
     const std::streamoff base = static_cast<std::streamoff>(sizeof(VfpHeader));
     const std::streamoff flags_at = base + static_cast<std::streamoff>(offsetof(LargeHeaderExtension, table_flags));
     unsigned char f[4] = {};
@@ -860,7 +865,7 @@ bool DbArea::storeAutoQNext64(std::uint64_t next) {
 }
 
 bool DbArea::appendBlank() {
-    if (_read_only) return false;
+    if (isReadOnly()) return false;
     // Empty freshly-opened tables can leave the stream in fail/eof state because
     // open() positions to BOF when num_of_recs == 0.
     io().clear();
@@ -956,7 +961,7 @@ bool DbArea::appendBlank() {
 static constexpr std::size_t kBulkChunkBytes = 4u * 1024u * 1024u;
 
 bool DbArea::bulkAppendBegin(std::size_t chunk_bytes) {
-    if (_read_only || _bulk_active) return false;
+    if (isReadOnly() || _bulk_active) return false;
     _bulk_chunk = chunk_bytes ? chunk_bytes : kBulkChunkBytes;
     io().clear();
     _bulk_blank = makeBlankRecord_();
@@ -1043,7 +1048,7 @@ bool DbArea::bulkAppendEnd() {
 }
 
 bool DbArea::deleteCurrent() {
-    if (_read_only) return false;
+    if (isReadOnly()) return false;
     if (_crn64 == 0 || _on_new_row || _crn64 > _rec_count64) return false;   // none, or EOF position
     _del = IS_DELETED;
 
@@ -1055,7 +1060,7 @@ bool DbArea::deleteCurrent() {
 
 // AIF-178 F-1. See the declaration. Mirrors deleteCurrent exactly.
 bool DbArea::recallCurrent() {
-    if (_read_only) return false;
+    if (isReadOnly()) return false;
     if (_crn64 == 0 || _on_new_row || _crn64 > _rec_count64) return false;   // none, or EOF position
     _del = NOT_DELETED;
     return writeCurrent();

@@ -370,7 +370,7 @@ bool DbArea::isDeleted() const
 
 bool DbArea::writeCurrent()
 {
-    if (_read_only) return false;
+    if (isReadOnly()) return false;
     if (_crn64 == 0) return false;   // 64-bit position: see readCurrent()
     // Nothing may be written at the end-of-file position: the offset is one
     // record past the last, so a write there would grow the file behind the

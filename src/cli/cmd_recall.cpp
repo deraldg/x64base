@@ -73,6 +73,7 @@
 //   ZAP
 //
 
+#include <iostream>
 #include <fstream>
 #include <sstream>
 #include <cstdint>
@@ -373,7 +374,8 @@ void cmd_RECALL(xbase::DbArea& area, std::istringstream& iss)
 
     // A dBASE II table (AIF-212): name the reason instead of counting zero.
     if (area.isReadOnly()) {
-        cli::cmdout::print_prefixed_message("RECALL", dottalk::helpdata::MessageId::DeleteReadOnly);
+        if (area.protectRule().on) std::cout << "RECALL: " << area.readOnlyReason() << ".\n";
+        else cli::cmdout::print_prefixed_message("RECALL", dottalk::helpdata::MessageId::DeleteReadOnly);
         return;
     }
 

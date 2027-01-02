@@ -578,6 +578,7 @@
 //   STATUS
 //   VDISK
 //
+#include "xbase/table_protect.hpp"
 #include "dottalk/scratch_sidecar.hpp"
 #include <algorithm>
 #include "xbase/workspace_membership.hpp"
@@ -4949,6 +4950,20 @@ static bool writeback_to_disk(const std::string& name,
     }
 
     // ---- PHASE 2: what would be REPLACED, and does the caller mean it? ----
+    for (auto& p : pending) {
+        std::string why;
+        if (!xbase::protect::may_replace(p.dst, why)) {
+            std::cout << "WORKSPACE: refused -- " << why << ". Nothing was written.\n";
+            return false;
+        }
+        // The file keeps the protection it has now, whatever the copy says.
+        const auto rule = xbase::protect::of_file(p.dst);
+        if (rule.on && !p.bytes.empty() && to_lower(s8(p.dst.extension())) == ".dbf" &&
+            !xbase::protect::put_in_header(reinterpret_cast<unsigned char*>(p.bytes.data()), p.bytes.size(), rule)) {
+            std::cout << "WORKSPACE: refused -- " << s8(p.dst) << " is protected and stays an x64 table. Nothing was written.\n";
+            return false;
+        }
+    }
     std::vector<const Pending*> collisions;
     for (const auto& p : pending) {
         std::error_code ec2;
