@@ -435,7 +435,7 @@ These are yours. Change the text, or leave a comment on a row.
 | 6 | Can a minidb carry Dot code? | Not in version 1 | Minidb stays simple, as you asked. The sealed format can take it later |
 | 7 | Should `WITH RECURSIVE` be its own SQL ticket? | Yes, before step 5 | DotScript, ODBC and Dot all gain from it |
 | 8 | Repair `HIER` now? | Decided December 30: not now. It goes on the repair queue | Derald: nobody uses it yet, and it needs more development |
-| 9 | May Grok review this brief? | Decided December 31: yes, and the other AIs too, as peer review on the BBS | It built DotScript 1.0 and knows where the two would clash |
+| 9 | May Grok review this brief? | Decided December 31: yes, and the other AIs too, as peer review on the BBS | It built the 1.0 additions to DotScript and knows where the two would clash |
 | 10 | Is a workspace an object, with its versions as layers? | Decided December 31: yes, by encapsulation and inheritance | Derald: it should work that way. The class names are still proposals |
 | 11 | May a USING block open a temporary workspace? | Decided December 31: yes, for USING blocks only. WORKSPACE NEW stays durable | Found by Grok. The ruling of August 23 says a workspace is durable from birth, so this is a narrow exception |
 | 12 | Should programmers write their own interfaces in version 1? | Decided December 31: no, later. The built-in Nested interface stays | Grok would remove this one first. It can be added later without changing programs |
