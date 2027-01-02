@@ -1890,10 +1890,8 @@ section 16.
 Manual and website are CONSUMERS. Reuse the 9-gate
 `DOCUMENTATION_TO_X64BASE_COM_ASCENT_V1.md`. The website step is now a LINK.
 
-**Which site tree (owner, 2026-12-30 PT).** Until the sandbox has moved into
-`D:\dev\x64base-site`, the site tree in every step here is the sandbox,
-`D:\dev\x64base-site-sandbox`, or a worktree of `sandbox/site-streamline`; nothing
-is published from it. See `AI_PORTAL.md`, "The sandbox takes the current site's place".
+**Which site tree (2027-01-01 PT).** `D:\dev\x64base-site` or a worktree of the
+site branch. The redesigned site has moved in there; the sandbox takes no new work.
 
 The regression list and the other generated pages are written by the `catalogs`
 stage. Outside a run, one command does them all (2026-12-28):

@@ -237,12 +237,8 @@ before the merge saw. `.\PR-Queue.ps1 -Mode history` prints both, with a count;
 the same merge counts as in order. Checks count too, so `no` can also mean "merged
 before its checks finished".
 
-**Web work is based on the sandbox for now** (owner, 2026-12-30 PT). Until the
-sandbox has moved into `D:\dev\x64base-site` (AIF-214), a web pull request has the
-base `sandbox/site-streamline`, not the site branch. The site branch takes no new
-work unless the owner asks for it. The rules below hold for the site branch. The
-order of the move and of the publish: `AI_PORTAL.md`, "The sandbox takes the
-current site's place".
+**Web pull requests are based on the site branch again** (2027-01-01 PT, AIF-214:
+the redesigned site has moved in). `sandbox/site-streamline` takes no new work.
 
 **Pull requests into the site branch merge one at a time** (owner "yea"
 2026-12-22, after PR 721 merged and PR 720 then conflicted). The site branch is
