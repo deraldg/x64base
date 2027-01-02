@@ -95,7 +95,7 @@ int main() {
         check(said([&](App& a) { a.region = wrong; }).find("Region must be") != std::string::npos, std::string("a wrong region: ") + wrong);
     for (const char* wrong : {"Pacific", "America/Los Angeles", "/UTC", "+8"})
         check(said([&](App& a) { a.time_zone = wrong; }).find("Time_Zone must be") != std::string::npos, std::string("a wrong time zone: ") + wrong);
-    check(students->words == "STUDENT_App_Words" && uidef::app::words_path(*students, "d") == "d/systems/student_app/words/STUDENT_App_Words.dbf" && foxpro->words == students->words && uidef::app::words_path(*cascade, "d").empty(), "where the app's own words are");
+    check(students->words == "STUDENT_App_Words" && uidef::app::words_path(*students, "d") == "d/systems/student_app/words/STUDENT_App_Words.dbf" && foxpro->words == students->words && uidef::app::words_path(*cascade, "d") == "d/systems/cascade_erp/app/words/CASCADE_App_Words.dbf" && uidef::app::words_path(App{}, "d").empty(), "where the app's own words are");
     check(said([](App& a) { a.words = "words/A"; }).find("Words is a table's name") != std::string::npos, "a table of words that is a path");
     check(said([](App& a) { a.language.clear(); }).find("Words: only an app with a Language") != std::string::npos, "words without a language");
     {

@@ -7,6 +7,10 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Seven languages (owner "go" 2027-01-01). The app follows the computer's language and
+  region, and Edit, Preferences changes both. Its own words are in `words/CASCADE_App_Words`:
+  machine translations, not checked by a native speaker. Dates are text in these tables, so
+  they keep their look. An older data copy gets Preferences after a start with `-Reset`.
 - The designed screens in the browser, read-only (owner "go for it" 2026-12-25 PT).
   `.\cascade_app.run.ps1 -Web` opens on Sales and receivables; the tabs, the lists that
   follow the selected row and the reports are drawn from the table

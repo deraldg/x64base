@@ -14,6 +14,8 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 23,2,30,&Edit value...,,row.edit,,Change one value in the selected row (F2)
 24,2,40,&Add row...,Ctrl+N,row.add,,Add a row to this list
 25,2,50,&Delete row...,,row.delete,,Delete the selected row (Delete)
+26,2,60,-,,,,
+27,2,70,&Preferences...,,edit.preferences,,Text size and colors: how this app looks to you
 31,3,10,&Go to,,,,Go to a screen
 32,3,20,-,,,,
 33,3,30,&Larger text,Ctrl+=,view.text_larger,,Make the letters larger
