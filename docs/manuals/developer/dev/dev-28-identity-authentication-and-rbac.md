@@ -88,6 +88,42 @@ above, so file permissions and disk encryption matter as much as passwords.
 `USER TOKEN` writes an agent's token to a file in the Windows profile; `SHOW` prints
 it instead. DEV-38 covers how agents use it.
 
+A secret can also be `FROM ENV <name>` in `USER LOGIN`, `USER PASSWD` and `USER REDEEM`. A
+program then hands it over without a command line, a script or a log that holds it, and a
+password with `&&` in it is not cut off as a comment.
+
+### 3.1 An application with people of its own
+
+Added 2027-01-01 for Cascade ERP V2 (AIF-105). An application, here `erp`, keeps its people,
+roles and permissions in this catalog instead of a list of its own. The source is
+`src/identity/app_roles.cpp`; its rules are in the header.
+
+| Command | What it does | Who may |
+| --- | --- | --- |
+| `USER PERM ADD erp.roles` | starts the application; then its other permissions, `erp.<name>` | owner |
+| `USER ROLE ADD role.erp.<name>` | a role | holder of `erp.roles` |
+| `USER ROLE ALLOW` or `DISALLOW` | what a role may do, only `erp.*` | holder of `erp.roles`, not for a role they have |
+| `USER ROLE GIVE` or `TAKE` | who has it, for good or for some hours | holder of `erp.roles`, not for themselves |
+| `USER ROLE LEND ... HOURS n` | a role you have, for 93 days at most; it ends when yours does | whoever has it for good |
+| `USER ADD` and `USER INVITE` for `member.erp.<name>` | a person, and their setup code | holder of `erp.roles` |
+| `USER ROLE SHOW erp` | what counts at this moment, one line each, for a program to read | anybody |
+| `USER REDEEM` | the first password, for a program that cannot prompt | whoever has the code |
+| `USER STORE INIT` | a new catalog where there is none, without a BBS | the console |
+
+An owner may do all of it. A holder of `erp.roles` reaches nothing outside the three names, and
+cannot issue a setup code for somebody else who holds `erp.roles` or who has any other role,
+because whoever has the code could log in as them. A role for a time, or a lent one, is a row of
+SYSGRANT with the role in ACTSCOPE and `ROLE` or `ROLE LENT` in RESSCOPE. No table changed. A
+program from before this does not know such a row and answers DENY.
+
+An application can use the house's catalog, or one of its own with `SET PATH DATA` before the
+first `USER` command. Cascade does the second, so its made-up people are not members of the
+house. `company_kit/members.py` is the Python side.
+
+Also fixed then: a member or account whose status is not active can no longer log in, and
+`USER DELETE` removes the account and the organization with the member, so the next member who
+gets that id does not inherit them. `USER` is in every product now, LEAN too, as `BBS` was.
+
 ## 4. SECURITY is a separate compatibility surface
 
 `SECURITY SHOW`, `SELFTEST` and `RUNTIME` report policy. `SECURITY LOGIN
@@ -184,6 +220,12 @@ reading the source.
 | The LTI private key is not encrypted | The signing key is a plain file in the user's profile. |
 | Agent tokens are plain files | Only the Windows account's file permissions protect them. |
 | Releases are not signed | The SHA-256 file beside each zip catches a damaged download, not a tampered release page. |
+
+| No command suspends a member | The status is checked at login, but only `USER DELETE` ends a member, and nothing ends one on a date. |
+| The last save wins | Every change writes the whole catalog from the program's memory. `USER PERM ADD` and `USER ROLE` read it again first; the older commands do not, so a program that has been open for long can undo what another one changed. The ten tables are not replaced in one step either. |
+| No limit on wrong passwords at the console | Argon2id makes each try slow. Nothing counts them. |
+| Some permissions are never asked for | `user.manage`, `role.assign` and `authorization.grant` exist, and the commands ask for the owner instead. |
+| Dates count from now | A grant can end, but not begin later. |
 
 Two smaller points in the SQL server: a cancel request calls libsodium before
 `sodium_init()`, and the cancel key comes from `std::random_device`.

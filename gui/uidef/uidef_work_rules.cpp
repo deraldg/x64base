@@ -47,7 +47,7 @@ Forms read(const std::string& path, const std::function<bool(const std::string&)
             if (f.button.empty()) f.button = uidef::words::tr("Do it");
             if (!out.all.emplace(id, std::move(f)).second) out.problems.push_back("There are two forms " + id + "; the second is left out.");
         }
-    static const std::set<std::string> kKinds = {"choice", "text", "number", "date", "check"};
+    static const std::set<std::string> kKinds = {"choice", "text", "number", "date", "check", "secret"};
     for (const auto& r : found.rows) {
         if (r.at("field").empty()) continue;
         const std::string id = upper(r.at("form_id")), named = id + ", " + r.at("field") + ": ";
@@ -58,7 +58,7 @@ Forms read(const std::string& path, const std::function<bool(const std::string&)
         if (f.caption.empty()) f.caption = f.name;
         if (f.name.find_first_of("= \t") != std::string::npos) { out.problems.push_back(named + "a field's name has no blank or = in it."); continue; }
         if (f.name == "FORM" || f.name == "TRY" || f.name == "DBF" || f.name == "LMDB") { out.problems.push_back(named + "the app uses that name itself."); continue; }
-        if (!kKinds.count(f.kind)) { out.problems.push_back(named + "Kind must be choice, text, number, date or check, not \"" + f.kind + "\"."); continue; }
+        if (!kKinds.count(f.kind)) { out.problems.push_back(named + "Kind must be choice, text, number, date, check or secret, not \"" + f.kind + "\"."); continue; }
         if (f.kind == "choice" && (f.choices.empty() || (has_view && !has_view(f.choices)))) {
             out.problems.push_back(named + (f.choices.empty() ? "a choice needs a View in Choices." : "the screens have no View " + f.choices + "."));
             continue;
