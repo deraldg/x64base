@@ -392,7 +392,7 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", A.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
+            {{"detail", A.isReadOnly() && !A.protectRule().on ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
         return false;
     }
     if (!counter_is_ready(A)) return false;
@@ -594,7 +594,7 @@ bool dottalk_append_blank_raw(xbase::DbArea& A, std::uint64_t& rn)
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", A.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
+            {{"detail", A.isReadOnly() && !A.protectRule().on ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
         return false;
     }
     if (!counter_is_ready(A)) return false;
@@ -636,7 +636,7 @@ bool dottalk_append_many_raw(xbase::DbArea& A, std::size_t count)
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", A.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
+            {{"detail", A.isReadOnly() && !A.protectRule().on ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
         return false;
     }
     if (!counter_is_ready(A)) return false;
@@ -694,7 +694,7 @@ bool dottalk_append_blank_core(xbase::DbArea& A, std::istringstream&)
         cli::cmdout::print_prefixed_message(
             "APPEND",
             dottalk::helpdata::MessageId::AppendTableLocked,
-            {{"detail", A.isReadOnly() ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
+            {{"detail", A.isReadOnly() && !A.protectRule().on ? cli::cmdout::message_text(MessageId::TableReadOnlyReason) : fence->error}});
         return false;
     }
     if (!counter_is_ready(A)) return false;

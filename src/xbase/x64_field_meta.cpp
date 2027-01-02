@@ -94,8 +94,8 @@ bool DbArea::setPrimaryKeyDurable(const std::vector<int>& parts, std::string* er
     const bool make_primary = !parts.empty();
     const bool composite = parts.size() >= 2;
     const int field1 = make_primary ? parts.front() : 0;
-    if (_read_only) {
-        set_err(err, "table is read-only");
+    if (!mayWriteNow()) {
+        set_err(err, readOnlyReason());
         return false;
     }
 

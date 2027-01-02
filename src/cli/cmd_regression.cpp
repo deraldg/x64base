@@ -21206,7 +21206,7 @@ std::string lms_unmeasured_reason(const LmsSpecSite& L)
     if (!cli::security::env_truthy("DOTTALK_ALLOW_HOST_COMMANDS") ||
         !cli::security::env_truthy("DOTTALK_ALLOW_NETWORK"))
         return "the network switches are off (DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1)";
-    const auto d = dottalk::identity::agent_permitted("host.shell");
+    const auto d = dottalk::identity::agent_decision("host.shell");
     if (!d.allowed())
         return "the acting member " + dottalk::identity::acting_member_key() +
                " may not use " + cmd + "'s network verbs (" + d.reason + "); log in as the owner";

@@ -327,7 +327,7 @@ void cmd_TURBOPACK(xbase::DbArea& A, std::istringstream& S)
         if (!exclusive.acquire(A, &lock_err)) {
             cli::cmdout::print_prefixed_message(
                 "TURBOPACK", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
-                {{"detail", A.isReadOnly()
+                {{"detail", A.isReadOnly() && !A.protectRule().on
                     ? cli::cmdout::message_text(dottalk::helpdata::MessageId::TableReadOnlyReason)
                     : lock_err}});
             return;

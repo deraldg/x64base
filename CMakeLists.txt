@@ -891,6 +891,20 @@ elseif (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
         add_test(NAME sqld_smoke COMMAND sqld_smoke "$<TARGET_FILE:x64base_sqld>")
     endif()
 
+    # AIF-045: what an open table allows while its header cannot be read. Here because
+    # COMMIT comes with the SQL core.
+    add_executable(open_table_read_fault_test "${CMAKE_SOURCE_DIR}/src/tests/test_open_table_read_fault.cpp" ${_sqld_session})
+    target_include_directories(open_table_read_fault_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    target_compile_features(open_table_read_fault_test PRIVATE cxx_std_20)
+    target_link_libraries(open_table_read_fault_test PRIVATE sqld_sqlsel_core xbase memo xindex dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+    if (WIN32)
+        target_link_libraries(open_table_read_fault_test PRIVATE ws2_32)
+    endif()
+    if (BUILD_TESTING)
+        add_test(NAME open_table_read_fault_test COMMAND open_table_read_fault_test)
+    endif()
+
     # AIF-196 steps 4 and 5: a scratch server for a test in another language, read-only
     # or, with --write, writing to its own copies of the tables.
     # REGRESSION RUN JDBC_COMPARE starts it (tools/jdbc/compare).

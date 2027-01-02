@@ -32,6 +32,11 @@ namespace dottalk::identity {
 // Default on-disk home: <data>/metadata/identity  (system-catalog convention).
 std::string default_identity_dir();
 
+// The number a member list got when it protected its first table, 0 before (table_protection.hpp).
+// It is in the header of every SYS table there; tables that disagree do not load as one list.
+std::uint64_t list_number_in(const std::string& dir);
+bool          put_list_number(const std::string& dir, std::uint64_t number, std::string& err);
+
 // Create (overwriting) the nine SYS* tables under <dir> and populate them from
 // the store's vectors. Returns false + err on any create/append failure.
 bool save_identity_tables(const InMemoryIdentityStore& store,

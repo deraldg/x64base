@@ -21,11 +21,17 @@
 //   G6  an unreadable catalog boots DegradedSeed + read-only and is left byte-identical
 //   G7  a human admitted by the owner can be given a password and log in (AIF-191)
 //   G8  USER INVITE: a one-time setup code lets the member choose their own password (AIF-191)
+//   G14 the event log: one row for a sign-in, a refusal and a sign-out; none for a secret, and none needed to sign in
 //   G11 USER PREF: a member saves their own preferences only, apart from the identity tables
 //   G9  remote SETUP: redeem_invite sets the password in one step, once, and it survives a reload
 // Build BY NAME (build.ps1 does not build it); registered with ctest when BUILD_TESTING.
 
 #include "identity/identity_admin.hpp"
+#include "identity/audit_event.hpp"
+#include "identity/table_protection.hpp"
+#include "xbase.hpp"
+#include "xbase/dbf_create.hpp"
+#include "xbase_locks.hpp"
 #include "identity/app_roles.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
@@ -329,6 +335,167 @@ int main() {
         const std::size_t users = identity_store().users.size();
         check(remove_member(bob).ok && identity_store().users.size() == users - 1, "G12 USER DELETE left the account behind");
         logout();
+    }
+
+    // G13: a protected table asks for a permission of the list it was protected with.
+    {
+        namespace tp = dottalk::identity::tables;
+        using dottalk::identity::identity_list_number;
+        const std::string table = (root / "TILL.dbf").string(), plain = (root / "PLAIN.dbf").string();
+        const std::vector<xbase::dbf_create::FieldSpec> one{{"WHAT", 'C', 10, 0}};
+        std::string err;
+        for (const auto& p : {table, plain}) check(xbase::dbf_create::create_dbf(p, one, xbase::dbf_create::Flavor::X64, err), "G13 create: " + err);
+        const auto add = [&](const std::string& p) {
+            xbase::DbArea a;
+            try { a.open(p); } catch (const std::exception&) { return false; }
+            return a.appendBlank() && a.set(1, "row") && a.writeCurrent();
+        };
+        const auto reads = [&](const std::string& p) { xbase::DbArea a; try { a.open(p); return true; } catch (const std::exception&) { return false; } };
+        const auto sign_in = [&](const std::string& who, const std::string& pw) { logout(); return login(who, pw, LoginChannel::Console).ok; };
+        const std::string chief = "member.shop.chief", ann = "member.shop.ann";
+
+        logout();
+        check(add(table) && identity_list_number() == 0, "G13 an open table is not as it was");
+        check(!tp::protect(table, "shop.sell", "").ok, "G13 nobody protected a table");
+        check(sign_in(owner, ""), "G13 owner login");
+        check(!tp::protect(table, "shop.sell", "").ok && tp::show(table) == "open", "G13 protected while the owner has no password");
+        check(set_password(owner, "owner-pw-1").ok, "G13 owner password");
+        check(!tp::protect(table, "shop.nothing", "").ok, "G13 an unknown permission");
+        check(tp::protect(table, "shop.sell", "").ok && identity_list_number() != 0 && add(table), "G13 protecting, as the owner");
+        {   // the list's own tables: USER commands still save them, nobody else writes them
+            check(!add(sysuser.string()) && reads(sysuser.string()), "G13 the owner wrote SYSUSER with a table command");
+            check(save_catalog().ok && !add(sysuser.string()) && list_number_in(default_identity_dir()) == identity_list_number(), "G13 a save lost the list's number");
+            check(!tp::open(sysuser.string()).ok, "G13 SYSUSER was opened");
+            InMemoryIdentityStore back;
+            check(load_identity_tables(default_identity_dir(), back, err), "G13 reload: " + err);
+        }
+        check(app::give("role.shop.seller", ann, 0).ok, "G13 a role for ann");
+        check(sign_in(ann, "ann-pw-123") && add(table) && add(plain), "G13 ann has shop.sell and cannot sell");
+        check(!tp::protect(plain, "shop.sell", "").ok && !tp::open(table).ok, "G13 ann set a protection");
+        logout();
+        check(!add(table) && reads(table) && add(plain), "G13 signed out");
+        {   // signed in and out while the table is open
+            xbase::DbArea a;
+            a.open(table);
+            check(a.isReadOnly() && !a.appendBlank() && !a.deleteCurrent() && !a.writeCurrent(), "G13 a write by nobody");
+            check(login(ann, "ann-pw-123", LoginChannel::Console).ok && !a.isReadOnly() && a.deleteCurrent() && a.recallCurrent(), "G13 signing in beside an open table");
+            logout();
+            check(!a.deleteCurrent(), "G13 signing out beside an open table");
+        }
+        {   // protected by another area, as another program does it, while this one has the table open
+            const std::string shared = (root / "SHARED.dbf").string();
+            check(xbase::dbf_create::create_dbf(shared, one, xbase::dbf_create::Flavor::X64, err) && add(shared) && add(shared), "G13 create SHARED: " + err);
+            xbase::DbArea a, b;
+            a.open(shared);
+            b.open(shared);
+            check(a.gotoRec(1) && a.readCurrent() && a.set(1, "before") && a.writeCurrent(), "G13 an open table is written");
+            check(sign_in(owner, "owner-pw-1") && tp::protect(shared, "shop.sell", "").ok, "G13 protecting a table that is open");
+            logout();
+            const std::string was = slurp(shared);
+            check(!a.protectRule().on && !a.appendBlank() && a.protectRule().on, "G13 a row added to a table protected while open");
+            const xbase::locks::Owner me = xbase::locks::current_owner();
+            for (int n = 0; n < 10; ++n) {          // each way in by itself, from the old rule
+                b.setProtectRule({});
+                b.gotoRec(1);
+                b.readCurrent();
+                std::string why;
+                const bool done = n == 0 ? b.set(1, "after") && b.writeCurrent() : n == 1 ? b.deleteCurrent() : n == 2 ? b.recallCurrent() : n == 3 ? b.replaceFieldStored(1, "after", &why)
+                    : n == 4 ? b.bulkAppendBegin(0) : n == 5 ? xbase::locks::try_lock_table(b, me, &why) : n == 6 ? xbase::locks::try_lock_record(b, 1, me, &why)
+                    : n == 7 ? xbase::locks::try_lock_table_commit_fence(b, me, &why) : n == 8 ? xbase::locks::try_lock_table_intent(b, me, &why) : b.setPrimaryKeyDurable({1}, &why);
+                check(!done, "G13 a table protected while open was written, way " + std::to_string(n));
+            }
+            check(slurp(shared) == was && !fs::exists(shared + ".lock"), "G13 a table protected while open changed, or stayed locked");
+            check(sign_in(ann, "ann-pw-123") && a.gotoRec(1) && a.readCurrent() && a.set(1, "ann") && a.writeCurrent(), "G13 ann writes the table that was open");
+            check(sign_in(owner, "owner-pw-1") && tp::open(shared).ok, "G13 taking the protection off an open table");
+            logout();
+            check(a.writeCurrent() && !a.protectRule().on, "G13 an open table that is free again is not written");
+        }
+        check(!xbase::protect::may_replace(table, err) && !xbase::protect::may_replace(root / "TILL.dtx", err) && !xbase::protect::may_replace(root / "TILL.dbf.tbj", err)
+              && xbase::protect::may_replace(root / "TILL.txt", err) && !xbase::protect::may_remove_folder(root, err), "G13 replacing its files");
+        check(!xbase::dbf_create::create_dbf(table, one, xbase::dbf_create::Flavor::X64, err), "G13 a new table over it");
+
+        check(sign_in(chief, "chief-pw-1") && !add(table), "G13 the chief may not sell");
+        check(tp::protect(table, "shop.sell", "shop.roles").ok && !tp::protect(plain, "database.read", "").ok, "G13 who gives the app's roles protects with its permissions only");
+        check(reads(table) && !add(table), "G13 reading by the chief");
+        logout();
+        check(!reads(table) && tp::show(table).find("nothing") != std::string::npos, "G13 reading was open");
+        check(sign_in(ann, "ann-pw-123") && xbase::dbf_create::create_dbf(table, one, xbase::dbf_create::Flavor::X64, err), "G13 ann makes it anew: " + err);
+        logout();
+        check(!reads(table), "G13 a new table in its place lost the protection");
+
+        {   // another list, where the same names have the same roles
+            const fs::path other = root / "other", home = fs::path(default_identity_dir());
+            fs::create_directories(other / "metadata" / "identity", ec);
+            for (const auto& e : fs::directory_iterator(home)) if (e.path().extension() == ".dbf") fs::copy_file(e.path(), other / "metadata" / "identity" / e.path().filename(), ec);
+            const std::string dir = (other / "metadata" / "identity").string();
+            InMemoryIdentityStore back;
+            check(load_identity_tables(dir, back, err), "G13 a whole copy of the list: " + err);
+            fs::remove(fs::path(dir) / "SYSROLE.dbf", ec);
+            InMemoryIdentityStore s = back;
+            check(save_identity_tables(s, (root / "mine").string(), err) && list_number_in((root / "mine").string()) == 0, "G13 a new list got the number");
+            fs::copy_file(root / "mine" / "SYSROLE.dbf", fs::path(dir) / "SYSROLE.dbf", ec);
+            check(!load_identity_tables(dir, back, err), "G13 a list put together of two was taken");
+
+            check(sign_in(owner, "owner-pw-1"), "G13 owner login 2");
+            dottalk::paths::set_slot(dottalk::paths::Slot::DATA, other);
+            const std::string kept = slurp(fs::path(dir) / "SYSUSER.dbf");
+            check(!save_catalog().ok && !reload_identity_store(err) && slurp(fs::path(dir) / "SYSUSER.dbf") == kept, "G13 the owner of one list wrote or took another");
+            dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
+        }
+        {   // who reads and who changes, and whose the protection is when it names two apps
+            using xbase::protect::of_file;
+            const auto may = [&] { return std::string(reads(table) ? "r" : "-") + (add(table) ? "w" : "-"); };
+            const auto stays = [&](const std::string& what) {
+                const auto was = of_file(table);
+                check(!tp::open(table).ok && !tp::protect(table, "shop.sell", "").ok && !tp::protect(table, "shop.roles", "shop.roles").ok, "G13 the chief changed a protection: " + what);
+                const auto is = of_file(table);
+                check(is.on && is.change == was.change && is.read == was.read, "G13 a refusal changed the protection: " + what);
+            };
+            check(sign_in(owner, "owner-pw-1") && tp::protect(table, "shop.sell", "").ok, "G13 change only");
+            check(may() == "rw", "G13 the owner, change only");
+            check(sign_in(ann, "ann-pw-123") && may() == "rw", "G13 ann has change, change only");
+            check(sign_in(chief, "chief-pw-1") && may() == "r-", "G13 the chief has neither, change only");
+            const auto set = tp::protect(table, "shop.sell", "shop.roles");
+            check(set.ok && set.message.find("reading it takes shop.roles, or shop.sell") != std::string::npos, "G13 what protecting says: " + set.message);
+            check(tp::show(table) == "change shop.sell read shop.roles, or whoever may change it; you may read it", "G13 what showing says: " + tp::show(table));
+            check(may() == "r-", "G13 the chief has read");
+            check(sign_in(ann, "ann-pw-123") && may() == "rw", "G13 ann has change, and so reads");
+            check(sign_in(owner, "owner-pw-1") && may() == "rw", "G13 the owner has both");
+            check(tp::protect(table, "shop.roles", "shop.roles").ok && sign_in(ann, "ann-pw-123") && may() == "--", "G13 ann has neither");
+
+            check(sign_in(owner, "owner-pw-1") && app::add_permission("bay.roles", RiskClass::High).ok && app::add_permission("bay.look", RiskClass::Low).ok, "G13 a second app");
+            check(tp::protect(table, "shop.sell", "bay.look").ok && sign_in(chief, "chief-pw-1"), "G13 reading is the other app's");
+            stays("reading is the other app's");
+            check(sign_in(owner, "owner-pw-1") && tp::protect(table, "bay.look", "shop.sell").ok && sign_in(chief, "chief-pw-1"), "G13 changing is the other app's");
+            stays("changing is the other app's");
+            check(sign_in(owner, "owner-pw-1") && tp::protect(table, "shop.sell", "shop.roles").ok && sign_in(chief, "chief-pw-1")
+                  && tp::protect(table, "shop.sell", "").ok && tp::open(table).ok, "G13 both are the chief's app");
+            check(sign_in(owner, "owner-pw-1") && tp::protect(table, "shop.sell", "bay.look").ok, "G13 the owner again");
+        }
+        check(tp::open(table).ok && tp::show(table) == "open", "G13 taking the protection off");
+        logout();
+        check(add(table), "G13 it stayed protected");
+    }
+
+    // G14: the event log. What each program logs is tested by tools/checks/audit_log_arms.py.
+    {
+        const fs::path audit_dir = root / "data" / "metadata" / "audit", log = audit_dir / "SYSEVENT.dbf";
+        const auto rows = [&] { xbase::DbArea a; a.open(log.string()); return a.recCount64(); };
+        const auto before = rows();
+        check(login("member.shop.ann", "ann-pw-123", LoginChannel::Console).ok && rows() == before + 1, "G14 a sign-in is not one row");
+        check(!set_password("member.shop.chief", "taken-over").ok && rows() == before + 2, "G14 a refusal is not one row");
+        logout();
+        check(rows() == before + 3, "G14 a sign-out is not one row");
+        check(!login("member.shop.ann", "wrong-pw-9", LoginChannel::Console).ok && rows() == before + 4, "G14 a wrong password is not one row");
+        const std::string bytes = slurp(log);
+        for (const char* secret : {"ann-pw-123", "chief-pw-1", "owner-pw-1", "wrong-pw-9", "taken-over"})
+            check(bytes.find(secret) == std::string::npos, "G14 a password is in the log");
+        (void)audit::take_problem();
+        fs::rename(audit_dir, root / "audit_kept", ec);
+        { std::ofstream in_the_way(audit_dir); }
+        check(login("member.shop.ann", "ann-pw-123", LoginChannel::Console).ok && !audit::take_problem().empty() && audit::take_problem().empty(), "G14 no log: refused, or not told once");
+        logout();
+        (void)audit::take_problem();
     }
 
     // G5: APH-5 round-trip through the library, no session involved.

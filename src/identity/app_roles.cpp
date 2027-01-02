@@ -10,6 +10,7 @@
 // src/identity/app_roles.cpp -- see app_roles.hpp.
 
 #include "identity/app_roles.hpp"
+#include "identity/audit_event.hpp"
 #include "identity/identity_bootstrap.hpp"
 
 #include <algorithm>
@@ -97,14 +98,14 @@ std::string of_member(const std::string& key) { return between(key, "member."); 
 AdminResult require_admin(const std::string& app) {
     const InMemoryIdentityStore& s = identity_store();
     if (!exists(s, app)) return AdminResult::fail(app.empty() ? "that name belongs to no app (role.<app>.<name>)" : "there is no app '" + app + "'; an owner starts one with USER PERM ADD " + admin_permission(app));
-    if (!session_authenticated()) return AdminResult::fail("log in first (USER LOGIN)");
+    if (!session_authenticated()) return AdminResult::refuse("log in first (USER LOGIN)");
     if (owner()) return AdminResult::good("");
     const TeamMember* m = find_member_by_key(s, principal_key());
     if (m && may(s, m->id, admin_permission(app))) return AdminResult::good("");
-    return AdminResult::fail("requires an owner, or a member with " + admin_permission(app));
+    return AdminResult::refuse("requires an owner, or a member with " + admin_permission(app));
 }
 
-AdminResult add_permission(const std::string& key, RiskClass risk) {
+static AdminResult add_permission_now(const std::string& key, RiskClass risk) {
     if (auto r = require_owner_principal(); !r.ok) return r;
     if (auto r = fresh(); !r.ok) return r;
     InMemoryIdentityStore& s = mutable_identity_store();
@@ -112,7 +113,7 @@ AdminResult add_permission(const std::string& key, RiskClass risk) {
     if (app.empty() || key.size() > 48 || key.size() - app.size() - 1 > 24 || app.size() > 24)
         return AdminResult::fail("a permission is <app>.<name>: small letters, digits and _, at most 24 each");
     if (const Permission* p = find_permission_by_key(s, key))
-        return p->risk == risk ? AdminResult::good("'" + key + "' already present, unchanged") : AdminResult::fail("'" + key + "' already exists with another risk; refused, nothing changed");
+        return p->risk == risk ? AdminResult::unchanged("'" + key + "' already present, unchanged") : AdminResult::fail("'" + key + "' already exists with another risk; refused, nothing changed");
     if (!exists(s, app)) {
         for (const auto& p : s.permissions)
             if (p.resource_class == app || of_permission(p.key) == app) return AdminResult::fail("'" + app + "' is a name of x64base itself, not of an app");
@@ -124,20 +125,20 @@ AdminResult add_permission(const std::string& key, RiskClass risk) {
     return kept("added permission '" + key + "'");
 }
 
-AdminResult add_role(const std::string& key, const std::string& name) {
+static AdminResult add_role_now(const std::string& key, const std::string& name) {
     const std::string app = of_role(key);
     if (auto r = fresh(); !r.ok) return r;
     if (auto r = require_admin(app); !r.ok) return r;
     InMemoryIdentityStore& s = mutable_identity_store();
     if (key.size() > 48 || name.size() > 48) return AdminResult::fail("a role's key and name have at most 48 letters");
-    if (find_role_by_key(s, key)) return AdminResult::good("role '" + key + "' already present, unchanged");
+    if (find_role_by_key(s, key)) return AdminResult::unchanged("role '" + key + "' already present, unchanged");
     std::uint64_t most = 0;
     for (const auto& r : s.roles) most = std::max(most, r.id.value());
     s.roles.push_back({RoleId{most + 1}, key, name.empty() ? key : name, app, "", EntityStatus::Active});
     return kept("added role '" + key + "'");
 }
 
-AdminResult allow(const std::string& role_key, const std::string& perm_key, bool on) {
+static AdminResult allow_now(const std::string& role_key, const std::string& perm_key, bool on) {
     const std::string app = of_role(role_key);
     if (auto r = fresh(); !r.ok) return r;
     if (auto r = require_admin(app); !r.ok) return r;
@@ -151,40 +152,40 @@ AdminResult allow(const std::string& role_key, const std::string& perm_key, bool
     const PermissionId pid = p->id;
     const auto same = [&](const RolePermission& x) { return x.role == rid && x.permission == pid; };
     const bool had = std::any_of(s.role_permissions.begin(), s.role_permissions.end(), same);
-    if (had == on) return AdminResult::good("'" + role_key + "' " + (on ? "already has '" : "does not have '") + perm_key + "'");
+    if (had == on) return AdminResult::unchanged("'" + role_key + "' " + (on ? "already has '" : "does not have '") + perm_key + "'");
     if (on && !owner()) {
         const TeamMember* me = find_member_by_key(s, principal_key());
         const bool has = me && (holds(s, me->id, rid) || std::any_of(s.grants.begin(), s.grants.end(), [&](const AuthorizationGrant& g) {
             const Role* r = g.granted_to == me->id ? s.role_of_grant(g) : nullptr;      // for a time, or lent
             return r && r->id == rid;
         }));
-        if (has) return AdminResult::fail("'" + principal_key() + "' has that role, and nobody gives more to themselves");
+        if (has) return AdminResult::refuse("'" + principal_key() + "' has that role, and nobody gives more to themselves");
     }
     if (on) s.role_permissions.push_back({rid, pid});
     else s.role_permissions.erase(std::remove_if(s.role_permissions.begin(), s.role_permissions.end(), same), s.role_permissions.end());
     return kept("'" + role_key + "' " + (on ? "may now '" : "may no longer '") + perm_key + "'");
 }
 
-AdminResult give(const std::string& role_key, const std::string& member_key, std::uint64_t hours) {
+static AdminResult give_now(const std::string& role_key, const std::string& member_key, std::uint64_t hours) {
     if (auto r = fresh(); !r.ok) return r;
     if (auto r = require_admin(of_role(role_key)); !r.ok) return r;
     InMemoryIdentityStore& s = mutable_identity_store();
     Pair at{};
     if (auto r = find(s, role_key, member_key, at); !r.ok) return r;
-    if (!owner() && member_key == principal_key()) return AdminResult::fail("nobody gives a role to themselves");
+    if (!owner() && member_key == principal_key()) return AdminResult::refuse("nobody gives a role to themselves");
     const TeamMember* by = find_member_by_key(s, principal_key());
-    if (holds(s, at.member->id, at.role->id)) return AdminResult::good("'" + member_key + "' already has '" + role_key + "'");
+    if (holds(s, at.member->id, at.role->id)) return AdminResult::unchanged("'" + member_key + "' already has '" + role_key + "'");
     if (hours) add_grant(s, by->id, at.member->id, role_key, "ROLE", hours);
     else s.member_roles.push_back({at.member->id, at.role->id, std::nullopt, std::nullopt});
     return kept("gave '" + role_key + "' to '" + member_key + "'" + (hours ? " for " + std::to_string(hours) + "h" : ""));
 }
 
-AdminResult lend(const std::string& role_key, const std::string& member_key, std::uint64_t hours, const std::string& lender_key) {
+static AdminResult lend_now(const std::string& role_key, const std::string& member_key, std::uint64_t hours, const std::string& lender_key) {
     if (auto r = fresh(); !r.ok) return r;
     InMemoryIdentityStore& s = mutable_identity_store();
     const std::string app = of_role(role_key);
     if (!exists(s, app)) return AdminResult::fail("'" + role_key + "' is not a role of an app");
-    if (!session_authenticated()) return AdminResult::fail("log in first (USER LOGIN)");
+    if (!session_authenticated()) return AdminResult::refuse("log in first (USER LOGIN)");
     Pair at{};
     if (auto r = find(s, role_key, member_key, at); !r.ok) return r;
     // An owner who acts as somebody lends what that member has.
@@ -192,10 +193,10 @@ AdminResult lend(const std::string& role_key, const std::string& member_key, std
     const std::string lender = lender_key.empty() ? self : lender_key;
     if (lender != self) {
         if (auto r = require_admin(app); !r.ok) return r;
-        if (member_key == self) return AdminResult::fail("nobody gives a role to themselves");
+        if (member_key == self) return AdminResult::refuse("nobody gives a role to themselves");
     }
     const TeamMember* by = find_member_by_key(s, lender);
-    if (!by || !holds(s, by->id, at.role->id)) return AdminResult::fail("'" + lender + "' does not have '" + role_key + "' to lend. A role that is lent or for a time cannot be lent on");
+    if (!by || !holds(s, by->id, at.role->id)) return AdminResult::refuse("'" + lender + "' does not have '" + role_key + "' to lend. A role that is lent or for a time cannot be lent on");
     if (of_member(member_key) != app) return AdminResult::fail("'" + member_key + "' is not one of the people of '" + app + "'");
     if (lender == member_key) return AdminResult::fail("nobody lends a role to themselves");
     if (hours == 0 || hours > kLongestLoan) return AdminResult::fail("say for how long: HOURS 1 to " + std::to_string(kLongestLoan));
@@ -204,7 +205,7 @@ AdminResult lend(const std::string& role_key, const std::string& member_key, std
     return kept("'" + lender + "' lends '" + role_key + "' to '" + member_key + "' for " + std::to_string(hours) + "h");
 }
 
-AdminResult take(const std::string& role_key, const std::string& member_key, bool lent) {
+static AdminResult take_now(const std::string& role_key, const std::string& member_key, bool lent) {
     if (auto r = fresh(); !r.ok) return r;
     InMemoryIdentityStore& s = mutable_identity_store();
     Pair at{};
@@ -235,22 +236,22 @@ AdminResult may_admit(const std::string& member_key, MemberKind kind, RoleId rol
     if (auto r = require_owner_principal(); r.ok) return r;
     const InMemoryIdentityStore& s = identity_store();
     const std::string app = of_member(member_key);
-    if (auto r = require_admin(app); !r.ok) return AdminResult::fail("requires an authenticated owner (USER LOGIN first)");
+    if (auto r = require_admin(app); !r.ok) return AdminResult::refuse("requires an authenticated owner (USER LOGIN first)");
     const Role* r = find_role_by_id(s, role);
-    if (kind != MemberKind::Human || !r || of_role(r->key) != app) return AdminResult::fail("only people, with a role of '" + app + "'");
+    if (kind != MemberKind::Human || !r || of_role(r->key) != app) return AdminResult::refuse("only people, with a role of '" + app + "'");
     return AdminResult::good("");
 }
 
 AdminResult may_invite(const std::string& member_key) {
     if (auto r = require_owner_principal(); r.ok) return r;
     const InMemoryIdentityStore& s = identity_store();
-    const AdminResult no = AdminResult::fail("requires an authenticated owner (USER LOGIN first)");
+    const AdminResult no = AdminResult::refuse("requires an authenticated owner (USER LOGIN first)");
     const std::string app = of_member(member_key);
     const TeamMember* m = find_member_by_key(s, member_key);
     if (!m || !require_admin(app).ok) return no;
     // A setup code ends the old password, so whoever gives one could log in as that member.
     // Therefore never for somebody who can do more than the app's ordinary people.
-    if (may(s, m->id, admin_permission(app))) return AdminResult::fail("'" + member_key + "' gives roles too; only an owner can give them a setup code");
+    if (may(s, m->id, admin_permission(app))) return AdminResult::refuse("'" + member_key + "' gives roles too; only an owner can give them a setup code");
     for (const auto& x : s.member_roles) {
         if (!(x.member == m->id)) continue;
         const Role* r = find_role_by_id(s, x.role);
@@ -259,6 +260,22 @@ AdminResult may_invite(const std::string& member_key) {
     for (const auto& x : s.overrides) if (x.member == m->id) return no;
     for (const auto& g : s.grants) if (g.granted_to == m->id && live(s, g) && of_role(g.action_scope) != app) return no;
     return AdminResult::good("");
+}
+
+// The public functions: each does its work above, and the event log is told.
+AdminResult add_permission(const std::string& key, RiskClass risk) { return audit::told("ROLE", key, "add permission", add_permission_now(key, risk)); }
+AdminResult add_role(const std::string& key, const std::string& name) { return audit::told("ROLE", key, "add role", add_role_now(key, name)); }
+AdminResult allow(const std::string& role, const std::string& perm, bool on) {
+    return audit::told("ROLE", role, (on ? "allow " : "disallow ") + perm, allow_now(role, perm, on));
+}
+AdminResult give(const std::string& role, const std::string& member, std::uint64_t hours) {
+    return audit::told("ROLE", member, "give " + role, give_now(role, member, hours));
+}
+AdminResult lend(const std::string& role, const std::string& member, std::uint64_t hours, const std::string& lender) {
+    return audit::told("ROLE", member, "lend " + role, lend_now(role, member, hours, lender));
+}
+AdminResult take(const std::string& role, const std::string& member, bool lent) {
+    return audit::told("ROLE", member, "take " + role, take_now(role, member, lent));
 }
 
 std::vector<std::string> show(const std::string& app) {

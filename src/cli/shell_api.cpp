@@ -395,6 +395,14 @@ struct TypedVerbAdoption {
     }
 };
 
+void tell_lost_audit_log();   // cmd_user.cpp
+
+// An audit log that cannot be written stops nothing, and is not kept quiet either. Any command
+// can sign in, be refused or change a right, so every one is asked when it ends.
+struct TellLostAuditLog {
+    ~TellLostAuditLog() { tell_lost_audit_log(); }
+};
+
 // Low-level dispatch of a single already-prepared command line through the registry.
 // Kept for compatibility with existing callers and tests.
 bool shell_dispatch(xbase::DbArea& area, const std::string& rawLine)
@@ -402,6 +410,7 @@ bool shell_dispatch(xbase::DbArea& area, const std::string& rawLine)
     // Skip blank / comment lines
     std::string line = trim(rawLine);
     TypedVerbAdoption typed_verb(line);
+    const TellLostAuditLog tell;
     if (line.empty()) return true;
     if (line[0] == '#') return true;
     if (line.size() >= 2 && line[0]=='/' && line[1]=='/') return true;
@@ -464,6 +473,7 @@ static bool shell_execute_line_impl(xbase::DbArea& area, const std::string& rawL
 {
     TypedVerbAdoption typed_verb(rawLine);
     if (begins_with_comment(rawLine)) return true;
+    const TellLostAuditLog tell;
 
     std::string trimmed = trim(rawLine);
     if (trimmed.empty()) return true;

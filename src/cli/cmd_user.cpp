@@ -67,6 +67,10 @@
 //   USER ROLE TAKE <role> FROM <member> [LENT]
 //   USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]   a role you have, for some time. FOR: of
 //                        somebody who is away, by who gives the app's roles
+//   USER TABLE SHOW <table>                                is it protected, and what may you do with it?
+//   USER TABLE PROTECT <table> CHANGE <perm> [READ <perm>] changing (and reading) it takes a permission from now
+//                        on; x64 tables. An owner, or a holder of <app>.roles with that app's permissions
+//   USER TABLE OPEN <table>                                take the protection off
 //   USER PREF [LIST]                    your own saved preferences and what is in use now
 //   USER PREF SET <name> <value>        save one (LANGUAGE, COLOR) and use it now
 //   USER PREF CLEAR <name>              forget one
@@ -111,11 +115,15 @@
 #include "xbase.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
+#include "identity/audit_event.hpp"
 #include "identity/identity_admin.hpp"
 #include "identity/app_roles.hpp"
+#include "identity/table_protection.hpp"
+#include "common/path_resolver.hpp"
 #include "bbs/bbs_client.hpp"       // AIF-191: kDefaultBbsPort for the remote invite steps
 #include "cli/command_output.hpp"
 #include <initializer_list>
+#include <iomanip>
 #include <string_view>
 #include <utility>
 #include "shell_commands.hpp"   // dotscript_active (OI-050)
@@ -865,6 +873,22 @@ void user_role(std::istringstream& iss) {
                                   "GIVE <role> TO <member> [HOURS n] | LEND <role> TO <member> HOURS n [FOR <member>] | TAKE <role> FROM <member> [LENT]"));
 }
 
+void user_table(std::istringstream& iss) {
+    std::string verb, name, on, change, read_word, read, more;
+    iss >> verb >> std::quoted(name) >> on >> change >> read_word >> read >> more;
+    verb = upcase(verb);
+    const std::string path = name.empty() ? name : dottalk::paths::resolve_dbf(xbase::dbNameWithExt(name)).string();
+    std::error_code ec;
+    const bool plain = !name.empty() && on.empty();
+    const bool full = verb == "PROTECT" && upcase(on) == "CHANGE" && !change.empty() && more.empty()
+                   && (read_word.empty() || (upcase(read_word) == "READ" && !read.empty()));
+    if (!full && !(plain && (verb == "SHOW" || verb == "OPEN")))
+        say("TABLE", AdminResult::fail("USER TABLE SHOW <table> | PROTECT <table> CHANGE <permission> [READ <permission>] | OPEN <table>"));
+    else if (!std::filesystem::exists(path, ec)) say("TABLE", AdminResult::fail("there is no table " + path));
+    else if (verb == "SHOW") say("TABLE", AdminResult::good(name + ": " + tables::show(path)));
+    else say("TABLE", verb == "OPEN" ? tables::open(path) : tables::protect(path, change, read));
+}
+
 void user_token(std::istringstream& iss) {
     namespace fs = std::filesystem;
     std::string member, mode;
@@ -937,7 +961,7 @@ void user_enforce(std::istringstream& iss) {
     std::string perm;
     iss >> perm;
     if (perm.empty()) { std::cout << message_text(MessageId::UserEnforceUsage); return; }
-    Decision d = agent_permitted(perm);
+    Decision d = agent_decision(perm);
     std::cout << user_text(MessageId::UserEnforce,
         {{"permission", perm},
          {"member", acting_member_key()},
@@ -1100,6 +1124,12 @@ void user_can(const InMemoryIdentityStore& s, const std::string& perm_key, const
 
 } // namespace
 
+void tell_lost_audit_log()
+{
+    if (const std::string why = audit::take_problem(); !why.empty())
+        std::cout << user_text(MessageId::UserResult, {{"command", "LOG"}, {"detail", "the audit log could not be written: " + why}});
+}
+
 void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
 {
     const InMemoryIdentityStore& s = identity_store();
@@ -1123,6 +1153,7 @@ void cmd_USER(xbase::DbArea& area, std::istringstream& iss)
         return;
     }
     if (u == "ROLE")   { user_role(iss); return; }
+    if (u == "TABLE")  { user_table(iss); return; }
     if (u == "PERM") {
         std::string verb;
         if (iss >> verb && upcase(verb) != "ADD") verb.clear();

@@ -51,6 +51,7 @@
 #include "bbs/bbs_store.hpp"
 #include "bbs/conch_lease.hpp"            // AIF-195: the conch lease lock
 #include "bbs/login_limit.hpp"            // AIF-179: failed-login limit
+#include "identity/audit_event.hpp"
 #include "identity/identity_admin.hpp"
 #include "identity/identity_bootstrap.hpp"     // find_member_by_key, identity_store
 #include "identity/identity_dbf_store.hpp"     // default_identity_dir
@@ -79,6 +80,7 @@
    static constexpr int kSendFlags = 0;             // no SIGPIPE on Windows
 #else
 #  include <sys/socket.h>
+#  include <netdb.h>
 #  include <netinet/in.h>
 #  include <arpa/inet.h>
 #  include <unistd.h>
@@ -401,6 +403,7 @@ bool refuse_paused(socket_t s, LoginLimiter& limiter, const LoginLimiter::Caller
 void note_failed_login(LoginLimiter& limiter, const LoginLimiter::Caller& who) {
     const std::string name = log_name(who.name);
     if (limiter.failed(who)) {
+        dottalk::identity::audit::record({"REFUSED", "REFUSED", "", "too many failed sign-ins: this name is paused", who.name, {}});
         print_info("BBS", "failed logins for " + name + " reached the limit of " +
                           std::to_string(limiter.limit_for(who)) + "; logins under that name are paused");
         dottalk::selfdoc::record_event("runtime", "bbs_login_paused", name, "failed-login limit reached", {});
@@ -410,9 +413,27 @@ void note_failed_login(LoginLimiter& limiter, const LoginLimiter::Caller& who) {
     }
 }
 
+// ---- where a connection came from, for the audit log ----
+std::string peer_address(socket_t s) {
+    sockaddr_storage a{};
+    socklen_t n = sizeof a;
+    char host[64] = {};
+    if (::getpeername(s, reinterpret_cast<sockaddr*>(&a), &n) != 0) return {};
+    if (::getnameinfo(reinterpret_cast<sockaddr*>(&a), n, host, sizeof host, nullptr, 0, NI_NUMERICHOST) != 0) return {};
+    return host;
+}
+
 // ---- handle one authenticated connection; returns true if server should shut down ----
 bool handle_conn(socket_t s, const std::string& model, const std::string& operator_key, LoginLimiter& limiter) {
     bool shutdown = false;
+    struct Tell {     // a log that cannot be written stops nothing, and is not kept quiet either
+        ~Tell() {
+            if (const std::string why = dottalk::identity::audit::take_problem(); !why.empty())
+                print_info("BBS", "the audit log could not be written: " + why);
+            dottalk::identity::audit::set_address("");
+        }
+    } tell;
+    dottalk::identity::audit::set_address(peer_address(s));
     // 0) See the catalog as it is on disk NOW (AIF-191). The CLI shares this store and writes
     //    it directly (USER INVITE / PASSWD / ADD); without this the daemon answers from the copy
     //    it booted with, and its own write (SETUP) would put that stale copy back on disk.

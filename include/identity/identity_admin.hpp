@@ -36,8 +36,12 @@ struct AdminResult {
     bool        ok = false;
     std::string message;
     bool        credential_refused = false;   // redeem_invite: the setup code itself was wrong (AIF-179 login limit)
+    bool        refused = false;     // for want of a right, not a mistake: the event log tells them apart
+    bool        same = false;        // ok, and nothing had to change
     static AdminResult fail(std::string m) { return {false, std::move(m)}; }
     static AdminResult good(std::string m) { return {true,  std::move(m)}; }
+    static AdminResult refuse(std::string m) { AdminResult r = fail(std::move(m)); r.refused = true; return r; }
+    static AdminResult unchanged(std::string m) { AdminResult r = good(std::move(m)); r.same = true; return r; }
 };
 
 // Admit a new member (persisted). Fails if the key already exists or the store is read-only.
@@ -206,7 +210,9 @@ bool current_member(std::uint64_t& id_out, int& kind_out);
 // The enforcement decision an engine action should consult before acting: resolves
 // `perm_key` for the acting member with the live clock and host-shell policy, with
 // the owner exempt. This is the single entry that turns 'the resolver says DENY'
-// into 'the action is refused'.
+// into 'the action is refused'. A DENY is written in the event log.
 Decision agent_permitted(const std::string& perm_key);
+// The same answer for somebody who only asks: nothing is refused, so nothing is logged.
+Decision agent_decision(const std::string& perm_key);
 
 } // namespace dottalk::identity

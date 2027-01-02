@@ -6,7 +6,7 @@
  "logical_policy": "TF",
  "name": "SYSEVENT",
  "table": "SYSEVENT",
- "description": "Audit log, step 1 (2027-01-01 PT): one row, something that happened. Who, when, from where, what, and did it work. Rows are only added.",
+ "description": "Event log (2027-01-01 PT): one row, something that happened. Who, when, from where, what, and did it work. Rows are only added.",
  "primary_key": [
   "EVENT_ID"
  ],

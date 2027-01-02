@@ -32,6 +32,7 @@
 // AIF-091 M1. THE ONE PLACE that answers "which bit belongs to which field"
 // in the VFP `_NullFlags` column. Header-only, no dependency on this file.
 #include "xbase/vfp_null_bits.hpp"
+#include "xbase/table_protect.hpp"
 #include "memo/memo_context.hpp"
 #include "dottalk/build_vectors.hpp"   // AIF-044 generated build-vector authority
 
@@ -267,7 +268,34 @@ public:
     // AIF-177: disk-only read access; existing open() retains read/write behavior.
     enum class OpenMode { ReadWrite, ReadOnly };
     void open(const std::string& abs_filename, OpenMode mode);
-    bool isReadOnly() const noexcept { return _read_only; }
+    // Opened to read only, or protected from whoever is signed in here
+    // (xbase/table_protect.hpp). The second can change while the table is open.
+    bool isReadOnly() const noexcept { return _read_only || (_protect.on && !protect::may_change(_protect)); }
+    // The same, asked of the file: another area or program may have protected the table since this
+    // one opened it. Every write and every lock for writing asks here. Whoever protects a table
+    // takes it exclusively, so the answer holds while the caller has a lock on it.
+    // When the file cannot be asked, the answer is no.
+    bool mayWriteNow() noexcept;
+    // One answer for one row, for whoever has the table locked: nobody can protect it meanwhile.
+    // Without it a header that stops being readable half way leaves the row added but not written.
+    class OneAnswer {
+    public:
+        OneAnswer(DbArea& a, bool table_locked) noexcept : _a(a), ok(!table_locked || a.mayWriteNow()) { a._rule_asked = table_locked && ok; }
+        ~OneAnswer() { done(); }
+        void done() noexcept { _a._rule_asked = false; }
+        OneAnswer(const OneAnswer&) = delete;
+        OneAnswer& operator=(const OneAnswer&) = delete;
+    private:
+        DbArea& _a;
+    public:
+        const bool ok;
+    };
+    bool openedReadOnly() const noexcept { return _read_only; }     // whoever is signed in
+    const char* readOnlyReason() const noexcept {
+        return _read_only ? "table is read-only" : _rule_read ? protect::refusal(_protect) : "the table's header could not be read, so nothing is written to it now";
+    }
+    void setProtectRule(const protect::Rule& r) noexcept { _protect = r; _rule_read = true; }
+    const protect::Rule& protectRule() const noexcept { return _protect; }
     void close();
 
     // ---- State ------------------------------------------------------------
@@ -1009,6 +1037,9 @@ private:
     // ===== Storage =========================================================
     std::fstream _fp;
     bool _read_only{false};
+    protect::Rule _protect;
+    bool _rule_asked{false};              // OneAnswer
+    bool _rule_read{true};                // the last time mayWriteNow asked, the file answered
     std::unique_ptr<std::iostream> _ram;  // AIF-043 in-memory tables: ramfs byte store (V2)
     bool _in_memory{false};               // when true, io() serves record bytes from *_ram
     HeaderRec    _hdr{};

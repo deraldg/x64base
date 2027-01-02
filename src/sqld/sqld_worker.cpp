@@ -22,6 +22,7 @@
 #include <sodium.h>
 
 #include "common/path_state.hpp"
+#include "identity/audit_event.hpp"
 #include "identity/identity_admin.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "session/session.hpp"
@@ -341,6 +342,9 @@ private:
         if (!detail.empty()) f += " " + detail;
         log_line(cfg_, f);
     }
+    void log_lost() {   // an audit log that cannot be written stops nothing, and is not kept quiet either
+        if (const std::string why = dottalk::identity::audit::take_problem(); !why.empty()) log("audit_log_fail", "reason=\"" + why + "\"");
+    }
     bool send_error(std::uint32_t stmt, const std::string& state, const std::string& msg, const std::string& detail = {}) {
         xwp::Error e; e.stmt_id = stmt; e.state = state; e.message = msg; e.detail = detail;
         return net::send_message(s_, e);
@@ -421,6 +425,8 @@ int Conversation::run() {
     const int r = serve();
     hard_stop_.reset();
     watch_ = nullptr;
+    dottalk::identity::logout();
+    log_lost();
     log("disconnect", "statements=" + std::to_string(statements_));
     return r;
 }
@@ -529,12 +535,18 @@ int Conversation::handshake() {
         send_error(0, "28000", "authentication failed");
         return kExitAuthFailed;
     };
+    audit::set_address(opt_.peer);
     const CredentialCheck chk = verify_member_credential(auth.member, auth.token, LoginChannel::Socket);
-    if (!chk.ok) return fail_auth(chk.reason);
+    if (!chk.ok) {
+        audit::told("SIGN_IN", "", "sign-in", AdminResult::fail(chk.reason), auth.member);
+        log_lost();
+        return fail_auth(chk.reason);
+    }
     const AdminResult in = login(auth.member, auth.token, LoginChannel::Socket);
     if (!in.ok) return fail_auth(in.message);
     identity_refresh_clock();
     const Decision d = agent_permitted("data.sql.read");
+    log_lost();
     if (!d.allowed()) return fail_auth("no data.sql.read: " + d.reason);
     member_ = auth.member;
 
@@ -811,6 +823,7 @@ bool Conversation::on_dml(const xwp::Query& q, const std::string& verb,
         using namespace dottalk::identity;
         identity_refresh_clock();
         const Decision d = agent_permitted("data.sql.write");
+        log_lost();
         if (!d.allowed()) {
             log("write_denied", "reason=\"" + d.reason + "\"");
             return refuse_stmt("42501", "Member " + member_ + " does not hold data.sql.write");

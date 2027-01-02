@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 import subprocess
 import sys
 import time
@@ -25,13 +26,18 @@ from .steps import EngineCopy, Refused, as_day
 class AppEngine(EngineCopy):
     """The app's data copy, through one dottalkpp program that stays open for the whole step."""
 
-    def __init__(self, T, data, program, dbf, lmdb, only_try):
+    def __init__(self, T, data, program, dbf, lmdb, only_try, sign_in=None):
+        """sign_in: (the app's member list, who, their password). Then the tables ask x64base what that one may change (USER TABLE PROTECT)."""
         self.tables, self.only_try, self.wrote, self.count, self.beside = [t for t in T if t not in PRIVATE], only_try, False, 0, []   # beside: what is closed with it
+        self.dbf, self.data_root = Path(dbf), Path(data)
         if not Path(program).is_file():
             raise Refused(f"The program that writes the tables is not at {program or '(UIDEF_ENGINE is empty)'}. Start the app with its launcher.")
         self.engine = subprocess.Popen([str(program)], cwd=data, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       text=True, encoding="utf-8", errors="replace", bufsize=1)
-        lines = [f"SET PATH DBF {dbf}", f"SET PATH INDEXES {dbf}", f"SET PATH LMDB {lmdb}"]
+                                       text=True, encoding="utf-8", errors="replace", bufsize=1, env={**os.environ, **({"X64BASE_SECRET": sign_in[2]} if sign_in else {})})
+        # When x64base does not take the name, the step finds that out too, and says it (members.py). Here it only means that nobody is signed in.
+        first, _slash, acts = sign_in[1].partition("/") if sign_in else ("", "", "")
+        lines = [f"SET PATH DATA {Path(sign_in[0]).as_posix()}", f"USER LOGIN {first} FROM ENV X64BASE_SECRET", *([f"USER AS {acts}"] if acts else []), f"SET PATH DATA {self.data_root.as_posix()}"] if sign_in else []
+        lines += [f"SET PATH DBF {dbf}", f"SET PATH INDEXES {dbf}", f"SET PATH LMDB {lmdb}"]
         for area, table in enumerate(self.tables, 1):
             lines += [f"SELECT {area}", f"USE {table}"]
         said = self.run([*lines, "SET MODE SQL"], None)
@@ -101,6 +107,11 @@ class Desk:
     fiction = ""                    # the first words under a paper: that the company is made up
     small = " PSAP is not affiliated with or endorsed by SAP SE."      # the last words under a paper
     free_text = ()                  # boxes a quote may be typed in. The others hold a key or a number
+
+    @staticmethod
+    def member_list(_data):
+        """Where the app's own member list is, beside its data copy. None: the app has none."""
+        return None
 
     def __init__(self, office, asked, papers):
         self.office, self.asked, self.papers, self.pages, self.day = office, asked, papers, [], None
@@ -192,14 +203,15 @@ def main(desk, office, data_root) -> int:
     asked = dict(line.partition("=")[::2] for line in request.read_text(encoding="utf-8").splitlines() if "=" in line)
     form, only_try, data = asked.pop("form"), asked.pop("try") == "1", None
     lmdb = Path(asked.pop("lmdb"))
-    # passwords come beside the request, and no program of this step but the one that checks them gets them
+    # passwords come beside the request, and no program of this step gets them but the two dottalkpp that check them
     desk.who, desk.secrets = os.environ.pop("UIDEF_WHO", ""), {k.removeprefix("UIDEF_SECRET_"): os.environ.pop(k) for k in list(os.environ) if k.startswith("UIDEF_SECRET")}
     # a box holds a key, a name or a number: nothing the SQL below could take for its own
     if any("'" in v for k, v in asked.items() if k not in (*desk.free_text, "dbf")):
         raise SystemExit("a key has no quote in it")
     try:
         with OneAtATime(request.parent):
-            data = AppEngine(office.T, data_root, os.environ.get("UIDEF_ENGINE", ""), asked.pop("dbf"), lmdb, only_try)
+            data = AppEngine(office.T, data_root, os.environ.get("UIDEF_ENGINE", ""), asked.pop("dbf"), lmdb, only_try,
+                             (room, desk.who, desk.secrets.get("UIDEF_SECRET", "")) if (room := desk.member_list(lmdb)) and desk.who and re.fullmatch(r"[a-z0-9_./]+", desk.who) else None)
             at_work = office(data)
             form_desk = desk(at_work, asked, lmdb / "papers")
             said = form_desk.do(form)

@@ -21,7 +21,7 @@ Why: tests used to link their scratch folder in %TEMP% to the live dottalkpp/dat
 So the folder is <clone>.scratch/<name>-<stamp>/ beside the clone, where cleaners do not
 go, and everything in it is a copy. `make` prints the data folder on its last line; start
 the engine there, or give it to --data. Links in the source are skipped. The login tables
-and the BBS store (metadata/identity, metadata/bbs) are not copied unless they are named.
+and the BBS store (metadata/identity, metadata/audit, metadata/bbs) are not copied unless they are named.
 
 `remove` refuses a folder that `make` did not make, and one with a link anywhere inside.
 
@@ -42,7 +42,7 @@ sys.path.insert(0, str(HERE.parent / "passes"))
 import live_links  # noqa: E402
 
 MARKER = ".x64base-scratch"
-PRIVATE = ("metadata/identity", "metadata/bbs")
+PRIVATE = ("metadata/identity", "metadata/audit", "metadata/bbs")
 SKIP = {"lmdb", "tmp"}                          # rebuildable, and scratch itself
 
 

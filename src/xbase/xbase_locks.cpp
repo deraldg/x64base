@@ -1336,9 +1336,20 @@ std::vector<LockHolder> reader_lock_holders(const DbArea& a) {
 
 // ---------------- Public API: Table ------------------------------------------
 
+// Protecting a table takes this same lock, so a table that was protected between the question
+// before the lock and the lock itself is seen here, and not after that while the lock is held.
+// False: the lock this call made is gone again.
+static bool still_may_write(DbArea& a, const Owner& me, const std::string& lp, bool already_owned, std::string* err) {
+    if (already_owned || a.mayWriteNow()) return true;
+    std::string ignored;
+    (void)remove_if_owned(lp, me, &ignored);
+    if (err) *err = a.readOnlyReason();
+    return false;
+}
+
 bool try_lock_table(DbArea& a, const Owner& me, std::string* err) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
-    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
+    if (!a.mayWriteNow()) { if (err) *err = a.readOnlyReason(); return false; }
     const std::string lp = table_lock_path(a);
     bool already_owned = false;
     if (lock_may_exist(lp)) {
@@ -1369,6 +1380,7 @@ bool try_lock_table(DbArea& a, const Owner& me, std::string* err) {
         return false;
     }
 
+    if (!still_may_write(a, me, lp, already_owned, err)) return false;
     book()[&a].table = true;
     return true;
 }
@@ -1445,7 +1457,7 @@ bool holds_table_lock(const DbArea& a) {
 
 bool try_lock_table_intent(DbArea& a, const Owner& me, std::string* err) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
-    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
+    if (!a.mayWriteNow()) { if (err) *err = a.readOnlyReason(); return false; }
     const std::string lp = table_lock_path(a);
     bool already_owned = false;
     if (lock_may_exist(lp)) {
@@ -1467,6 +1479,7 @@ bool try_lock_table_intent(DbArea& a, const Owner& me, std::string* err) {
         return false;
     }
 
+    if (!still_may_write(a, me, lp, already_owned, err)) return false;
     book()[&a].table = true;
     return true;
 }
@@ -1549,7 +1562,7 @@ static bool foreign_table_lock_refuses_writer(DbArea& a, const Owner& me, std::s
 
 bool try_lock_table_writer(DbArea& a, const Owner& me, std::string* err) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
-    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
+    if (!a.mayWriteNow()) { if (err) *err = a.readOnlyReason(); return false; }
     if (xbase::ramfs::is_virtual(a.filename())) return true;
     if (foreign_table_lock_refuses_writer(a, me, err)) return false;
     const std::string wp = table_writer_path(a, me);
@@ -1597,7 +1610,7 @@ bool holds_table_writer(const DbArea& a, const Owner& me) {
 StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Owner& me,
                                        std::string* err) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
-    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return StageLockResult::Refused; }
+    if (!a.mayWriteNow()) { if (err) *err = a.readOnlyReason(); return StageLockResult::Refused; }
     if (recno == 0) { if (err) *err = "bad recno"; return StageLockResult::Refused; }
     if (xbase::ramfs::is_virtual(a.filename())) return StageLockResult::Locked;
 
@@ -1703,7 +1716,7 @@ bool try_lock_table_commit_fence(DbArea& a, const Owner& me, std::string* err,
                                  FenceFailure* failure) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (failure) *failure = FenceFailure::None;
-    if (a.isReadOnly()) { if (err) *err = "table is read-only"; if (failure) *failure = FenceFailure::Access; return false; }
+    if (!a.mayWriteNow()) { if (err) *err = a.readOnlyReason(); if (failure) *failure = FenceFailure::Access; return false; }
     if (xbase::ramfs::is_virtual(a.filename())) return true;
     const std::string lp = table_lock_path(a);
     bool already_owned = false;
@@ -1727,6 +1740,7 @@ bool try_lock_table_commit_fence(DbArea& a, const Owner& me, std::string* err,
         if (failure) *failure = rf == ReadLockFailure::Access ? FenceFailure::Access : FenceFailure::Busy;
         return false;
     }
+    if (!still_may_write(a, me, lp, already_owned, err)) { if (failure) *failure = FenceFailure::Access; return false; }
     book()[&a].table = true;
     return true;
 }
@@ -1766,7 +1780,7 @@ bool is_table_locked(const DbArea& a) {
 
 bool try_lock_record(DbArea& a, std::uint64_t recno, const Owner& me, std::string* err) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
-    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
+    if (!a.mayWriteNow()) { if (err) *err = a.readOnlyReason(); return false; }
     if (recno == 0) {
         if (err) *err = "bad recno";
         return false;
@@ -2172,7 +2186,7 @@ bool RecordWriteLock::acquire(DbArea& a, std::uint64_t recno, std::string* err) 
             std::lock_guard<std::recursive_mutex> guard(lock_mutex);
             release();
             const Owner& me = current_owner();
-            if (!xbase::ramfs::is_virtual(a.filename()) && !a.isReadOnly() && recno != 0) {
+            if (!xbase::ramfs::is_virtual(a.filename()) && a.mayWriteNow() && recno != 0) {
                 auto it = book().find(&a);
                 if (it != book().end()) {
                     if (it->second.table && path_lock_is_mine(table_lock_path(a), me, true)) {

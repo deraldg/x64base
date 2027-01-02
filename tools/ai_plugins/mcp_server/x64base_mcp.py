@@ -69,7 +69,7 @@ PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]   # newest 
 LOG_ROOTS = ("tmp", "dottalkpp/data/tmp")
 LOG_EXT = {".log", ".txt", ".md", ".csv", ".json", ".jsonl", ".out"}
 READ_MAX = 200_000          # bytes returned by one read_log / read_repo_file call
-REPO_DENY = ("dottalkpp/data/metadata/identity", ".git/", ".venv")
+REPO_DENY = ("dottalkpp/data/metadata/identity", "dottalkpp/data/metadata/audit", ".git/", ".venv")
 REPO_DENY_SUFFIX = (".token", ".key", ".pem", ".pfx", ".env")
 
 

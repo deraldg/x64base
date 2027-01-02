@@ -11,19 +11,20 @@
 """
 The tests of the audit log, written before the log (step 1 of docs/maintenance/X64_AUDIT_LOG_V1.md).
 
-    python tools/checks/audit_log_arms.py --exe <dottalkpp> [--sqld <x64base_sqld>] [--step 1|2|3|4|5|6]
+    python tools/checks/audit_log_arms.py --exe <dottalkpp> [--sqld <x64base_sqld>] [--bbsd <dottalk_bbsd>] [--step 1|2|3|4|5|6]
     python tools/checks/audit_log_arms.py --self-test       can each test of the log turn green, and red again?
 
 Each arm does one thing for real, checks that it happened, and then looks for what the log should say
 about it. An arm whose own action failed has NO VERDICT: it says nothing about the log.
 
-GREEN holds the arms that pass today: at step 1 the two about the layouts, and none about a log.
-It works in both directions: an arm that turns green and is not in GREEN fails the run as much as one that turns red. The pull request that builds a step adds its arms.
+GREEN and GREEN_STEPS hold the arms that pass today: those of steps 1 and 2.
+They work in both directions: an arm that turns green and is not in them fails the run as much as one
+that turns red. The pull request that builds a step adds its arms.
 
 Everything is in a temporary folder of its own: the tables, the member list and the passwords, which are
 drawn for each run. The house's member list and tables are never opened for writing.
 
-NOT HERE: the BBS's sign-ins, ODBC and its server's writes, the two editors that need a terminal, retention
+NOT HERE: writes through ODBC and the SQL server, the two editors that need a terminal, retention
 periods, legal holds and the list of what may be removed (step 4 brings their tests with their screens),
 and a process killed in the middle (tools/checks/trigger_sessions.py, case crash, asks that for the same commit).
 
@@ -43,6 +44,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -50,6 +53,7 @@ from fkey_two_sessions import DATA, ROOT, Session  # noqa: E402
 
 LAYOUT = DATA / "schemas/audit"
 GREEN = {"L1_layouts_can_be_made", "L2_three_countries_and_all_switched_off"}
+GREEN_STEPS = {2}              # every arm of these
 
 UTC = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z")
 OWNER, WORKER, CLIENT = "member.derald", "member.ai.claude.cowork", "member.svc.auditarms"
@@ -113,8 +117,8 @@ def select(s: Session, sql: str) -> list[list[str]]:
 
 
 class Run:
-    def __init__(self, exe: str, sqld: str | None, home: Path) -> None:
-        self.exe, self.sqld, self.home, self.open = exe, sqld, home, []
+    def __init__(self, exe: str, sqld: str | None, bbsd: str | None, home: Path) -> None:
+        self.exe, self.sqld, self.bbsd, self.home, self.open = exe, sqld, bbsd, home, []
         self.count = 0
 
     def session(self, *commands: str, env=None) -> Session:
@@ -249,11 +253,7 @@ def step2(run: Run):
         at_home(owner_in, (f"USER GRANT git.push TO {WORKER} HOURS 1", "grant")).close()
         return seen(n, "ROLE", "OK", MEMBER=OWNER, TARGET=WORKER)
 
-    def server(good):
-        if not run.sqld:
-            raise NoVerdict("name the SQL server with --sqld")
-        dbf = run.home / "served"
-        dbf.mkdir(exist_ok=True)
+    def new_token(name):
         owner = at_home(owner_in)
         owner.run(f"USER ADD {CLIENT} SERVICE", f"USER GRANT data.sql.read TO {CLIENT}")
         said = "\n".join(owner.run(f"USER TOKEN {CLIENT} SHOW"))
@@ -261,61 +261,168 @@ def step2(run: Run):
         token = next((w for w in re.findall(r"[A-Za-z0-9_\-]{24,}", said) if "." not in w and "member" not in w), None)
         if not token:
             raise NoVerdict("no token for the server's test member")
-        words[f"TOKEN{good}"] = token
-        with socket.socket() as free:
-            free.bind(("127.0.0.1", 0))
-            port = free.getsockname()[1]
-        config = run.home / "sqld.json"
-        config.write_text(json.dumps({"listen": {"host": "127.0.0.1", "port": port}, "databases": {"test": dbf.as_posix()}, "access": "read_only", "data_root": data.as_posix(), "log": (run.home / "sqld.log").as_posix()}), encoding="utf-8")
-        n = many()
-        p = subprocess.Popen([run.sqld, "--config", str(config)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        words[name] = token
+        return token
+
+    @contextmanager
+    def serving(command, port):
+        """A server of ours for one connection, and never a house one: it has its own port and its own member list."""
+        p = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            text = lambda t: struct.pack(">I", len(t.encode())) + t.encode()  # noqa: E731
-            frame = lambda kind, body: kind + struct.pack(">I", len(body) + 4) + body  # noqa: E731
-            for _ in range(50):
+            for _ in range(100):
                 try:
-                    c = socket.create_connection(("127.0.0.1", port), 5)
+                    c = socket.create_connection(("127.0.0.1", port), 10)
                     break
                 except OSError:
                     time.sleep(0.1)
             else:
-                raise NoVerdict("the SQL server did not start")
+                raise NoVerdict("the server did not start")
             with c, c.makefile("rb") as answers:
-                def answer():
-                    head = answers.read(5)
-                    if len(head) < 5:
-                        raise NoVerdict("the SQL server closed the connection early")
-                    answers.read(struct.unpack(">I", head[1:])[0] - 4)
-                    return head[:1]
-                c.sendall(b"XWP\0" + struct.pack(">HH", 1, 0) + frame(b"H", struct.pack(">HH", 1, 0) + text("audit_log_arms") + text("1") + text("test") + struct.pack(">H", 0)))
-                if (a := answer()) != b"w":
-                    raise NoVerdict(f"the SQL server answered {a!r} to the greeting")
-                c.sendall(frame(b"A", text(CLIENT) + text(token if good else words["BAD"])))
-                if (a := answer()) != (b"a" if good else b"e"):
-                    raise NoVerdict(f"the SQL server answered {a!r} to {'the right' if good else 'a wrong'} token")
+                yield c, answers
         finally:
             p.terminate()
             p.wait(10)
+
+    def free_port():
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            return free.getsockname()[1]
+
+    def server(good, before_the_end=None):
+        if not run.sqld:
+            raise NoVerdict("name the SQL server with --sqld")
+        dbf = run.home / "served"
+        dbf.mkdir(exist_ok=True)
+        token, port = new_token(f"SQL{good}"), free_port()
+        config = run.home / "sqld.json"
+        config.write_text(json.dumps({"listen": {"host": "127.0.0.1", "port": port}, "databases": {"test": dbf.as_posix()}, "access": "read_only", "data_root": data.as_posix(), "log": (run.home / "sqld.log").as_posix()}), encoding="utf-8")
+        n = many()
+        text = lambda t: struct.pack(">I", len(t.encode())) + t.encode()  # noqa: E731
+        frame = lambda kind, body: kind + struct.pack(">I", len(body) + 4) + body  # noqa: E731
+        with serving([run.sqld, "--config", str(config)], port) as (c, answers):
+            def answer():
+                head = answers.read(5)
+                if len(head) < 5:
+                    raise NoVerdict("the SQL server closed the connection early")
+                answers.read(struct.unpack(">I", head[1:])[0] - 4)
+                return head[:1]
+            c.sendall(b"XWP\0" + struct.pack(">HH", 1, 0) + frame(b"H", struct.pack(">HH", 1, 0) + text("audit_log_arms") + text("1") + text("test") + struct.pack(">H", 0)))
+            if (a := answer()) != b"w":
+                raise NoVerdict(f"the SQL server answered {a!r} to the greeting")
+            c.sendall(frame(b"A", text(CLIENT) + text(token if good else words["BAD"])))
+            if (a := answer()) != (b"a" if good else b"e"):
+                raise NoVerdict(f"the SQL server answered {a!r} to {'the right' if good else 'a wrong'} token")
+            if before_the_end:
+                before_the_end()
+                c.shutdown(socket.SHUT_WR)
+                answers.read()          # until the server closes: it has logged the end by then
+                return True
         return seen(n, "SIGN_IN", "OK" if good else "FAILED", MEMBER=CLIENT, PROGRAM="x64base_sqld", ADDRESS="127.0.0.1")
 
-    def no_log_still_lets_in():
-        """Choice D: a log that cannot be written keeps nobody out, and says so."""
+    def board(good):
+        if not run.bbsd:
+            raise NoVerdict("name the BBS with --bbsd")
+        token, port = new_token(f"BBS{good}"), free_port()
+        subprocess.run([run.bbsd, "--data", data.as_posix(), "--init-store"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        n = many()
+        with serving([run.bbsd, "--data", data.as_posix(), "--port", str(port)], port) as (c, answers):
+            c.sendall(f"AUTH {CLIENT} {token if good else words['BAD']}\n".encode())
+            said = answers.readline().decode().strip()
+            if not said.startswith(f"OK {CLIENT}" if good else "ERR auth failed"):
+                raise NoVerdict(f"the BBS answered {said!r}")
+            c.sendall(b"QUIT\n")
+            answers.read()          # until it closes: the row of the sign-out is written before that
+        ok = seen(n, "SIGN_IN", "OK" if good else "FAILED", MEMBER=CLIENT, PROGRAM="dottalk_bbsd", ADDRESS="127.0.0.1")
+        return ok and (not good or seen(n, "SIGN_OUT", "OK", MEMBER=CLIENT))
+
+    def asking_is_not_refused():
+        """USER ENFORCE only asks, and a right somebody already has is no change."""
+        s = at_home(owner_in, ("USER ORG BACKFILL", "org"))
+        before = many()
+        s.run("USER ORG BACKFILL", "USER LOGOUT")
+        said = "\n".join(s.run("USER ENFORCE git.push"))
+        s.close()
+        if "DENY" not in said:
+            raise NoVerdict("USER ENFORCE did not say DENY:\n" + said)
+        return [r["KIND"] for r in run.log(audit, "SYSEVENT")[before:]] == ["SIGN_OUT"]
+
+    def all_at_once():
+        """Eight programs sign in at the same time: every one has its row, and every row its own number."""
+        n = many()
+        programs = [at_home() for _ in range(8)]
+        with ThreadPoolExecutor(8) as pool:
+            said = list(pool.map(lambda s: "\n".join(s.run(owner_in[0])), programs))
+        for s in programs:
+            s.close()
+        if not all(owner_in[1] in x for x in said):
+            raise NoVerdict("not every program could sign in")
+        rows = run.log(audit, "SYSEVENT")
+        return len(rows) == n + 8 and len({r["EVENT_ID"] for r in rows}) == len(rows) and len({r["SESSION_ID"] for r in rows[n:]}) == 8
+
+    def as_the_layout_says():
+        """The engine makes SYSEVENT itself. It must be the table of the layout file."""
+        folder = run.home / "by_layout"
+        run.make(folder, "SYSEVENT")
+
+        def shape(where):
+            s = run.session(*paths(where), "USE SYSEVENT")
+            said = s.run("STRUCT")
+            s.close()
+            names = [f["name"] for f in json.loads((LAYOUT / "SYSEVENT.schema.json").read_text(encoding="utf-8"))["fields"]]
+            found = {w[1]: w[2:5] for w in map(str.split, said) if len(w) == 5 and w[1] in names}
+            if list(found) != names:
+                raise NoVerdict("STRUCT did not name the fields:\n" + "\n".join(said))
+            return found
+        return (audit / "SYSEVENT.dbf").is_file() and shape(audit) == shape(folder)
+
+    @contextmanager
+    def no_log():
+        """A file where the log's folder should be: nothing can be written there, whoever runs this."""
         aside = audit.with_name("audit.aside")
         if audit.is_dir():
             audit.rename(aside)
         audit.parent.mkdir(parents=True, exist_ok=True)
         audit.write_text("a file where the folder should be", encoding="ascii")
         try:
-            s = at_home()
-            said = "\n".join(s.run(owner_in[0]))
-            s.close()
+            yield
         finally:
             audit.unlink()
             if aside.is_dir():
                 aside.rename(audit)
+
+    def no_log_still_lets_in():
+        """Choice D: a log that cannot be written keeps nobody out, and says so."""
+        with no_log():
+            s = at_home()
+            said = "\n".join(s.run(owner_in[0]))
+            s.close()
         if owner_in[1] not in said:
             raise NoVerdict("the right password was refused:\n" + said)
         return "audit log" in said.lower()
+
+    def no_log_told_by_any_command():
+        """Not only USER is refused things. The command that lost its row is the one that says so, once."""
+        s = at_home()
+        with no_log():
+            said = "\n".join(s.run("BANG echo audit_arm"))
+            again = "\n".join(s.run("ECHO later"))
+        s.close()
+        if "audit_arm" in [line.strip() for line in said.splitlines()]:
+            raise NoVerdict("the command was not refused:\n" + said)
+        return "audit log" in said.lower() and "audit log" not in again.lower()
+
+    def no_log_told_by_the_sql_server():
+        """The log breaks while somebody is connected: the sign-out cannot be written, and the server's own log says so."""
+        logged = run.home / "sqld.log"
+        had = logged.read_text(encoding="utf-8").count("audit_log_fail") if logged.is_file() else 0
+        with no_log():
+            pass                    # the folder can be moved at all
+        broken = no_log()
+        try:
+            server(True, before_the_end=broken.__enter__)
+        finally:
+            broken.__exit__(None, None, None)
+        return logged.read_text(encoding="utf-8").count("audit_log_fail") == had + 1
 
     def no_secret():
         """Asked last. Without a log there is nothing to look through, so that is no pass."""
@@ -333,8 +440,15 @@ def step2(run: Run):
     yield "E8_right_given", right_given
     yield "E9_sql_server_sign_in", lambda: server(True)
     yield "E10_sql_server_wrong_token", lambda: server(False)
-    yield "E11_no_log_lets_in_with_a_warning", no_log_still_lets_in
-    yield "E12_no_secret_in_the_log", no_secret
+    yield "E11_bbs_sign_in_and_out", lambda: board(True)
+    yield "E12_bbs_wrong_token", lambda: board(False)
+    yield "E13_asking_is_not_refused", asking_is_not_refused
+    yield "E14_eight_at_once", all_at_once
+    yield "E15_made_as_the_layout_says", as_the_layout_says
+    yield "E16_no_log_lets_in_with_a_warning", no_log_still_lets_in
+    yield "E17_no_log_told_by_any_command", no_log_told_by_any_command
+    yield "E18_no_log_told_by_the_sql_server", no_log_told_by_the_sql_server
+    yield "E19_no_secret_in_the_log", no_secret
 
 
 # ---------------------------------------------------------------- steps 3 and 4: Cascade
@@ -625,7 +739,8 @@ def self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     ap.add_argument("--exe", help="the dottalkpp to test")
-    ap.add_argument("--sqld", help="the x64base_sqld to test; without it its two arms have no verdict")
+    ap.add_argument("--sqld", help="the x64base_sqld to test; without it its three arms have no verdict")
+    ap.add_argument("--bbsd", help="the dottalk_bbsd to test; without it its two arms have no verdict")
     ap.add_argument("--step", type=int, choices=tuple(STEPS), action="append", help="only this step (may repeat)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
@@ -636,7 +751,7 @@ def main() -> int:
 
     code = green = count = 0
     home = Path(tempfile.mkdtemp(prefix="auditarms_"))
-    run = Run(str(Path(a.exe).resolve()), a.sqld and str(Path(a.sqld).resolve()), home)
+    run = Run(str(Path(a.exe).resolve()), a.sqld and str(Path(a.sqld).resolve()), a.bbsd and str(Path(a.bbsd).resolve()), home)
     try:
         for step in a.step or STEPS:
             print(f"step {step}")
@@ -645,7 +760,7 @@ def main() -> int:
                 try:
                     got = bool(arm())
                     green += got
-                    right = got == (name in GREEN)
+                    right = got == (name in GREEN or step in GREEN_STEPS)
                     print(f"  {name}: {'logged' if got else 'missing'}{'' if right else ' -- NOT AS RECORDED'}")
                     code = max(code, 0 if right else 1)
                 except (NoVerdict, RuntimeError, OSError) as e:
