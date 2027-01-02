@@ -16,6 +16,7 @@ import { findScreen, listOf, readScreens, screenRows, sheetOf } from '../lib/scr
 import { readPrefs } from '../lib/prefs.js';
 import { browserCode, countLike, readRegions, styleOf } from '../lib/region.js';
 import { shownText } from '../lib/shown.js';
+import { chosenZone, isZone, zoneNames, zoneTitle } from '../lib/zone.js';
 import { asWord, askedBy, literal, rowsOf } from '../lib/sql.js';
 import { readTheme } from '../lib/theme.js';
 import { chosenLanguage, speaker } from '../lib/words.js';
@@ -54,6 +55,25 @@ test('dates and numbers are written as in the desktop apps, by the cases both an
     const is = shownText(date ? value.replace(/(....)(..)(..)/, '$1-$2-$3') : value, type, picture, date, styleOf(rows, { app, computer, person, format }));
     assert.equal(`${is}|`.replaceAll('\u00a0', '~'), want, line);
   }
+});
+
+test('a date with a time is shown in the time zone, as in the desktop apps, by the cases both answer', () => {
+  const cases = file('./zone_cases.txt').filter((line) => !line.startsWith('#'));
+  assert.ok(cases.length >= 30);
+  for (const line of cases) {
+    const [app, computer, person, format, picture, value, want] = line.split('\t');
+    const at = new Date(value.replace(/^(....)(..)(..)(?:(..)(..)(..)(\.\d+)?)?$/, (_, y, m, d, h = '00', i = '00', s = '00', f = '') => `${y}-${m}-${d}T${h}:${i}:${s}${f}Z`));
+    assert.equal(`${shownText(at, 'T', picture, false, styleOf([], { app: '', format }), chosenZone({ app, computer, person }))}|`, want, line);
+  }
+  assert.equal(shownText(new Date('2026-12-31T21:45:05Z'), 'T', '', false, undefined, ''), '20261231 21:45:05');   // an app without the piece
+});
+
+test('the time zones to pick from', () => {
+  const all = zoneNames();
+  assert.ok(all.length > 300 && all[0] === 'UTC' && all.includes('America/Los_Angeles') && all.includes('Asia/Kolkata') && !all.includes('Asia/Calcutta') && !all.some((n) => n.startsWith('Etc/')));
+  assert.equal(zoneTitle('America/Los_Angeles', Date.UTC(2026, 0, 1)), 'America/Los Angeles (UTC-8)');
+  assert.equal(zoneTitle('UTC'), 'UTC');
+  assert.deepEqual(['', 'Nowhere/Land', '+05:00', 'UTC', 'Europe/Rome'].map(isZone), [false, false, false, true, true]);
 });
 
 test('a wrong region is left out, and a browser says its own', () => {

@@ -12,8 +12,8 @@
 
 import { FORMATS } from './region.js';
 
-/** What the page can set, and the values each one can have; the page has the choices of TEXT_SIZE, THEME, LANGUAGE and REGION itself. */
-const KNOWN = { TEXT_SIZE: [], THEME: [], LIGHT: ['light', 'dark'], GRID_LINES: ['on'], ROW_SELECTOR: ['left', 'right', 'both', 'none'], REGION: [], LANGUAGE: [],
+/** What the page can set, and the values each one can have; the page has the choices of TEXT_SIZE, THEME, LANGUAGE, REGION and TIME_ZONE itself. */
+const KNOWN = { TEXT_SIZE: [], THEME: [], LIGHT: ['light', 'dark'], GRID_LINES: ['on'], ROW_SELECTOR: ['left', 'right', 'both', 'none'], REGION: [], TIME_ZONE: [], LANGUAGE: [],
   DATE_FORMAT: Object.keys(FORMATS) };
 const COLUMNS = ['pref_id', 'ordinal', 'caption', 'unset', 'choices', 'piece', 'message'];
 

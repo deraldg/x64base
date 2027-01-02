@@ -13,6 +13,7 @@
 #include "uidef_app.hpp"
 #include "uidef_prefs.hpp"
 #include "uidef_region.hpp"
+#include "uidef_zone.hpp"
 #include "uidef_theme.hpp"
 
 #include <cstdio>
@@ -85,7 +86,7 @@ int main() {
     check(said([](App& a) { a.screens = "screens/A"; }).find("Screens is a table's name") != std::string::npos, "a table of screens that is a path");
     check(uidef::app::screens_path(*students, "d").empty() && foxpro && uidef::app::screens_path(*foxpro, "d") == "d/systems/student_app/screens/STUDENTS_Form.dbf", "where the table of screens is");
     check(said([](App& a) { a.keys = "STUDENTS.SID TEACHERS"; }).find("\"TEACHERS\" must be a table and a field") != std::string::npos, "a key without its field");
-    for (const App& a : apps.all) check((a.words.empty() ? a.language.empty() && a.region.empty() : a.language == "auto" && a.region == "auto") && a.time_zone.empty(), a.id + ": an app with words of its own takes its language and region from the computer");
+    for (const App& a : apps.all) check((a.words.empty() ? a.language.empty() && a.region.empty() : a.language == "auto" && a.region == "auto") && a.time_zone == (a.id == "cascade2" ? "auto" : ""), a.id + ": an app with words of its own takes its language and region from the computer, and the one that logs moments the time zone");
     for (const auto& [l, r, z] : {std::tuple("auto", "auto", "auto"), std::tuple("it", "de-DE", "America/Los_Angeles"), std::tuple("pt-BR", "zh-Hant-TW", "UTC")})
         check(said([&](App& a) { a.language = l; a.region = r; a.time_zone = z; }).empty(), std::string("right pieces: ") + l + " " + r + " " + z);
     check(said([](App& a) { a.language = "xx"; }).find("no language \"xx\". It can be auto, de, en-US, es") != std::string::npos, "a language that is not there");
@@ -158,6 +159,29 @@ int main() {
         if (is != c[7]) check(false, line + " but it is " + is);
     }
     check(ran >= 50, "the cases both the desktop and the web page answer: " + std::to_string(ran));
+    // A date with a time in a time zone: the cases the web page answers too.
+    std::ifstream moments(ZONE_CASES);
+    ran = 0;
+    while (std::getline(moments, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        std::vector<std::string> c(1);
+        for (const char ch : line) { if (ch == '\t') c.emplace_back(); else c.back() += ch; }
+        if (c.size() != 7) { check(false, "a case has seven columns: " + line); continue; }
+        const auto look = uidef::region::style({}, {"", "", "", c[3]});
+        const std::string zone = uidef::zone::chosen(c[0], c[1], c[2]);
+        const std::string is = (uidef::zone::is_moment(c[4]) ? uidef::zone::shown(c[5], c[4], zone, look) : cli::picture::apply_for_type(c[5], 'T', c[4], look)) + "|";
+        ++ran;
+        if (is != c[6]) check(false, line + " but it is " + is);
+    }
+    check(ran >= 30, "the time zone cases both the desktop and the web page answer: " + std::to_string(ran));
+    check(uidef::zone::shown("20261231 21:45:05", "", "America/Los_Angeles", {}) == "2026-12-31 13:45:05 UTC-8", "as the server's text comes to a list");
+    check(uidef::zone::shown("soon", "", "UTC", {}) == "soon" && uidef::zone::shown("20261331000000", "", "UTC", {}) == "20261331000000", "what is not a time comes back as it is");
+    const auto zones = uidef::zone::names();
+    const auto has = [&](const char* z) { return std::find(zones.begin(), zones.end(), z) != zones.end(); };
+    check(uidef::zone::listed() && zones.size() > 300 && zones[0] == "UTC" && has("America/Los_Angeles") && has("Europe/Rome") && !has("Etc/GMT+8"), "the time zones to pick from: " + std::to_string(zones.size()));
+    check(uidef::zone::title("UTC") == "UTC" && uidef::zone::title("America/Phoenix") == "America/Phoenix (UTC-7)", "a zone says its difference: " + uidef::zone::title("America/Phoenix"));
+    check(uidef::zone::present_name("Asia/Calcutta") == "Asia/Kolkata" && has("Asia/Kolkata") && !has("Asia/Calcutta"), "an old name has a present one");
     const auto region = [](const char* id, const char* order, const char* mark, const char* decimal, const char* thousands) {
         return uidef::rows::Row{{"region_id", id}, {"ordinal", "1"}, {"title", ""}, {"date_order", order}, {"date_mark", mark}, {"decimal_mark", decimal}, {"thousands_mark", thousands}};
     };
