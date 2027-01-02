@@ -11,6 +11,6 @@
 
 namespace dottalk {
 
-inline constexpr const char project_license_status[] = "To be determined.";
+inline constexpr const char project_license_status[] = "GPL-3.0-only";
 
 } // namespace dottalk

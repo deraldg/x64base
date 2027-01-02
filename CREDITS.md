@@ -114,6 +114,13 @@ Engine** and **Microsoft ODBC Driver for SQL Server**. The test data is **Chinoo
 tables through the x64base ODBC driver on 2026-12-30; it is used as a client, not shipped (`docs/manuals/user/odbc.md`,
 "Clients measured"). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
 
+**In the download itself** -- **LMDB** (OpenLDAP Public License 2.8, Howard Chu, Symas Corp., after Martin
+Hedenfalk's btree code), **libsodium** (ISC, Frank Denis), **SQLite** (public domain, D. Richard Hipp and team),
+**JSON for Modern C++** (MIT, Niels Lohmann), **Turbo Vision** (Borland's public source, in the MIT-licensed modern port by
+magiblot) and **wxWidgets** (wxWindows Library Licence, Julian Smart, Robert Roebling and the wxWidgets team) with the image, text and
+compression libraries it uses. The package carries each one's own license in `licenses/`, listed in
+`THIRD_PARTY_NOTICES.txt` (`tools/packaging/package_licenses.py`; the list is `config/package/outside_pieces.csv`).
+
 **DuckDB** (MIT, Stichting DuckDB Foundation and contributors, `github.com/duckdb/duckdb`, `duckdb.org`) --
 the analytical database behind the optional `DUCKDB` command, and the independent check on `SQLSEL` in the
 benchmark recipes and the Northwind conformance suite. Its C header is in the tree unmodified apart from line

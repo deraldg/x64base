@@ -85,12 +85,12 @@ test('values read as in the desktop app', () => {
 });
 
 test("Cascade's own menu draws whole, with nothing to fix", () => {
-  const { bar, problems } = planMenu(menuRows(csv('menu/CASCADE_App_Menu.csv')), ['CASCADE_Items'], cascade().screens);
+  const { bar, problems } = planMenu(menuRows(csv('menu/CASCADE_App_Menu.csv')), ['CASCADE_Items'], cascade().screens, '', true);
   assert.deepEqual(problems, []);
   assert.deepEqual(bar.map((m) => m.text), ['File', 'Edit', 'View', 'Help']);
   const all = (list) => list.flatMap((i) => (i.under ? all(i.under) : i.separator ? [] : i));
   assert.deepEqual(all(bar).filter((i) => !i.why).map((i) => i.action),
-    ['file.open_table', 'edit.copy', ...Array(8).fill('open.screen'), 'view.text_larger', 'view.text_smaller', 'view.text_normal', 'help.menu', 'help.about']);
+    ['file.open_table', 'edit.copy', 'edit.preferences', ...Array(8).fill('open.screen'), 'view.text_larger', 'view.text_smaller', 'view.text_normal', 'help.menu', 'help.about']);
 });
 
 test('the items that change a row are on only with a practice copy', () => {
@@ -256,7 +256,7 @@ test('a reader picks a theme, and the app\'s own is used when there is no such o
   assert.equal(readTheme({ columns, rows }, 'PLAID', '').all.length, 2, 'a wrong name still leaves the choice');
 });
 
-test('the preferences that ship are all drawn, in the student app, whose menu asks for them', () => {
+test('the preferences that ship are all drawn, in an app whose menu asks for them', () => {
   const { rows, problems } = readPrefs(csv('../../../apps/HOUSE_Prefs.csv'));
   assert.deepEqual(problems, []);
   assert.deepEqual(rows.map((p) => p.id), ['TEXT_SIZE', 'THEME', 'LIGHT', 'GRID_LINES', 'ROW_SELECTOR']);
@@ -265,7 +265,7 @@ test('the preferences that ship are all drawn, in the student app, whose menu as
   const item = (prefs) => planMenu(menu, [], [], '', prefs).bar[1].under.find((i) => i.action === 'edit.preferences');
   assert.equal(item(true).why, undefined);
   assert.match(item(false).why, /no table of preferences/);
-  assert.ok(!menuRows(csv('menu/CASCADE_App_Menu.csv')).some((r) => r.action === 'edit.preferences'), 'another app has no such window');
+  assert.ok(menuRows(csv('menu/CASCADE_App_Menu.csv')).some((r) => r.action === 'edit.preferences'), 'Cascade asks for them too');
 });
 
 test('a preference that is wrong is left out, and the reason says what is right', () => {

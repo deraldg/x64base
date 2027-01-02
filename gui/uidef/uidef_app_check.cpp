@@ -79,7 +79,6 @@ std::set<std::string> tables_built(const fs::path& folder) {
 }
 
 // What the captions' files say about the fields of these tables: caption and help.
-// ponytail: a database with its own display catalog (Cascade) is not read here; no such app has Words yet.
 std::vector<std::string> field_words(const fs::path& folder, const std::set<std::string>& tables) {
     static const std::string kEnd = ".display.json";
     std::vector<std::string> out;
@@ -235,8 +234,9 @@ int main(int argc, char** argv) {
     std::printf("Menu table: %s, %zu rows\n", menu.string().c_str(), table.rows.size());
     for (const auto& s : p.problems) std::printf("FIX   %s\n", s.c_str());
     for (const auto& s : advice(table.rows, screens)) std::printf("NOTE  %s\n", s.c_str());
-    // The app's own words: every text has a row in every language, and no two items of a
-    // translated menu share a letter.
+    // The app's own words. A text without a row shows in English, so a new screen can come
+    // before its translations: that is a note, and so are two items of a translated menu
+    // that share a letter.
     if (const std::string shipped = uidef::app::words_path(*app, root); !shipped.empty()) {
         const fs::path mine = copy.empty() ? fs::path() : fs::path(copy) / (app->words + ".dbf");
         std::error_code ec;
@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
         for (const Row& r : table.rows) if (r.caption != "-") texts.insert(texts.end(), {r.caption, r.message});
         auto wrong = words.problems;
         if (!words.error.empty()) wrong.push_back("Words: " + words.error);
-        else for (const auto& s : uidef::app::words_missing(words, texts)) wrong.push_back(s);
+        else for (const auto& s : uidef::app::words_missing(words, texts)) std::printf("NOTE  %s It shows in English.\n", s.c_str());
         // A tab's caption is another word in another language, so a menu row names a screen by its id.
         for (const Row& r : table.rows)
             if (lower(r.action) == "open.screen" && find_screen(screens, r.target) >= 0 &&
