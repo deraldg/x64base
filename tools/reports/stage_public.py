@@ -29,7 +29,8 @@ WHAT IS AND IS NOT WITHHELD
   NOT withheld: board.worklog and the RUN=AIPR- agent handoffs. This is an alpha
   open-source project and the agent-coordination surface is the point of the BBS lane
   being visible at all. Per-board redaction, if ever needed, is registry-driven via
-  `redacted_boards:` under portal.reports.
+  `redacted_boards:` under portal.reports. One post is kept out with `held_posts:` in
+  the same section (bbs_public.py).
 
   python tools/reports/stage_public.py                      # dry run
   python tools/reports/stage_public.py --write
@@ -59,6 +60,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bbs_public import TOKEN_PATH  # noqa: E402
 from report_sensitivity import load_marks, why_withheld  # noqa: E402
 
 # Content that must never reach the published copy. Deliberately short: each entry is a
@@ -143,6 +145,8 @@ def main():
             for rx, why in LEAK_PATTERNS:
                 if rx.search(text):
                     leaks.append("%s: %s" % (f.name, why))
+            if f.name == 'BBS_BOARDS_REPORT.html' and TOKEN_PATH.search(text):
+                leaks.append("%s: names the BBS token folder" % f.name)
         if leaks:
             print("REFUSING TO STAGE -- sensitive content in the public build:")
             for l in leaks:

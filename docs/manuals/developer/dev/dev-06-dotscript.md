@@ -67,6 +67,21 @@ arrays cross, and an array is copied. A DotScript file has no way to receive
 values and is refused with `DOT_CROSSING`. A Dot program starts a script with
 `DO` too, and can catch an error that the script records.
 
+The fallback notice (PR #1238) is one informational line and does not change
+`ERROR_STATUS`. In English it reads:
+
+`DO: no <name>.prg; running <path> (use DOTSCRIPT for .dts scripts)`
+
+`RUN` prints the same notice beginning with `RUN`. The notice applies to any
+name given without an extension, including a qualified or absolute path.
+`DOTSCRIPT` refuses an explicit `.prg` under `WHICH` and `TRACE` as well.
+
+Since PR #1342, Dot's own `DO` uses the same lookup and prints the same notice
+when it falls back to `.dts`.
+
+For both `DO` and `RUN`, the word `WITH` outside single or double quotes ends the
+file name. The word is matched without regard to case.
+
 When other files with the same name exist, the shadowed files are reported.
 `RUN` remains a shortcut for `DOTSCRIPT`, and uses the DO lookup.
 
@@ -329,7 +344,7 @@ The function messages are catalogued and localizable in
 en-US text in the same file.
 
 The DO/DOTSCRIPT lookup messages are `DO_FALLBACK_TO_DTS` and
-`DOTSCRIPT_PRG_REFUSED`, with en-US, it, es, fr and de texts.
+`DOTSCRIPT_PRG_REFUSED`, with en-US, it, es, fr, de, pt-BR and nl texts.
 `DOT_NOT_AVAILABLE` and the other `DOT_*` messages (AIF-224) have a text in all
 seven languages.
 

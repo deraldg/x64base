@@ -257,6 +257,10 @@ sections:
       tools/reports/serve_dynamic_reports.py and is read-only, local-only, and
       non-authoritative. docs/reports HTML files are dated static exports, not the
       normal live view. Start at http://localhost:3000/reports/.
+    # Posts kept off the public BBS page, by number: held_posts: [1405, 1410]
+    # Takes effect at the next public build. Any part of a split message holds all of it.
+    # Rules: tools/reports/bbs_public.py
+    held_posts: []
     items:
       - id: report.index
         label: Reports Index (start here)
