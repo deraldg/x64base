@@ -912,7 +912,7 @@ void read_all_again() {
     if (g_after_fill) g_after_fill();
 }
 
-bool selected_field(wxWindow* top, const std::string& field, std::string& value) {
+bool selected_field(wxWindow* top, const std::string& field, std::string& value, char* type) {
     std::vector<wxListCtrl*> look;
     if (wxListCtrl* g = focused_list(top)) look.push_back(g);
     for (const auto& b : g_bound)
@@ -922,8 +922,10 @@ bool selected_field(wxWindow* top, const std::string& field, std::string& value)
         const long row = selected(g);
         if (!b || row < 0) continue;
         (void)b->stream->status(static_cast<std::uint64_t>(g->GetItemData(row)));   // another list may have moved the table
-        char type = 'C';
-        if (b->stream->field_text(field, value, type)) return true;
+        char letter = 'C';
+        if (!b->stream->field_text(field, value, letter)) continue;
+        if (type) *type = letter;
+        return true;
     }
     return false;
 }

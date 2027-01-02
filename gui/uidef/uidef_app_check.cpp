@@ -24,6 +24,7 @@
 // such app, a table that cannot be read, or a wrong command line.
 #include "uidef_app.hpp"
 #include "uidef_document.hpp"
+#include "uidef_dot.hpp"
 #include "uidef_menu_rules.hpp"
 #include "uidef_prefs.hpp"
 #include "uidef_work.hpp"
@@ -171,6 +172,11 @@ int main(int argc, char** argv) {
         if (takes == Takes::Work)
             refuse = [&](const std::string& t) {
                 return app->work.empty() ? std::string("this app has no work forms.") : uidef::work::refuse(forms, t);
+            };
+        if (takes == Takes::Dot)
+            refuse = [&](const std::string& t) {
+                return app->program != "house_app" ? std::string("only a house_app can run a Dot program.")
+                                                   : uidef::dot::find((data / app->folder).string(), t).error;
             };
     }
 

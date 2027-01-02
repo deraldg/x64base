@@ -33,6 +33,8 @@ namespace {
 Actions g_actions;                     // of that menu, for run()
 std::function<void(const std::string&)> g_work;
 std::function<std::string(const std::string&)> g_no_work;
+std::function<void(const std::string&)> g_dot;
+std::function<std::string(const std::string&)> g_no_dot;
 std::vector<std::string> g_problems;   // of the menu now on screen, for help.menu
 
 wxString text(const std::string& s) {
@@ -191,6 +193,8 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
                        [](const std::string& t) { return t.empty() ? std::string("its target names no table.") : std::string(); }};
     a["work.form"] = {[](const std::string& t) { if (g_work) g_work(t); }, {},
                       [](const std::string& t) { return g_no_work ? g_no_work(t) : std::string("this app has no work forms."); }};
+    a["dot.run"] = {[](const std::string& t) { if (g_dot) g_dot(t); }, {},
+                    [](const std::string& t) { return g_no_dot ? g_no_dot(t) : std::string("only a house_app can run a Dot program."); }};
     a["help.about"] = {[show, app](const std::string&) { show(app.about, "About " + text(app.name)); }, {}, {}};
     a["help.menu"] = {[show, app](const std::string&) {
                           std::string s = app.where;
@@ -204,6 +208,11 @@ Actions standard_actions(wxFrame* frame, uidef::data::Provider& data, const App&
 void set_work(std::function<void(const std::string&)> run, std::function<std::string(const std::string&)> refuse) {
     g_work = std::move(run);
     g_no_work = std::move(refuse);
+}
+
+void set_dot(std::function<void(const std::string&)> run, std::function<std::string(const std::string&)> refuse) {
+    g_dot = std::move(run);
+    g_no_dot = std::move(refuse);
 }
 
 void run(const std::string& action, const std::string& target) {
