@@ -231,19 +231,21 @@ int main() {
                 check(!data.row_add_begin(t.slot).reason.empty(), "no key, no Add row, and it says so");
                 // A table that asks for a permission (AIF-045), with nobody signed in here.
                 {
-                    eng.area(t.slot).setProtectRule({true, 1, 0});
+                    // In the file, as another program does it while this one has the table open.
+                    const auto mark = [&](const xbase::protect::Rule& r) { std::string err; check(xbase::protect::stamp(eng.area(t.slot).filename(), r, err), "the mark is in the file " + err); };
+                    mark({true, 1, 0});
                     f = data.edit_begin(t.slot, 5, "NAME");
                     check(!f.editable && f.text.rfind("Changed", 0) == 0 && f.reason.find("protected") != std::string::npos &&
                           data.edit_stage(t.slot, f, "By hand").find("protected") != std::string::npos, "a protected table says so before anything is typed: " + f.reason);
-                    eng.area(t.slot).setProtectRule({});             // staged while it was open, or while signed in
+                    mark({});             // staged while it was open, or while signed in
                     f = data.edit_begin(t.slot, 5, "NAME");
                     (void)data.edit_stage(t.slot, f, "By hand");
-                    eng.area(t.slot).setProtectRule({true, 1, 0});
+                    mark({true, 1, 0});
                     said = data.edit_finish(t.slot, true);
                     (void)data.edit_finish(t.slot, false);
                     check(said.find("protected") != std::string::npos && shows(5) == "Changed" && data.staged(t.slot).here == 0,
                           "a protected table is shown and not changed: " + said);
-                    eng.area(t.slot).setProtectRule({});
+                    mark({});
                     f = data.edit_begin(t.slot, 5, "NAME");
                     check(f.editable && data.edit_stage(t.slot, f, "Again").empty() && !data.edit_finish(t.slot, false).empty(), "without the protection it is edited as before");
                 }

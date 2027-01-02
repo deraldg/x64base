@@ -1008,7 +1008,7 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
 
     // A table that asks for a permission (AIF-045) is refused here, before anything durable
     // decides: after the journal's marker the refusal would leave a commit that cannot finish.
-    if (A.protectRule().on && A.isReadOnly()) {
+    if (!A.mayWriteNow() && A.protectRule().on) {
         ctx.rule_refusal = A.readOnlyReason();
         dottalk::table::set_dirty(area0, true);
         commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitRefusedKept, {{"detail", ctx.rule_refusal}});

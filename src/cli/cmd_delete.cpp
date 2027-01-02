@@ -346,7 +346,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
     }
 
     // A dBASE II table (AIF-212): name the reason instead of counting zero.
-    if (area.isReadOnly()) {
+    if (!area.mayWriteNow()) {
         if (area.protectRule().on) std::cout << "DELETE: " << area.readOnlyReason() << ".\n";
         else cli::cmdout::print_prefixed_message("DELETE", dottalk::helpdata::MessageId::DeleteReadOnly);
         return;

@@ -271,6 +271,10 @@ public:
     // Opened to read only, or protected from whoever is signed in here
     // (xbase/table_protect.hpp). The second can change while the table is open.
     bool isReadOnly() const noexcept { return _read_only || (_protect.on && !protect::may_change(_protect)); }
+    // The same, asked of the file: another area or program may have protected the table since this
+    // one opened it. Every write and every lock for writing asks here. Whoever protects a table
+    // takes it exclusively, so the answer holds while the caller has a lock on it.
+    bool mayWriteNow() noexcept;
     const char* readOnlyReason() const noexcept { return _read_only ? "table is read-only" : protect::refusal(_protect); }
     void setProtectRule(const protect::Rule& r) noexcept { _protect = r; }
     const protect::Rule& protectRule() const noexcept { return _protect; }

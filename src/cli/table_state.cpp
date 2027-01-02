@@ -1499,7 +1499,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     if (is_engine_state_file(area.filename())) return false;
 
     // Nor by somebody who may not change the table: the log waits for somebody who may.
-    if (area.protectRule().on && area.isReadOnly()) {
+    if (!area.mayWriteNow() && area.protectRule().on) {
         std::error_code ec;
         if (std::filesystem::exists(area.filename() + ".tbj", ec) || !journal_extra_slots(area.filename()).empty()) {
             std::cout << "USE: " << area.filename() << " is protected and has changes waiting in its log (.tbj). "

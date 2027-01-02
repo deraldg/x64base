@@ -313,7 +313,7 @@ FieldValue read_field_value(xbase::XBaseEngine& engine, int slot, std::uint64_t 
         result.pending = overlay.new_values.count(field1) != 0;
         std::string value = raw_value(area, field1, overlay);
         result.memo = field.type == 'M' || field.type == 'm';
-        if (area.protectRule().on && area.isReadOnly()) result.edit_reason = area.readOnlyReason();   // AIF-045
+        if (!area.mayWriteNow() && area.protectRule().on) result.edit_reason = area.readOnlyReason();   // AIF-045
         else if (result.memo && !dynamic_cast<memo::MemoStore*>(cli_memo::memo_backend_for(area)))
             result.edit_reason = "Memo editing currently requires a DTX memo backend.";
         else if (result.memo && !(field.length == 16 || (area.versionByte() == xbase::DBF_VERSION_64 && field.length == xbase::X64_MEMO_FIELD_LEN)))
