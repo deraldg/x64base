@@ -19,10 +19,9 @@ and supersedes remote reads of this file (2026-09-23, onboarding report B1).
 | --- | --- | --- |
 | `D:\code\ccode` | `development` | Sole development and authoring workspace |
 | `C:\x64base` | `main` | Sterilized publication staging for GitHub `main` |
-| `D:\dev\x64base-site` | `claude/project-thread-s6mew5` | Live website source; no new work. To be retired; the sandbox then moves in here |
-| `D:\dev\x64base-site-sandbox` | `sandbox/site-streamline` | All new web work until that move (owner, 2026-12-30) |
+| `D:\dev\x64base-site` | `claude/project-thread-s6mew5` | Website source tree, the redesigned site since 2027-01-01; dev -> prod only |
 
-**All of them push to ONE repo, `github.com/deraldg/x64base`, as ORPHAN branches
+**All three push to ONE repo, `github.com/deraldg/x64base`, as ORPHAN branches
 with NO common ancestor. A branch NAME identifies nothing here -- compare ROOT
 COMMITS first** (`rev-list --max-parents=0`; the four-root table lives in the
 contract below). `log A..B` and `diff` run across unrelated histories and return
@@ -72,9 +71,8 @@ every chat and every scheduled run. If a saved rule disagrees with it, this file
 wins; tell the owner. If you cannot open it, say so and change nothing.
 
 - **The owner merges** every pull request, and **the owner decides when a website
-  is published.** Show website changes in dev first; until the
-  sandbox has moved into `D:\dev\x64base-site`, that is the sandbox. On
-  dottalkpp.com the merge is the publish. How: `AI_PORTAL.md`, "How an AI's work reaches production".
+  is published.** Show website changes in dev first. On dottalkpp.com the merge
+  is the publish. How: `AI_PORTAL.md`, "How an AI's work reaches production".
 - **Code by any AI other than Claude waits for Claude's review** before the owner
   is asked to merge: `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "Peer
   review".

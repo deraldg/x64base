@@ -109,9 +109,7 @@ For example, a COMMIT fix present on GitHub but absent from
 
 ## Seed 4 — Documentation and Website Authority
 
-`D:\dev\x64base-site` is the website source tree; until the sandbox has moved in
-there, new web work goes to `D:\dev\x64base-site-sandbox` (`AI_PORTAL.md`, "New web
-work goes to the sandbox"). The live website and its
+`D:\dev\x64base-site` is the website source tree. The live website and its
 repository content are downstream documentation surfaces.
 
 - Public documentation may summarize reviewed project truth.
