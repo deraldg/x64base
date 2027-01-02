@@ -10,3 +10,4 @@ Role_ID,Role_Code,Role_Name
 9,PAYABLES,Keeps what we owe
 10,RECEIVABLES,Keeps what we are owed
 11,PEOPLE,Looks after people
+12,QUALITY LEAD,Decides about faults

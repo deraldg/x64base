@@ -65,64 +65,71 @@ Menu_ID,Parent_ID,Ordinal,Caption,Shortcut,Action,Target,Message
 1005,1000,50,Put goods away...,,work.form,PUTAWAY,"Gives goods that came in a bin, a lot, or both"
 1006,1000,60,Move goods to another bin...,,work.form,MOVE,Their lot goes with them
 1007,1000,70,"Hold a lot, or release it...",,work.form,HOLD,Nothing is taken from a lot on hold
-1100,0,37,H&uman resources,,,,
-1101,1100,10,Hire somebody...,,work.form,HIRE,"Writes a new person, with a job, a boss and their pay"
-1102,1100,20,Change a job or pay...,,work.form,CHANGE,"Another job, department, boss or pay from a day on"
-1103,1100,30,Give time off...,,work.form,TIMEOFF,"Sick time, vacation or time off without pay, by the day"
-1104,1100,40,Write down hours...,,work.form,HOURS,Hours that are not on a work order
-1105,1100,50,Approve time cards...,,work.form,TIMEOK,Payroll pays approved cards only
-1106,1100,60,Somebody leaves...,,work.form,LEFT,Writes their last day
-1200,0,38,Pa&yroll,,,,
-1201,1200,10,Work out the pay...,,work.form,PAYWORK,"Makes a slip for each person, from approved time cards, salaries and time off"
-1202,1200,20,Send the hours to a payroll service...,,work.form,HOURSOUT,Writes the hours in a file for ADP or another service
-1203,1200,30,Bring back a service's results...,,work.form,RESULTS,"Reads what the service paid, and compares every figure with Cascade's own"
-1204,1200,40,Approve and pay...,,work.form,PAYDAY,"Checks the slips against the time cards once more, and posts the pay"
-1205,1200,50,Pay a payroll tax...,,work.form,PAYTAX,Writes down that a tax was paid over and posts it
-1206,1200,60,Read a pay slip...,,work.form,SLIP,"Every line of somebody's pay, and why it is there, as a page to print"
-1300,0,39,Schedul&ing,,,,
-1301,1300,10,Show the calendar...,,work.form,CALENDAR,"Jobs and people of a week side by side, as a page to read or print"
-1302,1300,20,Schedule the jobs...,,work.form,JOBS,"Gives each step of each open work order its time, when somebody trained is there and its parts are here"
-1303,1300,30,Move a job...,,work.form,MOVEJOB,Puts one step at a time
-1304,1300,40,Plan shifts...,,work.form,SHIFTS,Somebody works at a work center
-1305,1300,50,Take somebody off their shifts...,,work.form,OFFSHIFT,"Takes shifts away again, and says which jobs that hurts"
-1306,1300,60,Copy a week of shifts...,,work.form,COPYWEEK,The same people at the same times in another week
-1307,1300,70,Write down a training...,,work.form,TRAINED,Who may run a work center
-1400,0,40,&Company setup,,,,
-1401,1400,10,Add a company...,,work.form,COMPANY,"A company whose books we keep, in its own money"
-1402,1400,20,Add a site...,,work.form,SITE,A place where one of our companies works
-1403,1400,30,Add a warehouse...,,work.form,STORE,A place for goods at a site
-1404,1400,40,Write down an exchange rate...,,work.form,RATE,What a currency is worth on a day
-1405,1400,50,Bring in exchange rates...,,work.form,RATES,"Reads the European Central Bank's free list, one day or many, for all our currencies at once"
-1406,1400,60,Choose a customer or vendor currency...,,work.form,MONEY,New orders and invoices are in it
-1500,0,41,Ba&nk and sales tax,,,,
-1501,1500,10,Bring in a bank statement...,,work.form,STATEMENT,"Reads a file you downloaded from the bank, and matches what it can with the books"
-1502,1500,20,Match a bank account by itself...,,work.form,MATCHALL,"Looks again at the lines that are not matched, after something was posted"
-1503,1500,30,Say what a bank line is...,,work.form,BANKLINE,For what the books do not have yet
-1504,1500,40,Match a bank line by hand...,,work.form,BYHAND,A line of the bank with one to three entries of the books
-1505,1500,50,Undo a match...,,work.form,UNMATCH,The line is open again
-1506,1500,60,Finish a bank statement...,,work.form,BANKDONE,Only when the bank and the books explain each other to the cent
-1507,1500,70,Say how a customer is taxed...,,work.form,TAXED,"Where a customer is, and whether they buy to sell again"
-1508,1500,80,Start to collect sales tax...,,work.form,COLLECT,A company of ours is registered with a tax office
-1509,1500,90,Write down a sales tax rate...,,work.form,TAXRATE,"A new rate of an area, or only that somebody looked and nothing changed"
-1510,1500,100,Pay sales tax over...,,work.form,TAXOVER,"Adds up what we collected for a tax office until a day, by area and rate, and posts the payment"
-1600,0,42,R&oles,,,,
-1601,1600,10,Sign in...,,work.form,WHOAMI,"Every step after this is yours, until you sign out or close the app"
-1602,1600,20,Sign out...,,work.form,SIGNOUT,Nobody is signed in then
-1603,1600,30,What waits for me...,,work.form,WAITS,"All that waits for a yes, in every module: yours first, and for the rest who can"
-1604,1600,40,Let somebody stand in...,,work.form,STANDIN,Somebody has another person's roles for some days
-1605,1600,50,Give somebody a role...,,work.form,GIVEROLE,"From a day on, for good or until a day"
-1606,1600,60,Take a role away...,,work.form,TAKEROLE,"At once, for every day"
-1607,1600,70,Change what a role may do...,,work.form,LIMIT,"Gives a role a right or takes it away, and says up to how much"
-1608,1600,80,Add a role...,,work.form,ROLE,A name first
-1609,1600,90,Give somebody a sign-in...,,work.form,SIGNIN,"A setup code, for somebody new or who forgot their password"
-1610,1600,100,Set up sign-in...,,work.form,MEMBERS,Once
+1100,0,37,&Quality,,,,
+1101,1100,10,Enter a test result...,,work.form,TESTED,Write down what you measured
+1102,1100,20,Something is wrong with goods...,,work.form,FAULT,Anybody can do this
+1103,1100,30,Decide about a fault...,,work.form,DECIDE,Not by who found it
+1104,1100,40,So that it does not happen again...,,work.form,FOLLOW,"What somebody does, and by when"
+1105,1100,50,A follow-up is done...,,work.form,FOLLOWED,"If the same fault comes again after this day, the list says that it did not help"
+1106,1100,60,Say what is tested...,,work.form,TESTPLAN,"What is measured, and the least and the most that is good"
+1200,0,38,H&uman resources,,,,
+1201,1200,10,Hire somebody...,,work.form,HIRE,"Writes a new person, with a job, a boss and their pay"
+1202,1200,20,Change a job or pay...,,work.form,CHANGE,"Another job, department, boss or pay from a day on"
+1203,1200,30,Give time off...,,work.form,TIMEOFF,"Sick time, vacation or time off without pay, by the day"
+1204,1200,40,Write down hours...,,work.form,HOURS,Hours that are not on a work order
+1205,1200,50,Approve time cards...,,work.form,TIMEOK,Payroll pays approved cards only
+1206,1200,60,Somebody leaves...,,work.form,LEFT,Writes their last day
+1300,0,39,Pa&yroll,,,,
+1301,1300,10,Work out the pay...,,work.form,PAYWORK,"Makes a slip for each person, from approved time cards, salaries and time off"
+1302,1300,20,Send the hours to a payroll service...,,work.form,HOURSOUT,Writes the hours in a file for ADP or another service
+1303,1300,30,Bring back a service's results...,,work.form,RESULTS,"Reads what the service paid, and compares every figure with Cascade's own"
+1304,1300,40,Approve and pay...,,work.form,PAYDAY,"Checks the slips against the time cards once more, and posts the pay"
+1305,1300,50,Pay a payroll tax...,,work.form,PAYTAX,Writes down that a tax was paid over and posts it
+1306,1300,60,Read a pay slip...,,work.form,SLIP,"Every line of somebody's pay, and why it is there, as a page to print"
+1400,0,40,Schedul&ing,,,,
+1401,1400,10,Show the calendar...,,work.form,CALENDAR,"Jobs and people of a week side by side, as a page to read or print"
+1402,1400,20,Schedule the jobs...,,work.form,JOBS,"Gives each step of each open work order its time, when somebody trained is there and its parts are here"
+1403,1400,30,Move a job...,,work.form,MOVEJOB,Puts one step at a time
+1404,1400,40,Plan shifts...,,work.form,SHIFTS,Somebody works at a work center
+1405,1400,50,Take somebody off their shifts...,,work.form,OFFSHIFT,"Takes shifts away again, and says which jobs that hurts"
+1406,1400,60,Copy a week of shifts...,,work.form,COPYWEEK,The same people at the same times in another week
+1407,1400,70,Write down a training...,,work.form,TRAINED,Who may run a work center
+1500,0,41,&Company setup,,,,
+1501,1500,10,Add a company...,,work.form,COMPANY,"A company whose books we keep, in its own money"
+1502,1500,20,Add a site...,,work.form,SITE,A place where one of our companies works
+1503,1500,30,Add a warehouse...,,work.form,STORE,A place for goods at a site
+1504,1500,40,Write down an exchange rate...,,work.form,RATE,What a currency is worth on a day
+1505,1500,50,Bring in exchange rates...,,work.form,RATES,"Reads the European Central Bank's free list, one day or many, for all our currencies at once"
+1506,1500,60,Choose a customer or vendor currency...,,work.form,MONEY,New orders and invoices are in it
+1600,0,42,Ba&nk and sales tax,,,,
+1601,1600,10,Bring in a bank statement...,,work.form,STATEMENT,"Reads a file you downloaded from the bank, and matches what it can with the books"
+1602,1600,20,Match a bank account by itself...,,work.form,MATCHALL,"Looks again at the lines that are not matched, after something was posted"
+1603,1600,30,Say what a bank line is...,,work.form,BANKLINE,For what the books do not have yet
+1604,1600,40,Match a bank line by hand...,,work.form,BYHAND,A line of the bank with one to three entries of the books
+1605,1600,50,Undo a match...,,work.form,UNMATCH,The line is open again
+1606,1600,60,Finish a bank statement...,,work.form,BANKDONE,Only when the bank and the books explain each other to the cent
+1607,1600,70,Say how a customer is taxed...,,work.form,TAXED,"Where a customer is, and whether they buy to sell again"
+1608,1600,80,Start to collect sales tax...,,work.form,COLLECT,A company of ours is registered with a tax office
+1609,1600,90,Write down a sales tax rate...,,work.form,TAXRATE,"A new rate of an area, or only that somebody looked and nothing changed"
+1610,1600,100,Pay sales tax over...,,work.form,TAXOVER,"Adds up what we collected for a tax office until a day, by area and rate, and posts the payment"
+1700,0,43,R&oles,,,,
+1701,1700,10,Sign in...,,work.form,WHOAMI,"Every step after this is yours, until you sign out or close the app"
+1702,1700,20,Sign out...,,work.form,SIGNOUT,Nobody is signed in then
+1703,1700,30,What waits for me...,,work.form,WAITS,"All that waits for a yes, in every module: yours first, and for the rest who can"
+1704,1700,40,Let somebody stand in...,,work.form,STANDIN,Somebody has another person's roles for some days
+1705,1700,50,Give somebody a role...,,work.form,GIVEROLE,"From a day on, for good or until a day"
+1706,1700,60,Take a role away...,,work.form,TAKEROLE,"At once, for every day"
+1707,1700,70,Change what a role may do...,,work.form,LIMIT,"Gives a role a right or takes it away, and says up to how much"
+1708,1700,80,Add a role...,,work.form,ROLE,A name first
+1709,1700,90,Give somebody a sign-in...,,work.form,SIGNIN,"A setup code, for somebody new or who forgot their password"
+1710,1700,100,Set up sign-in...,,work.form,MEMBERS,Once
 51,5,10,Modules,,open.screen,MODULES,Every module: what it does and how far it is
 52,5,20,Sales,Ctrl+1,open.screen,SALES,"Quotes, orders, shipments, invoices, returns and credits"
 53,5,30,Purchasing,Ctrl+2,open.screen,PURCHASING,"Requests, vendors, orders, what we owe, returns and credits"
 54,5,40,Material management,Ctrl+3,open.screen,MATERIALS,"Items, warehouses, bins, lots and stock counts (partly a stub)"
 55,5,50,Supply chain,Ctrl+4,open.screen,SUPPLY,"Forecasts, supply plans, transfers between warehouses and freight"
 56,5,60,Production,Ctrl+5,open.screen,PRODUCTION,"Bills of material, work centers, work orders and the shop's schedule (partly a stub)"
-57,5,70,Quality,Ctrl+6,open.screen,QUALITY,"Tests, results, and what is done when something is wrong (partly a stub)"
+57,5,70,Quality,Ctrl+6,open.screen,QUALITY,"Tests, goods that wait for one, faults, and what is done about them"
 58,5,80,Maintenance,Ctrl+7,open.screen,MAINTENANCE,"Machines, the service they need and repairs (stub)"
 59,5,90,Human resources (HR),Ctrl+8,open.screen,HR,"Departments, people, shifts, hours, time off and training (partly a stub)"
 60,5,100,Finance,Ctrl+9,open.screen,FINANCE,"Accounts, the journal, budgets and fixed assets (partly a stub)"

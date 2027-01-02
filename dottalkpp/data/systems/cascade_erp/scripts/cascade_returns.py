@@ -218,6 +218,7 @@ class Returner(Group):
         for where, part in ((there, good), (waits, hold)):
             if part > SMALL:
                 self.onto(step, item, where, part, cost, lot, day, back, who)
+        fault = self.new_fault(step, "RETURNED", item, hold, f"{no}: {self.reason_of(whole(reason))['name']}", day, who, lot, waits) if hold > SMALL else ""
         step.change("Return_Lines", "Return_Line_ID", line, Qty_Back=(num(before), round(num(before) + qty, 6)), Qty_Good=(num(was_good), round(num(was_good) + good, 6)), Qty_Scrapped=(num(was_scrap), round(num(was_scrap) + scrap, 6)),
                     No_More=(0, int(last)), **(dict(Last_Date=(was_day or "", str(day)), Employee_ID=(whole(was_who) or 0, who)) if qty else {}))
         if qty and what == "REPLACE":       # as if they never left
@@ -236,7 +237,7 @@ class Returner(Group):
         books = self.post_all(step, day, "SALES", "SR", f"Back from {o['no']}", [("STOCK", shelf), ("SCRAP", lost), ("COST", -round(shelf + lost, 2))])
 
         said = [f"{no}: {qty:g} of {sku} came back from {o['name']}, and {name} looked at them" if qty else f"{no}: no more of {sku} will come"]
-        said += [f"  {part:g} {text}" for part, text in ((good, f"good, in {places[there][1]}" if good else ""), (hold, f"in {places[waits][1]}, until somebody says what is wrong with them" if hold else ""), (scrap, "scrapped")) if part > SMALL]
+        said += [f"  {part:g} {text}" for part, text in ((good, f"good, in {places[there][1]}" if good else ""), (hold, f"in {places[waits][1]}, until somebody decides about fault {fault} in Quality" if hold else ""), (scrap, "scrapped")) if part > SMALL]
         if lot:
             said.append(f"They are of lot {codes[lot]}")
         said += told

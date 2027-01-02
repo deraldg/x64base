@@ -68,7 +68,7 @@
    "length": 20,
    "decimals": 6,
    "display": {
-    "caption": "In a lot on hold",
+    "caption": "In a lot that may not leave",
     "domain": "QTY"
    }
   },

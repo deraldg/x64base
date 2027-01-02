@@ -251,8 +251,12 @@ class Office(Supply):
         others = sum(max(0.0, num(a) - num(b)) for a, b in self.ask(f"SELECT Qty_Ordered, Qty_Received FROM CASCADE_PO_Lines WHERE PO_ID = {po} AND POLine_ID <> {line}"))
         more = others + left - qty
         step.change("Purchase_Orders", "PO_ID", po, Status=(state, "PARTIAL" if more > SMALL else "RECEIVED"))
-        books = self.post(step, day, "PROCUREMENT", "RC", f"Goods of {no}", worth, "STOCK", "TO_INVOICE")
-        said = [f"{no}: {qty:g} of {sku} came in, {good:g} on the shelf of {places[there][1]}"]
+        post, lot, tests = lambda: self.post(step, day, "PROCUREMENT", "RC", f"Goods of {no}", worth, "STOCK", "TO_INVOICE"), "", []  # noqa: E731
+        if good and self.must_pass(item, "INCOMING"):       # each delivery is a lot, so that one that fails does not hold the others
+            books, lot, tests = self.in_a_lot(step, post, item, there, good, self.worth(num(price), money, rate), day, f"{no}-R{len(self.ask(f'SELECT Receipt_ID FROM CASCADE_Receiving WHERE PO_ID = {po}')) + 1}", "INCOMING", "CAME IN", "PO", po)
+        else:
+            books = post()
+        said = [f"{no}: {qty:g} of {sku} came in, {good:g} on the shelf of {places[there][1]}" + (f", lot {lot}" if lot else ""), *self.waits_for(lot, tests)]
         if rejected:
             said.append(f"{rejected:g} rejected. They are not on the shelf, and no more will come for them unless you send them back for new ones")
         return [*said, "All of the order is here" if more <= SMALL else f"{more:g} pieces of the order are still to come", *books]

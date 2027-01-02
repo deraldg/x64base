@@ -319,6 +319,22 @@ if len(sys.argv) > 1:
         does("not any more", "LIMIT", 1, "no, was: up to $400.00", ROLE=new, RIGHT=right["ORDER"], AWAY="Y")
         does("a role is taken away", "TAKEROLE", 1, f"{rosa} does not have the role", HELD=held(15, new))
         refuses("and only once", "TAKEROLE", 1, "Nobody has that role", HELD=newest("Person_Roles", "Person_Role_ID"))
+
+        # ---- deciding about a fault. Ten motors at 185 dollars, and a lot each
+        does("ten motors come", "RECEIVE", 9, LINE=7, PLACE=1, DAY="2026-05-12")
+        does("six are a lot", "PUTAWAY", 9, ITEM=5, QTY=6, NUMBER="Q-1", DAY="2026-05-12")
+        does("four are another", "PUTAWAY", 9, ITEM=5, QTY=4, NUMBER="Q-2", DAY="2026-05-12")
+        second = int(newest("Lots", "Lot_ID"))
+        for lot in (second - 1, second):
+            does("anybody may stop a lot", "FAULT", 14, LOT=lot, KIND=4, WHAT="Dropped", DAY="2026-05-12")
+        fault = int(newest("Faults", "Fault_ID"))
+        refuses("Amina tests, and decides nothing", "DECIDE", 11, "\"Decide about faults\"", FAULT=fault, WHAT="USE", DAY="2026-05-12")
+        refuses("who found it does not", "DECIDE", 14, FAULT=fault, WHAT="USE", DAY="2026-05-12")
+        does("Nina up to 1,500 dollars", "LIMIT", 1, ROLE=role["QUALITY LEAD"], RIGHT=right["FAULTS"], AMOUNT=1500)
+        does("six at 185 dollars are inside that", "DECIDE", 5, FAULT=fault - 1, WHAT="USE", DAY="2026-05-12")
+        refuses("four more of the same item are not", "DECIDE", 5, "$1,850.00 together with", mara, FAULT=fault, WHAT="USE", DAY="2026-05-13")
+        check("Dropped" in does("it waits for Mara", "WAITS", 1, DAY="2026-05-13"), "what Nina may not decide waits for somebody who may")
+        does("Mara may", "DECIDE", 1, FAULT=fault, WHAT="USE", DAY="2026-05-13")
         does("a second who gives roles", "GIVEROLE", 1, WHO=2, ROLE=role["OWNER"], DAY="2026-05-12")
         does("then the first can lose it, by the second", "TAKEROLE", 2, HELD=held(1, role["OWNER"]))
         refuses("and may nothing any more", "ROLE", 1, f"{mara} may not do this", f"{caleb} can", CODE="X", NAME="X")

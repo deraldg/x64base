@@ -16,7 +16,7 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Material management | items, warehouses, stock levels, movements, bins, lots, stock counts, reasons | serial numbers |
 | Supply chain | forecasts, supply plans, planned orders, stock transfers, carriers, loads, and the orders and stock of the others | |
 | Production | bills of material, work centers, routings, work orders, shop schedule | engineering changes |
-| Quality | tests, results | nonconformances, corrective actions |
+| Quality | tests, results, faults and their kinds, follow-ups | |
 | Maintenance | | equipment, maintenance plans, maintenance jobs |
 | Human resources (HR) | departments, employees, job history, time cards, time off, training, people's shifts | positions |
 | Finance | accounts, journal, entries, months, posting rules | budgets, fixed assets |
@@ -32,7 +32,8 @@ Reports has V1's nine reports, three of them saved copies that say so, and **Sup
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
 goods we accepted are worth, and what was invoiced and paid. **Customers' orders** does the same for sales: ordered, shipped, invoiced and paid. **What became of our quotes** counts them and adds them up: ordered, still waiting, or no, and why. Both say what came or went back, and what was credited.
 **Returns and credits to finish** has every return and credit that still waits for somebody, and **Why goods come back** counts them by item and reason.
-**Where stock is** has each item in each warehouse: on hand, in bins and lots, not put away, on hold, and when it was counted.
+**How good vendors' goods are** has what each vendor sent, what we rejected or sent back, and the faults in their lots.
+**Where stock is** has each item in each warehouse: on hand, in bins and lots, not put away, in a lot that may not leave, and when it was counted.
 **Bins and lots, in and out** has every movement with its lot, its bin, the paper it was for, and why. **Production runs** has one row for each work order: pieces ordered, good and scrapped, hours and what they cost at the work centers' rates, parts, and the value of what
 was made. **Hours and pay** puts each person's hours beside what they were paid, and **Overtime by law** keeps what federal law asks for apart from what only
 Oregon asks for. **Entries in the books** has every entry line by line, and **Books and papers**
@@ -134,7 +135,7 @@ The fourth (2027-01-01). Its four steps are buttons on its tabs and rows of the 
 4. **Goods are finished**: what passed the last step goes on the shelf, and scrap is written off. The last piece completes the run.
 
 The rules are in `scripts/cascade_production.py`. What it does not do: make one run of several items, use other parts than the bill of material says, give
-back parts, stop a run half way, ask for a quality test before goods go on the shelf, or plan the hours of a work center (Scheduling does). Hours are kept and shown here, and Payroll posts what they were paid.
+back parts, stop a run half way, or plan the hours of a work center (Scheduling does). Hours are kept and shown here, and Payroll posts what they were paid.
 
     python gui/uidef/cascade_production_test.py <dottalkpp>     every form on a copy, refusals too (about 15 seconds)
 
@@ -168,6 +169,34 @@ or say which items to count first. The lot that leaves is the rule's choice. If 
 Goods that were shipped or used before they were put away have no lot, and cannot be followed.
 
     python gui/uidef/cascade_materials_test.py <dottalkpp>     every form on a copy, refusals too (about 20 seconds)
+
+## Quality
+
+Derald's "next" of 2027-01-01. Its steps are buttons on its tabs and rows of the **Quality** menu. The choices below are a first version, and not confirmed yet:
+
+1. **Say what is tested**: an item, what is measured, and the least and the most that is good. It is done when goods come in, when they are made, or now and then. When each lot has to pass it, goods wait for it.
+2. **Enter a test result**: what was measured, and not whether it is good. The limits say that.
+3. **Something is wrong with goods**: anybody who signed in can report a fault, with no other right. All of the lot is held at once.
+4. **Decide about a fault**: use them, scrap all or some, send them back to the vendor, test again, or say that none are here. Somebody else than who found it decides, up to their limit at standard cost.
+5. **So that it does not happen again**: who does what, and by when. **A follow-up is done** says when they did.
+
+The tab **To be tested** has every lot that waits and the test it waits for, and **What waits for me** in the Roles menu has lots to test, faults to decide and follow-ups that are due.
+
+What other ERPs make people type, this works out:
+
+- **Goods that wait are in stock, and nothing takes them.** They are on the shelf and in the books. Sales, Production and Supply chain pass over them, and a plan does not count on them. The last result a lot waits for lets it go, in the same commit.
+- **Each delivery is a lot by itself** when its goods have to be tested, so one that fails does not hold the others. Nobody types its number.
+- **A failed test opens the fault.** So do goods from a customer that go to the quality hold. Measuring again does not make a failed lot good: somebody has to decide.
+- **A fault says where the rest went**: which runs used the lot, what was made of it, and which customers have it.
+- **A result that passed is looked at too.** It says so when it is near a limit, and when the last three go one way and the next one would fail.
+- **Nobody says whether a follow-up helped.** When the same fault of the same item comes again after it was done, the list says that it did not help, and so does the next fault.
+
+The sample asks four tests of V1's: bearings that come in, and drive units, pumps and valves that we make. The two faults of March are V1's own results that failed; the follow-ups, the kinds of faults and the limit of $5,000 are made up.
+
+The rules are in `scripts/cascade_quality.py`, and that goods wait is in `scripts/cascade_places.py`. What it does not do: say how many pieces of a lot to test, or keep several measurements in one result (write down the worst), hold goods that have no lot and are not
+in the quality hold, make a work order to repair them, hold what was already made of a bad lot, remind somebody of a test now and then, or print a certificate. Goods that were on the shelf before a test was asked for do not wait.
+
+    python gui/uidef/cascade_quality_test.py <dottalkpp>     every form on a copy, refusals too (about 80 seconds)
 
 ## Human resources (HR)
 
@@ -271,7 +300,7 @@ Part of Sales and of Purchasing (owner "yes, but after company setup", 2027-01-0
 What customers send back:
 
 1. **Agree to take goods back**: up to three lines of one order, with a reason. The customer gets a credit, or new ones instead.
-2. **Returned goods are here**: how many came, and how many of them are good or scrapped. All others go to the quality hold, from which nothing is sold. They can come in parts.
+2. **Returned goods are here**: how many came, and how many of them are good or scrapped. All others go to the quality hold, from which nothing is sold, with a fault that somebody has to decide about in Quality. They can come in parts.
 3. **Give a customer credit**: for a return, or an amount off an order whose goods stay where they are. Somebody else approves it than who looked at the goods.
 4. **Use a credit, or pay it back**, when some of it is left.
 
@@ -291,7 +320,7 @@ What other ERPs make people type, this works out:
 
 Each reason has its own percent that we keep: **Return reasons** in Sales. The 15 % for goods a customer does not need is made up.
 
-The rules are in `scripts/cascade_returns.py`. What it does not do: print the credit, refuse a return that comes too late, open a case in Quality, take goods off the quality hold (move them in Supply chain, or adjust stock), use one return to a vendor
+The rules are in `scripts/cascade_returns.py`. What it does not do: print the credit, refuse a return that comes too late, use one return to a vendor
 for several lines, or send money. V1's own list of overdue invoices does not show credits that are not used yet.
 
     python gui/uidef/cascade_returns_test.py <dottalkpp>     every form on a copy, refusals too, in dollars and euros (about a minute)
@@ -353,7 +382,7 @@ The app knows who may order, approve and pay, and up to how much (owner "yes sta
 4. **Give somebody a role** or **take a role away**. 5. **Change what a role may do**, and up to how much. 6. **Add a role**.
 
 - **No form asks who approves any more.** It is whoever presses the button. So nobody can choose another name from a list, and the two people a step needs are two who signed in.
-- **A role is a set of rights, in plain words.** There are 21 rights, such as "Approve and order" or "Invoice customers". Six have a limit: to order, to pay, to approve a payday, credits and stock differences, and to sell over a credit limit or below
+- **A role is a set of rights, in plain words.** There are 23 rights, such as "Approve and order" or "Invoice customers". Seven have a limit: to order, to pay, to approve a payday, credits, stock differences, faulty goods, and to sell over a credit limit or below
   cost. A limit is in the first company's money, whatever the paper is in. Of several roles the highest limit counts.
 - **A large order cut in small ones is still a large one.** What the same person approved for the same vendor or customer in the six days before and after counts too.
 - **A refusal says who can do it**: first whoever has the lowest limit that is high enough, and nobody who is off that day.
@@ -375,7 +404,7 @@ the days of the books, and who gave what. Each step signs in to x64base again an
 **What it does not stop.** Tables are ordinary files, and x64base's table commands ask nobody. So whoever can open the files can still change a row, a money limit or somebody's pay included, or look at the data. It is a lock on the steps of the app, not on the disk. Roles also have no begin date in x64base: one that
 starts later is there at once, and Cascade holds it back until its day. In the sample the books are in 2026, so a role that ends after five days there ends after five days from today in x64base. Other things it does not do: ask two people for one step, have a limit for each vendor, department or company, or tell somebody by mail that something waits.
 
-The rules are in `scripts/cascade_rights.py`. The other modules call `allowed()` and `two_people()` where they know the amount. The 11 roles, who has them and every limit are made up: **look at them before real use**. In the sample Pavel enters invoices and may pay up to $1,000, but
+The rules are in `scripts/cascade_rights.py`. The other modules call `allowed()` and `two_people()` where they know the amount. The 12 roles, who has them and every limit are made up: **look at them before real use**. In the sample Pavel enters invoices and may pay up to $1,000, but
 not the ones they entered.
 
     python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them (about 65 seconds)
@@ -389,7 +418,7 @@ fields are a first proposal and will change when the module is built.
 own copy in `v2/data/` (git ignores it) from V1's schemas and CSV files. A change to the tables' definitions
 makes a new copy and moves the old one aside, as for every house app. The app `cascade` is as it was.
 
-**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management, two of Payroll, returns and credits, goods between two companies, sales tax and the bank post to the ledger, in the same commit as their papers:
+**The books.** Three steps of Purchasing (owner "v1 purchassing post", 2027-01-01), three of Sales, two of Production, two of Material management, two of Payroll, returns and credits, goods between two companies, sales tax, the bank and scrap in Quality post to the ledger, in the same commit as their papers:
 
 | Step | Debit | Credit | How much |
 | --- | --- | --- | --- |
@@ -417,6 +446,7 @@ makes a new copy and moves the old one aside, as for every house app. The app `c
 | Pay sales tax over | 2200 Sales Tax Owed | 1000 Cash | what was collected, less what credits gave back |
 | A charge of the bank | 5600 Bank Charges | 1000 Cash | what the bank took |
 | Interest | 1000 Cash | 4200 Interest Earned | what the bank paid |
+| Decide about a fault, and scrap | 5200 Materials Expense | 1200 Inventory | what is scrapped, at standard cost |
 
 Each goes through `GLPOST()` of `scripts/cascade_erp_gl.dts`, so an entry balances, a closed month refuses it, and a refusal leaves the papers as they
 were. "Try it, save nothing" shows the entry. Finance has the entries, the months (2026 and 2027) and **Posting rules**, which say which account

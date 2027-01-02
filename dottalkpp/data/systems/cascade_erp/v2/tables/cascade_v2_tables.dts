@@ -235,20 +235,21 @@ CDX ADDTAG WO_ID
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/display/CASCADE_WO_Materials.display.json TO CASCADE_WO_Materials.dbf
 
-DDL CREATE DBF X64 CASCADE_Quality_Tests.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Quality_Tests.schema.json SEED CSV systems/cascade_erp/sqlite/data/Quality_Tests.csv
+DDL CREATE DBF X64 CASCADE_Quality_Tests.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Quality_Tests.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Quality_Tests.csv
 USE CASCADE_Quality_Tests NOINDEX
 CDX CREATE
 CDX ADDTAG Test_ID
 CLOSE ALL
-DDL DISPLAY FROM systems/cascade_erp/display/CASCADE_Quality_Tests.display.json TO CASCADE_Quality_Tests.dbf
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_Quality_Tests.display.json TO CASCADE_Quality_Tests.dbf
 
-DDL CREATE DBF X64 CASCADE_Quality_Results.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Quality_Results.schema.json SEED CSV systems/cascade_erp/sqlite/data/Quality_Results.csv
+DDL CREATE DBF X64 CASCADE_Quality_Results.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Quality_Results.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Quality_Results.csv
 USE CASCADE_Quality_Results NOINDEX
 CDX CREATE
 CDX ADDTAG Result_ID
+CDX ADDTAG Lot_ID
 CDX ADDTAG Test_ID
 CLOSE ALL
-DDL DISPLAY FROM systems/cascade_erp/display/CASCADE_Quality_Results.display.json TO CASCADE_Quality_Results.dbf
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_Quality_Results.display.json TO CASCADE_Quality_Results.dbf
 
 DDL CREATE DBF X64 CASCADE_Departments.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Departments.schema.json SEED CSV systems/cascade_erp/sqlite/data/Departments.csv
 USE CASCADE_Departments NOINDEX
@@ -520,17 +521,26 @@ CDX CREATE
 CDX ADDTAG Change_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Nonconformances.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Nonconformances.schema.json
-USE CASCADE_Nonconformances NOINDEX
+DDL CREATE DBF X64 CASCADE_Fault_Kinds.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Fault_Kinds.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Fault_Kinds.csv
+USE CASCADE_Fault_Kinds NOINDEX
 CDX CREATE
-CDX ADDTAG NC_ID
+CDX ADDTAG Fault_Kind_ID
 CLOSE ALL
 
-DDL CREATE DBF X64 CASCADE_Corrective_Actions.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Corrective_Actions.schema.json
-USE CASCADE_Corrective_Actions NOINDEX
+DDL CREATE DBF X64 CASCADE_Faults.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Faults.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Faults.csv
+USE CASCADE_Faults NOINDEX
 CDX CREATE
-CDX ADDTAG Action_ID
-CDX ADDTAG NC_ID
+CDX ADDTAG Fault_ID
+CDX ADDTAG Lot_ID
+CDX ADDTAG Test_ID
+CDX ADDTAG Fault_Kind_ID
+CLOSE ALL
+
+DDL CREATE DBF X64 CASCADE_Follow_Ups.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Follow_Ups.schema.json SEED CSV systems/cascade_erp/v2/tables/CASCADE_Follow_Ups.csv
+USE CASCADE_Follow_Ups NOINDEX
+CDX CREATE
+CDX ADDTAG Follow_Up_ID
+CDX ADDTAG Fault_ID
 CLOSE ALL
 
 DDL CREATE DBF X64 CASCADE_Equipment.dbf FROM systems/cascade_erp/v2/tables/CASCADE_Equipment.schema.json
@@ -1138,6 +1148,36 @@ DDL CREATE DBF X64 CASCADE_v_Supply_Outlook.dbf FROM systems/cascade_erp/v2/tabl
 USE CASCADE_v_Supply_Outlook NOINDEX
 CLOSE ALL
 DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Supply_Outlook.display.json TO CASCADE_v_Supply_Outlook.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Quality_Tests.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Quality_Tests.schema.json
+USE CASCADE_v_Quality_Tests NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Quality_Tests.display.json TO CASCADE_v_Quality_Tests.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Quality_Results.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Quality_Results.schema.json
+USE CASCADE_v_Quality_Results NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Quality_Results.display.json TO CASCADE_v_Quality_Results.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Faults.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Faults.schema.json
+USE CASCADE_v_Faults NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Faults.display.json TO CASCADE_v_Faults.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Follow_Ups.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Follow_Ups.schema.json
+USE CASCADE_v_Follow_Ups NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Follow_Ups.display.json TO CASCADE_v_Follow_Ups.dbf
+
+DDL CREATE DBF X64 CASCADE_v_To_Test.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_To_Test.schema.json
+USE CASCADE_v_To_Test NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_To_Test.display.json TO CASCADE_v_To_Test.dbf
+
+DDL CREATE DBF X64 CASCADE_v_Vendor_Quality.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Vendor_Quality.schema.json
+USE CASCADE_v_Vendor_Quality NOINDEX
+CLOSE ALL
+DDL DISPLAY FROM systems/cascade_erp/v2/display/CASCADE_v_Vendor_Quality.display.json TO CASCADE_v_Vendor_Quality.dbf
 
 DDL CREATE DBF X64 CASCADE_v_Role_Rights.dbf FROM systems/cascade_erp/v2/tables/CASCADE_v_Role_Rights.schema.json
 USE CASCADE_v_Role_Rights NOINDEX

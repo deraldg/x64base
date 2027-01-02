@@ -26,7 +26,7 @@ OWNERS, MINE = secrets.token_urlsafe(12), secrets.token_urlsafe(12)
 
 NAMED = {"APPROVE": "WHO", "FINISH": "WHO", "CREDIT": "WHO", "ADJUST": "WHO", "HIRE": "BY", "CHANGE": "BY", "TIMEOFF": "BY", "TIMEOK": "BY", "LEFT": "BY", "PAYDAY": "BY"}
 # who does the others. Two people, where one may not do both. 1, the president, does all the rest
-DOES = {"REQUEST": 14, "INVOICE": 14, "PAYWORK": 14, "RESULTS": 14, "COUNTED": 13, "BACK": 13}
+DOES = {"REQUEST": 14, "INVOICE": 14, "PAYWORK": 14, "RESULTS": 14, "COUNTED": 13, "BACK": 13, "TESTED": 10, "FAULT": 9, "FOLLOW": 10}
 EVERYBODY = [("INSERT INTO CASCADE_Person_Roles (Employee_ID, Role_ID, From_Date, For_Employee_ID, By_Employee_ID, Active) VALUES " + ", ".join(f"({n}, 1, '2000-01-01', 0, 1, 1)" for n in range(2, 17)), 15)]
 
 

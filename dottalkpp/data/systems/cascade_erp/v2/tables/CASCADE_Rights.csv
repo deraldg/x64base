@@ -20,3 +20,5 @@ Right_ID,Right_Code,Right_Name,Has_Limit,Covers
 19,TAX,Look after sales tax,0,"Areas, rates and permits"
 20,SETUP,Set up companies,0,"Companies, sites, currencies and exchange rates"
 21,ROLES,Give roles,0,"Roles, limits, and who has them"
+22,QUALITY,Test goods,0,"What has to be tested, the results, and what is done about faults"
+23,FAULTS,Decide about faults,1,"Use, scrap or send back faulty goods, at standard cost"

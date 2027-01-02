@@ -14,7 +14,7 @@
                 whoever presses the button. Each step asks x64base again.
   TWO LISTS     x64base's own security holds who has which role and what a role may do. The tables here hold it too, with what x64base cannot: the limits, the days of
                 the books, and who gave it. Only what both say counts. So a row that somebody writes into these tables by hand gives nobody a right.
-  A ROLE        is a name for some rights. A right is a kind of step, such as "Pay". Six of them have a limit: no more than so much at once. A person has one
+  A ROLE        is a name for some rights. A right is a kind of step, such as "Pay". Seven of them have a limit: no more than so much at once. A person has one
                 role or several, from a day on and maybe until one. Of several limits the highest counts. Who left has none.
   A LIMIT       is in the first company's money, whatever the paper is in. What the same person approved for the same vendor or customer in the 6 days before
                 and after counts too, so a large order cut in small ones is still a large one.
@@ -37,7 +37,7 @@ from collections import defaultdict
 from cascade_books import typed
 from cascade_money import rounded
 from cascade_places import SMALL, num, whole
-from cascade_quotes import Quoter
+from cascade_quality import Tester
 from cascade_supply import as_day
 from company_kit.members import hours as hours_until, slug
 from company_kit.steps import NOW, Refused
@@ -65,6 +65,8 @@ RIGHTS = {
     "TAX": ("Look after sales tax", 0, "Areas, rates and permits"),
     "SETUP": ("Set up companies", 0, "Companies, sites, currencies and exchange rates"),
     "ROLES": ("Give roles", 0, "Roles, limits, and who has them"),
+    "QUALITY": ("Test goods", 0, "What has to be tested, the results, and what is done about faults"),
+    "FAULTS": ("Decide about faults", 1, "Use, scrap or send back faulty goods, at standard cost"),
 }
 # The right each form needs. "" is for everybody who said who they are (the step may ask more), None for everybody at all.
 STEPS = {
@@ -78,21 +80,22 @@ STEPS = {
     "CALENDAR": None, "JOBS": "PLAN", "MOVEJOB": "PLAN", "SHIFTS": "PLAN", "OFFSHIFT": "PLAN", "COPYWEEK": "PLAN", "TRAINED": "PEOPLE",
     "COMPANY": "SETUP", "SITE": "SETUP", "STORE": "SETUP", "RATE": "SETUP", "RATES": "SETUP", "MONEY": "SETUP",
     "STATEMENT": "BANK", "MATCHALL": "BANK", "BANKLINE": "BANK", "BYHAND": "BANK", "UNMATCH": "BANK", "BANKDONE": "BANK", "TAXED": "TAX", "COLLECT": "TAX", "TAXRATE": "TAX", "TAXOVER": "PAY",
+    "TESTPLAN": "QUALITY", "TESTED": "QUALITY", "FAULT": "", "DECIDE": "FAULTS", "FOLLOW": "QUALITY", "FOLLOWED": "",
     "MEMBERS": None, "WHOAMI": None, "SIGNOUT": None, "SIGNIN": "ROLES", "WAITS": "", "GIVEROLE": "ROLES", "TAKEROLE": "", "STANDIN": "", "ROLE": "ROLES", "LIMIT": "ROLES",
 }
 # Two rights that one person should not have together, and why. They are rows of Kept_Apart
 APART = [("INVOICES", "PAY", "Could enter an invoice that no vendor sent, and pay it"), ("ORDER", "INVOICES", "Could order from a friend, and enter the invoice"), ("ORDER", "RECEIVE", "Could say that goods came which never did"),
          ("ORDER", "PAY", "Could order something for themselves, and pay it"), ("PAYROLL", "PAYDAY", "Could change a slip, and pay it"), ("PEOPLE", "PAYDAY", "Could hire somebody who does not exist, and pay them"),
          ("MONEY_IN", "CREDIT", "Could keep a customer's money, and hide it with a credit"), ("DIFFERENCE", "SHIP", "Could take goods, and call them lost"), ("BANK", "PAY", "Could pay somebody, and be the only one who looks at the bank"),
-         ("ROLES", "PAY", "Could raise their own limit, by way of somebody else")]
+         ("ROLES", "PAY", "Could raise their own limit, by way of somebody else"), ("WORK", "FAULTS", "Could make bad pieces, and say that they are good enough")]
 NEAR = 6                                    # days before and after in which what somebody approved for the same party counts together
 LONGEST = 92                                # days somebody can stand in for another
 SOON = 7                                    # days ahead in which something that is due waits already
 
 
-class Keyholder(Quoter):
+class Keyholder(Tester):
     """Asks, before a step, whether the one who does it may. And the steps that say who may."""
-    T = [*Quoter.T, *(f"CASCADE_{t}" for t in ("Roles", "Rights", "Role_Rights", "Person_Roles", "Kept_Apart", "Step_Log"))]
+    T = [*Tester.T, *(f"CASCADE_{t}" for t in ("Roles", "Rights", "Role_Rights", "Person_Roles", "Kept_Apart", "Step_Log"))]
     me, form, title = None, "", ""          # who presses the button, and which one. Without a form nobody is asked anything
     house, by_owner = None, False           # x64base's member list of this app. Without it nobody has a right. by_owner: its owner acts as me
 
@@ -369,6 +372,7 @@ class Keyholder(Quoter):
             found.append((f"{name}'s invoice {no}, {'due' if due >= str(day) else 'LATE, it was due'} {due}{odd}", "PAY", inside(left, whole(money) or ours), typists["INVOICE", no, f"V{whole(vendor)}"]))
         for what, amount, due, name in self.ask(f"SELECT t.Tax_Name, t.Amount, t.Due_Date, p.Period_Name FROM CASCADE_Payroll_Taxes t JOIN CASCADE_Pay_Periods p ON p.Pay_Period_ID = t.Pay_Period_ID WHERE (t.Paid_Date = '' OR t.Paid_Date IS NULL) AND t.Due_Date <= '{soon}' ORDER BY t.Due_Date"):
             found.append((f"{what} for {name}, {'due' if due >= str(day) else 'LATE, it was due'} {due}", "PAY", num(amount), set()))
+        found += self.quality_waits(day)
         mine, others = [], []
         cards = defaultdict(list)
         for e, h in self.ask(f"SELECT Employee_ID, Hours_Regular + Hours_OT AS H FROM CASCADE_Time_Cards WHERE Approved = 0 AND Work_Date <= '{day}' ORDER BY Employee_ID"):
@@ -386,6 +390,8 @@ class Keyholder(Quoter):
                 mine.append(line)
             else:
                 others.append(f"{line}. {self.who_can(right, amount, day, but)}")
+        for who, line in self.follow_waits(soon):
+            (mine if who == self.me else others).append(f"  {line}" + ("" if who == self.me else f". {self.who_is(who)} does it"))
         return [f"On {day}, for {self.who_is(self.me)}:", *(mine or ["  Nothing waits for you"]), *(["", "For others:", *others] if others else [])]
 
     # ---- giving roles

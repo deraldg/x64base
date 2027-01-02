@@ -23,7 +23,7 @@ else: no form, no rule, no posting. A table stops being a stub when something us
 then its name goes in BUILT. Supply chain got there first (owner "continue" 2026-12-31),
 then Purchasing ("next", the same day), and Sales' orders and Production's work orders (2027-01-01),
 and Material management's counts, bins and lots ("do we have mm", "yes", the same day), then Payroll and HR's steps, and Scheduling for people and for production ("there you go!", the same day), and Company setup ("yes, but after company setup", the same day), then returns and credits, then sales tax, payments and bank statements, then quotes and printed papers, and then roles and approval limits: their rules are cascade_supply.py,
-cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_returns.py, cascade_tax.py, cascade_payments.py, cascade_bank.py, cascade_quotes.py, cascade_papers.py and cascade_rights.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
+cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_quality.py, cascade_returns.py, cascade_tax.py, cascade_payments.py, cascade_bank.py, cascade_quotes.py, cascade_papers.py and cascade_rights.py in systems/cascade_erp/scripts, and their input forms are FORMS below.
 
 NAMES. Plain words of the trade: Human resources (HR), Material management, Production.
 No module codes (two-letter short names), and no table or field named after another
@@ -119,8 +119,10 @@ STUBS = [
      "Planned_Hours qty, Pinned flag"),
     ("Engineering_Changes", "ECH", "a change to a product or how it is made", "Change_ID key, Change_Number c20, Item_ID >Items, Description c60, Effective_Date d, Status c12"),
     # Quality
-    ("Nonconformances", "NCR", "something that is not as it should be", "NC_ID key, NC_Number c20, Item_ID >Items, WO_ID >Work_Orders, Found_Date d, Description c60, Qty_Affected qty, Status c12"),
-    ("Corrective_Actions", "CAP", "what is done so it does not happen again", "Action_ID key, NC_ID >Nonconformances, Employee_ID >Employees, Action_Needed c60, Due_Date d, Done_Date d"),
+    ("Fault_Kinds", "FKD", "a word for what can be wrong", "Fault_Kind_ID key, Kind_Code c12, Kind_Name c40, Active flag"),
+    ("Faults", "NCR", "goods that are not as they should be, and what somebody decided about them. With a lot and no warehouse, all of the lot is held. With a warehouse, a quality hold, those that are there", "Fault_ID key, Fault_Number c20, Item_ID >Items, "
+     "Lot_ID >Lots, Warehouse_ID >Warehouses, Qty_Affected qty, Fault_Kind_ID >Fault_Kinds, Test_ID >Quality_Tests, Description c60, Found_Date d, Employee_ID >Employees, Status c12, Decision c12, Decided_Date d, By_Employee_ID n, Qty_Scrapped qty, Books_Value money"),
+    ("Follow_Ups", "CAP", "what somebody does by a day, so that a fault does not come again", "Follow_Up_ID key, Fault_ID >Faults, Employee_ID >Employees, What_To_Do c60, Due_Date d, Done_Date d, By_Employee_ID n"),
     # Maintenance
     ("Equipment", "EQP", "a machine we keep running", "Equipment_ID key, Equipment_Code c12, Equipment_Name c40, Center_ID >Work_Centers, Installed_Date d, Status c12"),
     ("Maintenance_Plans", "MPL", "work that comes back every so many days", "Maint_Plan_ID key, Equipment_ID >Equipment, Task c60, Every_Days n, Next_Due d"),
@@ -186,7 +188,8 @@ BUILT = {"Purchase_Requests", "Request_Lines", "Forecasts", "Forecast_Lines", "S
          "Returns", "Return_Lines", "Return_Reasons", "Customer_Credits", "Credit_Uses", "Vendor_Returns", "Vendor_Credits",
          "Quotes", "Quote_Lines", "Quote_Reasons", "Invoice_Lines",
          "Receipts", "Bank_Accounts", "Bank_Statements", "Bank_Transactions", "Bank_Matches", "Tax_Offices", "Tax_Areas", "Tax_Rates", "Tax_Permits", "Tax_Returns", "Tax_Lines",
-         "Roles", "Rights", "Role_Rights", "Person_Roles", "Kept_Apart", "Step_Log"}
+         "Roles", "Rights", "Role_Rights", "Person_Roles", "Kept_Apart", "Step_Log",
+         "Fault_Kinds", "Faults", "Follow_Ups"}
 _MONTHS = ("2026-04", "2026-05", "2026-06")
 ROWS = {
     # two made-up quotes: one that waits for an answer, and one that was turned down
@@ -195,6 +198,11 @@ ROWS = {
     "Quote_Lines": [[1, 1, 1, 14, 4, 890, 890, 3560, 10, 0], [2, 1, 2, 18, 2, 125, 125, 250, 0, 0], [3, 2, 1, 16, 10, 420, 410, 4200, 8, 0]],
     "Quote_Reasons": [[1, "PRICE", "Our price", 1], [2, "LATE", "We could not be there in time", 1], [3, "OTHER", "Bought from somebody else", 1], [4, "NO NEED", "They do not need it any more", 1], [5, "SILENT", "They never answered", 1]],
     "Return_Reasons": [[1, "FAULTY", "Does not work as it should", 0, 1], [2, "DAMAGED", "Came damaged", 0, 1], [3, "WRONG", "Not what was ordered", 0, 1], [4, "UNWANTED", "Ordered too many, or not needed", 15, 1]],     # the 15 % is made up
+    "Fault_Kinds": [[n, code, name, 1] for n, (code, name) in enumerate((("TEST", "Failed a test"), ("RETURNED", "A customer sent it back"), ("SIZE", "Wrong size"), ("DAMAGED", "Damaged"), ("MISSING", "Something is missing"), ("WORKS NOT", "Does not work"),
+                                                                       ("LOOKS", "Does not look right"), ("LABEL", "Wrong label or papers"), ("OTHER", "Something else")), 1)],
+    # what V1's results of March say: two bearings that were too wide, and a valve that leaks. V1 has no lots, so nothing is held for them
+    "Faults": [[1, "FT-260001", 4, 0, 0, 2, 1, 1, "Incoming Bearing OD: 52.08 MM", "2026-03-13", 10, "DONE", "NONE", "2026-03-16", 5, 0, 0], [2, "FT-260002", 16, 0, 0, 1, 1, 3, "Valve Leak Test: 0.6 CCM", "2026-03-19", 11, "OPEN", "", "", 0, 0, 0]],
+    "Follow_Ups": [[1, 1, 10, "Measure five bearings of each delivery, not one", "2026-03-20", "2026-03-18", 10], [2, 2, 8, "Look at the seal press, and change its worn die", "2026-04-10", "", 0]],
     "Forecasts": [[1, "Spring 2026", "2026-04-01", "2026-06-30", "ACTIVE"]],
     "Forecast_Lines": [[n, 1, item, month, qty] for n, (item, month, qty) in enumerate(
         ((item, month, qty) for item, each in ((14, (12, 14, 15)), (15, (15, 15, 18)), (16, (20, 18, 22))) for month, qty in zip(_MONTHS, each)), 1)],
@@ -268,12 +276,13 @@ ROLES = [
     ("PLANT", "Runs the plant", {"ORDER": 20000, "DIFFERENCE": 2500, "PLAN": None, "WORK": None, "RECEIVE": None, "SHIP": None, "STOCK": None}, (3,)),
     ("SALES LEAD", "Runs sales", {"SELL": None, "OVER": 10000, "CREDIT": 2500}, (4,)),
     ("SALES", "Sells", {"SELL": None}, (12, 13)),
-    ("QUALITY", "Looks after quality", {"ORDER": 2500, "RECEIVE": None, "STOCK": None}, (5, 10, 11)),
+    ("QUALITY", "Looks after quality", {"ORDER": 2500, "RECEIVE": None, "STOCK": None, "QUALITY": None}, (5, 10, 11)),
     ("WAREHOUSE", "Runs the warehouse", {"ORDER": 1000, "DIFFERENCE": 250, "RECEIVE": None, "SHIP": None, "STOCK": None}, (9,)),
     ("SHOP", "Works in the shop", {"WORK": None}, (6, 7, 8, 16)),
     ("PAYABLES", "Keeps what we owe", {"PAY": 1000, "INVOICES": None, "PAYROLL": None}, (14,)),
     ("RECEIVABLES", "Keeps what we are owed", {"BILL": None, "MONEY_IN": None, "BANK": None}, (15,)),
     ("PEOPLE", "Looks after people", {"PEOPLE": None}, (2,)),
+    ("QUALITY LEAD", "Decides about faults", {"FAULTS": 5000}, (5,)),
 ]
 
 
@@ -465,23 +474,29 @@ MORE["Customers"] = [[7, "CUST-FRASER", "Fraser Valley Pumps", "Amy Singh", "604
 _PAPER_MONEY = "Company_ID >Companies, Currency_ID >Currencies, Exchange_Rate meas"
 ADDED = {"Customers": "Currency_ID >Currencies, Tax_Area_ID >Tax_Areas, Permit_Number c20, Permit_Until d", "Vendors": "Currency_ID >Currencies", "Warehouses": "Site_ID >Sites", "Sales_Orders": _PAPER_MONEY + ", Their_Number c20, Quote_ID >Quotes", "Purchase_Orders": _PAPER_MONEY, "Receiving": "Books_Value money",
          "AR_Invoices": _PAPER_MONEY + ", Books_Total money, Books_Paid money, Tax_Amount money, Books_Tax money", "AP_Invoices": _PAPER_MONEY + ", Books_Goods money, Books_Total money, Books_Paid money",
-         "AR_Payments": "Books_Amount money, Receipt_ID >Receipts, Entry_Ref c12", "AP_Payments": "Books_Amount money, Entry_Ref c12", "SO_Lines": "Qty_Returned qty"}
+         "AR_Payments": "Books_Amount money, Receipt_ID >Receipts, Entry_Ref c12", "AP_Payments": "Books_Amount money, Entry_Ref c12", "SO_Lines": "Qty_Returned qty",
+         "Quality_Tests": "Must_Pass flag", "Quality_Results": "Lot_ID >Lots, Counts flag"}
 _PRICE = {r["POLine_ID"]: float(r["Unit_Price"]) for r in v1_rows("PO_Lines")}
 _ADDED_VALUES = {                           # (the row) -> the values of its added fields
     "Customers": lambda r: [{"7": 2, "8": 3}.get(r["Customer_ID"], 1), CUSTOMER_AREA[int(r["Customer_ID"])], "", ""], "Vendors": lambda r: [1], "Warehouses": lambda r: [2 if r["Warehouse_ID"] == "4" else 1],
     "Sales_Orders": lambda r: [1, 1, 1.0, "", 0], "Purchase_Orders": lambda r: [1, 1, 1.0], "Receiving": lambda r: [round(float(r["Qty_Accepted"]) * _PRICE[r["POLine_ID"]], 2)],
     "AR_Invoices": lambda r: [1, 1, 1.0, r["Total_Amount"], r["Amount_Paid"], 0.0, 0.0], "AP_Invoices": lambda r: [1, 1, 1.0, r["Total_Amount"], r["Total_Amount"], r["Amount_Paid"]],
-    "AR_Payments": lambda r: [r["Amount"], 0, ""], "AP_Payments": lambda r: [r["Amount"], ""], "SO_Lines": lambda r: [0.0]}
-ADD_ROWS = {"Bins", "Stock_Reasons", "Return_Reasons", "Quote_Reasons", "Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules", "Currencies", "Pay_Deductions", "Pay_Rules", "Payroll_Services"}    # the other built tables are written by the forms
+    "AR_Payments": lambda r: [r["Amount"], 0, ""], "AP_Payments": lambda r: [r["Amount"], ""], "SO_Lines": lambda r: [0.0],
+    "Quality_Tests": lambda r: [int(r["Test_Type"] != "AUDIT")], "Quality_Results": lambda r: [0, 1]}   # V1's results name no lot
+ADD_ROWS = {"Fault_Kinds", "Bins", "Stock_Reasons", "Return_Reasons", "Quote_Reasons", "Forecasts", "Forecast_Lines", "Carriers", "Loads", "Posting_Rules", "Currencies", "Pay_Deductions", "Pay_Rules", "Payroll_Services"}    # the other built tables are written by the forms
 
 # Names are longer than V1's sample: {table: {field: letters}}
 WIDER = {"Employees": {"First_Name": 30, "Last_Name": 30, "Position": 40},
-         "Customers": {"Customer_Name": 40, "City": 30, "State": 3, "Zip": 10}, "Warehouses": {"Warehouse_Name": 20, "Location": 30}}
+         "Customers": {"Customer_Name": 40, "City": 30, "State": 3, "Zip": 10}, "Warehouses": {"Warehouse_Name": 20, "Location": 30},
+         "Quality_Tests": {"Test_Name": 40, "Test_Type": 10, "Specification": 40, "UOM": 10}, "Quality_Results": {"Notes": 60}}
 
 
 # A view of V2's own: what it shows, its columns (name, kind as in STUBS, caption), and its SELECT.
 _KEPT = "(SELECT SO_ID, SUM((Qty_Shipped - Qty_Returned) * Unit_Price * (1 - Discount_Pct / 100)) AS Q, SUM(Qty_Returned * Unit_Price * (1 - Discount_Pct / 100)) AS B FROM CASCADE_SO_Lines GROUP BY SO_ID)"
 _CREDITED = "(SELECT SO_ID, SUM(Goods_Amount) AS G, SUM(Total_Amount) AS T FROM CASCADE_Customer_Credits WHERE Status <> 'DRAFT' GROUP BY SO_ID)"
+# the lots that nothing leaves from: on hold, not tested yet, or with a fault nobody decided about. blocked() in cascade_places.py says so too
+_HELD = ("(SELECT l.Lot_ID FROM CASCADE_Lots l LEFT JOIN (SELECT Lot_ID, COUNT(*) AS N FROM CASCADE_Faults WHERE Status = 'OPEN' AND Lot_ID > 0 AND Warehouse_ID = 0 GROUP BY Lot_ID) f ON f.Lot_ID = l.Lot_ID WHERE l.Status <> 'GOOD' OR COALESCE(f.N, 0) > 0)")
+_DECIDED = "CASE WHEN f.Status = 'OPEN' THEN 'nobody yet' WHEN f.Decision = 'USE' THEN 'use them' WHEN f.Decision = 'SCRAP' THEN 'scrap' WHEN f.Decision = 'BACK' THEN 'back to the vendor' WHEN f.Decision = 'TEST' THEN 'test again' ELSE 'none are here' END"
 _SUM = "(SELECT {0} AS Item_ID, SUM({1}) AS Q FROM {2} GROUP BY {0})"
 # what a row of a list that says no company or currency is: the first one, in its money
 _OF = "CASE WHEN {0}.Company_ID > 0 THEN {0}.Company_ID ELSE 1 END"
@@ -779,9 +794,10 @@ VIEWS = {
         "JOIN CASCADE_Returns r ON r.Return_ID = l.Return_ID WHERE l.Qty_Back > 0 GROUP BY l.Item_ID, r.Return_Reason_ID) x JOIN CASCADE_Items i ON i.Item_ID = x.Item_ID JOIN CASCADE_Return_Reasons w ON w.Return_Reason_ID = x.Return_Reason_ID "
         "JOIN (SELECT l.Item_ID, SUM(h.Qty_Shipped) AS Q FROM CASCADE_Shipment_Lines h JOIN CASCADE_Shipments p ON p.Shipment_ID = h.Shipment_ID JOIN CASCADE_SO_Lines l ON l.SOLine_ID = h.SOLine_ID WHERE p.Status NOT IN ('DRAFT', 'PACKED') GROUP BY l.Item_ID) s ON s.Item_ID = x.Item_ID ORDER BY Came_Back DESC, SKU"),
     "v_Lots": ("Lots, and how many of each are here", [
-        ("Lot_ID", "key", "Lot ID"), ("Item_ID", "key", "Item ID"), ("Lot_Number", "c24", "Lot"), ("SKU", "c13", "SKU"), ("Status", "c12", "Status"), ("Made_Date", "d", "Made"), ("Expiry_Date", "d", "Expires"), ("Qty_Here", "qty", "Here")],
-        "SELECT l.Lot_ID, l.Item_ID, l.Lot_Number, i.SKU, l.Status, l.Made_Date, l.Expiry_Date, COALESCE(p.Q, 0) AS Qty_Here FROM CASCADE_Lots l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID "
-        "LEFT JOIN (SELECT Lot_ID, SUM(Qty_Here) AS Q FROM CASCADE_Stock_Places GROUP BY Lot_ID) p ON p.Lot_ID = l.Lot_ID ORDER BY Lot_ID"),
+        ("Lot_ID", "key", "Lot ID"), ("Item_ID", "key", "Item ID"), ("Lot_Number", "c24", "Lot"), ("SKU", "c13", "SKU"), ("Status", "c12", "Status"), ("Made_Date", "d", "Made"), ("Expiry_Date", "d", "Expires"), ("Qty_Here", "qty", "Here"), ("Fault_Number", "c20", "Open fault")],
+        "SELECT l.Lot_ID, l.Item_ID, l.Lot_Number, i.SKU, l.Status, l.Made_Date, l.Expiry_Date, COALESCE(p.Q, 0) AS Qty_Here, COALESCE(f.No, '') AS Fault_Number FROM CASCADE_Lots l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID "
+        "LEFT JOIN (SELECT Lot_ID, SUM(Qty_Here) AS Q FROM CASCADE_Stock_Places GROUP BY Lot_ID) p ON p.Lot_ID = l.Lot_ID "
+        "LEFT JOIN (SELECT Lot_ID, MAX(Fault_Number) AS No FROM CASCADE_Faults WHERE Status = 'OPEN' AND Lot_ID > 0 GROUP BY Lot_ID) f ON f.Lot_ID = l.Lot_ID ORDER BY Lot_ID"),
     "v_Stock_Places": ("What is in which bin, and of which lot", [
         ("Place_ID", "key", "Place ID"), ("Item_ID", "key", "Item ID"), ("Warehouse_ID", "key", "Warehouse ID"), ("Bin_ID", "key", "Bin ID"), ("Lot_ID", "key", "Lot ID"), ("SKU", "c13", "SKU"), ("Description", "c28", "Description"),
         ("Warehouse_Name", "c20", "Warehouse"), ("Bin_Code", "c12", "Bin"), ("Lot_Number", "c24", "Lot"), ("Expiry_Date", "d", "Expires"), ("Qty_Here", "qty", "How many")],
@@ -798,27 +814,27 @@ VIEWS = {
         ("Trail_ID", "key", "Number"), ("Item_ID", "key", "Item ID"), ("Lot_ID", "key", "Lot ID"), ("Reason_ID", "key", "Reason ID"), ("Trail_Date", "d", "Date"), ("What", "c12", "What"), ("SKU", "c13", "SKU"),
         ("Lot_Number", "c24", "Lot"), ("Bin_Code", "c12", "Bin"), ("Qty", "qty", "How many"), ("Paper", "c20", "For"), ("Customer_Name", "c40", "Customer"), ("Reason_Name", "c40", "Why")],
         "SELECT t.Trail_ID, t.Item_ID, t.Lot_ID, t.Reason_ID, t.Trail_Date, t.What, i.SKU, COALESCE(l.Lot_Number, '') AS Lot_Number, COALESCE(b.Bin_Code, '') AS Bin_Code, t.Qty, "
-        "CASE WHEN t.Reference_Type = 'SO' THEN o.SO_Number WHEN t.Reference_Type = 'WO' THEN w.WO_Number WHEN t.Reference_Type = 'TR' THEN f.Transfer_Number WHEN t.Reference_Type = 'CT' THEN n.Count_Number WHEN t.Reference_Type = 'RT' THEN q.Return_Number WHEN t.Reference_Type = 'VR' THEN z.Return_Number ELSE '' END AS Paper, "
+        "CASE WHEN t.Reference_Type = 'SO' THEN o.SO_Number WHEN t.Reference_Type = 'WO' THEN w.WO_Number WHEN t.Reference_Type = 'TR' THEN f.Transfer_Number WHEN t.Reference_Type = 'CT' THEN n.Count_Number WHEN t.Reference_Type = 'RT' THEN q.Return_Number WHEN t.Reference_Type = 'VR' THEN z.Return_Number WHEN t.Reference_Type = 'PO' THEN g.PO_Number WHEN t.Reference_Type = 'FT' THEN u.Fault_Number ELSE '' END AS Paper, "
         "CASE WHEN t.Reference_Type = 'SO' THEN c.Customer_Name WHEN t.Reference_Type = 'RT' THEN y.Customer_Name ELSE '' END AS Customer_Name, COALESCE(r.Reason_Name, '') AS Reason_Name FROM CASCADE_Stock_Trail t JOIN CASCADE_Items i ON i.Item_ID = t.Item_ID "
         "LEFT JOIN CASCADE_Lots l ON l.Lot_ID = t.Lot_ID LEFT JOIN CASCADE_Bins b ON b.Bin_ID = t.Bin_ID LEFT JOIN CASCADE_Sales_Orders o ON o.SO_ID = t.Reference_ID LEFT JOIN CASCADE_Customers c ON c.Customer_ID = o.Customer_ID "
         "LEFT JOIN CASCADE_Work_Orders w ON w.WO_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Transfers f ON f.Transfer_ID = t.Reference_ID LEFT JOIN CASCADE_Stock_Counts n ON n.Count_ID = t.Reference_ID "
         "LEFT JOIN CASCADE_Stock_Reasons r ON r.Reason_ID = t.Reason_ID LEFT JOIN CASCADE_Returns q ON q.Return_ID = t.Reference_ID LEFT JOIN CASCADE_Customers y ON y.Customer_ID = q.Customer_ID "
-        "LEFT JOIN CASCADE_Vendor_Returns z ON z.Vendor_Return_ID = t.Reference_ID ORDER BY Trail_ID DESC"),
+        "LEFT JOIN CASCADE_Vendor_Returns z ON z.Vendor_Return_ID = t.Reference_ID LEFT JOIN CASCADE_Purchase_Orders g ON g.PO_ID = t.Reference_ID LEFT JOIN CASCADE_Faults u ON u.Fault_ID = t.Reference_ID ORDER BY Trail_ID DESC"),
     "v_Where_Stock_Is": ("Each item in each warehouse: in bins and lots, and not put away yet", [
         ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Warehouse_Name", "c20", "Warehouse"), ("On_Hand", "qty", "On hand"), ("In_Places", "qty", "In a bin or a lot"), ("Not_Put_Away", "qty", "Not put away"),
-        ("On_Hold", "qty", "In a lot on hold"), ("Last_Count_Date", "d", "Last counted")],
+        ("On_Hold", "qty", "In a lot that may not leave"), ("Last_Count_Date", "d", "Last counted")],
         "SELECT i.SKU, i.Description, h.Warehouse_Name, s.Qty_OnHand AS On_Hand, COALESCE(p.Q, 0) AS In_Places, s.Qty_OnHand - COALESCE(p.Q, 0) AS Not_Put_Away, COALESCE(k.Q, 0) AS On_Hold, s.Last_Count_Date "
         "FROM CASCADE_Stock_Levels s JOIN CASCADE_Items i ON i.Item_ID = s.Item_ID JOIN CASCADE_Warehouses h ON h.Warehouse_ID = s.Warehouse_ID "
         "LEFT JOIN (SELECT Item_ID, Warehouse_ID, SUM(Qty_Here) AS Q FROM CASCADE_Stock_Places GROUP BY Item_ID, Warehouse_ID) p ON p.Item_ID = s.Item_ID AND p.Warehouse_ID = s.Warehouse_ID "
-        "LEFT JOIN (SELECT x.Item_ID, x.Warehouse_ID, SUM(x.Qty_Here) AS Q FROM CASCADE_Stock_Places x JOIN CASCADE_Lots l ON l.Lot_ID = x.Lot_ID WHERE l.Status = 'HOLD' GROUP BY x.Item_ID, x.Warehouse_ID) k "
+        "LEFT JOIN (SELECT x.Item_ID, x.Warehouse_ID, SUM(x.Qty_Here) AS Q FROM CASCADE_Stock_Places x JOIN " + _HELD + " l ON l.Lot_ID = x.Lot_ID GROUP BY x.Item_ID, x.Warehouse_ID) k "
         "ON k.Item_ID = s.Item_ID AND k.Warehouse_ID = s.Warehouse_ID WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU, Warehouse_Name"),
     "v_Supply_Outlook": ("What we have, what is coming and what is asked for", [
-        ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Usable", "qty", "On hand, not on hold"), ("Buying", "qty", "On purchase orders"), ("Making", "qty", "On work orders"),
+        ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Usable", "qty", "On hand, and may leave"), ("Buying", "qty", "On purchase orders"), ("Making", "qty", "On work orders"),
         ("Sold", "qty", "Asked for by customers"), ("Planned", "qty", "Planned, not ordered yet"), ("Reorder_Point", "qty", "Reorder point")],
         "SELECT i.SKU, i.Description, COALESCE(s.Q, 0) - COALESCE(k.Q, 0) AS Usable, COALESCE(p.Q, 0) AS Buying, COALESCE(w.Q, 0) AS Making, COALESCE(c.Q, 0) AS Sold, COALESCE(n.Q, 0) AS Planned, i.Reorder_Point "
         "FROM CASCADE_Items i "
         "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_OnHand", "CASCADE_Stock_Levels x JOIN CASCADE_Warehouses h ON h.Warehouse_ID = x.Warehouse_ID WHERE h.Warehouse_Code <> 'QA'") + " s ON s.Item_ID = i.Item_ID "
-        "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Here", "CASCADE_Stock_Places x JOIN CASCADE_Lots l ON l.Lot_ID = x.Lot_ID JOIN CASCADE_Warehouses h ON h.Warehouse_ID = x.Warehouse_ID WHERE l.Status = 'HOLD' AND h.Warehouse_Code <> 'QA'") + " k ON k.Item_ID = i.Item_ID "
+        "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Here", "CASCADE_Stock_Places x JOIN " + _HELD + " l ON l.Lot_ID = x.Lot_ID JOIN CASCADE_Warehouses h ON h.Warehouse_ID = x.Warehouse_ID WHERE h.Warehouse_Code <> 'QA'") + " k ON k.Item_ID = i.Item_ID "
         "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Ordered - x.Qty_Received", "CASCADE_PO_Lines x JOIN CASCADE_Purchase_Orders h ON h.PO_ID = x.PO_ID WHERE h.Status NOT IN ('RECEIVED', 'CLOSED', 'CANCELLED')") + " p ON p.Item_ID = i.Item_ID "
         "LEFT JOIN " + _SUM.format("Item_ID", "Qty_Ordered - Qty_Completed - Qty_Scrapped", "CASCADE_Work_Orders WHERE Status NOT IN ('COMPLETED', 'CLOSED', 'CANCELLED', 'DRAFT')") + " w ON w.Item_ID = i.Item_ID "
         "LEFT JOIN " + _SUM.format("x.Item_ID", "x.Qty_Ordered - x.Qty_Shipped", "CASCADE_SO_Lines x JOIN CASCADE_Sales_Orders h ON h.SO_ID = x.SO_ID WHERE h.Status NOT IN ('SHIPPED', 'CLOSED', 'CANCELLED')") + " c ON c.Item_ID = i.Item_ID "
@@ -826,6 +842,46 @@ VIEWS = {
         "WHERE i.Item_Type <> 'SERVICE' ORDER BY SKU"),
 }
 VIEWS.update({
+    "v_Quality_Tests": ("What is tested, and what each lot has to pass", [
+        ("Test_ID", "key", "Test ID"), ("Item_ID", "key", "Item ID"), ("SKU", "c13", "SKU"), ("Test_Name", "c40", "Test"), ("When_Done", "c20", "When"), ("Min_Value", "meas", "Least"), ("Max_Value", "meas", "Most"), ("UOM", "c10", "Unit"), ("Must", "c20", "Goods wait for it"),
+        ("Done", "n", "Results"), ("Failed", "n", "Failed"), ("Specification", "c40", "More")],
+        "SELECT t.Test_ID, t.Item_ID, i.SKU, t.Test_Name, CASE WHEN t.Test_Type = 'INCOMING' THEN 'when they come in' WHEN t.Test_Type = 'FINAL' THEN 'when they are made' ELSE 'now and then' END AS When_Done, t.Min_Value, t.Max_Value, t.UOM, "
+        "CASE WHEN t.Must_Pass = 1 THEN 'each lot' ELSE '' END AS Must, COALESCE(r.N, 0) AS Done, COALESCE(r.F, 0) AS Failed, t.Specification FROM CASCADE_Quality_Tests t JOIN CASCADE_Items i ON i.Item_ID = t.Item_ID "
+        "LEFT JOIN (SELECT Test_ID, COUNT(*) AS N, SUM(CASE WHEN Pass_Fail = 'PASS' THEN 0 ELSE 1 END) AS F FROM CASCADE_Quality_Results GROUP BY Test_ID) r ON r.Test_ID = t.Test_ID ORDER BY SKU, Test_ID"),
+    "v_Quality_Results": ("What was measured, the newest first", [
+        ("Result_ID", "key", "Result ID"), ("Test_ID", "key", "Test ID"), ("Lot_ID", "key", "Lot ID"), ("Test_Date", "d", "Date"), ("SKU", "c13", "SKU"), ("Test_Name", "c40", "Test"), ("Lot_Number", "c24", "Lot"), ("Measured_Value", "meas", "Measured"), ("UOM", "c10", "Unit"),
+        ("Said", "c24", "Result"), ("Name", "c60", "Tested by"), ("Notes", "c60", "Note")],
+        "SELECT r.Result_ID, r.Test_ID, r.Lot_ID, r.Test_Date, i.SKU, t.Test_Name, COALESCE(l.Lot_Number, '') AS Lot_Number, r.Measured_Value, t.UOM, CASE WHEN r.Pass_Fail = 'PASS' THEN 'passed' ELSE 'FAILED' END || CASE WHEN r.Counts = 1 THEN '' ELSE ', tested again' END AS Said, "
+        "e.First_Name || ' ' || e.Last_Name AS Name, r.Notes FROM CASCADE_Quality_Results r JOIN CASCADE_Quality_Tests t ON t.Test_ID = r.Test_ID JOIN CASCADE_Items i ON i.Item_ID = t.Item_ID JOIN CASCADE_Employees e ON e.Employee_ID = r.Inspector_ID "
+        "LEFT JOIN CASCADE_Lots l ON l.Lot_ID = r.Lot_ID ORDER BY Result_ID DESC"),
+    "v_Faults": ("Goods that were not as they should be, and what was decided, the newest first", [
+        ("Fault_ID", "key", "Fault ID"), ("Item_ID", "key", "Item ID"), ("Lot_ID", "key", "Lot ID"), ("Fault_Kind_ID", "key", "Kind ID"), ("Test_ID", "key", "Test ID"), ("Fault_Number", "c20", "Fault"), ("Found_Date", "d", "Found on"), ("SKU", "c13", "SKU"), ("Lot_Number", "c24", "Lot"),
+        ("Qty_Affected", "qty", "How many"), ("Kind_Name", "c40", "Kind"), ("Description", "c60", "What is wrong"), ("Name", "c60", "Found by"), ("Says", "c20", "Decided"), ("Decided_Date", "d", "On"), ("By_Name", "c60", "By"), ("Qty_Scrapped", "qty", "Scrapped"),
+        ("Books_Value", "money", "Lost, in the books"), ("To_Follow", "n", "Follow-ups")],
+        "SELECT f.Fault_ID, f.Item_ID, f.Lot_ID, f.Fault_Kind_ID, f.Test_ID, f.Fault_Number, f.Found_Date, i.SKU, COALESCE(l.Lot_Number, '') AS Lot_Number, f.Qty_Affected, k.Kind_Name, f.Description, e.First_Name || ' ' || e.Last_Name AS Name, " + _DECIDED + " AS Says, f.Decided_Date, "
+        "COALESCE(b.First_Name || ' ' || b.Last_Name, '') AS By_Name, f.Qty_Scrapped, f.Books_Value, COALESCE(w.N, 0) AS To_Follow FROM CASCADE_Faults f JOIN CASCADE_Items i ON i.Item_ID = f.Item_ID JOIN CASCADE_Fault_Kinds k ON k.Fault_Kind_ID = f.Fault_Kind_ID "
+        "JOIN CASCADE_Employees e ON e.Employee_ID = f.Employee_ID LEFT JOIN CASCADE_Employees b ON b.Employee_ID = f.By_Employee_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = f.Lot_ID "
+        "LEFT JOIN (SELECT Fault_ID, COUNT(*) AS N FROM CASCADE_Follow_Ups GROUP BY Fault_ID) w ON w.Fault_ID = f.Fault_ID ORDER BY Fault_ID DESC"),
+    "v_Follow_Ups": ("What is done so that a fault does not come again, and whether it did", [
+        ("Follow_Up_ID", "key", "Follow-up ID"), ("Fault_ID", "key", "Fault ID"), ("Fault_Number", "c20", "After fault"), ("SKU", "c13", "SKU"), ("What_To_Do", "c60", "What is done"), ("Name", "c60", "By whom"), ("Due_Date", "d", "Due"), ("Done_Date", "d", "Done on"), ("Helped", "c40", "Did it help")],
+        "SELECT w.Follow_Up_ID, w.Fault_ID, f.Fault_Number, i.SKU, w.What_To_Do, e.First_Name || ' ' || e.Last_Name AS Name, w.Due_Date, w.Done_Date, CASE WHEN w.Done_Date = '' OR w.Done_Date IS NULL THEN 'not done yet' WHEN COALESCE(a.N, 0) > 0 THEN 'No, it came again' ELSE 'It did not come again so far' END AS Helped "
+        "FROM CASCADE_Follow_Ups w JOIN CASCADE_Faults f ON f.Fault_ID = w.Fault_ID JOIN CASCADE_Items i ON i.Item_ID = f.Item_ID JOIN CASCADE_Employees e ON e.Employee_ID = w.Employee_ID "
+        "LEFT JOIN (SELECT x.Follow_Up_ID, COUNT(*) AS N FROM CASCADE_Follow_Ups x JOIN CASCADE_Faults o ON o.Fault_ID = x.Fault_ID JOIN CASCADE_Faults g ON g.Item_ID = o.Item_ID WHERE g.Fault_Kind_ID = o.Fault_Kind_ID AND g.Test_ID = o.Test_ID AND x.Done_Date > '' AND g.Found_Date > x.Done_Date GROUP BY x.Follow_Up_ID) a "
+        "ON a.Follow_Up_ID = w.Follow_Up_ID ORDER BY Follow_Up_ID DESC"),
+    "v_To_Test": ("Lots that wait for a test, the oldest first", [
+        ("Lot_ID", "key", "Lot ID"), ("Test_ID", "key", "Test ID"), ("Lot_Number", "c24", "Lot"), ("SKU", "c13", "SKU"), ("Description", "c28", "Description"), ("Made_Date", "d", "Here since"), ("Qty_Here", "qty", "How many"), ("Test_Name", "c40", "Has to pass"), ("Min_Value", "meas", "Least"), ("Max_Value", "meas", "Most"), ("UOM", "c10", "Unit")],
+        "SELECT l.Lot_ID, t.Test_ID, l.Lot_Number, i.SKU, i.Description, l.Made_Date, p.Q AS Qty_Here, t.Test_Name, t.Min_Value, t.Max_Value, t.UOM FROM CASCADE_Lots l JOIN CASCADE_Items i ON i.Item_ID = l.Item_ID "
+        "JOIN (SELECT Lot_ID, SUM(Qty_Here) AS Q FROM CASCADE_Stock_Places GROUP BY Lot_ID) p ON p.Lot_ID = l.Lot_ID JOIN (SELECT Lot_ID, MIN(What) AS W FROM CASCADE_Stock_Trail WHERE What IN ('MADE', 'CAME IN') GROUP BY Lot_ID) c ON c.Lot_ID = l.Lot_ID "
+        "JOIN CASCADE_Quality_Tests t ON t.Item_ID = l.Item_ID LEFT JOIN (SELECT Lot_ID, Test_ID, COUNT(*) AS N FROM CASCADE_Quality_Results WHERE Counts = 1 AND Lot_ID > 0 GROUP BY Lot_ID, Test_ID) r ON r.Lot_ID = l.Lot_ID AND r.Test_ID = t.Test_ID "
+        "LEFT JOIN (SELECT Lot_ID, COUNT(*) AS N FROM CASCADE_Faults WHERE Status = 'OPEN' AND Lot_ID > 0 AND Warehouse_ID = 0 GROUP BY Lot_ID) f ON f.Lot_ID = l.Lot_ID "
+        "WHERE l.Status = 'TEST' AND p.Q > 0 AND t.Must_Pass = 1 AND t.Test_Type = CASE WHEN c.W = 'MADE' THEN 'FINAL' ELSE 'INCOMING' END AND COALESCE(r.N, 0) = 0 AND COALESCE(f.N, 0) = 0 ORDER BY Made_Date, Lot_Number"),
+    "v_Vendor_Quality": ("How good the goods are that each vendor sends", [
+        ("Vendor_Name", "c40", "Vendor"), ("Came", "qty", "Came"), ("Rejected", "qty", "Rejected at the door"), ("Sent_Back", "qty", "Sent back later"), ("Faults", "n", "Faults in their lots"), ("Bad_Pct", "pct", "% not good")],
+        "SELECT v.Vendor_Name, r.Q AS Came, r.J AS Rejected, COALESCE(b.Q, 0) AS Sent_Back, COALESCE(f.N, 0) AS Faults, (r.J + COALESCE(b.Q, 0)) * 100 / r.Q AS Bad_Pct FROM CASCADE_Vendors v "
+        "JOIN (SELECT o.Vendor_ID, SUM(c.Qty_Received) AS Q, SUM(c.Qty_Rejected) AS J FROM CASCADE_Receiving c JOIN CASCADE_Purchase_Orders o ON o.PO_ID = c.PO_ID GROUP BY o.Vendor_ID) r ON r.Vendor_ID = v.Vendor_ID "
+        "LEFT JOIN (SELECT Vendor_ID, SUM(Qty_Returned) AS Q FROM CASCADE_Vendor_Returns WHERE From_Shelf = 1 GROUP BY Vendor_ID) b ON b.Vendor_ID = v.Vendor_ID "
+        "LEFT JOIN (SELECT o.Vendor_ID, COUNT(*) AS N FROM CASCADE_Faults x JOIN CASCADE_Stock_Trail t ON t.Lot_ID = x.Lot_ID JOIN CASCADE_Purchase_Orders o ON o.PO_ID = t.Reference_ID WHERE t.What = 'CAME IN' AND x.Lot_ID > 0 GROUP BY o.Vendor_ID) f ON f.Vendor_ID = v.Vendor_ID "
+        "WHERE r.Q > 0 ORDER BY Bad_Pct DESC, Vendor_Name"),
     "v_Role_Rights": ("What each role may do, and up to how much at once", [
         ("Role_ID", "key", "Role ID"), ("Right_ID", "key", "Right ID"), ("Role_Name", "c40", "Role"), ("Right_Name", "c40", "May"), ("Up_To", "c20", "Up to"), ("Covers", "c72", "What that is")],
         "SELECT x.Role_ID, x.Right_ID, r.Role_Name, g.Right_Name, " + _UP_TO + " AS Up_To, g.Covers FROM CASCADE_Role_Rights x JOIN CASCADE_Roles r ON r.Role_ID = x.Role_ID JOIN CASCADE_Rights g ON g.Right_ID = x.Right_ID ORDER BY Role_ID, Right_ID"),
@@ -853,9 +909,18 @@ VIEWS.update({
 })
 SHOWN_AS = {"Bank_Transactions": "v_Bank_Lines", **{t: "v_" + t for t in ("Supply_Plans", "Planned_Orders", "PO_Lines", "SO_Lines", "Request_Lines", "WO_Materials", "WO_Operations",
                                    "Lots", "Stock_Places", "Count_Lines", "Stock_Trail", "Payroll_Runs", "Pay_Lines", "Shop_Schedule", "People_Shifts", "Training_Records", "Companies", "Exchange_Rates",
-                                   "Returns", "Return_Lines", "Customer_Credits", "Vendor_Returns", "Vendor_Credits", "Credit_Uses", "Receipts", "Tax_Lines", "Quotes", "Quote_Lines", "Invoice_Lines", "Role_Rights", "Person_Roles", "Kept_Apart", "Step_Log")}}      # a table whose lists are shown through a view
+                                   "Returns", "Return_Lines", "Customer_Credits", "Vendor_Returns", "Vendor_Credits", "Credit_Uses", "Receipts", "Tax_Lines", "Quotes", "Quote_Lines", "Invoice_Lines", "Role_Rights", "Person_Roles", "Kept_Apart", "Step_Log",
+                                   "Quality_Tests", "Quality_Results", "Faults", "Follow_Ups")}}      # a table whose lists are shown through a view
 # What a box on an input form offers: the first column is the value, the others are what is read.
 CHOICES = {
+    "C_Tests": "SELECT CAST(t.Test_ID AS INT) AS Test_ID, i.SKU, t.Test_Name, CAST(CAST(t.Min_Value AS DECIMAL(12,2)) AS VARCHAR(20)) || ' to ' || CAST(CAST(t.Max_Value AS DECIMAL(12,2)) AS VARCHAR(20)) || ' ' || t.UOM AS Good FROM CASCADE_Quality_Tests t JOIN CASCADE_Items i ON i.Item_ID = t.Item_ID ORDER BY SKU, Test_ID",
+    "C_Test_Types": "SELECT 'INCOMING' AS Code, 'when they come in' AS Says FROM CASCADE_Companies WHERE Company_ID = 1 UNION SELECT 'FINAL' AS Code, 'when they are made' AS Says FROM CASCADE_Companies WHERE Company_ID = 1 UNION SELECT 'AUDIT' AS Code, 'now and then' AS Says FROM CASCADE_Companies WHERE Company_ID = 1",
+    "C_Decisions": " UNION ".join(f"SELECT '{code}' AS Code, '{says}' AS Says FROM CASCADE_Companies WHERE Company_ID = 1" for code, says in (
+        ("USE", "they can be used as they are"), ("SCRAP", "throw them away, or some of them"), ("BACK", "they go back to the vendor"), ("TEST", "test the lot again"), ("NONE", "none are here"))),
+    "C_Fault_Kinds": "SELECT CAST(Fault_Kind_ID AS INT) AS Fault_Kind_ID, Kind_Name FROM CASCADE_Fault_Kinds WHERE Active = 1 AND Kind_Code NOT IN ('TEST', 'RETURNED') ORDER BY Fault_Kind_ID",
+    "C_Open_Faults": "SELECT CAST(f.Fault_ID AS INT) AS Fault_ID, f.Fault_Number, i.SKU, COALESCE(l.Lot_Number, '') AS Lot_Number, f.Description FROM CASCADE_Faults f JOIN CASCADE_Items i ON i.Item_ID = f.Item_ID LEFT JOIN CASCADE_Lots l ON l.Lot_ID = f.Lot_ID WHERE f.Status = 'OPEN' ORDER BY Fault_ID",
+    "C_Faults": "SELECT CAST(f.Fault_ID AS INT) AS Fault_ID, f.Fault_Number, i.SKU, f.Description FROM CASCADE_Faults f JOIN CASCADE_Items i ON i.Item_ID = f.Item_ID ORDER BY Fault_ID DESC",
+    "C_Follow_Ups": "SELECT CAST(w.Follow_Up_ID AS INT) AS Follow_Up_ID, f.Fault_Number, w.What_To_Do, w.Due_Date FROM CASCADE_Follow_Ups w JOIN CASCADE_Faults f ON f.Fault_ID = w.Fault_ID WHERE w.Done_Date = '' OR w.Done_Date IS NULL ORDER BY Due_Date, Follow_Up_ID",
     "C_Roles": "SELECT CAST(Role_ID AS INT) AS Role_ID, Role_Name FROM CASCADE_Roles ORDER BY Role_ID",
     "C_Rights": "SELECT CAST(Right_ID AS INT) AS Right_ID, Right_Name, Covers FROM CASCADE_Rights ORDER BY Right_ID",
     "C_Held": "SELECT CAST(p.Person_Role_ID AS INT) AS Person_Role_ID, e.First_Name || ' ' || e.Last_Name AS Name, r.Role_Name, CASE WHEN p.For_Employee_ID > 0 THEN 'standing in until ' || p.To_Date ELSE '' END AS Until FROM CASCADE_Person_Roles p "
@@ -965,6 +1030,21 @@ CHOICES = {
 # The input forms. A form: (title, its button, the button that opens it, what it does, on which masters' tabs,
 # [(field, caption, kind, choices, take, preset, needed, help)]). work.py beside them does the step.
 FORMS = {
+    "TESTPLAN": ("Say what is tested", "Save it", "Add or change a test", "What is measured, and the least and the most that is good. When each lot has to pass it, goods that come in or are made wait for it.", ["Quality_Tests"], [
+        ("TEST", "Change this test", "choice", "C_Tests", "Test_ID", "", "", "Leave it empty for a new one"), ("ITEM", "Or a new one of", "choice", "C_Goods", "", "", "", ""), ("NAME", "Its name", "text", "", "", "", "", ""), ("WHEN", "When", "choice", "C_Test_Types", "", "", "", ""),
+        ("LEAST", "Least", "number", "", "", "", "", "For yes or no: from 1 to 1"), ("MOST", "Most", "number", "", "", "", "", ""), ("UNIT", "Measured in", "text", "", "", "", "", "MM, or leave it empty"), ("MUST", "Each lot has to pass it", "check", "", "", "", "", "Nothing of a lot leaves before")]),
+    "TESTED": ("Enter a test result", "Save it", "Enter a result", "Write down what you measured. The limits say whether it passed. A lot that passed all it has to can leave, and one that failed gets a fault.", ["v_To_Test", "Quality_Tests", "Lots"], [
+        ("TEST", "Test", "choice", "C_Tests", "Test_ID", "", "Y", ""), ("LOT", "Of lot", "choice", "C_Lots", "Lot_ID", "", "", "Leave it empty for a look now and then"), ("VALUE", "Measured", "number", "", "", "", "Y", "The worst, if you measured several"),
+        ("WHO", "Who tested", "choice", "C_People", "", "", "", "Leave it empty if it was you"), ("NOTE", "Note", "text", "", "", "", "", ""), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "FAULT": ("Something is wrong with goods", "Hold them", "Report a fault", "Anybody can do this. Nothing of the lot leaves until somebody else decides, and you see where the rest of it went.", ["Faults", "Items", "Lots"], [
+        ("LOT", "Lot", "choice", "C_Lots", "Lot_ID", "", "", "All of it is held"), ("ITEM", "Or goods without a lot", "choice", "C_Goods", "Item_ID", "", "", ""), ("HELD", "Only those in the quality hold", "check", "", "", "", "", ""), ("QTY", "How many", "number", "", "", "", "", "Leave it empty for all"),
+        ("KIND", "Kind", "choice", "C_Fault_Kinds", "", "", "Y", ""), ("WHAT", "What is wrong", "text", "", "", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "DECIDE": ("Decide about a fault", "Decide", "Decide", "Not by who found it. Good ones can leave, and scrap is posted at standard cost. Goods that were in the quality hold go to the main warehouse when they are good.", ["Faults"], [
+        ("FAULT", "Fault", "choice", "C_Open_Faults", "Fault_ID", "", "Y", ""), ("WHAT", "What happens", "choice", "C_Decisions", "", "", "Y", ""), ("QTY", "Scrap how many", "number", "", "", "", "", "Leave it empty for all. The others are good then"), ("DAY", "Day", "date", "", "", "", "Y", "")]),
+    "FOLLOW": ("So that it does not happen again", "Save it", "Add a follow-up", "What somebody does, and by when. It waits for them in \"What waits for me\".", ["Faults", "Follow_Ups"], [
+        ("FAULT", "After fault", "choice", "C_Faults", "Fault_ID", "", "Y", ""), ("WHAT", "What is done", "text", "", "", "", "Y", ""), ("WHO", "By whom", "choice", "C_People", "", "", "Y", ""), ("DUE", "Done by", "date", "", "", "", "Y", ""), ("DAY", "Today", "date", "", "", "", "Y", "")]),
+    "FOLLOWED": ("A follow-up is done", "It is done", "It is done", "If the same fault comes again after this day, the list says that it did not help.", ["Follow_Ups"], [
+        ("FOLLOWUP", "What", "choice", "C_Follow_Ups", "Follow_Up_ID", "", "Y", ""), ("DAY", "Day", "date", "", "", "", "Y", "")]),
     "QUOTE": ("Write a quote", "Write it", "Write a quote", "An offer at the customer's best price, or at yours, and a page to print. It says what is left for us, and posts nothing.", ["Quotes", "Customers"], [
         ("CUSTOMER", "Customer", "choice", "C_Customers", "Customer_ID", "", "", "Leave it empty when this takes the place of another quote"),
         ("PART1", "What", "choice", "C_Sold", "", "", "", ""), ("QTY1", "How many", "number", "", "", "", "", ""), ("PRICE1", "At", "number", "", "", "", "", "For one, in the customer's money. Leave it empty for our lists' price"),
@@ -1198,12 +1278,13 @@ FORMS = {
     "ROLE": ("Add a role", "Add it", "Add a role", "A name first. Then say what it may do.", ["Roles"], [
         ("CODE", "Short name", "text", "", "", "", "Y", "At most 12 letters"), ("NAME", "Name", "text", "", "", "", "Y", "Such as: Buys office supplies")]),
     "LIMIT": ("Change what a role may do", "Change it", "Change a limit", "Gives a role a right or takes it away, and says up to how much. Everybody with the role has it at once.", ["Roles", "Rights"], [
-        ("ROLE", "Role", "choice", "C_Roles", "Role_ID", "", "Y", ""), ("RIGHT", "May", "choice", "C_Rights", "Right_ID", "", "Y", ""), ("AMOUNT", "Up to", "number", "", "", "", "", "At once, in the first company's money. Only for the six with a limit"),
+        ("ROLE", "Role", "choice", "C_Roles", "Role_ID", "", "Y", ""), ("RIGHT", "May", "choice", "C_Rights", "Right_ID", "", "Y", ""), ("AMOUNT", "Up to", "number", "", "", "", "", "At once, in the first company's money. Only for the seven with a limit"),
         ("FREE", "Without a limit", "check", "", "", "", "", ""), ("AWAY", "Not any more", "check", "", "", "", "", "")]),
 }
 
 MENUS = [("Sa&les", ["QUOTE", "QUOTEYES", "QUOTENO", "SELL", "SHIP", "BILL", "PRINT", "PAID", "PAIDMANY", "KEPT", "AGREE", "BACK", "CREDIT", "USECREDIT"]), ("&Purchasing", ["REQUEST", "APPROVE", "RECEIVE", "INVOICE", "PAY", "PAYMANY", "SENDBACK", "VCREDIT", "VUSE"]), ("&Supply chain", ["PLAN", "ORDER", "SEND", "ARRIVED"]), ("P&roduction", ["RUN", "PARTS", "WORKED", "MADE"]),
          ("Ma&terial management", ["COUNT", "COUNTED", "FINISH", "ADJUST", "PUTAWAY", "MOVE", "HOLD"]),
+         ("&Quality", ["TESTED", "FAULT", "DECIDE", "FOLLOW", "FOLLOWED", "TESTPLAN"]),
          ("H&uman resources", ["HIRE", "CHANGE", "TIMEOFF", "HOURS", "TIMEOK", "LEFT"]), ("Pa&yroll", ["PAYWORK", "HOURSOUT", "RESULTS", "PAYDAY", "PAYTAX", "SLIP"]), ("Schedul&ing", ["CALENDAR", "JOBS", "MOVEJOB", "SHIFTS", "OFFSHIFT", "COPYWEEK", "TRAINED"]),
          ("&Company setup", ["COMPANY", "SITE", "STORE", "RATE", "RATES", "MONEY"]),
          ("Ba&nk and sales tax", ["STATEMENT", "MATCHALL", "BANKLINE", "BYHAND", "UNMATCH", "BANKDONE", "TAXED", "COLLECT", "TAXRATE", "TAXOVER"]),
@@ -1220,7 +1301,7 @@ MODULES = [
         ("Purchase_Orders", ["PO_Lines", "Receiving", "AP_Invoices", "Request_Lines", "Vendor_Returns", "Vendor_Credits"]), ("AP_Invoices", ["AP_Payments", "Credit_Uses"]), ("Vendor_Returns", []), ("Vendor_Credits", ["Credit_Uses"])]),
     ("MATERIALS", "Material management", "Items, warehouses, bins, lots and stock counts", [
         ("Items", ["Stock_Levels", "Inventory_Movements", "SO_Lines", "PO_Lines", "Vendor_Items", "Lots", "Stock_Places", "Stock_Trail"]),
-        ("Warehouses", ["Stock_Levels", "Inventory_Movements", "Bins"]), ("Bins", ["Stock_Places"]), ("Lots", ["Stock_Places", "Stock_Trail", "Serial_Numbers"]),
+        ("Warehouses", ["Stock_Levels", "Inventory_Movements", "Bins"]), ("Bins", ["Stock_Places"]), ("Lots", ["Stock_Places", "Stock_Trail", "Quality_Results", "Faults", "Serial_Numbers"]),
         ("Stock_Counts", ["Count_Lines"]), ("Stock_Reasons", ["Stock_Trail"])]),
     ("SUPPLY", "Supply chain", "Forecasts, supply plans, transfers between warehouses and freight", [
         ("Forecasts", ["Forecast_Lines", "Supply_Plans"]), ("Supply_Plans", ["Planned_Orders"]),
@@ -1228,8 +1309,8 @@ MODULES = [
     ("PRODUCTION", "Production", "Bills of material, work centers, work orders and the shop's schedule", [
         ("BOM_Headers", ["BOM_Details", "Work_Orders"]), ("Work_Centers", ["Routings", "WO_Operations", "Time_Cards", "Shop_Schedule", "People_Shifts"]),
         ("Work_Orders", ["WO_Materials", "WO_Operations", "Time_Cards", "Shop_Schedule"]), ("Engineering_Changes", [])]),
-    ("QUALITY", "Quality", "Tests, results, and what is done when something is wrong", [
-        ("Quality_Tests", ["Quality_Results"]), ("Nonconformances", ["Corrective_Actions"])]),
+    ("QUALITY", "Quality", "Tests, goods that wait for one, faults, and what is done about them", [
+        ("Faults", ["Follow_Ups"]), ("Quality_Tests", ["Quality_Results", "Faults"]), ("Follow_Ups", []), ("Fault_Kinds", ["Faults"])]),
     ("MAINTENANCE", "Maintenance", "Machines, the service they need and repairs", [
         ("Equipment", ["Maintenance_Plans", "Maintenance_Jobs"])]),
     ("HR", "Human resources (HR)", "Departments, people, shifts, hours, time off and training", [
@@ -1251,7 +1332,7 @@ MODULES = [
         ("Roles", ["Role_Rights", "Person_Roles"]), ("Rights", ["Role_Rights"]), ("Kept_Apart", []), ("Step_Log", [])]),
 ]
 # A tab that shows a view of several tables, before the other tabs of its module: {module: [(screen id, caption, view)]}
-VIEW_TABS = {"SCHEDULE": [("CAL_DAYS", "Calendar, by day", "v_Calendar_Days")]}
+VIEW_TABS = {"SCHEDULE": [("CAL_DAYS", "Calendar, by day", "v_Calendar_Days")], "QUALITY": [("TO_TEST", "To be tested", "v_To_Test")]}
 HOME = ("MODULES", "Modules", "Every module: what it does and how far it is")
 STUB = {t: (code, what, fields) for t, code, what, fields in STUBS}     # every table of V2's own, built or not
 EMPTY = [t for t in STUB if t not in ROWS]
@@ -1429,6 +1510,7 @@ def screens_csv():
         erp_pages.Report("QUOTE_ENDS", "What became of our quotes", v1.alias("v_Quote_Results"), "v_Quote_Results"),
         erp_pages.Report("OPEN_RETURNS", "Returns and credits to finish", v1.alias("v_Open_Returns"), "v_Open_Returns"),
         erp_pages.Report("WHY_BACK", "Why goods come back", v1.alias("v_Why_It_Came_Back"), "v_Why_It_Came_Back"),
+        erp_pages.Report("VEND_QUAL", "How good vendors' goods are", v1.alias("v_Vendor_Quality"), "v_Vendor_Quality"),
         erp_pages.Report("RUNS", "Production runs", v1.alias("v_Production_Runs"), "v_Production_Runs"),
         erp_pages.Report("HOURS_PAY", "Hours, jobs and pay", v1.alias("v_Hours_And_Pay"), "v_Hours_And_Pay"),
         erp_pages.Report("OT_LAW", "Overtime by law", v1.alias("v_Overtime_By_Law"), "v_Overtime_By_Law"),

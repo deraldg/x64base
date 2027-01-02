@@ -181,35 +181,6 @@ class Shop(Seller):
         return [*said, "This step is done" if done else f"{pieces(left - good - bad)} still to come out of it", "The time card still has to be approved"]
 
     # ---- what it made
-    def batch(self, step, post, job, order, there, good, day):
-        """What a run made is a lot with the run's own number, so a lot of parts can be followed through it to the customer. The lot's key is given when it is
-        saved. So it is saved first, as DRAFT, and gets its Status in the same commit as the goods. Refused after that, the DRAFT is taken away again."""
-        if not good:
-            return post()
-        found, new, row = self.ask(f"SELECT Lot_ID FROM CASCADE_Lots WHERE Lot_Number = '{job['no']}' AND Item_ID = {job['item']} AND Status <> 'DRAFT'"), 0, dict(Lot_Number=job["no"], Item_ID=job["item"], Made_Date=str(day), Status="DRAFT")
-        if found:
-            lot = whole(found[0][0])
-        elif self.data.only_try:
-            self.data._transaction(self.rows("Lots", [row]), "ROLLBACK")
-            lot = 1                         # the rehearsal, with any key
-        else:
-            self.data.write(self.rows("Lots", [row]))
-            lot = new = whole(self.ask(f"SELECT MAX(Lot_ID) FROM CASCADE_Lots WHERE Lot_Number = '{job['no']}' AND Status = 'DRAFT'")[0][0])
-            step.change("Lots", "Lot_ID", lot, Status=("DRAFT", "GOOD"))
-        at = dict(item=job["item"], wh=there, bin=None, lot=lot)
-        if old := [p for p in self.places_of(f"WHERE p.Lot_ID = {lot} AND p.Warehouse_ID = {there}") if p["bin"] is None]:
-            step.change("Stock_Places", "Place_ID", old[0]["id"], Qty_Here=(old[0]["qty"], round(old[0]["qty"] + good, 6)))
-        else:
-            step.add("Stock_Places", Item_ID=job["item"], Warehouse_ID=there, Lot_ID=lot, Qty_Here=good)
-        step.add("Stock_Trail", **{k: v for k, v in self.track(at, good, job["cost"], day, "MADE", "WO", order).items() if v is not None})
-        try:
-            return post()
-        except Refused:
-            if new:
-                self.data.write([(f"DELETE FROM CASCADE_Lots WHERE Lot_ID = {new} AND Status = 'DRAFT'", 1)])
-                self.data.wrote = False
-            raise
-
     def made(self, order, good=None, bad=None, warehouse=None, day=None):
         job, parts, steps, places = self.job(order), self.parts(order), self.steps_of(order), self.places(warehouse)
         no, done = job["no"], job["good"] + job["bad"]
@@ -251,6 +222,8 @@ class Shop(Seller):
         used = round(self.in_process(job, parts, done) - self.in_process(job, parts, now), 2)
         shelf, scrap = round(good * job["cost"], 2), round(bad * job["cost"], 2)
         amounts = [("STOCK", shelf), ("SCRAP", scrap), ("PROCESS", -used), ("WORK", round(used - shelf - scrap, 2))]
-        books = self.batch(step, lambda: self.post_all(step, day, "MANUFACTURING", "WF", f"Made on {no}", amounts), job, order, there, good, day)
-        return [f"{no}: {good:g} of {job['sku']} on the shelf of {places[there][1]}" + (f", lot {no}" if good else ""), *([f"{bad:g} scrapped"] if bad else []),
+        # what a run made is a lot with the run's own number, so a lot of parts can be followed through it to the customer
+        post = lambda: self.post_all(step, day, "MANUFACTURING", "WF", f"Made on {no}", amounts)  # noqa: E731
+        books, lot, tests = self.in_a_lot(step, post, job["item"], there, good, job["cost"], day, no, "FINAL", "MADE", "WO", order) if good else (post(), "", [])
+        return [f"{no}: {good:g} of {job['sku']} on the shelf of {places[there][1]}" + (f", lot {lot}" if good else ""), *self.waits_for(lot, tests), *([f"{bad:g} scrapped"] if bad else []),
                 "The work order is completed" if whole_order else f"{pieces(job['qty'] - now)} still to be made", *books]

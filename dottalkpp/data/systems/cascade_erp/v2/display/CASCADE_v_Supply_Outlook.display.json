@@ -30,7 +30,7 @@
    "length": 20,
    "decimals": 6,
    "display": {
-    "caption": "On hand, not on hold",
+    "caption": "On hand, and may leave",
     "domain": "QTY"
    }
   },

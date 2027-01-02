@@ -1,0 +1,8 @@
+form=TESTED
+try=0
+dbf=/home/user/x64base/dottalkpp/data/systems/cascade_erp/v2/data/dbf
+lmdb=/home/user/x64base/dottalkpp/data/systems/cascade_erp/v2/data
+LOT=1
+TEST=1
+VALUE=52.08
+DAY=2026-04-13
