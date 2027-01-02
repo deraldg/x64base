@@ -472,7 +472,7 @@ int main() {
 
     // A value that cannot be used: damaged, for no field, or a NULL where none is
     // allowed. The row is written whole or not at all, and the log is not thrown away.
-    for (const std::string& bad : std::vector<std::string>{" 1:5Z", " 9:59", " 1:~", " 1:59 2:3Z", " 1:59 9:59"}) {
+    for (const std::string& bad : std::vector<std::string>{" 1:5Z", " 9:59", " 1:~", " 1:59 2:3Z", " 1:59 9:59", " 1x:59", " 1:59 2x:39", " +1:59"}) {
         Table t = three();
         t.log("TBJ6 T\nU 2 1 S" + bad + "\n" + change(3, "Z") + before(t, 2) + before(t, 3) + "C 2\n");
         t.recover();
@@ -530,7 +530,71 @@ int main() {
         check("the same after USE", false);
         spew(t.dbf.string() + ".tbj2", "TBJ1 T\n" + change(1, "X") + "C 1\n");
         check("the second writer's log", true);
+        fs::remove(t.dbf.string() + ".tbj2");
+        fs::remove(t.dbf.string() + ".tbj");
+
+        // USE beside a program in COMMIT judges nothing: if that program dies
+        // now, its log refuses as any other. A COMMIT that ended unfinished says so.
+        const std::string lock = t.dbf.string() + ".tbj.lock";
+        auto other = xbase::locks::new_owner("other");
+        t.log(changes(t));
+        (void)xbase::locks::try_lock_path(lock, other);
+        check("another program in COMMIT", false);
+        t.recover();
+        check("the same after USE", false);
+        (void)xbase::locks::unlock_path(lock, other);
+        check("it died after that USE", true);
+        other.member = "journal.unfinished";
+        (void)xbase::locks::try_lock_path(lock, other);
+        check("another program's unfinished COMMIT", true);
+        t.recover();
+        check("the same after USE there", true);
+        (void)xbase::locks::unlock_path(lock, other);
+
+        // A row somebody holds: this USE did not settle the log, so it refuses on.
+        (void)xbase::locks::try_lock_path(t.dbf.string() + ".lock.2", other);
+        t.recover();
+        check("a USE that had to leave a held row", true);
+        (void)xbase::locks::unlock_path(t.dbf.string() + ".lock.2", other);
+        t.recover();
+        check("the USE that wrote it", false);
+
+        // This program's own unfinished COMMIT: only that COMMIT goes on.
+        namespace tt = dottalk::table;
+        tt::set_enabled(3, true);
+        tt::set_persistence_mode(3, tt::BufferPersistenceMode::RamJournal);
+        (void)tt::journal_note_buffer_on(3, t.dbf.string());
+        tt::ChangeEntry e;
+        e.recno = 2; e.dirty_flags = tt::CHANGE_UPDATE; e.priority = 1; e.new_values[1] = "Q";
+        (void)tt::journal_note_change(3, e);
+        (void)tt::journal_begin_commit(3);
+        check("this program in COMMIT", false);
+        tt::journal_note_unfinished(3, true);
+        check("its unfinished COMMIT", true);
+        {
+            const tt::CommittingScope again({3});
+            check("the same COMMIT again", false);
+        }
+        check("and after it", true);
+        tt::journal_note_unfinished(3, false);
+        check("nothing of it unprotected any more", false);
+        tt::journal_leave_to_recovery(3);
+        check("left to recovery", true);
+        t.recover();
+        check("and recovered", false);
         a.close();
+    }
+    {   // Half a W names too few rows: it is no W. A damaged one neither.
+        for (const std::string& w : std::vector<std::string>{"W 2 ", "W 2 x3\n"}) {
+            Table t = three();
+            t.log(changes(t) + w);
+            t.recover();
+            expect("a log that ends in a damaged W", t, {"X", "Y", "Z"});
+        }
+        Table t = three();
+        t.log(changes(t) + "W 2 3\n");
+        t.recover();
+        expect("a whole W", t, {"seed", "Y", "Z"});
     }
 
     // Controls.
@@ -557,6 +621,6 @@ int main() {
     std::error_code ec;
     fs::remove_all(dir, ec);
     std::cout << g_cases << " cases, " << g_failures << " failed\n";
-    if (g_cases != 93) { std::cout << "FAIL: 93 cases were expected\n"; return 1; }
+    if (g_cases != 116) { std::cout << "FAIL: 116 cases were expected\n"; return 1; }
     return g_failures == 0 ? 0 : 1;
 }

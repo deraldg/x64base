@@ -1361,8 +1361,9 @@ static bool note_insert_base(const AreaCommitContext& ctx, std::uint64_t ahead =
     return dottalk::table::journal_note_insert_base(ctx.area0, rows + ahead);
 }
 
-static CommitResult commit_apply_area(AreaCommitContext& ctx)
+static CommitResult apply_area(AreaCommitContext& ctx, bool& covered)
 {
+    covered = false;
     xbase::DbArea& A     = *ctx.A;
     const int      area0 = ctx.area0;
     const bool     talk  = ctx.talk;
@@ -1507,6 +1508,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         after_gap = true;
         take_update_fence(ctx);
         if (!ctx.insert_lock->ready) {
+            covered = true;   // by the K just written
             dottalk::table::set_dirty(area0, true);
             commit_msg("COMMIT", dottalk::helpdata::MessageId::CommitPaused,
                 {{"chunk", std::to_string(dottalk::table::journal_chunks_done(area0))}, {"detail", ctx.insert_lock->error.empty() ? "" : " (" + ctx.insert_lock->error + ")"}, {"left", std::to_string(tb.record_count())}});
@@ -1536,7 +1538,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         // The rows that did land are in the table for good: recovery must not
         // write them again over what anybody changes from now on.
         if (std::string why; dottalk::table::is_persistent_enabled(area0) && commit_sync_rows(A, why))
-            (void)dottalk::table::journal_note_waiting(area0);
+            covered = dottalk::table::journal_note_waiting(area0) && landed.rows.empty();   // a W is not for new rows
         // Keep dirty/stale; buffer still contains remaining failed recnos.
         dottalk::table::set_dirty(area0, true);
         if (talk) {
@@ -1561,6 +1563,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
             if (maintain_index) { im->abortBulkWrite(); dottalk::table::set_stale(area0, true); }
 #endif
             tb.changes = pending_before;
+            covered = landed.rows.empty();   // every changed row waits, locked, again
             dottalk::table::set_dirty(area0, true);
             commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitMemoFlushFailedText,
@@ -1578,6 +1581,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         if (maintain_index) { im->abortBulkWrite(); dottalk::table::set_stale(area0, true); }
 #endif
         tb.changes = pending_before;
+        covered = landed.rows.empty();   // every changed row waits, locked, again
         dottalk::table::set_dirty(area0, true);
         commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitIndexFinalizeFailedText);
@@ -1592,6 +1596,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         if (!im->commitBulkWrite(&cerr)) {
             dottalk::table::set_stale(area0, true);
             tb.changes = pending_before;
+            covered = landed.rows.empty();   // every changed row waits, locked, again
             dottalk::table::set_dirty(area0, true);
             commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitIndexFinalizeFailedText);
@@ -1615,6 +1620,7 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         if (test_point_armed("fail-index-save") || !im->saveIndex(&serr)) {
             dottalk::table::set_stale(area0, true);
             tb.changes = pending_before;
+            covered = landed.rows.empty();   // every changed row waits, locked, again
             dottalk::table::set_dirty(area0, true);
             commit_msg(
                 "COMMIT", dottalk::helpdata::MessageId::CommitIndexFinalizeFailedText);
@@ -1713,11 +1719,13 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     // false when the durable journal cannot record/finalize the commit.
     if (dbf_durable && !dottalk::table::journal_note_commit(area0)) {
         tb.changes = pending_before;
+        covered = landed.rows.empty();   // every changed row waits, locked, again
         dottalk::table::set_dirty(area0, true);
         commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitJournalFinalizeFailedText);
         return {CommitStatus::FinalizeFailure, applied_ok, 1};
     }
+    if (!dbf_durable) dottalk::table::journal_leave_to_recovery(area0);
 
 #if DOTTALK_HAS_XINDEX
     // Invalidate CLI order/nav caches so ordered browsers/relations rebuild from
@@ -1740,6 +1748,17 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
         "COMMIT", dottalk::helpdata::MessageId::CommitCompleteText,
         {{"ok", std::to_string(applied_ok)}});
     return {CommitStatus::Complete, applied_ok, 0};
+}
+
+// The locks of the rows that landed go when the command ends. If the log would
+// still write such a row, it has to keep other programs out by itself.
+static CommitResult commit_apply_area(AreaCommitContext& ctx)
+{
+    bool covered = false;   // recovery leaves the rows that landed alone, or they are still locked
+    const CommitResult r = apply_area(ctx, covered);
+    if (r.status != CommitStatus::Complete)
+        dottalk::table::journal_note_unfinished(ctx.area0, !covered);
+    return r;
 }
 
 // The solo path, unchanged in behaviour and now expressed as the same three
@@ -1844,7 +1863,7 @@ static dottalk::fkeys::Verdict commit_foreign_keys(std::vector<AreaCommitContext
 // When a commit ends, however it ends, the records whose changes have left the
 // buffer are let go; the ones still waiting stay locked (AIF-162).
 struct RowLockSettle {
-    explicit RowLockSettle(std::vector<int> value) : slots(std::move(value)) {}
+    explicit RowLockSettle(std::vector<int> value) : slots(std::move(value)), committing(slots) {}
     ~RowLockSettle() {
         for (const int slot : slots) {
             try { dottalk::table::settle_row_locks(slot); } catch (...) {}
@@ -1853,6 +1872,7 @@ struct RowLockSettle {
     RowLockSettle(const RowLockSettle&) = delete;
     RowLockSettle& operator=(const RowLockSettle&) = delete;
     std::vector<int> slots;
+    dottalk::table::CommittingScope committing;
 };
 
 static CommitResult commit_one_area(xbase::DbArea& A,
