@@ -760,8 +760,7 @@ that gap:
   state, open questions), dated, and refreshed at each maintainer-session closeout.
 - It publishes on the **website's** cadence, independent of engine snapshots, so it is
   the freshest public state an outside agent can reach without local-drive access.
-- Source: `D:\dev\x64base-site/content/docs/labtalk/agent-sync.mdx` (until the
-  sandbox moves in there, edit the sandbox copy; see "New web work goes to the sandbox"). It is
+- Source: `D:\dev\x64base-site/content/docs/labtalk/agent-sync.mdx`. It is
   documentation only — no engine source, no build dependency — so it can be republished
   as often as state changes.
 - Precedence: the live Agent Sync page is fresher than this GitHub portal between
@@ -860,7 +859,7 @@ sandbox -> peer review or approval -> dev -> approval -> production
 | | Dev | Production |
 | --- | --- | --- |
 | Engine | `development` | `main`, by reviewed promotion through `C:\x64base` |
-| x64base.com | `sandbox/site-streamline` in `D:\dev\x64base-site-sandbox` until it moves into `D:\dev\x64base-site`, then that folder | `.\Publish-Site.ps1`, from `D:\dev\x64base-site` only |
+| x64base.com | `D:\dev\x64base-site` | `.\Publish-Site.ps1`, from `D:\dev\x64base-site` only |
 | dottalkpp.com | `D:\dev\dottalkpp-lean` | merge to `main` of `deraldg/dottalkpp` |
 
 Returned packages are reviewed and applied selectively in `D:\code\ccode`.
@@ -868,36 +867,17 @@ They are compiled and tested there first. Only proven, relevant files are
 promoted to `C:\x64base`, verified again in staged form, committed, and pushed.
 
 Website work is separate. When verified behavior changes public documentation,
-update and build the site in the sandbox (next paragraph) and commit it there
+update and build the site in `D:\dev\x64base-site` and commit it there
 with a reference to the supporting x64base source commit.
 
-**New web work goes to the sandbox (owner, 2026-12-30 PT: "i want to make sure
-all current web dev is going to the sandbox since it is going to be the new site
-and not waste time posting to the current site").** Until the sandbox has moved
-into `D:\dev\x64base-site` (AIF-214), base every change to x64base.com on the
-branch `sandbox/site-streamline` (`D:\dev\x64base-site-sandbox`, preview
-`npm run sandbox` on port 3010). The live site branch takes no new work unless
-the owner asks for it.
-
-**The sandbox takes the current site's place, then goes to production (owner,
-2026-12-30 PT: "sandbox, sandbox is moving to the primary spot of
-d:\dev\x64base-site", "after it is retired", "when all is good and we are
-satisfied, we move it to production"; and "is changes the current flow").**
-In order:
-
-1. **Now:** web work goes into the sandbox. It is never published from its own
-   folder.
-2. **The move:** the current site is backed up and retired, and the sandbox
-   becomes the main copy in `D:\dev\x64base-site`. This publishes nothing. From
-   then on that folder is dev again and new web work goes there.
-3. **Production:** only when the owner says the site is good and is satisfied with it.
-   The dev -> prod rule below governs that publish and every later one.
-
-Not decided yet, so ask the owner and do not guess: when the move happens, and
-how (one reviewed pull request from the sandbox into the site branch, or a swap
-of folder and branch). `Publish-Site.ps1` and the site's own publish check
-accept only the site branch in `D:\dev\x64base-site`; a swap would have to
-change both.
+**The redesigned site has moved in (2027-01-01 PT, AIF-214).** The redesign that
+was built on `sandbox/site-streamline` was merged into the site branch with PR
+1385, and `D:\dev\x64base-site` is the redesigned site. **All new web work goes
+there again**, by pull request into the site branch. `sandbox/site-streamline`
+and `D:\dev\x64base-site-sandbox` take no new work. Moving in published
+nothing: the redesign goes live only with the owner's go (owner, 2026-12-30 PT:
+"when all is good and we are satisfied, we move it to production"). Ask
+`https://x64base.com/artifacts/site-release.json` which commit is live.
 
 **Website dev -> prod (owner rule 2026-12-14: "dev->prod not the other way
 around").** The dev folder is `D:\dev\x64base-site` on its site branch (see
@@ -982,7 +962,7 @@ document that describes that state:
 | Branch, remote, or authority pointers | `AI_README.md` |
 | Lane status or work log | `docs/ai-friendly/AI_FRIENDLY_DASHBOARD_V1.md` |
 | A candidate's review status | `docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md` |
-| The outside-AI live current state (lane / decision / doctrine an external partner relies on) | `D:\dev\x64base-site/content/docs/labtalk/agent-sync.mdx` -- refresh its content + freshness date, transcribe any external-partner replies into the **Pseudo-Chat log** (and update the matching Open-question Status). Until the sandbox moves in there, edit the sandbox copy and publish nothing (see "New web work goes to the sandbox"); after that, republish the site with the owner's go |
+| The outside-AI live current state (lane / decision / doctrine an external partner relies on) | `D:\dev\x64base-site/content/docs/labtalk/agent-sync.mdx` -- refresh its content + freshness date, transcribe any external-partner replies into the **Pseudo-Chat log** (and update the matching Open-question Status). Then republish the site with the owner's go |
 
 The Agent Sync row above is what keeps the doc-only live portal honest: if a closeout
 changed something an outside AI (e.g. ChatGPT) depends on — a lane's proven state, a

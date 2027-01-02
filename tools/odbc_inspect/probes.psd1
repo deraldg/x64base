@@ -680,6 +680,38 @@
        CheckSql='SELECT ID, NOTES FROM t_memo'
        Want=@{ Rc='SQL_SUCCESS'; CheckRows=1; First=@('1','memo text'); Cow='PASS' }
        Why='WM-10: a rolled-back memo write leaves the row on its old object; the new object stays in the store as an orphan (as a CLI ROLLBACK leaves one), never a loss.' }
+    # DQ-0466: a memo cell holds the number of an object in the memo file. Until ODBC
+    # 0.3.17 a write that read a memo worked with that number. t_memo's memo is object 1.
+    @{ Id='write.memo-from-itself'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true
+       Steps=@("UPDATE t_memo SET NOTES = NOTES + ' more' WHERE ID = 1")
+       CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('1','memo text more'); Cow='PASS' }
+       Why='DQ-0466: SET reads the old text of the memo. Up to 0.3.16 this stored "1 more", and the text was lost.' }
+    @{ Id='write.char-from-memo'; Group='write'; Kind='dml'; Tables='t_memo_side'; CowCheck=$true
+       Steps=@("UPDATE t_memo_side SET NOTES = 'short' WHERE ID = 1", 'UPDATE t_memo_side SET NAME = NOTES WHERE ID = 1')
+       CheckSql='SELECT ID, NAME, NOTES FROM t_memo_side'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('1','short','short'); Cow='PASS' }
+       Why='DQ-0466: a character field set from a memo gets its text. Up to 0.3.16 it got the object number.' }
+    @{ Id='write.memo-where-text'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true
+       Steps=@("UPDATE t_memo SET ID = 7 WHERE NOTES LIKE 'memo%'")
+       CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('7','memo text'); Cow='PASS' }
+       Why='DQ-0466: the WHERE of an UPDATE compares the text of a memo. Up to 0.3.16 it found no row.' }
+    @{ Id='write.memo-where-param'; Group='write'; Kind='dml'; Tables='t_memo'; Params='wchar:memo text'
+       Steps=@('DELETE FROM t_memo WHERE NOTES = ?')
+       CheckSql='SELECT ID FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=0 }
+       Why='DQ-0466: the WHERE of a DELETE compares the text of a memo with a bound value. Up to 0.3.16 it found no row.' }
+    @{ Id='write.memo-where-number'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true
+       Steps=@("DELETE FROM t_memo WHERE NOTES = '1'")
+       CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rows=0; CheckRows=1; First=@('1','memo text'); Cow='PASS'; TableBytes='unchanged' }
+       Why='DQ-0466: the number of a memo object is not its value. Up to 0.3.16 this deleted a row that the statement did not mean.' }
+    @{ Id='write.memo-staged-read'; Group='write'; Kind='dml'; Tables='t_memo'; CowCheck=$true
+       Steps=@('ATTR:102=0', "UPDATE t_memo SET NOTES = NOTES + ' a' WHERE ID = 1", "UPDATE t_memo SET NOTES = NOTES + ' b' WHERE NOTES = 'memo text a'", 'ENDTRAN:COMMIT')
+       CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; CheckRows=1; First=@('1','memo text a b'); Cow='PASS' }
+       Why='DQ-0466: inside a transaction, a write reads the memo text that the transaction stored itself.' }
     @{ Id='write.memo-container-value'; Group='write'; Kind='dml'; Tables='t_memo'
        Steps=@("UPDATE t_memo SET NOTES = 'DTWSSNAP 1 forged' WHERE ID = 1")
        Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }

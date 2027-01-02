@@ -487,6 +487,26 @@ static std::string trim_ascii_ws(std::string s) {
     return s;
 }
 
+// Asks whether a lock file is there, and never throws. On Windows a file that is
+// being deleted can answer "access denied" instead of yes or no for a moment.
+// fs::exists(path) throws then, which ended a program that only had to wait
+// (build-msvc of PR 1367: two engines, one table). So look again, 50 times and at
+// least 50 ms. Unknown: still no answer.
+enum class PathLook { Absent, Present, Unknown };
+static PathLook look_at_path(const std::string& path) {
+    for (int looks = 1;; ++looks) {
+        std::error_code ec;
+        const bool there = fs::exists(path, ec);
+        if (!ec) return there ? PathLook::Present : PathLook::Absent;
+        if (looks >= 50) return PathLook::Unknown;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+// Fail closed: a lock file that nobody can ask about counts as there.
+static bool lock_may_exist(const std::string& path) {
+    return look_at_path(path) != PathLook::Absent;
+}
+
 // WM-1 (owner ruling 2026-12-04): a lock its owner is releasing is contention,
 // not I/O. On Windows a lock deleted while another handle is open lingers
 // "delete pending": exists() may say yes or fail, and opening or creating it
@@ -850,7 +870,7 @@ static bool force_remove(const std::string& path, std::string* err) {
     if (xbase::ramfs::is_virtual(path)) return true;
     std::error_code ec;
     remove_lock_file(path, ec);
-    if (ec && fs::exists(path)) {
+    if (ec && lock_may_exist(path)) {
         if (err) *err = "force unlock failed";
         return false;
     }
@@ -1020,7 +1040,7 @@ static bool lock_is_mine(const LockMeta& meta, const Owner& me) {
 
 static bool remove_if_owned(const std::string& path, const Owner& me, std::string* err) {
     if (xbase::ramfs::is_virtual(path)) return true;  // RAM table: no OS lock file
-    if (!fs::exists(path)) return true;
+    if (!lock_may_exist(path)) return true;
 
     LockMeta meta;
     if (!read_lock_meta(path, meta)) {
@@ -1035,7 +1055,7 @@ static bool remove_if_owned(const std::string& path, const Owner& me, std::strin
 
     std::error_code ec;
     remove_lock_file(path, ec);
-    if (ec && fs::exists(path)) {
+    if (ec && lock_may_exist(path)) {
         if (err) *err = "unlock failed";
         return false;
     }
@@ -1046,15 +1066,13 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
                                      PathLockFailure* failure = nullptr,
                                      const char* kind = nullptr) {
     if (xbase::ramfs::is_virtual(path)) return true;  // RAM table: lock is a no-op success
-    std::error_code ec;
-    const bool exists = fs::exists(path, ec);
-    if (ec) {
-        if (failure) *failure = lock_was_released(path, true) ? PathLockFailure::Contended
-                                                              : PathLockFailure::Io;
+    const PathLook look = look_at_path(path);
+    if (look == PathLook::Unknown) {
+        if (failure) *failure = PathLockFailure::Io;
         if (err) *err = "cannot inspect lock";
         return false;
     }
-    if (!exists) return write_lock_file(path, me, err, failure, kind);
+    if (look == PathLook::Absent) return write_lock_file(path, me, err, failure, kind);
 
     // OI-084: an EMPTY lock older than the grace below was left by a process
     // stopped between creating the file and writing its owner (only builds
@@ -1097,6 +1115,47 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
     return false;
 }
 
+// What one look at a lock sidecar found.
+enum class LockLook { Absent, Read, Unreadable };
+
+// Looks at a lock sidecar until it is read, or found absent.
+//
+// An owner can release its lock after the look at the file and before it is
+// read. Then there is nothing to read, and no lock, or already the next one:
+// look again. A lock that stays unreadable is refused (AIF-116): after 20 looks
+// and 50 ms, or at once the second time that it cannot be opened, because
+// read_lock_meta() has then waited itself. Time alone is not enough: on Windows
+// a file that is being deleted refuses to open, a sleep of 1 ms can take 15, and
+// 50 ms then hold two or three looks.
+//
+// PR 1357 gave foreign_sidecar() this retry. The table-lock checks of a writer
+// (foreign_table_lock_refuses_writer) and of a staged row (table_state) looked
+// only twice, so they share it now. Only an absent file gives Absent, so the
+// answer stays fail closed. reclaim_empty says whether an abandoned empty lock
+// (OI-084) counts as absent, as each caller did before.
+//
+// The callers hold lock_mutex. The wait is bounded: a file that stays but does
+// not open ends it at the second such look, and any other failure ends it after
+// 20 looks and 50 ms. A file that is absent or readable is answered at once.
+static LockLook look_for_lock(const std::string& path, LockMeta& meta, bool reclaim_empty) {
+    const auto give_up = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+    int closed = 0;   // looks at a file that stayed but did not open
+    for (int looks = 1;; ++looks) {
+        std::error_code ec;
+        if (!fs::exists(path, ec) && !ec) return LockLook::Absent;
+        // OI-084: an empty sidecar past the grace names no owner and is not live.
+        if (reclaim_empty && !ec && reclaim_abandoned_empty_lock(path)) return LockLook::Absent;
+        meta = {};
+        PathLockFailure why = PathLockFailure::None;
+        if (!ec && read_lock_meta(path, meta, &why)) return LockLook::Read;
+        if (why == PathLockFailure::Io) ++closed;
+        if (closed > 1 || (looks >= 20 && std::chrono::steady_clock::now() >= give_up)) {
+            return LockLook::Unreadable;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
 // A table fence and a record writer use a two-sided handshake:
 //
 //   table side  -- publish the table lock, then reject any older foreign
@@ -1118,30 +1177,13 @@ static bool foreign_sidecar(const std::string& path, const Owner& me,
                             std::string* err, ReadLockFailure* failure, const char* kind = "table",
                             bool intent_admits_readers = false) {
     LockMeta meta;
-    // An owner can release its lock after the look at the file and before it is
-    // read. Then there is nothing to read, and no lock, or already the next one:
-    // look again. A lock that stays unreadable is refused (AIF-116): after 20 looks
-    // and 50 ms, or at once the second time that it cannot be opened, because
-    // read_lock_meta() has then waited itself. Time alone is not enough: on Windows
-    // a file that is being deleted refuses to open, a sleep of 1 ms can take 15, and
-    // 50 ms then hold two or three looks.
-    const auto give_up = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
-    int closed = 0;   // looks at a file that stayed but did not open
-    for (int looks = 1;; ++looks) {
-        std::error_code ec;
-        if (!fs::exists(path, ec) && !ec) return false;
-        // OI-084: an empty sidecar past the grace names no owner and is not live.
-        if (!ec && reclaim_abandoned_empty_lock(path)) return false;
-        meta = {};
-        PathLockFailure why = PathLockFailure::None;
-        if (!ec && read_lock_meta(path, meta, &why)) break;
-        if (why == PathLockFailure::Io) ++closed;
-        if (closed > 1 || (looks >= 20 && std::chrono::steady_clock::now() >= give_up)) {
-            if (err) *err = std::string(kind) + " locked (owner unreadable)";
-            if (failure) *failure = ReadLockFailure::Access;
-            return true;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    switch (look_for_lock(path, meta, true)) {
+    case LockLook::Absent: return false;
+    case LockLook::Unreadable:
+        if (err) *err = std::string(kind) + " locked (owner unreadable)";
+        if (failure) *failure = ReadLockFailure::Access;
+        return true;
+    case LockLook::Read: break;
     }
     if (lock_is_mine(meta, me)) return false;
     if (owner_provably_dead(meta)) {
@@ -1295,7 +1337,7 @@ bool try_lock_table(DbArea& a, const Owner& me, std::string* err) {
     if (a.isReadOnly()) { if (err) *err = a.readOnlyReason(); return false; }
     const std::string lp = table_lock_path(a);
     bool already_owned = false;
-    if (fs::exists(lp)) {
+    if (lock_may_exist(lp)) {
         LockMeta prior;
         already_owned = read_lock_meta(lp, prior) && lock_is_mine(prior, me);
     }
@@ -1402,7 +1444,7 @@ bool try_lock_table_intent(DbArea& a, const Owner& me, std::string* err) {
     if (a.isReadOnly()) { if (err) *err = a.readOnlyReason(); return false; }
     const std::string lp = table_lock_path(a);
     bool already_owned = false;
-    if (fs::exists(lp)) {
+    if (lock_may_exist(lp)) {
         LockMeta prior;
         already_owned = read_lock_meta(lp, prior) && lock_is_mine(prior, me);
     }
@@ -1480,11 +1522,14 @@ bool clear_commit_pending(DbArea& a, const Owner& me, std::string* err) {
 
 static bool foreign_table_lock_refuses_writer(DbArea& a, const Owner& me, std::string* err) {
     const std::string lp = table_lock_path(a);
-    std::error_code ec;
-    if (!fs::exists(lp, ec) && !ec) return false;
-    if (!ec && reclaim_abandoned_empty_lock(lp)) return false;
     LockMeta meta;
-    if (ec || !read_lock_meta(lp, meta)) { if (err) *err = "table locked (owner unreadable)"; return true; }
+    // A table lock released between the look and the read is no lock: look
+    // again, as foreign_sidecar() does (PR 1357).
+    switch (look_for_lock(lp, meta, true)) {
+    case LockLook::Absent: return false;
+    case LockLook::Unreadable: if (err) *err = "table locked (owner unreadable)"; return true;
+    case LockLook::Read: break;
+    }
     if (lock_is_mine(meta, me)) return false;
     if (owner_provably_dead(meta)) {
         if (force_remove(lp, err)) return false;
@@ -1554,10 +1599,14 @@ StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Own
 
     auto table_state = [&](std::string* why) -> StageLockResult {
         const std::string lp = table_lock_path(a);
-        std::error_code ec;
-        if (!fs::exists(lp, ec) && !ec) return StageLockResult::Locked;
         LockMeta meta;
-        if (ec || !read_lock_meta(lp, meta)) { if (why) *why = "table locked (owner unreadable)"; return StageLockResult::Refused; }
+        // A table lock released between the look and the read is no lock: look
+        // again, as foreign_sidecar() does (PR 1357).
+        switch (look_for_lock(lp, meta, false)) {
+        case LockLook::Absent: return StageLockResult::Locked;
+        case LockLook::Unreadable: if (why) *why = "table locked (owner unreadable)"; return StageLockResult::Refused;
+        case LockLook::Read: break;
+        }
         if (lock_is_mine(meta, me) || owner_provably_dead(meta)) return StageLockResult::Locked;
         if (why) *why = (meta.kind == "fence" ? "another transaction is committing" : "table locked")
                         + held_elsewhere_note(meta);
@@ -1680,7 +1729,7 @@ bool try_lock_table_commit_fence(DbArea& a, const Owner& me, std::string* err,
 
 bool is_table_locked(const DbArea& a, std::string* owner_out) {
     const std::string lp = table_lock_path(a);
-    if (!fs::exists(lp)) {
+    if (!lock_may_exist(lp)) {
         if (owner_out) owner_out->clear();
         return false;
     }
@@ -1706,7 +1755,7 @@ void unlock_table(DbArea& a) {
 }
 
 bool is_table_locked(const DbArea& a) {
-    return fs::exists(table_lock_path(a));
+    return lock_may_exist(table_lock_path(a));
 }
 
 // ---------------- Public API: Record -----------------------------------------
@@ -1723,7 +1772,7 @@ bool try_lock_record(DbArea& a, std::uint64_t recno, const Owner& me, std::strin
 
     const std::string rp = record_lock_path(a, recno);
     bool already_owned = false;
-    if (fs::exists(rp)) {
+    if (lock_may_exist(rp)) {
         LockMeta prior;
         already_owned = read_lock_meta(rp, prior) && lock_is_mine(prior, me);
     }
@@ -1791,7 +1840,7 @@ bool is_record_locked(const DbArea& a, std::uint64_t recno, std::string* owner_o
     }
 
     const std::string rp = record_lock_path(a, recno);
-    if (!fs::exists(rp)) {
+    if (!lock_may_exist(rp)) {
         if (owner_out) owner_out->clear();
         return false;
     }
@@ -1812,14 +1861,13 @@ bool is_record_locked(const DbArea& a, std::uint64_t recno, std::string* owner_o
 bool table_lock_holder(const DbArea& a, LockHolder* out) {
     if (out) *out = LockHolder{};
     const std::string lp = table_lock_path(a);
-    if (!fs::exists(lp)) return false;
+    if (!lock_may_exist(lp)) return false;
     (void)holder_from_file(lp, out);
     if (out) {
         LockMeta meta;
         out->intent = read_lock_meta(lp, meta) &&
                       (meta.kind == "intent" || meta.kind == "fence");
-        std::error_code ec;
-        out->pending = fs::exists(table_pending_path(a), ec);
+        out->pending = lock_may_exist(table_pending_path(a));
     }
     return true;
 }
@@ -1828,7 +1876,7 @@ bool record_lock_holder(const DbArea& a, std::uint64_t recno, LockHolder* out) {
     if (out) *out = LockHolder{};
     if (recno == 0) return false;
     const std::string rp = record_lock_path(a, recno);
-    if (!fs::exists(rp)) return false;
+    if (!lock_may_exist(rp)) return false;
     (void)holder_from_file(rp, out);
     return true;
 }
@@ -1876,7 +1924,7 @@ bool sidecar_from_this_process(const std::string& lock_path) {
 bool path_lock_holder(const std::string& lock_path, LockHolder* out) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     if (out) *out = LockHolder{};
-    if (lock_path.empty() || !fs::exists(lock_path)) return false;
+    if (lock_path.empty() || !lock_may_exist(lock_path)) return false;
     (void)holder_from_file(lock_path, out);
     return true;
 }
@@ -1895,7 +1943,7 @@ void unlock_record(DbArea& a, std::uint64_t recno) {
 }
 
 bool is_record_locked(const DbArea& a, std::uint64_t recno) {
-    return fs::exists(record_lock_path(a, recno));
+    return lock_may_exist(record_lock_path(a, recno));
 }
 
 // ---------------- Admin -------------------------------------------------------
@@ -2178,7 +2226,7 @@ bool ExclusiveTableHold::acquire(DbArea& a, std::string* err) {
     const Owner& me = current_owner();
     const std::string lp = table_lock_path(a);
     bool prior_mine = false;
-    if (fs::exists(lp)) {
+    if (lock_may_exist(lp)) {
         LockMeta prior;
         prior_mine = read_lock_meta(lp, prior) && lock_is_mine(prior, me);
     }

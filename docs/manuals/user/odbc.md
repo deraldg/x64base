@@ -501,6 +501,14 @@ If a program dies in the middle of a commit:
   rebuilds the index and clears the mark.
 - Locks left by the dead program do not block the next writer
   (`crash.stale-lock-reclaimed`).
+- A row that another program changed after the crash keeps that change (0.3.17 and
+  later). The rest of the transaction is finished, and the journal is set aside
+  beside the table as `<table>.dbf.tbj.conflict`.
+
+**Trap: an older program cannot finish a newer journal.** Driver 0.3.16 and earlier
+refuses a journal written by 0.3.17 and keeps the file. Open the table once
+read-write with 0.3.17 or a current CLI. Update every program that writes to the
+table.
 
 ## 10. Not supported
 
