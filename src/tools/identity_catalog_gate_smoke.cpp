@@ -31,6 +31,7 @@
 #include "identity/table_protection.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
+#include "xbase_locks.hpp"
 #include "identity/app_roles.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "identity/identity_dbf_store.hpp"
@@ -380,6 +381,34 @@ int main() {
             check(login(ann, "ann-pw-123", LoginChannel::Console).ok && !a.isReadOnly() && a.deleteCurrent() && a.recallCurrent(), "G13 signing in beside an open table");
             logout();
             check(!a.deleteCurrent(), "G13 signing out beside an open table");
+        }
+        {   // protected by another area, as another program does it, while this one has the table open
+            const std::string shared = (root / "SHARED.dbf").string();
+            check(xbase::dbf_create::create_dbf(shared, one, xbase::dbf_create::Flavor::X64, err) && add(shared) && add(shared), "G13 create SHARED: " + err);
+            xbase::DbArea a, b;
+            a.open(shared);
+            b.open(shared);
+            check(a.gotoRec(1) && a.readCurrent() && a.set(1, "before") && a.writeCurrent(), "G13 an open table is written");
+            check(sign_in(owner, "owner-pw-1") && tp::protect(shared, "shop.sell", "").ok, "G13 protecting a table that is open");
+            logout();
+            const std::string was = slurp(shared);
+            check(!a.protectRule().on && !a.appendBlank() && a.protectRule().on, "G13 a row added to a table protected while open");
+            const xbase::locks::Owner me = xbase::locks::current_owner();
+            for (int n = 0; n < 10; ++n) {          // each way in by itself, from the old rule
+                b.setProtectRule({});
+                b.gotoRec(1);
+                b.readCurrent();
+                std::string why;
+                const bool done = n == 0 ? b.set(1, "after") && b.writeCurrent() : n == 1 ? b.deleteCurrent() : n == 2 ? b.recallCurrent() : n == 3 ? b.replaceFieldStored(1, "after", &why)
+                    : n == 4 ? b.bulkAppendBegin(0) : n == 5 ? xbase::locks::try_lock_table(b, me, &why) : n == 6 ? xbase::locks::try_lock_record(b, 1, me, &why)
+                    : n == 7 ? xbase::locks::try_lock_table_commit_fence(b, me, &why) : n == 8 ? xbase::locks::try_lock_table_intent(b, me, &why) : b.setPrimaryKeyDurable({1}, &why);
+                check(!done, "G13 a table protected while open was written, way " + std::to_string(n));
+            }
+            check(slurp(shared) == was && !fs::exists(shared + ".lock"), "G13 a table protected while open changed, or stayed locked");
+            check(sign_in(ann, "ann-pw-123") && a.gotoRec(1) && a.readCurrent() && a.set(1, "ann") && a.writeCurrent(), "G13 ann writes the table that was open");
+            check(sign_in(owner, "owner-pw-1") && tp::open(shared).ok, "G13 taking the protection off an open table");
+            logout();
+            check(a.writeCurrent() && !a.protectRule().on, "G13 an open table that is free again is not written");
         }
         check(!xbase::protect::may_replace(table, err) && !xbase::protect::may_replace(root / "TILL.dtx", err) && !xbase::protect::may_replace(root / "TILL.dbf.tbj", err)
               && xbase::protect::may_replace(root / "TILL.txt", err) && !xbase::protect::may_remove_folder(root, err), "G13 replacing its files");

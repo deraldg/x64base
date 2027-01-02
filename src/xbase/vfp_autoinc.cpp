@@ -198,12 +198,12 @@ bool DbArea::storeAutoIncNext(int field1, long long next)
     if (is_classic_version(_dbf_version_byte)) {
         long long had = 0;
         int step = 1;
-        if (isReadOnly() || next < 1 || next > kClassicMaxNext || !readAutoInc(field1, had, step)) return false;
+        if (!mayWriteNow() || next < 1 || next > kClassicMaxNext || !readAutoInc(field1, had, step)) return false;
         unsigned char c[kClassicSize];
         classic_pack(c, next, step);
         return put_bytes(io(), descriptor_at(field1) + kClassicAt, c, sizeof(c));
     }
-    if (isReadOnly() || !isAutoIncField(field1) || next > kMaxNext ||
+    if (!mayWriteNow() || !isAutoIncField(field1) || next > kMaxNext ||
         next < std::numeric_limits<std::int32_t>::min())
         return false;
     unsigned char b[4];
@@ -257,7 +257,7 @@ bool DbArea::setAutoIncDurable(int field1, long long next, int step, std::string
 {
     if (err) err->clear();
     if (!isOpen()) { say(err, "no table is open"); return false; }
-    if (isReadOnly()) { say(err, readOnlyReason()); return false; }
+    if (!mayWriteNow()) { say(err, readOnlyReason()); return false; }
     if (is_classic_version(_dbf_version_byte)) {
         if (field1 < 1 || static_cast<std::size_t>(field1) > _fields.size()) {
             say(err, "field index is out of range");
@@ -342,7 +342,7 @@ bool DbArea::clearAutoIncDurable(int field1, std::string* err)
 {
     if (err) err->clear();
     if (!isAutoIncField(field1)) { say(err, "that field is not an autoincrement field"); return false; }
-    if (isReadOnly()) { say(err, readOnlyReason()); return false; }
+    if (!mayWriteNow()) { say(err, readOnlyReason()); return false; }
     if (is_classic_version(_dbf_version_byte)) {
         const unsigned char zero[kClassicSize] = {};
         if (!put_bytes(io(), descriptor_at(field1) + kClassicAt, zero, sizeof(zero))) {

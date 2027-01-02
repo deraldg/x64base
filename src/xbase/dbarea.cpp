@@ -331,7 +331,7 @@ bool DbArea::replaceFieldEnveloped_(int field1,
                                     std::string* err)
 {
     if (err) err->clear();
-    if (isReadOnly()) {
+    if (!mayWriteNow()) {
         if (err) *err = readOnlyReason();
         return false;
     }

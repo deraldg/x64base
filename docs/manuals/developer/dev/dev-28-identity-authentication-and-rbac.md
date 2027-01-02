@@ -154,7 +154,11 @@ Whoever may change a table may also read it, because nobody can change rows they
 APPEND, REPLACE, DELETE, RECALL, COMMIT, SQL, PACK, ZAP, field changes, and CREATE, ERASE or a
 workspace write-back over the table. A command that writes plain bytes (COPY FILE, SORT, EXPORT,
 COPY TO, SET ALTERNATE, `BLOBTOFILE()`) cannot write over a protected table at all. Logging in or
-out counts at once for a table that is already open; reading is asked only when it opens. A byte
+out counts at once for a table that is already open, and so does protecting it: every write and
+every lock for writing reads the mark in the file again, in this program and in any other x64base
+program built with it. `USER TABLE PROTECT` is refused while somebody has the table or a row of it
+locked. Reading is asked only when a table opens, so close the tables that somebody may no longer
+read. A byte
 copy made with COPY TO is protected too, and COPY TO ... AS makes an open one.
 
 **The member list protects itself.** The header does not name the permission. It holds a number
@@ -171,6 +175,7 @@ own tables. From then on only `USER` commands write them, and tables of two list
 - Rules, foreign keys and index files about a table are not part of its protection.
 - x64base programs from before this refuse a protected table and a member list that protects one.
   That covers the SQL server, the BBS daemon and the ODBC driver too, so update them together.
+  One that already has the table open when it is protected goes on writing until it closes it.
 - If the member list is lost, nobody can change its protected tables. Back the two up together.
 
 ### 3.3 The log of events

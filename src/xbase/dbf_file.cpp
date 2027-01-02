@@ -607,7 +607,7 @@ std::uint64_t DbArea::fileRowCount64() {
 }
 
 bool DbArea::settleAppendedRows(std::uint64_t base) {
-    if (isReadOnly() || _record_length64 == 0) return false;
+    if (!mayWriteNow() || _record_length64 == 0) return false;
     io().clear();
     const std::streamoff end = findAppendPos_();
     if (!io() || end < 0) { io().clear(); return false; }
@@ -793,6 +793,31 @@ void DbArea::bumpWriteGeneration_() {
     write_hooks::session_start(*this, le::load_u64(b));   // C3a (CS-h)
 }
 
+// See the declaration. Only the 32 bytes that hold the flags and the two numbers are read, through
+// the area's own stream, as the write generation is. A header that cannot be read allows nothing.
+bool DbArea::mayWriteNow() noexcept {
+    if (_read_only) return false;
+    if (_dbf_version_byte == DBF_VERSION_64 && isOpen() && !_rule_asked) {
+        try {
+            constexpr std::size_t from = sizeof(VfpHeader) + offsetof(LargeHeaderExtension, table_flags);
+            unsigned char h[sizeof(VfpHeader) + sizeof(LargeHeaderExtension)] = {};
+            h[0] = DBF_VERSION_64;
+            io().clear();
+            io().seekg(static_cast<std::streamoff>(from), std::ios::beg);
+            io().read(reinterpret_cast<char*>(h + from), static_cast<std::streamsize>(sizeof(h) - from));
+            const bool whole = static_cast<bool>(io());
+            io().clear();
+            _rule_read = whole;
+            if (!whole) return false;
+            _protect = protect::in_header(h, sizeof(h));
+        } catch (...) {
+            _rule_read = false;
+            return false;
+        }
+    }
+    return !isReadOnly();
+}
+
 std::uint64_t DbArea::writeGeneration() {
     if (_dbf_version_byte != DBF_VERSION_64) return 0;
     const std::streamoff at =
@@ -834,7 +859,7 @@ bool DbArea::readAutoQNext64(std::uint64_t& next, bool& live) {
 }
 
 bool DbArea::storeAutoQNext64(std::uint64_t next) {
-    if (isReadOnly() || _dbf_version_byte != DBF_VERSION_64 || next == 0) return false;
+    if (!mayWriteNow() || _dbf_version_byte != DBF_VERSION_64 || next == 0) return false;
     const std::streamoff base = static_cast<std::streamoff>(sizeof(VfpHeader));
     const std::streamoff flags_at = base + static_cast<std::streamoff>(offsetof(LargeHeaderExtension, table_flags));
     unsigned char f[4] = {};
@@ -865,7 +890,7 @@ bool DbArea::storeAutoQNext64(std::uint64_t next) {
 }
 
 bool DbArea::appendBlank() {
-    if (isReadOnly()) return false;
+    if (!mayWriteNow()) return false;
     // Empty freshly-opened tables can leave the stream in fail/eof state because
     // open() positions to BOF when num_of_recs == 0.
     io().clear();
@@ -961,7 +986,7 @@ bool DbArea::appendBlank() {
 static constexpr std::size_t kBulkChunkBytes = 4u * 1024u * 1024u;
 
 bool DbArea::bulkAppendBegin(std::size_t chunk_bytes) {
-    if (isReadOnly() || _bulk_active) return false;
+    if (!mayWriteNow() || _bulk_active) return false;
     _bulk_chunk = chunk_bytes ? chunk_bytes : kBulkChunkBytes;
     io().clear();
     _bulk_blank = makeBlankRecord_();
