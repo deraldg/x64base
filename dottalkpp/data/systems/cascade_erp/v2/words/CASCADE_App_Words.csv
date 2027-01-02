@@ -9449,3 +9449,45 @@ Shipped in all,nl,In totaal verzonden,machine
 % of shipped,it,% dello spedito,machine
 % of shipped,pt-BR,% do enviado,machine
 % of shipped,nl,% van verzonden,machine
+Back up...,es,Hacer copia de seguridad...,machine
+Back up...,fr,Sauvegarder...,machine
+Back up...,de,Sichern...,machine
+Back up...,it,Esegui backup...,machine
+Back up...,pt-BR,Fazer backup...,machine
+Back up...,nl,Back-up maken...,machine
+Back up,es,Hacer copia de seguridad,machine
+Back up,fr,Sauvegarder,machine
+Back up,de,Sichern,machine
+Back up,it,Esegui backup,machine
+Back up,pt-BR,Fazer backup,machine
+Back up,nl,Back-up maken,machine
+Back it up,es,Hacer la copia,machine
+Back it up,fr,Sauvegarder,machine
+Back it up,de,Sichern,machine
+Back it up,it,Esegui il backup,machine
+Back it up,pt-BR,Fazer o backup,machine
+Back it up,nl,Back-up maken,machine
+Folder,es,Carpeta,machine
+Folder,fr,Dossier,machine
+Folder,de,Ordner,machine
+Folder,it,Cartella,machine
+Folder,pt-BR,Pasta,machine
+Folder,nl,Map,machine
+"On another disk, if you can. Leave it empty for the folder backups beside the app's data",es,"En otro disco, si puede. Déjelo vacío para usar la carpeta backups junto a los datos de la aplicación",machine
+"On another disk, if you can. Leave it empty for the folder backups beside the app's data",fr,"Sur un autre disque, si possible. Laissez vide pour le dossier backups à côté des données de l'application",machine
+"On another disk, if you can. Leave it empty for the folder backups beside the app's data",de,Möglichst auf einem anderen Datenträger. Leer lassen für den Ordner backups neben den Daten der App,machine
+"On another disk, if you can. Leave it empty for the folder backups beside the app's data",it,"Su un altro disco, se possibile. Lasciare vuoto per la cartella backups accanto ai dati dell'app",machine
+"On another disk, if you can. Leave it empty for the folder backups beside the app's data",pt-BR,"Em outro disco, se possível. Deixe vazio para usar a pasta backups ao lado dos dados do aplicativo",machine
+"On another disk, if you can. Leave it empty for the folder backups beside the app's data",nl,"Op een andere schijf, als dat kan. Laat leeg voor de map backups naast de gegevens van de app",machine
+"Saves all tables and the list of who can sign in, together in one file.",es,"Guarda todas las tablas y la lista de quienes pueden entrar, juntas en un archivo.",machine
+"Saves all tables and the list of who can sign in, together in one file.",fr,"Enregistre toutes les tables et la liste des personnes qui peuvent se connecter, ensemble dans un fichier.",machine
+"Saves all tables and the list of who can sign in, together in one file.",de,"Speichert alle Tabellen und die Liste derer, die sich anmelden können, zusammen in einer Datei.",machine
+"Saves all tables and the list of who can sign in, together in one file.",it,"Salva tutte le tabelle e l'elenco di chi può accedere, insieme in un unico file.",machine
+"Saves all tables and the list of who can sign in, together in one file.",pt-BR,"Salva todas as tabelas e a lista de quem pode entrar, juntas em um arquivo.",machine
+"Saves all tables and the list of who can sign in, together in one file.",nl,"Bewaart alle tabellen en de lijst van wie zich kan aanmelden, samen in één bestand.",machine
+"Saves all tables and the list of who can sign in, together in one file",es,"Guarda todas las tablas y la lista de quienes pueden entrar, juntas en un archivo",machine
+"Saves all tables and the list of who can sign in, together in one file",fr,"Enregistre toutes les tables et la liste des personnes qui peuvent se connecter, ensemble dans un fichier",machine
+"Saves all tables and the list of who can sign in, together in one file",de,"Speichert alle Tabellen und die Liste derer, die sich anmelden können, zusammen in einer Datei",machine
+"Saves all tables and the list of who can sign in, together in one file",it,"Salva tutte le tabelle e l'elenco di chi può accedere, insieme in un unico file",machine
+"Saves all tables and the list of who can sign in, together in one file",pt-BR,"Salva todas as tabelas e a lista de quem pode entrar, juntas em um arquivo",machine
+"Saves all tables and the list of who can sign in, together in one file",nl,"Bewaart alle tabellen en de lijst van wie zich kan aanmelden, samen in één bestand",machine

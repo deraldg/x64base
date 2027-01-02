@@ -182,13 +182,27 @@ class Members:
     def add_role(self, role, name):
         self.tell(f"USER ROLE ADD {self.role(role)} " + re.sub(r"[^A-Za-z0-9 ,.-]+", " ", name), "added role", "already present")
 
+    def protect(self, table, right):
+        """From now on only who has the right changes that table, in x64base's commands."""
+        self.tell(f'USER TABLE PROTECT "{Path(table).as_posix()}" CHANGE {self.right(right)}', "protected: changing it takes")
+
+    def not_protected(self, tables):
+        """Those of {table: right} that x64base does not keep for that right, or not for this list."""
+        said = [x for x in self.lines(*(f'USER TABLE SHOW "{Path(t).as_posix()}"' for t in tables)) if x.startswith("USER TABLE: ")]
+        if len(said) != len(tables):
+            raise RuntimeError("dottalkpp did not answer for every table:\n" + "\n".join(said[-8:]))
+        return [t for (t, right), x in zip(tables.items(), said) if f": change {self.right(right)};" not in x]
+
+    def add_right(self, right, great=False):
+        self.tell(f"USER PERM ADD {self.right(right)} {'HIGH' if great else 'MEDIUM'}", "added permission", "already")
+
     def begin(self, rights, roles):
         """A new list: its owner's password (X64BASE_OWNER), the rights [(name, a great one?)] and the roles {name: (words, [right])}. Whoever calls it stays signed in as the owner."""
         self.tell("USER STORE INIT", "new member list")
         self.lines(f"USER LOGIN {OWNER}")
         self.new_password(OWNER, "OWNER")
         for right, great in sorted(rights, key=lambda r: slug(r[0]) != "roles"):        # an app begins with <app>.roles
-            self.tell(f"USER PERM ADD {self.right(right)} {'HIGH' if great else 'MEDIUM'}", "added permission")
+            self.add_right(right, great)
         self.add_role("person", "Somebody who can sign in")
         for role, (words, can) in roles.items():
             self.add_role(role, words)

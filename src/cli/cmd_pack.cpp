@@ -989,7 +989,7 @@ void cmd_PACK(xbase::DbArea& A, std::istringstream& in)
         if (!exclusive.acquire(A, &lock_err)) {
             cli::cmdout::print_prefixed_message(
                 "PACK", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
-                {{"detail", A.isReadOnly()
+                {{"detail", A.isReadOnly() && !A.protectRule().on
                     ? cli::cmdout::message_text(dottalk::helpdata::MessageId::TableReadOnlyReason)
                     : lock_err}});
             return;

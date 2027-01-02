@@ -370,15 +370,54 @@ the days of the books, and who gave what. Each step signs in to x64base again an
 - **The people are apart from the house's members.** They are in a member list of their own, `data/members` beside this copy of the data. They cannot sign in to the BBS or the SQL server, and nobody here gets a right outside Cascade.
 - **Passwords** are in no file, command line or log. The app keeps the one you signed in with in memory, for as long as it runs, and x64base keeps its hash. Microsoft or anybody else is not needed.
 - **Whoever gives roles can give a new setup code to anybody who does not**, and could use it themselves. The step log has a row for each code. For somebody who gives roles too, only the owner can.
-- **When `data/members` is gone** the app does not start a new one over it: put it back from a copy, or start with a fresh copy of the data.
+- **When `data/members` is gone** the app does not start a new one over it: put a backup back (below), or start with a fresh copy of the data.
 
-**What it does not stop.** Tables are ordinary files, and x64base's table commands ask nobody. So whoever can open the files can still change a row, a money limit or somebody's pay included, or look at the data. It is a lock on the steps of the app, not on the disk. Roles also have no begin date in x64base: one that
+**The tables are protected in x64base too.** 43 of them ask for a permission whoever changes them, in the app or beside it with x64base's own commands. `USER TABLE SHOW CASCADE_GL_Journal` says so for one.
+
+| Tables | Who may change them |
+| --- | --- |
+| what each role may do and its limits, the roles, the rights, the pairs kept apart | who gives roles |
+| orders, invoices, credits and payments, of customers and of vendors; shipments and goods received | the roles that have a step which writes that table |
+| ledger entries and their lines | the roles that have a step which posts |
+| stock, lots, movements, counts and transfers; work orders and their materials | the roles that have a step which writes them |
+| pay slips, pay periods, payroll taxes | the roles with the payroll steps and the payday |
+| employees and their pay rates | who looks after people |
+| who has which role, the step log, time cards, work done on an order | anybody signed in |
+
+- **A role gets the tables with its rights.** Change what a role may do, and x64base lets it change the tables of those steps, or no longer. `PROTECTED` and `KEEPS` in `scripts/cascade_rights.py` say which. `OPEN` there has the tables that steps write and that everybody may change. A new step that writes a table in none of them stops with an error, so it cannot be forgotten.
+- **The app's window only shows these tables.** Changing one is a step in a menu. That also goes for an employee's phone number, which has no step yet.
+- **Still open**, mostly because rows of them are typed by hand in the window: accounts, accounting periods, posting rules, bins, pay rules and deductions, customers, vendors, items, the bank, tax, quotes, requests and plans.
+- It starts when the owner sets up sign-in. In a copy from before, **the owner has to sign in once**; until then nobody can do a step.
+- **Every program that opens these tables has to know protection**: x64base, the SQL server and the ODBC driver. An older one refuses them, for reading too.
+
+**What it does not stop.** Tables are ordinary files: another program, or an editor, can change or replace them. Anybody can read all of them. **Whoever has the right can also change the rows by hand**, with x64base's commands: who ships goods can write in the ledger, because shipping posts to it, and the limits
+and the step log do not see that. Whoever may give roles can change a limit by hand, and anybody signed in can change the step log by hand, because every step of theirs writes to it. Roles also have no begin date in x64base: one that
 starts later is there at once, and Cascade holds it back until its day. In the sample the books are in 2026, so a role that ends after five days there ends after five days from today in x64base. Other things it does not do: ask two people for one step, have a limit for each vendor, department or company, or tell somebody by mail that something waits.
 
 The rules are in `scripts/cascade_rights.py`. The other modules call `allowed()` and `two_people()` where they know the amount. The 11 roles, who has them and every limit are made up: **look at them before real use**. In the sample Pavel enters invoices and may pay up to $1,000, but
 not the ones they entered.
 
-    python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them (about 65 seconds)
+    python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them, in the app and beside it (about 90 seconds)
+
+## Backing up
+
+Protected tables answer only to the member list they were protected with. So the tables and the list are saved together, in one file, and put back together. **Back up** in the Company setup menu does it, for
+whoever may set up companies, and the step log says who did. The same without the app, for a scheduled job too:
+
+    python v2/work/backup.py make [folder]       without a folder, in v2/backups
+    python v2/work/backup.py check <file>        reads all of it, and says whether it is good
+    python v2/work/backup.py restore <file>      close the app first
+
+- **In the file** are all tables, the captions, the member list, and the papers and payroll files. Indexes are not: the launcher makes them again at the next start.
+- **It is all of one moment.** No step of the app runs meanwhile. When another program is changing a table, it waits, then refuses and names the table. Every file is read a second time, and if one changed, the copy is made again.
+- **A backup that could not be used is refused when it is made**, such as one whose protected tables do not belong to its member list, one that lacks a table of the app, or one with half a member list. `check` asks the same of a file.
+- **Putting one back** checks all of it first. No step runs until it is over, and a step that waited meanwhile is not done. What was there is moved to `v2/data.old-<time>`, not deleted. Passwords, roles and limits are then those of that day too: a role that was taken away since is there again.
+- **A backup is for the version of the app that made it**, so that version has to be installed, on the same kind of computer (Windows, or Linux). Another one is refused, because the launcher would move it aside and start with new tables. `--anyway` puts it back all the same.
+- **Keep the file where nobody else can look, and on another disk.** It holds everybody's pay and the hashes of the passwords, and it is not encrypted. Nothing deletes old backups, and nothing makes one by itself.
+
+The rules are in `../company_kit/backup.py`, for any app that is made this way.
+
+    python gui/uidef/cascade_backup_test.py <dottalkpp>     making one, putting it back, a lost member list, damaged files, and other programs that write meanwhile (about 15 seconds)
 
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about

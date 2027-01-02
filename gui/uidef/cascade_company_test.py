@@ -28,7 +28,7 @@ import generate_modules as g  # noqa: E402
 from cascade_company import Group  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from cascade_rights import Keyholder  # noqa: E402
-from cascade_signed_in import EVERYBODY, signed_in  # noqa: E402
+from cascade_signed_in import EVERYBODY, by_hand, signed_in  # noqa: E402
 
 failures = 0
 
@@ -54,7 +54,7 @@ else:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False, change and by_hand(home))
             try:
                 if change:
                     data.write(list(change))
@@ -232,8 +232,9 @@ else:
 
         # ---- an entry of Canada's that is reversed stays in its books
         def dots(*lines):
-            (home / "check.dts").write_text("\n".join([f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [
-                f"SET PATH LMDB {(home / 'data').as_posix()}", "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", *lines]) + "\n", encoding="utf-8")
+            (home / "check.dts").write_text("\n".join([f"SET PATH DATA {(home / 'data/members').as_posix()}", "USER LOGIN member.derald FROM ENV UIDEF_SECRET", "USER AS member.cascade.e1", f"SET PATH DATA {DATA.as_posix()}"] + [
+                f"SET PATH {s} {dbf.as_posix()}" for s in ("DBF", "INDEXES")] + [f"SET PATH LMDB {(home / 'data').as_posix()}",
+                "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_gl.dts", "? GLOPEN()", *lines]) + "\n", encoding="utf-8")
             return subprocess.run([str(program), "--script", str(home / "check.dts")], cwd=DATA, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
         said = dots("? GLCHECK()")
         check("OK:" in said and "REFUSED" not in said, "the ledger's own check finds nothing wrong", said[-400:])

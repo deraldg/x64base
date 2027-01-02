@@ -7,6 +7,7 @@
 // owner: member.derald
 // status: supported
 
+#include "xbase/table_protect.hpp"
 #include "cli/output_router.hpp"
 #include "cli/settings.hpp"
 
@@ -622,6 +623,7 @@ bool OutputRouter::set_dest_file(const std::string& path)
     const std::string trimmed = trim_copy(path);
     if (trimmed.empty()) return false;
 
+    if (std::string why; !xbase::protect::may_overwrite(trimmed, why)) return false;
     impl_->prn_file.open(trimmed, std::ios::out | std::ios::app | std::ios::binary);
     if (!impl_->prn_file.is_open()) return false;
 
@@ -728,6 +730,7 @@ bool OutputRouter::set_alternate_to(const std::string& path) {
     // src/help/helpdata_messages.cpp (SET_ALTERNATE_TO_USAGE_TEXT) plus its
     // localized rows. Landing the parser without the usage text would be
     // contract drift.
+    if (std::string why; !xbase::protect::may_overwrite(trimmed, why)) return false;
     impl_->alt_file.open(trimmed, std::ios::out | std::ios::trunc | std::ios::binary);
     if (!impl_->alt_file.is_open()) return false;
 

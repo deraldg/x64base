@@ -31,7 +31,7 @@ from cascade_supply import Supply, forecast_needs, make_plan  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
 from cascade_rights import Keyholder  # noqa: E402
-from cascade_signed_in import EVERYBODY, signed_in  # noqa: E402
+from cascade_signed_in import EVERYBODY, by_hand, signed_in  # noqa: E402
 
 failures = 0
 D = dt.date
@@ -109,7 +109,7 @@ if len(sys.argv) > 1:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False, change and by_hand(home))
             try:
                 if change:
                     data.write(list(change))

@@ -13,6 +13,7 @@
     signed_in(home, form, fields)   takes the name out of the fields, and makes that person the one who is signed in. The first time it sets up x64base's member list of that data
                                     folder, by the app's own form, with the roles its tables hold then. The passwords are drawn for each run, and the tests act as people the
                                     way x64base's owner can. So no test needs the house's member list, and none can reach it
+    by_hand(home)                   for AppEngine, when a test itself writes into a table that x64base keeps
     EVERYBODY                       gives everybody every right. Who may do what is tested in cascade_roles_test.py, and the others test their own module
 """
 import os
@@ -50,6 +51,12 @@ def sign(home, who):
         first, rest = set_up(home)
         assert first == "OK", rest
     os.environ.update(UIDEF_WHO=f"member.derald/member.cascade.e{who}", UIDEF_SECRET=OWNERS)
+
+
+def by_hand(home):
+    """Who a test is when it changes a table without a form: the president, once there is a member list. Then x64base keeps most tables (PROTECTED in cascade_rights.py)."""
+    room = Path(home) / "data/members"
+    return (room, "member.derald/member.cascade.e1", OWNERS) if room.is_dir() else None
 
 
 def signed_in(home, form, fields):

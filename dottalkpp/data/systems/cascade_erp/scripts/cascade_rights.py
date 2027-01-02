@@ -13,7 +13,9 @@
   WHO YOU ARE   x64base says it (company_kit/members.py): somebody signs in with their password, and every step after it is theirs. So no form asks who approves: it is
                 whoever presses the button. Each step asks x64base again.
   TWO LISTS     x64base's own security holds who has which role and what a role may do. The tables here hold it too, with what x64base cannot: the limits, the days of
-                the books, and who gave it. Only what both say counts. So a row that somebody writes into these tables by hand gives nobody a right.
+                the books, and who gave it. Only what both say counts. So a row that somebody writes into these tables by hand gives nobody a right. And x64base lets only
+                who gives roles change the limits, and only who is signed in write the others. The
+                orders, the ledger, the stock and the pay are protected too, each for the roles whose steps write it (PROTECTED).
   A ROLE        is a name for some rights. A right is a kind of step, such as "Pay". Six of them have a limit: no more than so much at once. A person has one
                 role or several, from a day on and maybe until one. Of several limits the highest counts. Who left has none.
   A LIMIT       is in the first company's money, whatever the paper is in. What the same person approved for the same vendor or customer in the 6 days before
@@ -32,6 +34,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 import re
+import zlib
 from collections import defaultdict
 
 from cascade_books import typed
@@ -76,10 +79,51 @@ STEPS = {
     "HIRE": "PEOPLE", "CHANGE": "PEOPLE", "TIMEOFF": "", "HOURS": "", "TIMEOK": "", "LEFT": "PEOPLE",
     "PAYWORK": "PAYROLL", "HOURSOUT": "PAYROLL", "RESULTS": "PAYROLL", "PAYDAY": "PAYDAY", "PAYTAX": "PAY", "SLIP": "",
     "CALENDAR": None, "JOBS": "PLAN", "MOVEJOB": "PLAN", "SHIFTS": "PLAN", "OFFSHIFT": "PLAN", "COPYWEEK": "PLAN", "TRAINED": "PEOPLE",
-    "COMPANY": "SETUP", "SITE": "SETUP", "STORE": "SETUP", "RATE": "SETUP", "RATES": "SETUP", "MONEY": "SETUP",
+    "COMPANY": "SETUP", "SITE": "SETUP", "STORE": "SETUP", "RATE": "SETUP", "RATES": "SETUP", "MONEY": "SETUP", "BACKUP": "SETUP",
     "STATEMENT": "BANK", "MATCHALL": "BANK", "BANKLINE": "BANK", "BYHAND": "BANK", "UNMATCH": "BANK", "BANKDONE": "BANK", "TAXED": "TAX", "COLLECT": "TAX", "TAXRATE": "TAX", "TAXOVER": "PAY",
     "MEMBERS": None, "WHOAMI": None, "SIGNOUT": None, "SIGNIN": "ROLES", "WAITS": "", "GIVEROLE": "ROLES", "TAKEROLE": "", "STANDIN": "", "ROLE": "ROLES", "LIMIT": "ROLES",
 }
+# The tables that x64base keeps (USER TABLE PROTECT): changing one takes this right, with any x64base command. Everybody who can sign in has SIGNED_IN
+SIGNED_IN = "SIGNED_IN"
+LIMITS = {"Role_Rights": "ROLES", "Roles": "ROLES", "Rights": "ROLES", "Kept_Apart": "ROLES", "Person_Roles": SIGNED_IN, "Step_Log": SIGNED_IN}
+# A table that steps of several rights write has a right of its own. x64base gives it to each role that has one of those, and nobody sees it in the app
+KEEPS = {
+    "KEEPS_LEDGER": {"BANK", "BILL", "CREDIT", "DIFFERENCE", "INVOICES", "MONEY_IN", "PAY", "PAYDAY", "RECEIVE", "SHIP", "STOCK", "WORK"},
+    "KEEPS_SALES": {"BANK", "BILL", "CREDIT", "MONEY_IN", "RECEIVE", "SELL", "SHIP"},
+    "KEEPS_BUYING": {"INVOICES", "ORDER", "RECEIVE"},
+    "KEEPS_BILLS": {"BANK", "BILL", "CREDIT", "INVOICES", "MONEY_IN"},
+    "KEEPS_DEBTS": {"BANK", "INVOICES", "PAY"},
+    "KEEPS_SHOP": {"PLAN", "WORK"},
+    "KEEPS_STOCK": {"DIFFERENCE", "RECEIVE", "SHIP", "STOCK", "WORK"},
+    "KEEPS_PAY": {"PAY", "PAYDAY", "PAYROLL"},
+}
+PROTECTED = {
+    **LIMITS,
+    "GL_Entries": "KEEPS_LEDGER", "GL_Journal": "KEEPS_LEDGER",
+    "Sales_Orders": "KEEPS_SALES", "SO_Lines": "KEEPS_SALES", "Shipments": "SHIP", "Shipment_Lines": "SHIP",
+    "AR_Invoices": "KEEPS_BILLS", "Invoice_Lines": "KEEPS_BILLS", "AR_Payments": "KEEPS_BILLS", "Receipts": "KEEPS_BILLS", "Customer_Credits": "KEEPS_BILLS", "Credit_Uses": "KEEPS_BILLS",
+    "Purchase_Orders": "KEEPS_BUYING", "PO_Lines": "KEEPS_BUYING", "Receiving": "RECEIVE", "AP_Invoices": "KEEPS_DEBTS", "AP_Payments": "KEEPS_DEBTS", "Vendor_Credits": "INVOICES",
+    "Work_Orders": "KEEPS_SHOP", "WO_Materials": "KEEPS_SHOP", "WO_Operations": SIGNED_IN,
+    "Stock_Levels": "KEEPS_STOCK", "Stock_Places": "KEEPS_STOCK", "Stock_Trail": "KEEPS_STOCK", "Inventory_Movements": "KEEPS_STOCK", "Lots": "KEEPS_STOCK", "Stock_Counts": "KEEPS_STOCK", "Count_Lines": "KEEPS_STOCK",
+    "Stock_Transfers": "STOCK", "Transfer_Lines": "STOCK",
+    "Employees": "PEOPLE", "Pay_Rates": "PEOPLE", "Pay_Lines": "PAYROLL", "Payroll_Runs": "PAYROLL", "Pay_Periods": "KEEPS_PAY", "Payroll_Taxes": "KEEPS_PAY", "Time_Cards": SIGNED_IN,
+}
+# Steps write these too, and they are open to everybody, in the app's window and beside it. A step that writes a table in neither list stops: say first who may change it
+OPEN = {
+    "Companies", "Customers", "Departments", "Sites", "Vendors", "Vendor_Items", "Warehouses", "Exchange_Rates",
+    "Bank_Matches", "Bank_Statements", "Bank_Transactions", "Tax_Areas", "Tax_Lines", "Tax_Permits", "Tax_Rates", "Tax_Returns",
+    "Purchase_Requests", "Request_Lines", "Quotes", "Quote_Lines", "Returns", "Return_Lines", "Vendor_Returns", "Loads",
+    "Supply_Plans", "Planned_Orders", "Shop_Schedule", "People_Shifts", "Leave_Requests", "Job_History", "Training_Records",
+}
+# The right that says in x64base's list that these tables are protected as they are here. With another PROTECTED it is another one
+ALL_KEPT = f"TABLES_{zlib.crc32(repr((sorted(PROTECTED.items()), sorted((k, sorted(r)) for k, r in KEEPS.items()))).encode()):08X}"
+
+
+def keeps(rights):
+    """The rights to tables that come with some rights."""
+    return {k for k, writers in KEEPS.items() if writers & set(rights)}
+
+
 # Two rights that one person should not have together, and why. They are rows of Kept_Apart
 APART = [("INVOICES", "PAY", "Could enter an invoice that no vendor sent, and pay it"), ("ORDER", "INVOICES", "Could order from a friend, and enter the invoice"), ("ORDER", "RECEIVE", "Could say that goods came which never did"),
          ("ORDER", "PAY", "Could order something for themselves, and pay it"), ("PAYROLL", "PAYDAY", "Could change a slip, and pay it"), ("PEOPLE", "PAYDAY", "Could hire somebody who does not exist, and pay them"),
@@ -100,8 +144,8 @@ class Keyholder(Quoter):
         super().__init__(data)
         self.noted, self.logged, self.stands, self.later, self.grants_of = [], False, None, None, {}
         write = data.write
-        data.write = lambda statements: write(self.with_log(statements))
-        data.log_rows = self.log_rows
+        data.write = lambda statements: write(self.only_its_own(self.with_log(statements)))
+        data.log_rows, data.writes = self.log_rows, self.writes
 
     # ---- the list of who did what
     def log_rows(self, words):
@@ -115,6 +159,22 @@ class Keyholder(Quoter):
         return [dict(Step_Date=str(self.entry.day if getattr(self, "entry", None) else self.newest_day()), Employee_ID=self.me, For_Employee_ID=self.stands or 0, Form_ID=self.form, What=self.title[:40],
                      Paper=(r.get("paper") or (found[0] if found else ""))[:24], Right_Code=r.get("right") or STEPS[self.form] or "", Party=r.get("party", ""), Amount=r.get("amount", 0.0), Note=(("x64base's owner did this. " if self.by_owner else "") + r.get("note", ""))[:90],
                      Written_At=NOW) for r in rows]
+
+    def writes(self, tables):
+        """Before a step writes: PROTECTED has to know it, or whoever has only that right could not do it. The tests do every step as the president, who has all."""
+        if unknown := sorted(set(tables) - set(PROTECTED) - OPEN):
+            raise RuntimeError(f"cascade_rights.py does not say who may change the table {unknown[0]}, which the step {self.form} writes: PROTECTED or OPEN")
+        right = STEPS.get(self.form)
+        if self.me is None or not right:
+            return
+        for table in set(tables) - OPEN:
+            keeper = PROTECTED[table]
+            if keeper not in (right, SIGNED_IN) and right not in KEEPS.get(keeper, ()):
+                raise RuntimeError(f"cascade_rights.py does not say that the step {self.form}, with the right {right}, writes the table {table}")
+
+    def only_its_own(self, statements):
+        self.writes({m[1] for q, _n in statements if (m := re.match(r"(?:INSERT INTO|UPDATE|DELETE FROM) CASCADE_(\w+)", q))})
+        return statements
 
     def with_log(self, statements):
         """A paper that is only a DRAFT yet, or is taken away again, is not a step."""
@@ -331,7 +391,7 @@ class Keyholder(Quoter):
         if not any(e == who and "ROLES" in roles[code][1] and not until and not f for e, code, until, f in rows):
             raise Refused(f"{name} does not give roles. Whoever sets this up has to be somebody who does, such as whoever runs the company")
         if not self.data.only_try:
-            begin([(r, r == "ROLES") for r in RIGHTS], roles, [whole(e) for e, in self.ask("SELECT Employee_ID FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Employee_ID")],
+            begin([*((r, r == "ROLES") for r in RIGHTS), *((k, False) for k in KEEPS)], {code: (words, [*can, *sorted(keeps(can))]) for code, (words, can) in roles.items()}, [whole(e) for e, in self.ask("SELECT Employee_ID FROM CASCADE_Employees WHERE Status = 'ACTIVE' ORDER BY Employee_ID")],
                   [(e, code, hours_until(day, as_day(until)) if until else 0, f) for e, code, until, f in rows])
         self.data.write(self.rows("Step_Log", [dict(Step_Date=str(day), Employee_ID=who, For_Employee_ID=0, Form_ID="MEMBERS", What=self.title[:40], Paper="", Right_Code="", Party="", Amount=0.0, Note="x64base's member list for this app",
                                                     Written_At=NOW)]))
@@ -495,6 +555,19 @@ class Keyholder(Quoter):
         self.data.write(self.rows("Roles", [dict(Role_Code=code, Role_Name=name)]))
         return [f"The role \"{name}\" is there. It may do nothing yet. Add its rights with \"Change what a role may do\""]
 
+    def allow(self, role, right, on):
+        """In x64base: the right, and the tables that come with it. The tables first and last, and worked out from what x64base has now: what was cut off half way is finished the next time."""
+        if self.house is None:
+            return
+        name, can = self.house.role(role), self.house.show()[0]
+        had, kept = ({x for x in names if (name, self.house.right(x)) in can} for names in (RIGHTS, KEEPS))
+        wanted = keeps(had | {right} if on else had - {right})
+        for k in sorted(wanted - kept):
+            self.tell("allow", role, k)
+        self.tell("allow", role, right, on)
+        for k in sorted(kept - wanted):
+            self.tell("allow", role, k, False)
+
     def set_limit(self, role, right, amount=None, free=False, away=False):
         """What a role may do, and up to how much."""
         title, usd = self.role(role), lambda v: self.show(v, self.firm()["money"])
@@ -515,7 +588,8 @@ class Keyholder(Quoter):
         if amount is not None and not (0 < amount < 1e9 and round(amount, 2) == amount):
             raise Refused("A limit is more than 0. To take the right away, tick \"Not any more\"")
         now = None if away else amount if amount is not None else math.inf
-        if now == was:
+        finish = bool(away and row)             # also when x64base's list has lost the right already: taking it away was cut off, and its tables may be left
+        if now == was and not finish:
             raise Refused(f"That is what \"{title}\" has already")
         if (-1 if now is None else now) > (-1 if was is None else was) and self.holds_one(self.me, role, day):
             raise Refused(f"{self.who_is(self.me)} has that role, and nobody gives more to themselves. {self.who_can('ROLES', 0, day, (self.me,))}")
@@ -524,8 +598,8 @@ class Keyholder(Quoter):
         holders = [whole(e) for e, in self.ask(f"SELECT DISTINCT p.Employee_ID FROM CASCADE_Person_Roles p JOIN CASCADE_Employees e ON e.Employee_ID = p.Employee_ID WHERE p.Role_ID = {role} AND p.Active = 1 AND e.Status = 'ACTIVE' AND (p.To_Date = '' OR p.To_Date IS NULL OR p.To_Date >= '{day}')")]
         warn = [x for e in holders for x in self.together(e, {code})] if now is not None else []
         self.note(note=f"{title}, {code}: {says(now)}, was {says(was)}"[:90])
-        if (now is None) != (was is None):
-            self.tell("allow", short, code, now is not None)
+        if finish or (now is None) != (was is None):
+            self.allow(short, code, now is not None)
         if now is None:
             todo = [(f"DELETE FROM CASCADE_Role_Rights WHERE Role_Right_ID = {whole(row[0][0])}", 1)]
         elif row:
