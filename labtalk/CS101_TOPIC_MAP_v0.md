@@ -10,8 +10,8 @@ Date: 2027-01-01
 numbers but no book behind them. This map keeps the topics, drops the page numbers, and says where
 each topic stands here. It is a checklist, not a textbook. The file itself is not in this tree.
 
-Read the seven examples in order: EX_VALUES, EX_DECISIONS, EX_LOOPS, EX_BITS, EX_FUNCTIONS,
-EX_SORTING, EX_STACKS. At the prompt: `HELP /ED EX_VALUES`.
+Read the examples in order: EX_VALUES, EX_DECISIONS, EX_LOOPS, EX_BITS, EX_FUNCTIONS,
+EX_SORTING, EX_STACKS, EX_CASE. At the prompt: `HELP /ED EX_VALUES`.
 
 | State | Topics | Meaning |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ not name operating systems or objects, so check those before you send a class th
 | Bytecode | General | a textbook |
 | Classes | General | a textbook |
 | Compilation | Linked | [DEV-21 Build System](../docs/manuals/developer/dev/dev-21-build-system.md) |
-| Conditionals | Shown | `HELP /ED EX_DECISIONS` |
+| Conditionals | Shown | `HELP /ED EX_DECISIONS`, `HELP /ED EX_CASE` |
 | Control flow | Shown | `HELP /ED EX_DECISIONS`, `HELP /ED EX_LOOPS` |
 | CPU basics | General | a textbook |
 | Data structures | Shown | `HELP /ED EX_SORTING`, `HELP /ED EX_STACKS` |
@@ -92,12 +92,17 @@ not name operating systems or objects, so check those before you send a class th
 
 The last three are described, not changed. Whether to change them is the owner's call.
 
+## CASE
+
+Scripts have no CASE statement, but the SQL query command does. `EX_CASE` (AIF-226) grades the same
+scores as `EX_DECISIONS`, and the test compares it with SQLite.
+
 ## Proof and next gate
 
 - Test: `src/tests/test_cs101_examples_cli.py` (ctest `dottalkpp_cs101_examples_test`)
-- Proof record: `proof.lab.cs101_examples`
+- Proof records: `proof.lab.cs101_examples`, `proof.lab.cs101_case`
 - Not claimed: that anyone has learned from them. No student has tried them.
-- Next gate: a student who did not write them works through all seven on Windows.
+- Next gate: a student who did not write them works through all eight on Windows.
 
 Credit: the topic list came from an AI-written index (the file does not say which AI). Claude wrote
 the examples, the test and this map.

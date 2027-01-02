@@ -56,6 +56,7 @@
 #include <vector>
 
 class wxFrame;
+struct wxExecuteEnv;
 
 namespace uidef::data { class Provider; }
 
@@ -78,6 +79,13 @@ Forms read(const std::string& path, const std::function<bool(const std::string&)
 std::string refuse(const Forms& forms, const std::string& target);
 
 #ifdef UIDEF_WORK_WINDOW
+// Runs another program over the app's tables and waits: the app lets go of them
+// first and opens them again afterwards. why: it did not start, and nothing ran.
+// back: what could not be opened again. its: the environment it gets, when that
+// is not simply the app's own (a sign-in goes only there).
+struct Ran { std::string why, back; long code = -1; long long ms = 0; };
+Ran run_aside(uidef::data::Provider& data, const std::vector<std::string>& words, const wxExecuteEnv* its = nullptr);
+
 struct Setup {
     Forms forms;
     std::string program;                                                // work.py

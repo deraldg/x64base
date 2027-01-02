@@ -23,6 +23,7 @@ Everything runs in a temporary folder. Exit 0: every example held.
 """
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -38,7 +39,8 @@ DATA = "dottalkpp/data/"
 SHELL = re.compile(
     r"VAR stored: |(LOOP|WHILE): buffering |END(LOOP|WHILE): |DOTSCRIPT: running "
     r"|SETPATH: |Closed\.$|REL: cleared all$|ERASE|  Deleted: |Created |Opened |Deleted visibility: "
-    r"|Appended blank record |REPLACE: Replaced |Recno: |\d+ deleted$|$")
+    r"|Appended blank record |REPLACE: Replaced |Recno: |\d+ deleted$"
+    r"|SQLSEL: expression projection |\d+ row\(s\) selected\.$|$")
 
 
 def fib_calls(n):
@@ -56,6 +58,20 @@ def bubble(a):
     return [f"place {i}: {v}" for i, v in enumerate(a, 1)] + [f"compares: {compares}", f"swaps: {swaps}"]
 
 
+def sqlite_says(script):
+    """Ask SQLite the script's own queries about the script's own scores."""
+    text = (ROOT / DATA / "scripts" / "cs101" / script).read_text(encoding="utf-8")
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE CS101SCR (SCORE INTEGER)")
+    db.executemany("INSERT INTO CS101SCR VALUES (?)", [(s,) for s in re.findall(r"^REPLACE SCORE WITH (\d+)", text, re.M)])
+    lines = []
+    for query in re.findall(r"^SQLSEL (SELECT .+)$", text, re.M):
+        rows = db.execute(query)
+        lines.append(" | ".join(c[0] for c in rows.description))
+        lines += [" | ".join(".NULL." if v is None else str(v) for v in row) for row in rows]
+    return lines
+
+
 WORKED_OUT = {
     "EX_VALUES": [f"each friend gets: {7 / 2}", f"apples left over: {7 % 2}", f"how many letters: {len('lovelace')}"],
     "EX_DECISIONS": ["95 gets: A", "87 gets: B", "70 gets: C", "12 gets: F"],
@@ -64,6 +80,7 @@ WORKED_OUT = {
     "EX_FUNCTIONS": ["5 * 4 * 3 * 2 * 1: 120", "the 10th Fibonacci number: 55", f"calls it took: {fib_calls(10)}"],
     "EX_SORTING": bubble([5, 1, 4, 2, 3]) + [f"compares for {n} items: {(n - 1) ** 2}" for n in (5, 50, 500)],
     "EX_STACKS": ["stack gives: blue", "queue gives: red", "still waiting: green"],
+    "EX_CASE": sqlite_says("sql_case.dts"),
 }
 
 
@@ -111,6 +128,8 @@ def main():
         faults = []
         if got != want:
             faults.append(f"the page says {want}\n      the run says {got}")
+        if topic == "EX_CASE" and got != WORKED_OUT[topic]:
+            faults.append(f"SQLite says {WORKED_OUT[topic]}\n      the run says {got}")
         faults += [f"not printed, but worked out here: {a}" for a in WORKED_OUT.get(topic, ["?"]) if a not in got]
         page = run(program, [f"HELP /ED {topic}"])
         if command not in page:

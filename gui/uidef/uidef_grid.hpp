@@ -149,7 +149,8 @@ void hold(bool on);
 void read_all_again();
 // A field of the row selected on screen in this window: of the list with the
 // focus, else of the first list that has such a field. False: there is none.
-bool selected_field(wxWindow* top, const std::string& field, std::string& value);
+// type: the field's letter, for a caller that asks.
+bool selected_field(wxWindow* top, const std::string& field, std::string& value, char* type = nullptr);
 // The list on screen (the one with the focus, else the first) as a web page to
 // print or keep, headed with its tab; empty when it has no rows. The cells as
 // shown, hidden fields left out.

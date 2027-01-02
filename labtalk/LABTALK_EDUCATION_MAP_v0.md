@@ -157,7 +157,7 @@ runtime simulation, and student-facing claims.
 ## Gaps
 
 - `CIS101` is not yet a repo vocabulary term.
-- `CS101` has seven runnable examples in `HELP /ED` (AIF-225). `labtalk/CS101_TOPIC_MAP_v0.md` says where all 51 topics stand.
+- `CS101` has eight runnable examples in `HELP /ED` (AIF-225, AIF-226). `labtalk/CS101_TOPIC_MAP_v0.md` says where all 51 topics stand.
 - `EDREF` has strong concept coverage, but it is not yet cross-indexed to case IDs.
 - Runtime education commands exist, but many need student-facing proof transcripts.
 - Legacy curriculum material is valuable but intentionally quarantined until reviewed.

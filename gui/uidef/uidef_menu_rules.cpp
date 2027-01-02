@@ -165,7 +165,7 @@ const std::map<std::string, Takes>& actions() {
         {"row.commit", Takes::Nothing}, {"row.rollback", Takes::Nothing},
         {"view.text_larger", Takes::Nothing}, {"view.text_smaller", Takes::Nothing},
         {"view.text_normal", Takes::Nothing},
-        {"open.screen", Takes::Screen}, {"open.table", Takes::Table}, {"work.form", Takes::Work},
+        {"open.screen", Takes::Screen}, {"open.table", Takes::Table}, {"work.form", Takes::Work}, {"dot.run", Takes::Dot},
         {"help.about", Takes::Nothing}, {"help.menu", Takes::Nothing},
     };
     return all;

@@ -437,6 +437,17 @@ registry entries with no teaching document on disk:
 `lesson.student.cursor_versus_set`, `lesson.student.properties_of_valid_data`
 and `lab.history.data_systems_trail` [S, PR 138 description].
 
+### 6.1 Concept pages
+
+A concept page explains one idea and points at something that runs. The website has
+three, in the sandbox until cutover: Decisions (`/docs/labtalk/concepts/decisions`),
+Loops (`/docs/labtalk/concepts/loops`) and
+Data flow diagrams (`/docs/labtalk/concepts/data-flow-diagrams`). Each has the same
+parts: what it is, run it, make your own, what backs the page. Their examples are in
+`HELP /ED` (`EX_DECISIONS`, `EX_CASE`, `EX_LOOPS`, `EX_STACKS`), and `test_cs101_examples_cli.py`
+compares each example with its page. `labtalk/CS101_TOPIC_MAP_v0.md` lists the topics
+that could be next [S].
+
 ## 7. Where to read next
 
 | For | Read |
