@@ -253,7 +253,8 @@ desktop and with `t()` (`gui/web/lib/words.js`) on the web page.
 `Words` in the app's row names a table in `words/` inside its `Folder` (owner "yess" 2027-01-01 PT). It
 translates what only this app says: its `Title` and `About`, its menu with the hints, and its fields'
 captions and help, its designed screens with their buttons and hints, and its input forms. The student
-app, its FoxPro form, Chinook, Oregon Rain Forest, Long Tom Creamery and pseudo-SAP have one. Left empty, those words stay English. Apps with the same
+app, its FoxPro form, Chinook, Oregon Rain Forest, Long Tom Creamery,
+pseudo-SAP and both Cascades have one: every app that ships. Left empty, those words stay English. Apps with the same
 `Folder` can share a table: the FoxPro form uses the student app's.
 
 | Column | What it holds |
@@ -264,8 +265,9 @@ app, its FoxPro form, Chinook, Oregon Rain Forest, Long Tom Creamery and pseudo-
 | `Source` | `machine`: translated by Claude, and no native speaker has checked it |
 
 The English text is the key, so the menu and the captions stay as they are, and a text that is changed
-shows in English until its rows are changed too. `-Check` names every text that has no row in some
-language, every row that is wrong, each row that nothing says, and two items of a translated menu that share
+shows in English until its rows are changed too. So a new screen can come before its translations:
+`-Check` names every text that has no row in some language as a note. It also names every row that is
+wrong, each row that nothing says, and two items of a translated menu that share
 an underlined letter. Change the CSV, then make the table from the data root:
 `DOTSCRIPT systems/student_app/words/student_app_words.dts`. Like the menu, the app reads its own copy in
 `data/dbf`; a copy without the table gets it at the next start, and so does one whose table is older than
