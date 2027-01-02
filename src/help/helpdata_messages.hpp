@@ -2252,6 +2252,7 @@ enum class MessageId {
     SqlselDecimalPlaceS,
     SqlselTheTableSMemoStoreIsNot,
     SqlselRecordHoldsABinaryMemoObjectSql,
+    SqlselTheMemoOfRecordCouldNotBeRead,
     SqlselRecordHoldsAnEngineContainerMinidbOr,
     SqlselTheBlobValueIsBytesOverThe,
     SqlselTheBinaryParameterIsNotAvailable,
@@ -2871,7 +2872,6 @@ enum class MessageId {
     DotReadOnly,
     DotTxnNested,
     DotThrown,
-    DotNotBuilt,
     DotNesting,
     DotFunction,
     DotKindNumber,
@@ -2910,10 +2910,17 @@ enum class MessageId {
     DotTableNoKey,
     DotForTableClass,
     DotBeforeSave,
-    DotBeforeCommit,
     TreeLoop,
     TreeDepth,
-    DotOutsideTableClass
+    DotOutsideTableClass,
+    DotInTransaction,
+    DotTxnWorkspace,
+    SqlselThisTransactionChangesTheTableInAnotherWorkArea,
+    DotNotMemo,
+    DotAgentMissing,
+    DotAgent,
+    DotMinidb,
+    DotFileExists
 };
 
 struct MessageDef {

@@ -25,6 +25,10 @@
 docs/maintenance/external_ai_intake/**/received_slides/**   -text
 docs/maintenance/external_ai_intake/**/payload/**           -text
 
+# License texts that go into the package unchanged.
+config/package/licenses/*.txt -text
+third_party/duckdb/LICENSE -text
+
 # Windows scripts & MSVC project files -> CRLF (native tooling expects it)
 # Fixed-width fixtures: the line ends and the DOS end mark are what is tested.
 dottalkpp/data/systems/sdfimport_fixture/*.DAT -text

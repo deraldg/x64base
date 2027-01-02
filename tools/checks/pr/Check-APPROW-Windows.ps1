@@ -18,7 +18,12 @@
 # And after the Preferences window (2027-01-01): uidef_menu_test compares it with View, Colors and the text size keys.
 # And after the region and the date format (2027-01-01): uidef_app_test answers the web page's cases, and wxUILocale is new here.
 # And after the shared words in seven languages (2027-01-01): uidef_menu_test opens Preferences in French.
+# And after designed screens in seven languages (2027-01-01): the FoxPro form and Chinook.
+# And after the boat company and the creamery in seven languages (2027-01-01): their screens, forms and menus.
+# And after pseudo-SAP in seven languages (2027-01-01): a compiled screen takes the words when it opens.
+# And after both Cascades in seven languages (2027-01-01): a text without a translation is a note, not a fault.
 # And after the student app's own words (2027-01-01): its check names any text with no translation.
+# And after menu items and buttons that run a Dot function (2027-01-01): house_app must build; uidef_dot_test is not run here.
 # Fallback: revert the PR. It changes no engine code and no file format.
 # The merge-check runner (task "x64base Merge Checks") runs it by itself after
 # the merge and posts the verdict on board.worklog. By hand:

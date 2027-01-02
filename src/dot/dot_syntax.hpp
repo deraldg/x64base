@@ -47,7 +47,7 @@ struct Node {
     std::vector<std::string> tables;   // the TABLES of a class
     std::vector<std::string> tree;     // of a class: TREE KEY, PARENT, and with LINK: LINK, CHILD, QUANTITY
     Space space = Space::None;         // where a variable lives; set by the check
-    int slot = -1;
+    int slot = -1;                     // Transaction: the line of its end
     int slots = 0;                     // Program, Function: how many locals
 };
 using NodeRef = std::unique_ptr<Node>;

@@ -25,6 +25,9 @@ namespace {
 const std::set<std::string> kAreaFunctions = {"RECNO", "EOF", "BOF", "FOUND", "DELETED", "RECCOUNT", "ISNULL",
                                               "ERROR_STATE", "ERROR_GEN"};
 
+// Agent("X") and MiniDB("x") take one argument and give an object.
+bool is_object_builtin(const std::string& name) { return name == "AGENT" || name == "MINIDB"; }
+
 using Scope = std::map<std::string, int>;   // the locals that are seen, and their slots
 
 struct Where {
@@ -93,7 +96,6 @@ public:
             }
             }
         }
-        if (out_.errors.empty()) out_.errors = std::move(later_);
         const auto place = [&](const Error& e) {
             return std::make_pair(e.file.empty() ? files_.begin() : std::find(files_.begin(), files_.end(), e.file), e.line);
         };
@@ -106,7 +108,6 @@ private:
     Node& program_;
     const std::vector<std::string>& files_;
     Checked& out_;
-    std::vector<Error> later_;     // parts of Dot that this build does not run yet
     std::map<std::string, Node*> functions_, classes_;
     Scope file_, globals_;
     Node* slots_ = nullptr;        // the function that the locals belong to
@@ -119,7 +120,6 @@ private:
         return e;
     }
     void add(Message id, const Node& at, const Vars& vars = {}) { out_.errors.push_back(error(id, at, vars)); }
-    void not_built(const Node& at, const char* word) { later_.push_back(error(Message::DotNotBuilt, at, {{"word", word}})); }
 
     void find_globals(const Node& n)
     {
@@ -297,7 +297,6 @@ private:
             Where inside = where;
             inside.transaction = true;
             each(n, scope, inside);
-            not_built(n, "TRANSACTION");
             return;
         }
         case K::Exit: case K::Continue:
@@ -319,7 +318,6 @@ private:
         case K::Query: case K::Sql:
             cut_sql(n);
             each(n, scope, where);
-            if (n.kind == K::Sql) not_built(n, "SQL");
             return;
         case K::This: case K::Super:
             if (where.owner && n.kind == K::Super) add(Message::DotSyntax, n, {{"text", "SUPER"}});   // only SUPER.Name(args)
@@ -352,6 +350,8 @@ private:
             add(Message::DotContext, n, {{"word", n.name}, {"context", message(Message::DotInProgram)}});
         } else if (const auto f = functions_.find(n.name); f != functions_.end()) {
             if (f->second->names.size() != n.kids.size()) count(std::to_string(f->second->names.size()));
+        } else if (is_object_builtin(n.name)) {   // AGENT() of DotScript gives a text
+            if (n.kids.size() != 1) count("1");
         } else if (is_callable_builtin(n.name)) {
             int least = 0, most = 0;
             const int given = static_cast<int>(n.kids.size());
@@ -431,13 +431,13 @@ private:
 
 bool is_callable_builtin(const std::string& name)
 {
-    return !kAreaFunctions.count(name) && dottalk::expr::function_is_callable(name) && dottalk::expr::find_function_signature(name);
+    return is_object_builtin(name) || (!kAreaFunctions.count(name) && dottalk::expr::function_is_callable(name) && dottalk::expr::find_function_signature(name));
 }
 
 bool is_builtin_name(const std::string& name)
 {
     using namespace dottalk::expr;
-    return kAreaFunctions.count(name) || is_builtin_fn(name) || function_is_callable(name) || get_function_doc(name) ||
+    return kAreaFunctions.count(name) || is_object_builtin(name) || is_builtin_fn(name) || function_is_callable(name) || get_function_doc(name) ||
            find_function_signature(name) || name == "CAST" || name == "EXTRACT";
 }
 

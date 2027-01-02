@@ -27,11 +27,13 @@
 #include "uidef_app.hpp"
 #include "uidef_data.hpp"
 #include "uidef_document.hpp"
+#include "uidef_dot.hpp"
 #include "uidef_form.hpp"
 #include "uidef_grid.hpp"
 #include "uidef_record.hpp"
 #include "uidef_menu.hpp"
 #include "uidef_screen.hpp"
+#include "uidef_words.hpp"
 #include "uidef_work.hpp"
 
 namespace uidef_host { void boot(); std::string start(const std::vector<std::string>& tables); const uidef::app::App* app(std::string* why); }
@@ -66,6 +68,7 @@ public:
             return stop(why);
         }
         uidef::grid::set_host({app->title, &uidef_host_dress, &uidef_host_page});
+        dot(*app);
         if (!app->screens.empty()) return designed(*app) ? true : stop(why_);
         const char* server = std::getenv("UIDEF_SERVER");
         if (!server || !*server) uidef_host::boot();
@@ -87,6 +90,7 @@ private:
         g_document = uidef::document::read(path);
         why_ = g_document.error;
         if (!why_.empty()) return false;
+        g_document.say(uidef::words::own);     // the app's own words in the person's language
         why_ = uidef_host::start(g_document.tables);
         if (!why_.empty()) { finish(); return false; }
         work(app, root && *root ? root : ".");
@@ -100,6 +104,7 @@ private:
         const std::string path = uidef::app::work_path(app, root);
         if (path.empty()) return;
         work_.forms = uidef::work::read(path, [](const std::string& v) { return g_document.views.count(lower_case(v)) > 0; });
+        work_.forms.say(uidef::words::own);
         work_.program = (std::filesystem::absolute(path).parent_path() / "work.py").string();
         work_.select = [](const std::string& v) { return g_document.views.at(lower_case(v)).select; };
         if (!work_.forms.error.empty()) std::cout << "house_app: " << work_.forms.error << std::endl;
@@ -107,6 +112,14 @@ private:
         uidef::menu::set_work([this](const std::string& form) {
             if (auto* frame = dynamic_cast<wxFrame*>(GetTopWindow())) uidef::work::open(frame, uidef::data::provider(), work_, form);
         }, [this](const std::string& form) { return uidef::work::refuse(work_.forms, form); });
+    }
+    // The app's Dot programs (uidef_dot.hpp), for its menu and its buttons.
+    void dot(const uidef::app::App& app) {
+        const char* root = std::getenv("UIDEF_DATA_ROOT");
+        const std::string folder = (std::filesystem::path(root && *root ? root : ".") / app.folder).string();
+        uidef::menu::set_dot([this, folder, title = app.title](const std::string& target) {
+            if (auto* frame = dynamic_cast<wxFrame*>(GetTopWindow())) uidef::dot::run(frame, uidef::data::provider(), title, folder, target);
+        }, [folder](const std::string& target) { return uidef::dot::find(folder, target).error; });
     }
     // Not "small": rpcndr.h, which windows.h brings in, defines that name as char.
     static std::string lower_case(std::string s) {

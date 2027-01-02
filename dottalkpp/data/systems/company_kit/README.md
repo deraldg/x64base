@@ -120,6 +120,7 @@ Two companies have one: the boats and the creamery. The kit has what both share.
 | `office.py` | The daily steps every company has: buying, bills, money, and one entry in the books for each |
 | `app_lists.py` | The lists and reports both apps show, and the views under them |
 | `app_maker.py` | Writes an app's tables, screens, menu and forms from a company's design |
+| `members.py` | An app's people in x64base's own security: sign-in, roles and rights, in a member list of the app's own |
 | `app_desk.py` | What runs behind a form: read it, do the step or only try it, answer, print |
 | `app_rows.py` | Makes the year's rows when an app starts for the first time |
 

@@ -734,6 +734,8 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         dottalk::rowkeys::MintedRow m;
         m.table = A.logicalName();
         m.recno = rn;
+        m.staged = key;
+        m.path = A.filename();
         for (const auto& [f1, v] : minted_here)
             m.keys.emplace_back(A.fields()[static_cast<std::size_t>(f1 - 1)].name, v);
         dottalk::rowkeys::minted_rows_note(std::move(m));

@@ -409,8 +409,9 @@ DOT: <file>:<line>: error <id>: <message>
   with `DOT_ROW_CHANGED`. The row is locked first, then compared with what was read,
   then written, so no change by another program is lost in between, and a refused
   `Save()` has written nothing. After `Save()` the object shows what is stored, with
-  the number the table gave a new row. `Save()` writes the fields that changed and no
-  others. A row that another program is using at that moment is `SQL_HYT00` or
+  the number the table gave a new row. What was written is never reported as an error:
+  if it cannot be read back for two seconds, the object keeps its values and the next
+  `Save()` is `DOT_ROW_CHANGED`. `Save()` writes the fields that changed and no others. A row that another program is using at that moment is `SQL_HYT00` or
   `SQL_40001`: try again. `Delete()` before the first `Save()` is `DOT_CONTEXT`, and a
   deleted row can be neither saved nor deleted again (`DOT_ROW_CHANGED`). A `Save` or
   `Delete` method of the class calls the built-in one with `SUPER.Save()`.
@@ -436,6 +437,41 @@ DOT: <file>:<line>: error <id>: <message>
   and `Y` are exact, `B` is a double, a blank date is NULL, and text comes
   without the blanks that fill up its field (DL19). A worked-out number that the
   SQL engine calculated as a double stays a double unless it is whole.
+
+### Memos
+
+- **DL113 [brief]** A memo field gives its bytes as a text, so `r.NOTES + "!"` works
+  as before. `r.Memo("NOTES")` gives the same bytes as an object, on a row of a result
+  and on a row object. A field that is NULL gives NULL, and a field that is no memo is
+  `DOT_NOT_MEMO`. The object is a copy: a later change of the row does not change it.
+  A `Memo` method of the class takes the place of the built-in one.
+- **DL114 [new]** Every memo object has `Kind`, `Type` and `Size` (in bytes). `Type` is
+  a content type such as `image/png`. The store does not keep it, so it is read from the
+  first bytes: text, HTML, XML, JSON, PNG, JPEG, GIF, BMP, TIFF, WebP, PDF, ZIP, GZIP,
+  OGG, FLAC, MP3, WAV, AVI, MP4 and a minidb are known. All else is `text/plain`, or
+  `application/octet-stream` when a zero byte is inside. `Kind` is one of the nine kinds
+  of `include/memo/memo_object.hpp`: `TextMemo`, `StructuredTextMemo`, `DocumentMemo`,
+  `ImageMemo`, `AudioMemo`, `VideoMemo`, `CompressedMemo`, `EncryptedMemo` or
+  `BinaryMemo`. No type that is detected gives an `EncryptedMemo` today.
+- **DL115 [new]** `TextMemo` and `StructuredTextMemo` add `Text()`, `Lines()`, an array
+  of the lines without their ends, and `Find(text)`, the number of the first line that
+  contains the text, or 0. `Find` compares as `=` does, so upper and lower case differ.
+  The other kinds do not have these three (`DOT_MEMBER`).
+
+### Agents
+
+- **DL116 [brief]** `Agent("MERMAID")` gives the agent of that name from the registry of
+  the `AGENT` command, or `DOT_AGENT_MISSING`. It has `Name`, `Summary`, `Inputs`,
+  `Effect` (`PRODUCE` or `CHANGE`), `Engine` and `Status`. In DotScript `AGENT()` runs
+  the agent and gives a text; here it gives the object.
+- **DL117 [new]** `Run()` or `Run(text)` runs it in the current work area, with the
+  words of `text` as its arguments. It prints nothing, and it is written to the agents'
+  log as the command is. The answer has `Verdict` (`OK` or `DRYRUN`), `Items`, `Output`
+  (the path of what it made) and `Message`. An agent that refuses or fails is the error
+  `DOT_AGENT`, with its reason.
+- **DL118 [new]** An agent that changes things changes them only when the word `APPLY`
+  is in the text, as at the prompt. Inside a transaction `Run` is `DOT_CONTEXT`, because
+  a rollback could not undo what an agent did.
 
 ## 11. Workspaces
 
@@ -465,6 +501,42 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL109 [new]** `OPEN TABLES` opens tables of the DBF folder. A table that is
   open in another workspace is opened a second time, in record order, as `USE
   ... AGAIN` does. One with memo fields cannot be (`DOT_TABLE_MEMO_TWICE`).
+
+### Minidbs
+
+A minidb is a whole workspace as one value: its tables, indexes, memos and rules, in
+the container `MINIDB 1` that `WORKSPACE SAVE name MEMO MINIDB` writes.
+
+- **DL119 [brief]** `c.Seal()` packs the tables that are open in the workspace `c` and
+  gives a `MiniDB`. `c.Seal("campus_2026")` also saves it in the workspace catalog, as
+  the command does: a second one of that name takes the place of the first, which stays
+  in the catalog as its earlier version. `MiniDB("campus_2026")` reads it from there.
+  Nothing changes a `MiniDB` afterwards.
+- **DL120 [new]** A `MiniDB` has `Name` (empty when it was not read or saved by name),
+  `Size` in bytes, `Format` (`MINIDB 1`), `Tables`, an array of names, and
+  `Definition()`, the text that describes its tables and how they belong together.
+- **DL121 [brief]** `USING WORKSPACE m = db` opens a minidb as a temporary workspace,
+  and `USING WORKSPACE c = Campus.From(db)` opens it with the methods of a workspace
+  class. `INIT` runs without arguments, and a table of the class that the minidb does not
+  have is `DOT_TABLE_MISSING`. Its tables live in memory. They can be read and changed
+  like others, and nothing reaches the disk or `db` itself: at the end the changes are
+  gone, unless the program sealed the workspace again or wrote it back.
+- **DL122 [new]** Inside that block the folders of the workspace are in the same memory,
+  so `OPEN TABLES` finds the tables of the minidb and no others. Its rules come with it
+  and hold there. The memory budget of `WORKSPACE LOAD name MEMO RAM` holds here too.
+- **DL123 [new]** `c.WriteBack("folder")` writes the tables, memos and rules of a
+  workspace to a folder and gives its full path. A plain name is a folder inside the DBF
+  folder of the data. It never replaces a file: if one of them is there already,
+  nothing is written and the error is `DOT_FILE_EXISTS`. Indexes are not written, because
+  each can be made again from its table.
+- **DL124 [new]** A field of type `W` (BLOB) of a row object can hold a minidb:
+  `s.SNAP = db`, then `s.Save()`. `r.Memo("SNAP").AsDatabase()` gives it back. The bytes
+  of any other text can be stored there too. SQL does not replace a minidb that is
+  already in a field (`SQL_0A000`): delete the row, or add another.
+- **DL125 [new]** `Seal` and `WriteBack` are `DOT_CONTEXT` inside a transaction,
+  because what it changed is not in the tables yet. Bytes that are no minidb, a name that
+  is not in the catalog, or a container that cannot be opened are `DOT_MINIDB`, with the
+  reason. Dot code inside a minidb is never run.
 
 ## 12. Trees and WALK
 
@@ -520,14 +592,29 @@ DOT: <file>:<line>: error <id>: <message>
 - **DL86 [brief]** A transaction inside another is `DOT_TXN_NESTED`, also when
   the inner one is in a function that was called. The outer one then rolls back
   like after any error, unless a `TRY` inside it catches it.
-- **DL87 [brief]** `Save()` and `Delete()` inside a transaction belong to it.
+  One that someone began at the prompt with `BEGIN` counts as well.
+- **DL87 [brief]** `Save()` and `Delete()` inside a transaction belong to it. A new
+  row can be saved again and deleted inside it, and has no number until the commit;
+  afterwards the object shows it. After a rollback a row object keeps the values the
+  program gave it and is otherwise as it was before, so `Save()` can be tried again
+  [new].
 - **DL88 [new]** An `INSERT`, `UPDATE` or `DELETE` line outside a transaction
-  commits by itself.
+  commits by itself. Inside one, a statement that is refused undoes itself and
+  nothing else, so a program that catches the error can go on. A commit that is
+  refused, for example because another program uses a table, rolls everything back,
+  and `ENDTRANSACTION` throws the error.
 - **DL89 [new]** A `DO` that runs a `.dts` inside a transaction is refused with
   `DOT_CONTEXT`. A script may contain `COMMIT`, which would break DL85. This is
   the reason the brief left `COMMAND` out.
-- **DL90 [inherited]** A `SELECT` inside a transaction does not see its unsaved
-  changes. This is an engine gap in the brief, and the manual must say so.
+- **DL90 [inherited]** A `SELECT` inside a transaction sees its unsaved changes, and
+  no other program does. The brief called the opposite an engine gap; measured
+  2027-01-01, SQLSEL has closed it.
+- **DL112 [new]** A table is changed through one work area in a transaction. A
+  workspace that was opened inside it and whose tables it changes cannot close before
+  it ends (`DOT_TXN_WORKSPACE`), so such a `USING` goes around the transaction. If an
+  error leaves such a workspace and a `TRY` inside the transaction catches it, the
+  transaction is rolled back at once: every later statement that changes data, and
+  `ENDTRANSACTION`, throw `DOT_TXN_WORKSPACE`.
 
 ## 14. DO, REQUIRE and crossing between the languages
 
@@ -575,6 +662,24 @@ DOT: <file>:<line>: error <id>: <message>
   sees the globals of the program, but not the variables at the top of another
   file. Its errors carry its own name and line.
 
+### From a menu or a button
+
+- **DL126 [new]** An app of rows (a house app) runs a Dot function with the action
+  `dot.run`, in a row of its menu table or on a button of a designed screen. The target
+  is `<program>.<function>`, such as `students.honor_roll`. The program is
+  `dot/students.prg` in the app's own folder, always: a row cannot name a file somewhere
+  else. It holds functions and classes only, as for `REQUIRE` (DL99).
+- **DL127 [new]** A parameter is named like a field, and gets that field of the row that
+  is selected in the app, with the field's kind of value. An empty number or date is NULL.
+  With no row selected, or no such field in the list, the function is not called.
+- **DL128 [new]** The function runs in a DotTalk++ program of its own, over the app's data
+  copy. The app lets go of its tables meanwhile, and reads its lists again after it. What
+  the function prints, and a value it returns, are shown in a window. So is an error that
+  it does not catch: a text that it threw is shown as it is, any other error with its file,
+  line and id.
+- **DL129 [new]** It is refused where the app does not hold the tables itself: with
+  `-Server`, and on a web page. The app's `-Check` names a target that is not there.
+
 ## 15. For the owner
 
 ### Where this differs from the brief
@@ -617,11 +722,13 @@ a `.prg` is checked.
 | Workspace classes: `INHERITS Workspace`, `TABLES`, `USING WORKSPACE c = Campus()`, `c.Tables(...)` | Runs |
 | Row classes: `FOR TABLE`, with `Find`, `All`, `New`, `Save` and `Delete` | Runs |
 | Trees: `TREE`, `WALK`, `Children()` | Runs |
-| `TRANSACTION`, and SQL statements that change data | Refused |
+| `TRANSACTION`, and `INSERT`, `UPDATE` and `DELETE` lines | Runs |
+| Memo objects, `r.Memo("NOTES")`, and `Agent("MERMAID").Run(...)` | Runs |
+| Minidb objects: `Seal`, `MiniDB("name")`, `USING WORKSPACE m = db`, `WriteBack` | Runs |
+| Menus and buttons of the house apps that run a Dot function: `dot.run` | Runs in the desktop apps |
 
 Only a build of the DEVELOPMENT product includes Dot; every other build refuses
-a Dot program with `DOT_NOT_AVAILABLE`. A program that uses a part which is not
-built yet is refused by the check with `DOT_NOT_BUILT`, and nothing in it runs.
+a Dot program with `DOT_NOT_AVAILABLE`.
 `?` prints a date in the built-in form of DL105, because the options above it
 are not in the engine yet. Two limits of queries today: every memo is copied,
 without the budget of DL68, and SQLSEL itself drops blanks at the
@@ -629,6 +736,12 @@ start of a text that the select list works out, as in `SELECT UPPER(:name)`.
 Two limits of row classes today: `Find` and `Save` read the whole table unless its
 key has an index, and a build that traces indexes (`DOTTALK_INDEX_TRACE`, on unless
 it is set to 0) prints a line for every row saved to an indexed table.
+Two limits of transactions today: at most 10,000 changed rows of one table
+(`DOTTALK_TABLE_BUFFER_MAX_CHANGES`), and a program that has a table open does not see
+rows that another running engine adds to it until it opens the table again or adds a
+row itself. The second holds for every `SELECT` in the engine.
+A limit of memos today: a `SELECT` that joins tables gives the number of a memo and not
+its text, here as at the prompt. Read the memo from one table.
 The code is in `src/dot`; the engine core is not changed.
 
 ## 16. Error ids
@@ -666,6 +779,7 @@ that raises them is built:
 | `DOT_ROW_CHANGED` | run | `This row of {table} was changed or deleted since it was read. Nothing was written.` |
 | `DOT_CLOSED` | run | `{name} belongs to a workspace that is closed.` |
 | `DOT_TXN_NESTED` | both | `A transaction is already open.` |
+| `DOT_TXN_WORKSPACE` | run | `Workspace {name} cannot be closed: a transaction that is still open writes to its tables.` |
 | `DOT_CROSSING` | run | `{what} cannot be passed between Dot and DotScript.` |
 | `DOT_THROWN` | run | `{text}` |
 | `DOT_FUNCTION` | run | `{name} failed: {reason}.` |
@@ -677,9 +791,13 @@ that raises them is built:
 | `DOT_FILE_MISSING` | run | `There is no program or script {file}.` |
 | `DOT_FILE_RUNNING` | run | `{file} is running already and cannot start itself again.` |
 | `DOT_FILE_LIMIT` | run | `{file} cannot start: {limit} programs and scripts are running inside each other already.` |
+| `DOT_NOT_MEMO` | run | `{name} is not a memo field.` |
+| `DOT_AGENT_MISSING` | run | `There is no agent {name}.` |
+| `DOT_AGENT` | run | `Agent {name} did not run: {reason}` |
+| `DOT_MINIDB` | run | `Minidb {name}: {reason}` |
+| `DOT_FILE_EXISTS` | run | `{file} is there already. Nothing was written.` |
 | `DOT_TABLE_NOT_OPEN` | run | `{table} is not open in workspace {name}.` |
 | `DOT_TABLE_NO_KEY` | run | `{table} has no primary key, and a class over a table needs one.` |
-| `DOT_NOT_BUILT` | check | `{word} is part of Dot, and this build does not include it yet.` |
 | `TREE_LOOP` | run | `The tree contains a loop: {path}.` |
 | `TREE_DEPTH` | run | `The tree is deeper than the limit of {limit}.` |
 
@@ -690,8 +808,7 @@ that raises them is built:
 `COMMAND`, user-written interfaces, Dot code in a minidb, code blocks (`{|` stays
 reserved), default or optional arguments, private methods, `FINALLY` (the blocks
 close themselves), date-time arithmetic, and writing through a query result.
-Minidb, memo and agent objects are step 7 of the build order. Their members are
-in the brief, and their exact rules are written before that step.
+Also opening a memo in another program, and saving a session.
 
 ## 18. Tests
 
@@ -750,3 +867,14 @@ copied.
   `DOT_ROW_CHANGED`, and details in DL61, DL62 and DL63.
 - 2027-01-01 PT: added while building trees: details in DL77, DL80, DL82, DL83 and
   DL84, and `Count` of an array in DL30.
+- 2027-01-01 PT: added while building transactions: DL112 with `DOT_TXN_WORKSPACE`, and
+  details in DL86, DL87 and DL88. DL90 now says what the engine does. Nothing is refused
+  as not built any more, so `DOT_NOT_BUILT` is gone.
+- 2027-01-01 PT: added while building memo and agent objects (step 7): DL113 to DL118
+  and three error ids. The brief let `r.NOTES` itself be the object; it stays a text, so
+  that text works as in every other field.
+- 2027-01-01 PT: DL63 now says what `Save()` does when the row cannot be read back. It
+  reported an error for a row that was written, so a program that tried again wrote twice.
+- 2027-01-01 PT: added while building minidb objects (step 7): DL119 to DL125 and two
+  error ids.
+- 2027-01-01 PT: added while building menu items and buttons (step 7): DL126 to DL129.

@@ -1,0 +1,27 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 70
+    rankSpacing: 64
+---
+%% Data flow of dottalkpp/data/scripts/cs101/stacks.dts (HELP /ED EX_STACKS).
+%% Box = outside the system. Circle = process. Double-sided box = data store.
+flowchart TB
+  you["You"]
+  p1((" 1<br/>Put a plate on "))
+  p2(("2<br/>Take from the bottom"))
+  p3(("3<br/>Take from the top"))
+  p4(("4<br/>Count what is left"))
+  d1[["D1 CS101STK,<br/>the table of plates"]]
+  out["You, reading the screen"]
+
+  you -->|"plate color"| p1
+  p1 -->|"new record"| d1
+  d1 -->|"last record"| p2
+  p2 -->|"delete mark"| d1
+  d1 -->|"first record"| p3
+  p3 -->|"delete mark"| d1
+  d1 -->|"records not marked"| p4
+  p2 -->|"stack's plate"| out
+  p3 -->|"queue's plate"| out
+  p4 -->|"next plate, count"| out

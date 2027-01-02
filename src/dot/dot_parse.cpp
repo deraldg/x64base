@@ -517,7 +517,10 @@ private:
             NodeRef n = make(K::Transaction);
             ++at_;
             end_line();
-            body(*n, "ENDTRANSACTION");
+            n->kids.push_back(block());
+            n->slot = now().line;
+            need("ENDTRANSACTION");
+            end_line();
             return n;
         }
         if (is("RETURN") || is("EXIT") || is("CONTINUE")) {

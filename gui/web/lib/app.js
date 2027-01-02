@@ -118,7 +118,10 @@ const loadScreens = cache(async () => {
   const real = await realTable(asked);
   if (!real) return none(`The database has no table ${asked}, so there are no designed screens.`);
   try {
-    return readScreens(screenRows(await select(`SELECT * FROM ${real}`)));
+    const doc = readScreens(screenRows(await select(`SELECT * FROM ${real}`))), own = await ownSpeech();
+    // doc.screens keeps the English captions: a menu row can name a screen by them.
+    for (const { props } of doc.parts.values()) if (props.caption) props.caption = own(props.caption);
+    return doc;
   } catch (e) {
     return none(`The screens in ${real} can't be used: ${e.message}`);
   }

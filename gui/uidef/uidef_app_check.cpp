@@ -24,6 +24,7 @@
 // such app, a table that cannot be read, or a wrong command line.
 #include "uidef_app.hpp"
 #include "uidef_document.hpp"
+#include "uidef_dot.hpp"
 #include "uidef_menu_rules.hpp"
 #include "uidef_prefs.hpp"
 #include "uidef_region.hpp"
@@ -78,7 +79,6 @@ std::set<std::string> tables_built(const fs::path& folder) {
 }
 
 // What the captions' files say about the fields of these tables: caption and help.
-// ponytail: a database with its own display catalog (Cascade) is not read here; no such app has Words yet.
 std::vector<std::string> field_words(const fs::path& folder, const std::set<std::string>& tables) {
     static const std::string kEnd = ".display.json";
     std::vector<std::string> out;
@@ -154,11 +154,14 @@ int main(int argc, char** argv) {
     if (const auto why = uidef::app::theme_problem(*app, (fs::path(path).parent_path() / "HOUSE_Themes.dbf").string()); !why.empty()) fix.push_back(why);
     tables.insert(lower(app->menu));
 
+    std::vector<std::string> says;         // the texts of its screens and work forms
+    const auto hear = [&](const std::string& s) { says.push_back(s); return s; };
     uidef::work::Forms forms;
     std::vector<std::pair<std::string, uidef::document::Object>> buttons;   // each button's id
     std::vector<Screen> screens = app->program == "cascade_app" ? uidef_screens() : app->program == "sap_app" ? uidef_sap_screens() : std::vector<Screen>();
     if (const std::string at = uidef::app::screens_path(*app, root); !at.empty()) {
-        const auto drawn = uidef::document::read(at);
+        auto drawn = uidef::document::read(at);
+        drawn.say(hear);
         if (!drawn.error.empty()) fix.push_back("Screens: " + drawn.error);
         for (const auto& s : drawn.problems) fix.push_back("Screens: " + s);
         for (const auto& t : drawn.tables)
@@ -168,6 +171,7 @@ int main(int argc, char** argv) {
                 if (const auto& o = drawn.objects.at(k); o.kind == "button") buttons.emplace_back(k, o);
         if (const std::string work = uidef::app::work_path(*app, root); !work.empty()) {
             forms = uidef::work::read(work, [&](const std::string& v) { return drawn.views.count(lower(v)) > 0; });
+            forms.say(hear);
             if (!forms.error.empty()) fix.push_back("Work: " + forms.error);
             for (const auto& s : forms.problems) fix.push_back("Work: " + s);
             if (std::error_code ec; !fs::is_regular_file(fs::path(work).parent_path() / "work.py", ec))
@@ -197,6 +201,11 @@ int main(int argc, char** argv) {
             refuse = [&](const std::string& t) {
                 return app->work.empty() ? std::string("this app has no work forms.") : uidef::work::refuse(forms, t);
             };
+        if (takes == Takes::Dot)
+            refuse = [&](const std::string& t) {
+                return app->program != "house_app" ? std::string("only a house_app can run a Dot program.")
+                                                   : uidef::dot::find((data / app->folder).string(), t).error;
+            };
     }
 
     // The lines of the Preferences window, when the menu asks for it.
@@ -225,20 +234,30 @@ int main(int argc, char** argv) {
     std::printf("Menu table: %s, %zu rows\n", menu.string().c_str(), table.rows.size());
     for (const auto& s : p.problems) std::printf("FIX   %s\n", s.c_str());
     for (const auto& s : advice(table.rows, screens)) std::printf("NOTE  %s\n", s.c_str());
-    // The app's own words: every text has a row in every language, and no two items of a
-    // translated menu share a letter.
+    // The app's own words. A text without a row shows in English, so a new screen can come
+    // before its translations: that is a note, and so are two items of a translated menu
+    // that share a letter.
     if (const std::string shipped = uidef::app::words_path(*app, root); !shipped.empty()) {
         const fs::path mine = copy.empty() ? fs::path() : fs::path(copy) / (app->words + ".dbf");
         std::error_code ec;
         const auto words = uidef::app::read_words(!mine.empty() && fs::is_regular_file(mine, ec) ? mine.string() : shipped);
         auto texts = field_words(data / app->captions, tables);
         texts.insert(texts.end(), {app->title, app->about});
+        texts.insert(texts.end(), says.begin(), says.end());
         for (const Row& r : table.rows) if (r.caption != "-") texts.insert(texts.end(), {r.caption, r.message});
         auto wrong = words.problems;
         if (!words.error.empty()) wrong.push_back("Words: " + words.error);
-        else for (const auto& s : uidef::app::words_missing(words, texts)) wrong.push_back(s);
+        else for (const auto& s : uidef::app::words_missing(words, texts)) std::printf("NOTE  %s It shows in English.\n", s.c_str());
+        // A tab's caption is another word in another language, so a menu row names a screen by its id.
+        for (const Row& r : table.rows)
+            if (lower(r.action) == "open.screen" && find_screen(screens, r.target) >= 0 &&
+                std::none_of(screens.begin(), screens.end(), [&](const Screen& s) { return lower(s.id) == lower(r.target); }))
+                wrong.push_back("Menu " + std::to_string(r.id) + ": \"" + r.target + "\" finds its screen only in English. Use the screen's id, " +
+                                screens[static_cast<std::size_t>(find_screen(screens, r.target))].id + ".");
         for (const auto& s : wrong) { fix.push_back(s); std::printf("FIX   %s\n", s.c_str()); }
-        for (const auto& s : uidef::app::words_unused(words, texts)) std::printf("NOTE  %s\n", s.c_str());
+        // Two apps of one folder can share the table: then a row can be the other one's.
+        const bool shared = std::any_of(apps.all.begin(), apps.all.end(), [&](const uidef::app::App& a) { return a.id != app->id && a.folder == app->folder && a.words == app->words; });
+        if (!shared) for (const auto& s : uidef::app::words_unused(words, texts)) std::printf("NOTE  %s\n", s.c_str());
         for (const auto& l : dottalk::helpdata::available_locales()) {
             auto rows = table.rows;
             for (Row& r : rows) for (const auto& w : words.all) if (w.language == l && w.english == r.caption) { r.caption = w.text; break; }

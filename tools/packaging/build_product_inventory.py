@@ -110,7 +110,7 @@ def main() -> int:
         "schema": "dottalk-product-inventory-v1",
         "inventory_scope": "tracked_source_inputs",
         "product": args.product.upper(),
-        "project_license": "To be determined.",
+        "project_license": "GPL-3.0-only",
         "source_manifest": manifest.relative_to(root).as_posix(),
         "file_count": len(entries),
         "total_bytes": total,

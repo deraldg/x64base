@@ -26,6 +26,7 @@ It opens on **Modules**, a list of the modules and how far each one is. The menu
 | Customer service | | service cases, service contracts |
 | Company setup | companies, sites, warehouses, currencies, exchange rates | |
 | Bank and sales tax | bank accounts, statements and their lines, tax offices, areas, rates, permits, tax paid over | |
+| Roles and approvals | roles, their rights and limits, who has them, what to keep apart, who did what | |
 
 Reports has V1's nine reports, three of them saved copies that say so, and **Supply outlook**: for each item what
 is on hand, coming, asked for and planned. **Orders and invoices** has one row for each purchase order: what it cost, what the
@@ -40,6 +41,7 @@ puts what the books say of purchasing, sales, production, stock differences and 
 are worth now and what they were booked at, and **Goods between our companies** has what one of them owes another.
 **Bank and books** puts each bank account beside the books, and what neither explains must be 0. **Bank and books, what is open** lists what only one of the two has. **Payments, and what they were for** has each
 payment with its invoices, and **Sales tax, and the limits** says how near each company is to having to collect somewhere.
+**Who may do what** has each person with each right and the limit, and **Two jobs in one hand** who can do two things alone that two people should do.
 
 ## Supply chain
 
@@ -66,13 +68,13 @@ the plan again, and see what moves.
 The second one (owner "next", 2026-12-31). Its five steps are buttons on its tabs and rows of the **Purchasing** menu:
 
 1. **Ask for something to be bought**: anybody can, for up to three items.
-2. **Approve a request and order it**: somebody else does. It becomes a purchase order for each vendor.
+2. **Approve a request and order it**: somebody else does, up to their limit. It becomes a purchase order for each vendor.
 3. **Goods have come in**: against a line of any open order, those of a supply plan too. What is accepted goes on the shelf;
    what is rejected does not. Part of a line can come, and the rest later.
 4. **Enter a vendor's invoice**: for an order, due by the vendor's terms, compared with the goods we accepted.
 5. **Pay a vendor**: all or part. It refuses to pay for goods that did not come, unless "Pay it anyway" is ticked.
 
-The rules are in `scripts/cascade_purchasing.py`. Goods that go back to the vendor are under Returns and credits below. What it does not do: limit what a person may approve, take in something nobody ordered, send money, or settle a
+The rules are in `scripts/cascade_purchasing.py`. Goods that go back to the vendor are under Returns and credits below. What it does not do: take in something nobody ordered, send money, or settle a
 difference between an invoice and the goods. V1's own rows do not all agree: of the order lines it says were received, 10 and 12 have no receiving row, so
 "Orders and invoices" shows their goods as not accepted.
 
@@ -142,7 +144,7 @@ The fifth (owner "yes", 2027-01-01). Its steps are buttons on its tabs and rows 
 
 1. **Start a stock count** of a warehouse: a line for each bin and lot. Goods can go on moving while it is open.
 2. **Write down what was counted**, line by line, or something that is not on the list. A difference needs a reason.
-3. **Finish a stock count**: somebody else than who counted a difference approves it. It changes the shelf and posts the differences.
+3. **Finish a stock count**: somebody else than who counted a difference approves it, up to their limit. It changes the shelf and posts the differences.
 4. **Adjust stock**: one item, more or less, with a reason and a name.
 5. **Put goods away**: goods that came in get a bin, a lot, or both. A new lot number makes the lot, with the day it expires.
 6. **Move goods to another bin**.
@@ -161,7 +163,7 @@ V1 names one bin for each row of its stock, and V2 starts with all goods in them
 `Stock_Levels` is still how many we have; what it has more than the places is "not put away".
 
 The rules are in `scripts/cascade_materials.py`, and what every module shares is in `scripts/cascade_places.py`. What it does not do: follow single units by serial number
-(still a stub), let somebody choose the lot when goods leave, read a bar code, ask a second person for a single adjustment, put what was made of a bad lot on hold by itself,
+(still a stub), let somebody choose the lot when goods leave, read a bar code, put what was made of a bad lot on hold by itself,
 or say which items to count first. The lot that leaves is the rule's choice. If somebody takes another one from the shelf, the trail is wrong until it is counted.
 Goods that were shipped or used before they were put away have no lot, and cannot be followed.
 
@@ -338,6 +340,45 @@ banks, their balances and the sample statement are made up, and so is that every
 
     python gui/uidef/cascade_money_test.py <dottalkpp>     every form on a copy, refusals too, and the files that banks send (about 90 seconds)
 
+## Roles and approvals
+
+The app knows who may order, approve and pay, and up to how much (owner "yes start on that", 2027-01-01), and x64base's own security says who somebody is (owner "we have our own role based security system to dogfood", the same day). Ten steps in the **Roles** menu:
+
+0. **Set up sign-in**, once for each copy of the data: say who you are, choose your password, and another one for the owner. In the sample choose Mara Whitcomb, who runs the company.
+1. **Sign in** with your password. Every step after that is yours, until you **sign out** or close the app, and the app says what you may do. Without it only the calendar and the printed papers work. **Give somebody a sign-in** gives a setup code, good for 72 hours, with which
+   they choose their own password. To look at the app as somebody else, tick "It is the owner's password": the owner can act as anybody, and the step log says so.
+2. **What waits for me**: every request, credit, stock count, payday, time card, invoice and payroll tax that waits for a yes, in all modules. Yours first, and for the others it says who can.
+3. **Let somebody stand in** for you, for up to 92 days. It ends by itself.
+4. **Give somebody a role** or **take a role away**. 5. **Change what a role may do**, and up to how much. 6. **Add a role**.
+
+- **No form asks who approves any more.** It is whoever presses the button. So nobody can choose another name from a list, and the two people a step needs are two who signed in.
+- **A role is a set of rights, in plain words.** There are 21 rights, such as "Approve and order" or "Invoice customers". Six have a limit: to order, to pay, to approve a payday, credits and stock differences, and to sell over a credit limit or below
+  cost. A limit is in the first company's money, whatever the paper is in. Of several roles the highest limit counts.
+- **A large order cut in small ones is still a large one.** What the same person approved for the same vendor or customer in the six days before and after counts too.
+- **A refusal says who can do it**: first whoever has the lowest limit that is high enough, and nobody who is off that day.
+- **Two people.** Whoever asked for something, or wrote the request down, does not approve it. Whoever entered an invoice does not pay it, whoever worked out the pay does not approve it, whoever looked at returned goods does not credit them, and whoever counted does
+  not approve the difference. This holds for the president too. Standing in for somebody does not help with what that person asked for.
+- **The app warns when one person could do two things alone that two should do**, when a role is given and not a year later. The pairs, and why, are rows of **Kept apart**. It does not refuse: a small company may have no second person.
+- **A boss approves the hours and time off of their own people**, and needs no role for it. Time off says what nobody else can do in those days.
+- **Nobody gives a role to themselves**, or more to a role they have. One person who can give roles is always left.
+- **Step log** says who did what: for whom, which paper, how much, and when it was really written. It is saved in the same commit as the step, so there is no step without its row. What the bank has already paid is not refused, and the log says that nobody was asked.
+
+**Two lists, and only what both say counts.** x64base's own security (AIF-045, the `USER` commands) holds the people, their passwords, which role each has, who lends one to whom, and what each role may do. Cascade's tables hold the roles too, with what x64base has no place for: the money limits,
+the days of the books, and who gave what. Each step signs in to x64base again and asks it. So a role or a right that somebody writes into Cascade's tables by hand gives nobody anything. Giving, lending and taking a role changes both, x64base first.
+
+- **The people are apart from the house's members.** They are in a member list of their own, `data/members` beside this copy of the data. They cannot sign in to the BBS or the SQL server, and nobody here gets a right outside Cascade.
+- **Passwords** are in no file, command line or log. The app keeps the one you signed in with in memory, for as long as it runs, and x64base keeps its hash. Microsoft or anybody else is not needed.
+- **Whoever gives roles can give a new setup code to anybody who does not**, and could use it themselves. The step log has a row for each code. For somebody who gives roles too, only the owner can.
+- **When `data/members` is gone** the app does not start a new one over it: put it back from a copy, or start with a fresh copy of the data.
+
+**What it does not stop.** Tables are ordinary files, and x64base's table commands ask nobody. So whoever can open the files can still change a row, a money limit or somebody's pay included, or look at the data. It is a lock on the steps of the app, not on the disk. Roles also have no begin date in x64base: one that
+starts later is there at once, and Cascade holds it back until its day. In the sample the books are in 2026, so a role that ends after five days there ends after five days from today in x64base. Other things it does not do: ask two people for one step, have a limit for each vendor, department or company, or tell somebody by mail that something waits.
+
+The rules are in `scripts/cascade_rights.py`. The other modules call `allowed()` and `two_people()` where they know the amount. The 11 roles, who has them and every limit are made up: **look at them before real use**. In the sample Pavel enters invoices and may pay up to $1,000, but
+not the ones they entered.
+
+    python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them (about 65 seconds)
+
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about
 it: no form does a step with it, no rule checks it, and nothing is posted from it. Its
@@ -387,6 +428,12 @@ them, and the entries add the rest, worked out from V1's own rows, so that **Boo
 before it was shipped: it is posted when its goods leave. V1's invoices ask for more than its receiving
 rows accepted, so account 2050 starts $4,994.10 on the debit side. Months are closed with `GLCLOSE()`; no form does it yet.
 
+**Seven languages.** The app follows the computer's language and region; Edit, Preferences changes both. The
+words are in `words/CASCADE_App_Words`, keyed by the English text and built by `words/cascade_app_words.dts`. They are
+machine translations, not checked by a native speaker. A new menu line, tab, field or form shows in English until it
+has its six rows there: `house_app_check` lists those as notes, so translations can follow later. What a form answers
+after its work, the printed papers and the data stay in English.
+
 **Names.** Plain words of the trade, whoever else uses them: HR, production, material management.
 No two-letter module codes, and no table or field named after another vendor's.
 
@@ -396,4 +443,5 @@ No two-letter module codes, and no table or field named after another vendor's.
     python gui/uidef/cascade_modules_test.py <dottalkpp>     and the other tests above
 
 Everything here but this page and `work/work.py` is written by the first line. A stub that something uses
-goes in its `BUILT`, and its input forms in `FORMS`.
+goes in its `BUILT`, and its input forms in `FORMS`. A new form also needs a row in `STEPS` of `scripts/cascade_rights.py`, which says
+who may do it. Tests of other modules sign somebody in with `gui/uidef/cascade_signed_in.py`.

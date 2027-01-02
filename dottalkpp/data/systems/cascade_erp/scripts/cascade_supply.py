@@ -137,6 +137,19 @@ class Supply(Places, Money):
     def __init__(self, data):
         self.data, self.ask = data, data.ask
 
+    # ---- who may do a step. cascade_rights.py fills these in. Without it, everybody may
+    def allowed(self, right, day, asks=(), paper="", but=()):
+        pass
+
+    def two_people(self, forms, paper, did, right, day, party=""):
+        pass
+
+    def note(self, paper="", party="", amount=0.0, right="", note=""):
+        pass
+
+    def may_approve(self, by, who, day):
+        return True
+
     def dated(self, day):
         self.entry = Entry(day)
         return day
@@ -307,6 +320,7 @@ class Supply(Places, Money):
             firm, coin = self.firm(), self.coin(it["money"])
             rate = self.rate(coin["id"], firm, day)
             total = rounded(total, coin["decimals"])
+            self.allowed("ORDER", day, [(f"V{it['vendor']}", total, coin["id"])], no)
             self.write(("Purchase_Orders", "PO_ID", dict(Company_ID=firm["id"], Currency_ID=coin["id"], Exchange_Rate=rate, PO_Number=no, Vendor_ID=it["vendor"], Order_Date=str(day), Expected_Date=str(ready), Status="SENT", Total_Amount=total, Notes=note[:21]),
                        "PO_Number", lambda n: [*self.rows("PO_Lines", [dict(PO_ID=n, Item_ID=item, Line_Number=1, Qty_Ordered=qty, Qty_Received=0, Unit_Price=it["price"], Line_Total=total)]), done(no)]))
             vendor = self.ask(f"SELECT Vendor_Name FROM CASCADE_Vendors WHERE Vendor_ID = {it['vendor']}")[0][0]

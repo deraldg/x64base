@@ -297,8 +297,6 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_buildvectors.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_defcmd.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_deffn.cpp"
-    "${CMAKE_SOURCE_DIR}/src/cli/cmd_user.cpp"
-    "${CMAKE_SOURCE_DIR}/src/cli/user_prefs.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_example.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_image_display.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_sftp.cpp"
@@ -748,6 +746,11 @@ if (BUILD_TESTING AND TARGET dottalkpp)
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_savepoint_cli.py"
               "$<TARGET_FILE:dottalkpp>")
     set_tests_properties(dottalkpp_savepoint_test PROPERTIES TIMEOUT 180)
+    # DQ-0466: SQLSEL reads a memo's text, never its object number.
+    add_test(NAME dottalkpp_memo_in_sql_test
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_memo_in_sql_cli.py"
+              "$<TARGET_FILE:dottalkpp>")
+    set_tests_properties(dottalkpp_memo_in_sql_test PROPERTIES TIMEOUT 180)
     # AIF-218 M2: DotScript functions through --script and DOTSCRIPT.
     add_test(NAME dottalkpp_functions_test
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dotscript_functions_cli.py"

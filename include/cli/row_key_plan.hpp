@@ -88,6 +88,8 @@ void identity_secure(xbase::DbArea& A);
 struct MintedRow {
     std::string table;                                      // the area's logical name
     std::uint64_t recno = 0;                                // where the row landed
+    std::uint64_t staged = 0;                               // the number it went by before the commit
+    std::string path;                                       // the file of the table
     std::vector<std::pair<std::string, std::string>> keys;  // field name -> minted value
 };
 // Start recording on this thread (clears anything recorded before).

@@ -212,6 +212,7 @@ class Payer(Returner):
         else:
             if amount not in (None, left):
                 raise Refused(f"All of it is paid back at once, {usd(left)}. Use some on an invoice first")
+            self.allowed("PAY", day, [(f"C{whole(customer)}", left, money)], no)
             if (method := method.strip().upper() or "ACH") not in METHODS:
                 raise Refused("It is paid back by " + ", ".join(METHODS[:-1]) + " or " + METHODS[-1])
             reference = typed(reference.strip(), "The reference") or self.number("Receipts", "Back_Reference", "RB", day)
@@ -248,6 +249,9 @@ class Payer(Returner):
         if not pairs:
             raise Refused(" ".join([f"Nothing of {name} is due until {until}" if not left_out else "Nothing is paid.", *(x.strip() for x in left_out)]))
         firm, money, total = self.firm(pairs[0][0]["firm"]), pairs[0][0]["money"], round(sum(a for _i, a in pairs), 2)
+        for i, _a in pairs if not self.also else ():
+            self.two_people(["INVOICE"], i["no"], f"entered invoice {i['no']}", "PAY", day, f"V{vendor}")
+        self.allowed("PAY", day, [(f"V{vendor}", total, money)], ", ".join(i["no"] for i, _a in pairs))
         method, number = self.check_number(method, number, day)
         now = self.rate(money, firm, day)
         booked = self.in_cash(cash, total, money, firm, now)

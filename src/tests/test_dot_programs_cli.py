@@ -14,7 +14,7 @@
     python3 src/tests/test_dot_programs_cli.py <dottalkpp program>
 
 The programs are those of docs/maintenance/lanes/dot_language/conformance, which
-dot_model.py also runs. LATER lists the parts that the engine does not have yet.
+dot_model.py also runs.
 """
 import csv
 import json
@@ -29,8 +29,6 @@ from pathlib import Path
 SUITE = Path(__file__).resolve().parents[2] / "docs/maintenance/lanes/dot_language/conformance"
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 ERROR = re.compile(r"DOT: (\S+):(\d+): error (\w+): (.+)")
-# Not built yet: the check must refuse these programs and name the part.
-LATER = {"transaction": "TRANSACTION", "transaction_nested": "TRANSACTION"}
 
 
 def main():
@@ -63,7 +61,7 @@ def main():
 
         def between(said):
             part = said.split("MARK1\n", 1)[-1].split("MARK2", 1)[0]
-            return re.sub(r"(?m)^(?:\. )+", "", part).strip("\n").split("\n")
+            return re.sub(r"(?m)^(?:\. |sql> )+", "", part).strip("\n").split("\n")
 
         # ---- the tables of the conformance programs ------------------------------
         lines = []
@@ -131,9 +129,7 @@ def main():
             (scripts / (name + ".prg")).write_text(text, encoding="utf-8", newline="\n")
             got = between(run([*(opened if name != "grades" else ()), '? "MARK" + "1"', "DO " + name, '? "MARK" + "2"']))
             found = [ERROR.fullmatch(line) for line in got]
-            if name in LATER:
-                wrong = [] if found[0] and any(m and m[3] == "DOT_NOT_BUILT" and m[4].startswith(LATER[name]) for m in found) else ["not refused as not built"]
-            elif row["kind"] == "refuse":
+            if row["kind"] == "refuse":
                 ids = [f"{m[3]}:{m[2]}" if m else "?" for m in found]
                 wrong = [] if sorted(ids) == sorted(row["expect"].split()) else ["expected: " + row["expect"], "got: " + " ".join(ids)]
             else:
@@ -747,13 +743,11 @@ ENDCLASS
              "LOCAL last\nUSING WORKSPACE w\nOPEN TABLES PARTS\n" + walk('Part.Find("BIKE")', "last = p") + "? last.NAME, last.Path, last.COST\nENDUSING\n? last.NAME, last.Path, last.COST, last.Parent().Look()\n? last.Children().Count\n" + part)
 
         # Two engines count up in one row at the same time: no step may get lost.
-        # SQL_HY000 is a lock file that went away while the engine read it ("owner
-        # unreadable", xbase_locks.cpp): busy, like the other two.
         file("counting.prg", """DOT 1.0
 LOCAL done = 0
 LOCAL tries = 0
 LOCAL g
-WHILE done < 40 AND tries < 20000
+WHILE done < 200 AND tries < 20000
 tries = tries + 1
 TRY
 g = Good.Find(5)
@@ -761,9 +755,9 @@ g.PRICE = g.PRICE + 1
 g.Save()
 done = done + 1
 CATCH e
-IF e.Code <> "DOT_ROW_CHANGED" AND e.Code <> "SQL_HYT00" AND e.Code <> "SQL_HY000" AND e.Code <> "SQL_40001"
+IF e.Code <> "DOT_ROW_CHANGED" AND e.Code <> "SQL_HYT00" AND e.Code <> "SQL_40001"
 ? "STOPPED", e.Code, e.Message
-done = 99
+done = 999
 ENDIF
 ENDTRY
 ENDWHILE
@@ -778,7 +772,7 @@ ENDWHILE
         for one in both:
             one.wait(timeout=120)
         got = dot("? Good.Find(5).PRICE\n" + goods)
-        check("two engines at once", [] if said.count("COUNTED 40") == 2 and got == ["131"] else ["expected 131", *got], said)
+        check("two engines at once", [] if said.count("COUNTED 200") == 2 and got == ["451"] else ["expected 451", *got], said)
         file("price.prg", "DOT 1.0\nPARAMETERS r, n\nr.WEIGHT = n / 3\nr.Save()\n")
         gives("a row given to another program, and a moment", [".T. .T. .T.", ".NULL. .NULL."], """LOCAL g = Good.New()
 g.NAME = "row"
@@ -795,6 +789,375 @@ g = Good.Find(b.ID)
 ? g.WEIGHT, g.MADE
 g.Delete()
 """ + goods)
+
+        # ---- transactions --------------------------------------------------------------
+        run(["CREATE X64 TILLS (ID N(6,0), N N(6,2), C C(9) NULL)", "SET UNIQUE FIELD ID PRIMARY", "SQLSEL INSERT INTO TILLS (N, C) VALUES (1, 'a'), (2, 'b')",
+             "USE", "CREATE X64 SLIPS (ID N(6,0), C C(9) NULL)", "SET UNIQUE FIELD ID PRIMARY", "SQLSEL INSERT INTO SLIPS (C) VALUES ('s')"])
+        shutil.copytree(data, Path(tmp) / "tills")
+        tills = """CLASS Till FOR TABLE TILLS
+ENDCLASS
+CLASS Slip FOR TABLE SLIPS
+ENDCLASS
+FUNCTION show()
+LOCAL q = QUERY
+SELECT ID, N, C FROM TILLS ORDER BY N
+ENDQUERY
+LOCAL s = ""
+FOR EACH r IN q
+s = s + STR(NVL(r.ID, 0), 1) + "=" + STR(r.N, 4, 1) + " "
+ENDFOR
+? s
+ENDFUNC
+"""
+
+        tables = ("USE TILLS", "SELECT 1", "USE SLIPS")
+
+        def holds(name, want, text, *before):
+            """As gives(), from two tills and a slip."""
+            shutil.rmtree(data)
+            shutil.copytree(Path(tmp) / "tills", data)
+            gives(name, want, text + "\n" + tills, *(before or tables))
+
+        part = "TRANSACTION\n{}\nENDTRANSACTION\n"
+        fails = caught(part.format("UPDATE TILLS SET N = 9 WHERE ID = 1\n{}")) + "show()\n"
+        till = "LOCAL t = Till.Find(1)\n"
+        both = "1= 1.0 2= 2.0 "
+
+        holds("rows of two tables, saved more than once",
+              [".NULL. 3.46", "- new", "1= 1.5 0= 3.5 0= 6.0 2=20.0 ", "3 3.46 newer 1.5 s2", "1= 1.5 3= 3.5 5= 6.0 2=20.0 ", "3 4"], till + """LOCAL n = Till.New(), s = Slip.Find(1)
+LOCAL gone
+TRANSACTION
+n.N = 3.456
+n.C = "new"
+n.Save()
+? n.ID, n.N
+FOR EACH x IN Till.All()
+IF x.ID IS NULL
+? "-", x.C
+x.C = "newer"
+x.Save()
+ENDIF
+ENDFOR
+gone = Till.New()
+gone.N = 4
+gone.Save()
+gone.Delete()
+INSERT INTO TILLS (N) VALUES (6)
+t.N = 9
+t.Save()
+t.N = 1.5
+t.Save()
+UPDATE TILLS SET N = N * 10 WHERE ID = 2
+s.C = "s2"
+s.Save()
+show()
+ENDTRANSACTION
+? n.ID, n.N, Till.Find(3).C, t.N, Slip.Find(1).C
+show()
+n = Till.Find(3)
+n.N = 4
+n.Save()
+? n.ID, n.N
+""")
+        holds("rows after a rollback", ["no", both, "9 .NULL. 5 DOT_ROW_CHANGED", "DOT_ROW_CHANGED", "3= 5.0 1= 9.0 "], till + """LOCAL n = Till.New(), d = Till.Find(2)
+LOCAL seen, code
+TRY
+TRANSACTION
+t.N = 9
+t.Save()
+n.N = 5
+n.Save()
+d.Delete()
+seen = Till.All().Row(2)
+THROW "no"
+ENDTRANSACTION
+CATCH e
+? e.Message
+ENDTRY
+show()
+""" + caught("seen.Save()").replace("? e.Code", "code = e.Code") + "? t.N, n.ID, n.N, code\n" + "t.Save()\nn.Save()\nd.Delete()\n" + caught("d.Save()") + "show()\n")
+        holds("rows that were only read are not touched", ["9 9", "1= 9.0 2= 9.0 "], till + part.format("UPDATE TILLS SET N = 9 WHERE N < 3\nt = Till.Find(1)") + "t.Save()\n? t.N, Till.Find(2).N\nshow()\n")
+
+        holds("a caught error inside undoes its own statement only", ["SQL_23000", "1= 2.0 2= 4.0 "],
+              part.format("UPDATE TILLS SET N = 4 WHERE ID = 2\n" + caught("UPDATE TILLS SET ID = 1 WHERE ID = 2") + "UPDATE TILLS SET N = 2 WHERE ID = 1") + "show()\n")
+        for word in ("EXIT", "CONTINUE"):
+            holds(word + " leaves a transaction", ["2" if word == "EXIT" else "3", both], "LOCAL i = 0\nWHILE i < 3\ni = i + 1\n" +
+                  part.format(f"UPDATE TILLS SET N = 9 WHERE ID = 1\nIF i >= 2 OR i = 1 AND {word == 'CONTINUE'}\n{word}\nENDIF\nTHROW \"x\"").replace("True", "TRUE").replace("False", "FALSE").replace('THROW "x"', "UPDATE TILLS SET N = 1 WHERE ID = 1") + "ENDWHILE\n? i\nshow()\n")
+        holds("RETURN out of a workspace in a transaction", ["r", "s", both], "? f()\n? Slip.Find(1).C\nshow()\nFUNCTION f()\n" + part.format(
+              "UPDATE TILLS SET N = 9 WHERE ID = 1\nUSING WORKSPACE w\nOPEN TABLES SLIPS\nUPDATE SLIPS SET C = 'x' WHERE ID = 1\nRETURN \"r\"\nENDUSING") + "ENDFUNC\n")
+        holds("an error two calls down", ["DOT_DIVIDE_ZERO", both], fails.format("f(0)") + "FUNCTION f(n)\nUPDATE TILLS SET N = 8 WHERE ID = 2\nRETURN g(n)\nENDFUNC\nFUNCTION g(n)\nRETURN 1 / n\nENDFUNC\n")
+        holds("nothing in it", ["ok"], part.format("LOCAL a = 1") + '? "ok"\n')
+        holds("values in lines", ["3 o'n :x", "SQL_22000", "INSERT does not work with array."], """LOCAL name = "o'n :x", n = 7, a = {1}
+INSERT INTO TILLS (N, C) VALUES (:n, :name)
+LOCAL q = QUERY
+SELECT ID, C FROM TILLS WHERE N = :n
+ENDQUERY
+? q.First().ID, q.First().C
+""" + caught("DELETE FROM TILLS WHERE NOFIELD = :n") + caught("INSERT INTO TILLS (N) VALUES (:a)").replace("e.Code", "e.Message"))
+
+        gives("a record by its number", ["0 1 1 0 0 2", "SQL_23000 2.5"], """? two(0), two(2), two(1), two(99), two(1.5), both()
+TRY
+UPDATE TILLS SET ID = 1 WHERE 2 = RECNO() AND N > 0
+CATCH e
+UPDATE TILLS SET N = 2.5 WHERE N > 0 AND 2 = RECNO()
+? e.Code, Till.Find(2).N
+ENDTRY
+FUNCTION two(k)
+LOCAL q = QUERY
+SELECT ID FROM TILLS WHERE RECNO() = :k AND C IN ('a', 'b')
+ENDQUERY
+RETURN q.Count
+ENDFUNC
+FUNCTION both()
+LOCAL q = QUERY
+SELECT ID FROM TILLS WHERE RECNO() = 1 OR RECNO() = 2
+ENDQUERY
+RETURN q.Count
+ENDFUNC
+""" + tills, *tables)
+
+        # A workspace with its changes cannot close before the transaction ends.
+        inner = "USING WORKSPACE w\nOPEN TABLES SLIPS\n{}\nENDUSING"
+        change = "UPDATE SLIPS SET C = 'x' WHERE ID = 1"
+        holds("a workspace inside that only reads", ["s", "2= 2.0 1= 9.0 "], part.format("UPDATE TILLS SET N = 9 WHERE ID = 1\n" + inner.format("? Slip.Find(1).C")) + "show()\n")
+        holds("a workspace inside that writes", ["DOT_TXN_WORKSPACE", both], fails.format(inner.format(change)))
+        holds("a transaction that ended too early", ["x", "DOT_TXN_WORKSPACE", both, "DOT_TXN_WORKSPACE", both, "s"],
+              caught(part.format("UPDATE TILLS SET N = 9 WHERE ID = 1\n" + caught(inner.format(change + '\nTHROW "x"')).replace("e.Code", "e.Message") + caught("UPDATE TILLS SET N = 8 WHERE ID = 1") + "show()")) + "show()\n? Slip.Find(1).C\n")
+        holds("a table that is open twice", ["SQL_25000", "1= 1.0 2= 9.0 "], part.format("UPDATE TILLS SET N = 9 WHERE ID = 2\n" +
+              caught(inner.format("UPDATE TILLS SET N = 8 WHERE ID = 1").replace("SLIPS", "TILLS"))) + "show()\n")
+
+        # Programs and scripts inside each other.
+        holds("DO of a script", ["DOT_CONTEXT DO plain is not allowed inside a transaction.", both, "DOTSCRIPT: running " + str(scripts / "plain.dts"), "plain"],
+              fails.format("DO plain").replace("? e.Code", "? e.Code, e.Message") + "DO plain.dts\n")
+        file("joins.prg", "DOT 1.0\nLOCAL t = Till.Find(2)\nt.N = 7\nt.Save()\nUPDATE SLIPS SET C = 'j' WHERE ID = 1\n" + tills)
+        shutil.copytree(scripts, Path(tmp) / "tills" / "scripts", dirs_exist_ok=True)
+        holds("DO of a program joins", ["7 j"], "LOCAL s = Slip.Find(1)\n" + part.format("DO joins") + "? Till.Find(2).N, Slip.Find(1).C\n", "SELECT 0")
+        holds("DO of a program, rolled back", ["DOT_THROWN", "2 s"], "LOCAL s = Slip.Find(1)\n" + caught(part.format('DO joins\nTHROW "x"')) + "? Till.Find(2).N, Slip.Find(1).C\n", "SELECT 0")
+        (Path(tmp) / "tills" / "scripts" / "nested.prg").write_text("DOT 1.0\n" + part.format("? 1"), encoding="utf-8")
+        holds("TRANSACTION in a program that is called", ["DOT_TXN_NESTED", both], fails.format("DO nested"))
+        at_prompt = ("USE TILLS", "SET MODE SQL", "BEGIN", "UPDATE TILLS SET N = 5 WHERE ID = 2")
+        holds("one that was begun at the prompt", ["1= 1.0 2= 5.0 ", "DOT_TXN_NESTED", "3"],
+              "show()\n" + caught(part.format("? 1")) + "LOCAL n = Till.New()\nn.N = 3\nn.Save()\nn.N = 4\nn.Save()\n? Till.All().Count\n", *at_prompt)
+
+        # Another engine works on the same tables meanwhile. SQL_HY000: see "counting" above.
+        shutil.rmtree(data)
+        shutil.copytree(Path(tmp) / "tills", data)
+        file("slow.prg", """DOT 1.0
+LOCAL n = Till.New(), t = Till.Find(1), i = 0, q
+TRANSACTION
+n.N = 30
+n.Save()
+t.N = t.N + 10
+t.Save()
+? "STAGED"
+WHILE i < 100000
+i = i + 1
+TRY
+q = QUERY
+SELECT ID FROM TILLS WHERE C = 'other'
+ENDQUERY
+IF q.Count > 0
+i = 100001
+ENDIF
+CATCH e
+IF e.Code <> "SQL_40001" AND e.Code <> "SQL_HY000"
+THROW e
+ENDIF
+ENDTRY
+ENDWHILE
+n.N = 31
+n.Save()
+ENDTRANSACTION
+? i, n.ID, n.N, Till.Find(n.ID).N, t.N
+""" + tills)
+        slow = subprocess.Popen([engine], cwd=data, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                errors="replace", env={**os.environ, "DOTTALK_DATA": data.as_posix()})
+        slow.stdin.write("DO slow\nQUIT\n")
+        slow.stdin.close()
+        said = ""
+        while "STAGED" not in said and (line := slow.stdout.readline()):
+            said += line
+        got = dot("show()\n" + caught("UPDATE TILLS SET N = 8 WHERE ID = 1") + """LOCAL done = FALSE
+WHILE NOT done
+TRY
+TRANSACTION
+INSERT INTO TILLS (N) VALUES (20)
+UPDATE TILLS SET C = 'other' WHERE ID = 2
+ENDTRANSACTION
+done = TRUE
+CATCH e
+IF e.Code <> "SQL_40001" AND e.Code <> "SQL_HY000"
+THROW e
+ENDIF
+ENDTRY
+ENDWHILE
+""" + tills, "USE TILLS")
+        said += slow.stdout.read()
+        slow.wait(timeout=120)
+        check("another engine sees nothing, and waits for its rows", [] if got[0] == both and got[1] in ("SQL_HYT00", "SQL_40001") else ["wrong"], "\n".join(got))
+        check("numbers after another engine added a row", [] if "STAGED\n100001 4 31 31 11" in said else ["expected 100001 4 31 31 11"], said)
+        gives("what both left", ["2= 2.0 1=11.0 3=20.0 4=31.0 "], "show()\n" + tills, "USE TILLS")
+        holds("many rows", ["3002 3002"], "LOCAL n, last\n" + part.format("FOR i = 1 TO 3000\nn = Till.New()\nn.N = MOD(i, 900)\nn.Save()\nlast = n\nENDFOR") + "? n.ID, Till.All().Count\n")
+
+        # ---- memos and agents -----------------------------------------------------
+        refill()
+        made = run(["CREATE X64 PAGES (ID N(6), BODY M, NAME C(10) NULL)", "SET UNIQUE FIELD ID PRIMARY"] + [f"SQLSEL INSERT INTO PAGES (BODY, NAME) VALUES ({v}, '{n}')" for n, v in (
+            ("text", "'one' + CHR(13) + CHR(10) + 'two' + CHR(10) + CHR(10) + 'Two too' + CHR(10)"), ("empty", "''"),
+            ("json", "' [1, 2]'"), ("almost", "'[1, 2'"), ("page", "'<!DOCTYPE html><p>'"), ("xml", "'<?xml version=' + CHR(34) + '1.0'"),
+            ("gif", "'GIF89a' + CHR(0) + CHR(1)"), ("pdf", "'%PDF-1.7'"), ("zip", "'PK' + CHR(3) + CHR(4)"),
+            ("wav", "'RIFF' + CHR(0) + '234WAVEfmt'"), ("video", "CHR(0) + CHR(0) + CHR(0) + CHR(24) + 'ftypisom'"), ("other", "'a' + CHR(0) + 'b'"), ("letter", "'GIF89a ID3'"))])
+        check("the table of memos", [] if made.count("INSERT affected 1 row(s)") == 13 else ["13 rows expected"], made)
+        gives("kinds of memos", ["text TextMemo text/plain 18", "empty TextMemo text/plain 0", "json StructuredTextMemo application/json 7", "almost TextMemo text/plain 5",
+                                 "page TextMemo text/html 18", "xml StructuredTextMemo application/xml 18", "gif ImageMemo image/gif 8", "pdf DocumentMemo application/pdf 8",
+                                 "zip CompressedMemo application/zip 4", "wav AudioMemo audio/wav 15", "video VideoMemo video/mp4 12",
+                                 "other BinaryMemo application/octet-stream 3", "letter TextMemo text/plain 10"],
+              'LOCAL m\nFOR EACH r IN QUERY\nSELECT P.* FROM PAGES P ORDER BY ID\nENDQUERY\nm = r.Memo("Pages.Body")\n? r.NAME, m.Kind, m.Type, m.Size\nENDFOR\n', "USE PAGES")
+        page = "CLASS Page FOR TABLE PAGES\nENDCLASS\n"
+        gives("lines of a memo", ["4 [one] [two] [] [Two too]", "1 2 4 0 .T.", "0 1", ".T. 8", "{ImageMemo}", ".T. .T."],
+              """LOCAL p = Page.Find(1)
+LOCAL m = p.Memo("BODY")
+LOCAL lines = m.Lines()
+? lines.Count, "[" + lines[1] + "] [" + lines[2] + "] [" + lines[3] + "] [" + lines[4] + "]"
+? m.Find("one"), m.Find("two"), m.Find("Two"), m.Find("three"), m.Text() = p.BODY
+LOCAL none = Page.Find(2).Memo("BODY")
+? none.Lines().Count, none.Find("") + 1
+p.BODY = "changed!"
+? m.Size = 18, p.Memo("BODY").Size
+? Page.Find(7).Memo("BODY")
+? m.Find(NULL) IS NULL, Page.New().Memo("BODY") IS NULL
+""" + page, "USE PAGES")
+        refused = "LOCAL p = Page.Find(7)\n" + "".join(caught(x) for x in (
+            'p.Memo("NAME")', 'p.Memo("NOPE")', "p.Memo(1)", "p.Memo()", 'p.Memo("BODY").Lines()', 'p.Memo("BODY").Text()', 'Page.Find(1).Memo("BODY").Find(1)', 'p.Memo("BODY").Size = 2'))
+        gives("what a memo refuses", ["DOT_NOT_MEMO", "DOT_MEMBER", "DOT_TYPE", "FUNC_PARAM_COUNT", "DOT_MEMBER", "DOT_MEMBER", "DOT_TYPE", "DOT_READ_ONLY"], refused + page, "USE PAGES")
+        gives("a class with its own Memo()", ["mine"], "? Page.Find(1).Memo()\nCLASS Page FOR TABLE PAGES\nMETHOD Memo()\nRETURN \"mine\"\nENDMETHOD\nENDCLASS\n", "USE PAGES")
+
+        got = dot('LOCAL a = Agent("mermaid")\n? a, a.Name, a.Effect, a.Engine, a.Status, LEN(a.Summary) > 0, LEN(a.Inputs) > 0\nLOCAL r = a.Run("PAGES TEXT")\n'
+                  '? r, r.Verdict, r.Items, RIGHT(r.Output, 4), LEN(r.Message) > 0\n? r.Output\n', "USE PAGES")
+        check("an agent", [] if got[:2] == ["{Agent} MERMAID PRODUCE CODE active .T. .T.", "{AgentResult} OK 1 .mmd .T."] and len(got) == 3 and Path(got[2]).is_file() else ["wrong"], "\n".join(got))
+        gives("an agent that changes things", ["DRYRUN", "DOT_AGENT", "OK"], '? Agent("CLEANUP").Run("TEMP").Verdict\n' + caught('Agent("MERMAID").Run("PAGES APPLY")') + '? Agent("CLEANUP").Run("TEMP APPLY").Verdict\n', "USE PAGES")
+        gives("what an agent refuses", ["DOT_AGENT_MISSING", "DOT_TYPE", "DOT_AGENT", "DOT_TYPE", "FUNC_PARAM_COUNT", "DOT_MEMBER", "DOT_CONTEXT", ".T."],
+              "".join(caught(x) for x in ('Agent("NOPE")', "Agent(1)", 'Agent("MERMAID").Run()', 'Agent("MERMAID").Run(1)', 'Agent("MERMAID").Run("A", "B")', 'Agent("MERMAID").Stop()',
+                                          'TRANSACTION\nAgent("MERMAID").Run("PAGES")\nENDTRANSACTION')) + "? Agent(NULL) IS NULL\n", "USE PAGES")
+        got = dot('? Agent("MERMAID", "ALL")\n')
+        check("Agent() takes one argument", [] if len(got) == 1 and "FUNC_PARAM_COUNT" in got[0] else ["wrong"], "\n".join(got))
+
+        # ---- minidbs ---------------------------------------------------------------
+        refill()
+        made = run(["CREATE X64 STU (ID N(5), NAME C(10) NULL, NOTES M NULL)", "SET UNIQUE FIELD ID PRIMARY",
+                    "SQLSEL INSERT INTO STU (NAME, NOTES) VALUES ('Ann', 'first note')", "SQLSEL INSERT INTO STU (NAME, NOTES) VALUES ('Bob', 'second')",
+                    "INDEX ON NAME TAG NAME", "CLOSE", "CREATE X64 ENR (EID N(5), SID N(5))", "SET UNIQUE FIELD EID PRIMARY",
+                    "SQLSEL INSERT INTO ENR (SID) VALUES (2)", "CLOSE", "CREATE X64 SHELF (ID N(5), SNAP W NULL)", "SET UNIQUE FIELD ID PRIMARY", "CLOSE"])
+        check("the tables to seal", [] if made.count("INSERT affected 1 row(s)") == 3 else ["3 rows expected"], made)
+        camp = """CLASS Campus INHERITS Workspace
+TABLES STU, ENR
+METHOD Count()
+RETURN Stu.All().Count
+ENDMETHOD
+METHOD Pack(name)
+RETURN THIS.Seal(name)
+ENDMETHOD
+ENDCLASS
+CLASS Stu FOR TABLE STU
+ENDCLASS
+CLASS Shelf FOR TABLE SHELF
+ENDCLASS
+"""
+        sealed = "LOCAL db\nUSING WORKSPACE c = Campus()\ndb = c.Seal()\nENDUSING\n"
+        gives("a sealed workspace", ["{MiniDB} .T. MINIDB 1 .T. 2 STU ENR .T.", "camp camp"],
+              """LOCAL db, d
+USING WORKSPACE c = Campus()
+db = c.Seal()
+d = c.Pack("camp").Name
+ENDUSING
+? db, db.Name = "", db.Format, db.Size > 1000, db.Tables.Count, db.Tables[1], db.Tables[2], LEN(db.Definition()) > 0
+? d, MiniDB("camp").Name
+""" + camp)
+        ram = data / "tmp" / "minidb"
+        gives("a minidb opens in memory, and the tables on disk stay as they are", ["M Bob 1 Ann first note", "3 Cy", "2 first note", "2"], sealed + """USING WORKSPACE m = db
+FOR EACH r IN QUERY
+SELECT S.NAME, E.EID FROM STU S JOIN ENR E ON E.SID = S.ID
+ENDQUERY
+? m.Name, r.NAME, r.EID, Stu.Find(1).NAME, Stu.Find(1).NOTES
+ENDFOR
+LOCAL s = Stu.New()
+s.NAME = "Cy"
+s.Save()
+s = Stu.Find(1)
+s.NOTES = "changed"
+s.Save()
+? Stu.All().Count, Stu.Find(3).NAME
+ENDUSING
+USING WORKSPACE c = Campus()
+? c.Count(), Stu.Find(1).NOTES
+ENDUSING
+USING WORKSPACE c = Campus.From(db)
+? c.Count()
+ENDUSING
+""" + camp)
+        check("nothing of a minidb stays on disk", [] if not ram.exists() else ["left behind"], str(ram))
+        gives("minidbs in each other", ["3 2 3"], sealed + """LOCAL changed, a, b
+USING WORKSPACE m = db
+TRANSACTION
+INSERT INTO STU (NAME) VALUES ('Cy')
+ENDTRANSACTION
+a = Stu.All().Count
+changed = m.Seal()
+USING WORKSPACE n = db
+b = Stu.All().Count
+ENDUSING
+ENDUSING
+USING WORKSPACE c = Campus.From(changed)
+? a, b, c.Count()
+ENDUSING
+""" + camp)
+        back = data / "dbf" / "copy"
+        gives("a minidb goes back to disk", [".T.", "DOT_FILE_EXISTS"],
+              sealed + 'USING WORKSPACE m = db\n? RIGHT(m.WriteBack("copy"), 4) = "copy"\n' + caught('m.WriteBack("copy")') +
+              'ENDUSING\n' + camp)
+        gives("the tables that went back", ["2 second"], "? Stu.All().Count, Stu.Find(2).NOTES\n" + camp, "SETPATH DBF " + back.as_posix())
+        names = sorted(p.name.upper() for p in back.iterdir()) if back.exists() else []
+        check("what goes back to disk", [] if names == ["ENR.DBF", "STU.DBF", "STU.DTX"] else ["other files"], " ".join(names))
+        gives("a minidb in a BLOB field", [".T. BinaryMemo application/x-x64base-minidb", "2 Ann", "3", "SQL_0A000", "DOT_TYPE", "DOT_TYPE"], sealed + """LOCAL s = Shelf.New(), t
+s.SNAP = db
+s.Save()
+? LEN(s.SNAP) = db.Size, s.Memo("SNAP").Kind, s.Memo("SNAP").Type
+USING WORKSPACE c = Campus.From(s.Memo("SNAP").AsDatabase())
+? c.Count(), Stu.Find(1).NAME
+ENDUSING
+t = Shelf.New()
+t.SNAP = "a" + CHR(0) + "b"
+t.Save()
+? LEN(t.SNAP)
+""" + caught('s.SNAP = "x"\ns.Save()') + caught("LOCAL n = Stu.New()\nn.NOTES = db\nn.Save()") + caught("t.SNAP = 3\nt.Save()") + camp)
+        gives("a minidb with a minidb inside", ["1 2"], sealed + """LOCAL outer
+USING WORKSPACE o
+OPEN TABLES SHELF
+LOCAL s = Shelf.New()
+s.SNAP = db
+s.Save()
+outer = o.Seal()
+ENDUSING
+USING WORKSPACE o = outer
+USING WORKSPACE c = Campus.From(Shelf.Find(1).Memo("SNAP").AsDatabase())
+? outer.Tables.Count, c.Count()
+ENDUSING
+ENDUSING
+""" + camp)
+        bare = caught("LOCAL s = Stu.New()\ns.NOTES = \"no name\"\ns.Save()")
+        (data / "dbf" / "schemas").mkdir(exist_ok=True)   # makes the folder a database with rules
+        gives("the rules go with the tables", ["SQL_23000", "SQL_23000", "4"], sealed + "USING WORKSPACE m = db\n" + bare + 'm.WriteBack("ruled")\nENDUSING\nUSING WORKSPACE c = Campus()\n' + bare +
+              "ENDUSING\n? LEN(\"done\")\n" + camp, "USE STU", "RULE DEFINE NM REQUIRED ON", "RULE BIND STU.NAME TO NM", "CLOSE")
+        check("the rules that went back to disk", [] if (data / "dbf" / "ruled" / "schemas" / "SYSRULE.dbf").is_file() else ["no SYSRULE"], "")
+        gives("what a minidb refuses", ["DOT_MINIDB", "DOT_TYPE", ".T.", "DOT_MINIDB", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_TYPE", "DOT_MEMBER", "FUNC_PARAM_COUNT", "FUNC_PARAM_COUNT"],
+              sealed + caught('MiniDB("nope")') + caught("MiniDB(1)") + "? MiniDB(NULL) IS NULL\n" + caught('Stu.Find(1).Memo("NOTES").AsDatabase()') +
+              "".join(caught("USING WORKSPACE m = " + x + "\n? 1\nENDUSING") for x in ("NULL", '"camp"', "Campus.From(NULL)", "Campus.From(7)")) + caught("db.Open()") + caught("db.Definition(1)") +
+              "USING WORKSPACE w\n" + caught("w.WriteBack()") + "ENDUSING\n" + camp)
+        gives("only the tables of the minidb are there", ["1 STU", "DOT_TABLE_MISSING", "DOT_TABLE_MISSING"],
+              "LOCAL db\nUSING WORKSPACE w\nOPEN TABLES STU\ndb = w.Seal()\nENDUSING\n? db.Tables.Count, db.Tables[1]\n" + caught("USING WORKSPACE c = Campus.From(db)\n? 1\nENDUSING") +
+              caught("USING WORKSPACE m = db\nOPEN TABLES ENR\nENDUSING") + camp)
+        gives("no sealing inside a transaction, and none after the end", ["DOT_CONTEXT", "DOT_CONTEXT", "DOT_CLOSED"],
+              "LOCAL keep\nUSING WORKSPACE c = Campus()\nkeep = c\n" + caught("TRANSACTION\nc.Seal()\nENDTRANSACTION") + caught('TRANSACTION\nc.WriteBack("x")\nENDTRANSACTION') + "ENDUSING\n" + caught("keep.Seal()") + camp)
+        gives("a class with its own Seal()", ["mine 1000"], 'USING WORKSPACE o = Own()\n? o.Seal()\nENDUSING\nCLASS Own INHERITS Workspace\nTABLES STU\nMETHOD Seal()\nRETURN "mine " + STR(1000, 4)\nENDMETHOD\nENDCLASS\n')
 
         # 1,001 calls in both languages together, and 17 files inside each other.
         file("count.dts", "FUNCTION down($n)\nIF $n > 0\nRETURN down($n - 1) + 1\nENDIF\nRETURN 0\nENDFUNC\n")

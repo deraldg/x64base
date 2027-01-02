@@ -187,6 +187,13 @@ function Add-AppTables {
     if ($words -and -not (Test-Path -LiteralPath $wordsCopy)) {
         Copy-Item -LiteralPath $wordsShipped -Destination $wordsCopy
         Write-Host "Added the table of the app's own words to the app's data copy: $wordsCopy"
+    } elseif ($words -and (Get-Item -LiteralPath $wordsShipped).LastWriteTimeUtc -gt (Get-Item -LiteralPath $wordsCopy).LastWriteTimeUtc) {
+        # A newer table with more of them takes the older one's place, which is kept beside dbf\.
+        if ((Get-FileHash -LiteralPath $wordsShipped).Hash -ne (Get-FileHash -LiteralPath $wordsCopy).Hash) {
+            Copy-Item -LiteralPath $wordsCopy -Destination (Join-Path (Split-Path -Parent $dbfDir) "$words.before.dbf") -Force
+            Write-Host "The app's data copy has the new table of the app's own words: $wordsCopy"
+        }
+        Copy-Item -LiteralPath $wordsShipped -Destination $wordsCopy -Force
     }
     # An app with a region or a language needs a table of preferences with a line for it, which
     # an older data copy does not have.

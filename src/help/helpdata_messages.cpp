@@ -3662,7 +3662,6 @@ const std::vector<MessageDef>& all_messages()
         { MessageId::DotReadOnly, "DOT_READ_ONLY", "RUNTIME:DOT", "ERROR", "ERROR", "{name} cannot be changed." },
         { MessageId::DotTxnNested, "DOT_TXN_NESTED", "RUNTIME:DOT", "ERROR", "ERROR", "A transaction is already open." },
         { MessageId::DotThrown, "DOT_THROWN", "RUNTIME:DOT", "ERROR", "ERROR", "{text}" },
-        { MessageId::DotNotBuilt, "DOT_NOT_BUILT", "RUNTIME:DOT", "ERROR", "ERROR", "{word} is part of Dot, and this build does not include it yet." },
         { MessageId::DotNesting, "DOT_NESTING", "RUNTIME:DOT", "ERROR", "ERROR", "More than {limit} levels are nested inside each other." },
         { MessageId::DotFunction, "DOT_FUNCTION", "RUNTIME:DOT", "ERROR", "ERROR", "{name} failed: {reason}." },
         { MessageId::DotKindNumber, "DOT_KIND_NUMBER", "RUNTIME:DOT", "STATUS", "INFO", "number" },
@@ -3698,10 +3697,17 @@ const std::vector<MessageDef>& all_messages()
         { MessageId::DotTableNoKey, "DOT_TABLE_NO_KEY", "RUNTIME:DOT", "ERROR", "ERROR", "{table} has no primary key, and a class over a table needs one." },
         { MessageId::DotForTableClass, "DOT_FOR_TABLE_CLASS", "RUNTIME:DOT", "STATUS", "INFO", "for a class over a table: use New, Find or All" },
         { MessageId::DotBeforeSave, "DOT_BEFORE_SAVE", "RUNTIME:DOT", "STATUS", "INFO", "before Save()" },
-        { MessageId::DotBeforeCommit, "DOT_BEFORE_COMMIT", "RUNTIME:DOT", "STATUS", "INFO", "before the transaction is committed" },
         { MessageId::TreeLoop, "TREE_LOOP", "RUNTIME:DOT", "ERROR", "ERROR", "The tree contains a loop: {path}." },
         { MessageId::TreeDepth, "TREE_DEPTH", "RUNTIME:DOT", "ERROR", "ERROR", "The tree is deeper than the limit of {limit}." },
         { MessageId::DotOutsideTableClass, "DOT_OUTSIDE_TABLE_CLASS", "RUNTIME:DOT", "STATUS", "INFO", "in a class without FOR TABLE" },
+        { MessageId::DotInTransaction, "DOT_IN_TRANSACTION", "RUNTIME:DOT", "STATUS", "INFO", "inside a transaction" },
+        { MessageId::DotTxnWorkspace, "DOT_TXN_WORKSPACE", "RUNTIME:DOT", "ERROR", "ERROR", "Workspace {name} cannot be closed: a transaction that is still open writes to its tables." },
+        { MessageId::SqlselThisTransactionChangesTheTableInAnotherWorkArea, "SQLSEL_THIS_TRANSACTION_CHANGES_THE_TABLE_IN_ANOTHER_WORK_AREA", "RUNTIME:SQLSEL", "ERROR", "ERROR", "this transaction already changes the same table in another work area; change it there" },
+        { MessageId::DotNotMemo, "DOT_NOT_MEMO", "RUNTIME:DOT", "ERROR", "ERROR", "{name} is not a memo field." },
+        { MessageId::DotAgentMissing, "DOT_AGENT_MISSING", "RUNTIME:DOT", "ERROR", "ERROR", "There is no agent {name}." },
+        { MessageId::DotAgent, "DOT_AGENT", "RUNTIME:DOT", "ERROR", "ERROR", "Agent {name} did not run: {reason}" },
+        { MessageId::DotMinidb, "DOT_MINIDB", "RUNTIME:DOT", "ERROR", "ERROR", "Minidb {name}: {reason}" },
+        { MessageId::DotFileExists, "DOT_FILE_EXISTS", "RUNTIME:DOT", "ERROR", "ERROR", "{file} is there already. Nothing was written." },
         {
             MessageId::ImportUsageText,
             "IMPORT_USAGE_TEXT",
@@ -11851,6 +11857,18 @@ const std::vector<MessageDef>& all_messages()
           "                      code (default 72h); at the member's first USER LOGIN with it they choose\n"
           "                      their own password. HOST: a remote member redeems it with BBS REMOTE SETUP\n"
           "                      Mail uses the language of the sender’s session.\n"
+          "  USER STORE INIT\n"
+          "                      a new member list; refused where there is one\n"
+          "  USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]\n"
+          "                      an app's own right, e.g. erp.roles (owner)\n"
+          "  USER ROLE SHOW <app> | ADD <role.app.name> [name] | ALLOW | DISALLOW <role> <permission>\n"
+          "                      a role for an app's people, and what it may do\n"
+          "  USER ROLE GIVE <role> TO <member> [HOURS n] | TAKE <role> FROM <member> [LENT]\n"
+          "                      who has it: for good, or for n hours\n"
+          "  USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]\n"
+          "                      a role of your own, for a time\n"
+          "  USER REDEEM <member.key> <code> <secret>\n"
+          "                      a first password without a console; any <secret> may be FROM ENV <name>\n"
           "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   your own saved\n"
           "                      preferences (LANGUAGE, COLOR); a console login applies them\n"
           "  USER AS [member.key]   owner sudo to a member (empty = back to principal)\n"
@@ -14856,11 +14874,6 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::DotThrown, "es", "{text}" },
         { MessageId::DotThrown, "fr", "{text}" },
         { MessageId::DotThrown, "de", "{text}" },
-        { MessageId::DotNotBuilt, "en-US", "{word} is part of Dot, and this build does not include it yet." },
-        { MessageId::DotNotBuilt, "it", "{word} fa parte di Dot, ma questa build non lo include ancora." },
-        { MessageId::DotNotBuilt, "es", "{word} forma parte de Dot, pero esta compilación todavía no lo incluye." },
-        { MessageId::DotNotBuilt, "fr", "{word} fait partie de Dot, mais cette version compilée ne l'inclut pas encore." },
-        { MessageId::DotNotBuilt, "de", "{word} gehört zu Dot, aber dieser Build enthält es noch nicht." },
         { MessageId::DotNesting, "en-US", "More than {limit} levels are nested inside each other." },
         { MessageId::DotNesting, "it", "Ci sono più di {limit} livelli annidati." },
         { MessageId::DotNesting, "es", "Hay más de {limit} niveles anidados." },
@@ -15036,11 +15049,6 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::DotBeforeSave, "es", "antes de Save()" },
         { MessageId::DotBeforeSave, "fr", "avant Save()" },
         { MessageId::DotBeforeSave, "de", "vor Save()" },
-        { MessageId::DotBeforeCommit, "en-US", "before the transaction is committed" },
-        { MessageId::DotBeforeCommit, "it", "prima della conferma della transazione" },
-        { MessageId::DotBeforeCommit, "es", "antes de confirmar la transacción" },
-        { MessageId::DotBeforeCommit, "fr", "avant la validation de la transaction" },
-        { MessageId::DotBeforeCommit, "de", "bevor die Transaktion bestätigt ist" },
         { MessageId::TreeLoop, "en-US", "The tree contains a loop: {path}." },
         { MessageId::TreeLoop, "it", "L'albero contiene un ciclo: {path}." },
         { MessageId::TreeLoop, "es", "El árbol contiene un ciclo: {path}." },
@@ -15056,6 +15064,46 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::DotOutsideTableClass, "es", "en una clase sin FOR TABLE" },
         { MessageId::DotOutsideTableClass, "fr", "dans une classe sans FOR TABLE" },
         { MessageId::DotOutsideTableClass, "de", "in einer Klasse ohne FOR TABLE" },
+        { MessageId::DotInTransaction, "en-US", "inside a transaction" },
+        { MessageId::DotInTransaction, "it", "all'interno di una transazione" },
+        { MessageId::DotInTransaction, "es", "dentro de una transacción" },
+        { MessageId::DotInTransaction, "fr", "dans une transaction" },
+        { MessageId::DotInTransaction, "de", "innerhalb einer Transaktion" },
+        { MessageId::DotTxnWorkspace, "en-US", "Workspace {name} cannot be closed: a transaction that is still open writes to its tables." },
+        { MessageId::DotTxnWorkspace, "it", "L'area di lavoro {name} non può essere chiusa: una transazione ancora aperta scrive nelle sue tabelle." },
+        { MessageId::DotTxnWorkspace, "es", "El espacio de trabajo {name} no se puede cerrar: una transacción que sigue abierta escribe en sus tablas." },
+        { MessageId::DotTxnWorkspace, "fr", "L'espace de travail {name} ne peut pas être fermé : une transaction encore ouverte écrit dans ses tables." },
+        { MessageId::DotTxnWorkspace, "de", "Der Arbeitsbereich {name} kann nicht geschlossen werden: Eine noch offene Transaktion schreibt in seine Tabellen." },
+        { MessageId::SqlselThisTransactionChangesTheTableInAnotherWorkArea, "en-US", "this transaction already changes the same table in another work area; change it there" },
+        { MessageId::SqlselThisTransactionChangesTheTableInAnotherWorkArea, "it", "questa transazione modifica già la stessa tabella in un'altra area di lavoro; modificarla lì" },
+        { MessageId::SqlselThisTransactionChangesTheTableInAnotherWorkArea, "es", "esta transacción ya cambia la misma tabla en otra área de trabajo; cámbiela allí" },
+        { MessageId::SqlselThisTransactionChangesTheTableInAnotherWorkArea, "fr", "cette transaction modifie déjà la même table dans une autre zone de travail ; modifiez-la là-bas" },
+        { MessageId::SqlselThisTransactionChangesTheTableInAnotherWorkArea, "de", "diese Transaktion ändert dieselbe Tabelle bereits in einem anderen Arbeitsbereich; ändern Sie sie dort" },
+        { MessageId::DotNotMemo, "en-US", "{name} is not a memo field." },
+        { MessageId::DotNotMemo, "it", "{name} non è un campo memo." },
+        { MessageId::DotNotMemo, "es", "{name} no es un campo memo." },
+        { MessageId::DotNotMemo, "fr", "{name} n'est pas un champ mémo." },
+        { MessageId::DotNotMemo, "de", "{name} ist kein Memofeld." },
+        { MessageId::DotAgentMissing, "en-US", "There is no agent {name}." },
+        { MessageId::DotAgentMissing, "it", "Non esiste un agente {name}." },
+        { MessageId::DotAgentMissing, "es", "No existe el agente {name}." },
+        { MessageId::DotAgentMissing, "fr", "Il n'y a pas d'agent {name}." },
+        { MessageId::DotAgentMissing, "de", "Es gibt keinen Agenten {name}." },
+        { MessageId::DotAgent, "en-US", "Agent {name} did not run: {reason}" },
+        { MessageId::DotAgent, "it", "L'agente {name} non è stato eseguito: {reason}" },
+        { MessageId::DotAgent, "es", "El agente {name} no se ejecutó: {reason}" },
+        { MessageId::DotAgent, "fr", "L'agent {name} ne s'est pas exécuté : {reason}" },
+        { MessageId::DotAgent, "de", "Agent {name} wurde nicht ausgeführt: {reason}" },
+        { MessageId::DotMinidb, "en-US", "Minidb {name}: {reason}" },
+        { MessageId::DotMinidb, "it", "Minidb {name}: {reason}" },
+        { MessageId::DotMinidb, "es", "Minidb {name}: {reason}" },
+        { MessageId::DotMinidb, "fr", "Minidb {name} : {reason}" },
+        { MessageId::DotMinidb, "de", "Minidb {name}: {reason}" },
+        { MessageId::DotFileExists, "en-US", "{file} is there already. Nothing was written." },
+        { MessageId::DotFileExists, "it", "{file} esiste già. Non è stato scritto nulla." },
+        { MessageId::DotFileExists, "es", "{file} ya existe. No se escribió nada." },
+        { MessageId::DotFileExists, "fr", "{file} existe déjà. Rien n'a été écrit." },
+        { MessageId::DotFileExists, "de", "{file} ist schon vorhanden. Es wurde nichts geschrieben." },
         { MessageId::ImportUsageText, "en-US", "Usage:\n  IMPORT USAGE\n  IMPORT <csvfile>\nNotes:\n  - IMPORT requires an open table except for IMPORT USAGE.\n  - CSV headers are matched to field names case-insensitively.\n  - IMPORT appends records to the current table." },
         { MessageId::ImportUsageText, "es", "Uso:\n  IMPORT USAGE\n  IMPORT <csvfile>\nNotas:\n  - IMPORT requiere una tabla abierta, excepto IMPORT USAGE.\n  - Los encabezados CSV se asignan a los nombres de campo sin distinguir mayúsculas.\n  - IMPORT añade registros a la tabla actual." },
         { MessageId::ImportUsageText, "fr", "Utilisation :\n  IMPORT USAGE\n  IMPORT <csvfile>\nRemarques :\n  - IMPORT requiert une table ouverte, sauf IMPORT USAGE.\n  - Les en-têtes CSV sont associés aux noms de champs sans tenir compte de la casse.\n  - IMPORT ajoute des enregistrements à la table courante." },
@@ -25255,6 +25303,11 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::SqlselTheTableSMemoStoreIsNot, "fr", " : le stockage des mémos de la table n’est pas ouvert en écriture" },
         { MessageId::SqlselTheTableSMemoStoreIsNot, "de", ": Der Memospeicher der Tabelle ist nicht zum Schreiben geöffnet" },
         { MessageId::SqlselTheTableSMemoStoreIsNot, "it", ": l’archivio memo della tabella non è aperto in scrittura" },
+        { MessageId::SqlselTheMemoOfRecordCouldNotBeRead, "en-US", ": the memo of record {arg1} could not be read, so nothing was changed" },
+        { MessageId::SqlselTheMemoOfRecordCouldNotBeRead, "es", ": no se pudo leer el memo del registro {arg1}; no se ha cambiado nada" },
+        { MessageId::SqlselTheMemoOfRecordCouldNotBeRead, "fr", " : le mémo de l’enregistrement {arg1} n’a pas pu être lu ; rien n’a été modifié" },
+        { MessageId::SqlselTheMemoOfRecordCouldNotBeRead, "de", ": Das Memo von Datensatz {arg1} konnte nicht gelesen werden; es wurde nichts geändert" },
+        { MessageId::SqlselTheMemoOfRecordCouldNotBeRead, "it", ": impossibile leggere il memo del record {arg1}; nulla è stato modificato" },
         { MessageId::SqlselRecordHoldsABinaryMemoObjectSql, "en-US", ": record {arg1} holds a binary memo object; SQL does not replace it" },
         { MessageId::SqlselRecordHoldsABinaryMemoObjectSql, "es", ": SQL no sustituye el memo binario del registro {arg1}" },
         { MessageId::SqlselRecordHoldsABinaryMemoObjectSql, "fr", " : SQL ne remplace pas le mémo binaire de l’enregistrement {arg1}" },
@@ -27754,6 +27807,18 @@ const std::vector<MessageTextDef>& all_message_texts()
           "                      code (default 72h); at the member's first USER LOGIN with it they choose\n"
           "                      their own password. HOST: a remote member redeems it with BBS REMOTE SETUP\n"
           "                      Mail uses the language of the sender’s session.\n"
+          "  USER STORE INIT\n"
+          "                      a new member list; refused where there is one\n"
+          "  USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]\n"
+          "                      an app's own right, e.g. erp.roles (owner)\n"
+          "  USER ROLE SHOW <app> | ADD <role.app.name> [name] | ALLOW | DISALLOW <role> <permission>\n"
+          "                      a role for an app's people, and what it may do\n"
+          "  USER ROLE GIVE <role> TO <member> [HOURS n] | TAKE <role> FROM <member> [LENT]\n"
+          "                      who has it: for good, or for n hours\n"
+          "  USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]\n"
+          "                      a role of your own, for a time\n"
+          "  USER REDEEM <member.key> <code> <secret>\n"
+          "                      a first password without a console; any <secret> may be FROM ENV <name>\n"
           "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   your own saved\n"
           "                      preferences (LANGUAGE, COLOR); a console login applies them\n"
           "  USER AS [member.key]   owner sudo to a member (empty = back to principal)\n"
@@ -27787,6 +27852,18 @@ const std::vector<MessageTextDef>& all_message_texts()
           "                      (72 h por defecto). En el primer USER LOGIN con el código, el miembro elige\n"
           "                      su contraseña. Con HOST, el miembro remoto usa BBS REMOTE SETUP\n"
           "                      El correo usa el idioma de la sesión del remitente.\n"
+          "  USER STORE INIT\n"
+          "                      una lista de miembros nueva; se rechaza si ya hay una\n"
+          "  USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]\n"
+          "                      un permiso propio de una aplicación, p. ej. erp.roles (propietario)\n"
+          "  USER ROLE SHOW <app> | ADD <role.app.name> [name] | ALLOW | DISALLOW <role> <permission>\n"
+          "                      un rol para las personas de una aplicación, y lo que permite\n"
+          "  USER ROLE GIVE <role> TO <member> [HOURS n] | TAKE <role> FROM <member> [LENT]\n"
+          "                      quién lo tiene: para siempre o por n horas\n"
+          "  USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]\n"
+          "                      un rol suyo, por un tiempo\n"
+          "  USER REDEEM <member.key> <code> <secret>\n"
+          "                      la primera contraseña sin consola; cada <secret> puede ser FROM ENV <name>\n"
           "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   sus preferencias\n"
           "                      guardadas (LANGUAGE, COLOR); se aplican al iniciar sesión en la consola\n"
           "  USER AS [member.key]   el propietario actúa como otro miembro (vacío = volver a la identidad principal)\n"
@@ -27820,6 +27897,18 @@ const std::vector<MessageTextDef>& all_message_texts()
           "                      (72 h par défaut). Au premier USER LOGIN avec ce code, le membre choisit\n"
           "                      son mot de passe. Avec HOST, le membre distant utilise BBS REMOTE SETUP\n"
           "                      Le courriel utilise la langue de la session de l’expéditeur.\n"
+          "  USER STORE INIT\n"
+          "                      une nouvelle liste de membres ; refusé s’il y en a déjà une\n"
+          "  USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]\n"
+          "                      un droit propre à une application, p. ex. erp.roles (propriétaire)\n"
+          "  USER ROLE SHOW <app> | ADD <role.app.name> [name] | ALLOW | DISALLOW <role> <permission>\n"
+          "                      un rôle pour les personnes d’une application, et ce qu’il permet\n"
+          "  USER ROLE GIVE <role> TO <member> [HOURS n] | TAKE <role> FROM <member> [LENT]\n"
+          "                      qui l’a : pour de bon ou pour n heures\n"
+          "  USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]\n"
+          "                      un de vos rôles, pour un temps\n"
+          "  USER REDEEM <member.key> <code> <secret>\n"
+          "                      le premier mot de passe sans console ; chaque <secret> peut être FROM ENV <name>\n"
           "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   vos préférences\n"
           "                      enregistrées (LANGUAGE, COLOR), appliquées à la connexion en console\n"
           "  USER AS [member.key]   le propriétaire agit comme un membre (vide = retour à l’identité principale)\n"
@@ -27853,6 +27942,18 @@ const std::vector<MessageTextDef>& all_message_texts()
           "                      (Standard: 72 Stunden). Bei der ersten Anmeldung mit dem Code über USER LOGIN\n"
           "                      wählt das Mitglied sein Passwort. Mit HOST erfolgt die Ferneinrichtung über BBS REMOTE SETUP\n"
           "                      Die E-Mail verwendet die Sprache der Sitzung des Absenders.\n"
+          "  USER STORE INIT\n"
+          "                      eine neue Mitgliederliste; abgelehnt, wenn es schon eine gibt\n"
+          "  USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]\n"
+          "                      ein eigenes Recht einer Anwendung, z. B. erp.roles (Eigentümer)\n"
+          "  USER ROLE SHOW <app> | ADD <role.app.name> [name] | ALLOW | DISALLOW <role> <permission>\n"
+          "                      eine Rolle für die Personen einer Anwendung, und was sie darf\n"
+          "  USER ROLE GIVE <role> TO <member> [HOURS n] | TAKE <role> FROM <member> [LENT]\n"
+          "                      wer sie hat: auf Dauer oder für n Stunden\n"
+          "  USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]\n"
+          "                      eine eigene Rolle, auf Zeit\n"
+          "  USER REDEEM <member.key> <code> <secret>\n"
+          "                      das erste Passwort ohne Konsole; jedes <secret> kann FROM ENV <name> sein\n"
           "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   Ihre gespeicherten\n"
           "                      Einstellungen (LANGUAGE, COLOR), bei der Anmeldung an der Konsole angewendet\n"
           "  USER AS [member.key]   Eigentümer handelt als Mitglied (leer = zurück zur Hauptidentität)\n"
@@ -27886,6 +27987,18 @@ const std::vector<MessageTextDef>& all_message_texts()
           "                      (72 ore predefinite). Al primo USER LOGIN con il codice il membro sceglie\n"
           "                      la password. Con HOST il membro remoto usa BBS REMOTE SETUP\n"
           "                      Il messaggio usa la lingua della sessione del mittente.\n"
+          "  USER STORE INIT\n"
+          "                      un nuovo elenco di membri; rifiutato se ce n’è già uno\n"
+          "  USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]\n"
+          "                      un permesso proprio di un’applicazione, ad es. erp.roles (proprietario)\n"
+          "  USER ROLE SHOW <app> | ADD <role.app.name> [name] | ALLOW | DISALLOW <role> <permission>\n"
+          "                      un ruolo per le persone di un’applicazione, e che cosa permette\n"
+          "  USER ROLE GIVE <role> TO <member> [HOURS n] | TAKE <role> FROM <member> [LENT]\n"
+          "                      chi lo ha: per sempre o per n ore\n"
+          "  USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]\n"
+          "                      un proprio ruolo, per un periodo\n"
+          "  USER REDEEM <member.key> <code> <secret>\n"
+          "                      la prima password senza console; ogni <secret> può essere FROM ENV <name>\n"
           "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   le proprie preferenze\n"
           "                      salvate (LANGUAGE, COLOR), applicate all’accesso da console\n"
           "  USER AS [member.key]   il proprietario agisce come un membro (vuoto = ritorno all’identità principale)\n"
@@ -40609,8 +40722,6 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::DotTxnNested, "nl", "Er is al een transactie geopend." },
         { MessageId::DotThrown, "pt-BR", "{text}" },
         { MessageId::DotThrown, "nl", "{text}" },
-        { MessageId::DotNotBuilt, "pt-BR", "{word} faz parte do Dot, mas esta compilação ainda não o inclui." },
-        { MessageId::DotNotBuilt, "nl", "{word} is onderdeel van Dot, maar deze build bevat het nog niet." },
         { MessageId::DotNesting, "pt-BR", "Há mais de {limit} níveis aninhados." },
         { MessageId::DotNesting, "nl", "Er zijn meer dan {limit} niveaus in elkaar genest." },
         { MessageId::DotFunction, "pt-BR", "{name} falhou: {reason}." },
@@ -40681,14 +40792,28 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::DotForTableClass, "nl", "voor een klasse over een tabel: gebruik New, Find of All" },
         { MessageId::DotBeforeSave, "pt-BR", "antes de Save()" },
         { MessageId::DotBeforeSave, "nl", "vóór Save()" },
-        { MessageId::DotBeforeCommit, "pt-BR", "antes de a transação ser confirmada" },
-        { MessageId::DotBeforeCommit, "nl", "voordat de transactie is vastgelegd" },
         { MessageId::TreeLoop, "pt-BR", "A árvore contém um ciclo: {path}." },
         { MessageId::TreeLoop, "nl", "De boom bevat een lus: {path}." },
         { MessageId::TreeDepth, "pt-BR", "A árvore é mais profunda que o limite de {limit}." },
         { MessageId::TreeDepth, "nl", "De boom is dieper dan de limiet van {limit}." },
         { MessageId::DotOutsideTableClass, "pt-BR", "em uma classe sem FOR TABLE" },
         { MessageId::DotOutsideTableClass, "nl", "in een klasse zonder FOR TABLE" },
+        { MessageId::DotInTransaction, "pt-BR", "dentro de uma transação" },
+        { MessageId::DotInTransaction, "nl", "binnen een transactie" },
+        { MessageId::DotTxnWorkspace, "pt-BR", "O espaço de trabalho {name} não pode ser fechado: uma transação ainda aberta grava em suas tabelas." },
+        { MessageId::DotTxnWorkspace, "nl", "Werkruimte {name} kan niet worden gesloten: een transactie die nog open is, schrijft in de tabellen ervan." },
+        { MessageId::SqlselThisTransactionChangesTheTableInAnotherWorkArea, "pt-BR", "esta transação já altera a mesma tabela em outra área de trabalho; altere-a lá" },
+        { MessageId::SqlselThisTransactionChangesTheTableInAnotherWorkArea, "nl", "deze transactie wijzigt dezelfde tabel al in een ander werkgebied; wijzig die daar" },
+        { MessageId::DotNotMemo, "pt-BR", "{name} não é um campo memo." },
+        { MessageId::DotNotMemo, "nl", "{name} is geen memoveld." },
+        { MessageId::DotAgentMissing, "pt-BR", "Não existe o agente {name}." },
+        { MessageId::DotAgentMissing, "nl", "Er is geen agent {name}." },
+        { MessageId::DotAgent, "pt-BR", "O agente {name} não foi executado: {reason}" },
+        { MessageId::DotAgent, "nl", "Agent {name} is niet uitgevoerd: {reason}" },
+        { MessageId::DotMinidb, "pt-BR", "Minidb {name}: {reason}" },
+        { MessageId::DotMinidb, "nl", "Minidb {name}: {reason}" },
+        { MessageId::DotFileExists, "pt-BR", "{file} já existe. Nada foi gravado." },
+        { MessageId::DotFileExists, "nl", "{file} bestaat al. Er is niets geschreven." },
         { MessageId::SetModeQuery, "pt-BR", "MODE: {mode} (somente nesta sessão)." },
         { MessageId::SetModeQuery, "nl", "MODE: {mode} (alleen deze sessie)." },
         { MessageId::SetModeExpected, "pt-BR", "SET MODE: esperava-se NATIVE, SQL ou OTHER." },
@@ -42797,6 +42922,8 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::SqlselDecimalPlaceS, "nl", " decimalen" },
         { MessageId::SqlselTheTableSMemoStoreIsNot, "pt-BR", ": o armazenamento de memos da tabela não está aberto para gravação" },
         { MessageId::SqlselTheTableSMemoStoreIsNot, "nl", ": de memo-opslag van de tabel is niet geopend om te schrijven" },
+        { MessageId::SqlselTheMemoOfRecordCouldNotBeRead, "pt-BR", ": não foi possível ler o memo do registro {arg1}; nada foi alterado" },
+        { MessageId::SqlselTheMemoOfRecordCouldNotBeRead, "nl", ": de memo van record {arg1} kon niet worden gelezen; er is niets gewijzigd" },
         { MessageId::SqlselRecordHoldsABinaryMemoObjectSql, "pt-BR", ": o registro {arg1} contém um objeto memo binário; SQL não o substitui" },
         { MessageId::SqlselRecordHoldsABinaryMemoObjectSql, "nl", ": record {arg1} bevat een binair memo-object; SQL vervangt het niet" },
         { MessageId::SqlselRecordHoldsAnEngineContainerMinidbOr, "pt-BR", ": o registro {arg1} contém um contêiner do motor (MiniDB ou cópia de um espaço de trabalho); SQL não o substitui -- use o comando da CLI correspondente" },
@@ -43532,6 +43659,18 @@ const std::vector<MessageTextDef>& all_message_texts()
             "                      de uso único (72h por padrão); no primeiro USER LOGIN com ele, o membro escolhe\n"
             "                      sua própria senha. HOST: um membro remoto o usa com BBS REMOTE SETUP\n"
             "                      O e-mail usa o idioma da sessão do remetente.\n"
+            "  USER STORE INIT\n"
+            "                      uma nova lista de membros; recusado se já houver uma\n"
+            "  USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]\n"
+            "                      uma permissão própria de um aplicativo, ex.: erp.roles (proprietário)\n"
+            "  USER ROLE SHOW <app> | ADD <role.app.name> [name] | ALLOW | DISALLOW <role> <permission>\n"
+            "                      um papel para as pessoas de um aplicativo, e o que ele permite\n"
+            "  USER ROLE GIVE <role> TO <member> [HOURS n] | TAKE <role> FROM <member> [LENT]\n"
+            "                      quem o tem: para sempre ou por n horas\n"
+            "  USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]\n"
+            "                      um papel seu, por um tempo\n"
+            "  USER REDEEM <member.key> <code> <secret>\n"
+            "                      a primeira senha sem console; cada <secret> pode ser FROM ENV <name>\n"
             "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   suas próprias preferências\n"
             "                      salvas (LANGUAGE, COLOR); um login no console as aplica\n"
             "  USER AS [member.key]   o proprietário atua como um membro (vazio = volta a si mesmo)\n"
@@ -43565,6 +43704,18 @@ const std::vector<MessageTextDef>& all_message_texts()
             "                      instelcode (standaard 72h); bij de eerste USER LOGIN daarmee kiest het lid een\n"
             "                      eigen wachtwoord. HOST: een lid op afstand gebruikt hem met BBS REMOTE SETUP\n"
             "                      De mail gebruikt de taal van de sessie van de afzender.\n"
+            "  USER STORE INIT\n"
+            "                      een nieuwe ledenlijst; geweigerd als er al een is\n"
+            "  USER PERM ADD <app.name> [LOW|MEDIUM|HIGH|CRITICAL]\n"
+            "                      een eigen recht van een toepassing, bijv. erp.roles (eigenaar)\n"
+            "  USER ROLE SHOW <app> | ADD <role.app.name> [name] | ALLOW | DISALLOW <role> <permission>\n"
+            "                      een rol voor de mensen van een toepassing, en wat die mag\n"
+            "  USER ROLE GIVE <role> TO <member> [HOURS n] | TAKE <role> FROM <member> [LENT]\n"
+            "                      wie hem heeft: voorgoed of voor n uur\n"
+            "  USER ROLE LEND <role> TO <member> HOURS n [FOR <member>]\n"
+            "                      een eigen rol, voor een tijd\n"
+            "  USER REDEEM <member.key> <code> <secret>\n"
+            "                      het eerste wachtwoord zonder console; elk <secret> kan FROM ENV <name> zijn\n"
             "  USER PREF [LIST | SET <name> <value> | CLEAR <name> | APPLY]   uw eigen bewaarde\n"
             "                      voorkeuren (LANGUAGE, COLOR); aanmelden op de console past ze toe\n"
             "  USER AS [member.key]   de eigenaar handelt als een lid (leeg = terug naar zichzelf)\n"

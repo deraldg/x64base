@@ -214,6 +214,12 @@ std::vector<uidef::menu::Screen> Document::screens() const {
     return out;
 }
 
+void Document::say(const std::function<std::string(const std::string&)>& say) {
+    for (auto& [id, o] : objects)
+        for (const char* key : {"caption", "message"})
+            if (const auto at = o.props.find(key); at != o.props.end() && !at->second.empty()) at->second = say(at->second);
+}
+
 Document read(const std::string& path) {
     return from(uidef::rows::read(path, "screen", {"reckind", "objid", "parent", "ordinal", "kind", "flow", "binding",
                                                    "fontref", "props", "origin", "source"}), path);

@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 9, derived: 80, maintained: 88, maintained_current: 9, reported: 4, static: 20, total: 210, app_routes: 17}
+totals: {generated: 9, derived: 80, maintained: 92, maintained_current: 9, reported: 4, static: 20, total: 214, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -404,6 +404,11 @@ classes:
       - docs/dev/the-bridge
       - docs/engine/client-and-server
       - docs/getting-started/where-it-runs
+      # Concept pages (AIF-226, 2027-01-02): one idea each, pointing at an example that runs. Sandbox until cutover.
+      - {path: docs/labtalk/concepts/decisions, source: "include/edref.hpp; dottalkpp/data/scripts/cs101/decisions.dts; dottalkpp/data/scripts/cs101/sql_case.dts; src/tests/test_cs101_examples_cli.py; labtalk/diagrams/concept_decision_grades_v1.mmd"}
+      - {path: docs/labtalk/concepts/loops, source: "include/edref.hpp; dottalkpp/data/scripts/cs101/loops.dts; src/tests/test_cs101_examples_cli.py; labtalk/diagrams/concept_loop_sum_v1.mmd"}
+      - {path: docs/labtalk/concepts/data-flow-diagrams, source: "dottalkpp/data/scripts/cs101/stacks.dts; labtalk/diagrams/concept_dfd_first_query_v1.mmd; labtalk/diagrams/concept_dfd_plates_context_v1.mmd; labtalk/diagrams/concept_dfd_plates_v1.mmd; labtalk/diagrams/help_message_selfdoc_level1_dfd_v1.mmd"}
+      - {path: products/application-map, source: "site:config/application-map.json; docs/manuals/developer/dev/dev-04-architecture-overview.md"}   # was unclassified (sandbox page, 2026-12-31)
       - docs/labtalk/database-evolution
       - docs/labtalk/education-features
       - docs/labtalk/examples

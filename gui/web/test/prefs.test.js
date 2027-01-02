@@ -85,3 +85,17 @@ test('an app with a language speaks the browser\'s, or the reader\'s', { timeout
   assert.ok((await page({ 'accept-language': 'de-DE', cookie: 'x64base-web.language=fr' })).includes('Chercher une table'));
   assert.ok((await get(port, '/tables/NOPE', { cookie: 'x64base-web.language=es' })).body.includes('La base de datos no tiene la tabla NOPE.'));
 });
+
+test('the tabs of a designed screen are in the reader\'s language, and its address is not', { timeout: 120_000, skip: startPage.skip }, async (t) => {
+  const { port } = await startPage(t, async (_port, scratch) => {
+    const app = path.join(data, 'systems/chinook');
+    for (const name of ['menu/CHINOOK_App_Menu.dbf', 'screens/CHINOOK_App_Screens.dbf', 'screens/CHINOOK_App_Screens.dtx', 'words/CHINOOK_App_Words.dbf']) await cp(path.join(app, 'app', name), path.join(scratch, 'dbf', path.basename(name)));
+    for (const name of ['Artist', 'Album', 'Track']) await cp(path.join(app, `dbf/${name}.dbf`), path.join(scratch, `dbf/${name}.dbf`));
+    return { UIDEF_WEB_TITLE: 'Chinook Music Store', UIDEF_WEB_MENU: 'CHINOOK_App_Menu', UIDEF_WEB_SCREENS: 'CHINOOK_App_Screens', UIDEF_WEB_FIRST: 'MUSIC', UIDEF_WEB_LANGUAGE: 'auto', UIDEF_WEB_WORDS: 'CHINOOK_App_Words' };
+  });
+  await until('The web page', () => get(port, '/tables'));
+  const english = (await get(port, '/screens/MUSIC')).body, german = (await get(port, '/screens/MUSIC', { 'accept-language': 'de-DE' })).body;
+  for (const word of ['Musikgeschäft Chinook', '>Wiedergabelisten<', '>Mitarbeiter<']) assert.ok(german.includes(word) && !english.includes(word), word);
+  for (const page of [english, german]) assert.ok(page.includes('href="/screens/PLAYLISTS"') && page.includes('Aerosmith'));
+  assert.ok(english.includes('>Playlists<') && !german.includes('>Playlists<'));
+});

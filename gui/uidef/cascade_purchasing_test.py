@@ -27,6 +27,8 @@ sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
 from cascade_quotes import Quoter  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
+from cascade_rights import Keyholder  # noqa: E402
+from cascade_signed_in import EVERYBODY, signed_in  # noqa: E402
 
 failures = 0
 
@@ -40,7 +42,7 @@ def check(ok, what, wrong=""):
 work = (g.V2 / "work/work.py").read_text(encoding="utf-8")
 steps = {m[1]: set(re.findall(r'"([A-Z]+\d?)"', m[2])) for m in re.finditer(r'^ {12}"([A-Z]+)": lambda: (.*(?:\n {13,}.*)*)', work, re.M)}
 check(set(steps) == set(g.FORMS), "every form has a step", set(steps) ^ set(g.FORMS))
-unused = [(f, b[0]) for f, form in g.FORMS.items() for b in form[5] if b[0] not in steps.get(f, ()) and not re.fullmatch(r"(PART|QTY|PRICE|TAKE)\d", b[0])]
+unused = [(f, b[0]) for f, form in g.FORMS.items() for b in form[5] if b[2] != "secret" and b[0] not in steps.get(f, ()) and not re.fullmatch(r"(PART|QTY|PRICE|TAKE)\d", b[0])]
 check(not unused and not [(f, n) for f, names in steps.items() for n in names if n not in [b[0] for b in g.FORMS[f][5]]], "every box of a form is read, and no other", unused)
 
 if len(sys.argv) > 1:
@@ -56,7 +58,7 @@ if len(sys.argv) > 1:
         os.environ["UIDEF_ENGINE"] = str(program)
 
         def ask(*questions, change=()):
-            data = AppEngine(Quoter.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
+            data = AppEngine(Keyholder.T, DATA, program, dbf.as_posix(), (home / "data").as_posix(), False)
             try:
                 if change:
                     data.write(list(change))
@@ -64,8 +66,11 @@ if len(sys.argv) > 1:
             finally:
                 data.close()
 
+        ask(change=EVERYBODY)
+
         def form(name, only_try=0, **fields):
             known = {b[0]: "" for b in g.FORMS[name][5]}
+            fields = signed_in(home, name, fields)
             assert set(fields) <= set(known), (name, fields)
             request, answer = home / "request.txt", home / "answer.txt"
             request.write_text("".join(f"{k}={v}\n" for k, v in {"form": name, "try": only_try, "dbf": dbf.as_posix(), "lmdb": (home / "data").as_posix(), **known, **fields}.items()), encoding="utf-8")

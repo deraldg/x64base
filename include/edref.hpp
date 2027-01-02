@@ -1166,7 +1166,8 @@ R"(CS101 example 2: IF, ELSE, and choosing one of many
 Idea
     IF asks a yes/no question. To choose among many answers, ask several
     questions in order and stop at the first yes. Other languages write this
-    as CASE or SWITCH. DotScript has no such statement yet.
+    as CASE or SWITCH. DotScript has no such statement yet, but its SQL
+    queries do: HELP /ED EX_CASE.
 
 Before you run it
     Write down the grades for 95, 87, 70 and 12.
@@ -1390,6 +1391,57 @@ Try it
             Kind::Example, Level::Both, 7,
             "TABLE_RECORD_FIELD, NAVIGATION",
             "dottalkpp/data/scripts/cs101/stacks.dts"
+        },
+
+        {
+            "EX_CASE",
+            "EXAMPLE 8: CASE",
+R"(CS101 example 8: CASE, asked of every row of a table
+
+Idea
+    CASE asks its questions in order and gives the answer of the first yes.
+    ELSE is the answer when every question got a no. Here it is part of an
+    SQL query, so it is asked once for each row.
+
+Before you run it
+    The scores are 95, 87, 70 and 12 again, as in EX_DECISIONS. Write down
+    the three columns: the right order, the wrong order, and no ELSE.
+
+Careful
+    This one closes your open tables and points DotTalk++ at the SANDBOX.
+    It makes one small table there and erases it at the end. Start
+    DotTalk++ again before you go on with other work.
+
+You should see
+    SCORE | GRADE
+    95 | A
+    87 | B
+    70 | C
+    12 | F
+    SCORE | WRONG
+    95 | C
+    87 | C
+    70 | C
+    12 | F
+    SCORE | TOP
+    95 | A
+    87 | .NULL.
+    70 | .NULL.
+    12 | .NULL.
+
+What it means
+    - The grades are the ones IF gave in EX_DECISIONS. Same rule, same order.
+    - In the wrong order nothing crashes. Two grades are simply wrong.
+    - Without ELSE, a row that gets no yes gets .NULL., which means no answer.
+    - CASE works in SQL queries (SQLSEL). In a script, ask with IF.
+
+Try it
+    Add a D for 60 to 69, and a row with the score 65 to test it.)",
+            true,
+            "CASE asks its questions in order, here once for each row of a query.",
+            Kind::Example, Level::Both, 8,
+            "DECISION, EX_DECISIONS, TABLE_RECORD_FIELD",
+            "dottalkpp/data/scripts/cs101/sql_case.dts"
         }
     };
 

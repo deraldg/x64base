@@ -18,6 +18,7 @@
 // and swapped in, so a reader never sees half a table.
 
 #include "cli/agents.hpp"
+#include "cli/quiet_output.hpp"
 
 #include "cli/append_fence.hpp"
 #include "cli/command_output.hpp"
@@ -476,58 +477,9 @@ namespace {
 std::string g_last_message;   // AGENTMSG(): "<verdict>: <sentence>" of the last AGENT()
 int g_function_depth = 0;     // an agent that evaluates AGENT() again is refused
 
-// Drops every line written while an agent runs inside an expression: the
-// routed stream (console, capture, taps, print/alternate files) and plain
-// std::cout, which some code still writes to directly.
-struct QuietRun {
-    struct NullBuf : std::streambuf {
-        int overflow(int ch) override { return ch; }
-        std::streamsize xsputn(const char*, std::streamsize n) override { return n; }
-    } null_buf;
-    std::streambuf* saved = nullptr;
-    QuietRun() {
-        cli::OutputRouter::instance().push_mute();
-        saved = std::cout.rdbuf(&null_buf);
-    }
-    ~QuietRun() {
-        std::cout.flush();
-        std::cout.rdbuf(saved);
-        cli::OutputRouter::instance().pop_mute();
-    }
-};
-
 std::string agent_function(const std::vector<std::string>& argv)
 {
-    const std::string id = argv.empty() ? std::string() : argv[0];
-    Args args;
-    if (argv.size() > 1) {
-        args.raw = argv[1];
-        std::istringstream in(argv[1]);
-        std::string t;
-        while (in >> t) {
-            if (up(t) == "APPLY") { args.apply = true; continue; }
-            args.tokens.push_back(t);
-        }
-    }
-    xbase::DbArea* area = workareas::current_db();
-    if (!area || g_function_depth > 0) {
-        Result r;
-        r.verdict = "REFUSED";
-        r.message = !area ? std::string("no work area to run in.")
-                          : std::string("AGENT() cannot be called from inside an agent.");
-        g_last_message = r.verdict + ": " + r.message;
-        return std::string();
-    }
-    ++g_function_depth;
-    Result r;
-    try {
-        QuietRun quiet;
-        r = run(id, "FUNCTION", *area, args);
-    } catch (...) {
-        --g_function_depth;
-        throw;
-    }
-    --g_function_depth;
+    const Result r = run_quiet(argv.empty() ? std::string() : argv[0], "FUNCTION", argv.size() > 1 ? argv[1] : std::string());
     g_last_message = r.verdict + (r.message.empty() ? std::string() : ": " + r.message);
     return r.verdict == "OK" ? r.output : std::string();
 }
@@ -542,5 +494,30 @@ std::string agent_function(const std::vector<std::string>& argv)
 }();
 
 } // namespace
+
+Result run_quiet(const std::string& id, const char* cls, const std::string& text)
+{
+    Args args;
+    args.raw = text;
+    std::istringstream in(text);
+    std::string t;
+    while (in >> t) {
+        if (up(t) == "APPLY") { args.apply = true; continue; }
+        args.tokens.push_back(t);
+    }
+    xbase::DbArea* area = workareas::current_db();
+    if (!area || g_function_depth > 0) {
+        Result r;
+        r.verdict = "REFUSED";
+        r.message = !area ? "no work area to run in." : "AGENT() cannot be called from inside an agent.";
+        return r;
+    }
+    struct Depth {
+        Depth() { ++g_function_depth; }
+        ~Depth() { --g_function_depth; }
+    } const depth;
+    const cli::QuietOutput quiet;
+    return run(id, cls, *area, args);
+}
 
 } // namespace cli::agents

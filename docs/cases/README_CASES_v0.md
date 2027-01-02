@@ -4,7 +4,7 @@ Generated normalization seed for docs/cases.
 
 ## Contents
 
-- 15 runtime-readable CASE_*.md files
+- 17 runtime-readable CASE_*.md files
 - CASE_FRAMEWORK.md template/boundary file
 - REGISTRY_CASES_v0.csv and REGISTRY_CASES_v0.md
 - MEDIA_ASSET_REGISTRY_v0.csv
@@ -26,6 +26,13 @@ These are review candidates, not publication-ready cases. They remain hidden unt
 ## Stubbed or candidate cases
 
 The remaining HIST-* and ENG-* cases are present from the start so they are not forgotten, but they are not publication-ready.
+
+## Teaching seeds
+
+`EDU-*` cases are ideas for teaching one concept at several levels, from Head
+Start to college. They are neither history nor engine cases.
+
+- EDU-010 Rain or Sun?: a decision told as a picture story for children who cannot read yet
 
 ## Installation target
 

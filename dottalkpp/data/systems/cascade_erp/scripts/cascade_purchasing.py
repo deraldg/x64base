@@ -147,6 +147,7 @@ class Office(Supply):
             if not 0 < qty < 1e9:
                 raise Refused(f"How many of {items[i]['sku']}? It must be more than 0")
         no = self.number("Purchase_Requests", "Request_Number", "PQ", day)
+        self.note(no)
         self.write(("Purchase_Requests", "Request_ID", dict(Request_Number=no, Company_ID=firm["id"], Employee_ID=who, Request_Date=str(day), Needed_By=str(needed) if needed else None, Status="OPEN"), "Request_Number",
                     lambda n: self.rows("Request_Lines", [dict(Request_ID=n, Line_Number=k, Item_ID=i, Qty_Requested=q) for k, (i, q) in enumerate(goods, 1)])))
         return [f"Request {no}, by {name}" + ("" if firm["id"] == OURS else f", for {firm['name']}"), *(f"  {q:g} of {items[i]['sku']}" for i, q in goods), "Somebody else can order it now"]
@@ -162,6 +163,7 @@ class Office(Supply):
         name = self.person(who, "Whoever approves it")
         if who == whole(asker):
             raise Refused(f"{name} asked for it, so somebody else must approve it")
+        self.two_people(["REQUEST"], no, "wrote this request down", "ORDER", day or as_day(asked))
         day, items, by_vendor, told = self.dated(day or as_day(asked)), self.items(), {}, []
         if day < as_day(asked):
             raise Refused(f"It cannot be ordered on {day}, before it was asked for on {asked}")
@@ -176,12 +178,13 @@ class Office(Supply):
             raise Refused(f"Request {no} has no lines")
         firm = self.firm(whole(company))
         vendors = {whole(v): n for v, n in self.ask("SELECT Vendor_ID, Vendor_Name FROM CASCADE_Vendors")}
-        new, said = [], [f"Request {no}, approved by {name}"]
+        new, asks, said = [], [], [f"Request {no}, approved by {name}"]
         for k, (v, lines) in enumerate(by_vendor.items()):
             po, ready = self.number("Purchase_Orders", "PO_Number", "PO", day, k), day + dt.timedelta(max(it["lead"] for *_, it in lines))
             coin = self.coin(lines[0][3]["money"])
             rate, each = self.rate(coin["id"], firm, day), [rounded(q * it["price"], coin["decimals"]) for _l, _i, q, it in lines]
             total = round(sum(each), 2)
+            asks.append((f"V{v}", total, coin["id"]))
 
             def rest(n, lines=lines, each=each):
                 return [*self.rows("PO_Lines", [dict(PO_ID=n, Item_ID=i, Line_Number=at, Qty_Ordered=q, Qty_Received=0, Unit_Price=it["price"], Line_Total=each[at - 1])
@@ -193,6 +196,7 @@ class Office(Supply):
             said += [f"  {x}" for x in self.said_rate(coin["id"], firm, rate)]
             if needed and ready > as_day(needed):
                 said.append(f"  That is {days((ready - as_day(needed)).days)} later than it is needed")
+        self.allowed("ORDER", day, asks, no, (whole(asker),))
         first = new[0][4]       # the request is done in the same transaction as the orders
         new[0] = (*new[0][:4], lambda n: [*first(n), (f"UPDATE CASCADE_Purchase_Requests SET Status = 'ORDERED' WHERE Request_ID = {request} AND Status = 'OPEN'", 1)])
         self.write(*new)
@@ -294,6 +298,7 @@ class Office(Supply):
         goods, owe = self.worth(amount, money, num(rate), firm), self.worth(amount, money, now, firm)
         step.company = firm["id"]
         step.add("AP_Invoices", Company_ID=firm["id"], Currency_ID=money, Exchange_Rate=now, Books_Goods=goods, Books_Total=owe, Books_Paid=0, Vendor_ID=whole(vendor), Invoice_Number=number, Invoice_Date=str(day), Due_Date=str(due), Total_Amount=amount, Amount_Paid=0, Status="OPEN", PO_ID=po)
+        self.note(number, f"V{whole(vendor)}")
         books = self.post_all(step, day, "PROCUREMENT", "VI", f"Invoice {number}", [("TO_INVOICE", goods), ("PAYABLE", -owe), ("EXCHANGE", owe - goods)])
         usd = lambda v: self.show(v, money)  # noqa: E731
         worth, asks = self.accepted(po), round(before + amount - self.credits_for(po), 2)
@@ -345,6 +350,8 @@ class Office(Supply):
             raise Refused(f"It cannot be paid on {day}, before the invoice of {dated}")
         if po and not anyway and (why := self.too_much(po, amount)):
             raise Refused(why + ". Tick \"Pay it anyway\" if that is right")
+        self.two_people(["INVOICE"], no, f"entered invoice {no}", "PAY", day, f"V{whole(vendor)}")
+        self.allowed("PAY", day, [(f"V{whole(vendor)}", amount, money)], no)
         method, number = self.check_number(method, number, day)
         state = "PAID" if amount == left else "PARTIAL"
         step, now = Step(), self.rate(money, firm, day)

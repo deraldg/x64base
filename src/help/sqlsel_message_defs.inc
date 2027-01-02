@@ -827,6 +827,7 @@
           " decimal place(s)" },
         { MessageId::SqlselTheTableSMemoStoreIsNot, "SQLSEL_THE_TABLE_SMEMO_STORE_IS_NOT", "COMMAND:SQLSEL", "ERROR", "ERROR",
           ": the table's memo store is not open for writing" },
+        { MessageId::SqlselTheMemoOfRecordCouldNotBeRead, "SQLSEL_THE_MEMO_OF_RECORD_COULD_NOT_BE_READ", "COMMAND:SQLSEL", "ERROR", "ERROR", ": the memo of record {arg1} could not be read, so nothing was changed" },
         { MessageId::SqlselRecordHoldsABinaryMemoObjectSql, "SQLSEL_RECORD_HOLDS_ABINARY_MEMO_OBJECT_SQL", "COMMAND:SQLSEL", "ERROR", "ERROR",
           ": record {arg1} holds a binary memo object; SQL does not replace it" },
         { MessageId::SqlselRecordHoldsAnEngineContainerMinidbOr, "SQLSEL_RECORD_HOLDS_AN_ENGINE_CONTAINER_MINIDB_OR", "COMMAND:SQLSEL", "ERROR", "ERROR",

@@ -10,16 +10,18 @@
 #include "dot/dot_program.hpp"
 
 #include "dot/dot_builtin.hpp"
+#include "dot/dot_memo.hpp"
+#include "dot/dot_minidb.hpp"
 #include "dot/dot_query.hpp"
 #include "dot/dot_table.hpp"
 #include "dot/dot_syntax.hpp"
+#include "dot/dot_transaction.hpp"
 #include "dot/dot_tree.hpp"
 
 #include "cli/command_output.hpp"
 #include "cli/dot_program_header.hpp"
 #include "cli/dotscript_frames.hpp"
 #include "cli/dotscript_functions.hpp"
-#include "cli/sqlsel_statement.hpp"
 #include "xbase_error_codes.hpp"
 #include "xbase_error_context.hpp"
 
@@ -50,8 +52,9 @@ enum class Op {
     Find, All, NewRow, OwnRow,                  // a class over a table; OwnRow: SUPER.Save() and SUPER.Delete()
     Print, Throw,
     StartFor, TestFor, StepFor, StartEach, NextEach, StartWalk, NextWalk,
-    Try, Query, Using, UsingClass, OpenTable, Do,
-    Leave                     // the end of a TRY or USING block
+    Try, Query, Sql, Transaction, Using, UsingClass, UsingMinidb, OpenTable, Do,
+    Commit,                   // the end of a TRANSACTION
+    Leave                     // out of `a` blocks
 };
 
 struct Instruction {
@@ -344,7 +347,7 @@ private:
         }
         case K::Exit: case K::Continue: {
             Loop& loop = loops_.back();
-            for (int i = loop.blocks; i < blocks_; ++i) emit(Op::Leave);
+            if (blocks_ > loop.blocks) emit(Op::Leave, blocks_ - loop.blocks);
             (n.kind == K::Exit ? loop.exits : loop.continues).push_back(emit(Op::Jump));
             break;
         }
@@ -353,7 +356,7 @@ private:
             ++blocks_;
             block(*n.kids[0]);
             --blocks_;
-            emit(Op::Leave);
+            emit(Op::Leave, 1);
             const std::size_t done = emit(Op::Jump);
             aim(handler);
             block(*n.kids[1]);
@@ -363,10 +366,15 @@ private:
         case K::Using:
             if (n.text == "=") {
                 const Node& made = *n.kids[0];
-                const auto c = made.kind == K::Call ? classes_.find(made.name) : classes_.end();
-                const bool ok = c != classes_.end() && !index_.count(made.name) && out_.classes[static_cast<std::size_t>(c->second)].workspace;
-                if (ok) { values(made); constant(Value{n.name}); } else value(made);
-                emit(Op::UsingClass, ok ? c->second : -1, count(made));
+                // Campus.From(db): the tables of a minidb, with the methods of the class.
+                const bool from = made.kind == K::MethodCall && made.name == "FROM" && made.kids.size() == 2 && made.kids[0]->kind == K::Name;
+                const std::string& title = from ? made.kids[0]->name : made.name;
+                const auto c = from || made.kind == K::Call ? classes_.find(title) : classes_.end();
+                const bool ok = c != classes_.end() && !index_.count(title) && out_.classes[static_cast<std::size_t>(c->second)].workspace;
+                if (!ok || from) value(from && ok ? *made.kids[1] : made);   // the minidb
+                else values(made);
+                constant(Value{n.name});
+                emit(!ok || from ? Op::UsingMinidb : Op::UsingClass, ok ? c->second : -1, ok && !from ? count(made) : 0);
                 emit(Op::Store, n.slot, 0, Space::Local);
             } else {
                 if (n.kids.size() > 1) value(*n.kids[0]);
@@ -375,7 +383,20 @@ private:
             ++blocks_;
             block(*n.kids.back());
             --blocks_;
-            emit(Op::Leave);
+            emit(Op::Leave, 1);
+            break;
+        case K::Transaction:
+            emit(Op::Transaction);
+            ++blocks_;
+            block(*n.kids[0]);
+            --blocks_;
+            line_ = n.slot;
+            emit(Op::Commit);
+            break;
+        case K::Sql:
+            values(n);
+            out_.queries.push_back(n.names);
+            emit(Op::Sql, static_cast<int>(out_.queries.size()) - 1, count(n));
             break;
         case K::Open: for (const auto& table : n.names) emit(Op::OpenTable, name(table)); break;
         case K::Return:
@@ -660,6 +681,13 @@ public:
     bool too_deep = false;
 };
 
+// The programs that run now, one inside the other, and the objects of them all.
+// Not static members of Machine: MSVC warns (C5046) about those in an unnamed namespace.
+class Machine;
+thread_local std::vector<Machine*> running;
+thread_local std::vector<std::weak_ptr<Instance>> born;
+thread_local std::size_t look_at = 10000;   // so many call for drop_unreachable()
+
 class Machine {
 public:
     Machine(Program program, std::string file, std::vector<Value> values)
@@ -670,21 +698,20 @@ public:
             raise(Message::FuncParamCount, {{"name", file}, {"expected", std::to_string(expected)},
                                             {"actual", std::to_string(given_.size())}}, 1);
         std::copy(given_.begin(), given_.end(), module_->file.begin());
-        running_.push_back(this);
+        running.push_back(this);
     }
 
     ~Machine()
     {
-        leave_blocks(0);
+        unwind(0);
         // Globals last as long as their program (DL104). An object may outlive it, if
         // the caller got it; its methods then find them NULL.
         frames_.clear();
         let_go(std::move(stack_));
         empty(*module_);
-        if (!sqlsel::transaction_active())
-            for (auto at = opened_.rbegin(); at != opened_.rend(); ++at) cli::temporary_workspace::close_table(at->first, at->second);
-        running_.erase(std::find(running_.begin(), running_.end(), this));
-        if (running_.empty()) drop_unreachable();
+        for (auto at = opened_.rbegin(); at != opened_.rend(); ++at) transaction::close_table(at->first, at->second);
+        running.erase(std::find(running.begin(), running.end(), this));
+        if (running.empty()) drop_unreachable();
     }
 
     void run()
@@ -696,7 +723,9 @@ public:
             } catch (Error& e) {
                 if (e.line == 0) e.line = line_;
                 if (e.file.empty()) e.file = frames_.back().routine->file;
-                while (!blocks_.empty() && !blocks_.back().is_try()) leave_block();
+                std::size_t keep = blocks_.size();
+                while (keep > 0 && !blocks_[keep - 1].is_try()) --keep;
+                unwind(keep);
                 if (blocks_.empty()) throw;
                 const Block h = blocks_.back();
                 blocks_.pop_back();
@@ -711,38 +740,44 @@ public:
 private:
     // `fills`: the result of this call becomes the object of a row in a tree.
     struct Frame { const Routine* routine; std::size_t next, base, calls; ModuleRef module; InstanceRef self; TreeNodeRef fills = nullptr; };
-    // An open TRY or USING block. For TRY: where CATCH starts, and its variable.
+    // An open TRY, USING or TRANSACTION block. For TRY: where CATCH starts, and its variable.
     // For a method of a workspace class that runs while another one is current: the way back.
     struct Block {
         std::size_t frame, height, at;
         int slot;
         std::shared_ptr<WorkspaceObject> workspace;
         std::optional<cli::temporary_workspace::Entered> back;
-        bool is_try() const { return !workspace && !back; }
+        bool transaction = false;
+        bool is_try() const { return !workspace && !back && !transaction; }
     };
 
     const ModuleRef module_;
     const std::vector<Value> given_;      // what the caller handed over, and may see afterwards
     std::vector<Value> stack_;
     std::vector<Frame> frames_;
-    // The programs that run now, one inside the other, and the objects of them all.
-    inline static thread_local std::vector<Machine*> running_;
-    inline static thread_local std::vector<std::weak_ptr<Instance>> born_;
-    inline static thread_local std::size_t look_at_ = 10000;   // so many call for drop_unreachable()
     std::vector<Block> blocks_;
     std::vector<std::pair<std::uint64_t, std::string>> opened_;   // tables that a class opened, and their workspaces
     int line_ = 0;
 
-    void leave_block()
+    // Leaves every block after the first `keep`, innermost first. A transaction among
+    // them is rolled back before that, so the workspaces inside it can close.
+    void leave_blocks(std::size_t keep)
     {
-        if (blocks_.back().workspace) blocks_.back().workspace->close();
-        if (blocks_.back().back) cli::temporary_workspace::go_back(*blocks_.back().back);
-        blocks_.pop_back();
+        if (std::any_of(blocks_.begin() + static_cast<std::ptrdiff_t>(keep), blocks_.end(), [](const Block& b) { return b.transaction; })) transaction::rollback();
+        while (blocks_.size() > keep) {
+            if (blocks_.back().workspace) blocks_.back().workspace->close();
+            if (blocks_.back().back) cli::temporary_workspace::go_back(*blocks_.back().back);
+            blocks_.pop_back();
+        }
     }
-    // Leaves every block that was opened in frame `frame` or above, innermost first.
-    void leave_blocks(std::size_t frame)
+    // The same after an error. A workspace with changes of a transaction further out
+    // cannot stay, so that transaction is lost.
+    void unwind(std::size_t keep)
     {
-        while (!blocks_.empty() && blocks_.back().frame >= frame) leave_block();
+        try { leave_blocks(keep); } catch (const Error& e) {
+            transaction::give_up(e);
+            leave_blocks(keep);
+        }
     }
 
     Value pop()
@@ -783,7 +818,7 @@ private:
         const auto visit = [&](const Visit* at) {
             for (; at && seen.insert(at).second; at = at->above.get()) { node(at->node); module(at->module); }
         };
-        for (const Machine* m : running_) {
+        for (const Machine* m : running) {
             module(m->module_);
             all(m->given_);
             all(m->stack_);
@@ -804,10 +839,10 @@ private:
         }
         std::vector<InstanceRef> lost;
         std::vector<std::weak_ptr<Instance>> kept;
-        for (const auto& weak : born_)
+        for (const auto& weak : born)
             if (InstanceRef o = weak.lock()) { if (seen.count(o.get())) kept.push_back(weak); else lost.push_back(std::move(o)); }
-        born_ = std::move(kept);
-        look_at_ = std::max<std::size_t>(10000, 2 * born_.size());
+        born = std::move(kept);
+        look_at = std::max<std::size_t>(10000, 2 * born.size());
         std::vector<Value> values;
         for (const auto& o : lost) {
             o->hand_over(values);
@@ -846,7 +881,7 @@ private:
     {
         auto o = std::make_shared<Instance>(frames_.back().module, c);
         o->workspace = std::move(workspace);
-        born_.push_back(o);
+        born.push_back(o);
         enter(o->module, c.maker, arguments, o);
     }
 
@@ -875,10 +910,10 @@ private:
     {
         for (const auto& column : row->layout().columns)
             if (c.members.count(column)) raise(Message::DotFieldClash, {{"name", column}, {"table", c.table}});
-        if (born_.size() >= look_at_) drop_unreachable();
+        if (born.size() >= look_at) drop_unreachable();
         auto o = std::make_shared<Instance>(module, c);
         o->row = std::move(row);
-        if (c.data != 0) born_.push_back(o);
+        if (c.data != 0) born.push_back(o);
         return o;
     }
 
@@ -969,7 +1004,7 @@ private:
     {
         if (!o.workspace) return false;
         o.workspace->need_open();
-        return !o.member(member) && (member == "NAME" || member == "TABLES");
+        return !o.member(member) && WorkspaceObject::has(member);
     }
 
 
@@ -1070,16 +1105,29 @@ private:
         case Op::This: push(ObjectRef(frame.self)); break;
         case Op::SetData: { Value v = pop(); frame.self->data[static_cast<std::size_t>(i.a)] = std::move(v); break; }
         case Op::New: {
-            if (born_.size() >= look_at_) drop_unreachable();
+            if (born.size() >= look_at) drop_unreachable();
             const Class& c = program().classes[static_cast<std::size_t>(i.a)];
             if (!c.table.empty()) raise(Message::DotContext, {{"word", c.title + "()"}, {"context", message(Message::DotForTableClass)}});
             if (c.workspace) raise(Message::DotContext, {{"word", c.title + "()"}, {"context", message(Message::DotOutsideUsingLine)}});
             make(c, i.b, nullptr);
             break;
         }
+        case Op::UsingMinidb: {
+            const Value called = pop(), v = pop();
+            const auto* o = std::get_if<ObjectRef>(&v);
+            const auto db = o ? std::dynamic_pointer_cast<MiniDb>(*o) : nullptr;
+            if (!db) wrong_kind("USING WORKSPACE", v);
+            auto workspace = std::make_shared<WorkspaceObject>(std::get<std::string>(called), nullptr);
+            blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, workspace, {}});
+            db->open();
+            if (i.a < 0) { push(ObjectRef(workspace)); break; }
+            const Class& c = program().classes[static_cast<std::size_t>(i.a)];
+            for (const auto& table : c.tables) open_table(table);
+            make(c, 0, std::move(workspace));
+            break;
+        }
         case Op::UsingClass: {
             const Value v = pop();
-            if (i.a < 0) wrong_kind("USING WORKSPACE", v);
             const Class& c = program().classes[static_cast<std::size_t>(i.a)];
             auto workspace = std::make_shared<WorkspaceObject>(std::get<std::string>(v), nullptr);
             blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, workspace, {}});
@@ -1140,6 +1188,11 @@ private:
                     own_row(o, name(i.a), 0);
                     break;
                 }
+                if (!m && o->row && name(i.a) == "MEMO") {
+                    const std::string field = memo_field(pop(i.b));
+                    stack_.back() = o->row->memo(field);
+                    break;
+                }
                 if (!m && name(i.a) == "CHILDREN") {
                     if (const VisitRef top = top_visit(o)) {
                         no_arguments(name(i.a), i.b);
@@ -1166,10 +1219,12 @@ private:
         case Op::CallBuiltin: { const std::vector<Value> args = pop(i.b); push(call_builtin(name(i.a), args)); break; }
         case Op::Return: {
             Value v = pop();
+            std::size_t keep = blocks_.size();
+            while (keep > 0 && blocks_[keep - 1].frame + 1 >= frames_.size()) --keep;
+            leave_blocks(keep);
             const TreeNodeRef fills = std::move(frame.fills);
             stack_.resize(frame.base);
             frames_.pop_back();
-            leave_blocks(frames_.size());
             if (fills) fills->object = std::get<ObjectRef>(v);
             else if (!frames_.empty()) push(std::move(v));
             break;
@@ -1262,6 +1317,12 @@ private:
         }
         case Op::Try: blocks_.push_back({frames_.size() - 1, stack_.size(), static_cast<std::size_t>(i.b), i.a, nullptr, {}}); break;
         case Op::Query: { const std::vector<Value> v = pop(i.b); push(run_query(program().queries[static_cast<std::size_t>(i.a)], v)); break; }
+        case Op::Sql: { const std::vector<Value> v = pop(i.b); transaction::run_line(program().queries[static_cast<std::size_t>(i.a)], v); break; }
+        case Op::Transaction:
+            transaction::begin();
+            blocks_.push_back({frames_.size() - 1, stack_.size(), 0, 0, nullptr, {}, true});
+            break;
+        case Op::Commit: transaction::commit(); blocks_.pop_back(); break;
         case Op::Using: {
             std::shared_ptr<WorkspaceObject> parent;
             if (i.space == Space::Local) {
@@ -1281,7 +1342,7 @@ private:
             break;
         }
         case Op::OpenTable: open_table(name(i.a)); break;
-        case Op::Leave: leave_block(); break;
+        case Op::Leave: leave_blocks(blocks_.size() - static_cast<std::size_t>(i.a)); break;
         }
     }
 };

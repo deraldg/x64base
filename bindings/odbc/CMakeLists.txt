@@ -142,6 +142,10 @@ add_test(NAME odbc_standalone_sqlsel COMMAND odbc_sqlsel_test)
 add_executable(odbc_blob_test tests/blob_test.cpp)
 target_link_libraries(odbc_blob_test PRIVATE x64base_session)
 add_test(NAME odbc_native_blob COMMAND odbc_blob_test)
+# DQ-0466: UPDATE and DELETE that read a memo.
+add_executable(odbc_memo_write_test tests/memo_write_test.cpp)
+target_link_libraries(odbc_memo_write_test PRIVATE x64base_session)
+add_test(NAME odbc_memo_write COMMAND odbc_memo_write_test)
 # WM-3e-2b: the commit and rollback bodies, linked and run with no shell.
 add_executable(odbc_commit_core_test tests/commit_core_test.cpp)
 target_link_libraries(odbc_commit_core_test PRIVATE x64base_session)
