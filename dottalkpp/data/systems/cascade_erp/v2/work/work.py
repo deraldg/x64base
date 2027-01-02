@@ -21,7 +21,7 @@ from pathlib import Path
 
 ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
-from cascade_rights import PROTECTED, SIGNED_IN, STEPS, Keyholder  # noqa: E402  (also puts the kit on the path)
+from cascade_rights import ALL_KEPT, KEEPS, LIMITS, PROTECTED, RIGHTS, SIGNED_IN, STEPS, Keyholder, keeps  # noqa: E402  (also puts the kit on the path)
 from cascade_pay_rules import week_of  # noqa: E402
 from company_kit import app_desk, backup, members  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
@@ -58,22 +58,33 @@ class Desk(app_desk.Desk):
             self.office.me, self.office.house, self.office.by_owner = int(who[1]), self.house, "/" in self.who
 
     def look_at_locks(self):
-        """The limits count only while x64base keeps the tables they are in (PROTECTED in cascade_rights.py)."""
+        """The limits count only while x64base keeps the tables they are in, and no step writes to an open copy of the others (PROTECTED in cascade_rights.py)."""
         if not self.locked():
-            raise Refused("x64base does not protect the tables with the roles and limits yet. Its owner has to sign in to this app once")
-        for table, right in PROTECTED.items():
-            if not self.house.protected(self.office.data.dbf / f"CASCADE_{table}.dbf", right):
-                raise Refused(f"The table CASCADE_{table} is not the one that x64base protects, so nobody knows whether its limits are right. Put it back from a copy")
+            raise Refused("x64base does not protect all tables of this app yet. Its owner has to sign in to this app once")
+        self.none_is_open(self.house, PROTECTED)
 
-    def locked(self):
-        return (self.house.role("person"), self.house.right(SIGNED_IN)) in self.house.show()[0]
+    def none_is_open(self, house, tables):
+        if found := house.not_protected({self.office.data.dbf / f"CASCADE_{t}.dbf": right for t, right in tables.items()}):
+            raise Refused(f"The table {found[0].stem} is not the one that x64base protects, so nobody knows whether what is in it is right. Put it back from a backup")
+
+    def locked(self, mark=ALL_KEPT):
+        return (self.house.role("person"), self.house.right(mark)) in self.house.show()[0]
 
     def lock(self, house):
         """As the owner. What it does last says that all of it is done, so a cut-off one is done again."""
-        house.add_right(SIGNED_IN)
+        if (house.role("person"), house.right(SIGNED_IN)) in house.show()[0]:       # an older version protected these. One that is open now was put there by somebody
+            self.none_is_open(house, LIMITS)
+        for right in (SIGNED_IN, ALL_KEPT, *KEEPS):
+            house.add_right(right)
+        can = house.show()[0]
+        for role in sorted({r for r, _right in can}):
+            had, now = ({x for x in names if (role, house.right(x)) in can} for names in (RIGHTS, KEEPS))
+            for k in sorted(keeps(had) ^ now):
+                house.allow(role.rpartition(".")[2], k, k not in now)
         for table, right in PROTECTED.items():
             house.protect(self.office.data.dbf / f"CASCADE_{table}.dbf", right)
-        house.allow("person", SIGNED_IN)
+        for right in (SIGNED_IN, ALL_KEPT):
+            house.allow("person", right)
 
     def do(self, form):
         """Nobody does a step that they may not do (cascade_rights.py), and the answer says whose step it was."""
@@ -118,6 +129,7 @@ class Desk(app_desk.Desk):
             house.tell(f"USER AS {members.OWNER}", "acting as", "back to")
             self.lock(house)
             house.sign_in(me)
+            self.house = house      # the other one read the list before this
         self.look_at_locks()
         self.office.house = house
         said = self.office.i_am(who, day)

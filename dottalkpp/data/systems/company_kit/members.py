@@ -186,8 +186,12 @@ class Members:
         """From now on only who has the right changes that table, in x64base's commands."""
         self.tell(f'USER TABLE PROTECT "{Path(table).as_posix()}" CHANGE {self.right(right)}', "protected: changing it takes")
 
-    def protected(self, table, right):
-        return any(f": change {self.right(right)};" in x for x in self.lines(f'USER TABLE SHOW "{Path(table).as_posix()}"'))
+    def not_protected(self, tables):
+        """Those of {table: right} that x64base does not keep for that right, or not for this list."""
+        said = [x for x in self.lines(*(f'USER TABLE SHOW "{Path(t).as_posix()}"' for t in tables)) if x.startswith("USER TABLE: ")]
+        if len(said) != len(tables):
+            raise RuntimeError("dottalkpp did not answer for every table:\n" + "\n".join(said[-8:]))
+        return [t for (t, right), x in zip(tables.items(), said) if f": change {self.right(right)};" not in x]
 
     def add_right(self, right, great=False):
         self.tell(f"USER PERM ADD {self.right(right)} {'HIGH' if great else 'MEDIUM'}", "added permission", "already")

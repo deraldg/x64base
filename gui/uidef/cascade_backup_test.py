@@ -147,7 +147,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.move(data / "members", home / "lost")
     first, said = press(home, "LIMIT", fields=dict(ROLE=6, RIGHT=1, AMOUNT=78))
     check(first == "NO", "without the list nobody does a step", said)
-    no(lambda: backup.take(data, kept, "cascade"), "and a backup without it is refused when it is made", "6 protected tables do not belong")
+    no(lambda: backup.take(data, kept, "cascade"), "and a backup without it is refused when it is made", f"{len(PROTECTED)} protected tables do not belong")
     first, said = set_up(home)
     check(first != "OK", "a new list does not take over the old one's tables", said)
     no(lambda: backup.take(data, kept, "cascade"), "nor is a backup with another list made", "do not belong to its member list")

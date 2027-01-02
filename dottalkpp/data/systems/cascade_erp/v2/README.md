@@ -371,17 +371,32 @@ the days of the books, and who gave what. Each step signs in to x64base again an
 - **Whoever gives roles can give a new setup code to anybody who does not**, and could use it themselves. The step log has a row for each code. For somebody who gives roles too, only the owner can.
 - **When `data/members` is gone** the app does not start a new one over it: put a backup back (below), or start with a fresh copy of the data.
 
-**The limits are protected in x64base too.** Six tables ask for a permission whoever changes them, in the app or beside it with x64base's own commands: what each role may do and its limits, the roles, the rights and the pairs kept apart take `cascade.roles`; who has which role and the step log
-take a sign-in. The app's window only shows them. This starts when the owner sets up sign-in, or signs in the next time in a copy that had it before. `USER TABLE SHOW CASCADE_Role_Rights` says so.
+**The tables are protected in x64base too.** 43 of them ask for a permission whoever changes them, in the app or beside it with x64base's own commands. `USER TABLE SHOW CASCADE_GL_Journal` says so for one.
 
-**What it does not stop.** Tables are ordinary files: another program, or an editor, can change or replace them. Anybody can read all of them. **All other tables are as open as before**: with x64base's commands, or in the rows of a tab, whoever can open the files can still change an order, a ledger entry or
-somebody's pay, and the step log will not know. Whoever may give roles can change a limit by hand, and anybody signed in can change the step log by hand, because every step of theirs writes to it. Roles also have no begin date in x64base: one that
+| Tables | Who may change them |
+| --- | --- |
+| what each role may do and its limits, the roles, the rights, the pairs kept apart | who gives roles |
+| orders, invoices, credits and payments, of customers and of vendors; shipments and goods received | the roles that have a step which writes that table |
+| ledger entries and their lines | the roles that have a step which posts |
+| stock, lots, movements, counts and transfers; work orders and their materials | the roles that have a step which writes them |
+| pay slips, pay periods, payroll taxes | the roles with the payroll steps and the payday |
+| employees and their pay rates | who looks after people |
+| who has which role, the step log, time cards, work done on an order | anybody signed in |
+
+- **A role gets the tables with its rights.** Change what a role may do, and x64base lets it change the tables of those steps, or no longer. `PROTECTED` and `KEEPS` in `scripts/cascade_rights.py` say which. A new step that writes a table they do not know stops with an error, so it cannot be forgotten.
+- **The app's window only shows these tables.** Changing one is a step in a menu. That also goes for an employee's phone number, which has no step yet.
+- **Still open**, because they are only typed by hand in the window: accounts, accounting periods, posting rules, bins, pay rules and deductions, customers, vendors, items, the bank, tax, quotes, requests and plans.
+- It starts when the owner sets up sign-in. In a copy from before, **the owner has to sign in once**; until then nobody can do a step.
+- **Every program that opens these tables has to know protection**: x64base, the SQL server and the ODBC driver. An older one refuses them, for reading too.
+
+**What it does not stop.** Tables are ordinary files: another program, or an editor, can change or replace them. Anybody can read all of them. **Whoever has the right can also change the rows by hand**, with x64base's commands: who ships goods can write in the ledger, because shipping posts to it, and the limits
+and the step log do not see that. Whoever may give roles can change a limit by hand, and anybody signed in can change the step log by hand, because every step of theirs writes to it. Roles also have no begin date in x64base: one that
 starts later is there at once, and Cascade holds it back until its day. In the sample the books are in 2026, so a role that ends after five days there ends after five days from today in x64base. Other things it does not do: ask two people for one step, have a limit for each vendor, department or company, or tell somebody by mail that something waits.
 
 The rules are in `scripts/cascade_rights.py`. The other modules call `allowed()` and `two_people()` where they know the amount. The 11 roles, who has them and every limit are made up: **look at them before real use**. In the sample Pavel enters invoices and may pay up to $1,000, but
 not the ones they entered.
 
-    python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them, in the app and beside it (about 70 seconds)
+    python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them, in the app and beside it (about 90 seconds)
 
 ## Backing up
 

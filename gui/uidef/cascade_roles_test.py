@@ -15,6 +15,7 @@
 """
 import datetime as dt
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -26,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA, ERP = ROOT / "dottalkpp/data", ROOT / "dottalkpp/data/systems/cascade_erp"
 sys.path[:0] = [str(ROOT / "tools/cascade_erp"), str(ERP / "scripts")]
 import generate_modules as g  # noqa: E402
-from cascade_rights import APART, PROTECTED, RIGHTS, STEPS, Keyholder  # noqa: E402
+from cascade_rights import ALL_KEPT, APART, KEEPS, LIMITS, PROTECTED, RIGHTS, SIGNED_IN, STEPS, Keyholder, keeps  # noqa: E402
 from cascade_signed_in import MINE, OWNERS, press, set_up, sign  # noqa: E402
 from company_kit.app_desk import AppEngine  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
@@ -42,6 +43,7 @@ def check(ok, what, wrong=""):
 
 # ---- the map
 check(set(STEPS) == set(g.FORMS), "every form says which right it needs", set(STEPS) ^ set(g.FORMS))
+check(set(PROTECTED.values()) <= {*RIGHTS, *KEEPS, SIGNED_IN} and {r for w in KEEPS.values() for r in w} <= set(RIGHTS) and set(KEEPS) <= set(PROTECTED.values()), "every right that a table asks for is there")
 check({r for r in STEPS.values() if r} <= set(RIGHTS) and {r for a, b, _w in APART for r in (a, b)} <= set(RIGHTS), "every right that is asked for is in the list")
 asked = {r for r in STEPS.values() if r} | {"OVER"}
 check(set(RIGHTS) == asked, "every right in the list is asked for somewhere", set(RIGHTS) ^ asked)
@@ -187,6 +189,20 @@ if len(sys.argv) > 1:
         kept("the right name with a wrong password", ("member.cascade.e1", "nina-pw-456"), (raised, many))
         kept("nobody signed in, and a role", None, ("UPDATE CASCADE_Person_Roles SET Active = 0 WHERE Employee_ID = 1", 1))
         kept("nobody signed in, and the list of who did what", None, ("DELETE FROM CASCADE_Step_Log WHERE Step_Log_ID = 1", 1))
+        # the orders, the ledger, the stock and the pay, each for the roles whose steps write it
+        mine = keeps(g.ROLES[role["QUALITY"] - 1][2]) | set(g.ROLES[role["QUALITY"] - 1][2]) | {SIGNED_IN}
+        before, wrote, kept_out = sums(), {None: [], by_nina: []}, [t for t, r in PROTECTED.items() if r not in mine]
+        for table in PROTECTED:
+            key = json.loads((ERP / f"v2/tables/CASCADE_{table}.schema.json").read_text(encoding="utf-8"))["fields"][0]["name"]
+            first = ask(f"SELECT MIN({key}) FROM CASCADE_{table}")[0][0][0]
+            for by in (None, by_nina) if table in kept_out else (None,):
+                try:
+                    ask(by=by, change=[(f"DELETE FROM CASCADE_{table} WHERE {key} = {first or 0}", 1 if first else 0)])
+                    wrote[by].append(table) if first else None
+                except RuntimeError as no:
+                    wrote[by].append(f"{table}: {no}") if "protected" not in str(no) else None
+        check(not wrote[None] and sums() == before, f"x64base's tables: nobody signed in changes one of the {len(PROTECTED)}", wrote[None])
+        check({"AP_Payments", "AR_Invoices", "Pay_Lines", "Pay_Rates", "Employees", "Work_Orders"} <= set(kept_out) and not wrote[by_nina], f"x64base's tables: Nina, and the {len(kept_out)} that her steps do not write", wrote[by_nina])
         before = sums()
         said = run_lines("USE CASCADE_Role_Rights", "GOTO 1", "REPLACE Limit_Amount WITH 999999", "DELETE", "APPEND BLANK", "PACK", "ZAP", "FLOCK", "CLOSE ALL", "ERASE CASCADE_Role_Rights CONFIRM", f"ERASE DIR {dbf.as_posix()} CONFIRM",
                          "USE CASCADE_Roles", "COPY TO CASCADE_Role_Rights AS X64 OVERWRITE", f"COPY FILE {(dbf / 'CASCADE_Roles.dbf').as_posix()} TO {(dbf / 'CASCADE_Role_Rights.dbf').as_posix()} OVERWRITE", "SORT OVERWRITE TO CASCADE_Role_Rights ON Role_Code",
@@ -355,7 +371,15 @@ if len(sys.argv) > 1:
         refuses("without a limit said", "LIMIT", 1, "Say one of these", ROLE=new, RIGHT=right["ORDER"])
         refuses("a limit where there is none", "LIMIT", 1, "has no limit", ROLE=new, RIGHT=right["SELL"], AMOUNT=5)
         refuses("half a cent", "LIMIT", 1, "more than 0", ROLE=new, RIGHT=right["ORDER"], AMOUNT=0.005)
+        owner = ("SET PATH DATA " + room.as_posix(), "USER LOGIN member.derald FROM ENV UIDEF_SECRET", "SET PATH DBF " + dbf.as_posix())
+        may = lambda: {x.split()[-1] for x in run_lines(*owner, "USER ROLE SHOW cascade").splitlines() if " may role.cascade.supplies " in x}  # noqa: E731
+        check(not may(), "x64base lets a new role do nothing", may())
         does("it may order up to 300 dollars", "LIMIT", 1, "up to $300.00, was: no", ROLE=new, RIGHT=right["ORDER"], AMOUNT=300)
+        check(may() == {"cascade.order", "cascade.keeps_buying"}, "and change the tables of orders with it, and no other", may())
+        does("and look after stock", "LIMIT", 1, ROLE=new, RIGHT=right["STOCK"])
+        check(may() == {"cascade.order", "cascade.keeps_buying", "cascade.stock", "cascade.keeps_stock", "cascade.keeps_ledger"}, "then the stock and the ledger too", may())
+        does("not the stock any more", "LIMIT", 1, ROLE=new, RIGHT=right["STOCK"], AWAY="Y")
+        check(may() == {"cascade.order", "cascade.keeps_buying"}, "and their tables go with it", may())
         does("Rosa gets it", "GIVEROLE", 1, WHO=15, ROLE=new, DAY="2026-05-12")
         does("and then it may 400", "LIMIT", 1, f"That is for {rosa}", "was: up to $300.00", ROLE=new, RIGHT=right["ORDER"], AMOUNT=400)
         refuses("it has that already", "LIMIT", 1, "has already", ROLE=new, RIGHT=right["ORDER"], AMOUNT=400)
@@ -369,8 +393,26 @@ if len(sys.argv) > 1:
         refuses("and may nothing any more", "ROLE", 1, f"{mara} may not do this", f"{caleb} can", CODE="X", NAME="X")
 
         # ---- who left
-        ask(change=[("UPDATE CASCADE_Employees SET Status = 'LEFT' WHERE Employee_ID = 12", 1)])
+        ask(by=("member.derald/member.cascade.e2", OWNERS), change=[("UPDATE CASCADE_Employees SET Status = 'LEFT' WHERE Employee_ID = 12", 1)])
         refuses("who left", "SELL", 12, "does not know who you are", CUSTOMER=2, PART1=15, QTY1=1, DAY="2026-05-12")
+
+        # ---- a copy from the version that protected six tables only
+        sign(home, 2)
+        said = run_lines(*owner, *(f"USER TABLE OPEN CASCADE_{t}" for t in PROTECTED if t not in LIMITS), f"USER ROLE DISALLOW role.cascade.person cascade.{ALL_KEPT.lower()}", "USER ROLE DISALLOW role.cascade.sales cascade.keeps_sales")
+        open_now = lambda: [t for t, x in zip(PROTECTED, (x for x in run_lines(*owner, *(f"USER TABLE SHOW CASCADE_{t}" for t in PROTECTED)).splitlines() if "USER TABLE: " in x)) if x.endswith(": open")]  # noqa: E731
+        check(len(open_now()) == len(PROTECTED) - len(LIMITS), "the other tables are open, as they were then", said[-500:])
+        refuses("until the owner signs in", "REQUEST", None, "Its owner has to sign in to this app once", **shafts)
+        opened = dbf / "CASCADE_Role_Rights.dbf"
+        shutil.copy2(opened, aside)
+        run_lines("USE CASCADE_Role_Rights", "COPY TO CASCADE_Mine AS X64")
+        os.replace(dbf / "CASCADE_Mine.dbf", opened)
+        first, rest = press(home, "WHOAMI", fields=dict(WHO=2, OWNER="Y"), PASSWORD=OWNERS)
+        check(first == "NO" and "not the one that x64base protects" in rest and "Role_Rights" in open_now(), "the owner does not take over limits that somebody put there", rest)
+        os.replace(aside, opened)
+        first, rest = press(home, "WHOAMI", fields=dict(WHO=2, OWNER="Y"), PASSWORD=OWNERS)
+        check(first == "OK" and not open_now(), "the owner signs in, and all are protected", rest)
+        check("may role.cascade.sales cascade.keeps_sales" in run_lines(*owner, "USER ROLE SHOW cascade"), "and every role has the tables of its steps")
+        does("and steps work again", "SELL", 13, CUSTOMER=2, PART1=15, QTY1=1, DAY="2026-05-12")
 
         # ---- lists
         names = [n for n in g.VIEWS if n in ("v_Role_Rights", "v_Person_Roles", "v_Step_Log", "v_Kept_Apart", "v_Who_May", "v_Two_Jobs")]
