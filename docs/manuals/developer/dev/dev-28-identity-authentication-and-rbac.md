@@ -104,7 +104,7 @@ roles and permissions in this catalog instead of a list of its own. The source i
 | `USER ROLE ADD role.erp.<name>` | a role | holder of `erp.roles` |
 | `USER ROLE ALLOW` or `DISALLOW` | what a role may do, only `erp.*` | holder of `erp.roles`, not for a role they have |
 | `USER ROLE GIVE` or `TAKE` | who has it, for good or for some hours | holder of `erp.roles`, not for themselves |
-| `USER ROLE LEND ... HOURS n` | a role you have, for 93 days at most; it ends when yours does | whoever has it for good |
+| `USER ROLE LEND ... HOURS n` | a role somebody has, for 93 days at most; it ends when theirs does | whoever has it for good. A holder of `erp.roles` may record the loan for an absent person who has it for good (`FOR <member>`), but not to themselves |
 | `USER ADD` and `USER INVITE` for `member.erp.<name>` | a person, and their setup code | holder of `erp.roles` |
 | `USER ROLE SHOW erp` | what counts at this moment, one line each, for a program to read | anybody |
 | `USER REDEEM` | the first password, for a program that cannot prompt | whoever has the code |
