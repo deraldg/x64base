@@ -176,7 +176,8 @@ else:
         entry("CP-260001", 1, ("1000", 786.5), ("1100", -786.5))
         does("Alpha paid", "BANKLINE", "matched with it", LINE=2, CUSTOMER=1)
         does("our check, with the bank's number", "BANKLINE", "CHECK 10246", LINE=3, VENDOR=3)
-        check(ask("SELECT Right_Code, Note FROM CASCADE_Step_Log WHERE Form_ID = 'BANKLINE' ORDER BY Step_Log_ID")[0][-1] == ["PAY", "The bank paid it already. Nobody was asked"], "the list of steps says that nobody was asked whether to pay it")
+        right, note = ask("SELECT Right_Code, Note FROM CASCADE_Step_Log WHERE Form_ID = 'BANKLINE' ORDER BY Step_Log_ID")[0][-1]
+        check(right == "PAY" and note.endswith("The bank paid it already. Nobody was asked"), "the list of steps says that nobody was asked whether to pay it")
         entry("VP-260001", 1, ("1000", -912.5), ("2000", 912.5))
         refuses("money out is no interest", "BANKLINE", "Choose the charges", LINE=4, KIND="INTEREST")
         does("the bank's charge", "BANKLINE", "", LINE=4, KIND="BANK_FEE")

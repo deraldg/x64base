@@ -13,8 +13,9 @@
 No rule is here: each form is a step of scripts/cascade_supply.py, cascade_purchasing.py, cascade_sales.py, cascade_production.py, cascade_materials.py, cascade_people.py, cascade_payroll.py, cascade_scheduling.py, cascade_company.py, cascade_returns.py, cascade_tax.py, cascade_payments.py, cascade_bank.py, cascade_quotes.py, cascade_papers.py or cascade_rights.py. The forms' boxes are in tools/cascade_erp/generate_modules.py.
 """
 import csv
-import getpass
+import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -22,16 +23,9 @@ ERP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ERP / "scripts"))
 from cascade_rights import STEPS, Keyholder  # noqa: E402  (also puts the kit on the path)
 from cascade_pay_rules import week_of  # noqa: E402
-from company_kit import app_desk  # noqa: E402
+from company_kit import app_desk, members  # noqa: E402
 from company_kit.app_desk import table, usd  # noqa: E402
 from company_kit.steps import Refused  # noqa: E402
-
-
-def user_here():
-    try:
-        return getpass.getuser()
-    except (KeyError, OSError, ImportError):    # a computer without user names
-        return "somebody"
 
 
 class Desk(app_desk.Desk):
@@ -41,10 +35,22 @@ class Desk(app_desk.Desk):
     def __init__(self, office, asked, papers):
         super().__init__(office, asked, papers)
         office.folder = papers.parent / "payroll"       # where files for a payroll service are
-        # who somebody said they are, for each user of this computer. It is not a password
-        self.card = papers.parent / "signed_in" / (re.sub(r"[^\w.-]", "_", user_here()) + ".txt")
-        said = self.card.read_text(encoding="utf-8").strip() if self.card.is_file() else ""
-        office.me = int(said) if said.isdigit() else None
+        self.room = papers.parent / "members"           # this app's own member list, in x64base's tables
+        self.house = self.list_at(self.room, SECRET=self.secrets.get("UIDEF_SECRET", ""))
+
+    def list_at(self, room, **secrets):
+        house = members.Members("cascade", os.environ.get("UIDEF_ENGINE", ""), ERP.parents[1], room, secrets)
+        self.office.data.beside.append(house)
+        return house
+
+    def ask_who(self):
+        """x64base says who this is, at every step."""
+        if not self.house.there():
+            raise Refused("Nobody can sign in yet. Choose \"Set up sign-in\" in the Roles menu first")
+        who = re.fullmatch(rf"(?:{re.escape(members.OWNER)}/)?{re.escape(self.house.member('e'))}(\d+)", self.who)
+        if who:
+            self.house.sign_in(self.who)
+            self.office.me, self.office.house, self.office.by_owner = int(who[1]), self.house, "/" in self.who
 
     def do(self, form):
         """Nobody does a step that they may not do (cascade_rights.py), and the answer says whose step it was."""
@@ -52,19 +58,75 @@ class Desk(app_desk.Desk):
             title = next((r["Caption"] for r in csv.DictReader(f) if r["Form_ID"] == form and not r["Field"]), form)
         if form not in STEPS:
             raise Refused(f"Nobody said who may do the step {form}")
+        if STEPS[form] is not None:
+            self.ask_who()
         self.office.enter(form, title, self.date("DAY") or self.date("FROM" if form in ("TIMEOFF", "SHIFTS", "OFFSHIFT", "STANDIN") else "UNTIL"))
         said = super().do(form)
         if self.office.me is None or STEPS[form] is None or form == "WAITS":
             return said
         return [*said, "", "Done by " + self.office.who_is(self.office.me) + (f", for {self.office.who_is(self.office.stands)}" if self.office.stands else "")]
 
-    def i_am(self, who, day):
+    def new_one(self, name):
+        """A new password, typed twice. Empty when there is none."""
+        new = self.secrets.get(name, "")
+        if new != self.secrets.get(name + "2", ""):
+            raise Refused("The new password is not the same in both boxes. Type it again")
+        return members.good_password(new) if new else ""
+
+    def i_am(self, who, day, owner):
+        """Signs somebody in: with their password, with a setup code and a new password, or as x64base's owner who acts as them."""
+        if not self.house.there():
+            raise Refused("Nobody can sign in yet. Choose \"Set up sign-in\" in the Roles menu first")
+        new, try_it = self.new_one("NEW"), self.office.data.only_try
+        house = self.list_at(self.room, SECRET=self.secrets.get("PASSWORD", ""), NEW=new)
+        person = house.member(f"e{who}")
+        me, box = f"{members.OWNER}/{person}" if owner else person, "PASSWORD"
+        if owner and new:
+            raise Refused("The owner's password is not changed here")
+        if new and not try_it:
+            if not house.redeem(person, self.secrets.get("PASSWORD", "")):
+                house.sign_in(person)
+                house.new_password(person)
+            box = "NEW"
+            house.sign_in(person, "NEW")
+        elif not new:
+            house.sign_in(me)
+        self.office.house = house
         said = self.office.i_am(who, day)
-        if self.office.data.only_try:
-            return ["Only tried. The app does not take you for somebody else yet.", "", *said]
-        self.card.parent.mkdir(parents=True, exist_ok=True)
-        self.card.write_text(f"{who}\n", encoding="utf-8")
-        return said
+        if try_it:
+            return ["Only tried. You are not signed in by this, and no password was changed.", "", *said]
+        return [*(["Your new password works from now on", ""] if new else []), *(["You are x64base's owner, and act as somebody else. The step log says so", ""] if owner else []), *said, f"SIGNEDIN {box} {me}"]
+
+    def sign_out(self):
+        return ["Nobody is signed in any more", *([] if self.office.data.only_try else ["SIGNEDIN"])]
+
+    def first_time(self, who):
+        """Makes the member list beside where it will be, so that a half-made one is never used."""
+        if self.house.there():
+            raise Refused("It is set up already. Choose \"Sign in\"")
+        mine, owners = self.new_one("PASSWORD"), self.new_one("OWNERS")
+        if mine == owners:
+            raise Refused("Choose another password for the owner than your own")
+        new = self.room.with_name("members.new")
+
+        def begin(rights, roles, people, held):
+            shutil.rmtree(new, ignore_errors=True)
+            new.mkdir(parents=True)
+            house = self.list_at(new, NEW=mine, OWNER=owners)
+            house.begin(rights, roles)
+            for n in people:
+                house.add(house.member(f"e{n}"))
+            for n, role, hours, instead in sorted(held, key=lambda h: bool(h[3])):
+                if instead:
+                    house.lend(role, house.member(f"e{n}"), min(hours, members.LONGEST_LOAN), house.member(f"e{instead}"))
+                else:
+                    house.give(role, house.member(f"e{n}"), hours)
+            house.new_password(house.member(f"e{who}"))
+            house.close()
+            new.rename(self.room)
+
+        said = self.office.first_sign_in(who, begin)
+        return said if self.office.data.only_try else [*said, f"SIGNEDIN PASSWORD {self.house.member(f'e{who}')}"]
 
     def key(self, name, otherwise=None):
         """The number of a row a box holds."""
@@ -229,7 +291,10 @@ class Desk(app_desk.Desk):
             "UNMATCH": lambda: do.undo_match(self.need("LINE", "line")),
             "BANKDONE": lambda: do.finish_statement(self.need("STATEMENT", "statement"), self.date("DAY")),
             "ARRIVED": lambda: do.arrived(self.need("TRANSFER", "transfer"), self.date("DAY")),
-            "WHOAMI": lambda: self.i_am(self.need("WHO", "person you are"), self.date("DAY")),
+            "WHOAMI": lambda: self.i_am(self.need("WHO", "person you are"), self.date("DAY"), bool(self["OWNER"])),
+            "MEMBERS": lambda: self.first_time(self.need("WHO", "person you are")),
+            "SIGNOUT": lambda: self.sign_out(),
+            "SIGNIN": lambda: do.sign_in_for(self.need("WHO", "person gets it")),
             "WAITS": lambda: do.waits(self.date("DAY")),
             "GIVEROLE": lambda: do.give_role(self.need("WHO", "person gets it"), self.need("ROLE", "role"), self.day_of("DAY"), self.date("UNTIL")),
             "TAKEROLE": lambda: do.take_role(self.need("HELD", "role, and whose")),

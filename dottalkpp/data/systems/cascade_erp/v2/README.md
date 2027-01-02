@@ -342,14 +342,16 @@ banks, their balances and the sample statement are made up, and so is that every
 
 ## Roles and approvals
 
-The app knows who may order, approve and pay, and up to how much (owner "yes start on that", 2027-01-01). Seven steps in the **Roles** menu:
+The app knows who may order, approve and pay, and up to how much (owner "yes start on that", 2027-01-01), and x64base's own security says who somebody is (owner "we have our own role based security system to dogfood", the same day). Ten steps in the **Roles** menu:
 
-1. **Say who you are**, once. Every step after that is yours, until somebody else says who they are, and the app says what you may do. Without it only the calendar and the printed papers work.
+0. **Set up sign-in**, once for each copy of the data: say who you are, choose your password, and another one for the owner. In the sample choose Mara Whitcomb, who runs the company.
+1. **Sign in** with your password. Every step after that is yours, until you **sign out** or close the app, and the app says what you may do. Without it only the calendar and the printed papers work. **Give somebody a sign-in** gives a setup code, good for 72 hours, with which
+   they choose their own password. To look at the app as somebody else, tick "It is the owner's password": the owner can act as anybody, and the step log says so.
 2. **What waits for me**: every request, credit, stock count, payday, time card, invoice and payroll tax that waits for a yes, in all modules. Yours first, and for the others it says who can.
 3. **Let somebody stand in** for you, for up to 92 days. It ends by itself.
 4. **Give somebody a role** or **take a role away**. 5. **Change what a role may do**, and up to how much. 6. **Add a role**.
 
-- **No form asks who approves any more.** It is whoever presses the button. So nobody can choose another name from a list, and the two people a step needs are two who said who they are.
+- **No form asks who approves any more.** It is whoever presses the button. So nobody can choose another name from a list, and the two people a step needs are two who signed in.
 - **A role is a set of rights, in plain words.** There are 21 rights, such as "Approve and order" or "Invoice customers". Six have a limit: to order, to pay, to approve a payday, credits and stock differences, and to sell over a credit limit or below
   cost. A limit is in the first company's money, whatever the paper is in. Of several roles the highest limit counts.
 - **A large order cut in small ones is still a large one.** What the same person approved for the same vendor or customer in the six days before and after counts too.
@@ -361,13 +363,21 @@ The app knows who may order, approve and pay, and up to how much (owner "yes sta
 - **Nobody gives a role to themselves**, or more to a role they have. One person who can give roles is always left.
 - **Step log** says who did what: for whom, which paper, how much, and when it was really written. It is saved in the same commit as the step, so there is no step without its row. What the bank has already paid is not refused, and the log says that nobody was asked.
 
-**It is not a lock.** There is no password, so somebody can say a wrong name, and a row can still be changed by hand in the lists or in the engine, pay included. It keeps honest people from mistakes, and shows what was done with the forms. To make it a
-lock, tie it to the engine's own sign-in (AIF-045) and close the lists. Other things it does not do: ask two people for one step, have a limit for each vendor, department or company, or tell somebody by mail that something waits.
+**Two lists, and only what both say counts.** x64base's own security (AIF-045, the `USER` commands) holds the people, their passwords, which role each has, who lends one to whom, and what each role may do. Cascade's tables hold the roles too, with what x64base has no place for: the money limits,
+the days of the books, and who gave what. Each step signs in to x64base again and asks it. So a role or a right that somebody writes into Cascade's tables by hand gives nobody anything. Giving, lending and taking a role changes both, x64base first.
+
+- **The people are apart from the house's members.** They are in a member list of their own, `data/members` beside this copy of the data. They cannot sign in to the BBS or the SQL server, and nobody here gets a right outside Cascade.
+- **Passwords** are in no file, command line or log. The app keeps the one you signed in with in memory, for as long as it runs, and x64base keeps its hash. Microsoft or anybody else is not needed.
+- **Whoever gives roles can give a new setup code to anybody who does not**, and could use it themselves. The step log has a row for each code. For somebody who gives roles too, only the owner can.
+- **When `data/members` is gone** the app does not start a new one over it: put it back from a copy, or start with a fresh copy of the data.
+
+**What it does not stop.** Tables are ordinary files, and x64base's table commands ask nobody. So whoever can open the files can still change a row, a money limit or somebody's pay included, or look at the data. It is a lock on the steps of the app, not on the disk. Roles also have no begin date in x64base: one that
+starts later is there at once, and Cascade holds it back until its day. In the sample the books are in 2026, so a role that ends after five days there ends after five days from today in x64base. Other things it does not do: ask two people for one step, have a limit for each vendor, department or company, or tell somebody by mail that something waits.
 
 The rules are in `scripts/cascade_rights.py`. The other modules call `allowed()` and `two_people()` where they know the amount. The 11 roles, who has them and every limit are made up: **look at them before real use**. In the sample Pavel enters invoices and may pay up to $1,000, but
 not the ones they entered.
 
-    python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, refusals too (about 50 seconds)
+    python gui/uidef/cascade_roles_test.py <dottalkpp>     who may do what, signing in, refusals, and trying to get around them (about 65 seconds)
 
 **What a stub is.** An empty table with a key and its links to the other tables, and a
 tab marked "(stub)". You can add, change and delete rows in it. Nothing else knows about

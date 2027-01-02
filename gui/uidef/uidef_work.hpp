@@ -23,7 +23,8 @@
 //   Ordinal   order of the boxes; the form's own row is the one with no Field
 //   Field     the name the program gets the value by
 //   Caption   beside the box; on the form's row: its title
-//   Kind      choice, text, number, date or check
+//   Kind      choice, text, number, date, check or secret (a password: dots, and
+//             never in the request)
 //   Choices   for a choice: a View of the app's screens. Its first column is the
 //             value; what is shown is the others, or the first when it is alone
 //   Take      a field of the list on screen: the box starts with the selected row's
@@ -37,6 +38,12 @@
 // lmdb (the app's folders), then the fields. The answer's first line is OK, NO
 // (refused: nothing was written) or WRONG; then what to show. A line
 // "OPEN <path>" shows a page it made, which must be in the app's data copy.
+//
+// A secret reaches the program in its environment, as UIDEF_SECRET_<Name>, and
+// nowhere else. A line "SIGNEDIN <Name> <who>" in an OK answer says that it was
+// right: the app keeps it in memory, and gives it to every later step as
+// UIDEF_SECRET, with UIDEF_WHO=<who>. So each step can ask the engine again.
+// "SIGNEDIN" alone forgets it, and so does closing the app. Nothing of it is on disk.
 //
 // The app lets go of its tables while the program runs (Provider::step_aside)
 // and reads its lists again afterwards. Not over a server: the tables are the

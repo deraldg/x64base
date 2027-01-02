@@ -26,7 +26,7 @@ class AppEngine(EngineCopy):
     """The app's data copy, through one dottalkpp program that stays open for the whole step."""
 
     def __init__(self, T, data, program, dbf, lmdb, only_try):
-        self.tables, self.only_try, self.wrote, self.count = [t for t in T if t not in PRIVATE], only_try, False, 0
+        self.tables, self.only_try, self.wrote, self.count, self.beside = [t for t in T if t not in PRIVATE], only_try, False, 0, []   # beside: what is closed with it
         if not Path(program).is_file():
             raise Refused(f"The program that writes the tables is not at {program or '(UIDEF_ENGINE is empty)'}. Start the app with its launcher.")
         self.engine = subprocess.Popen([str(program)], cwd=data, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -61,6 +61,8 @@ class AppEngine(EngineCopy):
             self.wrote = True
 
     def close(self):
+        for other in self.beside:
+            other.close()
         try:
             self.engine.stdin.close()
             self.engine.wait(20)
@@ -94,6 +96,7 @@ class OneAtATime:
 
 # ------------------------------------------------------------------ the forms
 class Desk:
+    who, secrets = "", {}           # who signed in to the app, with the password under "UIDEF_SECRET", and what was typed in secret boxes, each under its name
     firm, motto, color = "", "", "#1f5c45"      # the head of a paper
     fiction = ""                    # the first words under a paper: that the company is made up
     small = " PSAP is not affiliated with or endorsed by SAP SE."      # the last words under a paper
@@ -189,6 +192,8 @@ def main(desk, office, data_root) -> int:
     asked = dict(line.partition("=")[::2] for line in request.read_text(encoding="utf-8").splitlines() if "=" in line)
     form, only_try, data = asked.pop("form"), asked.pop("try") == "1", None
     lmdb = Path(asked.pop("lmdb"))
+    # passwords come beside the request, and no program of this step but the one that checks them gets them
+    desk.who, desk.secrets = os.environ.pop("UIDEF_WHO", ""), {k.removeprefix("UIDEF_SECRET_"): os.environ.pop(k) for k in list(os.environ) if k.startswith("UIDEF_SECRET")}
     # a box holds a key, a name or a number: nothing the SQL below could take for its own
     if any("'" in v for k, v in asked.items() if k not in (*desk.free_text, "dbf")):
         raise SystemExit("a key has no quote in it")

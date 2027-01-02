@@ -31,6 +31,11 @@ struct RuntimeContext {
     bool security_policy_allows = true;
 };
 
+// A role for a time, or one that another member lends, is a grant whose ACTSCOPE names the role
+// (include/identity/app_roles.hpp). RESSCOPE says which of the two.
+inline constexpr const char* kTimedRole = "ROLE";
+inline constexpr const char* kLentRole  = "ROLE LENT";
+
 struct Scope {
     std::optional<OrgUnitId>  org;
     std::optional<WorkNodeId> work;
@@ -64,6 +69,21 @@ public:
         return std::nullopt;
     }
 
+    // The role that a grant gives at this moment, or nullptr. A lent role counts only while the
+    // lender has it for good.
+    const Role* role_of_grant(const AuthorizationGrant& g) const {
+        const bool lent = g.resource_scope == kLentRole;
+        if (!lent && g.resource_scope != kTimedRole) return nullptr;
+        if (g.status != GrantStatus::Granted || (g.expires_at != 0 && g.expires_at <= now)) return nullptr;
+        for (const auto& r : roles) {
+            if (r.key != g.action_scope || r.status != EntityStatus::Active) continue;
+            if (!lent) return &r;
+            for (const auto& mr : member_roles)
+                if (mr.member == g.requested_by && mr.role == r.id && !mr.org_scope && !mr.work_scope) return &r;
+        }
+        return nullptr;
+    }
+
     ResolutionSnapshot materialize(TeamMemberId member, const Permission& action,
                                    const Scope& scope) const override {
         ResolutionSnapshot s;
@@ -81,6 +101,13 @@ public:
             if (!(mr.member == member) || !applies(mr.org_scope, mr.work_scope)) continue;
             for (const auto& rp : role_permissions)
                 if (rp.role == mr.role) s.base_role_permissions.push_back(rp.permission);
+        }
+
+        for (const auto& g : grants) {
+            if (!(g.granted_to == member)) continue;
+            if (const Role* r = role_of_grant(g))
+                for (const auto& rp : role_permissions)
+                    if (rp.role == r->id) s.base_role_permissions.push_back(rp.permission);
         }
 
         // scoped ALLOW / DENY overrides.
