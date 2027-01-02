@@ -1097,6 +1097,47 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
     return false;
 }
 
+// What one look at a lock sidecar found.
+enum class LockLook { Absent, Read, Unreadable };
+
+// Looks at a lock sidecar until it is read, or found absent.
+//
+// An owner can release its lock after the look at the file and before it is
+// read. Then there is nothing to read, and no lock, or already the next one:
+// look again. A lock that stays unreadable is refused (AIF-116): after 20 looks
+// and 50 ms, or at once the second time that it cannot be opened, because
+// read_lock_meta() has then waited itself. Time alone is not enough: on Windows
+// a file that is being deleted refuses to open, a sleep of 1 ms can take 15, and
+// 50 ms then hold two or three looks.
+//
+// PR 1357 gave foreign_sidecar() this retry. The table-lock checks of a writer
+// (foreign_table_lock_refuses_writer) and of a staged row (table_state) looked
+// only twice, so they share it now. Only an absent file gives Absent, so the
+// answer stays fail closed. reclaim_empty says whether an abandoned empty lock
+// (OI-084) counts as absent, as each caller did before.
+//
+// The callers hold lock_mutex. The wait is bounded: a file that stays but does
+// not open ends it at the second such look, and any other failure ends it after
+// 20 looks and 50 ms. A file that is absent or readable is answered at once.
+static LockLook look_for_lock(const std::string& path, LockMeta& meta, bool reclaim_empty) {
+    const auto give_up = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+    int closed = 0;   // looks at a file that stayed but did not open
+    for (int looks = 1;; ++looks) {
+        std::error_code ec;
+        if (!fs::exists(path, ec) && !ec) return LockLook::Absent;
+        // OI-084: an empty sidecar past the grace names no owner and is not live.
+        if (reclaim_empty && !ec && reclaim_abandoned_empty_lock(path)) return LockLook::Absent;
+        meta = {};
+        PathLockFailure why = PathLockFailure::None;
+        if (!ec && read_lock_meta(path, meta, &why)) return LockLook::Read;
+        if (why == PathLockFailure::Io) ++closed;
+        if (closed > 1 || (looks >= 20 && std::chrono::steady_clock::now() >= give_up)) {
+            return LockLook::Unreadable;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
 // A table fence and a record writer use a two-sided handshake:
 //
 //   table side  -- publish the table lock, then reject any older foreign
@@ -1118,30 +1159,13 @@ static bool foreign_sidecar(const std::string& path, const Owner& me,
                             std::string* err, ReadLockFailure* failure, const char* kind = "table",
                             bool intent_admits_readers = false) {
     LockMeta meta;
-    // An owner can release its lock after the look at the file and before it is
-    // read. Then there is nothing to read, and no lock, or already the next one:
-    // look again. A lock that stays unreadable is refused (AIF-116): after 20 looks
-    // and 50 ms, or at once the second time that it cannot be opened, because
-    // read_lock_meta() has then waited itself. Time alone is not enough: on Windows
-    // a file that is being deleted refuses to open, a sleep of 1 ms can take 15, and
-    // 50 ms then hold two or three looks.
-    const auto give_up = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
-    int closed = 0;   // looks at a file that stayed but did not open
-    for (int looks = 1;; ++looks) {
-        std::error_code ec;
-        if (!fs::exists(path, ec) && !ec) return false;
-        // OI-084: an empty sidecar past the grace names no owner and is not live.
-        if (!ec && reclaim_abandoned_empty_lock(path)) return false;
-        meta = {};
-        PathLockFailure why = PathLockFailure::None;
-        if (!ec && read_lock_meta(path, meta, &why)) break;
-        if (why == PathLockFailure::Io) ++closed;
-        if (closed > 1 || (looks >= 20 && std::chrono::steady_clock::now() >= give_up)) {
-            if (err) *err = std::string(kind) + " locked (owner unreadable)";
-            if (failure) *failure = ReadLockFailure::Access;
-            return true;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    switch (look_for_lock(path, meta, true)) {
+    case LockLook::Absent: return false;
+    case LockLook::Unreadable:
+        if (err) *err = std::string(kind) + " locked (owner unreadable)";
+        if (failure) *failure = ReadLockFailure::Access;
+        return true;
+    case LockLook::Read: break;
     }
     if (lock_is_mine(meta, me)) return false;
     if (owner_provably_dead(meta)) {
@@ -1480,11 +1504,14 @@ bool clear_commit_pending(DbArea& a, const Owner& me, std::string* err) {
 
 static bool foreign_table_lock_refuses_writer(DbArea& a, const Owner& me, std::string* err) {
     const std::string lp = table_lock_path(a);
-    std::error_code ec;
-    if (!fs::exists(lp, ec) && !ec) return false;
-    if (!ec && reclaim_abandoned_empty_lock(lp)) return false;
     LockMeta meta;
-    if (ec || !read_lock_meta(lp, meta)) { if (err) *err = "table locked (owner unreadable)"; return true; }
+    // A table lock released between the look and the read is no lock: look
+    // again, as foreign_sidecar() does (PR 1357).
+    switch (look_for_lock(lp, meta, true)) {
+    case LockLook::Absent: return false;
+    case LockLook::Unreadable: if (err) *err = "table locked (owner unreadable)"; return true;
+    case LockLook::Read: break;
+    }
     if (lock_is_mine(meta, me)) return false;
     if (owner_provably_dead(meta)) {
         if (force_remove(lp, err)) return false;
@@ -1554,10 +1581,14 @@ StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Own
 
     auto table_state = [&](std::string* why) -> StageLockResult {
         const std::string lp = table_lock_path(a);
-        std::error_code ec;
-        if (!fs::exists(lp, ec) && !ec) return StageLockResult::Locked;
         LockMeta meta;
-        if (ec || !read_lock_meta(lp, meta)) { if (why) *why = "table locked (owner unreadable)"; return StageLockResult::Refused; }
+        // A table lock released between the look and the read is no lock: look
+        // again, as foreign_sidecar() does (PR 1357).
+        switch (look_for_lock(lp, meta, false)) {
+        case LockLook::Absent: return StageLockResult::Locked;
+        case LockLook::Unreadable: if (why) *why = "table locked (owner unreadable)"; return StageLockResult::Refused;
+        case LockLook::Read: break;
+        }
         if (lock_is_mine(meta, me) || owner_provably_dead(meta)) return StageLockResult::Locked;
         if (why) *why = (meta.kind == "fence" ? "another transaction is committing" : "table locked")
                         + held_elsewhere_note(meta);
