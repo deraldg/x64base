@@ -446,3 +446,4 @@ DQ-0472,"Cascade V2: people sign in through x64base itself, which keeps the role
 DQ-0473,"sqld_smoke: the memory checks get a test server of their own, so the time limit no longer wins on macOS",test,AIF-215,P3,S,,done,member.ai.codex.local,,,2027-01-01,PR 1331,"Test only. macOS run 53223663553 passed",
 DQ-0474,"A table lock released while a writer or a staged row reads it is no longer reported as an unreadable owner",fix,AIF-177,P2,S,,open,member.ai.grok.xai,DQ-0466,,2027-01-01,PR 1372,"Follow-up to PR 1357 (DQ-0465), board.worklog thread 1588. Done once it is built on Grimwood",
 DQ-0475,"Dot test: UPDATE and DELETE on a memo's text",test,AIF-224,P3,S,,done,claude,DQ-0466,,2027-01-01,PR 1375,"Test only",
+DQ-0476,"Cascade V2: the texts of its sign-in in seven languages",feature,AIF-120,P3,S,,done,claude,DQ-0461,,2027-01-01,PR 1377,"Machine translations, not checked by a speaker",
