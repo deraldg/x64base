@@ -49,13 +49,12 @@ Function find(const std::string& folder, const std::string& target) {
     std::ifstream in(path, std::ios::binary);
     if (!in) return no("there is no Dot program " + path.generic_string() + ".");
     f.program = fs::absolute(path).generic_string();
-    static const std::regex kFunction(R"(^\s*FUNCTION\s+(\w+)\s*\(([^)]*)\))", std::regex::icase), kFirst(R"(^\s*DOT\s+\d.*)", std::regex::icase);
+    static const std::regex kFunction(R"(^\s*FUNCTION\s+(\w+)\s*\(([^)]*)\))", std::regex::icase), kFirst(R"(^DOT\s+[^\s&]+\s*(&&.*)?$)", std::regex::icase);
     bool first = true;
     for (std::string line; std::getline(in, line);) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (first) {
             if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);
-            if (trim(line).empty()) continue;
             if (!std::regex_match(line, kFirst)) return no(path.generic_string() + " is no Dot program: its first line must be DOT 1.0.");
             first = false;
             continue;
@@ -76,7 +75,8 @@ std::string literal(char type, const std::string& value) {
     switch (std::toupper(static_cast<unsigned char>(type))) {
     case 'N': case 'F': case 'I': case 'B': case 'Y': {
         static const std::regex kNumber(R"([+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)");
-        return v.empty() ? "NULL" : std::regex_match(v, kNumber) ? "VAL(\"" + v + "\")" : std::string();
+        static const std::regex kPlain(R"(-?\d+(\.\d+)?)");   // written as it is, so that no digit is lost
+        return v.empty() ? "NULL" : std::regex_match(v, kPlain) ? v : std::regex_match(v, kNumber) ? "VAL(\"" + v + "\")" : std::string();
     }
     case 'D': {
         std::string day;

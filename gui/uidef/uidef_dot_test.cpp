@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
     }
 
     // ---- a field as Dot writes it
-    check(dot::literal('N', " -12.50 ") == "VAL(\"-12.50\")" && dot::literal('N', "") == "NULL" && dot::literal('N', "1); QUIT").empty(), "numbers");
+    check(dot::literal('N', " -12.50 ") == "-12.50" && dot::literal('N', "1e3") == "VAL(\"1e3\")" && dot::literal('N', "") == "NULL" && dot::literal('N', "1); QUIT").empty(), "numbers");
     check(dot::literal('D', "20270131") == "{^2027-01-31}" && dot::literal('D', "2027-01-31") == "{^2027-01-31}" && dot::literal('D', "").compare("NULL") == 0 && dot::literal('D', "soon").empty(), "days");
     check(dot::literal('L', "T") == "TRUE" && dot::literal('L', ".T.") == "TRUE" && dot::literal('L', ".F.") == "FALSE" && dot::literal('L', "F") == "FALSE" && dot::literal('L', "") == "NULL", "yes and no");
     check(dot::literal('C', "a\"b\n") == "\"a\" + CHR(34) + \"b\" + CHR(10) + \"\"", "text cannot end its own quotes", dot::literal('C', "a\"b\n"));

@@ -16,7 +16,7 @@ const ACTIONS = new Set([
   'file.open_table', 'file.exit', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.select_all', 'edit.preferences',
   'row.edit', 'row.add', 'row.delete', 'row.commit', 'row.rollback',
   'view.text_larger', 'view.text_smaller', 'view.text_normal',
-  'open.screen', 'open.table', 'help.about', 'help.menu',
+  'open.screen', 'open.table', 'help.about', 'help.menu', 'dot.run',
 ]);
 const READ_ONLY = 'This web page shows data and does not change it.';
 const NO_SCREENS = 'The database has no table of designed screens, so this one is only in the desktop app.';
@@ -28,6 +28,7 @@ const NOT_HERE = {
   'row.edit': READ_ONLY, 'row.add': READ_ONLY, 'row.delete': READ_ONLY, 'row.commit': READ_ONLY, 'row.rollback': READ_ONLY,
   'edit.cut': BROWSER, 'edit.paste': BROWSER, 'edit.select_all': BROWSER,
   'file.exit': 'Close the browser tab to leave.',
+  'dot.run': 'This runs a program on your own computer, so it is only in the desktop app.',
 };
 
 /** Why an action is gray. `practice` is '' on a page that has no practice copies, 'on' for a visitor who has one. */

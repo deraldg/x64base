@@ -235,6 +235,27 @@ and reads its lists again after it.
 These forms work on the app's own copy. They are refused with `-Server`, because the tables
 are the server's then.
 
+## Dot programs
+
+A menu row or a button can also run a function of a Dot program, with no form: the action
+`dot.run` and a target such as `students.honor_roll`. The program is `dot/students.prg` in
+the app's `Folder`, and holds functions and classes only. A parameter named like a field gets
+that field of the selected row. What the function prints or returns is shown in a window.
+
+```text
+DOT 1.0
+FUNCTION greet(SID, LNAME)
+RETURN "Hello " + LNAME + ", student " + STR(SID)
+ENDFUNC
+```
+
+It needs a dottalkpp of the DEVELOPMENT product, the only one with Dot in it, and it runs over
+the app's own copy, so it is refused with `-Server` and on a web page. `-Check` says when the
+program or the function is not there. No shipped menu has such a row yet. The rules: DL126 to
+DL129 in `docs/maintenance/lanes/dot_language/DOT_LANGUAGE_REFERENCE_V1.md`.
+
+## Limits
+
 Limits today: an app has one table of screens, and a form shows one record of one
 table. A row can be added only to a table whose key is a number, because the engine
 makes the next key.
