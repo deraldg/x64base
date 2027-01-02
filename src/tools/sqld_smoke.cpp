@@ -513,15 +513,13 @@ int main(int argc, char** argv) {
         }
         table(dbrw / "nokey.dbf", {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}}, {{"1", "Kim"}});
 
-        const std::uint16_t port = sqldtest::free_port();
-        const fs::path log = root / "sqld.log";
-        const fs::path cfg = root / "sqld.json";
-        {
+        const auto write_config = [&](const fs::path& cfg, const fs::path& log,
+                                      std::uint16_t port, int timeout_s) {
             std::ofstream out(cfg);
             auto js = [](const fs::path& p) { std::string s = p.generic_string(); return "\"" + s + "\""; };
             out << "{\n  // scratch config written by sqld_smoke\n"
                 << "  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
-                << "  \"limits\": { \"max_connections\": 4, \"idle_timeout_s\": 60, \"statement_timeout_s\": 2 },\n"
+                << "  \"limits\": { \"max_connections\": 4, \"idle_timeout_s\": 60, \"statement_timeout_s\": " << timeout_s << " },\n"
                 << "  \"member_limits\": { \"member.ai.sqldquick\": { \"statement_timeout_s\": 1 },\n"
                 << "                     \"member.ai.sqldsmall\": { \"memory_mb\": 128 },\n"
                 << "                     \"member.ai.sqldheavy\": { \"statement_timeout_s\": 1, \"memory_mb\": 128 } },\n"
@@ -530,18 +528,30 @@ int main(int argc, char** argv) {
                 << "  \"access\": \"read_only\",\n"
                 << "  \"data_root\": " << js(root / "data") << ",\n"
                 << "  \"log\": " << js(log) << "\n}\n";
-        }
+        };
+        const auto wait_for_listener = [](std::uint16_t port) {
+            for (int i = 0; i < 100; ++i) {
+                std::this_thread::sleep_for(100ms);
+                const Socket s = xwp::net::connect_tcp("127.0.0.1", port);
+                if (s != xwp::net::kInvalid) {
+                    xwp::net::close_socket(s);
+                    return true;
+                }
+            }
+            return false;
+        };
+        const std::uint16_t port = sqldtest::free_port();
+        const fs::path log = root / "sqld.log";
+        const fs::path cfg = root / "sqld.json";
+        write_config(cfg, log, port, 2);
         sqldtest::Server server;
-        check(server.start(exe, cfg, root / "listener.out"), "server process started");
-        bool up = false;
-        for (int i = 0; i < 100 && !up; ++i) {
-            std::this_thread::sleep_for(100ms);
-            const Socket s = xwp::net::connect_tcp("127.0.0.1", port);
-            if (s != xwp::net::kInvalid) { up = true; xwp::net::close_socket(s); }
-        }
+        const bool started = server.start(exe, cfg, root / "listener.out");
+        check(started, "server process started");
+        const bool up = started && wait_for_listener(port);
         check(up, "server listens on 127.0.0.1:" + std::to_string(port));
 
         if (up) {
+            const auto said = [](const auto& a) { return a.error ? a.error->state + " " + a.error->message : std::string("no error"); };
             {
                 Client c;
                 check(c.hello(port, "smoke", {{"fetch_size", "2"}, {"application_name", "sqld_smoke"}}), "HELLO -> WELCOME");
@@ -1194,14 +1204,12 @@ int main(int argc, char** argv) {
                 // AIF-215 (contract 9l): member_limits. sqldquick has 1 second where the
                 // server allows 2; sqldsmall has 128 MB.
                 const std::string slow = "SELECT COUNT(*) FROM big A, big B, big C WHERE A.ID + B.ID + C.ID < 0";
-                const std::string wide = "SELECT A.ID, B.ID, C.ID FROM big A, big B, big C";
                 const auto run = [&](Client& c, const std::string& sql, double& secs) {
                     const auto t0 = std::chrono::steady_clock::now();
                     auto a = c.query(sql);
                     secs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count() / 1000.0;
                     return a;
                 };
-                const auto said = [](const auto& a) { return a.error ? a.error->state + " " + a.error->message : std::string("no error"); };
                 double secs = 0;
                 Client quick, writer, other;
                 check(quick.hello(port, "smoke") && quick.auth("member.ai.sqldquick", tok_quick), "a member with its own time limit connects");
@@ -1214,19 +1222,6 @@ int main(int argc, char** argv) {
                 auto w = writer.query("UPDATE cust SET NAME = 'Gone' WHERE ID = 1");
                 check(w.ready && has_state(w.error, "25006"), "a login with a memory limit may only read (" + said(w) + ")");
                 writer.bye();
-                Client mem;
-                check(mem.hello(port, "smoke") && mem.auth("member.ai.sqldsmall", tok_small), "it connects to read");
-                check(mem.query("SELECT ID FROM cust").rows.size() == 3, "a small query works under the limit");
-                for (int i = 0; i < 2; ++i) {
-                    auto m = run(mem, wide, secs);
-                    check(m.ready && has_state(m.error, "53200") && m.error->message.find("128 MB") != std::string::npos,
-                          "a query past 128 MB -> 53200 in words (" + std::to_string(secs) + " s, " + said(m) + ")");
-                    auto after = mem.query("SELECT ID, NAME FROM cust");
-                    check(!after.error && after.rows.size() == 3 && after.rows[1][1].text == "Zo\xC3\xAB",
-                          "the same connection answers the next query (" + said(after) + ")");
-                }
-                mem.bye();
-
                 check(other.hello(port, "smoke") && other.auth("member.ai.sqldsmoke", tok_ok), "an unlisted member connects");
                 auto u = run(other, slow, secs);
                 check(has_state(u.error, "57014") && secs >= 1.5, "an unlisted member keeps the server's 2 s (" + std::to_string(secs) + " s)");
@@ -1316,15 +1311,47 @@ int main(int argc, char** argv) {
                   "log: one CANCEL delivered, the wrong-key one not");
             check(text.find("event=hard_stop limit_s=1") != std::string::npos, "log: hard_stop line");
             check(text.find("timeout_s=1") != std::string::npos && text.find("memory_mb=128") != std::string::npos, "log: a login's own limits");
-            check(text.find("statement_stopped reason=memory") != std::string::npos, "log: a statement stopped for memory");
             check(text.find("sqlstate=57014") != std::string::npos, "log: a statement ended 57014");
 #ifdef X64BASE_SQLD_VERSION
             check(text.find("event=listen version=" X64BASE_SQLD_VERSION " maturity=" X64BASE_SQLD_MATURITY " ") != std::string::npos,
                   "log: the listener's first line names its version and maturity");
 #endif
             if (g_fail) std::cout << "---- server log ----\n" << text << "--------------------\n";
+
+            // AIF-215: on macOS the two-second timeout can fire before the
+            // worker reaches 128 MB. Use a fresh listener and log so neither
+            // a timeout nor another session's memory event can pass this test.
+            const auto memory_port = sqldtest::free_port();
+            const auto memory_cfg = root / "memory.json";
+            const auto memory_log = root / "memory.log";
+            write_config(memory_cfg, memory_log, memory_port, 60);
+            sqldtest::Server memory_server;
+            const bool launched = memory_server.start(exe, memory_cfg, root / "memory.out");
+            const bool listening = launched && wait_for_listener(memory_port);
+            check(listening, "memory test server listens");
+            if (listening) {
+                Client mem;
+                check(mem.hello(memory_port, "smoke") && mem.auth("member.ai.sqldsmall", tok_small), "it connects to read");
+                check(mem.query("SELECT ID FROM cust").rows.size() == 3, "a small query works under the limit");
+                for (int i = 0; i < 2; ++i) {
+                    auto m = mem.query("SELECT A.ID, B.ID, C.ID FROM big A, big B, big C");
+                    check(m.ready && has_state(m.error, "53200") && m.error->message.find("128 MB") != std::string::npos,
+                          "a query past 128 MB -> 53200 in words (" + said(m) + ")");
+                    auto after = mem.query("SELECT ID, NAME FROM cust");
+                    check(!after.error && after.rows.size() == 3 && after.rows[1][1].text == "Zo\xC3\xAB",
+                          "the same connection answers the next query (" + said(after) + ")");
+                }
+                mem.bye();
+            } else {
+                std::cout << slurp(root / "memory.out");
+            }
+            if (launched) memory_server.stop();
+            const auto memory_text = slurp(memory_log);
+            check(memory_text.find("statement_stopped reason=memory") != std::string::npos,
+                  "memory test log: a statement stopped for memory");
+            if (g_fail) std::cout << "---- memory server log ----\n" << memory_text << "--------------------\n";
         } else {
-            server.stop();
+            if (started) server.stop();
             std::cout << slurp(root / "listener.out");
         }
     } catch (const std::exception& e) {
